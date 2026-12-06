@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Surogate3.7-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por surogate, del que Xylolabs publica una coleccion de cuantizaciones GGUF para su uso con llama.cpp en CUDA, Metal y CPU. El modelo completo cuenta con 35.505.251.456 parametros totales y 3.000 millones de parametros activos por token (de ahi el sufijo A3B), lo que lo situa en la categoria de modelos grandes con coste de inferencia reducido. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Surogate3.7-35B-A3B es un modelo de lenguaje de tipo mixtura de expertos (MoE) desarrollado por surogate, con 35.505.251.456 parametros totales y aproximadamente 3.000 millones de parametros activos por token (la designacion A3B del nombre lo indica). Esta ficha cubre la version cuantizada en GGUF publicada por Xylolabs, que permite ejecutar el modelo en llama.cpp sobre CUDA, Metal o CPU. El modelo base esta disenado para tareas de agente, uso de herramientas (tool-use) y conversacion, y su pipeline declarado es image-text-to-text, lo que implica capacidades multimodales de entrada de imagen y texto.
 
-Esta publicacion concreta no contiene los pesos originales en safetensors, sino siete cuantizaciones GGUF (desde Q8_0 hasta IQ3_M) mas un proyector de vision en F16 y una importance matrix. El pipeline declarado es image-text-to-text, lo que indica que el modelo base incorpora capacidades multimodales de imagen y texto. La model card documenta con detalle la perdida de precision de cada cuantizacion frente a BF16 mediante divergencia KL y acuerdo top-1, un dato poco habitual y muy util para decidir que fichero desplegar.
+La relevancia de esta publicacion radica en que ofrece siete niveles de cuantizacion (desde Q8_0 hasta IQ3_M) con metricas de fidelidad respecto a BF16 publicadas por el autor de la conversion, ademas de un proyector de vision en F16 y una importance matrix para las cuantizaciones IQ. Esto permite desplegar un modelo MoE de 35B en hardware de consumo: la tabla de recomendaciones del autor situa Q3_K_M (17,17 GB) en una RTX 4090 o RTX 3090 de 24 GB con contexto de 64K, y Q8_0 (37,80 GB) en una unica H100 de 80 GB con contexto de 256K.
 
-El modelo esta orientado a agentes y uso de herramientas (tags agent, tool-use, moe), con modo de razonamiento activado por defecto. Su relevancia practica reside en que ofrece un modelo de 35B con solo 3B activos en formato GGUF listo para llama.cpp, con contexto declarado de hasta 256K en hardware de gama alta y opciones que caben en GPUs de consumo de 24 GB.
+La licencia es Apache 2.0 tanto para el modelo base como para la conversion. El unico idioma declarado es el ingles. El modelo piensa por defecto y permite desactivar ese modo mediante un parametro de plantilla de chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer; detalles de capas y atencion no disponibles |
-| Parametros totales | 35.505.251.456 (35,5B) |
-| Parametros activos | 3B (sufijo A3B) |
-| Longitud de contexto | Hasta 256K segun la tabla de hardware de la model card (64K en 24 GB, 128K en 48 GB) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_M; proyector de vision F16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixtura de expertos (MoE), transformer; pipeline image-text-to-text |
+| Parametros totales | 35.505.251.456 |
+| Parametros activos | Aproximadamente 3B (segun la designacion A3B del nombre) |
+| Longitud de contexto | Hasta 256K segun la tabla de hardware del autor (64K en GPUs de 24 GB, 128K en 48 GB, 256K en 80 GB o mas) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_M; proyector de vision en F16 |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector de vision GGUF F16; importance matrix GGUF |
-| Tamano del repositorio | 167,5 GB |
-| Version minima de llama.cpp | cd959bae99ff4bed22bef2604f45241c09bbb8c8 o superior |
+| Formato de pesos | GGUF (llama.cpp); un unico archivo por cuantizacion con tokenizer y plantilla de chat incluidos |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que el modelo base es una arquitectura Mixture of Experts con 35,5B parametros totales y 3B activos por token, lo que implica un enrutamiento disperso que reduce el coste computacional por token frente a un modelo denso del mismo tamano. No se dispone de datos sobre el numero de expertos, el numero de capas, el tipo de atencion ni la composicion del dataset de entrenamiento en la informacion proporcionada. El pipeline image-text-to-text y la presencia de un proyector de vision F16 indican que el modelo incorpora un encoder o adaptador visual para entrada de imagenes junto a texto.
+El modelo base es una arquitectura de mixtura de expertos con 35.505 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. El pipeline declarado es image-text-to-text, y la publicacion GGUF incluye un proyector de vision independiente (`mmproj-Surogate3.7-35B-A3B-F16.gguf`, 899,28 MB), lo que confirma que el modelo acepta entradas de imagen ademas de texto. El modelo esta orientado a tareas de agente y tool-use, segun los tags del repositorio.
 
-El modelo incorpora un modo de razonamiento ("thinking") activado por defecto, que puede desactivarse mediante `--chat-template-kwargs '{"enable_thinking":false}'` en llama.cpp. No se han publicado en la informacion disponible detalles sobre el proceso de alineacion (RLHF, DPO), el numero de tokens de entrenamiento ni innovaciones tecnicas especificas mas alla del enrutamiento MoE y la capacidad multimodal. La publicacion de Xylolabs se limita a la conversion a GGUF y a la cuantizacion, documentando la fidelidad de cada nivel de compresion.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se detalla la innovacion tecnica interna del modelo base. La publicacion de Xylolabs se limita a la conversion a GGUF y a la cuantizacion, con una importance matrix (`Surogate3.7-35B-A3B.imatrix.gguf`, 384,36 MB) empleada para las cuantizaciones de tipo IQ. El modelo piensa por defecto, comportamiento que puede desactivarse con `--chat-template-kwargs '{"enable_thinking":false}'`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat incluida en cada fichero GGUF.
-- Razonamiento explicito mediante modo thinking activado por defecto, desactivable por parametro.
-- Procesamiento de imagen y texto (image-text-to-text) mediante el proyector de vision F16 separado.
-- Uso de herramientas y function calling (tags tool-use y agent en la model card).
-- Flujos de agente y razonamiento multi-paso, segun los tags declarados por el autor.
-- Capacidades multilingues limitadas al ingles segun el campo language.
-- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
+- Generacion de texto conversacional multi-turno, con soporte de plantilla de chat integrada en el archivo GGUF.
+- Modo de razonamiento ("thinking") activado por defecto, desactivable por parametro de plantilla de chat.
+- Entrada multimodal image-text-to-text mediante el proyector de vision F16 incluido en el repositorio.
+- Soporte de tool calling y function calling, segun los tags agent y tool-use del repositorio.
+- Orientacion a flujos de agente y razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles declarado.
+- Compatible con endpoints (tag endpoints_compatible) y con llama.cpp en CUDA, Metal y CPU.
 
 ## Casos de uso
 
-- Agentes autonomos con uso de herramientas: el modelo declara soporte de tool-use y razonamiento multi-paso, por lo que puede integrarse en bucles de agente que invocan APIs, consultan bases de datos o ejecutan comandos, con el modo thinking activado para planificacion.
-- Asistente conversacional de atencion al cliente en ingles: con contexto de hasta 64K en una RTX 4090 o 256K en una H100, puede mantener historiales largos de conversacion y documentacion de producto en la misma ventana.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios escaneados junto a texto explicativo, usando el proyector mmproj en F16.
-- Despliegue en estaciones de trabajo con GPU de consumo: la cuantizacion Q3_K_M (17,17 GB) cabe en 24 GB de VRAM con contexto de 64K, lo que permite ejecutar un modelo de 35B en hardware asequible.
-- Procesamiento por lotes en CPU o Apple Silicon: las cuantizaciones IQ3_M y Q3_K_M permiten inferencia en CPU y en memoria unificada de Mac Studio, util para pipelines offline de clasificacion o resumen.
-- Prototipado de aplicaciones multimodales con llama.cpp: el servidor `llama-server` con `--jinja` y el proyector de vision permite levantar una API compatible con OpenAI para pruebas de integracion.
-- Evaluacion de cuantizaciones en produccion: la tabla de divergencia KL y acuerdo top-1 frente a BF16 permite elegir el nivel de compresion segun la tolerancia a perdida de calidad del caso de uso.
+- Agentes con uso de herramientas: el modelo puede encadenar llamadas a funciones en flujos multi-paso, y su naturaleza MoE con unos 3B de parametros activos reduce el coste por token en comparacion con un modelo denso de 35B, lo que abarata las iteraciones de agente.
+- Despliegue en estacion de trabajo con GPU de consumo: con Q3_K_M (17,17 GB) cabe en una RTX 4090 o RTX 3090 de 24 GB con 64K de contexto, lo que permite prototipar agentes localmente sin infraestructura de servidor.
+- Procesamiento de documentos con imagen y texto: gracias al proyector de vision, puede recibir capturas, diagramas o formularios escaneados junto con instrucciones textuales para extraccion o resumen.
+- Servicio de conversacion con contexto largo: con Q8_0 en una H100 de 80 GB admite hasta 256K de contexto, adecuado para asistentes que deben mantener historiales extensos o analizar repositorios de documentacion completos.
+- Backend de inferencia en llama.cpp: al ser un GGUF unico por cuantizacion con tokenizer y plantilla incluidos, se integra directamente en `llama-server` y en despliegues con endpoints compatibles, sin pasos adicionales de conversion.
+- Evaluacion comparativa de cuantizaciones: las metricas de KL y top-1 publicadas por el autor permiten elegir el nivel de cuantizacion segun el presupuesto de memoria y la perdida de fidelidad aceptable, por ejemplo Q4_K_M (21,71 GB, 91,868% de top-1 en WikiText-2) frente a Q5_K_M (25,35 GB, 94,181%).
+- Ejecucion en hardware unificado: en Mac Studio con memoria unificada de 128 GB o superior, o en DGX Spark, el autor recomienda Q8_0 con contexto de 256K, lo que habilita desarrollo local en Apple Silicon sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo proporciona metricas de fidelidad de cuantizacion frente a BF16:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor de la conversion si publica metricas de fidelidad de cada cuantizacion respecto a BF16, medidas sobre WikiText-2, un conjunto de chat y un conjunto held-out:
 
 | Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -65,38 +63,38 @@ No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, 
 
 ## Requisitos de hardware
 
-- Q8_0 (37,80 GB): requiere 48 GB o mas; recomendado en RTX 6000 Ada, 2 x 24 GB, H100 80 GB, RTX PRO 6000 Blackwell 96 GB, DGX Spark 128 GB, Mac Studio M5 Max/Ultra, H200 141 GB, B200 192 GB o B300 288 GB. Contexto de 128K a 256K segun la tabla del autor.
-- Q5_K_M (25,35 GB): RTX 5090 de 32 GB con contexto de 64K.
-- Q3_K_M (17,17 GB): RTX 4090 o RTX 3090 de 24 GB con contexto de 64K; es la opcion de mayor compresion recomendada por el autor para 24 GB.
-- IQ3_M (15,81 GB) e IQ4_XS (19,18 GB): alternativas de menor tamano; IQ4_XS ofrece mejor fidelidad que Q3_K_M con 19,18 GB.
-- Proyector de vision: 899,28 MB adicionales en F16 para entrada de imagenes.
-- Opciones de despliegue: llama.cpp (`llama-server` o `llama-cli`), con soporte CUDA, Metal y CPU; compatible con endpoints (tag endpoints_compatible). No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- VRAM estimada para inferencia: desde 15,81 GB (IQ3_M) hasta 37,80 GB (Q8_0) para los pesos; el proyector de vision anade 899,28 MB si se usa entrada de imagen.
+- GPU recomendadas por el autor segun memoria: RTX 4090 o RTX 3090 (24 GB) con Q3_K_M y 64K de contexto; RTX 5090 (32 GB) con Q5_K_M y 64K; RTX 6000 Ada o 2 x 24 GB (48 GB) con Q8_0 y 128K; H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con Q8_0 y 256K.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y RTX 5090 segun la tabla del autor.
+- Hardware de memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256 GB y 512 GB) con Q8_0 y 256K de contexto.
+- Opciones de despliegue: llama.cpp (probado con el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior), con soporte de CUDA, Metal y CPU; tag endpoints_compatible para servicios con API compatible.
+- Parametros de inferencia sugeridos por el autor: `--jinja -ngl 99 -c 32768 --temp 1.0 --top-p 0.95 --top-k 20`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base ni de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento rigurosa. A nivel estructural, el modelo se situa en la categoria de MoE de aproximadamente 35B totales con 3B activos, comparable en orden de magnitud a otras arquitecturas MoE dispersas, pero no se dispone de datos verificables de parametros, contexto, licencia ni disponibilidad de esas alternativas en esta ficha.
+No se dispone de datos de rendimiento del modelo base ni de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, la categoria de MoE con unos 3B de parametros activos y 35B totales se situa en el rango de modelos dispersos de gama media-alta orientados a agentes y tool-use, pero no se dispone de especificaciones de alternativas concretas para comparar parametros, contexto, rendimiento, licencia y disponibilidad.
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Surogate3.7-35B-A3B (esta ficha) | 35,5B | 3B | hasta 256K | Apache 2.0 | GGUF |
+| Surogate3.7-35B-A3B (GGUF) | 35,5B | ~3B | hasta 256K | Apache 2.0 | Hugging Face, llama.cpp |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: el campo language declara unicamente ingles; el rendimiento en castellano no esta verificado y no se recomienda para produccion en otros idiomas sin evaluacion previa.
-- Perdida de calidad por cuantizacion: Q3_K_M e IQ3_M caen a aproximadamente 86% de acuerdo top-1 frente a BF16 en WikiText-2, con divergencia KL de 0,10-0,13; para tareas sensibles a la precision conviene Q5_K_M o superior.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de tasas de alucinacion en la informacion disponible.
-- Sesgos: no se documentan analisis de sesgos en la model card.
-- Modo thinking por defecto: incrementa la latencia y el consumo de tokens; es necesario desactivarlo explicitamente con `--chat-template-kwargs '{"enable_thinking":false}'` si no se desea razonamiento.
-- Dependencia de version: requiere llama.cpp en el commit cd959bae99ff4bed22bef2604f45241c09bbb8c8 o posterior; versiones anteriores pueden no cargar correctamente el modelo o el proyector de vision.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar el fichero LICENSE y las condiciones del modelo base en su repositorio original.
-- Esta publicacion es una cuantizacion de terceros (Xylolabs); la responsabilidad sobre el modelo original recae en surogate.
+- El unico idioma declarado es el ingles; el rendimiento en castellano u otros idiomas no esta documentado y puede degradarse.
+- No se han publicado evaluaciones de sesgo, toxicidad o alucinacion en la informacion disponible; en produccion conviene aplicar filtros y validacion de salidas.
+- El modo de razonamiento esta activado por defecto, lo que incrementa la latencia y el consumo de tokens si no se desactiva explicitamente con `--chat-template-kwargs '{"enable_thinking":false}'`.
+- La perdida de fidelidad crece de forma marcada por debajo de Q4_K_M: Q3_K_M e IQ3_M caen a aproximadamente el 86% de top-1 en WikiText-2 y held-out, frente al 91,8% de Q4_K_M, por lo que no son recomendables para tareas sensibles a la precision.
+- El contexto maximo de 256K depende del hardware; en GPUs de 24 GB el autor limita la recomendacion a 64K.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la conversion solo declara haber convertido y cuantizado los pesos; conviene verificar la licencia y las condiciones del modelo base en su repositorio.
+- El repositorio tiene un numero muy bajo de likes (2) y fue creado en noviembre de 2026; se trata de una publicacion reciente y poco validada por la comunidad.
+- La tabla de hardware incluye modelos de GPU y de Apple Silicon anunciados o de gama muy alta; la disponibilidad real de ese hardware condiciona el contexto maximo alcanzable.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/surogate/Surogate3.7-35B-A3B
 - Licencia: https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-GGUF/blob/main/LICENSE
-- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Codigo de llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Repositorio de Xylolabs (assets y herramientas): https://github.com/XylolabsInc/tensix-bfp-gptq

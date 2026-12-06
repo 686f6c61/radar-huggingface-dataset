@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Caveling-2-mini-MLX-8bit es una cuantizacion en 8 bits del modelo multimodal Caveling-2-mini, publicada por el usuario caveman-so en formato MLX para su ejecucion en Apple Silicon. El modelo base es un transformer de tipo mezcla de expertos (MoE) con arquitectura propietaria denominada inkling2_loop, disenado con un enfoque explicito en eficiencia de razonamiento, y con capacidad de procesar entradas de imagen y texto (pipeline image-text-to-text). Cuenta con 26.388.641.280 parametros totales segun los pesos en safetensors, y el repositorio ocupa 18,1 GB.
+Caveling-2-mini-MLX-8bit es una cuantización en 8 bits del modelo multimodal Caveling-2-mini, publicada por el usuario caveman-so para su ejecución en Apple Silicon mediante la librería MLX. El modelo base es un transformer de tipo Mixture of Experts (MoE) orientado a eficiencia de razonamiento, con pesos multimodales capaces de procesar imagen y texto de entrada (pipeline image-text-to-text). Esta versión concreta empaqueta los pesos en formato MLX safetensors cuantizados a 8 bits, con un total de 26.388.641.280 parámetros declarados en el repositorio de 18,1 GB.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo multimodal de gran tamano en hardware de Apple mediante la libreria MLX y el ecosistema mlx-vlm, sin necesidad de GPUs dedicadas. La cuantizacion a 8 bits reduce el peso en memoria respecto al modelo base, manteniendo presumiblemente una calidad cercana al original, aunque el autor no documenta en la model card las perdidas de rendimiento asociadas a la cuantizacion.
+La relevancia de esta ficha radica en que se trata de una distribución pensada específicamente para hardware Apple (chips de la serie M), donde MLX es el runtime nativo más eficiente. El autor etiqueta el modelo con términos como "reasoning-efficiency", "moe" y "nvfp4", lo que sugiere un diseño orientado a reducir el coste computacional del razonamiento sin sacrificar calidad. La licencia Apache 2.0 facilita su uso comercial y su integración en productos.
 
-La licencia es Apache 2.0, lo que facilita su uso comercial. El unico idioma declarado es el ingles. El modelo se publico el 3 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas y cuenta con un solo like, por lo que se trata de una publicacion muy reciente y con escasa validacion por parte de la comunidad.
+No obstante, la información pública disponible es muy limitada: la model card no incluye especificaciones detalladas de arquitectura, datos de entrenamiento ni resultados de benchmarks. Esta ficha recoge lo que puede verificarse a partir de los metadatos del repositorio y advierte explícitamente de los datos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), variante inkling2_loop |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal (image-text-to-text) |
 | Parametros totales | 26.388.641.280 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (esta publicacion); el modelo base admite otras cuantizaciones, incluida 4 bits segun los tags |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | 8 bits (esta version); el autor menciona tambien 4-bit y nvfp4 en las etiquetas |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Caveling-2-mini emplea una arquitectura de mezcla de expertos (MoE) identificada en los metadatos como inkling2_loop, orientada a la eficiencia del razonamiento. Al tratarse de una variante MoE, solo un subconjunto de los 26.388 millones de parametros totales se activa por token, aunque el numero exacto de parametros activos no se especifica en la informacion disponible. El pipeline declarado es image-text-to-text, lo que confirma que el modelo integra codificacion de imagenes junto con el decodificador de texto, si bien no se detalla el codificador visual ni el mecanismo de fusion multimodal.
+El modelo se presenta como un MoE multimodal con pipeline image-text-to-text, lo que implica un codificador visual acoplado a un decodificador de lenguaje con capas de expertos dispersos. Las etiquetas del repositorio incluyen "inkling2_loop" e "inkling-2-mini", lo que apunta a una familia de modelos denominada Inkling-2, aunque no se detalla en la información disponible qué innovación concreta introduce ese componente de bucle ("loop"). Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas mas alla de la mencion generica a la eficiencia de razonamiento y a la arquitectura inkling2_loop. La unica innovacion verificable en esta publicacion es la cuantizacion en 8 bits para MLX, que permite ejecutar el modelo en Apple Silicon. Los tags mencionan nvfp4 y 4-bit, lo que sugiere que el modelo base o sus variantes contemplan formatos de cuantizacion de 4 bits, pero no se aportan detalles tecnicos adicionales.
+La etiqueta "nvfp4" sugiere que el modelo base o algunas de sus variantes emplean un formato de cuantización de 4 bits en punto flotante (probablemente NVFP4, el formato de NVIDIA para FP4), lo que encaja con un diseño orientado a eficiencia. Esta versión concreta, sin embargo, se distribuye en 8 bits para MLX. No se dispone de información sobre mecanismos de atención lineal, decodificación especulativa ni otras optimizaciones internas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte multirrotno.
-- Procesamiento de imagenes junto con texto (image-text-to-text), lo que habilita tareas de descripcion de imagenes, respuesta a preguntas visuales y analisis de documentos con contenido grafico.
-- Razonamiento orientado a la eficiencia, segun la orientacion declarada del modelo base.
-- Capacidad de razonamiento multimodal combinando entradas visuales y textuales.
-- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
-- No se documenta soporte explicito de agentes o razonamiento multi-paso en la informacion disponible.
-- Soporte multilingue limitado al ingles segun el campo language.
-- No se documentan capacidades de audio ni modos de pensamiento explicitos (etiquetas think) en la informacion disponible.
+- Generación de texto conversacional en inglés.
+- Procesamiento multimodal de imagen y texto (image-text-to-text), lo que permite describir imágenes, responder preguntas sobre ellas o extraer información visual.
+- Razonamiento de múltiples pasos, según la etiqueta "reasoning-efficiency".
+- Arquitectura MoE con activación dispersa, orientada a reducir el coste por token.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos escaneados: el modelo puede recibir una imagen de un documento y generar una descripcion o extraccion de su contenido en texto, aprovechando su pipeline image-text-to-text en un entorno Apple Silicon.
-- Asistencia visual para accesibilidad: descripcion automatica de imagenes en ingles para usuarios con discapacidad visual, ejecutandose localmente en un Mac con chip de la serie M.
-- Prototipado de aplicaciones multimodales en local: desarrolladores que quieran experimentar con un MoE multimodal de 26.000 millones de parametros sin depender de servicios en la nube, usando MLX y mlx-vlm.
-- Respuesta a preguntas sobre capturas de pantalla o graficos: integracion en herramientas internas que necesiten interpretar imagenes de dashboards o interfaces y responder preguntas en ingles.
-- Generacion de descripciones de producto a partir de imagenes: en flujos de comercio electronico, el modelo puede producir texto descriptivo en ingles a partir de fotografias de articulos.
-- Investigacion sobre eficiencia de inferencia: util como banco de pruebas para estudiar el rendimiento de un MoE multimodal cuantizado a 8 bits en hardware Apple, comparando latencia y consumo de memoria.
-- Educacion y demostraciones: ejecucion local de un modelo multimodal para talleres o clases sobre IA open source sin requerir infraestructura GPU dedicada.
+- Asistente multimodal en local para macOS: al estar empaquetado en MLX, puede ejecutarse en un Mac con chip M-series para tareas de descripción de imágenes y conversación, sin depender de la nube.
+- Análisis de capturas de pantalla y documentos escaneados: el pipeline image-text-to-text permite extraer y resumir información de imágenes en un flujo de trabajo de escritorio.
+- Prototipado de aplicaciones de razonamiento eficiente: la naturaleza MoE y las etiquetas de eficiencia lo hacen adecuado para experimentar con cargas de razonamiento donde el coste por token importa.
+- Investigación sobre cuantización en Apple Silicon: sirve como caso de estudio de cómo un modelo MoE multimodal de ~26B parámetros se comporta cuantizado a 8 bits en MLX.
+- Generación de descripciones accesibles: integración en herramientas que generan texto alternativo para imágenes en inglés.
+- Evaluación comparativa de runtimes: útil para comparar MLX frente a otros backends en tareas multimodales sobre hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de una cuantizacion en 8 bits con 26.388 millones de parametros, el peso de los pesos ronda los 26 GB (el repositorio ocupa 18,1 GB, aunque el tamano final en memoria depende del formato MLX y de los metadatos). Se requiere memoria unificada suficiente para alojar los pesos mas el estado de inferencia.
-- Hardware objetivo: Apple Silicon con memoria unificada amplia; encaja en equipos con 32 GB o 64 GB de memoria unificada, como Mac Studio o MacBook Pro con chip M-series de gama alta.
-- No esta disenado para GPUs NVIDIA o AMD: la libreria es MLX, especifica de Apple Silicon.
-- Opciones de despliegue: MLX y mlx-vlm; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM/unified memory estimada: el repositorio ocupa 18,1 GB en 8 bits, por lo que se recomienda un mínimo de 24 GB de memoria unificada para inferencia con margen para el contexto y el codificador visual.
+- GPU recomendadas: chips Apple Silicon con memoria unificada amplia (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max). No está pensado para GPU NVIDIA o AMD, ya que el formato es MLX.
+- ¿Cabe en GPU de consumo? Sí, en equipos Apple con al menos 24-32 GB de memoria unificada; no es compatible con GPU de consumo NVIDIA en este formato.
+- Opciones de despliegue: MLX y mlx-vlm son los runtimes previstos; no se indica soporte para vLLM, llama.cpp, Ollama o TGI en esta versión.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, se trata de un MoE multimodal de aproximadamente 26.000 millones de parametros con licencia Apache 2.0 y pesos en formato MLX, orientado a ejecucion local en Apple Silicon. No se conocen en la informacion disponible alternativas equivalentes con las que contrastar parametros, contexto o rendimiento de forma fiable.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
+|---|---|---|---|---|---|
+| Caveling-2-mini-MLX-8bit | 26,4B (MoE) | no disponible | Si | Apache 2.0 | MLX safetensors 8-bit |
+| Modelo base Caveling-2-mini | no disponible | no disponible | Si | Apache 2.0 | safetensors |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información suficiente sobre modelos de la misma familia o categoría para establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo unicamente en ingles: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- No se documentan la longitud de contexto ni el numero de parametros activos, lo que dificulta planificar el uso en produccion.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad, razonamiento o capacidades multimodales.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado por la falta de evaluaciones publicadas.
-- La cuantizacion a 8 bits puede introducir degradacion respecto al modelo base; el autor no documenta el impacto.
-- Publicacion muy reciente y sin validacion de la comunidad (0 descargas, 1 like), lo que reduce la confianza en su robustez.
-- Dependencia exclusiva del ecosistema MLX y de hardware Apple Silicon: no es portable a GPUs convencionales sin conversion adicional.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar la procedencia y los terminos del modelo base antes de desplegarlo en produccion.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está garantizado.
+- Sesgos: no documentados en la información disponible; cabe esperar los sesgos propios de los datos de entrenamiento, que no se detallan.
+- Alucinación: riesgo inherente a los modelos generativos; no se han publicado evaluaciones específicas.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento, no documentadas aquí.
+- Contexto: longitud de contexto no disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- Compatibilidad: formato MLX exclusivo para Apple Silicon; no usable directamente en ecosistemas CUDA.
+- Madurez: repositorio con pocas descargas (193) y likes (3), lo que sugiere escasa validación comunitaria.
+- Fecha de creación: los metadatos indican 2026-12-03, dato que conviene contrastar por posible anomalía en el registro.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/caveman-so/caveling-2-mini-MLX-8bit
+- Hugging Face: https://huggingface.co/caveman-so/caveling-2-mini-MLX-8bit
 - Modelo base: https://huggingface.co/caveman-so/caveling-2-mini
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio MLX: no disponible
+- Paper: no disponible
+- Blog o demo: no disponible

@@ -2,86 +2,94 @@
 
 ## Resumen
 
-Qwen-SEA-Guard-8B-2602 es un modelo de moderación de seguridad diseñado específicamente para el contexto cultural del Sudeste Asiático (SEA). Desarrollado por el equipo de productos de IA de AI Singapore, forma parte de la colección SEA-Safeguard, construida sobre la familia SEA-LION. Su función principal es clasificar interacciones entre humanos y modelos de lenguaje como "safe" o "unsafe", tanto en texto como en contenido visual.
+Qwen-SEA-Guard-8B-2602 es un modelo de clasificación de seguridad (safety classifier) desarrollado por AI Singapore dentro de la familia SEA-LION (Southeast Asian Languages In One Network). Se trata de un ajuste fino del modelo multimodal aisingapore/Qwen-SEA-LION-v4-8B-VL, orientado a determinar si una petición de usuario o una respuesta de un asistente LLM es "safe" o "unsafe", con especial atención a las particularidades culturales y lingüísticas del sudeste asiático. El modelo se presenta como parte de la colección SEA-Safeguard, que incluye también una variante de 4B.
 
-El modelo es un fine-tune del modelo base aisingapore/Qwen-SEA-LION-v4-8B-VL, entrenado con el dataset SEA-Guard mediante supervisión fina (SFT) usando Llama-Factory. Soporta un contexto de 128.000 tokens y está optimizado para los idiomas de la región: birmano, inglés, indonesio, malayo, tagalo, tamil, tailandés y vietnamita. Su licencia Apache-2.0 facilita su adopción comercial.
+Técnicamente es un transformer decoder multimodal (arquitectura Qwen3-VL) que acepta entradas de texto e imagen, con una ventana de contexto de 128.000 tokens y soporte para ocho idiomas: birmano, inglés, indonesio, malayo, tagalo, tamil, tailandés y vietnamita. Su salida está restringida a una clasificación binaria en texto plano ("safe" o "unsafe"), lo que lo hace directamente utilizable como filtro de moderación sin necesidad de ingeniería de prompts adicional.
 
-Es relevante ahora porque ofrece una alternativa regionalizada a los moderadores genéricos, adaptada a las normas culturales de SEA, un área que los modelos occidentales suelen tratar de forma deficiente. Su capacidad multimodal (texto + visión) lo hace útil para moderar contenido generado por IA en plataformas que incluyen imágenes.
+Su relevancia actual radica en que cubre un hueco poco atendido: la moderación de contenido con sensibilidad cultural para lenguas del sudeste asiático, un ámbito donde la mayoría de los guardrails disponibles están centrados en inglés o en grandes idiomas occidentales. El modelo se distribuye bajo licencia Apache-2.0 según la model card (aunque el campo de licencia del repositorio aparece como "other") y es compatible con vLLM para inferencia rápida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL (decoder multimodal) |
-| Parametros totales | 8B (no se especifican exactos; base Qwen-SEA-LION-v4-8B-VL) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | 128K tokens |
-| Tipos de cuantizacion | bf16 (predeterminado), cuantizaciones adicionales no disponibles |
-| Idiomas soportados | Birmano, ingles, indonesio, malayo, tagalo, tamil, tailandes y vietnamita |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder multimodal (Qwen3-VL), fine-tuning completo supervisado |
+| Parametros totales | 770.288 (según safetensors; el nombre comercial indica 8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; soporte de cuantización vía vLLM no detallado) |
+| Idiomas soportados | Birmano, inglés, indonesio, malayo, tagalo, tamil, tailandés, vietnamita |
+| Licencia | Apache-2.0 según model card; campo del repositorio marcado como "other" |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-VL, un transformer multimodal que procesa texto e imágenes de forma conjunta. El tokenizador es el predeterminado de Qwen3-VL. Se entrenó mediante supervisión fina (SFT) sobre el dataset SEA-Guard, un conjunto diseñado para reflejar las normas de seguridad del Sudeste Asiático. No se especifican los detalles del dataset ni el número de tokens de entrenamiento. La técnica de entrenamiento fue full fine-tuning (no LoRA), como indica el tag "full" en la model card. El proceso se llevó a cabo con Llama-Factory.
+El modelo parte de aisingapore/Qwen-SEA-LION-v4-8B-VL, un modelo de la familia Qwen3-VL adaptado al sudeste asiático. La arquitectura es un decoder transformer multimodal que procesa tanto texto como imágenes mediante un procesador (AutoProcessor) que gestiona plantillas de chat, tokens de imagen y tensores de rejilla (image_grid_thw). El ajuste se realizó mediante supervisión completa (full supervised fine-tuning) sobre el dataset de entrenamiento del proyecto SEA-Guard, empleando el tokenizador por defecto de Qwen3-VL. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, indicando únicamente "More information needed" en la sección de datos de entrenamiento y evaluación.
 
-La innovación principal es su enfoque regionalizado: en lugar de aplicar normas globales de seguridad, el modelo está calibrado para las sensibilidades culturales de los países del Sudeste Asiático, lo que reduce falsos positivos en temas locales y mejora la detección de contenido problemático en esos idiomas.
+La innovación principal no reside en la arquitectura, sino en el propósito y los datos: el modelo está entrenado para emitir una clasificación binaria ("safe"/"unsafe") sobre interacciones humano-LLM, incorporando criterios de seguridad cultural específicos para contextos del sudeste asiático. El prompt de sistema recomendado define el rol como clasificador y distingue entre evaluar la petición del usuario y evaluar la respuesta del asistente. No se documentan técnicas de RLHF, DPO ni decodificación especulativa en la información disponible.
 
 ## Capacidades
 
-- Clasificación binaria de seguridad en texto: devuelve "safe" o "unsafe" para prompts de usuario y respuestas de IA.
-- Moderación multimodal: acepta imágenes junto con texto para clasificar contenido visual y textual.
-- Soporte de contexto largo: ventana de 128K tokens permite analizar conversaciones extensas.
-- Multilingüe para SEA: cubre 8 idiomas de la región, incluyendo tailandés, vietnamita y birmano, con comprensión cultural local.
-- Inferencia rápida con vLLM: soportado para despliegue en producción.
-- No requiere fine-tuning adicional ni in-context learning para su uso directo.
+- Clasificación binaria de seguridad: devuelve "safe" o "unsafe" para una petición de usuario o para una respuesta de un asistente LLM.
+- Análisis de interacciones completas: puede evaluar conjuntamente prompt y respuesta, determinando que el resultado final es "unsafe" si cualquiera de los dos lo es.
+- Procesamiento multimodal: acepta entradas de imagen junto con texto para clasificación de seguridad visión-texto.
+- Soporte multilingüe en ocho idiomas del sudeste asiático más inglés, con sensibilidad cultural regional.
+- Integración con plantillas de chat: utiliza el formato conversacional de Qwen3-VL mediante apply_chat_template.
+- Compatibilidad con vLLM para inferencia de alta velocidad.
+- Capacidad de ajuste adicional (downstream fine-tuning) sobre datasets específicos de seguridad visión-texto.
+- No se documenta soporte explícito de tool calling, function calling ni modos de razonamiento extendido (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas sociales: el modelo puede analizar conversaciones de usuarios y respuestas de IA en tiempo real, clasificándolas como seguras o inseguras según normas culturales SEA, lo que es clave para redes sociales con usuarios de la región.
-- Filtro de prompts en aplicaciones de IA generativa: antes de enviar un prompt a un LLM de propósito general, se puede usar este modelo para bloquear solicitudes que puedan generar contenido dañino o ilegal en países como Tailandia o Vietnam.
-- Revisión de respuestas de chatbots: en despliegues de atención al cliente, se puede verificar automáticamente si la respuesta del asistente es segura y no discriminatoria, especialmente en temas sensibles como religión o etnia.
-- Moderación de imágenes generadas por IA: gracias a su capacidad multimodal, puede clasificar si una imagen generada es apropiada para el público SEA, por ejemplo en aplicaciones de edición de fotos.
-- Auditoría de modelos en producción: para empresas que despliegan LLMs en SEA, este modelo puede servir como guardrail de seguridad en pipelines de CI/CD, verificando que las respuestas del sistema no violen políticas locales.
-- Investigación en seguridad de IA: como herramienta de evaluación para medir la robustez de otros modelos frente a prompts maliciosos en idiomas SEA.
+- Moderación de chatbots en producción: el modelo actúa como filtro previo o posterior a las respuestas de un asistente, clasificando cada interacción como "safe" o "unsafe" antes de mostrarla al usuario final, con cobertura de ocho lenguas del sudeste asiático.
+- Plataformas de contenido generado por usuarios en Indonesia, Tailandia o Vietnam: permite detectar peticiones o respuestas problemáticas en indonesio, tailandés o vietnamita sin depender de traductores intermedios al inglés.
+- Moderación de contenido visual: al aceptar entradas de imagen, puede clasificar la seguridad de publicaciones que combinan texto e imagen, útil en redes sociales o foros regionales.
+- Cumplimiento normativo y auditoría: registro y clasificación automatizada de conversaciones para auditorías de seguridad, aprovechando la ventana de 128k tokens para procesar hilos completos con contexto.
+- Filtrado en pipelines de agentes: integrado como guardrail en sistemas multi-paso, evaluando tanto las instrucciones del usuario como las respuestas intermedias del agente antes de ejecutar acciones.
+- Investigación en seguridad lingüística: base para estudiar sesgos y criterios de seguridad en lenguas de bajos recursos, o para continuar el entrenamiento con datasets propios de visión-texto.
+- Despliegue en infraestructura regional: al ser compatible con vLLM y tener una variante de 4B, puede servirse en GPUs de gama media dentro de la propia región, reduciendo latencia y costes de transferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de evaluación (el campo "results" está vacío en el modelo-index).
+No se han publicado resultados de benchmarks en la información disponible. El model-index de la model card declara una entrada "sft" con la lista de resultados vacía.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16 GB para inferencia en bf16 (8B parámetros, contexto 128K).
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB) o superior, A100 40GB, H100 80GB para despliegue de alta concurrencia.
-- Capacidad en consumer GPU: sí, cabe en GPUs de 24 GB con bf16. Con cuantización de 4 bits podría caber en 8 GB, pero no se han publicado versiones GGUF o AWQ.
-- Opciones de despliegue: vLLM (soportado), transformers con `device_map="auto"`, FriendliAI para inferencia gestionada.
-- Latencia y throughput: no se especifican, pero al ser un modelo de 8B, se esperan latencias de decenas de ms por consulta en hardware moderno.
+- VRAM estimada para inferencia: el repositorio ocupa 117 GB, lo que sugiere pesos en bfloat16 de aproximadamente 8B parámetros (unos 16 GB de pesos). En bfloat16 se necesitan del orden de 16-20 GB de VRAM para los pesos más overhead de activaciones y contexto; con cuantización a 8 bits bajaría a unos 8-10 GB y a 4 bits a unos 5-6 GB, aunque la model card no documenta cuantizaciones oficiales.
+- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue en bfloat16 con contexto largo; L40S o A10G para cargas moderadas; RTX 4090 (24 GB) suficiente para bfloat16 sin contexto máximo.
+- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 (24 GB) en bfloat16 con contexto reducido; en GPUs de 12-16 GB requeriría cuantización.
+- Opciones de despliegue: transformers con Qwen3VLForConditionalGeneration, vLLM (soporte explícito mencionado en la model card), y potencialmente llama.cpp/Ollama si se generan pesos GGUF (no documentado).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Capacidades |
-|---|---|---|---|---|
-| Qwen-SEA-Guard-8B-2602 | 8B | 128K | Apache-2.0 | Texto + imagen, multilingüe SEA |
-| Llama-Guard-3 (Meta) | 8B | 8K | Llama 3 Community License | Texto, seguridad genérica |
-| OpenAI Moderation API | No disponible | No disponible | API propietaria | Texto e imagen, pero no culturalmente SEA |
+| Modelo | Parámetros | Contexto | Idiomas SEA | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen-SEA-Guard-8B-2602 | ~8B (según nombre) | 128k | 8 idiomas + inglés | Apache-2.0 (model card) | Clasificador binario multimodal |
+| Qwen-SEA-Guard-4B-040226 | ~4B (según nombre) | no disponible | no disponible | no disponible | Variante ligera de la misma colección |
+| Llama Guard (Meta) | 8B / 1B | 4k-8k según versión | Principalmente inglés | Llama Community License | Guardrail de referencia, sin foco SEA |
+| ShieldGemma (Google) | 2B / 9B / 27B | 8k | Principalmente inglés | Gemma Terms of Use | Clasificador de seguridad, sin multimodalidad SEA |
 
-No hay datos de benchmarks comparativos disponibles. La principal diferencia es que Qwen-SEA-Guard está específicamente entrenado para el contexto cultural SEA y soporta 128K de contexto, mientras que Llama Guard tiene contexto menor y no es multimodal.
+La comparación con Llama Guard y ShieldGemma es aproximada: no se dispone de datos de rendimiento del modelo de AI Singapore que permitan una comparación cuantitativa. La ventaja diferencial de Qwen-SEA-Guard es la cobertura de ocho lenguas del sudeste asiático y la entrada multimodal; sus competidores genéricos están centrados en inglés y no incorporan sensibilidad cultural regional.
 
 ## Limitaciones y advertencias
 
-- El modelo puede alucinar o generar clasificaciones erróneas; se recomienda supervisión humana en decisiones críticas.
-- Sesgo cultural: está calibrado para SEA, por lo que puede clasificar contenido como "seguro" que sería inseguro en otros contextos culturales, o viceversa.
-- La clasificación es binaria ("safe"/"unsafe"), sin matices ni niveles de severidad.
-- No se han publicado datos de entrenamiento detallados, lo que limita la auditoría de sesgos.
-- Aunque la licencia es Apache-2.0, el modelo base Qwen3-VL puede tener restricciones adicionales en su uso comercial; hay que verificar la licencia del modelo base.
-- No se ha evaluado su rendimiento en benchmarks públicos, por lo que su precisión real es desconocida.
-- En producción, es necesario probar con datos locales para evitar falsos positivos en contenido benigno de la región.
+- Riesgo de alucinación: la model card advierte que, como todo modelo generativo, puede producir texto no fundamentado o irrelevante; la salida debería validarse con verificación secundaria.
+- Supervisión humana recomendada: los resultados no deben tratarse como determinaciones absolutas, especialmente en producción.
+- Sesgos: al estar entrenado con criterios de seguridad cultural específicos del sudeste asiático, los umbrales de "safe"/"unsafe" pueden no alinearse con los de otras regiones o con políticas corporativas distintas.
+- Cobertura lingüística limitada: solo ocho idiomas del sudeste asiático más inglés; no cubre español ni otras lenguas europeas.
+- Ambigüedad de licencia: la model card indica Apache-2.0, pero el campo de licencia del repositorio figura como "other"; conviene verificar antes de uso comercial.
+- Documentación incompleta: no se detallan datos de entrenamiento, número de tokens, composición del dataset ni resultados de evaluación, lo que dificulta estimar su fiabilidad.
+- Salida restringida: el modelo está optimizado para devolver solo "safe" o "unsafe"; no es adecuado para generación de texto libre ni para tareas fuera de la clasificación de seguridad.
+- Contexto largo sin validación publicada: aunque declara 128k tokens, no hay benchmarks que confirmen el rendimiento en ventanas extensas.
+- Formato de prompt sensible: requiere usar el prompt de sistema exacto documentado para obtener resultados correctos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aisingapore/Qwen-SEA-Guard-8B-2602
-- Colección SEA-Guard: https://huggingface.co/collections/aisingapore/sea-guard
-- Documentación de SEA-LION: https://docs.sea-lion.ai/models/sea-guard
-- GitHub (SEA-LION): https://github.com/aisingapore/sealion/blob/main/models/sea-guard/qwenNllama-sea-guard.md
-- Paper de SEA-Guard (arXiv 2602.01618): https://arxiv.org/abs/2602.01618
-- Paper de Qwen-SEA-LION v4 (arXiv 2512.05501): https://arxiv.org/abs/2512.05501
+- Modelo base: https://huggingface.co/aisingapore/Qwen-SEA-LION-v4-8B-VL
+- Variante 4B: https://huggingface.co/aisingapore/Qwen-SEA-Guard-4B-040226
+- Variante 8B (fecha 040226): https://huggingface.co/aisingapore/Qwen-SEA-Guard-8B-040226
+- Colección SEA-Guard / SEA-LION Guard v1: https://huggingface.co/collections/aisingapore/sea-guard-sea-lion-guard-v1
+- Paper SEA-Guard: https://arxiv.org/abs/2602.01618
+- Paper adicional referenciado: https://arxiv.org/abs/2512.05501
+- Licencia Apache-2.0: https://choosealicense.com/licenses/apache-2.0/

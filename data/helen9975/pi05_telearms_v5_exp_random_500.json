@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "helen9975/pi05_telearms_v5_exp_random_500 · Hugging Face",
-      "url": "https://huggingface.co/helen9975/pi05_telearms_v5_exp_random_500",
-      "snippet": "π₀.₅ (lerobot/pi05_base) full fine-tune on mliu48/telearms-yam-cube-v5-exp-random-500 (revision c4245e61): 5,000 simulated bimanual YAM demonstrations of 10 tasks, 4,706,102 frames at 30 Hz, three 224×224 cameras, no domain randomization."
-    },
-    {
-      "title": "GitHub - Ailiee/pi05",
-      "url": "https://github.com/Ailiee/pi05",
-      "snippet": "the π₀ model, a flow-based vision-language-action model (VLA). the π₀-FAST model, an autoregressive VLA, based on the FAST action tokenizer. the π₀.₅ model, an upgraded version of π₀ with better open-world generalization trained with knowledge insulation."
-    }
-  ]
+  "sources": []
 }

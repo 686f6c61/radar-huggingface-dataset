@@ -2,17 +2,17 @@
 
 ## Resumen
 
-`tiny_starcoder_py-vllm-mic` es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp`, no un modelo entrenado ni utilizable en produccion. Se trata de una version reducida de `bigcode/tiny_starcoder_py` que conserva la arquitectura `GPTBigCodeForCausalLM` y los ficheros de procesador del modelo original, pero con un configuracion mucho mas pequena: 3.728.768 parametros totales frente a los aproximadamente 164 millones del modelo base. Su proposito es servir como fixture de integracion para validar contratos de frameworks (en este caso, compatibilidad con vLLM) sin necesidad de descargar ni ejecutar el checkpoint completo.
+`tiny_starcoder_py-vllm-mic` es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp`, derivado del modelo base `bigcode/tiny_starcoder_py`. No se trata de un modelo entrenado ni utilizable para inferencia real: es una version "slim" con pesos aleatorios (semilla 17) que reproduce la misma arquitectura y los mismos nombres de tensores que el checkpoint original, pero con una configuracion reducida que da un total de 3.728.768 parametros. Su proposito es servir como fixture de integracion para validar contratos de despliegue con vLLM y el backend de Transformers.
 
-El repositorio incluye pesos "slim" en `safetensors`, un manifiesto de contrato (`integration.json`), documentacion de uso con Transformers y un directorio de expectativas de framework. Los pesos son aleatorios (semilla 17) y pasaron una puerta de sensibilidad a las entradas: cada perturbacion de las entradas del contrato movio los logits al menos 0,001 (la mas debil, `attention_mask:all_ones`, 0,549). Esto garantiza que el fixture responde a cambios en las entradas, pero no que produzca salidas con sentido.
+El repositorio incluye los pesos reducidos, ejemplos de uso ejecutables y un directorio de expectativas del framework, todo empaquetado bajo una clave de fixture (`060822cf2757`) que agrupa checkpoints con ficheros de procesador identicos byte a byte y configuracion equivalente tras el proceso de reduccion. La arquitectura resultante es `GPTBigCodeForCausalLM`, la misma familia que el modelo original, pero con hiperparametros reducidos mediante la regla generica de `sweep.py` del proyecto `transformers-mic`.
 
-La relevancia de este artefacto es exclusivamente de ingenieria: permite a los mantenedores de frameworks y a los equipos de CI/CD verificar que las rutas de carga, tokenizacion, forward pass y serializacion funcionan con la arquitectura GPTBigCode y con los ficheros de procesador reales, sin coste de computo ni de almacenamiento. No debe confundirse con un modelo de codigo funcional ni emplearse en tareas de generacion reales.
+Es relevante unicamente en el contexto de pruebas de integracion y validacion de pipelines: permite comprobar que el codigo de carga, tokenizacion y ejecucion funciona con vLLM sin necesidad de descargar el checkpoint completo. La model card etiqueta explicitamente el artefacto como `test-artifact` para excluirlo de busquedas de modelos candidatos. No debe confundirse con un modelo de generacion de codigo funcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPTBigCode (GPTBigCodeForCausalLM), transformer causal decoder-only |
+| Arquitectura | GPTBigCodeForCausalLM (transformer decoder-only) |
 | Parametros totales | 3.728.768 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
@@ -23,70 +23,67 @@ La relevancia de este artefacto es exclusivamente de ingenieria: permite a los m
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `GPTBigCodeForCausalLM`, un transformer causal decoder-only con atención multi-cabeza y sesgo en las proyecciones, tal como se define en la familia GPTBigCode. La configuracion se ha reducido mediante la regla generica de `sweep.py` del repositorio `transformers-mic`, manteniendo los mismos nombres de tensores que el checkpoint real y los mismos ficheros de procesador copiados byte a byte desde `bigcode/tiny_starcoder_py`: `generation_config.json`, `merges.txt`, `special_tokens_map.json`, `tokenizer.json`, `tokenizer_config.json` y `vocab.json`.
+El modelo emplea la arquitectura `GPTBigCodeForCausalLM`, la misma que el checkpoint base `bigcode/tiny_starcoder_py`. La configuracion ha sido reducida mediante la regla generica implementada en `sweep.py` del repositorio `huggingface/transformers-mic`, manteniendo la estructura de capas y los nombres de tensores identicos al checkpoint original. Los ficheros del procesador (`generation_config.json`, `merges.txt`, `special_tokens_map.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json`) se copiaron byte a byte desde `bigcode/tiny_starcoder_py`.
 
-No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y se generaron para superar la puerta de sensibilidad a las entradas del contrato. El fixture es finito en float32, bfloat16 y float16 (forward, perdida y gradientes), y se guarda en float32, el dtype por defecto con el que carga `bigcode/tiny_starcoder_py`. La clave de fixture es `060822cf2757` y cubre todos los checkpoints cuyos ficheros de procesador son identicos byte a byte y cuya config coincide tras el shrink.
+No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y superaron una puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato movio los logits al menos 0.001 (el caso mas debil, `attention_mask:all_ones`, produjo 0.549). Los pesos son finitos en float32, bfloat16 y float16 tanto en forward como en loss y gradientes. El artefacto se genero con `build_fixtures.py`, y `build.json` registra las fuentes fijadas, los resultados de las puertas y los hashes de los ficheros.
 
 ## Capacidades
 
-- Generacion de texto: tecnicamente el modelo puede ejecutar un forward pass y producir logits, pero al tener pesos aleatorios no genera texto coherente ni codigo funcional.
-- Razonamiento, matematicas y codigo: no disponible como capacidad real; el fixture no ha sido entrenado para ninguna tarea.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible; los ficheros de tokenizador provienen del modelo base, pero no hay garantia de comportamiento linguistico.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Validacion de contratos de framework: es su unica funcion real; sirve para verificar rutas de carga, tokenizacion y forward pass en vLLM y Transformers.
+- No es un modelo funcional: los pesos son aleatorios y no producen texto coherente ni codigo valido.
+- Sirve como fixture de integracion para validar la carga del modelo con vLLM y el backend de Transformers.
+- Permite verificar el contrato de entradas y salidas (tokenizacion, `attention_mask`, `generation_config`) sin descargar el checkpoint completo.
+- Reproduce los nombres de tensores del checkpoint real, lo que facilita probar rutinas de carga y conversion de pesos.
+- Compatible con ejecucion en float32, bfloat16 y float16 (forward, loss y gradientes finitos).
+- No soporta tool calling, agentes, vision, audio ni modo thinking.
+- No tiene capacidades multilingues evaluadas.
 
 ## Casos de uso
 
-- Pruebas de integracion en CI/CD para vLLM: el fixture permite verificar que la ruta de carga de modelos GPTBigCode en vLLM funciona sin descargar el checkpoint completo, reduciendo el tiempo y el coste de las pruebas de regresion.
-- Validacion de contratos de Transformers: el directorio `integrations/transformers/expectations` permite comprobar que las salidas esperadas (logits, formas, dtypes) coinciden con lo que el framework declara, detectando regresiones en la API.
-- Pruebas de serializacion y carga de safetensors: al conservar los mismos nombres de tensores que el checkpoint real, sirve para validar pipelines de conversion, sharding y carga en float32, bfloat16 y float16.
-- Verificacion de tokenizadores: los ficheros de procesador copiados byte a byte permiten probar la tokenizacion y decodificacion sin depender del modelo completo.
-- Pruebas de sensibilidad a entradas: el registro de la puerta de sensibilidad (perturbaciones que mueven los logits al menos 0,001) permite validar que un cambio en las entradas del contrato produce un cambio medible en la salida.
-- Desarrollo de herramientas de "shrink" de modelos: el repositorio documenta como se genero el fixture, lo que sirve como referencia para construir fixtures similares de otros checkpoints.
+- Pruebas de integracion con vLLM: el fixture permite validar el flujo de carga del modelo y la generacion con el backend de Transformers sin necesidad de descargar `bigcode/tiny_starcoder_py` completo, reduciendo el coste de CI.
+- Validacion de contratos de despliegue: el directorio `integrations/vllm/transformers/expectations` documenta las expectativas del framework, y el fixture sirve para comprobar que una version de vLLM las cumple.
+- Test de rutinas de carga de safetensors: al mantener los mismos nombres de tensores que el checkpoint real, se pueden probar funciones de carga, mapeo y validacion de shapes.
+- Verificacion de tokenizadores: los ficheros del procesador son identicos byte a byte al original, por lo que sirve para probar pipelines de tokenizacion y `generation_config`.
+- Pruebas de estabilidad numerica: el fixture es finito en float32, bfloat16 y float16, lo que permite validar rutas de computo en distintas precisiones.
+- Regresion en pipelines de CI/CD: al ser un repositorio de 0.0 GB, se puede incluir en suites de test automatizadas con coste de descarga minimo.
+- Validacion de la puerta de sensibilidad a la entrada: el registro en `build.json` permite reproducir y comprobar el criterio de aceptacion del fixture.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, no tiene sentido evaluar MMLU, HumanEval, GSM8K ni metricas similares.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, no tiene sentido evaluar su rendimiento en tareas de generacion de codigo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (3,7 M de parametros, aproximadamente 15 MB de pesos); en la practica cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
-- Cabe en consumer GPU: si, en cualquier GPU con al menos 1 GB de VRAM.
-- Opciones de despliegue: vLLM (objetivo del fixture), Transformers, llama.cpp y Ollama no estan confirmados para este fixture; el contrato solo documenta compatibilidad con vLLM y Transformers.
-- Latencia y throughput: no disponible; al ser un fixture de validacion no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (3.7M parametros), practicamente despreciable.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere aceleradores de datacenter.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: vLLM con backend de Transformers (segun la model card), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta.
+- Latencia y throughput: no disponibles; al ser un fixture no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia |
-|---|---|---|---|---|
-| `huggingface-mic-temp/tiny_starcoder_py-vllm-mic` | 3,7 M | no disponible | Fixture de integracion (pesos aleatorios) | no disponible |
-| `bigcode/tiny_starcoder_py` | ~164 M | no disponible | Modelo de codigo entrenado (StarCoder Python tiny) | no disponible en la informacion proporcionada |
-| `bigcode/starcoder` | ~15,5 B | no disponible | Modelo de codigo a gran escala | no disponible en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tiny_starcoder_py-vllm-mic | 3.728.768 | no disponible | Fixture de test | no disponible | Hugging Face |
+| bigcode/tiny_starcoder_py | no disponible en la informacion | no disponible | Generacion de codigo (modelo real) | no disponible en la informacion | Hugging Face |
+| Otros fixtures de transformers-mic | variable | no disponible | Validacion de contratos | no disponible | Hugging Face |
 
-La comparativa es limitada: el fixture no es funcionalmente equivalente a ningun modelo de codigo, ya que no ha sido entrenado. Su unico punto de comparacion relevante es el checkpoint base del que deriva, del que conserva arquitectura y procesador pero no los pesos ni las capacidades.
+La comparativa relevante es con `bigcode/tiny_starcoder_py`, del que este artefacto es una version reducida con pesos aleatorios. No se dispone de datos de benchmarks ni de licencia para ninguno de los dos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: los pesos son aleatorios (semilla 17) y no producen texto ni codigo coherente.
-- Etiquetado como `test-artifact`: el autor lo excluye explicitamente de la busqueda de modelos candidatos; no debe emplearse en produccion ni en evaluaciones de calidad.
-- Sesgos conocidos: no disponible; al no haber entrenamiento no se han evaluado sesgos.
-- Riesgo de alucinacion: total, en el sentido de que las salidas son ruido sin relacion con la entrada mas alla de la sensibilidad minima verificada.
-- Limitaciones de contexto o idioma: no disponible; no se documenta longitud de contexto ni cobertura linguistica.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible en la informacion proporcionada; al derivar de `bigcode/tiny_starcoder_py` habria que consultar la licencia del modelo base antes de cualquier uso.
-- Caveat para produccion: no desplegar bajo ninguna circunstancia; su unico uso legitimo es la validacion de contratos de framework en entornos de prueba.
-- El repositorio tiene 0 descargas y 0 likes, lo que confirma su naturaleza de artefacto interno de pruebas.
+- Los pesos son aleatorios: el modelo no genera texto ni codigo coherente. No debe usarse en produccion ni en evaluaciones de calidad.
+- Etiquetado como `test-artifact` para excluirlo de busquedas de modelos candidatos; usarlo fuera de contextos de prueba es un error.
+- La licencia no esta disponible en la informacion, lo que impide confirmar condiciones de uso comercial.
+- No se documentan sesgos porque no hay entrenamiento ni datos reales detras.
+- La longitud de contexto no esta disponible; la configuracion reducida puede diferir de la del checkpoint original.
+- El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos pueden no estar completos o que el empaquetado es minimo; conviene verificar antes de usarlo como fixture.
+- No hay garantia de que la configuracion reducida reproduzca el comportamiento del checkpoint real mas alla de la estructura de tensores y el procesador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/huggingface-mic-temp/tiny_starcoder_py-vllm-mic
+- Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/tiny_starcoder_py-vllm-mic
 - Modelo base: https://huggingface.co/bigcode/tiny_starcoder_py
-- Manifiesto de contrato: `integration.json` (en el repositorio)
-- Uso con Transformers: `integrations/transformers/usage.md` (en el repositorio)
-- Expectativas de Transformers: `integrations/transformers/expectations` (en el repositorio)
-- Procedencia del fixture: `build.json` (en el repositorio)
-- Documentacion del shrink: https://huggingface-mic-mic-coverage.static.hf.space/shrink/tiny_starcoder_py-vllm-mic.html
-- Script de construccion: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
-- Regla de shrink: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
+- Script de reduccion: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script de construccion de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Documentacion del proceso de reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/tiny_starcoder_py-vllm-mic.html

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Paragraph-Turbo es un modelo publicado en Hugging Face por el usuario u organización `quantilimited` bajo licencia Apache 2.0. La model card asociada al repositorio no contiene más metadatos que la declaración de licencia, por lo que no es posible determinar a partir de la información disponible qué tipo de modelo es, qué arquitectura emplea, qué tarea resuelve ni qué capacidades ofrece. El repositorio no registra descargas y cuenta con un único "like", lo que sugiere una publicación muy reciente o con escasa difusión.
+Paragraph-Turbo es un ajuste fino (fine-tuning) del modelo Qwen3.5-9B, publicado por el usuario quantilimited en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, capaz de procesar simultáneamente imagenes y texto como entrada, heredando la arquitectura `qwen3_5_text` del modelo base de Unsloth. Con 9.653.104.368 parametros totales (aproximadamente 9,65 mil millones), se posiciona en la gama media de modelos densos con capacidad de vision.
 
-El identificador del modelo ("Paragraph-Turbo") apunta, por convención de nombres, a una posible orientación hacia la generación o el procesamiento de párrafos de texto, pero se trata de una inferencia nominal y no de un dato confirmado. No hay información sobre parámetros, longitud de contexto, idiomas soportados ni formato de pesos.
+El modelo se ha entrenado utilizando Unsloth y la libreria TRL de Hugging Face, lo que segun la model card permite un entrenamiento "2x mas rapido" en comparacion con los metodos convencionales. La licencia es Apache 2.0, lo que facilita su uso comercial sin restricciones adicionales significativas. El repositorio ocupa 38,6 GB, lo que sugiere que se distribuyen pesos en formato safetensors (posiblemente en fp16 o bf16 junto con los pesos del proyector visual).
 
-Dado que la model card está vacía más allá de la licencia, esta ficha recoge de forma explícita los datos ausentes como "no disponible" en todas las secciones técnicas. Cualquier evaluación de idoneidad para producción requeriría consultar directamente el repositorio o contactar con el autor, ya que la información pública actual no permite caracterizar el modelo.
+La relevancia de este modelo radica en su naturaleza de ajuste fino especializado sobre una base reciente (Qwen3.5), orientado a tareas conversacionales y de generacion de texto con soporte de imagenes. Sin embargo, la informacion publicada por el autor es extremadamente escasa: no se detallan los datos de entrenamiento, el proposito especifico del ajuste ni los resultados obtenidos, lo que limita considerablemente la evaluacion objetiva de sus capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer denso multimodal (qwen3_5_text), basado en Qwen3.5-9B |
+| Parametros totales | 9.653.104.368 (aproximadamente 9,65 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio contiene safetensors; no se confirman versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (segun la model card; no se detallan otros idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), ni sobre el volumen o la composición de los datos de entrenamiento, ni sobre posibles fases de ajuste (RLHF, DPO, SFT). La model card del repositorio contiene únicamente la declaración de licencia Apache 2.0, sin sección de descripción técnica, sin detalles de entrenamiento y sin innovaciones destacadas documentadas.
+El modelo hereda la arquitectura del Qwen3.5-9B en su variante de texto (`qwen3_5_text`), un transformer denso de aproximadamente 9,65 mil millones de parametros. Al tratarse de un modelo image-text-to-text, incorpora un codificador visual y un proyector que mapea las representaciones de imagen al espacio de embeddings del modelo de lenguaje, permitiendo la entrada conjunta de imagenes y texto. No se dispone de informacion detallada sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni sobre innovaciones como atencion lineal o decodificacion especulativa.
 
-Tampoco se indica el número de tokens de entrenamiento, el corpus utilizado, el tokenizador empleado ni si el modelo incorpora técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. Toda esta información debe considerarse "no disponible" a efectos de esta ficha.
+En cuanto al entrenamiento, la unica informacion proporcionada es que se realizo un fine-tuning sobre `unsloth/Qwen3.5-9B` utilizando Unsloth y TRL, con una mejora de velocidad de 2x. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de RLHF, DPO o SFT, ni el proposito concreto del ajuste (el nombre "Paragraph-Turbo" sugiere una posible orientacion a generacion de parrafos, pero no se confirma). Tampoco se detalla si se congelaron capas o se entreno el modelo completo.
 
 ## Capacidades
 
-- Generación de texto: no confirmada por la documentación disponible.
-- Razonamiento, matemáticas y código: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas en los metadatos).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3.5-9B.
+- Procesamiento de imagenes junto con texto (image-text-to-text), lo que permite tareas de comprension visual y respuesta basada en imagenes.
+- Razonamiento y generacion de codigo: capacidades presumibles del modelo base, aunque no verificadas en este ajuste fino.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: la model card solo declara ingles; el modelo base Qwen3.5 podria soportar mas idiomas, pero no se confirma para este ajuste.
+- Capacidades especiales (modo thinking, audio): no disponibles.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin información sobre las capacidades del modelo. La model card no describe tareas, dominios ni modalidades, y los metadatos de Hugging Face no incluyen pipeline, idiomas ni datasets de entrenamiento. A continuación se indican únicamente escenarios genéricos que requerirían validación previa contra el modelo real:
-
-- Procesamiento de párrafos de texto: el nombre del modelo sugiere una posible orientación hacia tareas de segmentación, reescritura o generación a nivel de párrafo, pero esta hipótesis no está respaldada por la documentación y exigiría una evaluación empírica antes de cualquier uso.
-- Integración en pipelines de NLP: solo procedente tras verificar el formato de pesos, el tokenizador y los requisitos de inferencia, datos que no están publicados.
-- Evaluación comparativa interna: el modelo podría utilizarse como punto de referencia en experimentos, siempre que se documenten sus características reales mediante pruebas directas.
-- Cualquier otro caso de uso (atención al cliente, generación de código, agentes, RAG, etc.) queda condicionado a la confirmación de capacidades que la documentación actual no acredita.
+- Descripcion automatica de imagenes en ingles: el modelo puede recibir una imagen y generar un parrafo descriptivo, aprovechando su naturaleza image-text-to-text.
+- Asistente conversacional multimodal: integracion en interfaces de chat donde el usuario adjunta capturas o fotografias y espera respuestas textuales contextualizadas.
+- Extraccion de informacion de documentos escaneados: dado que acepta imagenes, podria emplearse para transcribir o resumir contenido visual, aunque sin garantias de precision OCR.
+- Generacion de contenido editorial a partir de imagenes: redaccion de pies de foto, resumenes o articulos breves en ingles a partir de material grafico.
+- Prototipado rapido de aplicaciones de vision-lenguaje: al ser un modelo de ~9,65B con licencia Apache 2.0, es adecuado para experimentacion en entornos de investigacion y desarrollo.
+- Fine-tuning adicional o destilacion: al estar disponible en safetensors y con licencia permisiva, puede servir como punto de partida para ajustes especificos en dominios concretos.
+- Evaluacion comparativa de ajustes finos: util para investigadores que estudien el impacto de fine-tunings con Unsloth sobre modelos Qwen3.5.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al desconocerse el formato de pesos y la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 19-20 GB solo para los pesos, mas overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto corto.
+- VRAM estimada en cuantizacion 8 bits: alrededor de 10-11 GB, viable en GPUs consumer de gama alta.
+- VRAM estimada en cuantizacion 4 bits: alrededor de 6-7 GB, aunque no se confirma la existencia de pesos cuantizados en el repositorio.
+- GPUs recomendadas: A100 40GB/80GB, H100 para produccion; RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090/4080 para cuantizacion 8 bits.
+- Cabe en GPU consumer: si, en RTX 4090/3090 en fp16 con contexto limitado, y en GPUs de 12-16 GB con cuantizacion.
+- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (tag presente), vLLM (compatible con arquitecturas Qwen, aunque no confirmado para esta variante), llama.cpp/Ollama solo si se generan pesos GGUF (no disponibles en el repo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la arquitectura, el tamaño, el contexto y el rendimiento del modelo. La información pública de Paragraph-Turbo no permite identificar una categoría de comparación (modelo de lenguaje pequeño, modelo de embeddings, modelo especializado en párrafos, etc.).
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Disponibilidad |
+|---|---|---|---|---|---|
+| Paragraph-Turbo (este) | ~9,65B | No disponible | Apache 2.0 | Si (image-text-to-text) | Hugging Face |
+| Qwen3.5-9B (base) | ~9B | No disponible | Apache 2.0 (presumible) | Si (variante texto) | Hugging Face |
+| Qwen2.5-VL-7B | ~7B | 128K (segun version) | Apache 2.0 | Si | Hugging Face |
+| Llama 3.2 11B Vision | ~11B | 128K | Llama 3.2 Community License | Si | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Paragraph-Turbo | no disponible | no disponible | Apache 2.0 | Hugging Face (quantilimited/Paragraph-Turbo) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa se basa en caracteristicas generales de la categoria; no se dispone de datos de rendimiento de Paragraph-Turbo para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Documentación insuficiente: la model card no describe arquitectura, entrenamiento, capacidades ni limitaciones, lo que impide una evaluación rigurosa previa al despliegue.
-- Sesgos conocidos: no disponible; al no documentarse los datos de entrenamiento, no es posible evaluar sesgos de dominio, idioma o demographicos.
-- Riesgo de alucinación: no evaluable sin información sobre la tarea y el entrenamiento del modelo.
-- Limitaciones de contexto e idioma: no disponible; los metadatos no declaran idiomas soportados.
-- Licencia: Apache 2.0 permite uso comercial y modificación, siempre que se conserven las atribuciones y avisos correspondientes; al no existir documentación adicional, no se conocen restricciones específicas del autor más allá de la licencia.
-- Madurez del repositorio: cero descargas registradas y un único "like" en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Producción: no se recomienda su uso en entornos productivos sin una evaluación empírica previa que cubra calidad, latencia, consumo de memoria y robustez.
+- Informacion muy limitada: la model card no detalla datos de entrenamiento, proposito del ajuste ni evaluaciones, lo que impide validar su calidad.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido falso o inventado, especialmente en tareas visuales sin contexto verificado.
+- Sesgos desconocidos: al no documentarse la composicion del dataset de ajuste, no se pueden identificar sesgos especificos.
+- Limitacion idiomatica: solo se declara ingles; el rendimiento en castellano no esta garantizado.
+- Contexto no especificado: se desconoce la ventana de contexto efectiva, lo que dificulta planificar su uso en tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen3.5 y de los pesos derivados.
+- Madurez: con solo 71 descargas y 1 like en el momento de la consulta, es un modelo poco validado por la comunidad; no se recomienda para produccion sin evaluacion previa.
+- Posible dependencia de la arquitectura `qwen3_5_text`: la compatibilidad con herramientas de inferencia puede ser limitada hasta que los frameworks la soporten plenamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/quantilimited/Paragraph-Turbo
-- Repositorio del autor: https://huggingface.co/quantilimited
-- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-9B
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- TRL (Hugging Face): https://github.com/huggingface/trl

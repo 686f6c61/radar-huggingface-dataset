@@ -2,98 +2,114 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLA-LatentKV-Looping-4Layer-HealProbe es un artefacto de investigación publicado por RESMP-DEV que aplica una retrofitalización de tipo MLA (Multi-head Latent Attention) sobre el checkpoint oficial `thinkingmachines/Inkling-2-Mini`. El modelo base emplea la arquitectura `inkling2_loop`, con 24 capas físicas, un núcleo de bucle que recorre las capas 6 a 17 tres veces por forward y un total de 26.395.327.584 parámetros. La modificación sustituye las cuatro capas de atención completa (5, 11, 17 y 23) por un operador `latent_kv` que factoriza las proyecciones de clave y valor a través de un latente de rango 512, manteniendo intactas las capas de ventana deslizante, la torre de visión, los expertos enrutados y la cabeza MTP.
+Inkling-2-Mini-MLA-LatentKV-Looping-4Layer-HealProbe es un artefacto de investigación publicado por RESMP-DEV que aplica una retrofricación de tipo MLA (multi-head latent attention) sobre los pesos oficiales del modelo multimodal `thinkingmachines/Inkling-2-Mini`. El modelo base es un transformer MoE multimodal (image-text-to-text) con 24 capas físicas, un núcleo de bucle que recorre las capas 6 a 17 tres veces por forward y un total de 26.395.327.584 parámetros. La modificación sustituye las proyecciones de clave y valor de las cuatro capas de atención completa (5, 11, 17 y 23) por una factorización de rango 512, reduciendo el coste de caché KV por token de 4096 a 1152 bytes en BF16.
 
-El objetivo es reducir el coste del KV cache en contextos largos: cada slot de atención completa pasa de 4096 a 1152 bytes por token en BF16, lo que lleva el término creciente del cache de 32.768 a 9.216 bytes por token. En un contexto de 1M de tokens, esto supone 8,739 GiB de KV cache por sesión frente a 30,674 GiB del modelo base, permitiendo aproximadamente 4,58 sesiones concurrentes en un presupuesto de 40 GiB frente a 1,30 del original.
+El checkpoint no está entrenado de forma completa: solo se ha aplicado una sonda de curación (heal probe) de 16.384 tokens con 32 pasos de optimizador sobre un corpus agéntico propio, además de 26.738.688 parámetros LoRA de rango 64 sobre las proyecciones de atención. Según la model card, esta sonda recupera el 98,0 % del daño de inicialización medido en una porción de validación pequeña, pero no constituye un benchmark ni un proceso de SFT o RL. El autor lo describe explícitamente como un artefacto de investigación que demuestra una ruta de reparación medida, no como un modelo listo para producción.
 
-Es crucial señalar que este checkpoint **no está entrenado** para uso productivo. Se trata de un retrofit estructural más una sonda de curación (heal probe) de 16.384 tokens: 32 pasos de optimizador sobre un corpus agéntico propio. No se ha ejecutado pretraining continuado completo, SFT ni RL. La sonda recupera el 98,0 % del daño de inicialización en una porción retenida, pero esa porción mide daño, no rendimiento de benchmark. Es un artefacto de investigación que demuestra una ruta de reparación medida, no un modelo listo para producción.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica concreta de reducción de caché KV en modelos con bucle de capas, donde las capas repetidas dominan el término de memoria; por otro, sirve de ejemplo metodológico de cómo medir el daño estructural de un parche y su reparación con una cantidad mínima de cómputo. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors BF16, con un tamaño de repositorio de 53,2 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop` (transformer con núcleo de bucle 6..17, 3 pasadas), MoE, atención híbrida con capas de ventana deslizante y capas de atención completa retrofiltradas a `latent_kv` (MLA de rango 512) |
-| Parámetros totales | 26.395.327.584 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible explícitamente; la model card calcula extrapolaciones a 1M de tokens |
-| Tipos de cuantización | BF16 (el artefacto está dequantizado desde NVFP4/MXFP8 del base y es entrenable); no se documentan otros formatos |
+| Arquitectura | `inkling2_loop`: transformer MoE multimodal con 24 capas físicas, núcleo de bucle en capas 6..17 con 3 pasadas por forward; atención completa en capas 5, 11, 17 y 23, ventana deslizante en el resto |
+| Parametros totales | 26.395.327.584 (26,4 mil millones) |
+| Parametros activos | no disponible (es MoE, pero la model card no publica el recuento de expertos activos ni la proporción de activación) |
+| Longitud de contexto | no disponible de forma explícita; la model card calcula escenarios a 1M de tokens como extrapolación del diseño de caché, no como contexto entrenado |
+| Tipos de cuantizacion | el artefacto se distribuye en BF16 (descuantizado desde el checkpoint base, que está en NVFP4/MXFP8); no se enumeran otras cuantizaciones publicadas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, con código personalizado (`custom_code`, `trust_remote_code` necesario) |
+| Formato de pesos | safetensors (BF16), con código personalizado `custom_code` para el operador `latent_kv` |
+| Parametros nuevos del parche | 8.915.040 en total, 2.228.760 por capa parcheada |
+| Parametros LoRA de la sonda | 26.738.688 (rango 64, alpha 64, sobre proyecciones de atención) |
+| Capas reemplazadas | 5, 11, 17 y 23 (todas las de atención completa) |
+| Capas intactas | ventana deslizante, torre de visión, expertos enrutados, cabeza MTP |
+| Rango latente KV | 512 |
+| Coste de caché KV | 1152 bytes/token BF16 por ranura parcheada frente a 4096 del base; término creciente total de 9216 frente a 32768 bytes/token |
+| Tamaño del repositorio | 53,2 GB |
+| Descargas | 76 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `inkling2_loop` organiza 24 capas físicas con un núcleo de bucle que ejecuta las capas 6 a 17 tres veces por forward. La retrofitalización reemplaza las cuatro capas de atención completa (5, 11, 17, 23) por un operador `latent_kv`: las proyecciones `k_proj` y `v_proj` originales se sustituyen por `kv_a_proj` (hidden size a rango 512) con una escala por canal `kv_a_scale`, seguida de `kv_b_k` y `kv_b_v` (rango 512 a las dimensiones de cabeza de clave y valor). Los factores latentes se inicializan mediante SVD truncada de las proyecciones concatenadas de clave y valor del base, lo que hace que el operador arranque cerca del modelo original. Se conservan bit a bit `q_proj`, `o_proj`, el sesgo de posición relativa, los sumideros de atención aprendidos, las convoluciones cortas y la salida con compuerta de las capas reemplazadas.
+El modelo base `Inkling-2-Mini` emplea una arquitectura `inkling2_loop` con 24 capas físicas donde el núcleo de bucle (capas 6 a 17) se ejecuta tres veces por forward. Cuatro capas realizan atención completa con softmax y el resto usa ventana deslizante. La modificación de RESMP-DEV sustituye en esas cuatro capas las proyecciones `k_proj` y `v_proj` por un operador `latent_kv`: una proyección `kv_a_proj` del tamaño oculto a rango 512 con escala por canal `kv_a_scale`, seguida de `kv_b_k` y `kv_b_v` que expanden de vuelta a las dimensiones de cabeza de clave y valor. Los factores latentes se inicializan mediante SVD truncada de las proyecciones base concatenadas, lo que hace que el operador arranque cerca del modelo original, a diferencia de variantes con recurrencia de puerta cero. Se conservan bit a bit `q_proj`, `o_proj`, el sesgo de posición relativa, los sumideros de atención aprendidos, las convoluciones cortas y la salida con puerta.
 
-La modificación añade 8.915.040 parámetros nuevos (2.228.760 por capa parcheada) y no elimina ningún tensor. Sobre esto se aplica una sonda de curación con 26.738.688 parámetros LoRA (rango 64, alpha 64) sobre las proyecciones de atención, sumando 35.653.728 parámetros entrenables. El entrenamiento de la sonda consiste exactamente en 32 pasos de optimizador de 512 tokens (16.384 tokens), semilla 20261130, AdamW con dos grupos de parámetros (parámetros del parche a 1,444e-4, adaptadores LoRA a 5,174e-4), decaimiento coseno desde el primer paso, sin warmup, clipping de gradiente a 1.0, sobre un flujo de corpus empaquetado de 1270 registros agénticos propios con separación por EOS y barajado.
-
-La innovación técnica clave es el ahorro de cache: cada slot de atención completa parcheado almacena un latente de 512 dimensiones más 64 taps de convolución corta dinámica por token, es decir, 1152 bytes por token en BF16. Como las capas 11 y 17 se visitan tres veces por el bucle, parchear las cuatro capas de atención completa reduce el término creciente del cache de 32.768 a 9.216 bytes por token. Las 20 capas de ventana deslizante contribuyen un término acotado de 0,156 GiB por sesión a 1M de contexto.
+El entrenamiento aplicado es mínimo: una sonda de curación de 16.384 tokens (32 pasos de 512 tokens), semilla 20261130, AdamW con dos grupos de parámetros (parámetros del parche a 1,444e-4 y adaptadores LoRA a 5,174e-4), decaimiento coseno desde el primer paso, sin warmup, recorte de gradiente a 1,0, sobre un corpus agéntico propio. No se ha ejecutado preentrenamiento continuado completo, SFT ni RL. La innovación técnica principal es el propio operador `latent_kv` sin RoPE y el análisis cuantificado de cómo el bucle de capas amplifica el coste de caché: las capas 11 y 17 se visitan tres veces, por lo que parchearlas es lo que reduce de forma efectiva el término creciente de caché de 32.768 a 9.216 bytes por token.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno, heredadas del modelo base.
-- Procesamiento de imagen y texto (`image-text-to-text`), con torre de visión intacta.
-- Soporte de arquitectura MoE con expertos enrutados preservados.
-- Cabeza MTP (multi-token prediction) intacta.
-- Capacidad de ejecutar el núcleo de bucle tres veces por forward, lo que multiplica la profundidad efectiva sin aumentar el número de capas físicas.
-- No se documentan capacidades específicas de tool calling, function calling, agentes o modo thinking en la información disponible.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento conversacional multi-turno, heredados del modelo base multimodal.
+- Procesamiento de imagen y texto conjuntamente (`image-text-to-text`), con torre de visión intacta.
+- Mezcla de expertos (MoE) con expertos enrutados preservados del base.
+- Cabeza MTP (multi-token prediction) conservada del checkpoint original.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la model card; debe validarse empíricamente antes de asumirlo.
+- Razonamiento agéntico multi-paso: el corpus de la sonda es agéntico, pero el modelo no ha recibido SFT específico de agentes.
+- Capacidades multilingües: no disponibles; la model card no documenta idiomas.
+- Modo de pensamiento (thinking): el nombre del modelo base (`thinkingmachines/Inkling-2-Mini`) sugiere linaje con modelos de razonamiento, pero no se documenta el uso de etiquetas think en esta ficha.
+- Eficiencia de caché KV mejorada: 1152 bytes/token por ranura parcheada frente a 4096 del base, lo que multiplica la concurrencia teórica a contexto largo.
 
 ## Casos de uso
 
-- Investigación sobre eficiencia de KV cache: el artefacto sirve para medir empíricamente el ahorro de memoria de un retrofit MLA sobre un transformer con bucle, comparando 1152 frente a 4096 bytes por token en BF16 y validando el cálculo de concurrencia en presupuestos de 40 GiB.
-- Estudio de recetas de curación (healing): la sonda de 16.384 tokens con 32 pasos y LoRA de rango 64 proporciona una receta reproducible para medir cuánto daño de inicialización se recupera tras una retrofitalización estructural, con datos de entropía cruzada en ventanas disjuntas.
-- Análisis de sensibilidad al flujo de datos: la model card documenta que el mismo presupuesto sobre un flujo de ventana fija alcanza 1,6283 nats frente a 1,5183 con el empaquetador de corpus completo, lo que permite estudiar cómo el diseño del stream afecta a la reparación.
-- Comparación de variantes de retrofit: el artefacto se compara explícitamente con un hermano de tres capas (0,0398 nats peor con error estándar de 0,0095, y las ocho ventanas prefieren el de tres capas), útil para decidir cuántas capas parchear según el compromiso memoria-calidad.
-- Prototipado de serving con contextos largos: las extrapolaciones a 1M de tokens (8,739 GiB de KV cache por sesión) permiten dimensionar despliegues hipotéticos antes de entrenar la variante definitiva.
-- Docencia y divulgación sobre atención latente: el operador `latent_kv` con inicialización por SVD truncada y sin RoPE es un ejemplo concreto y medido de cómo factorizar claves y valores preservando el resto de la capa bit a bit.
+- Investigación sobre eficiencia de caché KV en modelos con bucle de capas: el artefacto sirve para reproducir y medir el efecto de factorizar las proyecciones K/V en las capas que el bucle visita varias veces, comparando el coste de 1152 frente a 4096 bytes por token.
+- Estudio metodológico de reparación de parches estructurales: la sonda de curación de 16.384 tokens y su protocolo de medición de entropía cruzada en ventanas disjuntas de 512 tokens son un ejemplo replicable para cuantificar el daño de inicialización y su recuperación.
+- Evaluación de concurrencia a contexto largo en servidores con presupuesto de KV limitado: el cálculo de 4,58 sesiones concurrentes frente a 1,30 en un presupuesto de 40 GiB es útil para dimensionar despliegues experimentales con vLLM o TGI que soporten el operador personalizado.
+- Base para experimentos de destilación o continued pretraining: al estar en BF16 y ser entrenable, puede servir como punto de partida para quien quiera entrenar de verdad el operador `latent_kv` con un corpus mayor.
+- Análisis de atención multimodal con caché reducida: la torre de visión intacta permite estudiar si la factorización latente degrada la comprensión de imagen en tareas image-text-to-text.
+- Docencia y divulgación sobre arquitecturas MoE con bucle: el contraste entre el artefacto de cuatro capas y su hermano de tres capas (0,0398 nats de diferencia en la porción pequeña, 0,0272 en la grande) ilustra el compromiso entre ahorro de caché y calidad.
+- Pruebas de integración de `custom_code` en transformers: útil para validar pipelines que cargan modelos con operadores no estándar y pesos safetensors BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card proporciona únicamente entropía cruzada en nats sobre una porción agéntica propia (ocho ventanas disjuntas de 512 tokens, 4096 tokens de seis registros), medida con el desplazamiento de etiquetas del propio modelo sobre el artefacto BF16:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo reporta entropía cruzada en nats sobre un corpus agéntico propio, con dos porciones de evaluación:
 
-| Variante | CE en porción propia | Diferencia frente al base |
+| Variante | CE porción 8 ventanas (4096 tokens) | CE porción 64 ventanas (32.768 tokens) |
 |---|---|---|
-| Base `thinkingmachines/Inkling-2-Mini` | 1,5088 | 0 |
-| Este artefacto, sin entrenar | 1,9731 | +0,4643 |
-| Este artefacto, tras la sonda de curación de 16.384 tokens | 1,5183 | +0,0095 |
+| Base `thinkingmachines/Inkling-2-Mini` | 1,5088 | 1,1644 |
+| Este artefacto, sin entrenar | 1,9731 (+0,4643) | no disponible |
+| Este artefacto tras sonda de curación | 1,5183 (+0,0095, p = 0,673) | 1,1495 (−0,0149 frente a base, p = 0,0487) |
+| Hermano de tres capas (referencia) | 1,4785 (0,0398 mejor, SE 0,0095) | 1,1224 (0,0272 mejor, t(63) = −9,493) |
 
-La sonda recupera el 98,0 % del daño de inicialización. Frente al hermano de tres capas, este artefacto es 0,0398 nats peor con error estándar de 0,0095, y las ocho ventanas prefieren el de tres capas. Sobre un flujo de entrenamiento de ventana fija (64 registros, una ventana repetida por paso), la escalera mejora en cada peldaño pero nunca baja de 1,6283 a 32.768 tokens; el mismo presupuesto sobre el empaquetador de corpus completo alcanza 1,5183.
+La sonda recupera el 98,0 % del daño de inicialización en la porción pequeña. En la porción grande, el artefacto queda 0,0149 nats por debajo del base (mejor) pero 0,0272 nats por encima del hermano de tres capas, con 58 de 64 ventanas favoreciendo a este último y un tamaño de efecto de 1,19. La model card advierte que la porción pequeña es una medición de daño, no un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 53,2 GB en safetensors, lo que en BF16 requiere del orden de 53 GB solo para pesos; no se documentan estimaciones de VRAM total con activaciones ni expertos enrutados.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño de pesos en BF16, un despliegue completo exige GPUs de 80 GB (A100/H100) o reparto multi-GPU.
-- ¿Cabe en GPU de consumo? En BF16, no: 26.395 millones de parámetros a 2 bytes por parámetro superan los 24 GB de una RTX 4090. No se documentan cuantizaciones GGUF ni versiones de 4 bits para este artefacto.
-- Opciones de despliegue: la librería es `transformers` con `custom_code` (requiere `trust_remote_code=True`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y el operador `latent_kv` personalizado probablemente requiera soporte específico en cada runtime.
-- Latencia y throughput: no disponibles. La model card solo ofrece cálculos de KV cache: 8,739 GiB por sesión a 1M de contexto frente a 30,674 GiB del base, y unas 4,58 sesiones concurrentes en 40 GiB de presupuesto de KV frente a 1,30 del base (cota superior que excluye pesos, expertos enrutados, activaciones y overhead de runtime).
+- VRAM estimada para inferencia: con 26,4 mil millones de parámetros en BF16, los pesos ocupan aproximadamente 52,8 GB; a 8 bits bajaría a unos 26,4 GB y a 4 bits a unos 13,2 GB, aunque no se publican cuantizaciones oficiales y el operador `latent_kv` requiere `custom_code`.
+- GPU recomendadas: para BF16 sin cuantizar, A100 80 GB, H100 80 GB o H200; para cuantización 8 bits, A100 40 GB o L40S 48 GB.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en BF16; en 4 bits podría intentarse en RTX 4090 o RTX 3090 (24 GB), pero sin garantías de que el código personalizado y la torre de visión funcionen correctamente.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada; vLLM, llama.cpp, Ollama y TGI no están confirmados para este operador personalizado y requerirían portar `latent_kv`.
+- Caché KV: 8,739 GiB por sesión a 1M de contexto en BF16 frente a 30,674 GiB del base; las 20 capas de ventana deslizante aportan 0,156 GiB por sesión a ese contexto.
+- Latencia y throughput: no disponibles; la model card solo ofrece un límite superior de concurrencia (4,58 sesiones en 40 GiB de presupuesto KV) que excluye pesos, expertos, activaciones y overhead de runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | KV cache a 1M (BF16) | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Caché KV/token (BF16) | Licencia | Estado |
 |---|---|---|---|---|---|
-| Este artefacto (4 capas parcheadas) | 26,40 B | no disponible | 8,739 GiB/sesión | Apache 2.0 | Experimental, no entrenado |
-| Hermano de 3 capas (mencionado en la model card) | no disponible | no disponible | no disponible | no disponible | Experimental; 0,0398 nats mejor |
-| Base `thinkingmachines/Inkling-2-Mini` | no disponible (origen del artefacto) | no disponible | 30,674 GiB/sesión | no disponible | Checkpoint oficial |
+| Este artefacto (4 capas MLA) | 26,4 mil M | no disponible (escenarios a 1M) | 9216 bytes (término creciente) | Apache 2.0 | Artefacto de investigación, no entrenado |
+| Hermano de tres capas (mismo autor) | no disponible | no disponible | menor que este artefacto | Apache 2.0 (presumible) | Artefacto de investigación |
+| `thinkingmachines/Inkling-2-Mini` (base) | 26,4 mil M | no disponible | 32768 bytes (término creciente) | no disponible en la información | Modelo base oficial |
+| Alternativas MLA de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La información disponible no incluye comparaciones con modelos de otras familias (Qwen, Llama, Mistral, etc.), por lo que no es posible establecer una comparativa externa.
+La comparación con modelos de otros autores no está disponible en la información proporcionada. La referencia más directa es el hermano de tres capas del mismo autor, que obtiene mejor entropía cruzada (1,1224 frente a 1,1495 en la porción grande) a costa de un ahorro de caché presumiblemente menor.
 
 ## Limitaciones y advertencias
 
-- **No entrenado**: el checkpoint no ha pasado por pretraining continuado, SFT ni RL; la sonda de curación son solo 32 pasos y 16.384 tokens. No debe usarse en producción tal cual.
-- **Daño residual medible**: incluso tras la curación, la entropía cruzada en la porción propia es 0,0095 nats peor que el base, y el artefacto es 0,0398 nats peor que el hermano de tres capas, con las ocho ventanas favoreciendo a este último.
-- **Sesgos**: no documentados en la información disponible; al derivar del base, hereda los sesgos de este, que tampoco se detallan.
-- **Alucinación**: no se documenta una evaluación específica; el riesgo es el del modelo base más el daño residual del retrofit.
-- **Idiomas**: no disponibles; no se especifica cobertura multilingüe.
-- **Contexto**: las cifras a 1M de tokens son extrapolaciones exactas del diseño de cache medido tras un forward de 16 tokens, no un forward real de 1M de tokens.
-- **Concurrencia**: la columna de sesiones concurrentes es un cálculo de presupuesto de KV que excluye pesos, expertos enrutados, activaciones y overhead de runtime; es una cota superior, no una capacidad de serving medida.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el estado experimental y la falta de entrenamiento hacen desaconsejable cualquier despliegue productivo.
-- **Dependencia de código personalizado**: requiere `trust_remote_code=True` y un operador `latent_kv` no estándar, lo que limita la portabilidad entre runtimes de inferencia.
-- **Sensibilidad al harness**: la model card advierte que una lectura anterior de que el parche no repara provenía de un harness que reutilizaba una única ventana de 512 tokens por paso, sobre el que el modelo memorizaba la ventana y perdía 0,806 nats en texto.
+- El checkpoint no está entrenado: solo ha recibido 32 pasos de optimizador sobre 16.384 tokens; no ha pasado por preentrenamiento continuado, SFT ni RL, y el autor lo declara no apto para uso directo.
+- La sonda de curación mide daño de inicialización en un corpus propio, no rendimiento en benchmarks estándar; las cifras de entropía cruzada no son comparables con MMLU, HumanEval o GSM8K.
+- En la porción pequeña, el artefacto no se separa estadísticamente del base (p = 0,673); en la grande, la mejora de 0,0149 nats está en el límite de detección (p = 0,0487).
+- El hermano de tres capas es mejor en 58 de 64 ventanas con tamaño de efecto 1,19, lo que sugiere que parchear las cuatro capas tiene un coste de calidad frente a parchear tres.
+- Los escenarios a 1M de contexto son extrapolaciones exactas del diseño de caché medidas tras un forward de 16 tokens, no forwards reales a 1M.
+- El límite de concurrencia (4,58 sesiones) excluye pesos, expertos enrutados, activaciones y overhead, por lo que es una cota superior, no una capacidad de servicio medida.
+- Requiere `trust_remote_code=True` y un operador `latent_kv` personalizado; la compatibilidad con vLLM, llama.cpp, Ollama y TGI no está confirmada.
+- Sesgos conocidos: no documentados en la model card; deben evaluarse empíricamente antes de cualquier uso.
+- Riesgo de alucinación: no cuantificado; al no haber SFT ni RL, el comportamiento conversacional puede degradarse respecto al base.
+- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado no entrenado del artefacto hace desaconsejable su despliegue en producción.
+- La cabeza MTP y los expertos enrutados se conservan, pero no se documenta si el parche afecta a su calibración.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RESMP-DEV/Inkling-2-Mini-MLA-LatentKV-Looping-4Layer-HealProbe
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Revisión del modelo base citada: `c9d028302cd0f035fdf8e7e91f089a4ce94d2195`
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado en la información proporcionada papers, blogs, repositorios o demos adicionales.
+- Paper, blog, repositorio o demo del operador `latent_kv`: no disponibles en la información proporcionada.

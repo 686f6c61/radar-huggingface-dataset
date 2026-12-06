@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Supernova Transformer V2 es un modelo de lenguaje causal (decoder-only) a nivel de caracter desarrollado por el usuario Supernova11c y publicado en Hugging Face bajo el identificador `Supernova11c/Supernova-Transformer-V2`. Se trata de un modelo de muy pequeno tamano, con 3.357.696 parametros entrenables, disenado especificamente para reproducir el comportamiento conversacional del denominado "Supernova conversational dataset". No es un modelo de proposito general: el propio autor indica que fue entrenado sobre datos conversacionales y de proyecto propios y que no debe interpretarse como un modelo de conocimiento general del mundo.
+Supernova Transformer V2 es un modelo de lenguaje causal (decoder-only) de escala muy reducida, desarrollado por Supernova11c (Supernova AI and Software Foundation). Se trata de un transformer character-level entrenado específicamente sobre el dataset conversacional propietario de Supernova, con el objetivo de reproducir el comportamiento conversacional y las respuestas de ese proyecto concreto. No es un modelo de propósito general ni pretende serlo: el propio autor lo describe como un modelo de ámbito restringido al dominio Supernova.
 
-La arquitectura es un Transformer clasico decoder-only con vocabulario de 131 simbolos (tokenizacion a nivel de caracter), hidden size de 256, 4 capas, 8 cabezas de atencion y dimension feed-forward de 1024. La longitud maxima de secuencia es de 512 tokens. El entrenamiento se realizo sobre un conjunto muy reducido de ejemplos (2601 de entrenamiento y 289 de validacion), alcanzando una perdida de validacion de 0.142253234871896 y una perplejidad de 1.152869, cifras coherentes con un corpus pequeno y muy ajustado al dominio.
+El modelo tiene 3.357.696 parámetros entrenables, una dimensión oculta de 256, 4 capas, 8 cabezas de atención, dimensión feed-forward de 1024 y una longitud máxima de secuencia de 512 tokens. El vocabulario es de solo 131 entradas (tokenización a nivel de carácter), con tokens especiales para PAD, BOS, USER, ASSISTANT y EOS. El checkpoint se distribuye en formato safetensors con verificación tensor a tensor respecto al checkpoint original de PyTorch.
 
-Su relevancia es limitada y de nicho: resulta util como caso de estudio de exportacion verificada de pesos (comprobacion tensor a tensor contra el checkpoint original de PyTorch), como base experimental para investigar modelos a nivel de caracter en nepalí e inglés, y como ejemplo de modelo minimo que cabe en cualquier hardware. Con cero descargas y cero "likes" en el momento de redactar esta ficha, no cuenta con adopcion ni validacion externa documentada.
+Su relevancia práctica es limitada fuera del ecosistema Supernova: por tamaño y vocabulario, es un modelo de juguete o de demostración más que una herramienta de producción. Resulta útil como referencia educativa de arquitectura transformer mínima, como base para experimentos de ajuste fino en dominios muy acotados, o como ejemplo de exportación limpia a safetensors con carga estricta de state-dict.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (a nivel de caracter) |
+| Arquitectura | Transformer decoder-only causal (character-level) |
 | Parametros totales | 3.357.696 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud maxima de secuencia) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (los tags del repositorio mencionan nepalí e inglés; la model card no lo detalla) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (solo safetensors en fp32/fp16 según checkpoint; no se documentan GGUF ni otras) |
+| Idiomas soportados | ne (neerlandés, según el campo `language` de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (53 tensores), con `config.json` y `vocab.json` |
 
-Datos adicionales de arquitectura: vocabulario de 131 tokens, hidden size de 256, 4 capas Transformer, 8 cabezas de atencion, dimension feed-forward de 1024. Los tensores de embedding de tokens y la cabeza de language modeling son parametros separados (no estan atados), aunque sus valores son identicos en el checkpoint original. Tokens especiales: `<PAD>` (0), `<BOS>` (1), `<USER>` (2), `<ASSISTANT>` (3), `<EOS>` (4). No existe token `<UNK>`.
+Otros datos técnicos: dimensión oculta 256, 4 capas, 8 cabezas de atención, dimensión feed-forward 1024, vocabulario de 131 entradas, embeddings de token y de posición separados, `tie_word_embeddings: false` (aunque los valores son idénticos en el checkpoint original, no están atados como parámetro). Tokens especiales: PAD=0, BOS=1, USER=2, ASSISTANT=3, EOS=4. No existe token UNK.
 
 ## Arquitectura y entrenamiento
 
-Se trata de un Transformer causal estandar, sin innovaciones arquitectonicas documentadas (no hay MoE, atencion lineal, decodificacion especulativa ni mecanismos hibridos). La unica particularidad reseñable es que opera a nivel de caracter con un vocabulario de solo 131 simbolos, lo que elimina la necesidad de un tokenizador subword y simplifica el pipeline, a costa de secuencias mas largas para representar el mismo texto. La atencion usa proyecciones `qkv` combinadas (`attn.qkv.weight`, `attn.qkv.bias`) y salida separada (`attn.out.weight`, `attn.out.bias`); el bloque feed-forward conserva los nombres `ff.0`, `ff.1` y `ff.2`.
+Arquitectura transformer decoder-only clásica con atención multi-cabeza estándar (proyección QKV fusionada en `attn.qkv`, salida `attn.out`), normalización LayerNorm (`ln1`, `ln_final`), feed-forward de dos capas (`ff.0`, `ff.2` con activación intermedia) y embeddings de token y de posición aprendidos (posición hasta 512). Los nombres de parámetros preservan el checkpoint original y la carga estricta con state-dict no presenta claves faltantes ni inesperadas.
 
-El entrenamiento se realizo sobre el dataset conversacional propio de Supernova, con 2601 ejemplos de entrenamiento y 289 de validacion. La mejor perdida de validacion registrada es 0.142253234871896 y la perplejidad de validacion 1.152869. No se documenta el numero total de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT mas alla del ajuste supervisado implicito en el corpus. La model card destaca que la exportacion a safetensors fue verificada tensor a tensor contra el checkpoint original de PyTorch mediante una carga estricta de `state-dict` sin claves faltantes ni inesperadas, y que el modelo completa correctamente un forward pass en CPU generando logits finitos.
+El entrenamiento se realizó sobre el dataset conversacional Supernova: 2.601 ejemplos de entrenamiento y 289 de validación. La mejor pérdida de validación reportada es 0,142253234871896 y la perplejidad de validación 1,152869. No se documentan número de tokens de entrenamiento, composición del dataset, ni uso de RLHF, DPO o técnicas de alineación. Tampoco se mencionan innovaciones como decodificación especulativa o atención lineal. El modelo se entrenó a nivel de carácter, lo que explica el vocabulario de 131 entradas y limita su generalización léxica.
 
 ## Capacidades
 
-- Generacion de texto conversacional a nivel de caracter, en el dominio especifico del dataset Supernova.
-- Modelado de turnos de dialogo mediante tokens especiales `<USER>` y `<ASSISTANT>`.
-- Generacion condicionada con `<BOS>` y terminacion mediante `<EOS>`.
-- Razonamiento general, conocimiento del mundo, matematicas y codigo: no documentado y altamente improbable dado el tamano y el corpus de entrenamiento.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas de forma explicita; los tags mencionan nepalí e inglés, pero el modelo es de caracteres y solo cubre los 131 simbolos de su vocabulario.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto causal a nivel de carácter, orientada a respuestas conversacionales en el estilo del proyecto Supernova.
+- Formato de diálogo mediante tokens especiales USER y ASSISTANT, con delimitadores BOS y EOS.
+- Reproducción de comportamiento conversacional específico del dominio Supernova (respuestas, tono y datos relacionados con el proyecto).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe: no disponible; el único idioma declarado es `ne`.
+- No se documentan modos especiales (thinking, visión, audio) ni capacidades matemáticas o de código más allá de lo que pueda aparecer en el corpus conversacional.
+- No es un modelo de conocimiento general del mundo, según indica explícitamente el autor.
 
 ## Casos de uso
 
-- Estudio de exportacion y verificacion de pesos: el modelo sirve como caso practico de como replicar un checkpoint de PyTorch en safetensors con carga estricta y validar la equivalencia tensor a tensor.
-- Prototipado y docencia: con 3,36 millones de parametros se puede entrenar, inspeccionar y depurar en un portatil, lo que lo hace util para explicar el funcionamiento interno de un Transformer causal paso a paso.
-- Investigacion sobre modelado a nivel de caracter: permite experimentar con tokenizacion por caracteres en nepalí e inglés sin depender de un tokenizador externo.
-- Base para fine-tuning de dominio muy concreto: su bajo coste computational permite reentrenarlo o ajustarlo sobre corpus conversacionales pequenos y especializados.
-- Despliegue en entornos embebidos o de bajos recursos: al ocupar unos pocos megabytes en precision completa, puede ejecutarse en CPU o en dispositivos con memoria muy limitada.
-- Generacion de plantillas de respuesta en un dominio cerrado: integrado en un sistema mas amplio, podria producir respuestas cortas y predecibles dentro de su ambito de entrenamiento, siempre con supervision humana.
-- Pruebas de pipelines de inferencia (transformers, servidores compatibles con endpoints): util para validar integraciones de infraestructura sin consumir GPUs caras.
+- Demostración educativa de arquitectura transformer: el modelo sirve para ilustrar el flujo completo de un decoder-only causal (embeddings, atención, FFN, LM head) con un checkpoint pequeño que cabe en CPU y se carga en segundos, útil en cursos y tutoriales.
+- Base para ajuste fino en dominios muy acotados: con 3,3 M de parámetros y vocabulario de 131 caracteres, se puede reentrenar o adaptar a un corpus conversacional específico (por ejemplo, un chatbot de un proyecto concreto) con recursos mínimos.
+- Pruebas de pipelines de exportación e integración: el repositorio incluye verificación tensor a tensor y carga estricta de state-dict, por lo que es útil como caso de prueba para validar herramientas de conversión, carga y serving de safetensors.
+- Reproducción de un asistente de marca o proyecto: si el corpus Supernova contiene las respuestas y el tono del proyecto, el modelo puede usarse para generar respuestas coherentes con esa identidad en un entorno controlado.
+- Experimentos de tokenización a nivel de carácter: sirve para estudiar el comportamiento de modelos character-level en diálogo, comparando con tokenizadores BPE en tareas de generación corta.
+- Prototipado rápido en CPU: al ser un modelo de 3,3 M de parámetros, permite iterar en local sin GPU, por ejemplo para probar prompts, plantillas de diálogo o estrategias de decodificación antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento documentados son de validacion interna:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de validación del propio entrenamiento:
 
 | Metrica | Valor |
 |---|---|
-| Perdida de validacion (mejor) | 0.142253234871896 |
-| Perplejidad de validacion | 1.152869 |
-| Ejemplos de validacion | 289 |
-| Forward pass en CPU | completado con logits finitos |
+| Pérdida de validación (mejor) | 0,142253234871896 |
+| Perplejidad de validación | 1,152869 |
+| Ejemplos de entrenamiento | 2.601 |
+| Ejemplos de validación | 289 |
 
-No se dispone de comparaciones con otros modelos en la informacion proporcionada.
+No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente despreciable. Con 3,36 millones de parametros, los pesos ocupan aproximadamente 13,4 MB en fp32 y 6,7 MB en fp16.
-- GPU recomendadas: cualquier GPU moderna, incluida una GTX 1050 o integradas recientes; tambien funciona en CPU sin problema.
-- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual e incluso en la mayoria de CPU. No requiere A100, H100 ni RTX 4090.
-- Opciones de despliegue: la libreria `transformers` de Hugging Face es la via documentada. No se publican pesos en GGUF, por lo que su uso con llama.cpp u Ollama requeriria una conversion previa. No hay informacion sobre compatibilidad con vLLM o TGI.
-- Latencia y throughput: no disponible. Dado el tamano, se espera latencia de milisegundos en CPU y sub-milisegundo en GPU, pero no hay cifras publicadas por el autor.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,3 M de parámetros ocupan unos 13 MB en fp32; el grueso del uso es el contexto y el vocabulario, irrelevante en la práctica). Cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: ninguna en particular; funciona en CPU, en GPUs integradas y en cualquier GPU dedicada (RTX 4090, A100, H100) sin aprovechar su capacidad. Para este tamaño, la CPU es la opción más razonable.
+- Cabe en consumer GPU: sí, en todas; también en Raspberry Pi y entornos similares.
+- Opciones de despliegue: carga directa con `transformers` y `safetensors`; el repositorio no incluye pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión previa. vLLM y TGI no están documentados para esta arquitectura concreta y su uso no aporta ventaja a este tamaño.
+- Latencia y throughput estimados: no disponibles de forma oficial; por el tamaño, la generación en CPU es de milisegundos por token en la mayoría de equipos modernos, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables documentados en la informacion proporcionada. Por categoria, se trata de un modelo a nivel de caracter de ~3,4 millones de parametros, un rango en el que no se han aportado referencias ni resultados de benchmarks que permitan una comparacion con datos verificables.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Supernova Transformer V2 | 3.357.696 | 512 | PPL validacion 1.152869 (datos propios) | no disponible | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de modelos comparables documentados en la información proporcionada. Por tamaño y naturaleza (character-level, dominio cerrado, 3,3 M de parámetros), no encaja en las categorías habituales de comparación (modelos de 1-7 B, instruct, multimodal). Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio cerrado: el autor advierte explicitamente de que no debe interpretarse como un modelo de conocimiento general del mundo.
-- Riesgo elevado de alucinacion fuera de su ambito: entrenado con solo 2601 ejemplos, cualquier consulta ajena al dataset Supernova producira salidas poco fiables.
-- Ausencia de token `<UNK>`: al ser un modelo a nivel de caracter con vocabulario de 131 simbolos, cualquier caracter fuera de ese vocabulario no tiene representacion definida, lo que limita el texto de entrada.
-- Idioma y cobertura: la model card no especifica idiomas con precision; los tags mencionan nepalí e inglés, pero no hay datos de cobertura real ni evaluacion multilingue.
-- Contexto limitado a 512 tokens, insuficiente para conversaciones largas o documentos extensos.
-- Licencia no disponible: sin licencia declarada, no puede asumirse permiso para uso comercial ni redistribucion. Conviene contactar con el autor antes de cualquier uso en produccion.
-- Perplejidad de 1.152869 muy cercana a 1: es esperable un ajuste casi memoristico al corpus de entrenamiento, indicativo de sobreajuste mas que de capacidad de generalizacion.
-- Sin adopcion ni validacion externa: cero descargas y cero "likes" en el momento de la ficha, sin evaluaciones independientes.
-- Para produccion real se recomienda tratar las salidas como no verificadas y aplicar supervision humana.
+- Modelo de dominio restringido: entrenado sobre el corpus conversacional Supernova; no debe usarse como modelo de conocimiento general.
+- Vocabulario de 131 caracteres: la tokenización a nivel de carácter limita la calidad y la fluidez en textos largos y en idiomas distintos del declarado.
+- Contexto muy corto: 512 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Riesgo alto de alucinación fuera de su dominio: al no tener conocimiento general, cualquier pregunta fuera del corpus Supernova producirá respuestas sin fundamento.
+- Sesgos: no documentados; el corpus de entrenamiento es pequeño (2.601 ejemplos) y específico, por lo que los sesgos del dataset se reflejarán en las salidas.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor (correo indicado en la model card) antes de cualquier despliegue en producción.
+- Idiomas: solo se declara `ne` (neerlandés); el soporte de castellano no está garantizado.
+- Sin datos de benchmarks ni de evaluación independiente; las métricas reportadas son de validación interna y no comparables con otros modelos.
+- El repositorio tiene 69 descargas y 0 likes, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Supernova11c/Supernova-Transformer-V2
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/Supernova11c/Supernova-Transformer-V2
+- Contacto del autor (según model card): Supernova11c.np@gmail.com
+- Repositorio GitHub del autor (referenciado en la model card vía enlace de imagen): no disponible como URL directa en la información proporcionada
+- Paper, blog o demo: no disponibles

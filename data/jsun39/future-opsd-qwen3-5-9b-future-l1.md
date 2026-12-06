@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Future-OPSD-Qwen3.5-9B-Future-L1 es un ajuste fino del modelo multimodal Qwen/Qwen3.5-9B desarrollado por Jingchen Sun (usuario jsun39 en Hugging Face) y presentado en el articulo *Learning Video Foresight Reasoning from Unlabeled Videos via On-Policy Self-Distillation*. El modelo esta especializado en prediccion de futuro sobre video: dado un clip observado, razona paso a paso y responde que ocurrira a continuacion en la escena. Se trata de un VLM (vision-language model) de 9.409.813.744 parametros con licencia Apache-2.0.
+Future-OPSD-Qwen3.5-9B-Future-L1 es un ajuste fino del modelo multimodal Qwen/Qwen3.5-9B realizado por Jingchen Sun (usuario jsun39) mediante la técnica Future-OPSD, presentada en el artículo *Learning Video Foresight Reasoning from Unlabeled Videos via On-Policy Self-Distillation* (arXiv:2611.26954). El modelo está especializado en predicción de futuro sobre vídeo: dado un clip observado, razona paso a paso y anticipa lo que ocurrirá a continuación. Resuelve el problema del entrenamiento de modelos de vídeo sin etiquetas de respuesta, usando pares pasado-futuro no anotados.
 
-La contribucion tecnica del trabajo es el metodo de entrenamiento Future-OPSD, una variante de destilacion on-policy con contexto privilegiado. El alumno solo ve el video pasado, mientras que un profesor congelado (copia del mismo modelo) ve ademas los fotogramas futuros reales y, por separado, los de un video no relacionado. La ventaja por token combina el contraste entre futuro real y futuro ajeno con el termino de destilacion profesor-alumno, sin necesidad de etiquetas de respuesta, trazas de razonamiento ni modelos de recompensa externos.
+La innovación central es la destilación on-policy con contexto privilegiado: el estudiante ve solo el vídeo observado, mientras que una copia congelada del mismo modelo (profesor) ve además los fotogramas futuros reales y, por separado, los de un vídeo no relacionado. La ventaja por token combina el contraste entre futuro real e irrelevante con el término de destilación profesor-estudiante, sin etiquetas, trazas de razonamiento ni modelos de recompensa externos.
 
-El resultado es un checkpoint que mejora de forma clara la prediccion de futuro respecto a su base (TwiFF-Bench Avg 67,8 frente a 58,5) manteniendo practicamente intactas las capacidades generales de video (General 56,8 frente a 57,0). Es relevante para quien investigue razonamiento temporal en video, world models ligeros o tecnicas de auto-destilacion sin supervision.
+El modelo tiene 9.409.813.744 parámetros, se distribuye en safetensors bajo licencia Apache-2.0 y se entrenó sobre el dataset Future-L1-50K con 100 pasos × 256 consultas (25.6K consultas) en 8 GPU B200. Es relevante para investigación en razonamiento temporal y comprensión de vídeo, y para aplicaciones que requieran anticipación de eventos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5, pipeline image-text-to-text); detalles internos no disponibles |
+| Arquitectura | Transformer multimodal (base Qwen3.5-9B), pipeline image-text-to-text con soporte de vídeo |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un VLM de la familia Qwen3.5 que procesa video e imagen junto con texto. No se detallan en la informacion disponible el numero de capas, el encoder visual ni el mecanismo de atencion; el unico dato estructural confirmado es el recuento de parametros (9,41 mil millones) y el pipeline image-text-to-text. El ajuste se realizo sobre el dataset Future-L1-50K, compuesto por pares de video pasado-futuro sin etiquetas de respuesta.
+El modelo parte de Qwen3.5-9B, un transformer multimodal que procesa imagen, vídeo y texto. El ajuste fino aplica el objetivo Future-OPSD con contexto privilegiado z = fotogramas futuros y λ = 0.75, usando una línea base de media por lote. El estudiante genera su propio razonamiento y respuesta a partir del vídeo observado (rollout on-policy, uno por consulta); el profesor, una copia congelada del mismo modelo, ve los fotogramas futuros reales y, en una rama separada, los de un vídeo no relacionado. La ventaja mezcla el contraste entre ambos futuros con la destilación profesor-estudiante.
 
-El entrenamiento emplea el objetivo Future-OPSD con contexto privilegiado z igual a los fotogramas futuros, lambda = 0,75 y baseline de media por lote. El profesor es una copia congelada del mismo modelo que ve el futuro real y, en paralelo, el futuro de un video no relacionado; la ventaja por token mezcla ese contraste con la destilacion profesor-alumno. El calendario fue de 100 pasos x 256 consultas (25.600 consultas), una rollout on-policy por consulta, learning rate 1e-6 y 8 GPUs B200. La semilla 31 se eligio como mejor de tres (puntuaciones TwiFF-Bench Avg de 67,7 / 67,8 / 66,1 para las semillas 30 / 31 / 32). No se mencionan fases de RLHF ni DPO.
+El entrenamiento usó el dataset Future-L1-50K (futuros como contexto privilegiado, sin etiquetas de respuesta), con 100 pasos × 256 consultas, learning rate 1e-6 y 8 GPU B200. La semilla de datos/rollout (31) se eligió entre 30, 31 y 32 por minimizar el número de puntuaciones por debajo del modelo base en los benchmarks evaluados. El modelo se entrenó para razonar dentro de etiquetas reason y responder dentro de etiquetas answer, con un presupuesto de razonamiento de 512 tokens en evaluación.
 
 ## Capacidades
 
-- Prediccion de futuro en video: razona paso a paso dentro de `<reason>` y emite la respuesta final dentro de `<answer>`.
-- Comprension de video de corto y medio plazo (evaluado con 32 fotogramas en el protocolo del autor).
-- Razonamiento temporal en multiples niveles: tareas SEED L1, L2 y L3 y TemporalBench.
-- Comprension general de video e imagen: TempCompass, Video-MME y MVBench.
-- Entrada image-text-to-text, por lo que tambien procesa imagenes ademas de video.
-- Formato conversacional con plantilla de chat y soporte del flag `enable_thinking`.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico multi-paso.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Predicción de futuro en vídeo: anticipa el siguiente evento o acción a partir de un clip observado.
+- Razonamiento temporal multi-paso antes de responder, estructurado en etiquetas reason y answer.
+- Comprensión de vídeo de nivel L1/L2/L3 (evaluado en SEED-Bench-R1).
+- Procesamiento conjunto de vídeo, imagen y texto (pipeline image-text-to-text).
+- Respuesta conversacional multi-turno mediante plantilla de chat.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking desactivable mediante el parámetro enable_thinking de la plantilla de chat.
 
 ## Casos de uso
 
-- Prediccion de siguiente accion en video de egocentrico o robotica: dado un clip de una persona manipulando objetos, el modelo anticipa el siguiente paso, util para planificacion en entornos de imitacion o asistencia.
-- Analisis de vigilancia y seguridad: anticipar movimientos en secuencias de camaras fijas para generar alertas tempranas, aprovechando el razonamiento explicito en `<reason>`.
-- Etiquetado asistido de video: generar descripciones del futuro probable de clips sin anotar, que luego se revisan manualmente para construir datasets de prediccion.
-- Investigacion en world models y razonamiento temporal: servir como baseline reproducible de Future-OPSD frente a Qwen3.5-9B para estudiar el efecto del contexto privilegiado.
-- Analisis deportivo: predecir la evolucion de una jugada a partir de los fotogramas previos para resumenes automaticos o narrativa en directo.
-- Asistencia a edicion de video: sugerir el desenlace de una escena para tareas de continuidad o generacion de guiones.
-- Evaluacion comparativa de VLMs: emplear el checkpoint como referencia en benchmarks de prediccion de futuro (TwiFF-Bench, SEED) en pipelines de investigacion.
+- Anticipación de acciones en robótica e interacción humano-máquina: dado un clip de una persona manipulando objetos, el modelo predice la siguiente acción para planificar respuestas del sistema.
+- Análisis de seguridad en vídeo vigilancia: a partir de un clip observado, anticipar eventos potencialmente peligrosos y activar alertas antes de que ocurran.
+- Asistencia a la edición y montaje de vídeo: predecir la evolución de una escena para sugerir cortes o transiciones coherentes.
+- Investigación en razonamiento temporal: servir como modelo de referencia para estudiar destilación on-policy y predicción de futuro sin etiquetas.
+- Evaluación de modelos de vídeo: usar el modelo como sujeto o juez en benchmarks de comprensión temporal (TwiFF-Bench, TempCompass, TemporalBench).
+- Descripción predictiva para accesibilidad: generar narraciones que anticipen lo que va a suceder en un vídeo para usuarios con discapacidad visual.
+- Análisis deportivo: predecir la siguiente jugada o movimiento a partir de secuencias de vídeo de partidos.
 
 ## Benchmarks y rendimiento
 
-Protocolo del autor: vLLM, decodificacion greedy, 32 fotogramas, system prompt indicado y presupuesto de razonamiento de 512 tokens. TwiFF-Bench puntuado de 1 a 5 por un juez Qwen3.6-27B y multiplicado por 20; "General" promedia TempCompass, TemporalBench, Video-MME y MVBench (19 tareas).
+El autor indica que el modelo se evalúa en TwiFF-Bench, SEED-Bench-R1 (L1/L2/L3), TempCompass, TemporalBench, Video-MME y MVBench con protocolo vLLM, decodificación greedy, 32 fotogramas, el system prompt indicado y presupuesto de razonamiento de 512 tokens; las respuestas de TwiFF-Bench se puntúan con un juez Qwen3.6-27B. Sin embargo, no se han publicado los valores numéricos de esos resultados en la información disponible.
 
-| Modelo | TwiFF CoT | TwiFF Ans. | TwiFF Avg | SEED L1 | SEED L2 | SEED L3 | TempCompass | TemporalBench | Video-MME | MVBench | General |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3.5-9B (base) | 62,4 | 54,5 | 58,5 | 44,3 | 44,9 | 37,9 | 79,9 | 21,4 | 61,2 | 65,6 | 57,0 |
-| Este modelo | 69,9 | 65,7 | 67,8 | 42,9 | 45,0 | 34,8 | 79,1 | 20,9 | 62,6 | 64,7 | 56,8 |
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 19 GB solo para pesos (9,41 mil millones de parametros), mas overhead de activaciones y cache KV para video; con clips de 32 fotogramas el consumo real es considerablemente mayor.
-- Entrenamiento documentado en 8 GPUs B200, lo que da una idea del coste del ajuste, no de la inferencia.
-- GPU recomendadas para inferencia: A100 80 GB, H100 80 GB o B200 para lotes grandes y contexto de video largo; en consumer, una RTX 4090 (24 GB) puede alojar los pesos en BF16 pero queda muy justa para video, y seria necesario cuantizar para mayor holgura.
-- Despliegue: el autor documenta vLLM 0.30.0 con transformers 5.17 (`limit_mm_per_prompt={"video": 1}`) y transformers con `AutoModelForImageTextToText`. No se mencionan llama.cpp, Ollama ni TGI; al no publicarse GGUF, esas rutas no estan soportadas de forma directa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 9.409.813.744 parámetros en safetensors, en fp16 se requieren aproximadamente 18,8 GB solo para pesos; en bf16 similar. La cuantización a 8 bits reduciría a unos 9,4 GB y a 4 bits a unos 4,7 GB, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: el entrenamiento usó 8 × B200; para inferencia se recomienda A100 40/80 GB, H100 o GPUs con al menos 24 GB para fp16 con margen para el procesador de vídeo.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en fp16 ajustado o en cuantización de 8 bits; en RTX 3090 (24 GB) de forma similar. No confirmado por el autor.
+- Opciones de despliegue: vLLM 0.30.0 con transformers 5.17 (versiones usadas por el autor) y transformers con AutoModelForImageTextToText. No se documenta soporte de llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La evaluación usa decodificación greedy y 32 fotogramas por clip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | TwiFF Avg | General | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Future-OPSD-Qwen3.5-9B-Future-L1 | 9,41 B | no disponible | 67,8 | 56,8 | Apache-2.0 | Hugging Face (transformers, vLLM) |
-| Qwen/Qwen3.5-9B (base) | 9,41 B (mismo tamano) | no disponible | 58,5 | 57,0 | Apache-2.0 | Hugging Face |
-| Otros VLMs de ~9 B para prediccion de futuro | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos numéricos de benchmarks del modelo ni de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+
+| Modelo | Parámetros | Contexto | Licencia | Especialización |
+|---|---|---|---|---|
+| Future-OPSD-Qwen3.5-9B-Future-L1 | 9,4B | no disponible | Apache-2.0 | Predicción de futuro en vídeo |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Apache-2.0 | Multimodal general |
+| Alternativas de predicción de futuro en vídeo | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El ajuste se centro en prediccion de futuro; el resto de capacidades generales de video se mantienen o caen ligeramente (General 56,8 frente a 57,0; SEED L3 34,8 frente a 37,9).
-- Riesgo de alucinacion en el razonamiento dentro de `<reason>`: el modelo genera cadenas de razonamiento plausibles que pueden no corresponder a la evolucion real de la escena.
-- Requiere usar el system prompt exacto del autor y el formato `<reason>`/`<answer>`; fuera de ese formato el rendimiento puede degradarse.
-- El checkpoint es una sola semilla (31); el autor advierte que las estadisticas completas de semillas estan en el paper.
-- El protocolo de evaluacion usa un juez automatico (Qwen3.6-27B), lo que introduce dependencia del juez en las puntuaciones.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue especifico.
-- Datos de entrenamiento (Future-L1-50K) sujetos a sus propios terminos, independientes de la licencia Apache-2.0 del modelo.
-- No se documentan sesgos; al entrenarse sin etiquetas, puede heredar los sesgos del modelo base y de los videos de entrenamiento.
-- Uso comercial permitido por Apache-2.0, pero conviene revisar la licencia del dataset y del modelo base antes de desplegar.
+- Entrenado con solo 25.6K consultas y 100 pasos: el ajuste es ligero y puede no generalizar bien fuera del dominio de Future-L1-50K.
+- Riesgo de alucinación en la predicción de futuro: al no usar etiquetas de respuesta, el modelo puede generar razonamientos plausibles pero incorrectos.
+- Requiere el system prompt específico y el formato de etiquetas reason/answer para funcionar como se entrenó; usarlo con otro prompt puede degradar el rendimiento.
+- Presupuesto de razonamiento de 512 tokens en evaluación; respuestas más largas no están validadas.
+- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
+- Longitud de contexto no especificada; clips largos o muchos fotogramas pueden exceder la ventana.
+- Licencia Apache-2.0 para el modelo, pero los datos de entrenamiento (Future-L1-50K) mantienen sus propios términos; revisar la ficha del dataset antes de uso comercial.
+- Solo 70 descargas y 0 likes en el momento de la consulta: ecosistema limitado y poca validación externa.
+- Dependencia de versiones concretas (transformers 5.17, vLLM 0.30.0); incompatibilidades con versiones anteriores son probables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jsun39/Future-OPSD-Qwen3.5-9B-Future-L1
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Codigo: https://github.com/Jingchensun/future-opsd
-- Pagina del proyecto: https://jingchensun.github.io/future-opsd/
+- Paper: https://arxiv.org/abs/2611.26954
+- Código: https://github.com/Jingchensun/future-opsd
+- Página del proyecto: https://jingchensun.github.io/future-opsd/
 - Dataset: https://huggingface.co/datasets/Eurayka/Future-L1-50K
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

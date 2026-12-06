@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "vincentwc/mobilevit-retrieval-sandbox-2024",
+  "slug": "vincentwc-mobilevit-retrieval-sandbox-2024",
+  "author": "vincentwc",
+  "url": "https://huggingface.co/vincentwc/mobilevit-retrieval-sandbox-2024",
+  "created_at": "2026-12-06T13:09:16.000Z",
+  "updated_at": "2026-12-06T13:09:28.000Z",
+  "license": "bsd-3-clause",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mobilevit",
+    "pytorch",
+    "retrieval",
+    "license:bsd-3-clause",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33088,
+  "parameters_human": "33088",
+  "storage_bytes": 132832,
+  "storage_human": "132832 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Fully Trustless Cross-chain Bitcoin Token Swap via zkBridge",
+      "url": "https://blog.polyhedra.network/fully-trustless-cross-chain-bitcoin-token-swap-via-zkbridge/",
+      "snippet": "Apr 3, 2024 · In this blog, we present a lightweight and efficient protocol to enable a fully trustless cross-chain Bitcoin token swap. …Read more"
+    },
+    {
+      "title": "What are ZK Rollups (Validity Rollups)? - Ledger",
+      "url": "https://www.ledger.com/academy/topics/blockchain/what-are-zk-rollups-validity-rollups",
+      "snippet": "Nov 18, 2024 · ZK-Rollups are a type of Layer 2 solution offering improved blockchain scalability without sacrificing security or …Read more"
+    },
+    {
+      "title": "Understanding zkLink: A Comprehensive Overview | Messari",
+      "url": "https://messari.io/report/understanding-zklink-a-comprehensive-overview",
+      "snippet": "Apr 10, 2024 · Users bridging similar tokens with different addresses from multiple networks can lock source tokens via the token …Read more"
+    }
+  ]
+}

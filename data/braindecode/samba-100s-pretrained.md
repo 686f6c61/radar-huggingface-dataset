@@ -2,85 +2,80 @@
 
 ## Resumen
 
-SAMBA-100s es un modelo fundacional para electroencefalografía (EEG) desarrollado por J. Hong, G. Mackellar y S. Ghane, presentado en NeurReps 2026. El checkpoint publicado en `braindecode/samba-100s-pretrained` es la conversión del encoder original (publicado por Dcode-AI) a la librería braindecode 2.1, con los nombres de parámetros adaptados y el decodificador de reconstrucción eliminado. Se trata de un modelo de representación (encoder) que aprende embeddings generales de señales EEG, no de un clasificador listo para producción.
+SAMBA-100s es un modelo fundacional para electroencefalografía (EEG) desarrollado por J. Hong, G. Mackellar y S. Ghane, presentado en NeurReps 2026. Este repositorio de braindecode contiene únicamente el codificador (encoder) del modelo original, convertido a la nomenclatura de parámetros de la librería `braindecode` 2.1 para su uso directo con `braindecode.models.SAMBA`. El modelo lee las posiciones de los electrodos mediante un embedding espacial guiado por coordenadas y modela la dimensión temporal con bloques Mamba-2 diferenciales, una variante de las arquitecturas de espacio de estados (SSM) que evita el coste cuadrático de la atención.
 
-La arquitectura combina un embedding espacial guiado por coordenadas (CDSE, coordinate-driven spatial embedding) que codifica la posición física de cada electrodo, con bloques Mamba-2 diferenciales para modelar la dimensión temporal. Se preentrenó mediante reconstrucción enmascarada con un encoder-decodificador en forma de U sobre ventanas de 100 s (12.800 muestras a 128 Hz) del corpus TUAB (Temple University Hospital Abnormal EEG Corpus), con 16 canales bipolares.
+El modelo fue preentrenado mediante reconstrucción enmascarada con un codificador-decodificador en forma de U sobre ventanas de 100 segundos (12.800 muestras a 128 Hz) procedentes del Temple University Hospital Abnormal EEG Corpus (TUAB), con 16 canales bipolares. Esta versión contiene solo el codificador, sin cabeza de clasificación, por lo que debe utilizarse como extractor de características o someterse a fine-tuning o linear probing antes de cualquier tarea supervisada.
 
-Su relevancia estriba en que propone un enfoque alternativo a los transformers para EEG: modela secuencias largas con complejidad lineal gracias a Mamba-2 y generaliza entre montajes de electrodos distintos mediante posiciones 3D. El modelo solo pesa 391.987 parámetros, lo que lo hace extremadamente ligero para fine-tuning y linear probing en tareas de clasificación EEG.
+Su relevancia radica en que ofrece un punto de partida preentrenado para tareas de EEG clínico con una arquitectura moderna basada en Mamba, que escala linealmente con la longitud de la secuencia, algo crítico en señales de 100 segundos. El checkpoint es pequeño (391.987 parámetros) y cabe en cualquier GPU de consumo, lo que facilita la experimentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder U-shaped con embedding espacial CDSE y bloques Mamba-2 diferenciales |
-| Parametros totales | 391.987 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de 12.800 muestras (100 s a 128 Hz); acepta cualquier ventana de al menos 8 muestras |
-| Tipos de cuantizacion | no disponible (pesos float32) |
-| Idiomas soportados | no disponible (modelo de señales EEG, no de texto) |
-| Licencia | other |
-| Formato de pesos | safetensors (float32, 178 tensores del encoder) |
+| Arquitectura | Samba: embedding espacial guiado por coordenadas (CDSE) + bloques Mamba-2 diferenciales, codificador-decodificador en U (solo se distribuye el codificador) |
+| Parametros totales | 391.987 (178 tensores float32 del codificador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de 12.800 muestras (100 s a 128 Hz); admite cualquier ventana de al menos 8 muestras (el codificador conserva `n_times // 8` pasos) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de senal EEG, no de texto) |
+| Licencia | other (ver limitaciones) |
+| Formato de pesos | safetensors (float32), cargable con PyTorch y braindecode |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decodificador en forma de U durante el preentrenamiento, pero el checkpoint distribuido contiene únicamente el encoder. La entrada EEG pasa por un embedding espacial guiado por coordenadas (CDSE) que proyecta la posición 3D de cada electrodo (en el sistema de referencia de la plantilla `colin27_1005` de MNE) en un espacio latente, lo que permite mapear montajes distintos sobre los 94 electrodos objetivo. La dimensión temporal se procesa con bloques Mamba-2 diferenciales, que ofrecen modelado de secuencias largas con complejidad lineal frente a la atención cuadrática de un transformer.
+SAMBA combina dos innovaciones. Por un lado, un embedding espacial guiado por coordenadas (CDSE) que incorpora las posiciones físicas de los electrodos en el espacio del template `colin27_1005` de MNE, de modo que el modelo puede procesar montajes distintos a los vistos en entrenamiento proyectándolos sobre los 94 electrodos objetivo. Por otro, bloques Mamba-2 diferenciales que modelan la evolución temporal con un coste lineal respecto a la longitud de la secuencia, lo que permite procesar ventanas de 12.800 muestras sin la penalización cuadrática de un transformer estándar.
 
-El preentrenamiento se realizó por reconstrucción enmascarada sobre 100 s de señal (12.800 muestras a 128 Hz) del corpus TUAB, con 16 canales bipolares, tras un filtrado band-pass de 0.5-45 Hz. La normalización aplicada fue dividir cada canal de cada ventana por el percentil 95 de su valor absoluto; el modelo `SAMBA` de braindecode no normaliza internamente, por lo que ese preprocesado debe replicarse. No se dispone de información sobre número total de tokens de entrenamiento, composición completa del dataset ni uso de RLHF/DPO (no aplicable a un modelo de señales).
+El preentrenamiento se realizó por reconstrucción enmascarada con una arquitectura en U sobre el corpus TUAB, filtrado en banda de 0.5 a 45 Hz y con 16 canales bipolares. Los pesos distribuidos aquí son el codificador del checkpoint original `Dcode-AI/SAMBA-100s` (revisión `3a235a13`), con las claves renombradas a la nomenclatura de braindecode y el decodificador de reconstrucción eliminado (24 de 202 tensores descartados). Los valores de los 178 tensores restantes son idénticos bit a bit a los originales, según verifica la model card comparando salidas con el port de referencia.
 
 ## Capacidades
 
-- Extracción de representaciones (embeddings) de señales EEG: la salida `features` es la media y la desviación típica temporal de la salida del encoder, de dimensión `(batch, 2 * 128)`.
-- Adaptación a montajes arbitrarios: cualquier conjunto de electrodos con posiciones 3D se mapea sobre los 94 electrodos objetivo del checkpoint.
-- Procesamiento de ventanas largas: lee ventanas de 100 s (12.800 muestras) y cualquier longitud de al menos 8 muestras (el encoder produce `n_times // 8` pasos).
-- Base para fine-tuning y linear probing en tareas de clasificación EEG (por ejemplo, detección de anomalías o patología).
-- No incluye cabeza de clasificación: `from_pretrained` construye una nueva con inicialización por defecto de PyTorch para el `n_outputs` indicado.
-- No soporta tool calling, function calling, agentes, generación de texto ni capacidades multimodales de visión o audio.
+- Extracción de características de EEG: produce un vector de 256 dimensiones por ventana (`return_features=True`), formado por la media y la desviación típica temporal de la salida del codificador (128 + 128).
+- Procesamiento de ventanas largas de hasta 100 segundos (12.800 muestras a 128 Hz) gracias a los bloques Mamba-2 de coste lineal.
+- Generalización entre montajes: cualquier conjunto de electrodos con posiciones en el template `colin27_1005` se mapea automáticamente sobre los 94 electrodos objetivo.
+- Clasificación tras fine-tuning o linear probing: el modelo no incluye cabeza preentrenada; `from_pretrained` crea una nueva con inicialización por defecto de PyTorch para el `n_outputs` indicado.
+- No soporta tool calling, agentes, generación de texto, visión ni capacidades multilingües: es un modelo específico de señal biomédica.
 
 ## Casos de uso
 
-- Detección de anomalías en EEG clínico: fine-tuning del encoder sobre TUAB o datasets compatibles para clasificar registros normales frente a anormales, aprovechando que las features ya capturan estructura temporal y espacial de 100 s de señal.
-- Linear probing para evaluación rápida: congelar el encoder y entrenar solo una regresión logística sobre las features `(batch, 256)` para validar la calidad de las representaciones antes de invertir en fine-tuning completo.
-- Transferencia entre montajes: usar el modelo con un subconjunto de electrodos del sistema 10-20 (por ejemplo, 19 canales) y mapearlos sobre los 94 objetivo, útil cuando el dataset de destino no dispone de montaje completo.
-- Preprocesado en pipelines de investigación: integrar el encoder como extractor de features en un pipeline de braindecode/MNE para tareas downstream (detección de crisis, sueño, artefactos) con ventanas de hasta 100 s.
-- Modelado de secuencias EEG largas: aprovechar los bloques Mamba-2 para tareas que requieren contexto temporal extenso sin el coste cuadrático de un transformer.
-- Base para modelos fundacionales especializados: partir de este checkpoint ligero (391.987 parámetros) para experimentos de preentrenamiento o adaptación a dominios EEG distintos (por ejemplo, otros corpus hospitalarios).
+- Detección de anomalías en EEG clínico: extraer características de ventanas de 100 s y entrenar un clasificador lineal para distinguir EEG normal de anormal, el escenario del corpus TUAB con el que se preentrenó.
+- Linear probing para investigación en neurociencia: congelar el codificador y ajustar solo una capa lineal sobre las 256 características, reduciendo el coste computacional y el riesgo de sobreajuste con datasets pequeños.
+- Fine-tuning para tareas específicas de patología: ajustar el codificador completo sobre datasets etiquetados de epilepsia, trastornos del sueño o encefalopatía, aprovechando la representación preentrenada en 100 s de señal.
+- Extracción de embeddings para búsqueda y agrupamiento de registros EEG: generar vectores de 256 dimensiones para indexar estudios y agrupar registros con patrones similares sin etiquetas.
+- Adaptación a montajes reducidos: usar el mapeo por coordenadas para trabajar con subconjuntos de electrodos del sistema 10-20 (por ejemplo, 19 canales) en entornos con equipos limitados.
+- Preprocesado en pipelines de investigación: integrar el modelo como extractor en flujos de `braindecode`/MNE para tareas posteriores de decodificación, sustituyendo características artesanales por representaciones aprendidas.
+- Evaluación comparativa de arquitecturas SSM frente a transformers en EEG: servir de baseline reproducible por su pequeño tamaño y su verificación numérica documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, AUC ni comparaciones numéricas con otros modelos; solo documenta la verificación de equivalencia numérica entre este checkpoint convertido y los pesos originales (diferencia máxima absoluta de 0.0 en float32 y float64 sobre las salidas del codificador).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con pesos float32 (391.987 parámetros), holgado incluso en GPUs de gama baja.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; A100/H100 solo necesarias para entrenamiento a gran escala o batches muy grandes.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: librería braindecode (PyTorch) mediante `SAMBA.from_pretrained`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de señales).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en float32, dado que el checkpoint ocupa 391.987 parámetros; el consumo real vendrá dominado por las activaciones de la ventana de entrada (12.800 muestras × 94 canales).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; no requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso una GTX 1660 son suficientes.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: PyTorch nativo con `braindecode.models.SAMBA.from_pretrained`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SAMBA-100s (este) | 391.987 | 12.800 muestras (100 s) | Embeddings EEG | other | Hugging Face (braindecode, Dcode-AI) |
-| Alternativas EEG fundacionales | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la informacion proporcionada de datos sobre modelos comparables de la misma categoria (modelos fundacionales EEG) que permitan una comparación cuantitativa.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de otros modelos fundacionales de EEG (como EEGPT, LaBraM o BIOT) que permitan una comparación rigurosa con cifras.
 
 ## Limitaciones y advertencias
 
-- No es un clasificador listo para usar: el checkpoint no contiene cabeza de clasificación; es necesario fine-tuning o linear probing antes de cualquier uso predictivo.
-- Requiere preprocesado específico: señal a 128 Hz, normalización por percentil 95 del valor absoluto por canal y ventana, y filtrado band-pass 0.5-45 Hz coherente con el preentrenamiento.
-- Dependencia del sistema de referencia: las posiciones de electrodos deben expresarse en el marco de la plantilla `colin27_1005` de MNE; usar `raw.set_montage` introduce desviaciones de hasta 5,7 cm y degrada el mapeo espacial.
-- Sesgo de dominio: el preentrenamiento usó TUAB, y los propios autores señalan que las tareas de patología comparten ese dominio; el rendimiento fuera de TUAB no está caracterizado.
-- Licencia "other": no se especifican en la información disponible los términos exactos para uso comercial; conviene consultar la licencia del repositorio original Dcode-AI/SAMBA-100s antes de desplegar en producción.
-- Riesgo de alucinación: no aplicable en el sentido de generación de texto, pero las representaciones pueden producir predicciones espurias si la señal de entrada no cumple el preprocesado esperado.
-- Idiomas: no aplicable; el modelo procesa señales EEG, no texto.
+- No incluye cabeza de clasificación preentrenada: es obligatorio hacer fine-tuning o linear probing antes de cualquier uso supervisado.
+- La normalización no está incluida en el modelo: hay que dividir cada canal de cada ventana por el percentil 95 de su valor absoluto, como en el preentrenamiento.
+- Las posiciones de los electrodos deben provenir del template `colin27_1005` de MNE; usar `raw.set_montage` introduce desviaciones de hasta 5,7 cm y degrada el rendimiento.
+- El preentrenamiento se hizo sobre TUAB, filtrado en 0.5-45 Hz; los autores advierten que su tarea de patología comparte dominio con los datos de preentrenamiento, lo que puede inflar los resultados en esa tarea concreta.
+- Licencia "other": no se especifican los términos exactos en la información disponible; es imprescindible consultar la licencia del repositorio original `Dcode-AI/SAMBA-100s` antes de cualquier uso comercial.
+- Riesgo de sesgo por dominio: el corpus TUAB tiene una distribución demográfica y clínica concreta; la generalización a otras poblaciones, equipos o protocolos de adquisición no está validada.
+- Solo se distribuye el codificador: no es posible usar este checkpoint para la tarea de reconstrucción enmascarada original sin recuperar el decodificador del repositorio de los autores.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de NLP.
 
 ## Enlaces
 
 - Hugging Face (este checkpoint): https://huggingface.co/braindecode/samba-100s-pretrained
 - Repositorio original de pesos: https://huggingface.co/Dcode-AI/SAMBA-100s
-- Paper: https://arxiv.org/abs/2511.18571
-- Codigo: https://github.com/Jiazhen-Hong/SAMBA
-- Documentacion braindecode del modelo: https://braindecode.org/stable/generated/braindecode.models.SAMBA.html
-- Ejemplo de carga de modelos preentrenados en braindecode: https://braindecode.org/stable/_downloads/53a59ea1d06acee36d30fedeab79e4bd/plot_load_pretrained_models.py
+- Paper (arXiv): https://arxiv.org/abs/2511.18571
+- Código de los autores: https://github.com/Jiazhen-Hong/SAMBA
+- Documentación de `braindecode.models.SAMBA`: https://braindecode.org/stable/generated/braindecode.models.SAMBA.html

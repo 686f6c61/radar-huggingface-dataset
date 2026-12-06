@@ -2,118 +2,106 @@
 
 ## Resumen
 
-Ergo-EXL3-3.23bpw es una cuantizacion en formato EXL3 del modelo Ergo de Amazon (Amazon-FMR/Ergo-bf16), un transformer con arquitectura de mezcla de expertos (MoE) de 1,1 billones de parametros, 64 capas y 256 expertos enrutados por capa. La publica el usuario HawkBearPig como checkpoint de precision mixta orientado a desarrolladores de runtimes, no como un modelo listo para usar en produccion. El objetivo es comprimir los 2,2 TB de pesos BF16 hasta 456,2 GB (3,23 bits por peso) para que el modelo quepa en cuatro maquinas con 128 GB de memoria unificada cada una, un presupuesto que la propia release de 4 bits de Amazon (MXFP4, 626 GB) supera.
+Ergo EXL3 3.23 bpw es una cuantizacion de precision mixta del modelo Ergo de Amazon (Amazon-FMR/Ergo-bf16), un transformer disperso de tipo mixture-of-experts con 1,1 billones de parametros, 64 capas y 256 expertos enrutados por capa. La publica el usuario independiente HawkBearPig bajo el formato EXL3 de exllamav3, un esquema de cuantizacion con codificacion trellis y realimentacion de error LDLQ que aqui se aplica con anchos de bits distintos por capa y por matriz, promediando 3,23 bits por peso.
 
-La innovacion principal es la asignacion de anchos de bit por capa y por matriz: los expertos enrutados (el 98 % de los pesos) usan 2, 3 o 4 bits segun la capa, mientras que las matrices de atencion, el experto compartido y la feed-forward densa de la capa 0 se guardan a 5 bits, y la cabeza de salida a 6. El resultado es una variante que lee aproximadamente un 8 % menos de bytes por token decodificado que su hermana de 3,25 bpw, con un incremento de divergencia KL de alrededor del 3 %.
+El problema que resuelve es de despliegue: los pesos en BF16 ocupan 2,2 TB y la release oficial de 4 bits (MXFP4) de Amazon ocupa 626 GB, un presupuesto que no cabe en el objetivo declarado de cuatro maquinas con 128 GB de memoria unificada cada una. Este pack ocupa 456,2 GB repartidos en 65 ficheros safetensors, de modo que un token decodificado lee aproximadamente un 8 % menos de bytes de peso que el pack hermano de 3,25 bpw, a cambio de un incremento de divergencia KL frente a BF16 de en torno al 3 %.
 
-Es relevante ahora porque demuestra que es posible llevar un modelo de escala trillonaria a un formato que cabe en hardware de memoria unificada moderada, con una perdida de fidelidad frente a BF16 inferior a la de la cuantizacion oficial de 4 bits en sesiones de chat, tool calling, codigo y escritura tecnica. No obstante, ningun runtime publicado carga aun este layout: exllamav3 no implementa la arquitectura Ergo y transformers no lee EXL3, por lo que el repositorio debe tratarse como material de referencia para quien desarrolle cargadores.
+Es relevante porque demuestra una cuantizacion agresiva (expertos enrutados a 2, 3 y 4 bits segun capa) manteniendo la fidelidad al modelo base por encima de la release oficial de 4 bits en chat, tool calls, codigo y escritura tecnica. No obstante, no es un modelo nuevo: es un artefacto de pesos cuantizados y su uso requiere runtimes especificos, ya que ni transformers lee EXL3 ni exllamav3 implementa la arquitectura Ergo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 64 capas, 256 expertos enrutados por capa |
-| Parametros totales | 1,1 billones (1.1T) |
+| Arquitectura | Transformer MoE disperso (base: Amazon Ergo), 64 capas, 256 expertos enrutados por capa |
+| Parametros totales | 1,1 billones (modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 con codebook `mul1`; precision mixta: expertos enrutados 2/3/4 bits, atencion y experto compartido 5 bits, cabeza de salida 6 bits; media 3,23 bits por peso |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Amazon Ergo Open-Weights License (amazon-ergo-open-weight-license) |
-| Formato de pesos | safetensors EXL3, un fichero por capa (65 ficheros) |
+| Tipos de cuantizacion | EXL3 con codebook `mul1`; expertos enrutados a 2, 3 y 4 bits por capa, atencion y experto compartido a 5 bits, cabeza de salida a 6 bits; media 3,23 bits por peso |
+| Idiomas soportados | en (ingles) |
+| Licencia | Amazon Ergo Open-Weights License (license: other) |
+| Formato de pesos | safetensors EXL3, un fichero por capa, 65 ficheros, 456,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Ergo de Amazon, un transformer de mezcla de expertos con 64 capas y 256 expertos enrutados por capa, con 1,1 billones de parametros totales. El 98 % de los pesos reside en los expertos enrutados, dos matrices por experto (up_proj y down_proj), por lo que el ancho de estas determina el tamano del paquete cuantizado. La model card no detalla el numero de parametros activos por token ni la composicion del dataset de entrenamiento original, ni si hubo fases de RLHF o DPO.
+El modelo base es un transformer de tipo mixture-of-experts con 64 capas y 256 expertos enrutados por capa, en el que el 98 % de los pesos reside en los expertos enrutados (dos matrices por experto). Esta cuantizacion no reentrena el modelo: parte de Amazon-FMR/Ergo-bf16 y aplica el cuantizador de exllamav3, que combina realimentacion de error LDLQ contra una matriz hessiana de calibracion y codificacion trellis. La calibracion usa 720 filas de 2.048 tokens que mezclan texto general y codigo con sesiones de chat en el formato propio de Ergo, incluyendo bloques de razonamiento y tool calls.
 
-Esta variante aplica el cuantizador de exllamav3: retroalimentacion de error LDLQ contra una matriz hessiana de calibracion, seguida de codificacion trellis. La calibracion usa 720 filas de 2.048 tokens que mezclan texto general, codigo y sesiones de chat en el formato propio de Ergo, incluyendo bloques de razonamiento y llamadas a herramientas. Cada capa se calibra sobre la salida de las capas cuantizadas anteriores, y cada experto sobre los tokens que el router le envia. La receta asigna a cada capa su par de anchos de bit en funcion de mediciones de esa capa: gasta menos bits en las primeras capas, donde el modelo absorbe mejor el error, y mas bits donde el error cuesta mas, en la salida. Los expertos enrutados de esta variante son identicos byte a byte a los de la version de 6 bits (Ergo-EXL3-3.25bpw); la diferencia esta en que las matrices de atencion, el experto compartido y la feed-forward densa de la capa 0 bajan de 6 a 5 bits.
+La innovacion tecnica esta en la asignacion de anchos de bits por capa: se gastan menos bits en las primeras capas, donde el modelo absorbe mejor el error, y mas bits donde el error cuesta mas a la salida. Los expertos enrutados de este pack son identicos byte a byte a los del pack hermano de 6 bits (3,25 bpw); la reduccion se aplica a las matrices de atencion, al experto compartido y a la feed-forward densa de la capa 0, que pasan de 6 a 5 bits, y a la cabeza de salida, que queda en 6 bits. Aunque estas matrices suponen solo el 2 % de los pesos, un token decodificado las lee todas, por lo que su ancho condiciona buena parte del coste de decodificacion.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Razonamiento con bloques de pensamiento (reasoning blocks), segun el formato de calibracion empleado.
-- Llamadas a herramientas (tool calling) y sesiones con function calling.
-- Generacion y comprension de codigo fuente.
-- Escritura tecnica (documentacion, RFC) y prosa literaria.
-- Capacidades de agente y razonamiento multi-paso, derivadas del modelo base.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades de vision o audio: no disponible.
-- Nota: estas capacidades corresponden al modelo base Ergo; este checkpoint no ha generado texto con ningun runtime publicado.
+- Generacion de texto conversacional en ingles, con sesiones multi-turno.
+- Razonamiento con bloques de pensamiento (etiquetas think) heredado del modelo base.
+- Tool calling y sesiones con llamadas a funciones, presentes en la calibracion.
+- Generacion de codigo fuente y escritura tecnica.
+- Escritura de prosa literaria.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Desarrollo de runtimes de inferencia: el repositorio sirve como referencia de layout para quien implemente el cargador EXL3 de la arquitectura Ergo en exllamav3 u otro motor, ya que la model card describe el formato que debe leer un loader.
-- Despliegue en clusters de memoria unificada: con 456 GB, el modelo cabe en cuatro maquinas de 128 GB de memoria unificada, lo que permite servir un modelo de 1,1T en hardware que no admite la release MXFP4 de 626 GB.
-- Evaluacion de tecnicas de cuantizacion de precision mixta: los datos de error por profundidad y de matrices densas aisladas permiten estudiar como se propaga el error capa a capa en modelos MoE de gran escala.
-- Investigacion sobre fidelidad de cuantizacion: las metricas de KL y acuerdo con BF16 sobre distintos tipos de texto (chat, tool calls, codigo, prosa) permiten comparar recetas de cuantizacion con criterios medibles.
-- Atencion al cliente automatizada: una vez exista runtime, el modelo puede gestionar conversaciones multi-turno con tool calling, terreno donde este paquete iguala o supera a MXFP4 en acuerdo con BF16 (92,35 % frente a 91,78 % en sesiones de herramientas).
-- Asistencia a la programacion: con un 98,64 % de acuerdo con BF16 en codigo fuente y perplexity de 1,149, es adecuado para autocompletado y generacion en pipelines de desarrollo, siempre que se resuelva la falta de runtime.
-- Generacion de documentacion tecnica: el 98,94 % de acuerdo en escritura tecnica lo hace apto para redactar RFC y documentacion una vez desplegado.
+- Despliegue en cluster de cuatro maquinas con 128 GB de memoria unificada: el pack cabe donde la release MXFP4 de 626 GB no, y dgpp lo sirve sobre cuatro DGX Sparks, lo que permite operar Ergo en hardware de borde en lugar de en nodos con GPUs de gran memoria.
+- Asistencia conversacional en ingles: con una divergencia KL de 0,0103 y un 97,70 % de acuerdo de prediccion top-1 frente a BF16 en tokens de asistente, es apto para chat multi-turno donde se prioriza fidelidad al modelo original.
+- Agentes con tool calling: mantiene un 92,35 % de acuerdo en sesiones con llamadas a herramientas, suficiente para pipelines de agentes que encadenan busquedas y ejecucion de funciones.
+- Generacion de codigo en produccion: el 98,64 % de acuerdo en ficheros fuente y una perplejidad de 1,149 frente a 1,140 en BF16 lo hacen utilizable en autocompletado y generacion de parches dentro de un IDE o CI/CD.
+- Redaccion tecnica y documentacion: 98,94 % de acuerdo en escritura tecnica, adecuado para generar documentacion y RFCs con supervision humana.
+- Investigacion sobre cuantizacion extrema: sirve como referencia para estudiar el impacto de anchos de 2 a 4 bits en expertos enrutados y comparar recetas de precision mixta frente a MXFP4.
+- Inferencia de bajo coste por token: al leer menos bytes por token decodificado que el pack de 3,25 bpw, reduce el ancho de banda de memoria necesario en servidores con memoria unificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card indica explicitamente que no se ha ejecutado ningun benchmark de tarea sobre este paquete y que ningun runtime ha generado texto con el. Si se ofrecen metricas de fidelidad frente a BF16 sobre texto retenido:
+No se han publicado resultados de benchmarks de tarea en la informacion disponible. La model card aporta metricas de fidelidad frente a BF16 sobre texto no visto en calibracion:
 
-| Texto | Tokens | KL (este paquete) | KL (MXFP4) | Acuerdo (este paquete) | Acuerdo (MXFP4) | Perplexity BF16 | Este paquete | MXFP4 |
+| Texto | Tokens | KL este pack | KL MXFP4 | Acuerdo este pack | Acuerdo MXFP4 | Perplejidad BF16 | Este pack | MXFP4 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sesiones de chat, tokens del asistente | 103.416 | 0,0103 | 0,0140 | 97,70 % | 97,27 % | 2,253 | 2,257 | 2,252 |
-| Sesiones con tool calls, tokens del asistente | 24.767 | 0,1000 | 0,1104 | 92,35 % | 91,78 % | 2,738 | 2,810 | 2,799 |
+| Chat, tokens de asistente | 103.416 | 0,0103 | 0,0140 | 97,70 % | 97,27 % | 2,253 | 2,257 | 2,252 |
+| Tool calls, tokens de asistente | 24.767 | 0,1000 | 0,1104 | 92,35 % | 91,78 % | 2,738 | 2,810 | 2,799 |
 | Codigo fuente | 32.752 | 0,0123 | 0,0143 | 98,64 % | 98,62 % | 1,140 | 1,149 | 1,151 |
 | Escritura tecnica | 12.282 | 0,0113 | 0,0126 | 98,94 % | 98,63 % | 1,122 | 1,130 | 1,134 |
 | Prosa literaria | 24.564 | 0,0054 | 0,0053 | 99,42 % | 99,37 % | 1,083 | 1,087 | 1,086 |
-| Conjunto total | 197.781 | 0,0213 | 0,0250 | 97,47 % | 97,15 % | 1,803 | 1,815 | 1,812 |
+| Total | 197.781 | 0,0213 | 0,0250 | 97,47 % | 97,15 % | 1,803 | 1,815 | 1,812 |
 
-Error relativo mediano del estado oculto frente a BF16 por profundidad (sobre todo el texto retenido):
+Comparado con los packs hermanos sobre el total de filas: 3,25 bpw obtiene KL 0,0208 y 97,51 % de acuerdo; 3,08 bpw obtiene KL 0,0237 y 97,34 %.
+
+Error relativo mediano del estado oculto frente a BF16 por profundidad:
 
 | Tras capa | 7 | 15 | 23 | 31 | 39 | 47 | 55 | 63 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Este paquete | 2,4 % | 5,0 % | 6,2 % | 6,6 % | 7,8 % | 5,8 % | 11,9 % | 16,0 % |
+| Este pack | 2,4 % | 5,0 % | 6,2 % | 6,6 % | 7,8 % | 5,8 % | 11,9 % | 16,0 % |
 | MXFP4 | 3,1 % | 5,0 % | 7,1 % | 7,0 % | 8,7 % | 6,4 % | 12,6 % | 17,9 % |
-
-Matrices densas aisladas (expertos enrutados en BF16), sobre filas de codigo, tecnica y prosa:
-
-| Ancho | KL | Acuerdo | Error del estado oculto tras la ultima capa |
-|---|---:|---:|---:|
-| 6 bits | 0,0021 | 99,54 % | 7,1 % |
-| 5 bits | 0,0025 | 99,53 % | 8,0 % |
-| 4 bits | 0,0038 | 99,34 % | no disponible |
 
 ## Requisitos de hardware
 
-- Tamano del checkpoint: 456,2 GB en 65 ficheros safetensors (3,23 bits por peso).
-- VRAM o memoria unificada estimada para inferencia: al menos 456 GB solo para pesos; el objetivo declarado son cuatro maquinas con 128 GB de memoria unificada cada una.
-- Comparativa de espacio: BF16 ocupa 2,2 TB; la release MXFP4 de Amazon ocupa 626 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada; el diseno apunta a nodos con memoria unificada de 128 GB, no a GPUs discretas convencionales.
-- Cabe en GPU de consumo: no; el tamano excede con mucho la VRAM de cualquier GPU consumer actual.
-- Opciones de despliegue: exllamav3 es el motor de referencia del formato EXL3, pero no implementa la arquitectura Ergo; transformers no lee EXL3. No hay runtime funcional publicado para este paquete.
-- Latencia y throughput: no disponible; la model card solo senala que un token decodificado lee aproximadamente un 8 % menos de bytes de pesos que la variante de 3,25 bpw.
+- VRAM/memoria estimada: 456,2 GB de pesos; el objetivo declarado son cuatro maquinas con 128 GB de memoria unificada cada una.
+- GPU recomendadas: no se especifican modelos concretos; el despliegue documentado usa cuatro DGX Sparks.
+- Cabe en GPU de consumo: no; el tamano de 456 GB excede la memoria de cualquier GPU consumer individual.
+- Opciones de despliegue: dgpp (servidor del autor sobre cluster de DGX Sparks) y cargadores propios basados en el formato EXL3; exllamav3 no implementa la arquitectura Ergo y transformers no lee EXL3.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / bits | Tamano | Licencia | Runtime disponible |
-|---|---|---|---|---|---|
-| Ergo-EXL3-3.23bpw (este) | 1,1T | EXL3, 3,23 bpw | 456,2 GB | Amazon Ergo Open-Weights | No |
-| Ergo-EXL3-3.25bpw | 1,1T | EXL3, 3,25 bpw | no disponible | Amazon Ergo Open-Weights | No |
-| Ergo MXFP4 (Amazon) | 1,1T | MXFP4, 4 bits | 626 GB | Amazon Ergo Open-Weights | Si (release oficial de Amazon) |
-| Ergo-bf16 (Amazon) | 1,1T | BF16 | 2,2 TB | Amazon Ergo Open-Weights | Si |
-
-Frente a su hermana de 3,25 bpw, este paquete reduce bytes leidos por token alrededor de un 8 % a cambio de subir la KL de 0,0208 a 0,0213 y bajar el acuerdo del 97,51 % al 97,47 % en el conjunto total. Frente a MXFP4, mejora en KL y acuerdo en chat, tool calls, codigo y escritura tecnica, empata en prosa literaria y ocupa 170 GB menos, pero carece de runtime funcional, a diferencia de la release oficial.
+| Modelo | Parametros | Formato | Tamano | Fidelidad a BF16 | Licencia |
+|---|---|---:|---:|---|---|
+| Este pack (3,23 bpw) | 1,1 B | EXL3 | 456,2 GB | KL 0,0213, acuerdo 97,47 % | Amazon Ergo Open-Weights |
+| Ergo EXL3 3,25 bpw | 1,1 B | EXL3 | no disponible | KL 0,0208, acuerdo 97,51 % | Amazon Ergo Open-Weights |
+| Ergo EXL3 3,08 bpw | 1,1 B | EXL3 | no disponible | KL 0,0237, acuerdo 97,34 % | Amazon Ergo Open-Weights |
+| Ergo MXFP4 (Amazon) | 1,1 B | MXFP4 | 626 GB | KL 0,0250, acuerdo 97,15 % | Amazon Ergo Open-Weights |
+| Ergo BF16 (Amazon) | 1,1 B | safetensors | 2,2 TB | referencia | Amazon Ergo Open-Weights |
 
 ## Limitaciones y advertencias
 
-- No hay runtime que cargue este layout: exllamav3 no soporta la arquitectura Ergo y transformers no lee EXL3; no se ha generado texto con este paquete.
-- No se ha ejecutado ningun benchmark de tarea; las metricas disponibles miden solo fidelidad frente a BF16 sobre texto retenido, no calidad absoluta.
-- Ergo amplifica pequenas diferencias numericas capa a capa, de modo que incluso una variante casi sin perdida muestra divergencia medible; las cifras deben leerse contra MXFP4, no contra cero.
-- El error del estado oculto crece con la profundidad y alcanza el 16,0 % tras la capa 63, lo que puede afectar a tareas que dependen de la representacion final.
-- Idiomas: solo ingles declarado; el rendimiento en castellano u otras lenguas no esta caracterizado.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplican los riesgos habituales del modelo base.
-- Licencia Amazon Ergo Open-Weights: es una licencia propia distinta de las licencias open source estandar; deben revisarse los terminos de uso comercial en el fichero LICENSE.md antes de cualquier despliegue productivo.
-- El repositorio ocupa 456,2 GB, lo que exige almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Ergo amplifica pequenas diferencias numericas capa a capa, por lo que incluso una variante casi sin perdida muestra divergencia medible frente a BF16.
+- No se ha ejecutado ningun benchmark de tarea sobre este pack; las metricas disponibles miden acuerdo con BF16, no calidad absoluta.
+- El formato EXL3 no lo lee transformers y exllamav3 no implementa la arquitectura Ergo, de modo que requiere un cargador propio; la portabilidad es muy limitada.
+- La licencia Amazon Ergo Open-Weights impone condiciones de uso comercial que deben revisarse en LICENSE.md antes de produccion.
+- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones de sesgo en la informacion disponible.
+- El despliegue exige hardware especializado (cluster de cuatro DGX Sparks o equivalente) y no cabe en GPUs de consumo.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.23bpw
-- Variante de 3,25 bpw: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.25bpw
+- Hugging Face: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.23bpw
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Repositorio de exllamav3: https://github.com/turboderp-org/exllamav3
-- Licencia: LICENSE.md (en el repositorio del modelo)
+- Pack hermano 3,25 bpw: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.25bpw
+- Pack hermano 3,08 bpw: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.08bpw
+- Servidor dgpp: https://github.com/HawkBearPig/dgpp
+- exllamav3: https://github.com/turboderp-org/exllamav3
+- Licencia: LICENSE.md (en el repositorio de Hugging Face)

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/CoMT-4B-i1-GGUF",
+  "slug": "mradermacher-comt-4b-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/CoMT-4B-i1-GGUF",
+  "created_at": "2026-12-06T15:44:26.000Z",
+  "updated_at": "2026-12-06T15:44:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1920204,
+  "parameters_human": "1.9M",
+  "storage_bytes": 7752832,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

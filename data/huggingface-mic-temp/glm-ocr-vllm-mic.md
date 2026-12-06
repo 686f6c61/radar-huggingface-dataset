@@ -2,92 +2,91 @@
 
 ## Resumen
 
-GLM-OCR-vllm-mic es un artefacto de prueba (fixture) publicado por el usuario `huggingface-mic-temp` en Hugging Face. No se trata de un modelo funcional, sino de una version reducida artificialmente del modelo `zai-org/GLM-OCR`, creada para validar contratos de integracion y expectativas de frameworks (Transformers, vLLM) sin necesidad de descargar ni ejecutar el checkpoint completo. El propio autor lo etiqueta como `test-artifact` para excluirlo de busquedas de modelos candidatos.
+GLM-OCR-vllm-mic es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp` dentro del proyecto transformers-mic, cuyo objetivo es validar la integracion de GLM-OCR con vLLM. No se trata de un modelo usable: la propia model card lo etiqueta explicitamente como `test-artifact` para excluirlo de las busquedas de modelos candidatos. Deriva del checkpoint real `zai-org/GLM-OCR`, del que hereda la arquitectura y los ficheros de procesador, pero con pesos aleatorios y una configuracion reducida.
 
-El fixture conserva la arquitectura `GlmOcrForConditionalGeneration` del modelo original, pero con la configuracion reducida (2 capas en el tower de texto) y pesos aleatorios (semilla 17), lo que da un total de 8.810.112 parametros. Los ficheros de procesador (tokenizer, chat template, preprocessor, generation config) se copian byte a byte desde `zai-org/GLM-OCR`, de modo que las interfaces de entrada y salida son identicas a las del modelo real.
+El fixture conserva la clase de modelo `GlmOcrForConditionalGeneration` y los mismos nombres de tensores que el checkpoint original, lo que permite ejecutar pruebas de contrato (formas de entrada, sensibilidad a perturbaciones, dtypes) sin descargar ni cargar el modelo completo. Con 8.810.112 parametros y un tamano de repositorio practicamente nulo, su utilidad es exclusivamente de ingenieria: verificar que el codigo de vLLM y el backend de Transformers aceptan las entradas esperadas.
 
-Su relevancia es puramente de ingenieria: permite a los equipos de integracion de Transformers y vLLM ejecutar tests de contrato (formas de tensores, nombres de parametros, sensibilidad de entrada, finitud en float32/bfloat16/float16) de forma rapida y determinista, sin consumir los recursos del checkpoint completo. No debe emplearse para inferencia real, evaluacion de calidad ni produccion.
+Por tanto, esta ficha documenta un artefacto de test, no un modelo de OCR listo para produccion. Cualquier evaluacion de calidad, capacidades o rendimiento debe remitirse al modelo base `zai-org/GLM-OCR`, del que aqui solo se replican la interfaz y la estructura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlmOcrForConditionalGeneration (vision-language, image-to-text) |
+| Arquitectura | GlmOcrForConditionalGeneration (transformer multimodal de OCR, configuracion reducida: 2 capas en el tronco de texto) |
 | Parametros totales | 8.810.112 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; finito en float32, bfloat16 y float16) |
+| Tipos de cuantizacion | no disponible (pesos guardados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `GlmOcrForConditionalGeneration`, un modelo condicional image-to-text de la familia GLM-OCR. En este fixture, el tower de texto se ha reducido a `num_hidden_layers: 2` mediante la regla generica de `sweep.py` del repositorio `transformers-mic`. Los ficheros de procesador (`chat_template.jinja`, `generation_config.json`, `preprocessor_config.json`, `processor_config.json`, `tokenizer.json`, `tokenizer_config.json`) se copian literalmente desde `zai-org/GLM-OCR`, por lo que el contrato de entrada/salida coincide con el del modelo original.
+El fixture replica la arquitectura del checkpoint `zai-org/GLM-OCR`, un modelo condicional de generacion orientado a OCR, pero con el tronco de texto reducido a 2 capas mediante la regla generica de reduccion de `sweep.py` del repositorio transformers-mic. Los ficheros de procesador (`chat_template.jinja`, `generation_config.json`, `preprocessor_config.json`, `processor_config.json`, `tokenizer.json`, `tokenizer_config.json`) se copian byte a byte del modelo original, de modo que la interfaz de preprocesado y tokenizacion es identica.
 
-No hubo entrenamiento. Los pesos son aleatorios (semilla 17) y se generaron unicamente para superar la puerta de sensibilidad de entrada: cualquier perturbacion de las entradas del contrato desplaza los logits al menos 0.001 (la perturbacion mas debil, `pixel_values:roll_batch`, produce 0.0391). Los nombres de tensores coinciden con los del checkpoint real y el fixture es finito en forward, loss y gradientes para float32, bfloat16 y float16. El identificador de fixture es `da0212ce2fd8` y cubre todos los checkpoints cuyos ficheros de procesador son byte-identicos y cuya config coincide tras el shrink.
+No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y se aceptaron porque superaron la puerta de sensibilidad a entradas: cada perturbacion de las entradas del contrato desplaza los logits al menos 0,001 (el caso mas debil, `pixel_values:roll_batch`, con 0,0391). El modelo es finito en float32, bfloat16 y float16 tanto en forward como en loss y gradientes, y conserva los mismos nombres de tensores que el checkpoint real. La clave de fixture `da0212ce2fd8` agrupa todos los checkpoints con ficheros de procesador identicos y config coincidente tras la reduccion.
 
 ## Capacidades
 
-- No es un modelo funcional: los pesos son aleatorios y no producen salidas semanticamente validas.
-- Reproduce la interfaz image-to-text del contrato GLM-OCR (entrada de imagen, salida de texto).
-- Sirve como fixture de conformidad para frameworks (Transformers, vLLM) y para tests de integracion.
-- Mantiene los nombres de tensores y la firma de configuracion del checkpoint original.
-- No dispone de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues verificables (idiomas no disponibles).
-- No dispone de thinking mode, audio ni vision funcional mas alla del contrato de entrada.
+- No es un modelo funcional: al tener pesos aleatorios, no genera texto ni transcribe imagenes con calidad util.
+- Sirve como fixture de contrato para validar la integracion de GLM-OCR con vLLM y con el backend de Transformers.
+- Permite probar el pipeline completo de preprocesado (processor, tokenizer, chat template) con los ficheros reales del modelo base.
+- Valida formas de entrada y salida, dtypes (float32, bfloat16, float16) y propagacion de gradientes.
+- Comprueba la sensibilidad de los logits ante perturbaciones de las entradas definidas en el contrato.
+- No dispone de tool calling, agentes, modo thinking ni capacidades multilingues verificables, al no haber sido entrenado.
 
 ## Casos de uso
 
-- Tests de contrato en Transformers: validar que el pipeline `image-to-text` carga el modelo, aplica el processor y produce logits con las formas esperadas, usando un checkpoint de 8.8M parametros en lugar del original.
-- Tests de integracion en vLLM: comprobar la compatibilidad de carga de pesos safetensors, nombres de tensores y configuracion de generacion antes de probar con el checkpoint completo.
-- CI/CD de librerias de inferencia: ejecutar en cada PR una suite de conformidad rapida y determinista (finitud en float32/bfloat16/float16, sensibilidad de entrada) sin coste de GPU elevado.
-- Validacion de ficheros de procesador: verificar que cambios en `tokenizer.json`, `chat_template.jinja` o `preprocessor_config.json` no rompen el contrato de entrada/salida.
-- Reproducibilidad de fixtures: regenerar el artefacto con `python example/build_fixtures.py --fixture GLM-OCR-vllm-mic` y comparar hashes registrados en `build.json`.
-- Desarrollo de harnesses de evaluacion: probar la orquestacion de pipelines image-to-text (carga, preprocesado, forward, decodificacion) sin depender de pesos reales.
-- Formacion y demos de tooling: mostrar como se estructura un fixture de modelo reducido con contrato y expectativas de framework documentadas.
+- Pruebas de integracion en CI: ejecutar el fixture en pipelines de integracion continua para verificar que los cambios en vLLM o en Transformers no rompen la carga ni el forward de `GlmOcrForConditionalGeneration`, sin coste de descarga del checkpoint real.
+- Validacion de contrato de vLLM: comprobar que el backend de Transformers y el codigo propio de vLLM aceptan las entradas declaradas en `integration.json` y producen salidas con las formas esperadas.
+- Desarrollo de codigo de preprocesado: usar los ficheros de procesador copiados byte a byte para depurar plantillas de chat, tokenizacion y configuracion de generacion sin depender del modelo completo.
+- Pruebas de dtypes y precision: verificar que el forward, la loss y los gradientes son finitos en float32, bfloat16 y float16 antes de desplegar el modelo real.
+- Regression testing de tensores: al conservar los mismos nombres de tensores que el checkpoint original, permite detectar renombrados o cambios de forma en el codigo de carga.
+- Reproduccion de fixtures: reconstruir el artefacto con `build_fixtures.py` y comparar hashes registrados en `build.json` para auditar la procedencia de los ficheros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que es un artefacto de prueba con pesos aleatorios, por lo que cualquier metrica de calidad (MMLU, HumanEval, GSM8K, OCR) carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (8,8M parametros, ~17,6 MB de pesos) mas overhead de activaciones y processor; cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte bfloat16 (RTX 30xx/40xx, A100, H100); tambien CPU.
-- Cabe en GPU consumer: si, en todas las GPU modernas e incluso en CPU.
-- Opciones de despliegue: Transformers, vLLM (objetivo declarado del fixture), y potencialmente llama.cpp/Ollama si se convierte a GGUF (no documentado).
-- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, la latencia es despreciable y no representa el rendimiento del modelo real.
+- VRAM estimada para inferencia: inferior a 100 MB en bfloat16 (8,8 M de parametros), sin contar overhead de framework.
+- GPU recomendadas: cualquier GPU con soporte de bfloat16 o float16; tambien es viable en CPU para pruebas de humo.
+- Cabe en cualquier GPU consumer, incluidas GTX 1060, RTX 3060, RTX 4090, y en entornos sin GPU.
+- Opciones de despliegue: vLLM (backend de Transformers y codigo propio de vLLM, segun los documentos de integracion del repo) y Transformers con `GlmOcrForConditionalGeneration`.
+- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, las mediciones no serian representativas del modelo real.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-OCR-vllm-mic (este) | 8,8M | no disponible | Fixture de test | no disponible | Hugging Face |
-| zai-org/GLM-OCR | no disponible | no disponible | OCR / image-to-text real | no disponible | Hugging Face |
-| Otros fixtures `transformers-mic` | variable | no disponible | Tests de contrato | no disponible | Hugging Face (org `huggingface-mic-temp`) |
+| GLM-OCR-vllm-mic | 8.810.112 | no disponible | Fixture de test para vLLM | no disponible | Hugging Face (repo de test) |
+| zai-org/GLM-OCR | no disponible en esta informacion | no disponible | OCR condicional real | no disponible | Hugging Face |
+| Otros fixtures transformers-mic | variable | no disponible | Validacion de contratos de frameworks | no disponible | Hugging Face (cuenta huggingface-mic-temp) |
 
-La comparativa relevante es contra el modelo base `zai-org/GLM-OCR`: mismo contrato de procesador y misma arquitectura, pero con pesos aleatorios y configuracion reducida. No se dispone de datos para comparar con alternativas funcionales de OCR.
+La comparacion con modelos de OCR reales no es significativa: el fixture no compite en calidad de transcripcion, solo en estructura e interfaz con el modelo base.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: las salidas no tienen significado; no usar para inferencia, evaluacion ni produccion.
-- Etiquetado como `test-artifact`: excluido deliberadamente de busquedas de modelos candidatos.
-- Licencia no disponible: no se puede confirmar el regimen de uso comercial; ademas, al derivar de `zai-org/GLM-OCR`, habria que verificar la licencia del modelo base.
-- Idiomas no disponibles: no hay informacion sobre cobertura linguistica.
-- Contexto no disponible: la configuracion reducida (2 capas) no refleja la ventana de contexto del modelo original.
-- Riesgo de confusion: el nombre incluye "GLM-OCR" y "vllm", lo que puede llevar a error si se interpreta como un modelo OCR listo para usar.
-- Sesgos y alucinacion: no aplicables de forma significativa al ser pesos aleatorios, pero tampoco evaluables.
-- Sin garantias de rendimiento: cualquier metrica medida sobre este fixture no es extrapolable al modelo real.
+- Los pesos son aleatorios (semilla 17): el modelo no produce OCR util ni texto coherente.
+- Etiquetado como `test-artifact`; no debe usarse en produccion ni presentarse como modelo de OCR.
+- La licencia no esta declarada en la informacion disponible; verificar la del modelo base `zai-org/GLM-OCR` antes de cualquier reutilizacion.
+- La configuracion reducida (2 capas de texto) no refleja el comportamiento del checkpoint real en contexto largo ni en tareas complejas.
+- No hay datos de sesgos, alucinacion ni cobertura idiomatica porque no hubo entrenamiento.
+- El repositorio tiene un tamano de 0,0 GB y 70 descargas; su mantenimiento depende del proyecto transformers-mic y podria quedar obsoleto si cambia el contrato.
+- Para reconstruir ficheros auxiliares es necesario ejecutar `python example/build_fixtures.py --fixture GLM-OCR-vllm-mic`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/huggingface-mic-temp/GLM-OCR-vllm-mic
+- Repositorio del fixture: https://huggingface.co/huggingface-mic-temp/GLM-OCR-vllm-mic
 - Modelo base: https://huggingface.co/zai-org/GLM-OCR
-- Manifest de contrato: `integration.json` (en el repositorio)
-- Uso en Transformers: `integrations/transformers/usage.md` (en el repositorio)
-- Expectativas de Transformers: `integrations/transformers/expectations` (en el repositorio)
-- Procedencia del fixture: `build.json` (en el repositorio)
-- Documentacion del shrink: https://huggingface-mic-mic-coverage.static.hf.space/shrink/GLM-OCR-vllm-mic.html
+- Manifiesto de contrato: integration.json (en el repositorio)
+- Uso de vLLM con backend de Transformers: integrations/vllm/transformers/usage.md
+- Expectativas de vLLM con backend de Transformers: integrations/vllm/transformers/expectations
+- Uso de vLLM con codigo propio: integrations/vllm/vllm/usage.md
+- Expectativas de vLLM con codigo propio: integrations/vllm/vllm/expectations
+- Procedencia del fixture: build.json
+- Documentacion del proceso de reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/GLM-OCR-vllm-mic.html
 - Script de construccion: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
-- Regla de shrink: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Regla de reduccion: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py

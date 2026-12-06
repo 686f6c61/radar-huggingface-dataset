@@ -2,48 +2,49 @@
 
 ## Resumen
 
-MiniMax-H3-ETH8 es un adaptador LoRA (Low-Rank Adaptation) para el modelo base MiniMaxAI/MiniMax-H3, publicado por el usuario Eth8 en Hugging Face. Se distribuye bajo la etiqueta `template:diffusion-lora` y la librería `diffusers`, lo que lo sitúa en el ecosistema de modelos de difusión para generación de imágenes a partir de texto. El repositorio ocupa 1,2 GB y acumula 169 descargas y 1 like en el momento de la consulta.
+MiniMax-H3-ETH8 es un adaptador LoRA de tipo text-to-image publicado por el usuario Eth8 sobre el modelo base MiniMaxAI/MiniMax-H3. Se distribuye a traves de la libreria diffusers y esta pensado para inyectar un estilo o dominio concreto (la model card lo etiqueta como "NSFW") en el modelo base sin necesidad de reentrenar los pesos completos. El repositorio ocupa 1,2 GB, lo que es coherente con un fichero de pesos LoRA de rango bajo acoplado a un transformer de difusion de gran tamano.
 
-El adaptador está pensado para modificar el comportamiento del modelo base en tareas de generación de vídeo/imagen condicionada por texto, con énfasis en los modos que la model card denomina FL2V (probablemente *first-last frame to video*) y REF2V (probablemente *reference to video*). La model card indica rangos de fuerza (strength) recomendados para cada modo y menciona compatibilidad con el sampler LightX2V de 8 pasos en el caso REF2V.
+El modelo resuelve el problema de personalizacion eficiente: en lugar de hacer fine-tuning completo de MiniMax-H3, el LoRA permite aplicar el ajuste con una fuerza configurable en tiempo de inferencia. La model card indica que es compatible tanto con variantes FL2V (frame-to-video o flujo de imagen a video) como Ref2V (reference-to-video), y recomienda combinarlo con un LoRA companion de Wan 2.2 a una fuerza de 0,33-0,5 para obtener animaciones mas suaves.
 
-La información pública disponible es muy escasa: no se detallan parámetros, arquitectura interna del LoRA (rank, alpha, capas objetivo), datos de entrenamiento ni resultados de benchmarks. Esta ficha recoge únicamente lo que puede verificarse en los metadatos y la model card, e indica explícitamente "no disponible" en el resto de apartados.
+Es relevante ahora porque el ecosistema de difusion esta migrando hacia LoRAs apilables y compatibles entre familias (aqui se mezcla MiniMax-H3 con Wan 2.2), lo que reduce el coste de experimentacion. La licencia Apache 2.0 facilita su uso comercial, aunque el contenido NSFW y la dependencia del modelo base imponen caveats importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusión (base: MiniMaxAI/MiniMax-H3) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion MiniMax-H3 |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base no se detalla) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato estándar de `diffusers`; no confirmado explícitamente en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato habitual en diffusers; no confirmado explicitamente en la model card) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. Se aplica sobre MiniMaxAI/MiniMax-H3, un modelo de difusión del que esta ficha no dispone de especificaciones técnicas (parámetros, arquitectura de bloques, tokenizador de texto, VAE, etc.). La model card no documenta el rank del LoRA, el valor de alpha, las capas objetivo ni el número de pasos de entrenamiento.
+El artefacto es un LoRA, es decir, un par de matrices de bajo rango que se suman a las proyecciones del transformer de difusion del modelo base MiniMax-H3. La model card no especifica el rango, las capas objetivo ni el numero de pasos de entrenamiento. Tampoco detalla el dataset utilizado mas alla de la etiqueta "NSFW" y la indicacion de que el instance prompt es nulo (`instance_prompt: null`), lo que sugiere un entrenamiento sin prompt de instancia fijo o con prompts variables.
 
-Tampoco se especifican los datos de entrenamiento: no hay información sobre el dataset, el número de imágenes o vídeos, la resolución, el `instance_prompt` (aparece como `null` en el frontmatter) ni si se emplearon técnicas de regularización. La model card únicamente aporta parámetros operativos de inferencia: fuerza 0,86–1,0 para FL2V, 0,65–0,75 cuando se apilan varios LoRAs, y 0,65–0,73 para REF2V, con mención explícita de que responde bien al sampler LightX2V de 8 pasos en modo REF2V.
+La innovacion practica destacable es la compatibilidad cruzada: el autor indica que el LoRA funciona con FL2V y Ref2V y que se puede apilar con el Wan 2.2 Companion LoRA. Tambien menciona que responde bien al sampler LightX2V de 8 pasos en modo Ref2V, lo que apunta a un entrenamiento o ajuste orientado a decodificacion rapida. No se documentan tecnicas de RLHF, DPO ni decodificacion especulativa, ya que no aplican a un modelo de difusion.
 
 ## Capacidades
 
-- Modificación del comportamiento del modelo base MiniMaxAI/MiniMax-H3 mediante LoRA.
-- Ajuste de generación en modo FL2V (condicionado por primer y último fotograma) con fuerza recomendada 0,86–1,0.
-- Ajuste de generación en modo REF2V (condicionado por referencia) con fuerza recomendada 0,65–0,73.
-- Compatibilidad declarada con el sampler LightX2V de 8 pasos en modo REF2V.
-- Posibilidad de apilar con otros LoRAs (fuerza 0,65–0,75 cuando se combina).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo, por tratarse de un adaptador de difusión y no de un modelo de lenguaje.
+- Generacion de imagen a partir de texto (text-to-image) mediante el pipeline diffusers del modelo base.
+- Aplicacion de un estilo o dominio concreto (NSFW) con fuerza ajustable en inferencia.
+- Compatibilidad con variantes FL2V y Ref2V del modelo base.
+- Apilamiento con el Wan 2.2 Companion LoRA para animaciones mas suaves.
+- Funcionamiento con el sampler LightX2V de 8 pasos en Ref2V.
+- No dispone de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingues: no documentadas.
 
 ## Casos de uso
 
-- Generación de vídeo con primer y último fotograma fijos (FL2V): útil para interpolar movimiento entre dos imágenes clave en pipelines de animación o *storyboarding*, usando el rango de fuerza 0,86–1,0 indicado por el autor.
-- Generación condicionada por referencia (REF2V): para producir variaciones de un sujeto u objeto manteniendo su identidad visual, con fuerza 0,65–0,73.
-- Iteración rápida con LightX2V 8 pasos: el autor indica que el adaptador responde bien a este sampler, lo que permite reducir el coste de inferencia en prototipado.
-- Composición con otros LoRAs: al documentarse un rango de fuerza específico para apilamiento (0,65–0,75), puede integrarse en cadenas de estilos o conceptos combinados.
-- Experimentación en investigación sobre adaptadores de difusión: el repositorio permite estudiar el efecto de distintos valores de fuerza sobre el modelo base.
-- Pruebas de integración en `diffusers`: al estar etiquetado como `diffusion-lora`, puede cargarse con las utilidades estándar de la librería para pipelines de difusión.
+- Prototipado de estilos personalizados: aplicar el LoRA sobre MiniMax-H3 con fuerza 0,86-1,0 en FL2V para evaluar rapidamente un estilo concreto antes de invertir en fine-tuning completo.
+- Generacion de video corto con referencia: usar el modo Ref2V con fuerza 0,65-0,73 y el sampler LightX2V de 8 pasos para producir clips con una referencia visual consistente y baja latencia.
+- Composicion de LoRAs apilables: combinar con el Wan 2.2 Companion LoRA a 0,33-0,5 para suavizar animaciones en pipelines de postproduccion.
+- Investigacion sobre apilamiento de adaptadores: estudiar como interactuan LoRAs de familias distintas (MiniMax-H3 y Wan 2.2) sobre el mismo modelo base.
+- Creacion de contenido para audiencias adultas verificadas: desplegar el LoRA en entornos con control de edad y moderacion, dado su etiquetado NSFW.
+- Evaluacion de robustez de filtros: usar el adaptador para probar sistemas de moderacion y clasificadores de contenido en pipelines de difusion.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende enteramente del modelo base MiniMaxAI/MiniMax-H3, cuyas especificaciones no se detallan en la información proporcionada. El adaptador en sí ocupa 1,2 GB en disco.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: al estar etiquetado con la librería `diffusers`, el despliegue esperado es mediante pipelines de `diffusers` en Python. No se documentan opciones para llama.cpp, Ollama, vLLM ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a este artefacto).
-- Latencia y throughput: no disponible. El autor menciona compatibilidad con LightX2V de 8 pasos en REF2V, lo que sugiere una reducción del número de pasos de muestreo, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible; depende del modelo base MiniMax-H3 y de la precision de carga, no del LoRA (que anade una sobrecarga minima, coherente con los 1,2 GB del repo).
+- GPU recomendadas: no disponible en la model card; al ser un modelo de difusion de gran tamano, se requiere habitualmente GPU de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM.
+- Cabe en consumer GPU: no confirmado; depende del modelo base.
+- Opciones de despliegue: diffusers (libreria declarada); otros runners no documentados.
+- Latencia y throughput: no disponibles; el autor menciona compatibilidad con LightX2V de 8 pasos, lo que reduce pasos de muestreo, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros adaptadores LoRA comparables para MiniMax-H3 ni datos de rendimiento que permitan establecer una comparación cuantitativa.
+| Modelo | Tipo | Modelo base | Licencia | Contexto/uso | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-ETH8 | LoRA text-to-image | MiniMaxAI/MiniMax-H3 | Apache 2.0 | Personalizacion NSFW, FL2V/Ref2V | Hugging Face, 321 descargas |
+| Wan 2.2 Companion LoRA (Eth8) | LoRA companion | Wan 2.2 | no disponible | Suavizado de animaciones, apilable | Hugging Face |
+| MiniMaxAI/MiniMax-H3 | Modelo base de difusion | - | no disponible | Generacion base | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card incluye la etiqueta "NSFW" en el título, lo que sugiere que el adaptador puede estar orientado a contenido para adultos. Debe evaluarse su idoneidad antes de cualquier uso en producción o en contextos públicos.
-- No se documentan sesgos conocidos, pero al no especificarse el dataset de entrenamiento no es posible auditar la representación demográfica ni los posibles sesgos del adaptador.
-- Riesgo de alucinación y artefactos visuales: no cuantificado; depende del modelo base y del valor de fuerza empleado.
-- La licencia del adaptador es apache-2.0, pero el uso comercial está condicionado por la licencia del modelo base MiniMaxAI/MiniMax-H3, que no se detalla en esta información y debe verificarse por separado.
-- El `instance_prompt` aparece como `null`, por lo que no se conoce el concepto o estilo concreto para el que fue entrenado el LoRA.
-- No hay información sobre idiomas soportados en los prompts de texto.
-- Ausencia total de datos sobre entrenamiento, arquitectura interna del adaptador y evaluación: cualquier uso en producción requiere validación empírica propia.
-- La fecha de creación del repositorio (2026-12-02) y el reducido número de descargas (169) y likes (1) indican que se trata de un artefacto con escasa validación comunitaria.
+- Contenido NSFW: el adaptador esta disenado para generar material para adultos; requiere moderacion, control de edad y cumplimiento normativo en produccion.
+- Dependencia del modelo base: sin MiniMax-H3 no funciona; los requisitos de hardware y las capacidades reales vienen determinados por el base.
+- Fuerza sensible: el autor recomienda rangos estrechos (0,86-1,0 en FL2V; 0,65-0,73 en Ref2V; 0,65-0,75 si se apila), fuera de los cuales la calidad puede degradarse.
+- Documentacion escasa: no se detallan rango, capas objetivo, dataset ni pasos de entrenamiento, lo que dificulta reproducir el entrenamiento.
+- Riesgo de sesgos y alucinacion visual: no evaluado en la model card; los modelos de difusion pueden reproducir sesgos del dataset base.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido NSFW puede estar restringido por la legislacion local y por las politicas de las plataformas de despliegue.
+- Idiomas no documentados; los prompts en castellano no estan validados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Eth8/MiniMax-H3-ETH8
+- Modelo en Hugging Face: https://huggingface.co/Eth8/MiniMax-H3-ETH8
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- DOI asociado: https://doi.org/10.57967/hf/12082
+- Wan 2.2 Companion LoRA del mismo autor: https://huggingface.co/Eth8/H3-wan22-i2v-low-noise/tree/main
+- DOI: https://doi.org/10.57967/hf/12082

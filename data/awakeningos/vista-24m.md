@@ -2,113 +2,101 @@
 
 ## Resumen
 
-VISTA-24M es un modelo de lenguaje causal de 24,28 millones de parámetros desarrollado por AwakeningOS (experimento independiente de Yusuke Maeda) y publicado bajo licencia MIT. Su nombre corresponde a Variance-Informed SwiGLU Transformer Architecture, una variante de transformer denso que alimenta la red feed-forward con tres fuentes de información: la representación actual, los cambios introducidos por la capa anterior (tanto en la atención como en la FFN) y la varianza coordenada de los valores agregados por la atención. El objetivo declarado es investigar si la dispersión de los valores, y no solo su media ponderada, aporta señal útil al cómputo posterior.
+VISTA-24M es un modelo de lenguaje causal de tipo base, desarrollado de forma independiente por Yusuke Maeda bajo el sello AwakeningOS. Con 24.281.104 parametros, 7 capas y un vocabulario de 16.384 tokens, se enmarca en la categoria de small language models orientados a investigacion reproductible, concretamente en el ecosistema BabyLM (edicion 2026, pista English Strict-Small). No es un asistente conversacional ni un modelo de proposito general: es un experimento controlado sobre arquitectura y representaciones.
 
-El modelo tiene 7 capas, dimensión oculta de 256, vocabulario de 16.384 tokens y un contexto de entrenamiento de hasta 512 posiciones. Se entrenó sobre el corpus BabyLM 2026 English Strict-Small (10 millones de palabras) con 10 pasadas, lo que equivale a 100 millones de palabras de exposición; el checkpoint publicado por defecto corresponde a las 80 millones de palabras y su contador interno registra 129.927.852 objetivos válidos de siguiente token. Es un modelo base de continuación de texto, en inglés, sin plantilla de chat ni ajuste por instrucciones.
+Su propuesta tecnica es la VISTA (Variance-Informed SwiGLU Transformer Architecture), que inyecta en el bloque feed-forward tres fuentes de informacion en lugar de una: la representacion actual, los cambios producidos en la capa inmediatamente anterior (atención y FFN) y la varianza coordenada de los valores agregados por la atencion. La idea subyacente es que una media ponderada pierde informacion sobre la dispersion de las contribuciones, y esa dispersion puede ser util para el calculo posterior.
 
-Su relevancia es acotada y muy específica: es un banco de pruebas reproducible para estudiar arquitecturas eficientes y análisis de representaciones con recursos mínimos, dentro del ecosistema BabyLM. No compite con modelos de propósito general: su adopción actual es nula (0 descargas y 0 likes en Hugging Face en el momento de la consulta) y su valor es fundamentalmente de investigación.
+La relevancia del modelo es acotada pero clara para quien investiga en eficiencia y arquitecturas alternativas: publica 19 checkpoints intermedios (de 1M a 100M palabras de exposicion) sobre un corpus de 10M palabras, lo que permite trazar curvas de aprendizaje y analizar representaciones a lo largo del entrenamiento. La licencia MIT y el codigo PyTorch incluido facilitan la reproduccion, aunque exige `trust_remote_code`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal, VISTA (Variance-Informed SwiGLU Transformer Architecture); atención causal multi-cabeza con puerta de salida sigmoide aprendida, RoPE, RMSNorm y FFN SwiGLU |
-| Parametros totales | 24.281.104 según los pesos safetensors publicados; la model card indica 24.281.088 |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | Hasta 512 posiciones de token (contexto de entrenamiento) |
-| Tipos de cuantizacion | No se documentan cuantizaciones publicadas. Los pesos se guardan en FP32 y el adaptador usa autocast BF16 en CUDA |
-| Idiomas soportados | Ingles (tag `en`) |
+| Arquitectura | Transformer causal denso con VISTA (SwiGLU + router de diferencias entre capas + proyeccion de varianza de atencion) |
+| Parametros totales | 24.281.104 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 posiciones de token (entrenado); ventana de entrenamiento hasta 512 |
+| Tipos de cuantizacion | No disponible (el autor recomienda mantener los pesos guardados en FP32; en CUDA se usa autocast BF16) |
+| Idiomas soportados | Ingles unicamente |
 | Licencia | MIT |
-| Formato de pesos | safetensors, con código PyTorch personalizado (`custom_code`, requiere `trust_remote_code`) |
-| Capas | 7 |
-| Dimension de la representacion principal | 256 |
-| Cabezas de atencion | 8 cabezas de consulta / 8 de clave-valor, 32 dimensiones por cabeza |
-| Anchura intermedia de la FFN | 896 |
-| Vocabulario | 16.384 tokens; matrices de entrada y salida no compartidas (untied) |
-| Parametros de la proyeccion de varianza | 257 -> 1.792 en cada capa |
-| Router de diferencias | Proyecciones query/key de 16 dimensiones, softmax sobre dos entradas |
-| Corpus de entrenamiento | BabyLM 2026 English Strict-Small, 10 millones de palabras, 10 pasadas |
-| Checkpoints publicados | 19 revisiones: 1-9M, y despues de 10M a 100M en pasos de 10M |
+| Formato de pesos | safetensors (repo de 1,9 GB, incluye 19 revisiones) |
+
+Otros datos tecnicos: dimension del modelo 256, atencion con 8 cabezas de query y 8 de key-value de 32 dimensiones cada una, RoPE, puerta sigmoide elementwise en la salida de atencion, FFN SwiGLU con anchura intermedia 896, RMSNorm tras cada actualizacion residual, embeddings de entrada y salida no atados (untied), vocabulario de 16.384 tokens.
 
 ## Arquitectura y entrenamiento
 
-VISTA parte de un transformer causal denso convencional y modifica únicamente la entrada de la red feed-forward. Cada capa lee los tokens previos con atención causal, suma la actualización a la representación actual y normaliza con RMSNorm. A continuación, la FFN recibe tres cosas: la representación actualizada, dos vectores de ancho completo (256 dimensiones) que describen la actualización de atención y la actualización de FFN de la capa inmediatamente anterior, y una proyección dedicada de la varianza coordenada calculada con los mismos pesos de atención que la media ponderada (dirección de 256 dimensiones más un valor de magnitud). Un router de 16 dimensiones usa la representación actual para ponderar las contribuciones proyectadas de las dos diferencias de la capa previa, y todo ello se combina dentro de las ramas gate y up de SwiGLU. Ambas actualizaciones residuales preservan aproximadamente RMS unitaria. La información de capa previa se aplica de la capa 2 a la 7.
+Cada capa lee primero los tokens previos con atencion causal; la actualizacion resultante se suma a la representacion actual y se normaliza con RMSNorm. El FFN transforma esa representacion con dos aportaciones adicionales. La primera son dos vectores de anchura completa (256 dimensiones) que describen la actualizacion de atencion y la del FFN de la capa inmediatamente anterior; un router de 16 dimensiones proyecta la representacion actual como espacio de puntuacion y aplica softmax sobre ambas entradas para ponderar sus contribuciones proyectadas de forma independiente. La segunda es la varianza coordenada calculada con los mismos pesos de atencion que la media ponderada habitual, entregada al FFN mediante una proyeccion dedicada de 257 a 1.792 dimensiones. Ambas ramas se combinan dentro de las ramas gate y up de SwiGLU, y las dos actualizaciones residuales preservan aproximadamente RMS unitaria.
 
-El entrenamiento se realizó sobre el corpus BabyLM 2026 English Strict-Small, con 10 pasadas completas sobre 10 millones de palabras. El modelo es estrictamente base: no hay información sobre RLHF, DPO u otro ajuste por preferencias en la documentación disponible, ni sobre composición detallada del dataset más allá de la referencia a BabyLM. La innovación técnica destacable es precisamente el uso de la varianza de la atención como entrada adicional a la FFN, junto con el router de diferencias entre capas; el repositorio incluye una descripción matemática en `ARCHITECTURE.md` y el núcleo del modelo en `dense.py`.
+El entrenamiento usa el corpus BabyLM 2026 English Strict-Small de 10M palabras, con 10 pasadas completas (100M palabras de exposicion). El checkpoint por defecto (`main`) corresponde a 80M palabras, es decir, ocho pasadas, y su contador de entrenamiento registra 129.927.852 objetivos validos de siguiente token. La model card aclara explicitamente que "80M" se refiere a palabras de entrenamiento, no a parametros ni a tokens subword. Se publican 19 revisiones: de 1M a 9M y despues de 10M a 100M en pasos de 10M. No se documenta en la informacion disponible el uso de RLHF, DPO ni ajuste por instrucciones; se trata de un modelo base de siguiente token.
 
 ## Capacidades
 
-- Generación de texto en inglés mediante continuación de prefijo (modelo base de siguiente token, sin plantilla de chat).
-- Puntuación de verosimilitud de secuencias: admite `labels` junto con `attention_mask` para calcular likelihoods, con desplazamiento interno de etiquetas y exclusión de transiciones de padding.
-- Clasificación downstream: la clase `AutoModel` también está registrada para clasificadores, aunque `output_hidden_states` solo expone la representación final.
-- Distinciones gramaticales: según la model card, el modelo es más fuerte en discriminaciones gramaticales y más débil en el seguimiento de entidades a lo largo de un texto cambiante.
-- Análisis de representaciones internas: por su tamaño y su diseño, está pensado para inspeccionar cómo la varianza y las diferencias entre capas afectan al cómputo.
-- No hay soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Multilingüismo: no disponible; el modelo es monolingüe en inglés.
-- Decodificación: el release incluye un decodificador ByteLevel para texto generado legible.
+- Generacion de texto por continuacion (modelo base, sin plantilla de chat ni modo conversacional).
+- Puntuacion de verosimilitud: admite `labels` junto con `attention_mask` para calcular likelihoods, con desplazamiento interno de etiquetas y exclusion de transiciones de padding.
+- Extraccion de representaciones para analisis: `AutoModel` esta registrado para clasificadores downstream, aunque `output_hidden_states` solo expone la representacion final.
+- Razonamiento gramatical y distinciones sintacticas: segun la model card, el rendimiento es mas fuerte en distinciones gramaticales.
+- Capacidad multilingue: limitada al ingles.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Vision, audio o modo thinking: no disponible.
+- Cache KV: no soportada en la implementacion actual; la generacion recalcula el prefijo.
 
 ## Casos de uso
 
-- Investigación en arquitecturas eficientes: permite entrenar y evaluar una variante arquitectónica completa (7 capas, 24M de parámetros, 512 tokens de contexto) en hardware de consumo, aislando el efecto de la entrada de varianza en la FFN respecto a un transformer denso equivalente.
-- Análisis de representaciones y mecanística interpretativa: los 19 checkpoints intermedios (1-9M y de 10M a 100M) permiten estudiar la evolución de las representaciones y de la señal de varianza a lo largo del entrenamiento.
-- Puntuación de verosimilitud en pipelines lingüísticos: con `labels` y `attention_mask` se puede usar para puntuar continuaciones y comparar hipótesis en tareas de evaluación gramatical sobre corpus en inglés.
-- Clasificación de texto ligera: el registro de `AutoModel` para clasificadores downstream permite reutilizar el encoder causal en tareas de clasificación de secuencias cortas en inglés.
-- Reproducción de experimentos BabyLM: al fijar una revisión concreta (o un hash de commit) se pueden replicar condiciones de entrenamiento y comparar puntos de control bajo el mismo tokenizador original preservado en `training/original_tokenizer/`.
-- Docencia y prototipado en CPU o GPU de gama baja: al ocupar menos de 100 MB en FP32, sirve para demostrar el ciclo completo de carga con `trust_remote_code`, generación y evaluación sin infraestructura dedicada.
-- Evaluación de decodificación sin caché KV: al recomputar el prefijo en cada paso, es un banco de pruebas para medir el coste real de no usar caché en secuencias de hasta 512 tokens.
+- Investigacion en arquitecturas de attention y FFN: el modelo permite ablacionar el efecto de inyectar varianza de atencion y diferencias entre capas en el FFN, comparando contra un transformer denso equivalente de 24M parametros sobre el mismo corpus BabyLM.
+- Analisis de curvas de aprendizaje: las 19 revisiones publicadas (1M a 100M palabras) permiten estudiar como evolucionan las representaciones y las metricas zero-shot a lo largo del entrenamiento sin reentrenar.
+- Puntuacion de probabilidad de texto: util para detectar texto anomalo, puntuar fluidez o construir clasificadores ligeros que usen la verosimilitud por token como caracteristica, gracias al soporte de `labels` y `attention_mask`.
+- Docencia y experimentacion de bajo coste: con 24M parametros y contexto de 512, se puede entrenar y evaluar en una unica GPU consumer, lo que lo hace adecuado para cursos de NLP que quieran reproducir el pipeline BabyLM de principio a fin.
+- Clasificacion downstream de textos cortos en ingles: mediante `AutoModel` y la representacion final, para tareas como analisis de sentimiento o clasificacion de topicos en frases de hasta 512 tokens.
+- Estudio de tokenizacion: el repositorio conserva el tokenizador original de entrenamiento en `training/original_tokenizer/` y anade un decoder ByteLevel, lo que permite analizar discrepancias entre IDs de entrada y texto legible.
+- Prototipado de pipelines de evaluacion zero-shot: util como sujeto de pruebas barato para validar harnesses de evaluacion tipo BabyLM antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son dos medias agregadas correspondientes al checkpoint de 80 millones de palabras:
+Los unicos datos publicados en la informacion disponible son agregados, no por tarea:
 
-| Metrica | Resultado (checkpoint 80M) |
+| Metrica | Resultado (checkpoint 80M palabras) |
 |---|---|
-| Media de seis tareas zero-shot | 48,07 |
-| Media de siete categorias NLP de BabyLM | 50,12 |
+| Media zero-shot en seis tareas | 48,07 |
+| Media en siete categorias NLP de BabyLM | 50,12 |
 
-No se han publicado resultados desglosados por tarea (MMLU, HumanEval, GSM8K u otras) ni comparaciones numéricas con modelos alternativos en la información disponible.
+La model card indica que el modelo es mas fuerte en distinciones gramaticales y mas debil en el seguimiento de entidades a lo largo de un texto cambiante, pero no se proporcionan puntuaciones por tarea ni comparaciones numericas con modelos de referencia en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 97 MB solo para pesos en FP32 (24.281.104 parámetros x 4 bytes) y unos 49 MB en BF16. Sumando activaciones para 512 posiciones y dimensión 256, el consumo se mantiene muy por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con soporte CUDA sirve; no se requiere hardware de gama alta. El backend por defecto usa PyTorch SDPA y funciona sin instalar FlashAttention.
-- GPU de consumo: cabe holgadamente en cualquier GPU de consumo actual, incluidas tarjetas con 4 GB o menos, y también es viable la inferencia en CPU.
-- Opciones de despliegue: únicamente Transformers con `trust_remote_code=True`, cargando código PyTorch personalizado del repositorio. No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
-- Latencia y throughput: no disponibles. Como dato relevante de diseño, la implementación no soporta caché KV y recomputa el prefijo en cada paso de generación, por lo que el coste de generar secuencias largas crece de forma desfavorable aunque el modelo sea pequeño.
-- Memoria del repositorio: 1,9 GB, muy superior al tamaño de los pesos, debido a los 19 checkpoints publicados.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 24,28M de parametros (unos 97 MB de pesos) mas activaciones y cache del tokenizador; el tamano del repo (1,9 GB) se debe a las 19 revisiones, no al checkpoint individual.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en GTX 1660, RTX 3060, RTX 4090 o superiores. En CPU tambien es viable para inferencia interactiva.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` y backend PyTorch SDPA (no requiere FlashAttention). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible, y la ausencia de cache KV limita el throughput en generacion larga.
+- Latencia y throughput: no disponibles. La generacion recalcula el prefijo en cada paso, por lo que el coste crece de forma cuadratica con la longitud generada dentro de la ventana de 512 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Corpus de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| VISTA-24M | 24,28 M | 512 tokens | BabyLM 2026 English Strict-Small, 10 M de palabras, 10 pasadas | MIT | Hugging Face, requiere `trust_remote_code`, sin cuantizaciones publicadas |
-| Pythia-14M | 14 M | 2.048 tokens | The Pile | Apache 2.0 | Hugging Face, ecosistema estandar de Transformers |
-| Pythia-70M | 70 M | 2.048 tokens | The Pile | Apache 2.0 | Hugging Face, ecosistema estandar de Transformers |
-| GPT-2 small | 124 M | 1.024 tokens | WebText | Licencia MIT modificada | Hugging Face, ampliamente soportado |
+| VISTA-24M | 24,28M | 512 | MIT | VISTA: varianza de atencion + diferencias entre capas en el FFN | Hugging Face, 19 checkpoints |
+| GPT-2 small | 124M | 1.024 | MIT | Transformer denso clasico | Ampliamente disponible |
+| Modelos BabyLM Strict-Small tipicos | 10M-50M | 512-1.024 | Variable | Transformers densos entrenados en 10M-100M palabras | Variable segun participante |
 
-Los datos de rendimiento comparativo entre VISTA-24M y estas alternativas no están disponibles en la información proporcionada; solo se conocen las dos medias agregadas de VISTA-24M indicadas en el apartado anterior, que no son directamente equiparables a las evaluaciones publicadas de los otros modelos.
+La comparacion cuantitativa con alternativas BabyLM no esta disponible en la informacion proporcionada. Frente a GPT-2 small, VISTA-24M ofrece aproximadamente una quinta parte de los parametros y la mitad de contexto, a cambio de una arquitectura experimental y de un corpus de entrenamiento mucho menor (10M palabras frente a decenas de miles de millones de tokens en GPT-2), por lo que no es un sustituto funcional sino un objeto de estudio.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. La model card y la información recopilada no documentan sesgos ni análisis de sesgo del corpus BabyLM utilizado.
-- Riesgo de alucinación: alto en términos relativos, dado que se trata de un modelo base de 24M de parámetros entrenado con 100 millones de palabras de exposición; no tiene conocimiento factual fiable más allá de patrones de continuación.
-- Limitaciones de contexto: solo 512 posiciones de token, tanto en entrenamiento como en uso recomendado; prompt más continuación deben caber en ese rango.
-- Limitaciones de idioma: monolingüe en inglés, con vocabulario de 16.384 tokens; el rendimiento en castellano no está soportado ni evaluado.
-- Sin instrucciones ni chat: es un modelo base de siguiente token; debe usarse con continuaciones de texto y no con plantillas conversacionales.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero el modelo carga código remoto personalizado; es imprescindible revisar dicho código antes de habilitar `trust_remote_code`, tal como advierte el propio autor.
-- Sin caché KV: la generación recomputa el prefijo en cada paso, lo que penaliza la latencia en salidas largas y limita su uso en servicios interactivos.
-- Exposición limitada de estados internos: `output_hidden_states` solo devuelve la representación final, lo que restringe análisis que requieran estados intermedios.
-- Adopción y validación: 0 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks desglosados ni evaluación externa conocida; no es un modelo apto para producción sin validación propia.
-- Discrepancia menor en el recuento de parámetros entre los pesos safetensors (24.281.104) y la model card (24.281.088).
+- Modelo base: no sigue instrucciones ni mantiene conversaciones; requiere prompts de continuacion de texto.
+- Contexto maximo de 512 tokens; prompts y continuacion deben caber en esa ventana.
+- Sin cache KV: la generacion recalcula el prefijo, con coste creciente y throughput bajo en secuencias largas.
+- Solo ingles; no hay capacidades multilingues.
+- Entrenado con solo 10M palabras (100M de exposicion), muy por debajo de los corpus habituales, lo que limita el conocimiento factual y aumenta el riesgo de alucinacion y de texto incoherente fuera de distribuciones gramaticales simples.
+- Debilidad documentada en el seguimiento de entidades a lo largo de textos cambiantes.
+- Requiere `trust_remote_code=True`: el repositorio incluye codigo PyTorch personalizado que debe revisarse antes de ejecutarlo.
+- `output_hidden_states` solo expone la representacion final, lo que limita el analisis por capas sin modificar el codigo.
+- Licencia MIT: permite uso comercial, pero al ser un modelo de investigacion sin garantias, no es adecuado como componente de produccion orientado a usuarios finales.
+- No se documentan sesgos especificos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AwakeningOS/VISTA-24M
-- Perfil del autor en Hugging Face: https://huggingface.co/AwakeningOS
-- Repositorio GitHub del proyecto: https://github.com/AwakeningOS/AwakeningOS
-- Organización en GitHub: https://github.com/AwakeningOS/
-- Descripción arquitectónica incluida en el repositorio: `ARCHITECTURE.md`
-- Implementación del núcleo del modelo incluida en el repositorio: `dense.py`
-- Tokenizador original preservado: `training/original_tokenizer/`
-- Paper: no disponible
-- Demo: no disponible
+- Documentacion de arquitectura (referenciada en la model card): `ARCHITECTURE.md` dentro del repositorio
+- Codigo del nucleo del modelo (referenciado): `dense.py` dentro del repositorio
+- Tokenizador original de entrenamiento: `training/original_tokenizer/` dentro del repositorio
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

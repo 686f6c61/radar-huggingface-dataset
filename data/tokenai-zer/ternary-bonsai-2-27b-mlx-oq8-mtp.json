@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Visual Studio: IDE and Code Editor for Software Development",
-      "url": "https://visualstudio.microsoft.com/",
-      "snippet": "Visual Studio dev tools & services make app development easy for any developer, on any platform & language. Develop with our …"
-    },
-    {
-      "title": "Visual Studio Downloads for Windows",
-      "url": "https://visualstudio.microsoft.com/downloads/",
-      "snippet": "Download Visual Studio IDE for free. Try out Visual Studio Professional or Enterprise editions."
-    },
-    {
-      "title": "Download Visual Studio Code - Free AI Code Editor for Mac, Linux, …",
-      "url": "https://code.visualstudio.com/download",
-      "snippet": "Download Visual Studio Code for free on Linux, macOS, and Windows. The open source AI code editor for agent-first development, …"
-    },
-    {
-      "title": "Visual Studio - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Visual_Studio",
-      "snippet": "Visual Studio ... Visual Studio is an integrated development environment (IDE) developed by Microsoft. It is used to develop computer …"
-    },
-    {
-      "title": "Visual Studio Code - The open source AI code editor | Your home for ...",
-      "url": "https://code.visualstudio.com/",
-      "snippet": "Visual Studio Code is a free, open source AI code editor. Build with AI agents that plan, code, and debug for you. Manage multi-agent …"
-    }
-  ]
+  "sources": []
 }

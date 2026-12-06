@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`JW-Hubs/Qwen3.5-0.8B-W4A16-GPTQ` es una version cuantizada a 4 bits en formato GPTQ del modelo base `Qwen/Qwen3.5-0.8B`, publicado por el usuario JW-Hubs. La cuantizacion se ha realizado con AutoRound de Intel, un metodo de descenso por gradiente de signo orientado a retener la precision del modelo original en entornos de produccion. El resultado es un checkpoint W4A16 (pesos en enteros de 4 bits, activaciones en FP16) con grupo de cuantizacion de tamano 128 y simetria activada.
+JW-Hubs/Qwen3.5-0.8B-W4A16-GPTQ es una versión cuantizada a 4 bits de los pesos (W4A16, activaciones en FP16) del modelo Qwen/Qwen3.5-0.8B, desarrollado por el equipo Qwen de Alibaba. La cuantización la ha producido el usuario JW-Hubs utilizando AutoRound, el método de cuantización de Intel basado en descenso de gradiente de signo, y se ha exportado en el formato estándar GPTQ para maximizar la compatibilidad con el ecosistema. El modelo cuenta con 852.985.920 parámetros reales (aproximadamente 0,85 mil millones), lo que lo sitúa en la gama ultraligera.
 
-El modelo cuenta con 852.985.920 parametros reales segun los safetensors del repositorio, lo que lo situa en la categoria de modelos ultra ligeros. El repositorio ocupa 2,4 GB, coherente con un checkpoint cuantizado de este tamano. La configuracion de cuantizacion es deliberadamente agresiva en calidad: 1000 iteraciones, 512 muestras de calibracion y longitud de secuencia de 2048, con `torch.compile` habilitado durante el proceso.
+El problema que resuelve es claro: reducir aproximadamente un 50 % el consumo de memoria respecto al modelo base en FP16, manteniendo una precisión casi sin pérdidas gracias a una configuración de cuantización agresiva en calidad (1000 iteraciones, 512 muestras de calibración, grupo de 128 y simetría). Esto lo hace apto para despliegue en el borde, entornos con recursos limitados y escenarios de baja latencia donde no cabe un modelo mayor.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un artefacto de cuantizacion para despliegue en el borde y entornos con recursos limitados. Por otro, conviene senalar que la model card del autor contiene referencias a un identificador distinto (`J-Fraudster/Qwen3.5-0.8B-W4A16-GPTQ`) y material promocional de un proveedor de GPU, lo que introduce ruido respecto a la trazabilidad del artefacto. No se dispone de informacion sobre licencia, idiomas ni pipeline en los metadatos de Hugging Face.
+Es relevante ahora porque la familia Qwen3.5 es reciente y este tipo de derivados cuantizados de pequeño tamaño permiten ejecutar modelos de la generación actual en hardware de consumo, GPUs integradas o incluso CPU, sin renunciar al formato GPTQ que soportan los principales motores de inferencia (vLLM, SGLang, AutoGPTQ). El repositorio ocupa 2,4 GB y acumula 68 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | W4A16 GPTQ (AutoRound), grupo 128, simetrica |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5; detalles no disponibles en la informacion proporcionada) |
+| Parametros totales | 852.985.920 (~0,85 B) |
+| Parametros activos | No aplica (no es MoE segun los datos disponibles) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | W4A16 GPTQ (pesos 4 bits, activaciones FP16), grupo 128, simetrica |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (formato GPTQ) |
+| Formato de pesos | safetensors en formato GPTQ |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantizacion, no un entrenamiento desde cero. El modelo base es `Qwen/Qwen3.5-0.8B`, de la familia Qwen3.5, y la arquitectura declarada en los tags de Hugging Face es `qwen3_5`. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion del dataset de preentrenamiento del modelo base.
+La arquitectura subyacente corresponde al modelo base Qwen/Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion del dataset de entrenamiento del modelo original.
 
-El proceso de cuantizacion emplea AutoRound de Intel, que optimiza los parametros de redondeo mediante descenso por gradiente de signo en lugar de aplicar redondeo por minimos cuadrados. La configuracion registrada es: 1000 iteraciones, 512 muestras de calibracion, longitud de secuencia 2048, grupo de 128 y cuantizacion simetrica, con `torch.compile` activado. El autor declara una reduccion de memoria de aproximadamente el 50 % frente al modelo base en FP16. El resultado se exporta en el formato GPTQ estandar, lo que permite su carga en `transformers`, `AutoGPTQ`, `vLLM` y `SGLang`.
+Lo especifico de esta ficha es el proceso de cuantizacion post-entrenamiento: AutoRound con descenso de gradiente de signo, 1000 iteraciones, 512 muestras de calibracion, longitud de secuencia 2048, grupo de 128 y esquema simetrico, con Torch Compile habilitado. La exportacion se realiza al formato GPTQ estándar, lo que garantiza compatibilidad con transformers, AutoGPTQ, vLLM y SGLang. No se indica si el modelo base incorpora RLHF, DPO u otras fases de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el marco de las capacidades del modelo base Qwen3.5-0.8B.
-- Razonamiento y codigo: no se documentan capacidades especificas en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento general, heredadas del modelo base Qwen3.5-0.8B (no se detallan capacidades especificas en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Inferencia compatible con transformers, AutoGPTQ, vLLM y SGLang gracias al formato GPTQ.
 
 ## Casos de uso
 
-- Inferencia en el borde y dispositivos con memoria limitada: con 852,9 M de parametros y pesos de 4 bits, el checkpoint puede ejecutarse en GPUs de consumo y en plataformas integradas, lo que permite desplegar generacion de texto local sin dependencia de la nube.
-- Clasificacion y etiquetado de texto a gran escala: el coste por token es bajo, lo que hace viable procesar lotes masivos de documentos para tareas de categorizacion, extraccion de entidades o filtrado previo antes de escalar a un modelo mayor.
-- Enrutamiento y preprocesado en pipelines multi-modelo: el modelo puede actuar como primera etapa que resume, reformula o decide la intencion de una consulta antes de pasarla a un modelo de mayor capacidad, reduciendo el coste total del sistema.
-- Prototipado rapido de aplicaciones conversacionales: al cargarse en `transformers` o `vLLM` sin conversion adicional, permite validar prompts y flujos de conversacion en una estacion de trabajo antes de comprometer infraestructura.
-- Servicio de baja latencia con alta concurrencia: el reducido footprint permite multiples replicas por GPU, util para endpoints con requisitos estrictos de tiempo de respuesta por peticion.
-- Experimentacion en investigacion sobre cuantizacion: sirve como caso de estudio de la retencion de calidad de AutoRound W4A16 en modelos por debajo de los 1000 M de parametros, donde el margen de error es mas estrecho.
-- Generacion aumentada por recuperacion (RAG) en entornos locales: adecuado para asistentes sobre documentacion privada desplegados on-premise, siempre que se valide empiricamente la ventana de contexto efectiva del modelo base.
+- Despliegue en el borde: con ~0,85 B de parametros en 4 bits, el modelo cabe en dispositivos con poca memoria (Raspberry Pi, mini-PC, moviles de gama alta) y permite inferencia local sin conexion, ideal para asistentes embebidos.
+- Clasificacion y etiquetado de texto a gran escala: su bajo coste por token permite procesar millones de documentos en pipelines de ingesta, filtrando o categorizando contenido antes de pasarlo a modelos mayores.
+- Generacion aumentada por recuperacion (RAG) ligera: puede actuar como generador final en sistemas RAG con presupuesto de hardware reducido, redactando respuestas a partir de fragmentos recuperados.
+- Prototipado rapido y pruebas de concepto: sirve para validar prompts, plantillas y flujos de agente antes de escalar a modelos mayores, con la ventaja de que el formato GPTQ funciona en vLLM y SGLang sin cambios de codigo.
+- Autocompletado y correccion en editores: integrado en herramientas de escritura o IDE, ofrece sugerencias de baja latencia en local, sin enviar datos a la nube.
+- Moderacion y pre-filtrado de contenido: como primera etapa de un sistema en cascada, descarta o marca casos triviales y deja los complejos a un modelo mayor, reduciendo coste computacional.
+- Ensenanza e investigacion: permite experimentar con cuantizacion GPTQ y AutoRound en un modelo pequeno, con requisitos de hardware minimos.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 2,4 GB; con pesos W4A16 y overhead de activaciones y cache KV, se puede operar en el rango de 2 a 4 GB segun longitud de contexto y tamano de lote.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, L4, A10, A100 y H100 son validas, con las ultimas sobredimensionadas para un modelo de este tamano.
-- Cabe en GPU de consumo: si, en practicamente toda la gama actual con 4 GB o mas de VRAM.
-- Opciones de despliegue: `transformers`, `AutoGPTQ`, `vLLM` y `SGLang` segun la model card. No se menciona soporte GGUF ni llama.cpp en la informacion proporcionada.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: en torno a 0,5-0,6 GB para los pesos en 4 bits, mas overhead de activaciones y cache KV; en la practica, 1-2 GB son suficientes para contextos moderados.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060/4060, T4, L4 o incluso GPUs integradas son suficientes. A100/H100 no son necesarias, aunque pueden usarse para servir muchas instancias concurrentes.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas e incluso en CPU.
+- Opciones de despliegue: vLLM, SGLang, AutoGPTQ, transformers con kernels GPTQ. No se menciona soporte explicito de llama.cpp u Ollama (el formato GPTQ no es el nativo de llama.cpp).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera latencia de milisegundos por token en GPU consumer, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JW-Hubs/Qwen3.5-0.8B-W4A16-GPTQ | 852.985.920 | No disponible | W4A16 GPTQ (AutoRound) | No disponible | Hugging Face, 26 descargas |
-| Qwen/Qwen3.5-0.8B (base) | No disponible | No disponible | FP16/BF16 | No disponible | Hugging Face |
-| Alternativas de ~1B en formato GPTQ | No disponible | No disponible | No disponible | No disponible | No disponible |
+| JW-Hubs/Qwen3.5-0.8B-W4A16-GPTQ | ~0,85 B | No disponible | GPTQ W4A16 | No disponible | Hugging Face (68 descargas) |
+| Qwen/Qwen3.5-0.8B (base) | ~0,85 B | No disponible | safetensors FP16/BF16 | No disponible | Hugging Face (oficial) |
+| Otras cuantizaciones del mismo base (GGUF, AWQ) | ~0,85 B | No disponible | GGUF / AWQ | No disponible | No disponible en la informacion proporcionada |
 
-No se dispone de datos de rendimiento ni de especificaciones de contexto para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card del autor hace referencia a `J-Fraudster/Qwen3.5-0.8B-W4A16-GPTQ`, un identificador distinto del repositorio publicado (`JW-Hubs/...`), lo que sugiere una plantilla reutilizada o un cambio de cuenta; conviene verificar la procedencia antes de usarlo en produccion.
-- El README incluye enlaces de afiliado y promociones de un proveedor de computo en la nube, contenido ajeno a la documentacion tecnica del modelo.
-- No se declara licencia en los metadatos de Hugging Face, por lo que el uso comercial queda sin marco legal explicito hasta consultar la licencia del modelo base.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion proporcionada.
-- La cuantizacion a 4 bits en un modelo de menos de 1000 M de parametros puede degradar capacidades sensibles a la precision numerica, como aritmetica o generacion de codigo; se recomienda evaluacion empirica en la tarea objetivo.
-- No se especifica la longitud de contexto soportada ni los idiomas cubiertos; ambos datos son criticos para dimensionar la cache KV y para aplicaciones multilingues.
-- El soporte declarado se limita a backends compatibles con GPTQ; no hay confirmacion de formatos alternativos como GGUF para despliegue en CPU.
+- Alucinacion: como todo modelo de lenguaje de 0,85 B, la tasa de alucinacion es previsiblemente alta en tareas de conocimiento factual; conviene verificar sus salidas.
+- Capacidad limitada por tamano: con menos de mil millones de parametros, el razonamiento complejo, las matematicas avanzadas y la generacion de codigo extenso quedan lejos de modelos de mayor escala.
+- Perdida por cuantizacion: aunque la configuracion de AutoRound es de alta calidad, la cuantizacion a 4 bits introduce degradacion respecto al modelo base, especialmente sensible en un modelo tan pequeno donde cada parametro cuenta.
+- Idiomas y contexto: no se han publicado datos sobre idiomas soportados ni longitud de contexto; no asumir cobertura multilingue amplia sin verificacion.
+- Licencia: no disponible; antes de un uso comercial es imprescindible consultar la licencia del modelo base Qwen/Qwen3.5-0.8B y del repositorio derivado.
+- Mantenimiento: repositorio de un autor individual (JW-Hubs) con 0 likes y 68 descargas; menor garantia de soporte o actualizaciones que un repositorio oficial.
+- Compatibilidad: el formato GPTQ requiere backends especificos (vLLM, SGLang, AutoGPTQ); no es directamente usable en llama.cpp u Ollama sin conversion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/JW-Hubs/Qwen3.5-0.8B-W4A16-GPTQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- AutoRound (Intel): https://github.com/intel/auto-round
+- AutoRound (metodo de cuantizacion): https://github.com/intel/auto-round

@@ -2,99 +2,99 @@
 
 ## Resumen
 
-LFM3-1.7B-chv-translator-v1 es un modelo de traduccion bidireccional ruso-chuvasio (ru ↔ cv) desarrollado por chuvash-ai mediante fine-tuning del modelo base LiquidAI/LFM3-1.7B-Base. El chuvasio es una lengua turquica minoritaria hablada en la region del Volga, con escasa representacion en los corpus de entrenamiento de los grandes modelos, por lo que este proyecto aborda el problema concreto de la traduccion automatica de calidad para un par de lenguas de bajos recursos. El modelo cuenta con 1.728.801.536 parametros y se distribuye en formato safetensors con licencia LFM Open License v1.0.
+LFM3-1.7B-chv-translator-v1 es un modelo de traduccion bidireccional ruso-chuvasio (ru ↔ cv) desarrollado por chuvash-ai mediante ajuste fino del modelo base LiquidAI/LFM3-1.7B-Base. El chuvasio es una lengua turquica minoritaria de la region del Volga, hablada por unas 700.000 personas, con escasa representacion en corpus de alta calidad y tokenizadores de modelos multilingues. Este modelo aborda ese deficit con un tokenizador extendido y un pipeline de entrenamiento especificamente disenado para el par de idiomas.
 
-La contribucion tecnica principal es la extension del tokenizador con 258 tokens BPE adicionales (las letras chuvasias ӑ, ӗ, ҫ, ӳ mas 250 fusiones de alta frecuencia), lo que eleva la compresion del texto chuvasio de 1,46 a 2,32 caracteres por token sin alterar la tokenizacion rusa. El entrenamiento combina continued pre-training (CPT) sobre un mono-corpus de 3,1 millones de lineas con supervised fine-tuning (SFT) sobre un corpus paralelo revisado de 1,24 millones de pares. El resultado es un traductor especializado que reporta chrF++ de 40,70 en ru→cv y 38,56 en cv→ru sobre un test sellado de 500 pares.
+La innovacion principal es la extension del vocabulario con 258 tokens BPE adicionales (las letras ӑ, ӗ, ҫ, ӳ y 250 merges frecuentes), que mejora la compresion del texto chuvasio de 1,46 a 2,32 caracteres por token sin alterar la tokenizacion del ruso. Los nuevos embeddings se escriben en filas libres del checkpoint (ids 125033-127999), evitando `resize_token_embeddings` y manteniendo el `lm_head` atado.
 
-El modelo es relevante para investigadores y desarrolladores que trabajan con lenguas minoritarias y necesitan una alternativa ligera (1,7B parametros) y desplegable en hardware modesto, frente a soluciones propietarias de traduccion que no cubren el chuvasio o lo hacen con calidad deficiente. Su integracion con el ecosistema transformers, la disponibilidad de cuantizaciones GGUF y el soporte de LM Studio lo hacen practico para prototipos y despliegues locales.
+Con 1.728.801.536 parametros y un tamano de repositorio de 3,5 GB, es un modelo compacto orientado a traduccion especializada. Su relevancia radica en ofrecer una calidad verificable (chrF++ 40,70 ru→cv y 38,56 cv→ru) para un idioma de bajos recursos, con cuantizaciones GGUF listas para LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 (transformer, arquitectura `lfm3` de LiquidAI); requiere `trust_remote_code=True` |
+| Arquitectura | LFM3 (transformer, arquitectura propietaria de LiquidAI; requiere `trust_remote_code`) |
 | Parametros totales | 1.728.801.536 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q4_K_M; inferencia nativa en bfloat16 |
-| Idiomas soportados | ruso (ru), chuvasio (cv) |
-| Licencia | LFM Open License v1.0 (hereda de LiquidAI/LFM3-1.7B-Base); datos CC0 |
-| Formato de pesos | safetensors (transformers), GGUF |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M (GGUF); bfloat16 en safetensors |
+| Idiomas soportados | ru, cv (chuvasio) |
+| Licencia | LFM Open License v1.0 (heredada del modelo base) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B-Base, un transformer de 1,7B parametros de la familia LFM3 de LiquidAI, y se especializa mediante un pipeline en varias fases. Primero se descargaron y limpiaron 1,4 millones de pares de traduccion y se reservo un conjunto de test sellado con sha256. A continuacion se amplio el vocabulario del tokenizador con 258 tokens BPE (las cuatro letras chuvasias especificas mas 250 fusiones frecuentes), escribiendo las nuevas filas de embeddings en filas libres del checkpoint (ids 125033-127999) sin recurrir a `resize_token_embeddings` y manteniendo `lm_head` atado, con inicializacion "rusificada" de dichas filas. Despues se aplico continued pre-training (CPT) sobre un mono-corpus chuvasio de 3,1 millones de lineas y, finalmente, SFT sobre el corpus paralelo revisado chuvash-ai/chuvash-ru-parallel-reviewed (1,24 millones de pares, revisado por LLM).
+El modelo parte de LiquidAI/LFM3-1.7B-Base, un transformer de 1,7 mil millones de parametros con arquitectura LFM3 que requiere codigo personalizado (`trust_remote_code=True`). El pipeline de entrenamiento consta de varias fases: descarga y limpieza de 1,4 millones de pares, reserva de un conjunto de test sellado con sha256, extension del vocabulario mediante merges BPE, entrenamiento continuado (CPT) sobre un corpus monolingue chuvasio de 3,1 millones de lineas y ajuste supervisado (SFT) sobre el corpus paralelo chuvash-ai/chuvash-ru-parallel-reviewed (1,24 millones de pares revisados por LLM).
 
-Una innovacion destacable es el uso del chat template nativo de LFM3 con traza de pensamiento vacia (`enable_thinking=False`), de modo que el mismo render se emplea tanto en entrenamiento como en inferencia y el modelo no emite etiquetas de razonamiento. El checkpoint final se evaluo con chrF++ (greedy, `repetition_penalty=1.08`, `word_order=2`) sobre el test sellado, y se realizo una bateria de sanity check A1-A2 con 36 frases simples, de las cuales aproximadamente 30 resultaron impecables, 1 con error grave y 4 con fallos menores.
+La extension del tokenizador es la innovacion tecnica mas destacable: anade 258 tokens BPE sin modificar ningun id del ruso, y los nuevos embeddings se inicializan con una estrategia "russified" en filas libres del checkpoint. Se utiliza la plantilla de chat de LFM3 con traza de pensamiento vacia (`enable_thinking=false`), de modo que el modelo nunca emite etiquetas think. La direccion de traduccion se controla mediante la instruccion en ruso del mensaje de usuario, que debe mantenerse literalmente en ruso porque es el formato exacto de entrenamiento.
 
 ## Capacidades
 
-- Traduccion bidireccional ruso ↔ chuvasio, con la direccion controlada mediante instruccion en el mensaje de usuario ("Переведи на чувашский язык." / "Переведи на русский язык.").
-- Generacion de texto en chuvasio y ruso a nivel conversacional A1-A2 (frases simples y cotidianas).
-- Tokenizacion mejorada para chuvasio: 2,32 caracteres por token frente a 1,46 del modelo base, lo que reduce el coste computacional por caracter chuvasio.
-- Soporte de chat template LFM3 con `enable_thinking=False`; no emite etiquetas de razonamiento.
-- Inferencia determinista recomendada (greedy o temperatura 0-0,3) con `repetition_penalty=1.08`.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso.
-- Capacidades multilingues limitadas a los dos idiomas del par (ru, cv); no se garantiza comportamiento en otras lenguas.
+- Traduccion bidireccional ruso ↔ chuvasio con instruccion explicita en ruso.
+- Generacion de texto condicionada por plantilla de chat LFM3.
+- Manejo de conversaciones de un solo turno orientadas a traduccion (no es un modelo generalista).
+- Nivel conversacional A1-A2 verificado en una bateria de 36 frases cotidianas (aproximadamente 30 sin errores, 1 error grave, 4 incidencias menores).
+- No soporta tool calling ni function calling de forma documentada.
+- No soporta agentes ni razonamiento multi-paso (la traza de pensamiento se desactiva por defecto).
+- Capacidad multilingue limitada a ru y cv; sin vision ni audio.
+- No emite etiquetas think en ninguna circunstancia.
 
 ## Casos de uso
 
-- Traduccion de documentacion oficial y administrativa entre ruso y chuvasio: el modelo puede procesar parrafos completos en una sola llamada y mantener terminologia consistente gracias al SFT sobre corpus paralelo revisado; adecuado para digitalizar materiales publicos de la region del Volga.
-- Localizacion de interfaces y contenidos web al chuvasio: integrable en pipelines de CI/CD mediante la API de transformers, con salida determinista (greedy) para facilitar revisiones y control de versiones de las traducciones.
-- Atencion al ciudadano en chuvasio: el modelo permite construir asistentes conversacionales que traduzcan consultas de usuarios chuvasios a ruso para su procesamiento por sistemas posteriores, y devuelvan la respuesta en chuvasio.
-- Preservacion linguistica y creacion de corpus: util para generar pares de traduccion adicionales que alimenten corpus paralelos, con la cautela de revisar humanamente las salidas por el riesgo de alucinacion.
-- Traduccion asistida para investigadores en linguistica turquica: el modelo sirve como baseline reproducible y ligero (1,7B) para experimentos con lenguas de bajos recursos, desplegable en una unica GPU consumer.
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones GGUF (Q4_K_M, Q6_K, Q8_0) y al soporte de LM Studio 2.65.1+, puede ejecutarse en equipos sin GPU dedicada para tareas de traduccion puntual.
-- Traduccion de subtitulos y transcripciones de contenido audiovisual chuvasio: con `max_new_tokens` ajustado y procesamiento por segmentos, permite subtitular material en chuvasio al ruso y viceversa.
+- Traduccion de documentacion administrativa: el modelo puede traducir textos oficiales ruso-chuvasio en entornos de gobierno regional o servicios publicos, aprovechando el corpus paralelo revisado por LLM sobre el que fue entrenado.
+- Localizacion de interfaces y contenidos web: integrado en un pipeline con `transformers` y `do_sample=False`, permite traducir cadenas de UI y articulos de blog al chuvasio con instruccion fija en el system prompt.
+- Atencion al ciudadano en chuvasio: desplegado en LM Studio o como endpoint compatible, permite a hablantes de chuvasio formular consultas y recibir respuestas en ruso, o viceversa, con latencia baja gracias al tamano de 1,7B.
+- Preservacion linguistica y digitalizacion: traduccion de materiales educativos y literarios para comunidades chuvasas, con cuantizacion Q4_K_M ejecutable en hardware modesto.
+- Investigacion en lenguas de bajos recursos: sirve como referencia reproducible para estudiar el impacto de la extension de vocabulario BPE en la calidad de traduccion de idiomas turquicos minoritarios.
+- Traduccion asistida en entornos sin conectividad: la version GGUF Q4_K_M cabe en equipos de consumo y puede ejecutarse en local con LM Studio 2.65.1 o superior, util en escuelas rurales o trabajo de campo.
+- Generacion de subtitulos y transcripciones bilingues: combinado con un ASR ruso, permite producir subtitulos en chuvasio para contenido audiovisual regional.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas por el autor sobre un test sellado de 500 pares (chrF++, greedy, `repetition_penalty=1.08`, `word_order=2`):
-
-| Direccion | chrF++ |
+| Metrica | Resultado |
 |---|---|
-| ru → cv | 40,70 |
-| cv → ru | 38,56 |
+| chrF++ ru → cv (greedy, repetition_penalty 1.08, word_order=2) | 40,70 |
+| chrF++ cv → ru (mismo protocolo) | 38,56 |
+| Bateria A1-A2 (36 frases) | ~30 impecables, 1 error grave, 4 incidencias menores |
 
-El autor advierte que estos resultados no son directamente comparables con los de LFM3-1.7B-chv-v2 (34,89 / 35,10) porque emplean un test y un protocolo distintos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, lo cual es esperable en un modelo especializado en traduccion.
+Nota del autor: los resultados no son directamente comparables con LFM3-1.7B-chv-v2 (34,89/35,10) porque emplean un conjunto de test y protocolo distintos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 3,5 GB solo para pesos (1,73B parametros × 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB.
-- Cuantizaciones GGUF: Q8_0 en torno a 1,8-2 GB, Q6_K en torno a 1,4-1,5 GB y Q4_K_M en torno a 1,0-1,2 GB (estimaciones segun el numero de parametros; no publicadas por el autor).
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para bfloat16 (RTX 3060, RTX 4060, RTX 4090); A100 y H100 sobredimensionadas para este tamano y utiles solo para servir en lote.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6 GB o mas; en cuantizacion Q4_K_M puede ejecutarse en CPU.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (recomendado por el autor), llama.cpp / LM Studio con los GGUF (motor 2.65.1+ por la arquitectura `lfm3`), y potencialmente vLLM o TGI si soportan la arquitectura `lfm3` (no confirmado en la informacion disponible).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en bfloat16: aproximadamente 3,5 GB de pesos mas overhead de activaciones y cache KV (dependiente de la longitud de contexto, no documentada).
+- VRAM estimada en Q8_0: aproximadamente 1,8-2 GB; en Q6_K: aproximadamente 1,5 GB; en Q4_K_M: aproximadamente 1,1-1,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16 (RTX 3060, RTX 4060, A10); para Q4_K_M basta con 2 GB (GTX 1650, iGPU modernas).
+- Cabe en GPU de consumo: si, en RTX 3060/4060/4090 y en equipos con 8 GB o mas de VRAM sin problema.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; llama.cpp / LM Studio 2.65.1+ (arquitectura `lfm3`); endpoints compatibles. vLLM y TGI no estan documentados para esta arquitectura.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-chv-translator-v1 | 1,73B | no disponible | Traduccion ru ↔ cv especializada | LFM Open License v1.0 | HF (safetensors + GGUF) |
-| LFM3-1.7B-chv-v2 (chuvash-ai) | 1,7B (base) | no disponible | Traduccion ru ↔ cv (version previa) | LFM Open License v1.0 | HF |
-| LiquidAI/LFM3-1.7B-Base | 1,7B | no disponible | Modelo base generalista | LFM Open License v1.0 | HF |
-| Modelos de traduccion generalistas (p. ej. NLLB, M2M-100) | variable | variable | Traduccion multilingue general | variable (a menudo CC-BY-NC) | HF |
+| LFM3-1.7B-chv-translator-v1 | 1,73B | no disponible | Traduccion ru ↔ cv | LFM Open License v1.0 | HF + GGUF |
+| chuvash-ai/LFM3-1.7B-chv-v2 | 1,7B (aprox.) | no disponible | Traduccion ru ↔ cv (version previa) | LFM Open License v1.0 | HF |
+| LiquidAI/LFM3-1.7B-Base | 1,7B (aprox.) | no disponible | Modelo base generalista | LFM Open License v1.0 | HF |
+| NLLB-200 (variante cv) | 600M-54B (segun variante) | 512 tokens | Traduccion multilingue | CC-BY-NC 4.0 | HF |
 
-El autor reporta chrF++ de 34,89 / 35,10 para LFM3-1.7B-chv-v2, pero con otro test y protocolo, por lo que la comparacion no es directa. No se dispone de datos comparativos con modelos de traduccion generalistas sobre el par ru-cv en la informacion proporcionada.
+La comparacion con NLLB-200 es relevante porque cubre chuvasio entre sus 200 idiomas, pero su licencia no comercial limita el uso en produccion. El modelo de chuvash-ai ofrece licencia LFM Open v1.0, que permite uso comercial bajo condiciones, y una calidad declarada superior en el par ru ↔ cv, aunque con protocolos de evaluacion no directamente comparables.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: la bateria de sanity A1-A2 registro 1 error grave ("Который час?") y 4 fallos menores sobre 36 frases, lo que indica que la calidad no es uniforme ni garantizada.
-- El modelo esta especializado exclusivamente en ru ↔ cv; no debe usarse como modelo generalista ni en otros pares de idiomas.
-- La direccion de traduccion debe indicarse explicitamente en el mensaje de usuario; sin instruccion, el modelo la infiere del contexto y puede equivocarse.
-- En LM Studio es imprescindible desactivar el parsing de razonamiento: con el activado, toda la salida se dirige al campo de "pensamiento" y la respuesta queda vacia.
-- Requiere `trust_remote_code=True` y la arquitectura `lfm3`, lo que limita la compatibilidad con versiones antiguas de transformers, llama.cpp o LM Studio (2.65.1+).
-- Licencia LFM Open License v1.0: es necesario revisar sus terminos antes de un uso comercial, ya que no es una licencia permisiva estandar (Apache 2.0 o MIT).
-- No se documentan sesgos especificos, pero al entrenarse sobre un corpus paralelo revisado por LLM puede heredar sesgos de dicho corpus y de los datos de origen.
-- La longitud de contexto no esta publicada; se desconoce el limite practico para documentos largos.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente por parte de la comunidad.
+- Modelo especializado exclusivamente en traduccion ru ↔ cv; no es adecuado para generacion general, codigo ni matematicas.
+- Sin instruccion explicita en ruso, el modelo repite la entrada en lugar de traducir.
+- Las cadenas de instruccion deben permanecer literalmente en ruso («Переведи на чувашский язык.» / «Переведи на русский язык.»); traducciones o variaciones pueden degradar el comportamiento.
+- Riesgo de alucinacion en frases idiomaticas o terminologia tecnica no cubierta por el corpus de entrenamiento (se documento un error grave en la bateria A1-A2: «Который час?»).
+- La licencia LFM Open License v1.0 impone condiciones al uso comercial; es necesario revisar el texto completo en liquid.ai antes de desplegar en produccion.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; auditar antes de usar en entornos sensibles.
+- La longitud de contexto no esta documentada, lo que dificulta planificar traduccion de documentos largos.
+- El conjunto de test es pequeno (500 pares) y el modelo tiene pocas descargas (75) y ningun like, por lo que la validacion comunitaria es practicamente nula.
+- No se han publicado evaluaciones independientes ni comparaciones con sistemas comerciales de traduccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chuvash-ai/LFM3-1.7B-chv-translator-v1
 - Cuantizaciones GGUF: https://huggingface.co/chuvash-ai/LFM3-1.7B-chv-translator-v1-GGUF
-- Dataset paralelo: https://huggingface.co/datasets/chuvash-ai/chuvash-ru-parallel-reviewed
+- Version previa: https://huggingface.co/chuvash-ai/LFM3-1.7B-chv-v2
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Licencia LFM Open License v1.0: https://liquid.ai/lfm-open-license
-- Version previa del proyecto: https://huggingface.co/chuvash-ai/LFM3-1.7B-chv-v2
+- Dataset paralelo: https://huggingface.co/datasets/chuvash-ai/chuvash-ru-parallel-reviewed
+- Licencia LFM Open v1.0: https://liquid.ai/lfm-open-license

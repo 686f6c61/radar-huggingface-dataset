@@ -2,83 +2,87 @@
 
 ## Resumen
 
-Salem85/sdxl-living-room-lora es un adaptador LoRA publicado en Hugging Face por el usuario Salem85. Por el identificador del repositorio se deduce que se trata de un ajuste de bajo rango destinado a Stable Diffusion XL (SDXL) orientado a la generacion de imagenes de salones o espacios de estar, aunque la model card no confirma explicitamente ni el modelo base ni la tarea. El repositorio ocupa aproximadamente 0,1 GB, un tamano coherente con un adaptador LoRA y no con un modelo completo.
+SDXL Living Room LoRA es un adaptador LoRA para Stable Diffusion XL (SDXL) entrenado específicamente para generar imágenes fotorrealistas de salones de estilo editorial y arquitectónico. Lo desarrolla Salem85 como parte del proyecto AI Living Room Generator, y su función es sesgar la generación de SDXL hacia interiores de salón modernos con mobiliario cuidado, paletas cálidas y materiales realistas, evitando que el modelo base derive hacia composiciones genéricas.
 
-El modelo se distribuye bajo licencia MIT, lo que permite uso comercial, modificacion y redistribucion siempre que se conserve el aviso de copyright. En el momento de la consulta acumula 0 descargas y 0 likes, por lo que es un artefacto practicamente sin adopcion publica ni validacion por parte de la comunidad.
+El adaptador emplea un rango LoRA de 16 y se entrena a resolución 1024 × 1024 sobre el modelo base stabilityai/stable-diffusion-xl-base-1.0, con 1000 pasos y una tasa de aprendizaje de 1e-4. Se distribuye como pesos `.safetensors` compatibles con la librería diffusers y se activa mediante la frase disparadora "lvngrm living room".
 
-La relevancia de este tipo de publicaciones es limitada pero concreta: los LoRA de estilo o de escena permiten reutilizar un modelo base pesado (SDXL) y anadir un concepto especifico sin reentrenar. La informacion publica disponible es muy escasa: no hay pipeline declarado, no hay idiomas declarados, no hay resultados de benchmarks ni detalles de entrenamiento.
+Su relevancia es acotada pero práctica: es un ejemplo de adaptación de bajo coste (repo de 0,1 GB) para un dominio vertical concreto, útil para prototipar aplicaciones de visualización de interiores sin reentrenar un modelo completo. No es un modelo de lenguaje ni un modelo fundacional, sino un complemento de generación de imagen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre del repo, se infiere un adaptador LoRA sobre SDXL; no confirmado en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica a un modelo de difusion de imagenes en el sentido de contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA sobre Stable Diffusion XL (U-Net + VAE + text encoders) |
+| Parámetros totales | no disponible (adaptador LoRA, rango 16) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; condicionamiento por prompt de texto) |
+| Tipos de cuantización | no disponible (pesos fp16 según el ejemplo de uso) |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 0,1 GB; no se especifica si son safetensors, bin o GGUF) |
+| Formato de pesos | safetensors (`pytorch_lora_weights.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el rango del LoRA, las capas objetivo, el dataset de entrenamiento, el numero de pasos, la tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion o de captions especificos. La model card se limita a declarar la licencia MIT.
+El adaptador se aplica sobre SDXL, un modelo de difusión latente con arquitectura U-Net y dos text encoders, que genera imágenes a 1024 × 1024 píxeles a partir de prompts de texto. El LoRA introduce matrices de bajo rango (rango 16) en las capas de atención, de modo que solo se entrenan esos parámetros adicionales mientras el modelo base permanece congelado.
 
-Como contexto generico del ecosistema (no verificado para este repositorio en concreto): SDXL es un modelo de difusion latente compuesto por un U-Net con bloques de atencion, dos codificadores de texto (CLIP ViT-L y OpenCLIP ViT-bigG) y un VAE. Los adaptadores LoRA inyectan matrices de bajo rango en las capas de atencion del U-Net y, opcionalmente, en los text encoders, y se cargan junto al modelo base en tiempo de inferencia. No hay datos que permitan confirmar que este repositorio siga exactamente ese esquema ni que capas modifica.
+El pipeline de entrenamiento documentado parte de datasets de interior design de Kaggle, a los que se aplica limpieza, deduplicación, filtrado de calidad de imagen y upscaling con Real-ESRGAN x4 hasta 1024 píxeles. Las imágenes se captionan con BLIP y los captions se enriquecen con Qwen, incorporando la frase disparadora en la preparación del dataset. El entrenamiento se realizó con Diffusers SDXL LoRA a 1000 pasos y learning rate 1e-4. El autor advierte que estos valores corresponden a los defaults del proyecto y que podrían diferir del run final si se usaron overrides por variables de entorno.
 
 ## Capacidades
 
-- Generacion de imagenes: por el nombre del repositorio, se orienta a escenas de salon o interior, presumiblemente mediante prompts de texto en un pipeline de SDXL.
-- Personalizacion de estilo o escena: un LoRA de este tipo se usa para inducir un concepto concreto sin reentrenar el modelo base.
-- Composicion con otros adaptadores: los LoRA de SDXL pueden combinarse con otros adaptadores y con pesos variables, aunque no hay documentacion que confirme compatibilidad con este fichero.
-- Tool calling: no disponible (no aplica a un modelo de difusion).
-- Soporte de agentes o razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponibles. La model card no declara idiomas.
-- Capacidades especiales (vision, audio, etc.): no disponibles.
+- Generación de imágenes fotorrealistas de salones de estar (text-to-image).
+- Estilización hacia estética editorial y de fotografía de arquitectura de interiores.
+- Control de la influencia del estilo mediante el parámetro `scale` en `cross_attention_kwargs`.
+- Soporte de estilos concretos vía prompt: escandinavo, lujo contemporáneo, Japandi y moderno.
+- Activación mediante frase disparadora "lvngrm living room".
+- Compatible con el ecosistema diffusers y con el modelo base SDXL 1.0.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
 
 ## Casos de uso
 
-- Visualizacion de interiores para diseno: generar variaciones de un salon a partir de un prompt descriptivo, usando el LoRA junto a SDXL para mantener una estetica de interior consistente entre iteraciones.
-- Home staging virtual en inmobiliaria: producir imagenes amuebladas de estancias vacias para anuncios de vivienda, acelerando la preparacion de material grafico sin sesion de fotos.
-- Moodboards y previsualizacion de proyectos de decoracion: generar referencias visuales rapidas para validar una direccion estetica con el cliente antes de comprar mobiliario.
-- Ilustracion y concept art: crear fondos o escenarios de interior para guiones graficos, videojuegos o animacion, siempre que el resultado se revise por un artista.
-- Marketing y contenido para redes: generar imagenes de ambiente para campanas de muebles, textiles o decoracion, sujetas a revision de marca y a la legislacion aplicable.
-- Aumento de datos para entrenamiento: generar variaciones sinteticas de interiores para ampliar un dataset de vision por computador, con la advertencia de que hay que auditar sesgos y artefactos.
-- Prototipado rapido en flujos ComfyUI o Automatic1111: integrar el LoRA como nodo adicional para explorar variaciones de una escena domestica.
-
-En todos los casos el uso esta condicionado a que el adaptador funcione correctamente con el modelo base, algo que no esta documentado ni verificado por terceros.
+- Visualización de interiores para estudios de diseño: generar variantes de un salón con distintos estilos (escandinavo, Japandi, lujo) a partir de un prompt descriptivo, usando la frase disparadora para forzar la estética de interior.
+- Prototipado de aplicaciones de decoración: integrar el LoRA en una app que reciba preferencias del usuario y devuelva imágenes de concepto, aprovechando que el adaptador pesa solo 0,1 GB y se carga sobre SDXL estándar.
+- Inspiración de mobiliario y materiales: generar composiciones con paletas cálidas y materiales realistas para presentar opciones a clientes antes de la compra.
+- Visualización arquitectónica preliminar: producir imágenes de salones con ventanales, iluminación natural y distribución equilibrada como apoyo a presentaciones de proyecto.
+- Generación de contenido para marketing inmobiliario: crear imágenes de salones atractivos para fichas de propiedades o campañas, ajustando el `scale` del LoRA para modular el estilo.
+- Experimentación e investigación en adaptación de difusión: servir como caso de estudio de un pipeline completo (limpieza, upscaling con Real-ESRGAN, captioning con BLIP y Qwen, entrenamiento LoRA) reproducible en hardware de consumo.
+- Pruebas de concepto en generación de imagen condicionada por estilo: evaluar cómo un LoRA de rango 16 y 1000 pasos modifica el comportamiento de SDXL antes de invertir en un fine-tuning mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay FID, CLIP score, evaluaciones de fidelidad al prompt ni comparaciones cuantitativas con otros LoRA de interiores.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en si es ligero (repositorio de 0,1 GB), pero la inferencia requiere cargar el modelo base SDXL completo.
-- VRAM estimada para SDXL en precision fp16: del orden de 8 a 12 GB, en funcion del pipeline, la resolucion y el uso de optimizaciones; cifra orientativa del ecosistema, no confirmada para este adaptador.
-- GPU recomendadas para SDXL: NVIDIA RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100. En GPUs con menos de 8 GB es habitual recurrir a offloading o a cuantizacion.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM para SDXL estandar; con 8 GB requiere ajustes.
-- Opciones de despliegue: no hay informacion especifica del autor. En el ecosistema SDXL son habituales ComfyUI, Automatic1111, diffusers y, para produccion, servicios de inferencia dedicados.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA en sí ocupa aproximadamente 0,1 GB; el coste real de VRAM lo determina el modelo base SDXL 1.0.
+- Inferencia con SDXL en fp16: se recomienda al menos 8-10 GB de VRAM para 1024 × 1024; 12 GB o más para mayor holgura con batch y pasos altos.
+- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A100 o H100 para throughput alto; RTX 3060/4060 Ti de 12-16 GB para uso individual.
+- Cabe en GPU de consumo con 8 GB o más aplicando optimizaciones de memoria de diffusers (attention slicing, VAE tiling) o cuantización del modelo base.
+- Despliegue: diffusers con `StableDiffusionXLPipeline` y `load_lora_weights`; también puede exportarse a otros runners compatibles con SDXL LoRA, aunque la model card solo documenta diffusers.
+- Latencia y throughput: no disponibles; dependen de la GPU, del número de pasos (el ejemplo usa 30) y del guidance scale (7,5).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada adaptadores comparables de la misma categoria con datos verificables (parametros, contexto, rendimiento, licencia) que permitan una comparacion rigurosa. Cualquier tabla comparativa requeriria consultar el ecosistema de LoRA para SDXL en Hugging Face, fuera del alcance de los datos facilitados.
+| Modelo | Tipo | Base | Contexto/resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Salem85/sdxl-living-room-lora | LoRA de dominio (interiores) | SDXL 1.0 | 1024 × 1024 | MIT | Hugging Face, 71 descargas |
+| SDXL 1.0 base | Modelo fundacional text-to-image | — | 1024 × 1024 | CreativeML Open RAIL++-M | Hugging Face, ampliamente usado |
+| LoRA de interiores genéricos (otros autores) | LoRA de dominio | SDXL u otros | 1024 × 1024 | variable | no disponible con detalle |
+
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion practicamente inexistente: la model card solo declara la licencia MIT. No hay instrucciones de uso, prompt recomendado, peso del LoRA, modelo base exacto ni resolucion de entrenamiento.
-- Modelo base no confirmado: no se especifica si funciona con SDXL 1.0, SDXL Turbo, SDXL Lightning u otra variante. Cargarlo con un base incorrecto puede degradar la calidad o no producir efecto.
-- Sin adopcion ni validacion: 0 descargas y 0 likes implican ausencia de pruebas por parte de la comunidad; no hay garantia de que el adaptador produzca resultados utiles.
-- Riesgo de sobreajuste y artefactos: un LoRA sin documentar puede reproducir sesgos del dataset de entrenamiento, generar composiciones repetitivas o introducir artefactos en bordes, manos y texto.
-- Contenido generado y derechos: la licencia MIT cubre el artefacto, pero no aclara la procedencia del dataset de entrenamiento ni posibles reclamaciones de terceros sobre las imagenes generadas.
-- Idioma de los prompts: SDXL rinde mejor con prompts en ingles; no hay informacion sobre el comportamiento con prompts en castellano.
-- Uso en produccion: no se recomienda integrar este adaptador en un flujo productivo sin una evaluacion previa de calidad, sesgos y coherencia de estilo, dado que no existe documentacion tecnica ni referencia de rendimiento.
-- Fecha de publicacion atipica: los metadatos indican creacion y actualizacion en octubre de 2026, lo que puede deberse a un error de registro o a una fecha futura; conviene verificarlo antes de citar el modelo.
+- Entrenado solo con prompts en inglés; el rendimiento con prompts en castellano no está documentado y probablemente sea inferior.
+- Es un adaptador de dominio estrecho: fuera de salones de estar, su efecto puede degradar la coherencia de la imagen o imponer una estética no deseada.
+- Riesgo de sobreajuste al estilo del dataset (paletas cálidas, composiciones editoriales), limitando la diversidad visual.
+- No hay benchmarks publicados que cuantifiquen calidad, fidelidad al prompt ni tasas de fallo.
+- Los valores de entrenamiento documentados podrían no coincidir con el run final, según advierte el propio autor.
+- La licencia MIT del adaptador no exime de cumplir las condiciones del modelo base SDXL 1.0 (CreativeML Open RAIL++-M), que incluyen restricciones de uso.
+- Proyecto con muy poca tracción (71 descargas, 1 like) y sin validación comunitaria; conviene evaluarlo antes de usarlo en producción.
+- No apto para tareas de lenguaje, razonamiento, código ni agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Salem85/sdxl-living-room-lora
-
-No se han encontrado en la informacion proporcionada otros enlaces (papers, blogs, repositorios de codigo o demos) asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/Salem85/sdxl-living-room-lora
+- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Repositorio del proyecto: https://github.com/SalemBenafia/coding_ai_image_living-room_Gen

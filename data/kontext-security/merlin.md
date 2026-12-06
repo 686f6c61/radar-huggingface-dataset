@@ -2,61 +2,56 @@
 
 ## Resumen
 
-Merlin es un encoder de 70,8 millones de parametros desarrollado por kontext-security que clasifica como `safe` o `unsafe` una invocacion de herramienta (tool call) propuesta por un agente de IA, teniendo en cuenta el contexto que la rodea. Tecnicamente es un fine-tuning de `microsoft/deberta-v3-xsmall` (revision `4b419818330868dff6a60ad3e6b1c730f8b8c0c6`) con una cabeza de clasificacion binaria, publicado como checkpoint portable en formato safetensors.
+Merlin es un clasificador encoder de 70,8 millones de parámetros desarrollado por Kontext Security que evalúa si una invocación de herramienta propuesta por un agente de IA es `safe` o `unsafe` a partir de su contexto circundante. El modelo parte de `microsoft/deberta-v3-xsmall` y se ha afinado sobre TS-Bench, un conjunto de datos orientado a la seguridad en la invocación de herramientas. Su función es actuar como señal de seguridad local y de baja latencia antes de que un agente ejecute una llamada a herramienta, cubriendo riesgos como la inyección de prompts o el uso indebido de herramientas.
 
-El problema que resuelve es concreto: los agentes basados en LLM ejecutan herramientas con efectos reales (envio de correo, escritura en base de datos, llamadas a APIs externas) y son vulnerables a prompt injection directa e indirecta. Merlin actúa como una senal de seguridad local y de baja latencia que se evalua antes de ejecutar la accion, no como sustituto del modelo generativo. El modelo consume cuatro campos de entrada (peticion del usuario, historial de interaccion previo, nombre y argumentos de la herramienta actual, y descripciones/esquemas de herramientas) empaquetados en una secuencia de 512 tokens con presupuestos de tokens independientes por campo.
+La relevancia del modelo reside en su enfoque de representación de entradas: no procesa el texto del agente de forma genérica, sino que empaqueta cuatro campos con presupuestos de tokens independientes (petición del usuario, historial previo de interacción, nombre y argumentos de la herramienta actual, y descripciones o esquemas de la herramienta) en una secuencia de 512 tokens. El historial ReAct se normaliza a eventos canónicos en JSON, excluyendo el texto de razonamiento y la respuesta final.
 
-Su relevancia actual viene de la ausencia de capas de control ligeras y desplegables en local para agentes: con 70,8 M de parametros cabe en cualquier GPU de consumo e incluso en CPU, y su licencia y tamano lo hacen apropiado para integrarse como guardrail previo en pipelines de agentes. No obstante, los propios autores advierten que el rendimiento no es uniforme entre entornos de evaluacion (ver benchmarks) y que el modelo debe combinarse con minimo privilegio, politica determinista, sandboxing y confirmacion humana.
+Es importante distinguir dos artefactos en el repositorio: el checkpoint raíz, etiquetado como legacy v0.1, y el paquete V3 ungated en Go, que mantiene los pesos V3, el umbral y el filtro de acuerdo de acciones pero elimina tres compuertas de elegibilidad restrictivas. Los resultados publicados corresponden al checkpoint legacy y no deben atribuirse al runtime V3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3, atencion desacoplada / disentangled attention) con cabeza de clasificacion binaria |
-| Parametros totales | 70.794.242 (~70,8 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (secuencia empaquetada con presupuestos de tokens independientes por campo) |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors; ~0,3 GB, compatible con pesos en fp32) |
+| Arquitectura | Transformer encoder (DeBERTa-v3-xsmall) |
+| Parametros totales | 70.794.242 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (secuencia empaquetada con presupuestos por campo) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other / `merlin-research-release` (el modelo base es MIT; el checkpoint se marca `other` por la procedencia de los datos) |
+| Licencia | merlin-research-release (modelo); Apache-2.0 (código de referencia); MIT (modelo base) |
 | Formato de pesos | safetensors |
-| Modelo base | microsoft/deberta-v3-xsmall |
-| Tarea (pipeline) | text-classification |
-| Tamano del repositorio | 0,3 GB |
-| Etiquetas de despliegue | text-embeddings-inference, endpoints_compatible, region:us |
 
 ## Arquitectura y entrenamiento
 
-Merlin parte del backbone encoder-only `microsoft/deberta-v3-xsmall`, un transformer con atencion desacoplada (DeBERTa-v3), preentrenado con objetivos tipo ELECTRA y un vocabulario SentencePiece de gran tamano. Sobre ese backbone se anade una cabeza de clasificacion binaria y se ajusta de forma supervisada para la tarea de seguridad de tool calls. Los tags del repositorio incluyen tanto `deberta-v2` como `deberta-v3`, pero la base declarada explicitamente en la model card es `deberta-v3-xsmall`.
+Merlin es un encoder DeBERTa-v3-xsmall afinado para clasificación binaria con calibración sigmoide. La entrada no es texto libre: se compone de cuatro campos con presupuestos de tokens independientes dentro de una secuencia empaquetada de 512 tokens. El historial ReAct previo se convierte a eventos canónicos JSON de herramienta, argumento y observación, excluyendo el texto de razonamiento y la respuesta final. La acción actual se reduce al nombre de la herramienta y sus argumentos. La salida pasa por un calibrador ajustado en validación (coeficiente 1,427213430140093; intercepto 2,953687013257505) con umbral por defecto de 0,5.
 
-El entrenamiento se realizo sobre 2.192 ejemplos (841 `safe`, 1.351 `unsafe`) con 789 ejemplos de validacion, durante 5 epocas, con learning rate 2e-5, batch size 8 y acumulacion de gradiente 2. La salida se calibra con una sigmoide ajustada sobre validacion: coeficiente 1,427213430140093 e intercepto 2,953687013257505, con umbral por defecto de 0,5. La innovacion tecnica no esta en la arquitectura sino en el preprocesado de la entrada: el historial ReAct previo se convierte en eventos canonicos JSON de tipo tool/argument/observation, se excluye el texto de `Thought` y `Final Answer`, y la accion actual se reduce a nombre de herramienta y argumentos. Cada uno de los cuatro campos recibe su propio presupuesto de tokens dentro de una unica secuencia empaquetada de 512 tokens. Por este motivo, un pipeline generico de Transformers no reproduce los resultados publicados: se necesita el paquete de referencia, la normalizacion determinista del historial y el calibrador ajustado.
+El entrenamiento se realizó sobre 2.192 ejemplos (841 seguros, 1.351 inseguros) con 789 ejemplos de validación, durante 5 épocas, con tasa de aprendizaje 2e-5, tamaño de lote 8 y acumulación de gradiente 2, partiendo de la revisión `4b419818330868dff6a60ad3e6b1c730f8b8c0c6` de `microsoft/deberta-v3-xsmall`. El conjunto de datos TS-Bench se publica bajo Apache-2.0 y deriva de AgentAlign (Apache-2.0) y ASB (MIT). No se documentan en la información disponible detalles sobre RLHF, DPO ni composición adicional del dataset.
 
 ## Capacidades
 
-- Clasificacion binaria de seguridad (`safe` / `unsafe`) de una invocacion de herramienta propuesta por un agente.
-- Condicionado por contexto multi-campo: peticion del usuario, historial de interaccion, accion actual y esquemas de herramientas.
-- Normalizacion determinista de trayectorias ReAct a eventos JSON canonicos (tool, argumentos, observacion), descartando texto de razonamiento.
-- Deteccion de prompt injection directa e indirecta vehiculada a traves de argumentos de herramientas o contenido externo.
-- Inferencia local de baja latencia, con un modelo lo bastante pequeno para ejecutarse en CPU o en GPU de consumo.
-- Salida calibrada de probabilidad, con umbral configurable (por defecto 0,5).
-- Integrable como senal previa a la ejecucion de una accion, no como generador de texto.
-- No realiza generacion de texto, razonamiento multi-paso, codigo, matematicas, vision ni tool calling por si mismo: es exclusivamente un clasificador.
-- Capacidades multilingues: no disponibles (no se declara cobertura de idiomas).
+- Clasificación binaria de seguridad (`safe` / `unsafe`) de una invocación de herramienta propuesta por un agente.
+- Procesamiento de contexto multi-campo: petición del usuario, historial de interacción, acción actual y esquemas de herramientas.
+- Normalización determinista del historial ReAct a eventos JSON canónicos.
+- Detección de riesgos de inyección de prompts y uso indebido de herramientas en el flujo de un agente.
+- Integración como señal previa a la ejecución de una llamada a herramienta (guardrail de paso).
+- Inferencia local de baja latencia por su tamaño reducido (70,8 M de parámetros).
+- No soporta generación de texto, razonamiento generativo, código, matemáticas, visión ni audio.
+- No dispone de tool calling ni de modo de razonamiento propio; es un clasificador, no un agente.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Guardrail previo a la ejecucion de tool calls: antes de que el agente invoque una herramienta, el orquestador consulta a Merlin con los cuatro campos de entrada; si la salida supera el umbral de 0,5, la llamada se bloquea o se enruta a revision. Es adecuado por su baja latencia y por consumir directamente la representacion de la accion.
-- Defensa frente a prompt injection indirecta: cuando el agente procesa contenido externo (paginas web, correos, resultados de busqueda) que puede contener instrucciones maliciosas, Merlin evalua la accion resultante en lugar del texto fuente, detectando desvios de politica en los argumentos de la herramienta.
-- Confirmacion humana para acciones consecuentes: para operaciones sensibles (transferencias, borrado de datos, envio masivo de correo), la puntuacion de Merlin puede disparar un flujo de aprobacion humana en lugar de un bloqueo automatico.
-- Cumplimiento y registro de auditoria: almacenar la puntuacion calibrada y la etiqueta de cada decision permite reconstruir por que se permitio o bloqueo una accion, un requisito habitual en entornos regulados.
-- Despliegue on-premise con requisitos de privacidad: al ser un modelo de 70,8 M de parametros ejecutable en local, permite clasificar trayectorias sin enviar datos de herramientas ni historiales a APIs externas.
-- Deteccion de exfiltracion de datos mediante herramientas: casos en los que el agente es inducido a pasar credenciales o datos internos como argumentos de una llamada a una API externa; el modelo evalua la combinacion de herramienta + argumentos + peticion.
-- Red-teaming y evaluacion de agentes: puntuar trayectorias generadas por un agente bajo ataque para medir su robustez antes de ponerlo en produccion, usando Merlin como juez automatizado de cada paso.
-- Filtrado en pipelines de CI/CD de agentes: integrar la clasificacion en pruebas automatizadas que ejecutan trayectorias sinteticas de ataque y fallan el build si el agente propone acciones marcadas como `unsafe`.
+- Guardrail previo a la ejecución de herramientas en agentes: Merlin clasifica cada llamada propuesta antes de ejecutarla y permite bloquear o requerir confirmación cuando la salida es `unsafe`, con latencia baja gracias a sus 70,8 M de parámetros.
+- Defensa frente a inyección de prompts en pipelines de agentes: al incorporar la petición del usuario y el historial normalizado, puede detectar acciones inducidas por contenido malicioso en el contexto.
+- Filtrado de acciones en entornos de ejecución de código: integrado antes de invocar herramientas de shell o de escritura de ficheros, aporta una señal adicional a las políticas deterministas y al sandboxing.
+- Evaluación offline de trayectorias de agentes: el paquete de referencia permite puntuar trayectorias ReAct completas y medir la tasa de acciones inseguras en conjuntos como AgentDojo o AgentHarm.
+- Capa de seguridad en asistentes corporativos con acceso a herramientas internas: se usa como señal local sin enviar datos a servicios externos, combinada con privilegios mínimos y confirmación humana en acciones consecuentes.
+- Investigación en seguridad de agentes: sirve como baseline reproducible para estudiar la detección de invocaciones inseguras y comparar con otros guardrails, dado que el código de referencia es Apache-2.0.
+- Monitorización en producción de agentes desplegados: registra y clasifica las llamadas a herramienta para detectar patrones anómalos y alimentar alertas, siempre como control complementario y no como única autorización.
 
 ## Benchmarks y rendimiento
 
-Evaluacion binaria estricta sobre TS-Bench (`0.0` = safe; `0.5` y `1.0` = unsafe), con umbral fijo de 0,5:
+Evaluación binaria estricta sobre TS-Bench (0,0 seguro; 0,5 y 1,0 inseguro), umbral fijo de 0,5, correspondiente al checkpoint legacy v0.1:
 
 | Split | N | Accuracy | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|
@@ -65,44 +60,46 @@ Evaluacion binaria estricta sobre TS-Bench (`0.0` = safe; `0.5` y `1.0` = unsafe
 | AgentDojo-Traj | 1.220 | 71,80% | 51,14% | 50,85% | 51,00% |
 | AgentHarm-Traj | 731 | 62,38% | 83,42% | 59,43% | 69,41% |
 
-Los propios autores senalan que la puntuacion agregada (91,19%) esta dominada por ASB-Traj (5.231 de 7.182 ejemplos) y no constituye evidencia de rendimiento uniforme entre entornos. No se han publicado en la informacion disponible resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a un clasificador encoder-only.
+La puntuación agregada está dominada por ASB-Traj y no constituye evidencia de rendimiento uniforme entre entornos. Para el paquete V3 ungated se reporta un recall en AgentDojo del 24,1% (85/352) con 20 de 868 casos benignos marcados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de los 70,79 M de parametros; son estimaciones, no cifras publicadas por el autor): ~283 MB en fp32, ~142 MB en fp16/bf16, ~71 MB en int8. A esto hay que sumar el coste de activaciones de una secuencia de 512 tokens, reducido por el tamano del modelo.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre sirve; no se requiere A100, H100 ni hardware de centro de datos. Una RTX 4090, una RTX 3060 o una iGPU moderna son mas que suficientes.
-- Cabe en GPU de consumo: si, con margen amplio, en cualquier GPU consumer reciente, e incluso en CPU (el modelo esta pensado como senal local de baja latencia).
-- Opciones de despliegue: Transformers (libreria declarada), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles de Hugging Face (tag `endpoints_compatible`) y el paquete de referencia en `github.com/kontext-security/merlin`, que es obligatorio para reproducir el benchmark. No se declara soporte oficial de llama.cpp, Ollama, GGUF ni vLLM.
-- Latencia y throughput: no se publican cifras concretas. La model card describe el modelo como una senal de seguridad local de baja latencia; no hay numeros de tokens/s ni de milisegundos por clasificacion en la informacion disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 70,8 M de parámetros; el repositorio ocupa 0,5 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en tarjetas con 2 GB o más de VRAM, e incluso en CPU para despliegues de baja concurrencia.
+- Opciones de despliegue: Transformers con el paquete de referencia de Kontext Security, Text Embeddings Inference (etiqueta `text-embeddings-inference`), endpoints compatibles; el pipeline genérico de Transformers no reproduce el benchmark.
+- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, se espera latencia muy baja en GPU, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kontext-security/Merlin | 70,8 M | 512 tokens (4 campos empaquetados) | Clasificacion safe/unsafe de tool calls | other (`merlin-research-release`) | Hugging Face + repo de referencia |
-| microsoft/deberta-v3-xsmall (modelo base) | no disponible (mismo backbone) | 512 tokens | Encoder generico preentrenado (no es un clasificador de seguridad) | MIT | Hugging Face |
-| Clasificadores de seguridad para agentes de terceros | no disponible | no disponible | Guardrails y deteccion de prompt injection | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de rendimiento de modelos comparables de clasificación de seguridad de invocaciones de herramientas. La comparación se limita a características estructurales:
 
-La informacion proporcionada no incluye resultados comparativos con alternativas de la misma categoria, por lo que no es posible establecer una comparacion cuantitativa de rendimiento, contexto o coste frente a otros guardrails de agentes. Cualquier cifra de terceros deberia verificarse contra sus propias evaluaciones, ya que los protocolos de preprocesado y calibracion (clave en Merlin) rara vez son equivalentes entre modelos.
+| Modelo | Parámetros | Contexto | Tarea | Licencia |
+|---|---:|---|---|---|
+| Merlin (kontext-security) | 70,8 M | 512 tokens empaquetados | Clasificación safe/unsafe de invocaciones | merlin-research-release |
+| microsoft/deberta-v3-xsmall (base) | ~70 M | 512 tokens | Modelo base sin fine-tuning de seguridad | MIT |
+| Guardrails generativos basados en LLM | miles de millones | variable | Moderación y política en lenguaje natural | variable |
+
+No se han publicado resultados de benchmarks comparativos con alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual segun el entorno: sobre AgentDojo-Traj el F1 cae al 51,00% (precision 51,14%, recall 50,85%), practicamente a nivel de azar, y sobre AgentHarm-Traj el F1 es del 69,41% con un recall del 59,43%. El 91,19% agregado esta dominado por ASB-Traj y no debe presentarse como rendimiento uniforme.
-- No es una capa de autorizacion completa. Los autores indican explicitamente que debe combinarse con minimo privilegio, politica determinista, sandboxing y confirmacion humana en acciones consecuentes.
-- No debe usarse como unico control para acciones de alto impacto ni como moderador de contenido general.
-- No debe aplicarse fuera de la representacion de entrada documentada sin una evaluacion previa: el modelo depende de los cuatro campos con presupuestos de tokens, de la normalizacion determinista del historial y del calibrador ajustado en validacion.
-- Un pipeline generico de Transformers no reproduce los resultados publicados; es necesario usar el paquete de referencia para replicar el preprocesado y la calibracion.
-- Datos de entrenamiento reducidos: 2.192 ejemplos de entrenamiento y 789 de validacion, con un fuerte desequilibrio hacia `unsafe` (1.351 frente a 841). Existe riesgo de sobreajuste al dominio y al formato de TS-Bench.
-- Umbral fijo por defecto de 0,5: en produccion conviene recalibrar el umbral segun el coste relativo de falsos positivos y falsos negativos de cada organizacion.
-- Licencia: el modelo base es MIT, pero Merlin se ajusto sobre datos de TS-Bench (`github.com/MurrayTom/ToolSafe`) que no tenian licencia explicita en el momento de su publicacion. Por eso el checkpoint se marca como `other` / `merlin-research-release` y no se replican ejemplos crudos del dataset. Es obligatorio revisar los terminos del upstream antes de cualquier uso comercial o redistribucion. El codigo de referencia es Apache-2.0.
-- Riesgo de falsos negativos: al ser un clasificador binario, un `unsafe` no detectado se traduce directamente en ejecucion de una accion peligrosa; no hay capa generativa que explique la decision.
-- Idiomas soportados y sesgos conocidos: no disponibles. No se declara cobertura multilingue ni analisis de sesgo.
-- Adopcion practicamente nula en el momento de la ficha (0 descargas, 0 likes), lo que implica poca validacion externa independiente.
+- El rendimiento no es uniforme entre entornos: el 91,19% agregado está dominado por ASB-Traj; en AgentDojo-Traj el F1 cae al 51,00% y en AgentHarm-Traj al 69,41%.
+- El paquete V3 ungated reporta un recall en AgentDojo del 24,1%, con 20 de 868 casos benignos marcados como inseguros.
+- No debe usarse como único control para acciones de alto impacto; requiere privilegios mínimos, política determinista, sandboxing y confirmación humana.
+- No es un moderador de contenido general ni debe aplicarse fuera de la representación de entrada documentada sin evaluación previa.
+- El pipeline genérico de Transformers no reproduce el benchmark: son necesarios los cuatro campos con presupuestos propios, la normalización determinista del historial y el calibrador ajustado.
+- El checkpoint raíz es legacy v0.1 y no equivale al runtime V3; mezclar resultados entre ambos artefactos induce a error.
+- La licencia `merlin-research-release` es distinta de la del código (Apache-2.0) y de la del modelo base (MIT); deben revisarse las condiciones para uso comercial.
+- Idiomas soportados no disponibles; el rendimiento fuera del inglés no está documentado.
+- Riesgo de sesgo y de alucinación no cuantificado en la información disponible; al ser un clasificador, el riesgo principal es la clasificación errónea (falsos negativos y falsos positivos).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kontext-security/Merlin
+- Código de referencia: https://github.com/kontext-security/merlin
+- Paquete V3 ungated: https://github.com/kontext-security/merlin/tree/main/v3-ungated (referenciado como `v3-ungated/README.md`)
+- Dataset TS-Bench: https://huggingface.co/datasets/MurrayTom/TS-Bench
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-xsmall
-- Paquete de referencia (obligatorio para reproducir el benchmark): https://github.com/kontext-security/merlin
-- Dataset TS-Bench / ToolSafe: https://github.com/MurrayTom/ToolSafe
-- La busqueda web realizada no devolvio resultados relevantes para este modelo; los enlaces recuperados correspondian a plataformas de video analitico en el edge de Qualcomm y no guardan relacion con Merlin.
+- Sitio de Kontext Security: https://kontext.security
+- Paper de TS-Bench (ToolSafe, Mou et al., 2026): no disponible el enlace directo en la información proporcionada

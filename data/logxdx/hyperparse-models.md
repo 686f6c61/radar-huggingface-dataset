@@ -2,98 +2,98 @@
 
 ## Resumen
 
-hyperparse-models es un repositorio de modelos ONNX de propósito específico publicado por el desarrollador logxdx como dependencia del motor de parsing de PDF `hp` (hyperparse), una herramienta escrita en C++/CUDA que convierte documentos PDF en representaciones estructuradas de layout, texto, fórmulas y Markdown. No es un modelo generativo de lenguaje, sino una colección de submodelos especializados (detección y reconocimiento OCR, análisis de layout, reconocimiento de fórmulas, estructura de tablas, orden de lectura y clasificación de escritura) empaquetados como grafos ONNX optimizados para compilarse a motores TensorRT en la GPU local.
+hyperparse-models es un repositorio de modelos ONNX publicados por el usuario logxdx que constituye la base del motor de inferencia de hyperparse (`hp`), un analizador de PDF escrito en C++/CUDA que convierte documentos PDF en representaciones estructuradas de maquetacion, texto, formulas y Markdown. No se trata de un modelo de lenguaje generativo, sino de una coleccion de redes especializadas en distintas tareas de vision y reconocimiento documental: deteccion de maquetacion, OCR, reconocimiento de formulas matematicas, estructura de tablas y orden de lectura.
 
-El repositorio, de unos 0,4 GB, agrupa componentes procedentes de distintos proyectos: el modelo de layout D-FINE de OXR-1.0 (SoMark), los detectores y reconocedores PP-OCRv6 y PP-FormulaNet-S de PaddleOCR, un LayoutNet de tablas de OCRia-nano-1, un OrderNet de Indra OCR v1.1.0 y los clasificadores y reconocedores multiescritura de Indra OCR 1.2. La mayoría de los pesos están en FP16 o FP32, con variantes INT8 para tablas y orden de lectura. Su relevancia radica en que ofrece un pipeline de parsing documental completo y ejecutable en local, sin dependencia de APIs externas, con verificación criptográfica de los ficheros mediante `manifest.json`.
+El repositorio empaqueta los pesos en formato ONNX (mayoria en FP16, con algunas partes en FP32) y los binarios de `hp` los compilan a motores TensorRT especificos para la GPU y version de TensorRT locales en el primer uso. Los modelos proceden de terceros: D-FINE de OXR-1.0 (SoMark), PP-OCRv6 y PP-FormulaNet-S de PaddleOCR, PP-DocLayoutV4, PP-LCNet y un detector de celdas YOLOv8, ademas de componentes propios de Indra OCR (clasificador de escritura y reconocedores por grupo de escrituras) y LayoutNet/OrderNet de OCRia-nano e Indra.
 
-La licencia es mixta: Apache-2.0 para los componentes derivados de PaddleOCR y una licencia propia (OCRIA) para los componentes de OCRia e Indra. Al no ser un modelo de lenguaje, carece de parámetros totales comparables, ventana de contexto o capacidades de generación; su unidad de trabajo es la página y la línea de texto.
+Su relevancia radica en que ofrece un pipeline documental completo y optimizado para produccion con TensorRT, con verificacion de integridad mediante `manifest.json` (tamano y SHA-256 por fichero), y con licencia mixta Apache-2.0 para los componentes PaddleOCR y condiciones propias para OXR e OCRia. El repositorio ocupa aproximadamente 0,5 GB y acumula casi 3000 descargas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de submodelos: D-FINE (layout), PP-OCRv6 det/rec (OCR), PP-FormulaNet-S (fórmulas), LayoutNet (tablas), OrderNet (orden de lectura), PP-LCNet_x1_0_doc_ori (orientación), YOLOv8 (celdas de tabla), Indra OCR 1.2 (router de escritura y reconocedores) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos por página/línea, no generativos de texto libre) |
-| Tipos de cuantización | FP32, FP16, INT8 (Q/DQ) en tablas y orden de lectura |
-| Idiomas soportados | Multiescritura vía Indra OCR 1.2: latino, griego, cirílico, devanagari, bengalí, CJK (incl. hangul), escrituras RTL, índicas, thai, lao, jemer, armenio, georgiano, etíope; diccionario tiny de 6.904 caracteres |
-| Licencia | Mixta: Apache-2.0 (PaddleOCR) y OCRIA (componentes propios); ver LICENSE-OXR |
-| Formato de pesos | ONNX (FP32/FP16/INT8); motores TensorRT `.plan` generados en local por `hp` |
+| Arquitectura | Coleccion de redes especializadas: D-FINE (deteccion de maquetacion), PP-DocLayoutV4 (maquetacion y orden de lectura), PP-OCRv6 det/rec (OCR), PP-FormulaNet-S (formulas, encoder-decoder), LayoutNet (tablas), OrderNet (orden de lectura), PP-LCNet_x1_0_doc_ori (orientacion), YOLOv8 (celdas de tabla), Indra OCR (clasificador de escritura y reconocedores) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el decoder de formulas usa cache de auto-atencion fija de 1056 posiciones) |
+| Tipos de cuantizacion | FP16 (mayoria), FP32 (encoder y prep de formulas, orientacion, Indra OCR, fuentes de tablas y orden); conversion FP16 con NVIDIA ModelOpt autocast |
+| Idiomas soportados | Multiples escrituras via Indra OCR: latin, griego, cirilico, devanagari, bengali, CJK (incl. hangul), escrituras de derecha a izquierda, indicas, thai, lao, khmer, armenio, georgiano, etiope; idiomas concretos no disponibles |
+| Licencia | Mixta: Apache-2.0 (componentes PaddleOCR) + condiciones OXR y OCRia (`mixed-apache-2.0-oxr-and-ocria`) |
+| Formato de pesos | ONNX (fuente) y TensorRT `.plan` (generado localmente por `hp`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos: reempaqueta y convierte pesos existentes a ONNX para su ejecución en TensorRT. El layout usa D-FINE con entrada fija de 960×960 y letterbox, exportado desde OXR-1.0 con 12 clases de layout. El OCR se basa en PP-OCRv6 en tres tamaños (tiny, small, medium), con detección de texto y reconocimiento separados; las conversiones a FP16 se hicieron con NVIDIA ModelOpt autocast, manteniendo entradas y salidas en FP32 en los modelos tiny y medium para preservar exactamente las puntuaciones del FP32 original (según el autor, mismas puntuaciones en IDL, BHL, OmniParseBench y olmOCR-bench, con 1,4-2 veces más velocidad en TensorRT).
+El repositorio no entrena modelos propios, sino que exporta y convierte modelos de terceros a ONNX para su ejecucion sobre TensorRT. La maquetacion se cubre con D-FINE (12 clases, entrada fija de 960x960 con letterbox) y con PP-DocLayoutV4 (25 clases, quads y cabezas de orden de lectura, entrada de 800x800 estirada). El OCR usa PP-OCRv6 en tres tamanos (tiny, small, medium) con deteccion y reconocimiento separados; los modelos tiny y medium parten de exportaciones ONNX FP32 de PaddleOCR convertidas a FP16 con ModelOpt, manteniendo entradas y salidas en FP32. El reconocimiento de formulas emplea PP-FormulaNet-S dividido en tres grafos (encoder de imagen, proyeccion key/value de atencion cruzada y un paso de decoder por lotes de 3 tokens con cache fija de 1056 ranuras), lo que permite ejecutar el decoder paso a paso en TensorRT.
 
-El reconocimiento de fórmulas emplea PP-FormulaNet-S dividido en tres grafos para permitir decodificación paso a paso en TensorRT: un encoder de imagen (`encoder.onnx`), una proyección key/value de atención cruzada (`prep.onnx`) y un paso de decodificador batcheado de 3 tokens con caché de autoatención fija de 1.056 posiciones (`step_batched_fp16.onnx`). Existe además una variante `step_kvc_fp16.onnx` con caché de solo lectura que devuelve únicamente las nuevas filas de keys y values, evitando copiar la caché completa en cada paso. El encoder y prep se mantienen en FP32 porque, según el autor, FP16 alteraba tokens en algunas fórmulas. La estructura de tablas usa LayoutNet sobre unidades de texto e imagen de página, con variantes FP16 e INT8 Q/DQ, y el orden de lectura usa OrderNet con cabeza de clases en FP32 incluso en la versión FP16.
+La estructura de tablas se resuelve con LayoutNet de OCRia-nano-1 (sobre unidades de texto e imagen de pagina) y, para tablas con lineas, con un detector de celdas YOLOv8 a 640x640 en formato NHWC. El orden de lectura usa OrderNet de Indra OCR v1.1.0, que opera sobre lineas de texto y predice clases de bloque y enlaces entre bloques. Indra OCR 1.2 aporta un clasificador de escritura por linea (base, CJK, RTL, world) que enruta cada linea al reconocedor adecuado. La orientacion de pagina se corrige con PP-LCNet_x1_0_doc_ori (0/90/180/270) antes del OCR. No se dispone de datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) porque estos modelos no son generativos de proposito general.
 
 ## Capacidades
 
-- Detección y reconocimiento de texto OCR sobre páginas escaneadas y digitales, con tres perfiles de tamaño (tiny, small, medium).
-- Análisis de layout con 12 clases sobre entrada de 960×960.
-- Reconocimiento de fórmulas matemáticas a partir de recortes de imagen, con decodificación incremental en TensorRT.
-- Detección de estructura de tablas (LayoutNet) y detección de celdas en tablas con líneas (YOLOv8, marcado como solo para pruebas).
-- Orden de lectura y agrupación en bloques a partir de líneas de texto (OrderNet).
-- Clasificación de orientación de página (0/90/180/270 grados) para enderezar escaneos antes del OCR.
-- Enrutado por escritura (script router) que decide qué reconocedor lee cada línea: base, CJK, RTL o world.
-- Verificación de integridad de los ficheros descargados mediante SHA-256 en `manifest.json`.
-- No soporta tool calling, agentes, generación de texto libre, visión general ni audio.
+- Deteccion de maquetacion documental con dos alternativas (D-FINE de 12 clases y PP-DocLayoutV4 de 25 clases con quads y orden de lectura).
+- OCR multi-escritura con deteccion y reconocimiento separados y tres tamanos de modelo (tiny, small, medium).
+- Enrutado automatico de escritura por linea (latin, CJK, RTL, indicas, thai, lao, khmer, armenio, georgiano, etiope) mediante clasificador Indra OCR.
+- Reconocimiento de formulas matematicas con PP-FormulaNet-S y decodificacion paso a paso en TensorRT.
+- Deteccion de estructura de tablas (LayoutNet) y deteccion de celdas en tablas con lineas (YOLOv8).
+- Prediccion de orden de lectura y clases de bloque con OrderNet.
+- Correccion de orientacion de pagina (0, 90, 180, 270 grados).
+- Conversion de PDF a Markdown estructurado a traves del binario `hp`.
+- Verificacion de integridad de ficheros mediante `manifest.json` (tamano y SHA-256).
+- No soporta tool calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos PDF: el pipeline completo (orientación, OCR, layout, orden de lectura) convierte lotes de documentos en Markdown estructurado ejecutándose en local, sin enviar datos a servicios externos.
-- Extracción de contenido científico y técnico: PP-FormulaNet-S reconoce fórmulas matemáticas en artículos y apuntes, y el layout D-FINE separa cuerpo, figuras y tablas para reconstruir el documento.
-- Procesamiento de facturas y formularios con tablas: LayoutNet detecta la estructura de tablas y el detector de celdas (en fase de pruebas) ayuda con tablas delimitadas por líneas, permitiendo extraer filas y columnas de forma fiable.
-- Digitalización multilingüe: el router de Indra OCR 1.2 selecciona el reconocedor adecuado por línea, lo que permite procesar documentos con mezcla de latino, CJK, árabe o escrituras índicas en un mismo flujo.
-- Preprocesado para pipelines RAG: el Markdown con orden de lectura correcto y tablas preservadas sirve como entrada limpia para indexación y búsqueda semántica sobre corpus documentales.
-- Archivística y cumplimiento normativo: al ejecutarse íntegramente en GPU local y verificar cada fichero por SHA-256, encaja en entornos donde los documentos no pueden salir de la infraestructura propia.
-- Enderezado de escaneos heredados: el clasificador de orientación corrige páginas giradas antes del OCR, reduciendo errores en lotes de digitalizaciones antiguas.
+- Digitalizacion masiva de PDF escaneados: el pipeline aplica correccion de orientacion, OCR multi-escritura y reconstruccion de maquetacion para producir texto estructurado y Markdown, adecuado para archivos documentales y bibliotecas digitales.
+- Extraccion de contenido de articulos cientificos: la combinacion de PP-FormulaNet-S para formulas y LayoutNet para tablas permite recuperar ecuaciones y tablas junto al texto, util para bases de conocimiento cientifico.
+- Procesamiento de facturas y documentos financieros: el detector de celdas YOLOv8 y LayoutNet reconstruyen tablas con lineas, lo que facilita la extraccion de importes y conceptos en pipelines contables.
+- Conversion de documentacion tecnica a Markdown para bases de conocimiento internas: `hp` genera Markdown con maquetacion, listo para ingestarse en sistemas RAG o wikis.
+- Digitalizacion multilingue y multiescritura: el clasificador Indra enruta lineas en latin, CJK, arabe, indicas y otras escrituras, permitiendo procesar corpus heterogeneos sin cambiar de pipeline.
+- Despliegue en produccion sobre GPU con TensorRT: los motores `.plan` se compilan para la GPU local, lo que reduce latencia y permite servir el parser en entornos con requisitos de rendimiento (1,4-2x mas rapido en FP16 frente a FP32 segun la model card).
+- Preprocesado de corpus para entrenamiento de modelos de lenguaje: la salida estructurada (texto, formulas, tablas, orden de lectura) sirve como etapa de limpieza y normalizacion de documentos.
 
 ## Benchmarks y rendimiento
 
-El autor menciona que las versiones FP16 de los modelos tiny y medium de OCR obtienen las mismas puntuaciones que FP32 en los conjuntos IDL, BHL, OmniParseBench y olmOCR-bench, y son entre 1,4 y 2 veces más rápidas en TensorRT. No se publican cifras concretas de esos benchmarks en la información disponible.
+La model card indica que los modelos tiny y medium de OCR obtienen las mismas puntuaciones en FP16 que en FP32 sobre los conjuntos IDL, BHL, OmniParseBench y olmOCR-bench, y que son entre 1,4 y 2 veces mas rapidos en TensorRT. No se publican cifras absolutas de dichos benchmarks en la informacion disponible.
 
-| Comparativa | Resultado |
+| Metrica | Resultado |
 |---|---|
-| PP-OCRv6 tiny/medium FP16 vs FP32 | Mismas puntuaciones en IDL, BHL, OmniParseBench y olmOCR-bench (sin cifras) |
-| Aceleración FP16 en TensorRT | 1,4-2× frente a FP32 |
-
-No se han publicado resultados numéricos de benchmarks en la información disponible.
+| Precision FP16 vs FP32 (OCR tiny/medium) | Identica en IDL, BHL, OmniParseBench y olmOCR-bench |
+| Aceleracion FP16 vs FP32 en TensorRT | 1,4-2x |
+| Valores absolutos de benchmarks | no disponibles |
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con soporte TensorRT: los motores `.plan` se compilan para la GPU y versión de TensorRT locales en el primer uso.
-- VRAM estimada: no disponible en la información proporcionada; el repositorio completo ocupa 0,4 GB, por lo que el peso en disco es reducido, pero la VRAM depende de los motores compilados y del tamaño de lote.
-- GPU recomendadas: no disponible; cualquier GPU NVIDIA compatible con TensorRT debería poder compilar los motores, aunque no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Despliegue: el flujo previsto es el binario `hp` (C++/CUDA) con TensorRT; los ONNX también pueden ejecutarse con otros runtimes ONNX, aunque no está documentado por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,5 GB y los motores TensorRT se compilan para la GPU local, por lo que el consumo depende del modelo cargado y del tamano de lote.
+- GPU recomendadas: no se especifican modelos concretos; se requiere una GPU NVIDIA compatible con TensorRT y con la version de TensorRT usada para compilar los motores.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano reducido de los modelos (OCR tiny/small/medium, D-FINE, PP-FormulaNet-S), aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: binario `hp` (C++/CUDA) con TensorRT; los ficheros ONNX pueden usarse con otros runtimes ONNX, pero el flujo documentado es TensorRT.
+- Latencia y throughput: solo se indica una mejora de 1,4-2x en FP16 frente a FP32; cifras absolutas no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Ejecución | Notas |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| hyperparse-models | Pipeline documental ONNX/TensorRT | Mixta (Apache-2.0 + OCRIA) | Local, TensorRT | OCR, layout, fórmulas, tablas y orden de lectura en un solo paquete |
-| PaddleOCR (PP-OCRv6, PP-FormulaNet-S) | Componentes OCR y fórmulas | Apache-2.0 | PaddlePaddle / ONNX | Origen de buena parte de los pesos; hyperparse los reempaqueta en FP16 para TensorRT |
-| OXR-1.0 (SoMark) | Layout documental | no disponible | no disponible | Solo se usa su modelo D-FINE de layout |
-| Indra OCR 1.2 | OCR multiescritura | no disponible | no disponible | Origen del router de escritura y los reconocedores base/CJK/RTL/world |
+| hyperparse-models | Pipeline documental ONNX/TensorRT (OCR, maquetacion, formulas, tablas) | no aplica | Mixta Apache-2.0 + OXR/OCRia | Hugging Face, ~2952 descargas |
+| PaddleOCR (PP-OCRv6, PP-FormulaNet-S) | Modelos OCR y formulas individuales | no aplica | Apache-2.0 | PaddleOCR, ampliamente disponible |
+| OXR-1.0 (SoMark) | Modelo de maquetacion | no aplica | Condiciones OXR | GitHub SoMarkAI |
+| OCRia-nano-1 | Modelo de estructura de tablas | no aplica | Condiciones OCRia | Incluido en este repositorio |
+
+No se dispone de datos de rendimiento comparativos entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no razona y no admite instrucciones en lenguaje natural.
-- La licencia es mixta y parcialmente propietaria (OCRIA); es imprescindible revisar LICENSE-OXR antes de cualquier uso comercial.
-- Los motores TensorRT son específicos de la GPU y la versión de TensorRT: cambiar de hardware obliga a recompilar.
-- El detector de celdas de tabla (YOLOv8) está marcado explícitamente como solo para pruebas.
-- El encoder y prep de fórmulas se mantienen en FP32 porque FP16 alteraba tokens en algunas fórmulas; forzar FP16 en esos grafos puede degradar la salida.
-- Riesgo de errores OCR en escaneos de baja calidad, escrituras poco representadas o tablas sin líneas; no se documentan tasas de error por escritura.
-- El modelo de layout cubre 12 clases fijas; layouts atípicos pueden clasificarse mal.
-- No se especifican sesgos conocidos ni cobertura idiomática detallada más allá de la lista de escrituras del router.
-- El rendimiento depende de la compilación de motores en el primer uso, lo que añade latencia inicial.
+- No es un modelo de lenguaje: no genera texto libre, no razona y no soporta tool calling ni agentes.
+- La licencia es mixta y no completamente permisiva: los componentes OXR y OCRia tienen condiciones propias que deben revisarse antes de uso comercial; el enlace a la licencia OXR esta en el repositorio.
+- Los motores TensorRT se compilan para la GPU y version de TensorRT locales, por lo que la portabilidad entre entornos exige recompilacion.
+- Algunos ficheros (fuentes FP32 de tablas y orden) no estan en el manifiesto y no se descargan automaticamente.
+- El detector de celdas YOLOv8 para tablas con lineas esta marcado como "testing only" en la model card.
+- Riesgo de errores en OCR y reconocimiento de formulas en documentos de baja calidad o escrituras poco representadas; no se documentan tasas de error absolutas.
+- Sesgos conocidos: no documentados.
+- Idiomas concretos soportados: no disponibles; solo se detallan grupos de escrituras.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/logxdx/hyperparse-models
-- Modelos FP32 de OCR tiny y medium: https://huggingface.co/logxdx/hyperparse-models-fp32
+- Fuentes FP32 de OCR tiny y medium: https://huggingface.co/logxdx/hyperparse-models-fp32
 - Licencia OXR: https://huggingface.co/logxdx/hyperparse-models/blob/main/LICENSE-OXR
-- SoMark (OXR-1.0): https://github.com/SoMarkAI
 - PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
+- SoMark (OXR-1.0): https://github.com/SoMarkAI

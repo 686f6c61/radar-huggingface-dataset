@@ -2,56 +2,61 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-BaseQuant-V1 es una cuantizacion del modelo Qwen/Qwen3.8-Flash-Next publicada por el usuario basecompute en formato `.base`, un bundle propietario para el runtime baseRT. No se trata de un modelo nuevo entrenado desde cero, sino de una compilacion cuantizada del modelo base de Qwen orientada a despliegue en hardware con memoria unificada (el autor indica que se construyo y midio en un Apple M3 Ultra). El bundle contiene unicamente el modelo de lenguaje: no incluye la torre de vision ni la cabeza MTP del modelo original.
+Qwen3.8-Flash-Next-BaseQuant-V1 es una compilación cuantizada del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario basecompute bajo el formato propietario `.base` para el motor de inferencia baseRT. No se trata de un modelo entrenado desde cero, sino de una redistribución optimizada del modelo original de Qwen (Alibaba) orientada a su despliegue en hardware con memoria unificada, concretamente en un Apple M3 Ultra con 96 GB o más.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra una via de cuantizacion alternativa a GGUF con metricas de fidelidad frente al modelo BF16 (divergencia KL sobre texto reservado). Por otro, expone una limitacion practica importante: requiere una version de baseRT con el codificador `qwen4_exp` que todavia no esta en ninguna release publica, solo en un PR interno. El repositorio ocupa 140,3 GB, aunque en GPU residen 81,43 GB de pesos, ya que la tabla de embeddings n-gram por capa (28,8 GB) se recolecta desde memoria host.
+El paquete contiene únicamente el modelo de lenguaje: no incluye la torre de visión ni la cabeza MTP (multi-token prediction) presentes en el modelo base. El bundle Medium ocupa 140,32 GB en disco, pero solo mantiene 81,43 GB de pesos residentes en la GPU; la diferencia corresponde a una tabla de embeddings n-gram por capa de 28,8 GB que se recoge desde memoria del host en lugar de residir en el dispositivo.
 
-El modelo no cuenta con descargas ni likes en el momento de la consulta, y no se dispone de informacion sobre arquitectura, numero de parametros, contexto o idiomas en la documentacion proporcionada. Toda la informacion tecnica disponible gira en torno al proceso de cuantizacion, las metricas de fidelidad y el rendimiento medido en el runtime baseRT.
+La relevancia de esta ficha radica en su enfoque: es una cuantización de alta fidelidad evaluada mediante divergencia KL frente al modelo en BF16 sobre 31.519 tokens de validación, con un resultado global de 0,00778 y cero cambios en el siguiente token codicioso respecto a BF16. No existe versión GGUF de esta compilación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-Flash-Next; el bundle contiene solo el modelo de lenguaje, sin torre de vision ni cabeza MTP) |
+| Arquitectura | Transformer (hereda la de Qwen/Qwen3.8-Flash-Next; no detallada en la informacion disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BaseQuant V1 en bundle `.base` para baseRT; tamano Medium (140,32 GB en disco, 81,43 GB residentes en GPU) |
+| Tipos de cuantizacion | Cuantizacion propietaria en formato `.base` (bundle Medium); no hay GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | bundle `.base` propietario de baseRT; no existe build GGUF de esta version |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en el repo) |
+| Formato de pesos | `.base` (bundle de baseRT); no safetensors, no GGUF |
+| Tamano del repo | 140,3 GB |
+| Pesos residentes en GPU | 81,43 GB (bundle Medium) |
+| Version minima del motor | baseRT 0.5.4 o superior |
+| Memoria unificada requerida | 96 GB o mas |
+| Hardware de referencia | Apple M3 Ultra |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Qwen/Qwen3.8-Flash-Next en la documentacion proporcionada: no se detalla si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de parametros, tokens de entrenamiento o tecnicas de alineacion (RLHF, DPO). El bundle BaseQuant V1 conserva unicamente el modelo de lenguaje, excluyendo explicitamente la torre de vision y la cabeza MTP (multi-token prediction) del modelo original.
+Esta compilación no entrena el modelo: parte de los pesos de Qwen/Qwen3.8-Flash-Next y los transforma a un formato cuantizado propietario empaquetado como bundle `.base` para baseRT. El bundle incluye exclusivamente el modelo de lenguaje, excluyendo la torre de visión y la cabeza MTP del modelo original. La arquitectura interna del transformer subyacente (número de capas, dimensión oculta, tipo de atención, si es MoE o denso) no se detalla en la información disponible.
 
-La innovacion tecnica documentada es el propio proceso de cuantizacion BaseQuant V1 y su evaluacion. El autor reporta la divergencia KL de la distribucion del siguiente token respecto al modelo BF16 sobre 58 prompts en diez categorias y 31.519 tokens puntuados, con un conjunto de evaluacion que no se uso para construir el archivo. Ademas, el bundle incorpora una tabla de embeddings n-gram por capa de 28,8 GB que se recolecta desde memoria host en lugar de mantenerse residente, lo que explica la diferencia entre el tamano en disco (140,32 GB) y la huella en GPU (81,43 GB). El formato requiere un runtime baseRT con el codificador `qwen4_exp`, disponible solo en el PR interno #911 sobre la version 0.5.3.
+El aspecto técnico destacable es la gestión de memoria: el archivo en disco (140,32 GB) es mayor que la huella en GPU (81,43 GB) porque la tabla de embeddings n-gram por capa, de 28,8 GB, se recolecta desde memoria del host en lugar de mantenerse residente. La evaluación de fidelidad se realizó midiendo la divergencia KL de la distribución del siguiente token frente al modelo en BF16 sobre 58 prompts de diez categorías y 31.519 tokens puntuados, sin usar esos datos en la construcción del archivo. No se documentan datos de entrenamiento, composición del dataset ni fases de RLHF o DPO, ya que corresponden al modelo base y no a esta compilación.
 
 ## Capacidades
 
-- Generacion de texto: el bundle incluye el modelo de lenguaje completo del base, por lo que hereda sus capacidades de generacion, aunque no se detallan en la documentacion.
-- Razonamiento y matematicas: la evaluacion de fidelidad incluye categorias de matematicas, ciencia e investigacion, lo que sugiere que el modelo base cubre estas areas, si bien no se aportan resultados de benchmarks de capacidad.
-- Codigo y codificacion agentica: las categorias evaluadas incluyen "Code" y "Agentic coding", lo que indica que el modelo base esta orientado a tareas de programacion y flujos con agentes.
-- Uso de herramientas: la evaluacion incluye una categoria especifica de "Tool use", lo que apunta a soporte de tool calling en el modelo base.
-- Contexto largo: se evalua una categoria de "Long context", aunque no se especifica la longitud de contexto soportada.
-- Multilingue: se evalua una categoria "Multilingual", sin detallar los idiomas cubiertos.
-- Vision: no disponible en este bundle (la torre de vision del modelo original no esta incluida).
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Generación de texto y razonamiento general, heredados del modelo Qwen3.8-Flash-Next subyacente.
+- Generación de código, incluida la categoría de coding agéntico evaluada en la validación de fidelidad.
+- Razonamiento matemático y científico (categorías Math y Science evaluadas con divergencia KL de 0,00367 y 0,00437 respectivamente).
+- Uso de herramientas (tool use), con divergencia KL de 0,00870 en la categoría correspondiente.
+- Capacidad multilingüe (categoría Multilingual evaluada con divergencia KL de 0,00229, la más baja del conjunto).
+- Manejo de contexto largo (categoría Long context evaluada con 2.048 tokens y divergencia de 0,01034).
+- Sin visión: la torre de visión no está incluida en el bundle.
+- Sin cabeza MTP: la decodificación especulativa multi-token del modelo original no está incluida.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo Apple Silicon con memoria unificada: el bundle esta pensado para ejecutarse con baseRT en equipos con 96 GB o mas de memoria unificada, como el M3 Ultra empleado por el autor, lo que permite servir el modelo en local sin GPUs dedicadas.
-- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar la fidelidad de BaseQuant V1 frente a GGUF (por ejemplo, `UD-Q4_K_XL` de unsloth) usando el mismo conjunto de evaluacion y la metrica de divergencia KL reportada.
-- Prototipado de asistentes de codigo en local: dado que el modelo base cubre codigo y codificacion agentica, el bundle puede emplearse para experimentar con generacion y revision de codigo en un entorno controlado, siempre que se disponga del runtime adecuado.
-- Pruebas de pipelines de agentes con tool use: la categoria de evaluacion de uso de herramientas sugiere que el modelo base soporta function calling, lo que permite validar flujos multi-paso en local antes de pasar a produccion.
-- Investigacion sobre decodificacion y latencia: el autor publica mediciones de prefill y decode en baseRT, utiles para estudiar el rendimiento de decodificacion en hardware con memoria unificada y comparar con otras pilas de inferencia.
-- Analisis de contexto largo en local: la evaluacion incluye contexto largo y el autor mide decode a 16.384 tokens de contexto, lo que permite estudiar el comportamiento del modelo en conversaciones o documentos extensos dentro de esa ventana.
+- Despliegue local en estaciones de trabajo Apple Silicon de gama alta: el bundle está construido y medido en un M3 Ultra con 96 GB de memoria unificada, lo que permite ejecutar un modelo de gran tamaño en hardware de escritorio sin GPU dedicada, usando `basert serve` sobre el archivo `.base`.
+- Asistentes de código en local: la categoría de coding agéntico muestra una divergencia KL de 0,01160 frente a BF16, lo que respalda su uso en tareas de generación y edición de código donde se requiere fidelidad alta respecto al modelo original.
+- Razonamiento matemático y científico en entornos aislados: las categorías Math y Science presentan las divergencias más bajas (0,00367 y 0,00437), adecuadas para pipelines de resolución de problemas que no pueden enviar datos a la nube.
+- Procesamiento multilingüe: la divergencia de 0,00229 en la categoría Multilingual indica que la cuantización preserva especialmente bien el comportamiento en otros idiomas, útil para traducción y análisis de documentos multilingües.
+- Agentes con uso de herramientas: la categoría Tool use (0,00870) respalda su integración en flujos donde el modelo invoca funciones o APIs externas de forma iterativa.
+- Análisis de documentos largos: la ventana de contexto larga evaluada permite procesar documentos extensos en local, con la salvedad de que la longitud exacta de contexto no se especifica en la información disponible.
+- Investigación sobre cuantización: el bundle sirve como referencia para estudiar la fidelidad de cuantizaciones propietarias frente a GGUF, ya que la model card compara directamente con la build `UD-Q4_K_XL` de unsloth.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta metricas de fidelidad de cuantizacion (divergencia KL frente a BF16) y de throughput en baseRT.
-
-Divergencia KL de la distribucion del siguiente token respecto a BF16 (menor es mejor):
+La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). El único dato de rendimiento es la divergencia KL de la distribución del siguiente token frente al modelo en BF16, sobre 31.519 tokens de validación:
 
 | Categoria | Tokens | BaseQuant `.base` | unsloth `UD-Q4_K_XL` |
 |---|---:|---:|---:|
@@ -65,54 +70,44 @@ Divergencia KL de la distribucion del siguiente token respecto a BF16 (menor es 
 | Research | 1.801 | 0,01982 | 0,02816 |
 | Science | 4.239 | 0,00437 | 0,00538 |
 | Tool use | 2.468 | 0,00870 | 0,01126 |
-| **Todos** | **31.519** | **0,00778** | **0,00830** |
+| **Total** | **31.519** | **0,00778** | **0,00830** |
 
-Sobre los 31.519 tokens evaluados, el bundle BaseQuant cambia el siguiente token greedy 0 veces respecto a BF16, mientras que el build `UD-Q4_K_XL` lo cambia 1 vez.
-
-Rendimiento en baseRT sobre M3 Ultra (PR #911, mediana de 3 ejecuciones):
-
-| Metrica | Valor |
-|---|---|
-| Prefill a 512 tokens | 1.025 tok/s |
-| Prefill a 4.096 tokens | 1.142 tok/s |
-| Decode a 512 tokens de contexto | 60,6 tok/s |
-| Decode a 4.096 tokens de contexto | 59,0 tok/s |
-| Decode a 16.384 tokens de contexto | 57,1 tok/s |
+Sobre los 31.519 tokens, el bundle BaseQuant no cambia el siguiente token codicioso en ninguna ocasión respecto a BF16; la build `UD-Q4_K_XL` lo cambia una vez. No se han publicado resultados de benchmarks de tareas en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria: 96 GB o mas de memoria unificada; el autor construyo y midio el bundle en un Apple M3 Ultra.
-- Huella en GPU: 81,43 GB de pesos residentes (el archivo en disco ocupa 140,32 GB por la tabla de embeddings n-gram de 28,8 GB que se recolecta desde memoria host).
-- GPUs dedicadas (A100, H100, RTX 4090): no disponible; la documentacion solo cubre memoria unificada en Apple Silicon.
-- Compatibilidad con GPU de consumo: no confirmada; 81,43 GB residentes superan la VRAM de cualquier GPU de consumo actual.
-- Runtime: baseRT con el codificador `qwen4_exp`, disponible unicamente en el PR interno #911 sobre la version 0.5.3, que no esta en ninguna release publicada.
-- Opciones de despliegue alternativas: no existe build GGUF de esta version; llama.cpp, vLLM, Ollama y TGI no estan documentados como compatibles con el formato `.base`.
-- Latencia y throughput: prefill de 1.025-1.142 tok/s y decode de 57,1-60,6 tok/s en M3 Ultra con baseRT.
+- Memoria unificada: 96 GB o más (requisito explícito de la model card).
+- Huella en GPU: 81,43 GB de pesos residentes para el bundle Medium.
+- Disco: 140,32 GB para el archivo `.base`.
+- Hardware de referencia: Apple M3 Ultra (construido y medido en esa máquina).
+- GPU dedicadas (A100, H100, RTX 4090): no disponible; el formato `.base` está diseñado para baseRT sobre memoria unificada, no para CUDA.
+- Despliegue: exclusivamente mediante baseRT 0.5.4 o superior con el comando `basert serve ./Qwen3.8-Flash-Next-BaseQuant-V1-Medium.base`.
+- vLLM, llama.cpp, Ollama, TGI: no compatibles, ya que no existe versión GGUF ni safetensors de esta compilación.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Huella en GPU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-BaseQuant-V1 | no disponible | no disponible | `.base` (baseRT) | 81,43 GB | qwen-community-1.0 | Requiere runtime no publicado (PR #911) |
-| unsloth `UD-Q4_K_XL` (mismo modelo base) | no disponible | no disponible | GGUF | 81,8 GB | qwen-community-1.0 | Publicado por unsloth; ejecutable en llama.cpp |
-| Qwen/Qwen3.8-Flash-Next (BF16) | no disponible | no disponible | safetensors (presumiblemente) | no disponible | qwen-community-1.0 | Publicado por Qwen |
+| Modelo | Formato | Huella en GPU | Motor | Divergencia KL global | Licencia |
+|---|---|---:|---|---:|---|
+| Qwen3.8-Flash-Next-BaseQuant-V1 (Medium) | `.base` | 81,43 GB | baseRT | 0,00778 | qwen-community-1.0 |
+| unsloth `UD-Q4_K_XL` (GGUF del mismo base) | GGUF | 81,8 GB | llama.cpp | 0,00830 | qwen-community-1.0 |
+| Qwen/Qwen3.8-Flash-Next (BF16) | safetensors (presumible) | no disponible | no disponible | referencia (0) | qwen-community-1.0 |
 
-La unica comparacion con datos en la informacion disponible es frente al GGUF `UD-Q4_K_XL` de unsloth, con una divergencia KL agregada de 0,00778 frente a 0,00830. No se dispone de datos de otros modelos comparables de la misma categoria.
+La comparación directa disponible es con la cuantización GGUF de unsloth, que ocupa una huella en GPU prácticamente idéntica (81,8 GB frente a 81,43 GB) y obtiene una divergencia KL global ligeramente superior (0,00830 frente a 0,00778). Por categorías, el bundle BaseQuant es mejor en Agentic coding, Math, Multilingual, Research, Science y Tool use, mientras que la build GGUF de unsloth es mejor en Chat, Code, Long context y Prose. El modelo BF16 de referencia no tiene métricas publicadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El runtime necesario no esta publicado: requiere baseRT con el codificador `qwen4_exp`, disponible solo en el PR interno #911 sobre 0.5.3, por lo que el bundle no es ejecutable con herramientas publicas en el momento de la consulta.
-- No existe build GGUF de esta version, lo que limita su uso a la pila baseRT.
-- El bundle no incluye la torre de vision ni la cabeza MTP del modelo original, por lo que no puede realizar tareas multimodales ni aprovechar la prediccion multi-token.
-- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; debe revisarse el texto completo en el enlace de licencia del modelo base antes de cualquier despliegue en produccion.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base en la documentacion proporcionada.
-- Las metricas de fidelidad se basan en 58 prompts y 31.519 tokens de un conjunto reservado; son indicativas y no sustituyen una evaluacion de capacidad en tareas reales.
-- El rendimiento reportado corresponde exclusivamente a un M3 Ultra con una version no publicada de baseRT; no hay datos para otras GPU ni para otras configuraciones.
-- El repositorio no registra descargas ni likes, y el autor no ofrece garantias de mantenimiento o soporte.
+- Sin visión ni cabeza MTP: el bundle excluye la torre de visión y la cabeza de predicción multi-token, por lo que no puede realizar tareas multimodales ni aprovechar la decodificación especulativa del modelo original.
+- Formato propietario: el archivo `.base` solo funciona con baseRT 0.5.4 o superior; no hay GGUF ni safetensors, lo que limita su uso a ese ecosistema y a hardware con memoria unificada.
+- Requisito de hardware restrictivo: necesita 96 GB o más de memoria unificada y fue validado únicamente en un M3 Ultra; no hay datos de rendimiento en otras plataformas.
+- Gestión de memoria dependiente del host: 28,8 GB de la tabla de embeddings n-gram se recogen desde memoria del host, lo que puede afectar a la latencia según el ancho de banda entre CPU y GPU.
+- Licencia qwen-community-1.0: es necesario revisar sus términos para uso comercial, ya que el repo la etiqueta como `other`.
+- Idiomas y contexto: la longitud exacta de contexto y la lista de idiomas soportados no se detallan en la información disponible.
+- Sesgos y alucinación: no se documentan sesgos conocidos ni tasas de alucinación para esta compilación; los hereda del modelo base Qwen3.8-Flash-Next, sobre el que no se aportan datos.
+- Adopción muy baja: 76 descargas y 0 likes en el momento de la consulta, sin validación independiente de las métricas de fidelidad publicadas por el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/basecompute/Qwen3.8-Flash-Next-BaseQuant-V1
+- Hugging Face: https://huggingface.co/basecompute/Qwen3.8-Flash-Next-BaseQuant-V1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- PR interno de baseRT #911: https://github.com/basecompute/baseRT-internal/pull/911

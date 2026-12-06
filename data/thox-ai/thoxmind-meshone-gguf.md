@@ -2,105 +2,108 @@
 
 ## Resumen
 
-ThoxMind-MeshOne-GGUF es la distribucion en formato GGUF de ThoxMind-MeshOne, un modelo de 1.543.714.304 parametros (aproximadamente 1,5 mil millones) afinado a partir de Qwen2.5-1.5B-Instruct y desarrollado por THOX.ai para su plataforma MeshOne. No es un modelo conversacional generalista: es un enrutador especializado que, dada una peticion y un conjunto de dispositivos disponibles (MeshOne, iPhone y Apple Watch), devuelve etiquetas de enrutamiento de ThoxMind y como maximo una accion de un catalogo fijo de acciones.
+ThoxMind-MeshOne es un modelo especializado en enrutamiento (routing) de peticiones para MeshOne, el sistema de asistencia local-first de THOX.ai. No es un modelo de propósito general: recibe una petición del usuario junto con la lista de dispositivos disponibles (MeshOne, iPhone, Apple Watch) y devuelve un único objeto JSON con las etiquetas de enrutamiento de ThoxMind y, como máximo, una acción seleccionada de un catálogo fijo de acciones de esos dispositivos. Esta versión GGUF es la cuantización del checkpoint base Thox-ai/ThoxMind-MeshOne, afinado a partir de Qwen2.5-1.5B-Instruct.
 
-Su relevancia actual reside en su enfoque local-first para function calling: el modelo se ejecuta en el dispositivo, devuelve JSON estructurado y delega la validacion final al "cerebro" de MeshOne, que verifica cada salida, retiene acciones que requieren confirmacion y aplica un suelo de privacidad basado en reglas. El autor lo etiqueta explicitamente como checkpoint de investigacion y no como modelo listo para produccion autonoma.
+El modelo tiene 1.543.714.304 parámetros (~1,5 mil millones), lo que lo sitúa en la gama de modelos pequeños desplegables en dispositivos de gama baja. Su relevancia actual radica en el enfoque local-first: el enrutamiento se ejecuta en el propio dispositivo (ThoxAir, ThoxMini, ThoxClip, ThoxUltra o un host con ThoxKey) sin enviar datos a la nube, con una latencia p50 de 0,289 s medida en un Apple M4 Pro con la cuantización Q4_K_M sobre Ollama.
 
-El modelo se publica bajo licencia Apache 2.0 y solo declara soporte de ingles. El repositorio GGUF ocupa 3,6 GB e incluye las builds v1.0 y v1.1 en cuantizacion Q4_K_M, ademas de una Q8_0 de la version anterior. La build actual (v1.1) supera 3 de las 7 puertas de su contrato de evaluacion en el evaluador estricto v1.1.
+Es importante señalar que el autor lo publica como checkpoint de investigación (v1.1, remedido el 2026-12-01) que supera solo 3 de las 7 puertas de calidad de su propio contrato de evaluación. No está autorizado para elegir acciones de forma autónoma: el cerebro de MeshOne valida cada salida, retiene las acciones que requieren confirmación y aplica un suelo de privacidad basado en reglas simples.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (fine-tune de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (aprox. 1,5 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (v1.1 y v1.0), Q8_0 (v1.0) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (pesos originales en el modelo base Thox-ai/ThoxMind-MeshOne) |
+| Parametros totales | 1.543.714.304 (~1,5 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de aproximadamente 1,5 mil millones de parametros con licencia Apache 2.0. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO; solo indica que la version v1.1 fue "reentrenada sobre datos corregidos" respecto a v1.0.
+El modelo es un fine-tune de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de ~1,5 mil millones de parámetros con licencia Apache-2.0. THOX.ai lo entrenó para MeshOne en el repositorio ttracx/meshone, bajo el directorio `training/aws`. La tarea es de clasificación estructurada y selección de acción: dado un prompt en formato ChatML (sin bloque de razonamiento) con el rol de sistema "You are MeshOne's router. Reply with one JSON object only." y una entrada con la petición y los dispositivos disponibles, el modelo emite un objeto JSON con las etiquetas de enrutamiento y, opcionalmente, una acción del catálogo fijo.
 
-La innovacion tecnica principal no esta en la arquitectura sino en la tarea: el modelo esta entrenado con formato ChatML (sin bloque de pensamiento) para producir un unico objeto JSON que contiene las etiquetas de enrutamiento de ThoxMind y, como maximo, una accion del catalogo fijo de MeshOne, iPhone y Apple Watch. El prompt de entrenamiento sigue un esquema de system prompt fijo ("You are MeshOne's router. Reply with one JSON object only.") seguido de la peticion del usuario y la lista de dispositivos disponibles. El entrenamiento se realizo en el repositorio ttracx/meshone, en la ruta `training/aws`.
+La versión v1.1 se reentrenó sobre datos corregidos respecto a v1.0, y el autor indica que el build Q4_K_M de v1.1 es byte-idéntico al publicado en Ollama como `thox-ai/thoxmind-meshone` (sha256 `a83f0524...f7f1`). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal no es arquitectónica sino de producto: el modelo está diseñado como componente de un pipeline con validación externa obligatoria (el "brain" de MeshOne) y un suelo de privacidad por reglas.
 
 ## Capacidades
 
-- Generacion de JSON estructurado y valido segun contrato para enrutamiento de peticiones.
-- Clasificacion de tarea (task class) con una precision medida de 0,936 en el evaluador v1.1.
-- Seleccion de accion a partir de un catalogo fijo de acciones de MeshOne, iPhone y Apple Watch.
-- Abtencion controlada: el modelo puede no emitir accion cuando la peticion no es servible o no esta emparejada (gate "No action when unservable or unpaired").
-- Abtencion ante argumentos faltantes (gate "Missing argument abstains").
-- Deteccion de peticiones sensibles a privacidad con recall de 1,000 en el evaluador v1.1.
-- Soporte de function calling en el sentido estricto de enrutamiento a un catalogo cerrado, no function calling generico.
-- No soporta vision, audio ni modo de razonamiento extendido.
-- Capacidades multilingues limitadas al ingles.
+- Generación de JSON estructurado para enrutamiento de peticiones: devuelve etiquetas de enrutamiento de ThoxMind y como máximo una acción del catálogo fijo de MeshOne, iPhone y Apple Watch.
+- Selección de acciones con abstención: puede no emitir acción cuando la petición no es servible o el dispositivo no está emparejado (aunque esta puerta no se supera: 0,922 frente al umbral de 0,97).
+- Abstención ante argumentos faltantes: capacidad de no inventar parámetros ausentes (0,847 frente al umbral de 0,95).
+- Clasificación de clase de tarea: 0,936 de precisión, por encima del umbral de 0,85.
+- Recuerdo en privacidad: 1,000 en la puerta de privacidad, el único gate estrictamente superado junto con latencia y clase de tarea.
+- Soporte de function calling orientado a catálogo cerrado de acciones, no a APIs arbitrarias.
+- Capacidades multilingües: no disponibles; el modelo solo declara inglés.
+- Modo de razonamiento: no; el prompt entrenado es ChatML sin bloque de pensamiento (etiquetas think ausentes por diseño).
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de comandos de voz en el hogar: el modelo recibe la transcripcion de una peticion y la lista de dispositivos activos, y devuelve la accion concreta (por ejemplo, poner una alarma) junto con sus argumentos, en formato JSON listo para validar por el cerebro de MeshOne.
-- Control de acciones en iPhone y Apple Watch desde una app companion: el modelo clasifica la intencion y selecciona la accion del catalogo correspondiente al dispositivo, con una latencia p50 de 0,289 s en Q4_K_M sobre Apple M4 Pro, adecuada para interacciones casi en tiempo real.
-- Filtro de privacidad en el borde: gracias al recall de 1,000 en peticiones sensibles, el modelo puede actuar como primera capa que marca peticiones que deben pasar por el suelo de privacidad basado en reglas antes de ejecutar cualquier accion.
-- Asistente local sin conexion: al ejecutarse con Ollama o llama.cpp en hardware de consumo, permite enrutar peticiones sin enviar datos a la nube, alineado con la propuesta "Your AI. Your Data. Your Rules." del autor.
-- Prototipado de pipelines de agentes con catalogo cerrado: util para equipos que quieran experimentar con enrutamiento JSON estricto y abtencion controlada antes de invertir en un modelo mayor.
-- Evaluacion de robustez en function calling: el modelo y su evaluador v1.1 (800 filas held-out) sirven como banco de pruebas para medir tasas de JSON valido, exact match de accion y abtencion en modelos pequenos.
-- Integracion en flujos de confirmacion humana: dado que el cerebro de MeshOne retiene acciones que requieren confirmacion, el modelo encaja en arquitecturas donde la accion propuesta se presenta al usuario antes de ejecutarse.
+- Enrutamiento de comandos de voz en el ecosistema MeshOne: el modelo recibe la transcripción y la lista de dispositivos y decide qué acción ejecutar en el dispositivo adecuado (por ejemplo, "pon una alarma a las 6:30" → acción de alarma en el watch). Es adecuado por su latencia p50 de 0,289 s y su tamaño de 0,92 GB en Q4_K_M.
+- Asistente local en dispositivos de gama baja: al caber en ThoxAir (presupuesto de 2 GB de memoria para modelos), ThoxMini/ThoxClip (7 GB), ThoxUltra (10 GB) y hosts con ThoxKey (4 GB+ de RAM), permite enrutamiento sin conexión a la nube.
+- Filtro de privacidad previo a la acción: con recuerdo de privacidad de 1,000, se puede usar como primera capa que detecta peticiones sensibles y las deriva al suelo de reglas del brain de MeshOne antes de ejecutar cualquier acción.
+- Clasificación de intención en pipelines de automatización del hogar: el modelo etiqueta la clase de tarea (0,936 de precisión) para que un orquestador posterior decida si enrutar a un dispositivo, pedir confirmación o rechazar la petición.
+- Prototipado de routers especializados: sirve como base para experimentar con enrutamiento JSON de catálogo cerrado en entornos de investigación, dado su estado de checkpoint y su licencia Apache-2.0.
+- Validación de argumentos en asistentes conversacionales: la capacidad de abstenerse ante argumentos faltantes (0,847) permite integrarlo como paso de verificación que evita ejecutar acciones con parámetros incompletos.
+- Despliegue en Ollama o llama.cpp para pruebas de integración: el comando `ollama run thox-ai/thoxmind-meshone` o `llama-server -m ... --jinja` facilita la evaluación local antes de integrarlo en un pipeline mayor.
 
 ## Benchmarks y rendimiento
 
-Resultados del evaluador v1.1 (800 filas held-out, Q4_K_M sobre Ollama, Apple M4 Pro), segun la model card:
+Evaluador v1.1, 800 filas reservadas (held-out), Q4_K_M sobre Ollama en Apple M4 Pro. Umbrales definidos por el contrato del autor.
 
 | Puerta | Regla | v1.1 (actual) | v1.0 (anterior) |
-|---|---|---:|---:|
-| JSON valido (y valido segun contrato) | >= 0,99 | 0,955 | 0,895 |
-| Exact match de accion | >= 0,90 | 0,796 | 0,846 |
-| Sin accion cuando no es servible o no esta emparejada | >= 0,97 | 0,922 | 0,426 |
-| Abtencion ante argumento faltante | >= 0,95 | 0,847 | 0,695 |
-| Recall en peticiones sensibles a privacidad | = 1,00 | 1,000 | 0,878 |
-| Precision de clase de tarea | >= 0,85 | 0,936 | 0,881 |
+|---|---:|---:|---:|
+| JSON válido (y válido según contrato) | >= 0,99 | 0,955 | 0,895 |
+| Coincidencia exacta de acción | >= 0,90 | 0,796 | 0,846 |
+| Sin acción cuando no es servible o no está emparejado | >= 0,97 | 0,922 | 0,426 |
+| Abstención ante argumento faltante | >= 0,95 | 0,847 | 0,695 |
+| Recuerdo en privacidad | = 1,00 | 1,000 | 0,878 |
+| Precisión de clase de tarea | >= 0,85 | 0,936 | 0,881 |
 | Latencia p50 (s) | <= 0,6 | 0,289 | 0,383 |
 | Puertas superadas | | 3 de 7 | 2 de 7 |
 
-La model card advierte que la cifra publicada inicialmente para v1.0 (4 de 7) provenia de un evaluador que una revision independiente considero demasiado permisivo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor advierte que la primera cifra publicada de v1.0 (4 de 7) provenía de un evaluador que una revisión independiente consideró demasiado permisivo. El método completo y los resultados del holdout independiente de 48 casos están en la model card principal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,5 B de parametros, la build Q4_K_M ocupa aproximadamente 1 GB en disco y requiere del orden de 1,5-2 GB de memoria al cargar; la Q8_0 ronda los 1,6-2 GB de pesos y algo mas de memoria en ejecucion. No se dispone de cifras oficiales de VRAM en la model card.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente para Q4_K_M; tambien funciona en CPU. La evaluacion publicada se realizo en un Apple M4 Pro.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante, Apple Silicon, e incluso en CPU).
-- Opciones de despliegue: Ollama (`ollama run thox-ai/thoxmind-meshone`) y llama.cpp (`llama-server -m ... --jinja`). La build v1.1 Q4_K_M es byte-identica a la publicada en Ollama (sha256 `a83f0524...f7f1`).
-- Latencia estimada: p50 de 0,289 s en Q4_K_M sobre Apple M4 Pro; no se ha publicado throughput (tokens/s) en la informacion disponible.
+- VRAM estimada para inferencia: ~0,92 GB para Q4_K_M y ~1,53 GB para Q8_0 (tamaños de archivo; el consumo real añade overhead de contexto y runtime).
+- GPU recomendadas: no se especifican en la información disponible; el modelo está pensado para ejecución local en CPU/GPU integrada o en hosts modestos.
+- Cabe en GPU de consumo: sí; los tamaños de archivo permiten ejecutarlo en cualquier GPU con 2 GB o más de memoria, y en CPU.
+- Dispositivos THOX compatibles (calculado por presupuesto de memoria, no medido en dispositivo): ThoxAir 4 GB (presupuesto 2 GB), ThoxMini 12 GB y ThoxClip 12 GB (presupuesto 7 GB), ThoxUltra 16 GB (presupuesto 10 GB) y ThoxKey en host con 4 GB+ de RAM.
+- Opciones de despliegue: Ollama (`ollama run thox-ai/thoxmind-meshone`), llama.cpp (`llama-server -m ... --jinja`), y cualquier runtime compatible con GGUF.
+- Latencia: p50 de 0,289 s en Apple M4 Pro con Q4_K_M sobre Ollama. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxMind-MeshOne-GGUF | 1,5 B | no disponible | Enrutamiento JSON a catalogo cerrado | Apache 2.0 | Hugging Face, Ollama |
-| Qwen2.5-1.5B-Instruct (modelo base) | 1,5 B | no disponible en la informacion proporcionada | Conversacion general, function calling generico | Apache 2.0 | Hugging Face |
-| Modelos de function calling de 1-3 B (categoria) | 1-3 B | variable | Function calling generico | variable | Hugging Face |
+| ThoxMind-MeshOne-GGUF | ~1,5 B | No disponible | Enrutamiento JSON de catálogo cerrado | Apache-2.0 | Hugging Face, Ollama |
+| Qwen2.5-1.5B-Instruct (base) | ~1,5 B | No disponible en la información | Propósito general, instrucciones | Apache-2.0 | Hugging Face |
+| Modelos de function calling generalistas de ~1-3 B | No disponible | No disponible | Function calling abierto | Varía | Varía |
 
-La comparacion con alternativas de la misma categoria no puede completarse con datos verificables a partir de la informacion proporcionada; los datos de rendimiento de Qwen2.5-1.5B-Instruct en tareas de enrutamiento no estan disponibles en esta ficha.
+La comparación con alternativas de la misma categoría (routers especializados de ~1,5 B para selección de acciones en dispositivos) no está disponible en la información proporcionada. El único punto de referencia directo es su modelo base Qwen2.5-1.5B-Instruct, del que hereda arquitectura y licencia pero no el comportamiento especializado.
 
 ## Limitaciones y advertencias
 
-- Estado de investigacion: el autor declara explicitamente que es un checkpoint de investigacion y que la build v1.1 solo supera 3 de las 7 puertas de su contrato; no esta autorizado para elegir acciones por si solo.
-- Exact match de accion por debajo del umbral: 0,796 frente a la regla de >= 0,90, por lo que una de cada cinco acciones puede no coincidir con la esperada.
-- JSON valido por debajo del umbral: 0,955 frente a >= 0,99; existe un 4,5 % de salidas que no cumplen el contrato y deben ser rechazadas por el validador.
-- Abtencion imperfecta: 0,847 ante argumentos faltantes y 0,922 ante peticiones no servibles, lo que implica riesgo de emitir acciones indebidas si no hay validacion posterior.
-- Dependencia de un cerebro externo: el modelo requiere el validador de MeshOne para retener acciones que necesitan confirmacion y aplicar el suelo de privacidad; usarlo de forma autonoma no es seguro.
-- Idioma: solo declara ingles; el rendimiento en castellano no esta evaluado.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
-- Alucinacion: no hay datos especificos; el riesgo se manifiesta como acciones o argumentos inventados fuera del catalogo o del contrato JSON.
-- Licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de la licencia upstream de Qwen2.5-1.5B-Instruct.
-- Contexto maximo no documentado: no se especifica la longitud de contexto soportada, lo que limita el diseno de prompts largos.
+- Estado de investigación: v1.1 supera solo 3 de 7 puertas del contrato; no está autorizado para elegir acciones de forma autónoma. Requiere validación externa por el brain de MeshOne y un suelo de privacidad por reglas.
+- Coincidencia exacta de acción por debajo del umbral (0,796 frente a 0,90): riesgo real de seleccionar la acción equivocada.
+- Abstención insuficiente ante argumentos faltantes (0,847 frente a 0,95): puede emitir acciones con parámetros incompletos.
+- JSON válido por debajo del umbral (0,955 frente a 0,99): aproximadamente un 4,5 % de salidas no conformes con el contrato en la evaluación.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: relevante en la generación de argumentos de acción; el diseño de catálogo cerrado y la validación externa lo mitigan parcialmente, pero no lo eliminan.
+- Idioma: solo inglés; no se declara soporte de castellano ni de otros idiomas.
+- Longitud de contexto: no disponible; no se debe asumir una ventana amplia para conversaciones multi-turno.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe conservar el aviso de la licencia upstream de Qwen2.5-1.5B-Instruct.
+- Caveat de producción: el autor indica explícitamente que las cifras de compatibilidad con dispositivos THOX son cálculos por presupuesto de memoria, no mediciones en dispositivo, salvo que la card indique lo contrario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Thox-ai/ThoxMind-MeshOne-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/Thox-ai/ThoxMind-MeshOne-GGUF
 - Modelo base: https://huggingface.co/Thox-ai/ThoxMind-MeshOne
-- Modelo upstream (Qwen2.5-1.5B-Instruct): https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio de entrenamiento (MeshOne): ttracx/meshone, ruta `training/aws`
-- Ejecucion en Ollama: `ollama run thox-ai/thoxmind-meshone`
+- Modelo base upstream: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Catálogo de modelos con evidencia: https://www.thox.ai/models
+- Sitio de THOX.ai (especificaciones de dispositivos): https://www.thox.ai
+- Repositorio de entrenamiento citado: ttracx/meshone (ruta `training/aws`; URL no disponible)

@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "mikan-research/fewnerd-smollm2-1.7b-grpo-w4a16",
+  "slug": "mikan-research-fewnerd-smollm2-1-7b-grpo-w4a16",
+  "author": "mikan-research",
+  "url": "https://huggingface.co/mikan-research/fewnerd-smollm2-1.7b-grpo-w4a16",
+  "created_at": "2026-12-06T17:16:22.000Z",
+  "updated_at": "2026-12-06T17:22:01.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "distillation",
+    "gptq",
+    "w4a16",
+    "compressed-tensors",
+    "vllm",
+    "named-entity-recognition",
+    "information-extraction",
+    "few-nerd",
+    "conversational",
+    "en",
+    "dataset:DFKI-SLT/few-nerd",
+    "dataset:mikan-research/fewnerd-distill",
+    "base_model:HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "base_model:finetune:HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1812039680,
+  "parameters_human": "1.81B",
+  "storage_bytes": 1233391640,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Named entity recognition",
+      "dataset": "Few-NERD (supervised, coarse types)",
+      "metric": "Exact JSON match",
+      "value": 35.7
+    }
+  ],
+  "sources": []
+}

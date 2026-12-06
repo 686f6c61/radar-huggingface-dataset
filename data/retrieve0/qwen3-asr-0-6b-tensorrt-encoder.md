@@ -2,96 +2,85 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B-TensorRT-Encoder es un export en formato ONNX del codificador de audio del modelo Qwen/Qwen3-ASR-0.6B-hf, preparado para su compilación y ejecución con TensorRT sobre GPUs NVIDIA. Lo publica el usuario Retrieve0 y no constituye un modelo de reconocimiento de voz completo por sí mismo: contiene únicamente la torre de audio, por lo que necesita un decodificador de texto compatible (como el export EXL3 del mismo autor) y el repositorio Qwen3-ASR-TensorRT para integrar ambos componentes y producir transcripciones.
+Retrieve0/Qwen3-ASR-0.6B-TensorRT-Encoder es un export ONNX del codificador de audio del modelo Qwen/Qwen3-ASR-0.6B-hf, preparado especificamente para inferencia con TensorRT. No se trata de un modelo de reconocimiento de voz completo, sino de un componente: unicamente el encoder acustico, que debe combinarse con un decodificador de texto compatible (como el export EXL3 del mismo autor) para realizar transcripcion de extremo a extremo.
 
-El modelo base pertenece a la familia Qwen3-ASR de Alibaba Qwen, que incluye las variantes Qwen3-ASR-1.7B y Qwen3-ASR-0.6B. Según la documentación oficial, ambas soportan identificación de idioma y reconocimiento de voz en 52 idiomas y dialectos, y se apoyan en el conocimiento de audio del modelo fundacional Qwen3-Omni. La variante de 0.6B es la más ligera de la familia y este export está pensado para despliegues de baja latencia en producción.
+El modelo base Qwen3-ASR-0.6B pertenece a la familia Qwen3-ASR de Alibaba Qwen, orientada al reconocimiento automatico del habla (ASR). Este repositorio, mantenido por el usuario Retrieve0, no reentrena ni modifica los pesos: se limita a exportarlos a formato ONNX en precision BF16 y FP16 para acelerar la inferencia sobre GPUs NVIDIA mediante TensorRT. El tamano del repositorio es de 1,7 GB.
 
-El interés de este repositorio es de ingeniería de despliegue: ofrece tres precisiones (BF16 como referencia, FP16 para GPUs antiguas sin soporte BF16 e INT8 con cuantización Q/DQ calibrada) listas para construir motores TensorRT locales. El repo ocupa 0,9 GB y se distribuye bajo licencia Apache-2.0, heredada del modelo upstream.
+Su relevancia practica es acotada pero concreta: permite desplegar la parte de audio de un pipeline ASR con latencia reducida en hardware NVIDIA, incluyendo GPUs consumer que no soportan BF16 (via el export FP16). Esta pensado para desarrolladores que ya trabajan con Qwen3-ASR y quieren optimizar el rendimiento del encoder en produccion, no como sustituto autonomo del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio de Qwen3-ASR exportado a ONNX (grafo con ventanas de audio); el modelo completo combina este codificador con un decodificador de texto |
-| Parametros totales | 0,6B en el modelo base Qwen3-ASR-0.6B; desglose codificador/decodificador no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Codificador de audio (componente del modelo Qwen3-ASR); arquitectura interna del transformer no detallada en la informacion disponible |
+| Parametros totales | 0,6 B (corresponden al modelo base Qwen3-ASR-0.6B; el export contiene solo el encoder) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (referencia), FP16, INT8 con Q/DQ sobre Conv y MatMul |
-| Idiomas soportados | 52 idiomas y dialectos segun la familia Qwen3-ASR; lista concreta no disponible en este repositorio |
+| Tipos de cuantizacion | BF16 (referencia) y FP16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`encoder-window.bf16.onnx`, `encoder-window.fp16.onnx`, `encoder-window.int8.onnx` con ficheros `.data` asociados); motores TensorRT `.engine` generados localmente |
+| Formato de pesos | ONNX (`encoder-window.bf16.onnx`, `encoder-window.fp16.onnx` con ficheros `.data` asociados); los `.engine` de TensorRT se generan localmente |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena nada: es un artefacto de exportación del codificador de audio de Qwen3-ASR-0.6B. El grafo ONNX se organiza en ventanas de audio ("encoder window"), y la calibración INT8 se realizó con 32 ficheros de audio de LibriSpeech test-clean, generando 52 ventanas de codificador. La cuantización INT8 aplica Q/DQ únicamente a operaciones Conv y MatMul; el resto de operaciones permanece en coma flotante, lo que limita la pérdida de precisión pero deja margen de optimización adicional.
+Este repositorio no contiene un modelo entrenado de novo, sino un export del codificador de audio de Qwen3-ASR-0.6B a ONNX. El codificador procesa la senal de audio y produce representaciones que un decodificador de texto (por ejemplo, el export EXL3 del mismo autor) consume para generar la transcripcion. La model card no detalla la arquitectura interna del encoder (numero de capas, atencion, tipo de frontend acustico) ni los datos de entrenamiento del modelo base.
 
-El modelo base Qwen3-ASR-0.6B se apoya, según la documentación oficial, en el modelo fundacional Qwen3-Omni y en datos de entrenamiento de voz a gran escala. No se dispone en la información proporcionada de detalles sobre número de tokens de audio, composición del dataset, ni sobre etapas de alineación o RLHF. La integración con el decodificador de texto se delega al repositorio Qwen3-ASR-TensorRT, que une codificador y decodificador para la transcripción completa.
+El export se ofrece en dos precisiones: BF16 como referencia para GPUs con soporte nativo, y FP16 como alternativa de compatibilidad para GPUs NVIDIA mas antiguas. No se mencionan procesos de RLHF, DPO ni tecnicas de decodificacion especulativa en la informacion disponible. Los ficheros `.engine` de TensorRT no se distribuyen: deben compilarse localmente para la GPU y el entorno TensorRT concretos.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) cuando se combina con un decodificador Qwen3-ASR compatible; por sí solo, este repositorio solo aporta la representación acústica.
-- Identificación de idioma (language identification) en 52 idiomas y dialectos, según la familia Qwen3-ASR upstream.
-- Inferencia acelerada por TensorRT con tres precisiones seleccionables (BF16, FP16, INT8).
-- Despliegue en GPUs NVIDIA con soporte BF16 (precisión de referencia) o sin él (export FP16).
-- Cuantización INT8 calibrada para reducir el coste computacional del codificador.
-- Soporte de tool calling, agentes, visión o audio más allá del ASR: no disponible en este artefacto.
+- Extraccion de caracteristicas acusticas a partir de audio, como etapa de entrada de un pipeline ASR.
+- Integracion con un decodificador de texto Qwen3-ASR compatible para producir transcripciones completas.
+- Inferencia acelerada por TensorRT sobre GPUs NVIDIA (BF16 o FP16).
+- Ejecucion mediante ONNX Runtime, segun la libreria declarada.
+- No incluye capacidades autonomas de generacion de texto, razonamiento, codigo, vision ni tool calling: es exclusivamente un encoder.
+- Soporte multilingue: no disponible en la informacion proporcionada (depende del modelo base y del decodificador).
 
 ## Casos de uso
 
-- Transcripción de audio a gran escala en servidores con GPU NVIDIA: el export ONNX a BF16/FP16/INT8 permite construir motores TensorRT optimizados para el hardware concreto, reduciendo latencia frente a una ejecución en PyTorch.
-- Subtitulado y transcripción en tiempo casi real: al ser la variante de 0,6B de la familia, el coste por ventana de audio es bajo, lo que facilita procesar flujos continuos con un decodificador EXL3 o equivalente.
-- Despliegue en GPUs de generación anterior: el export FP16 cubre tarjetas NVIDIA sin soporte BF16, ampliando el parque de hardware compatible.
-- Servicios de transcripción multilingüe: la familia Qwen3-ASR cubre 52 idiomas y dialectos e incluye identificación de idioma, útil para enrutar o etiquetar audios automáticamente.
-- Integración en pipelines de datos: transcripción por lotes de grabaciones (reuniones, atención al cliente, entrevistas) con motores TensorRT precompilados para el servidor de destino.
-- Evaluación y benchmarking de despliegues ASR: las tres precisiones permiten medir el compromiso entre exactitud y rendimiento del codificador en un mismo hardware antes de fijar la configuración de producción.
-- Prototipado en Windows: el proyecto declara Windows como plataforma probada, lo que facilita entornos de desarrollo locales con GPU NVIDIA.
+- Transcripcion de audio en produccion con latencia baja: el encoder ONNX compilado a TensorRT acelera la fase acustica de un pipeline ASR, adecuado para servicios de dictado o subtitulado donde el coste por segundo de audio importa.
+- Subtitulado automatico de video: combinado con el decodificador EXL3, permite generar transcripciones por segmentos de audio en lotes, aprovechando la ventana de procesamiento del encoder.
+- Despliegue en GPUs consumer sin BF16: el export FP16 permite ejecutar la parte acustica en tarjetas NVIDIA mas antiguas que no soportan BF16, ampliando el parque de hardware compatible.
+- Integracion en aplicaciones de escritorio en Windows: la model card indica soporte probado en Windows, lo que facilita empaquetar un transcriptor local con CUDA y TensorRT.
+- Prototipado de pipelines ASR personalizados: al ser un componente ONNX independiente, se puede insertar en arquitecturas propias que sustituyan el decodificador o anadan postprocesado.
+- Evaluacion comparativa de rendimiento: util para medir el impacto de TensorRT frente a la inferencia PyTorch original del encoder en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER, latencia ni throughput para las distintas precisiones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con CUDA; el export no funciona en CPU ni en aceleradores no NVIDIA.
-- Entorno de referencia: CUDA 12.8, TensorRT 11.4.0.106, Python 3.10–3.13.
-- Precisión BF16: requiere GPU con soporte BF16 (arquitecturas NVIDIA modernas).
-- Precisión FP16: pensada para GPUs NVIDIA antiguas sin BF16.
-- Precisión INT8: requiere calibración previa (32 ficheros de LibriSpeech test-clean en la referencia) y construcción local del motor.
-- VRAM estimada: no disponible; el repo ocupa 0,9 GB, pero el consumo en ejecución depende del motor TensorRT y del decodificador asociado.
-- Los ficheros `.engine` deben construirse localmente para la GPU y versión de TensorRT concretas; no son portables entre entornos.
-- Opciones de despliegue: TensorRT mediante el repositorio Qwen3-ASR-TensorRT; el decodificador de referencia es el export EXL3 (ExLlamaV3). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- GPU NVIDIA con CUDA; el encoder en BF16 o FP16 requiere memoria muy inferior a los 0,6 B de parametros del modelo completo, aunque el consumo exacto no se detalla en la model card.
+- Entorno de referencia: CUDA 12.8, TensorRT 11.4.0.106, Python 3.10-3.13.
+- GPUs con soporte BF16 para el export de referencia; GPUs NVIDIA mas antiguas para el export FP16.
+- Cabe en GPUs consumer con soporte CUDA; no se especifican modelos concretos ni VRAM minima.
+- Despliegue mediante TensorRT (compilacion local de `.engine`) y ONNX Runtime; el repositorio fuente Qwen3-ASR-TensorRT integra encoder y decodificador.
+- Windows probado y soportado; Linux deberia funcionar con paquetes CUDA, TensorRT, PyTorch y ExLlamaV3 compatibles.
 - Latencia y throughput: no disponibles.
-- Plataformas: Windows probado y soportado; Linux debería funcionar con paquetes CUDA, TensorRT, PyTorch y ExLlamaV3 compatibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-ASR-0.6B-TensorRT-Encoder (este) | 0,6B (base) | no disponible | 52 idiomas y dialectos (familia) | Apache-2.0 | ONNX + TensorRT, solo codificador |
-| Qwen/Qwen3-ASR-0.6B-hf | 0,6B | no disponible | 52 idiomas y dialectos | Apache-2.0 (upstream) | Pesos Hugging Face, modelo completo |
-| Qwen3-ASR-1.7B | 1,7B | no disponible | 52 idiomas y dialectos | no disponible | Pesos Hugging Face, modelo completo |
-| Whisper (variantes pequeñas) | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
-
-La comparación se limita a la familia Qwen3-ASR porque la información proporcionada no incluye datos verificables de alternativas como Whisper. La diferencia clave entre este export y el modelo upstream es que aquí solo se distribuye el codificador de audio en ONNX para TensorRT, mientras que el modelo completo requiere además un decodificador.
+| Retrieve0/Qwen3-ASR-0.6B-TensorRT-Encoder | 0,6 B (solo encoder) | no disponible | ONNX (BF16/FP16) | Apache-2.0 | Export optimizado para TensorRT; requiere decodificador |
+| Qwen/Qwen3-ASR-0.6B-hf | 0,6 B | no disponible | safetensors (modelo completo) | Apache-2.0 | Modelo original completo, sin optimizacion TensorRT |
+| Retrieve0/Qwen3-ASR-0.6B-EXL3-Decoder | no disponible | no disponible | EXL3 | Apache-2.0 (segun el autor) | Decodificador complementario para el pipeline |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin un decodificador Qwen3-ASR compatible (por ejemplo, el export EXL3) y el repositorio de integración, no produce transcripciones.
-- Los motores TensorRT `.engine` deben generarse en la máquina de destino; no se pueden reutilizar entre GPUs o versiones de TensorRT distintas.
-- Solo funciona en GPUs NVIDIA con CUDA; no hay soporte documentado para CPU, AMD, Apple Silicon ni aceleradores alternativos.
-- La calibración INT8 se hizo con solo 32 ficheros de LibriSpeech test-clean (inglés, dominio de lectura), por lo que la precisión en otros idiomas o dominios acústicos puede degradarse.
-- La lista concreta de los 52 idiomas y dialectos no está detallada en este repositorio; debe consultarse en la documentación de Qwen3-ASR.
-- Riesgo de alucinación y errores de transcripción inherente a los modelos ASR: no se han publicado métricas de WER en esta información.
-- Sesgos: no documentados en la información disponible.
-- Licencia Apache-2.0 permite uso comercial, pero obliga a mantener la atribución y la licencia del modelo upstream Qwen/Qwen3-ASR-0.6B-hf y a citar el trabajo Qwen3-ASR y el proyecto de runtime.
-- Windows es la plataforma probada; el soporte en Linux se describe como esperado, no como verificado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción.
+- No es un modelo autonomo: sin un decodificador compatible no produce transcripciones.
+- Los ficheros `.engine` de TensorRT no se incluyen; hay que compilarlos para cada GPU y version de TensorRT, lo que anade complejidad operativa.
+- Solo se publican precisiones BF16 y FP16; no hay cuantizaciones INT8 ni INT4 en este repositorio.
+- La model card no detalla idiomas soportados, contexto de audio ni datos de entrenamiento; estas caracteristicas dependen del modelo base.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; heredados del modelo base Qwen3-ASR.
+- Compatibilidad Linux no verificada formalmente (solo Windows probado).
+- Licencia Apache-2.0 permite uso comercial, pero exige mantener la atribucion y la licencia del modelo upstream Qwen3-ASR.
+- El autor no ofrece garantias de soporte; el repositorio tiene 63 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face del export: https://huggingface.co/Retrieve0/Qwen3-ASR-0.6B-TensorRT-Encoder
+- Modelo en Hugging Face: https://huggingface.co/Retrieve0/Qwen3-ASR-0.6B-TensorRT-Encoder
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf
-- Decodificador EXL3 compatible: https://huggingface.co/Retrieve0/Qwen3-ASR-0.6B-EXL3-Decoder
-- Repositorio de runtime TensorRT: https://github.com/lost0427/Qwen3-ASR-TensorRT
-- Repositorio oficial de la familia Qwen3-ASR: https://github.com/QwenLM/Qwen3-ASR
-- Página oficial de Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Decodificador complementario: https://huggingface.co/Retrieve0/Qwen3-ASR-0.6B-EXL3-Decoder
+- Repositorio del runtime: https://github.com/lost0427/Qwen3-ASR-TensorRT

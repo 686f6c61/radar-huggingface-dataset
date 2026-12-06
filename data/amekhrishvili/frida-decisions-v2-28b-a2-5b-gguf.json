@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "amekhrishvili/FRIDA-Decisions-V2-28B-A2.5B-GGUF",
+  "slug": "amekhrishvili-frida-decisions-v2-28b-a2-5b-gguf",
+  "author": "amekhrishvili",
+  "url": "https://huggingface.co/amekhrishvili/FRIDA-Decisions-V2-28B-A2.5B-GGUF",
+  "created_at": "2026-12-06T16:24:31.000Z",
+  "updated_at": "2026-12-06T16:27:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "systemone",
+    "ru",
+    "en",
+    "base_model:ai-forever/FRIDA-Decisions-V2-28B-A2.5B",
+    "base_model:quantized:ai-forever/FRIDA-Decisions-V2-28B-A2.5B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "decision-model",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27423355393,
+  "parameters_human": "27.42B",
+  "storage_bytes": 17692717056,
+  "storage_human": "17.7 GB",
+  "context_length": 32768,
+  "base_model": "ai-forever/FRIDA-Decisions-V2-28B-A2.5B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

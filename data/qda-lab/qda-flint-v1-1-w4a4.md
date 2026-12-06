@@ -2,95 +2,101 @@
 
 ## Resumen
 
-QDA-Flint-v1.1-W4A4 es una cuantizacion NVFP4 W4A4 del modelo RecursiveSI/flint-v1.1, desarrollada por qda-lab mediante la herramienta QDA 0.1.0. A diferencia de la version oficial flint-v1.1-nvfp4, que es weight-only (W4A16) y mantiene las activaciones en BF16, esta variante cuantiza a 4 bits tanto los pesos como las activaciones de todas las capas lineales del decoder, aprovechando los tensor cores NVFP4 de las GPU Blackwell.
+QDA-Flint-v1.1-W4A4 es una cuantizacion NVFP4 W4A4 del modelo RecursiveSI/flint-v1.1, publicada por el laboratorio qda-lab. Tanto los pesos como las activaciones de todas las capas lineales del decoder se almacenan en 4 bits, de modo que las multiplicaciones de matrices se ejecutan directamente en los tensor cores FP4 de las GPU Blackwell. El checkpoint se distribuye como un modelo ModelOpt `MIXED_PRECISION` de 23,0 GB y se carga sin modificaciones en el kit de servicio SGLang propio del modelo base.
 
-El modelo base es una arquitectura de mezcla de expertos (MoE) con 39.785.287.456 parametros totales y 47 capas, con 256 expertos enrutados por capa mas expertos compartidos. La cuantizacion reduce el checkpoint de 79,6 GB en BF16 a 23,0 GB en disco, manteniendo un rendimiento en benchmarks practicamente identico al del checkpoint BF16 y al de la version oficial W4A16, segun las evaluaciones publicadas por el autor.
+El modelo base es una arquitectura de mezcla de expertos (MoE) con 39.785.287.456 parametros totales segun los safetensors del repositorio. La cuantizacion busca reducir el coste de memoria y aumentar el throughput de decodificacion sin degradar de forma significativa la calidad respecto al checkpoint BF16 original ni al NVFP4 oficial con activaciones de 16 bits (W4A16).
 
-La relevancia de esta ficha radica en que demuestra que la cuantizacion de activaciones a 4 bits (W4A4) es viable en produccion sobre hardware Blackwell sin degradacion significativa en tareas de instrucciones, codigo agéntico y terminal, si bien el coste en divergencia KL respecto al modelo BF16 es aproximadamente el doble que el de la cuantizacion weight-only.
+La relevancia actual del modelo radica en que demuestra que un esquema W4A4 (pesos y activaciones a 4 bits) puede mantener el rendimiento en tareas de razonamiento, codigo y seguimiento de instrucciones, con una aceleracion de decodificacion de 1,3x frente a BF16 en una sola peticion y 1,5x con 64 peticiones concurrentes en una GB300. La receta de cuantizacion fue encontrada mediante una busqueda automatizada QDA y se publica junto al checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), 47 capas, 256 expertos enrutados por capa mas expertos compartidos |
+| Arquitectura | Mezcla de expertos (MoE) basada en transformer, segun los tags del repositorio; detalles de capas no disponibles |
 | Parametros totales | 39.785.287.456 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (las evaluaciones usan hasta 32.768 tokens por turno) |
-| Tipos de cuantizacion | NVFP4 W4A4 (cuerpo del decoder), FP8 W8A8 (lm_head), BF16 (embeddings y routers) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 W4A4 (grupo 16, escalas de activacion estaticas) en todos los lineales del decoder; lm_head en FP8 W8A8 estatico; embeddings y routers en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con ModelOpt hf_quant_config.json, MIXED_PRECISION |
+| Formato de pesos | safetensors (checkpoint ModelOpt `MIXED_PRECISION`), 23,0 GB, 4,437 bits por peso cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base flint-v1.1 es un transformer de mezcla de expertos con 47 capas y 256 expertos enrutados por capa, ademas de expertos compartidos y MLPs densos en las capas 0 y 1. Esta version cuantizada aplica NVFP4 W4A4 a las proyecciones q/k/v/o de atencion, a los MLPs densos, a los expertos compartidos y a los 256 expertos enrutados de las 47 capas. El formato NVFP4 usa valores E2M1, una escala FP8 E4M3 por cada 16 valores y una escala global FP32, con escalas de activacion estaticas. El lm_head se cuantiza a FP8 W8A8 con una escala estatica de pesos y otra de entrada para toda la cabeza; los embeddings y los routers se mantienen en BF16.
+El modelo es una cuantizacion, no un entrenamiento desde cero. La arquitectura subyacente es la del modelo base RecursiveSI/flint-v1.1, descrito en los tags como mixture-of-experts; el repositorio no detalla el numero de capas, la dimension oculta ni el numero de expertos enrutados. La cuantizacion afecta a todos los lineales del decoder: atencion, MLPs densos y expertos compartidos y enrutados. El `lm_head` se mantiene en FP8 W8A8 con escalas estaticas, y los embeddings y routers permanecen en BF16 igual que en el checkpoint oficial.
 
-El proceso de cuantizacion se realizo con QDA 0.1.0 mas un adaptador de arquitectura escrito especificamente para Flint. La receta consta de tres pasos: una permutacion de los canales del flujo residual y de los canales intermedios de cada MLP (plegada en los pesos, sin operador extra en inferencia), GPTQ en cada capa lineal del decoder (damping 0,01, bloque de 128, busqueda de recorte FP4 ponderada por la Hessiana) y redondeo a FP8 del lm_head con escala de entrada derivada de la calibracion. La calibracion mezclo los pools por defecto de QDA (chat y multilingue, muestras de 2.048 tokens) en proporcion 1:2 con ventanas de 4.096 tokens de episodios agénticos propios del modelo BF16 sobre SWE-bench Verified, en tareas excluidas de las particiones de evaluacion. La receta se selecciono mediante una busqueda automatizada de QDA (2 lineas independientes x 4 GB300 x 6,5 h) guiada unicamente por una puntuacion KL contra el modelo BF16 y una comprobacion de generacion larga, sin acceso a los items de benchmark.
+La receta, encontrada por una busqueda automatizada QDA, consta de tres pasos: una permutacion de canales del flujo residual y de los intermedios del MLP plegada en los pesos; un redondeo a FP8 por redondeo al vecino mas cercano para el `lm_head`; y GPTQ sobre cada lineal del decoder con una busqueda de recorte FP4 ponderada por la Hessiana. La calibracion emplea 160 muestras de 8.192 tokens: tres cuartas partes son trazas de razonamiento del propio modelo BF16 sobre prompts escritos para la calibracion, mas ventanas de sus episodios de agente en SWE-bench fuera de todos los conjuntos de evaluacion; una cuarta parte es texto de chat y multilingue. Una comprobacion de 13-gramas confirma que ningun prompt de calibracion comparte item con los benchmarks reportados.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones, con un rendimiento en IFEval prompt-level strict del 96,16 %.
-- Razonamiento agéntico multi-paso: resolucion de tareas de ingenieria de software en SWE-bench Verified (78,07 %) y tareas de terminal en Terminal-Bench 2.1 (51,72 %).
-- Generacion de codigo y parcheo de repositorios en entornos aislados con historial git offline.
-- Soporte de tool calling y function calling, segun el kit de servido SGLang del repositorio base (example_tools.py).
-- Generaciones largas de hasta 32.768 tokens por turno sin bucles de repeticion en las pruebas del autor.
-- Capacidades multilingues: no disponible en detalle (la calibracion incluye pools multilingues, pero no se especifican los idiomas).
+- Generacion de texto y conversacion multi-turno, segun el pipeline `text-generation` y el tag `conversational`.
+- Razonamiento matematico de competicion: evaluado en AIME 2024-2026 y HMMT Feb 2025.
+- Generacion y resolucion de codigo: evaluado en LiveCodeBench v6 y en tareas de agente sobre SWE-bench Verified y Terminal-Bench 2.1.
+- Seguimiento de instrucciones con restricciones: evaluado en IFEval a nivel de prompt.
+- Uso como agente de multiples pasos con herramientas de terminal y de edicion de codigo, segun los episodios de agente usados en calibracion y las evaluaciones de SWE-bench y Terminal-Bench.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: la calibracion incluye texto multilingue, pero no se especifican los idiomas soportados.
+- Modo de razonamiento extendido: las evaluaciones permiten hasta 81.920 tokens de salida, lo que indica generacion de cadenas de razonamiento largas.
 
 ## Casos de uso
 
-- Agente de resolucion de incidencias en repositorios: el modelo puede recibir un issue de GitHub, explorar el codigo con herramientas y generar un parche verificable; su rendimiento en SWE-bench Verified (78,07 %) y el soporte de tool calling lo hacen adecuado para pipelines de reparacion automatizada.
-- Automatizacion de tareas de terminal y DevOps: con Terminal-Bench 2.1 al 51,72 %, puede ejecutar secuencias de comandos en entornos controlados, interpretar salidas y corregir errores en varios pasos.
-- Asistente de codigo en produccion: integrable en pipelines de CI/CD mediante el kit SGLang, con generaciones de hasta 32k tokens para revisiones de diffs o generacion de tests.
-- Atencion al cliente multi-turno: el modelo mantiene conversaciones largas sin bucles de repeticion (verificado en 64 prompts de hasta 32.768 tokens) y sigue instrucciones con alta fidelidad (IFEval 96,16 %).
-- Despliegue en infraestructura Blackwell de alta densidad: al ocupar 21,6 GB de pesos en una GB300, permite servir el modelo con un solo acelerador y liberar VRAM para cache KV en contextos largos.
-- Evaluacion e investigacion en cuantizacion: el checkpoint y la receta reproducible (qda_recipe.yaml) sirven como referencia para estudiar el impacto de W4A4 frente a W4A16 en modelos MoE.
-- Procesamiento de documentos largos con razonamiento: la ventana de 32k tokens por turno permite analizar expedientes o codigo extenso en una sola pasada.
+- Agente de resolucion de incidencias en repositorios: el modelo puede operar sobre tareas de SWE-bench Verified con la herramienta mini-swe-agent, por lo que encaja en pipelines que reciben un issue y deben localizar, editar y verificar codigo en un entorno aislado. Su rendimiento en esa evaluacion (78,19) es practicamente identico al BF16 (78,80).
+- Automatizacion de tareas de terminal: con un agente tipo Terminus 2 mantiene la puntuacion de Terminal-Bench 2.1 igual que BF16 (54,48), lo que lo hace apto para flujos de administracion de sistemas y scripts encadenados.
+- Asistente de matematicas y competiciones: genera soluciones de AIME y HMMT con hasta 81.920 tokens de salida; es adecuado para herramientas de resolucion paso a paso donde el coste por token importa, aunque con una ligera perdida de precision frente a W4A16.
+- Generacion de codigo en produccion: soporta tareas de LiveCodeBench v6 con un rendimiento de 77,43, cercano al BF16 (77,71), por lo que puede integrarse en asistentes de IDE o generacion de tests donde se prioriza el throughput.
+- Servicio de chat con instrucciones estrictas: obtiene 96,16 en IFEval prompt-level strict, por encima del BF16 y del W4A16 oficial, lo que lo hace util para asistentes que deben respetar formatos y restricciones de salida.
+- Despliegue de alto throughput en infraestructura Blackwell: con 1,5x de decodificacion frente a BF16 a 64 peticiones concurrentes en una GB300 y 23,0 GB de pesos, es adecuado para servir cargas concurrentes en un solo nodo.
+- Evaluacion e investigacion de cuantizacion: al publicar la receta QDA y las comparaciones pareadas con intervalos bootstrap, sirve como referencia reproducible para estudiar el impacto de W4A4 en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre su particion de evaluacion, 5 intentos por item, pass@1 como media sobre intentos, intervalos de confianza al 95 % por bootstrap emparejado:
+Resultados reportados por el autor con el mismo kit de servicio y GPU para las tres columnas; 5 intentos por item (32 para AIME/HMMT, 4 para LiveCodeBench). La ultima columna es la diferencia W4A4 menos W4A16 oficial con intervalo bootstrap pareado al 95%.
 
 | Benchmark (items) | BF16 | NVFP4 oficial (W4A16) | Este modelo (W4A4) | W4A4 - W4A16 |
 |---|---|---|---|---|
-| IFEval, prompt-level strict (271) | 95,35 | 95,87 | 96,16 | +0,30 [-0,74, +1,33] |
-| SWE-bench Verified, mini-swe-agent, offline (166) | 78,80 | 77,83 | 78,07 | +0,24 [-1,69, +2,17] |
-| Terminal-Bench 2.1, Terminus 2 (29) | 54,48 | 51,03 | 51,72 | +0,69 [-8,97, +11,72] |
+| IFEval, prompt-level strict (271) | 95,35 | 95,87 | 96,16 | +0,30 [-0,66, +1,40] |
+| SWE-bench Verified, mini-swe-agent (166) | 78,80 | 77,83 | 78,19 | +0,36 [-2,17, +2,77] |
+| Terminal-Bench 2.1, Terminus 2 (29) | 54,48 | 51,03 | 54,48 | +3,45 [-3,45, +10,34] |
+| AIME 2024-2026 + HMMT Feb 2025 (120) | 90,49 | 90,96 | 89,04 | -1,93 [-3,12, -0,81] |
+| LiveCodeBench v6 (175) | 77,71 | 81,14 | 77,43 | -3,71 [-6,57, -0,86] |
 
-Divergencia KL respecto a BF16 (196 prompts, 2,04 M tokens puntuados): este modelo 0,0836; W4A16 oficial 0,0394; round-to-nearest W4A4 0,1664. La cuantizacion de activaciones multiplica por 2,1 la KL del checkpoint weight-only, concentrada en codigo y matematicas. La particion held-out esta en progreso; hasta la fecha, IFEval (270 items): BF16 96,44, W4A16 oficial 97,19.
+Throughput de decodificacion en una GB300: 1,3x frente a BF16 con una sola peticion y 1,5x con 64 peticiones concurrentes. Las ejecuciones se hicieron en nodos arm64 GB300; SWE-bench Verified y Terminal-Bench usan las tareas con imagenes arm64 (415 de 500 y 73 de 89), por lo que las puntuaciones absolutas no son comparables con las de la model card del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,6 GB solo para pesos en una GB300; el checkpoint en disco ocupa 23,0 GB.
-- GPU requeridas: exclusivamente Blackwell (NVFP4 W4A4 requiere kernels de tensor cores NVFP4). Probado en 1x GB300 (arm64).
-- GPU consumer: no disponible; las arquitecturas anteriores a Blackwell no soportan los kernels NVFP4 W4A4 necesarios.
-- Despliegue: SGLang 0.5.16 con flint_sglang 0.1.4 (kit de servido incluido en el repositorio base), cargado como modelopt_mixed mediante serve_b300.sh. No se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
-- Muestreo recomendado: temperatura 1,0, top-p 0,95, top-k 20.
+- GPU Blackwell obligatoria: el modelo usa tensor cores FP4 y no ha sido validado en Hopper.
+- VRAM estimada: el checkpoint pesa 23,0 GB en formato ModelOpt `MIXED_PRECISION`; a esa cifra hay que sumar la cache KV y el overhead de ejecucion, no cuantificados en la informacion disponible.
+- GPU recomendadas: GB300 (unica plataforma con resultados publicados); B200 y otras Blackwell con soporte FP4 son compatibles en teoria, pero no se han validado.
+- No cabe en GPU de consumo: requiere hardware Blackwell de centro de datos.
+- Despliegue: kit de servicio SGLang incluido en el repositorio del modelo base (`sglang/serve_b300.sh`), con kernels FP4 Marlin de SGLang. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Aceleracion opcional: `--cuda-graph-backend-prefill breakable` hace el prefill unas 3,7x mas rapido, pero no esta validado por los autores y las salidas no son identicas bit a bit al modo por defecto.
+- No validado con paralelismo de tensores o de expertos ni con cache KV en FP8.
+- Latencia: no disponible; solo se publica el throughput relativo (1,3x y 1,5x frente a BF16).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Tamano en disco | Licencia | Hardware |
+| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QDA-Flint-v1.1-W4A4 | 39,8 B (MoE) | NVFP4 W4A4 + FP8 head | 23,0 GB | Apache 2.0 | Blackwell |
-| RecursiveSI/flint-v1.1-nvfp4 (oficial) | 39,8 B (MoE) | NVFP4 W4A16 | 22,9 GB | Apache 2.0 | Blackwell |
-| RecursiveSI/flint-v1.1 (BF16) | 39,8 B (MoE) | BF16 | 79,6 GB | Apache 2.0 | Ampere en adelante |
+| QDA-Flint-v1.1-W4A4 | 39,79 mil millones | NVFP4 W4A4 + lm_head FP8 | no disponible | Apache 2.0 | Hugging Face, requiere SGLang y GPU Blackwell |
+| RecursiveSI/flint-v1.1 (BF16) | 39,79 mil millones | BF16 | no disponible | Apache 2.0 | Hugging Face |
+| NVFP4 oficial de flint-v1.1 (W4A16) | 39,79 mil millones | NVFP4 W4A16 | no disponible | Apache 2.0 | Pesos publicos, pero el loader no es publico |
 
-La diferencia principal frente al checkpoint oficial es que este cuantiza tambien las activaciones, con una KL 2,1 veces mayor pero sin diferencias significativas en los benchmarks reportados. No se dispone de datos de benchmarks de terceros para comparar con modelos de otros laboratorios.
+La comparacion con modelos de otros autores no esta disponible en la informacion proporcionada. Frente a las dos variantes del mismo modelo base, la W4A4 iguala o supera ligeramente a la W4A16 en IFEval, SWE-bench y Terminal-Bench, y queda por debajo en AIME/HMMT y LiveCodeBench, con intervalos que en el caso de AIME/HMMT excluyen el cero.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion W4A4 incrementa la divergencia respecto a BF16 (KL 0,0836 frente a 0,0394 del W4A16), especialmente en codigo y matematicas; en usos sensibles a la fidelidad logaritmica conviene evaluar el checkpoint weight-only.
-- Requiere hardware Blackwell; no es desplegable en GPU Ampere, Hopper ni consumer sin soporte NVFP4 W4A4.
-- La particion held-out de benchmarks esta incompleta; las cifras de evaluacion proceden de una unica particion y deben interpretarse con cautela.
-- SWE-bench Verified se evaluo sobre 415 de 500 tareas (solo las que tienen imagen arm64 con parche dorado valido) y con sandbox offline, lo que limita la comparabilidad directa con resultados publicados en x86.
-- El modelo base no declara idiomas soportados ni longitud de contexto oficial en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no documentados por el autor; aplican los del modelo base, no evaluados en esta ficha.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue depende del kit SGLang del repositorio base, cuyas condiciones deben verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente por la comunidad.
+- La divergencia KL respecto a BF16 es aproximadamente el doble que la del NVFP4 oficial W4A16.
+- En matematicas de competicion y codigo las respuestas son mas largas que las del W4A16: unos 1.500 tokens mas por respuesta en AIME/HMMT y 900 en LiveCodeBench, lo que incrementa el coste de inferencia en esos casos.
+- Perdida medible en AIME/HMMT (-1,93 puntos frente a W4A16, con intervalo que excluye el cero) y en LiveCodeBench v6 (-3,71 puntos).
+- Solo funciona en GPU Blackwell; no validado en Hopper, con paralelismo de tensores o expertos, ni con cache KV en FP8.
+- La receta se eligio por KL entre las candidatas de la busqueda QDA, pero los dos candidatos de menor KL se puntuaron en AIME/HMMT y LCB antes del lanzamiento, por lo que los numeros no son del todo independientes de la seleccion.
+- Las evaluaciones usan subconjuntos de tareas con imagenes arm64 y ejecucion offline en SWE-bench, de modo que las puntuaciones absolutas difieren de las de la model card del modelo base.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada.
+- Idiomas soportados: no especificados, aunque la calibracion incluye texto multilingue.
+- Licencia Apache 2.0, igual que el modelo base, sin restricciones adicionales conocidas para uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qda-lab/QDA-Flint-v1.1-W4A4
 - Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
-- Cuantizacion oficial NVFP4 W4A16: https://huggingface.co/RecursiveSI/flint-v1.1-nvfp4
-- Herramienta QDA: https://github.com/humanfia/qda
+- Repositorio de la busqueda QDA: https://github.com/humanfia/qda

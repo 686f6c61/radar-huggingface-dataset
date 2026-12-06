@@ -2,119 +2,113 @@
 
 ## Resumen
 
-Inkling-2-Mini-NInfer-V100 es un artefacto de inferencia empaquetado por WarlaxZ para el motor NInfer, derivado del modelo base Inkling-2-Mini de Thinking Machines. No es un checkpoint original ni una distribución estándar de pesos: es la conversión del GGUF UD-Q8_K_XL de Unsloth al contenedor propietario `.ninfer`, sin recuantizar, e incluye además el drafter especulativo DSpark del propio modelo y la torre de visión, todo en un único fichero de aproximadamente 23,9 GB.
+Inkling-2-Mini-NInfer-V100 es un artefacto de inferencia publicado por WarlaxZ que empaqueta el modelo Inkling-2-Mini de Thinking Machines en el contenedor propietario `.ninfer` del motor NInfer (repositorio ashalliants/ninfer-3090). No es un checkpoint de Transformers ni un fichero GGUF estándar: es una conversión byte a byte del GGUF UD-Q8_K_XL de Unsloth, sin recuantizar, que incluye además el borrador especulativo DSpark del propio modelo y su torre de visión en un único fichero de 23,9 GB. Está pensado para ejecutarse exclusivamente sobre una Tesla V100 de 32 GB (sm_70, Linux, compilado desde fuente) o una RTX 3090 de 24 GB.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con mecanismo de bucle: 26.200 millones de parámetros totales, 3.400 millones activos por pasada de capa y 5.400 millones por token, con 24 capas de decodificador de las cuales las capas 6-17 se ejecutan tres veces por token (48 visitas de capa en total). Soporta entrada de texto e imagen (pipeline `image-text-to-text`) y está pensado para despliegue en una sola GPU Tesla V100 de 32 GB (`sm_70`) o una RTX 3090 de 24 GB (`sm_86`), lo que lo hace relevante para quienes quieren servir un modelo multimodal de razonable tamaño en hardware de una sola tarjeta sin recurrir a clústeres.
+El modelo subyacente es un mixture-of-experts con bucles: 26,2B parámetros totales, 3,4B activos por pasada de capa y 5,4B por token, con 24 capas decodificadoras de las cuales las capas 6-17 se ejecutan tres veces por token (48 visitas de capa), 128 expertos enrutados con top-8 y enrutamiento sigmoide, y una ventana de contexto de 262.144 tokens. Es multimodal texto-imagen (sin vídeo) y conversacional.
 
-La relevancia de este artefacto es fundamentalmente de ingeniería: demuestra que un MoE multimodal de 26B con contexto de 262.144 tokens puede correr en una V100 con cuantización INT8 del KV cache y decodificación especulativa, alcanzando velocidades medidas de 112,5 tok/s con DSpark y 79,8 tok/s sin él a 200 W. Está publicado bajo licencia Apache 2.0, aunque su uso requiere obligatoriamente los ejecutables de NInfer.
+La relevancia de esta ficha es doble: por un lado documenta una de las pocas vías prácticas de servir un MoE multimodal de 26B con contexto de 256K en hardware Volta, que carece de las instrucciones nativas de BF16 y de los formatos de cuantización modernos; por otro, ilustra un patrón creciente de artefactos atados a motores de inferencia específicos, con implicaciones claras para portabilidad, auditoría y despliegue en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle de capas (looped MoE), sin RoPE, con atención de sumideros por cabeza y convoluciones cortas |
-| Parámetros totales | 26,2B |
-| Parámetros activos | 3,4B por pasada de capa; 5,4B por token |
+| Arquitectura | Transformer MoE con capas en bucle (looped MoE), sin RoPE; sesgo posicional relativo aprendido (extensión 1024), attention sinks por cabeza, q/k/r con recorte L2, convoluciones cortas de 4 taps, controlador de bucle de rango 64 y residuales de atención de profundidad sobre bloques de 6 capas |
+| Parametros totales | 26,2B |
+| Parametros activos | 3,4B por pasada de capa; 5,4B por token (las 12 capas centrales se ejecutan tres veces) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | Pesos del GGUF UD-Q8_K_XL preservados sin recuantizar; expertos de capas 0-19 en NVFP4, capas 20-23 en BF16; KV cache INT8 en las pruebas reportadas |
+| Tipos de cuantizacion | Pesos derivados de GGUF UD-Q8_K_XL: expertos de capas 0-19 en NVFP4, capas 20-23 en BF16, bloques GGML Q8_0/Q8_K conservados; KV cache en INT8; sin recuantización en la conversión |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor propietario `.ninfer` (no es safetensors ni GGUF; derivado de GGUF) |
-| Tamaño del repositorio | 23,9 GB |
-| Hidden size | 2.304 |
-| Vocabulario | 200.058 tokens |
-| Capas del decodificador | 24 (capas 6-17 ejecutadas 3 veces, 48 visitas por token) |
-| Expertos enrutados | 128, top-8 con enrutamiento sigmoide y SwiGLU con softcap |
-| Controlador de bucle | Rank-64, con residuales de atención de profundidad sobre bloques de 6 capas |
-| Posición | Bias relativo aprendido (extensión 1024), sin RoPE |
-| Drafter especulativo | DSpark, 3 capas, block size 8, Q8_0 en proyecciones y BF16 en cabeza Markov |
-| Hardware objetivo | Tesla V100 32 GB (`sm_70`, Linux, compilado desde fuente) o RTX 3090 24 GB (`sm_86`) |
+| Formato de pesos | `.ninfer` (contenedor propietario del motor NInfer); no es Safetensors ni GGUF |
+
+Otras especificaciones relevantes: tamaño oculto 2304, vocabulario de 200.058 tokens, 128 expertos enrutados con top-8 y softcap de logits de 30. El repositorio ocupa 23,9 GB e incluye tres componentes: `text` (pesos del modelo), `dspark` (borrador especulativo de 3 capas, tamaño de bloque 8, cabezas de proyección en Q8_0 y cabeza de Markov en BF16, que reutiliza embeddings y LM head del modelo objetivo) y `vision` (torre multimodal derivada de `mmproj-BF16.gguf`).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina un transformer MoE con un esquema de ejecución en bucle: de las 24 capas del decodificador, las capas 6 a 17 se recorren tres veces por token, cada visita con su propio estado KV y de convolución, gobernadas por un controlador de bucle de rango 64 y con residuales de atención de profundidad sobre bloques de 6 capas. El modelo prescinde de RoPE y usa en su lugar un bias de posición relativo aprendido con extensión 1024, acompañado de sumideros de atención por cabeza, clipping L2 de q, k y r, y convoluciones cortas de 4 taps. El MoE tiene 128 expertos enrutados con top-8, enrutamiento sigmoide y SwiGLU con softcap, y un logit softcap de 30.
+La arquitectura es un transformer MoE con reciclaje de capas: de las 24 capas decodificadoras, las capas 6 a 17 se ejecutan tres veces por token, lo que produce 48 visitas de capa con estado KV y de convolución independiente en cada visita. Un controlador de bucle de rango 64 modula la entrada de cada repetición, y los residuales de atención de profundidad se aplican sobre bloques de 6 capas. El modelo prescinde de RoPE y en su lugar emplea un sesgo posicional relativo aprendido con extensión 1024, combinado con attention sinks por cabeza y normalización por recorte L2 de las proyecciones q, k y r. Cada capa incorpora además convoluciones cortas de 4 taps, un patrón híbrido que aporta mezcla local de secuencia sin coste cuadrático.
 
-En cuanto al entrenamiento, la información proporcionada no detalla el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí se documenta es la existencia del drafter DSpark, un modelo de 3 capas entrenado junto al modelo principal con tamaño de bloque 8, que reutiliza los embeddings y la LM head del modelo objetivo. La innovación técnica más destacable del artefacto es precisamente la integración de ese drafter con garantía de equivalencia: según el autor, la especulación DSpark no altera la respuesta, de modo que la salida greedy coincide con la decodificación greedy simple y las peticiones con muestreo extraen los mismos tokens que el muestreo simple con la misma semilla, a diferencia de lo que ocurre con el drafter en llama.cpp según las notas de Unsloth.
+El enrutamiento usa 128 expertos con top-8 y activación sigmoide, con SwiGLU softcapped. La conversión conserva la distribución de precisión del GGUF de origen: los expertos de las capas 0-19 permanecen en NVFP4 y los de las capas 20-23 en BF16. El borrador DSpark es un block drafter de 3 capas entrenado junto al modelo, con tamaño de bloque 8, que acelera la decodificación sin alterar la salida: según la model card, la decodificación greedy con DSpark es idéntica a la greedy simple, y las peticiones con muestreo extraen los mismos tokens que el muestreo simple con la misma semilla. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO aplicadas por Thinking Machines.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con ventana de contexto de 262.144 tokens.
-- Comprensión de imágenes junto con texto (pipeline `image-text-to-text`); no admite entrada de vídeo.
-- Razonamiento de varios pasos y matemáticas, con rendimiento medido específicamente en tareas de matemáticas (120,7 tok/s a 250 W).
-- Decodificación especulativa integrada mediante DSpark, que acelera la generación sin alterar la salida.
-- Ejecución de un MoE de 26B con 5,4B parámetros activos por token, lo que reduce el coste computacional frente a un modelo denso del mismo tamaño.
-- API compatible con OpenAI y Anthropic a través del motor NInfer, lo que permite conectar herramientas como Claude Code, Codex, Cursor o Cline.
-- Soporte de contexto largo con KV cache en INT8.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno con ventana de 262.144 tokens.
+- Entrada de imágenes (pipeline image-text-to-text) mediante torre de visión integrada; no admite vídeo.
+- Razonamiento y matemáticas, con rendimiento medido en el benchmark interno de matemáticas citado en la model card.
+- Decodificación especulativa con el borrador DSpark, con garantía de equivalencia en la salida respecto a la decodificación simple.
+- Ejecución de las 12 capas centrales tres veces por token, lo que incrementa la profundidad efectiva de cómputo sin aumentar los parámetros activos por pasada.
+- Soporte de APIs compatibles con OpenAI y Anthropic a través de NInfer, lo que permite conectar herramientas como Claude Code, Codex, Cursor o Cline.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Cobertura multilingüe: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: el modelo acepta texto e imágenes y mantiene conversaciones multi-turno con hasta 262.144 tokens de contexto, adecuado para despliegues privados donde no se quiere enviar datos a APIs externas.
-- Análisis de documentos con imágenes: gracias a la torre de visión y al contexto largo, se pueden procesar capturas, diagramas o páginas escaneadas junto con instrucciones textuales extensas en una sola petición.
-- Sustitución de API de OpenAI o Anthropic en herramientas de desarrollo: NInfer expone APIs compatibles, de modo que Claude Code, Cursor, Cline o Codex pueden apuntar a la GPU propia, útil para equipos que quieren control de costes y privacidad.
-- Razonamiento matemático y resolución de problemas: las pruebas del autor miden throughput específicamente en tareas de matemáticas (120,7 tok/s a 250 W), lo que lo hace viable para generación de soluciones paso a paso en entornos educativos o de investigación.
-- Servicio de inferencia en hardware legacy: la V100 de 32 GB es una tarjeta ampliamente disponible en centros de datos y segunda mano; este artefacto permite reutilizarla para servir un MoE multimodal moderno sin migrar a H100 o A100.
-- Prototipado de agentes con contexto largo: la ventana de 262K tokens permite mantener historiales de agente extensos con trazas de herramientas, documentos y observaciones intermedias sin truncar.
-- Investigación en decodificación especulativa: al incluir el drafter DSpark y documentar la equivalencia de salida con decodificación greedy, sirve como banco de pruebas reproducible para estudiar aceleración especulativa en MoE.
+- Procesamiento de documentos largos con imágenes intercaladas: la ventana de 262.144 tokens permite introducir contratos, informes o expedientes completos junto con sus figuras y tablas en una sola pasada, sin troceado ni recuperación externa. El KV cache en INT8 mantiene el coste de memoria dentro de los 32 GB de la V100.
+- Asistente de código autoalojado: NInfer expone APIs compatibles con OpenAI y Anthropic, de modo que un equipo puede apuntar Cursor, Cline o Claude Code a su propia V100 o RTX 3090 y mantener el código fuente fuera de servicios de terceros.
+- Análisis de capturas de pantalla y diagramas: la torre de visión permite extraer texto y estructura de interfaces, planos o gráficos de monitorización, un caso habitual en soporte técnico y en auditoría de sistemas.
+- Atención al cliente con contexto de conversación extenso: el modelo sostiene diálogos multi-turno sobre historiales largos y adjuntos visuales, con throughput de 112,5 tok/s con DSpark en V100 a 200 W, suficiente para varias sesiones concurrentes.
+- Evaluación de modelos y reproducibilidad: al conservar los bloques GGML originales sin recuantizar, el artefacto sirve como referencia para comparar la fidelidad de distintos motores de inferencia frente al GGUF de Unsloth.
+- Inferencia en hardware heredado: organizaciones con parques de Tesla V100 (sm_70) pueden servir un MoE multimodal de 26B con contexto de 256K sin migrar a Ampere o Hopper, con 2.727 tok/s de prefill a 8K usando `--prefill-chunk 8192`.
+- Prototipado de pipelines multimodales en una sola GPU: al empaquetar pesos, borrador especulativo y torre de visión en un único fichero de 23,9 GB, se simplifica el despliegue en estaciones de trabajo con una sola RTX 3090.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de throughput del autor sobre una Tesla V100 32 GB, no resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.), que no se han publicado en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos numéricos son medidas de rendimiento del motor NInfer sobre Tesla V100 32 GB:
 
-| Métrica | Valor | Condiciones |
-|---|---|---|
-| Generación con DSpark | 112,5 tok/s | 200 W, 12 chats, contexto completo de 262.144 tokens con imágenes y KV INT8 |
-| Generación sin drafter | 79,8 tok/s | 200 W, mismas condiciones |
-| Generación en matemáticas | 120,7 tok/s | 250 W |
-| Prefill a 8K | 2.727 tok/s | `--prefill-chunk 8192` |
-| Prefill a 8K (chunk por defecto) | 2.170 tok/s | chunk por defecto |
-| Prefill con DSpark e imágenes | 2.125 tok/s | contexto completo de 262.144 tokens |
-| Referencia externa (puerto de Csavoldi sobre Lapilli) | 69 tok/s sin drafter; 850 tok/s de lectura de prompt | máquina y prompts distintos |
+| Metrica | Valor |
+|---|---|
+| Decodificacion con DSpark (200 W, 12 chats, contexto 262.144, imagenes, KV INT8) | 112,5 tok/s |
+| Decodificacion sin DSpark (mismas condiciones) | 79,8 tok/s |
+| Decodificacion en matematicas con DSpark (250 W) | 120,7 tok/s |
+| Prefill a 8K con `--prefill-chunk 8192` | 2.727 tok/s |
+| Prefill a 8K con chunk por defecto | 2.170 tok/s |
+| Prefill con DSpark e imagenes a contexto completo 262.144 | 2.125 tok/s |
+| Puerto V100 de referencia (Csavoldi, motor Lapilli, sin drafter) | 69 tok/s decodificacion, 850 tok/s de lectura de prompt |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+La comparación con el puerto de Lapilli procede de una máquina y unos prompts distintos, por lo que no es una comparación controlada.
 
 ## Requisitos de hardware
 
-- VRAM: el repositorio ocupa 23,9 GB, por lo que encaja en una Tesla V100 de 32 GB o una RTX 3090 de 24 GB; el KV cache en INT8 a contexto completo de 262.144 tokens consume memoria adicional que el autor no cuantifica explícitamente.
-- GPU recomendadas: Tesla V100 32 GB (`sm_70`, Linux, compilación desde fuente) y RTX 3090 24 GB (`sm_86`, con binarios precompilados para Windows y Linux).
-- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB; no se documenta soporte para otras tarjetas de consumo.
-- Despliegue: exclusivamente mediante NInfer (motor C++/CUDA); no es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: 112,5 tok/s con DSpark y 79,8 tok/s sin él a 200 W en V100; 2.727 tok/s de prefill a 8K con chunk de 8192.
-- Requisitos de software: el artefacto necesita los ejecutables de NInfer; en V100 requiere compilación desde fuente en Linux.
+- VRAM: el artefacto completo ocupa 23,9 GB en disco; en ejecución cabe en una Tesla V100 de 32 GB o una RTX 3090 de 24 GB, con KV cache en INT8 para sostener el contexto de 262.144 tokens.
+- GPU soportadas explícitamente: Tesla V100 32 GB (sm_70, Linux, compilación desde fuente) y RTX 3090 (24 GB, sm_86, con binarios precompilados para Windows y Linux en las releases de NInfer).
+- GPU de consumo: sí, en RTX 3090. No se documenta soporte para otras tarjetas de consumo (RTX 4090, 4080, etc.) ni para A100 u H100; el motor está ajustado únicamente para las dos tarjetas citadas.
+- Despliegue: exclusivamente mediante NInfer-3090 (C++/CUDA). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.ninfer` no es un GGUF estándar.
+- Latencia y throughput: 112,5 tok/s de decodificación con DSpark y 79,8 tok/s sin él en V100 a 200 W; 2.727 tok/s de prefill a 8K con chunk de 8192.
+- Requisito de compilación: en V100 es necesario compilar el motor desde fuente siguiendo la guía `docs/tesla-v100.md` del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-NInfer-V100 (este) | 26,2B totales / 5,4B por token | 262.144 | Apache 2.0 | Solo NInfer, V100 o RTX 3090 | Incluye drafter DSpark y torre de visión; 112,5 tok/s en V100 |
-| Inkling-2-Mini (base, Thinking Machines) | 26,2B totales / 5,4B por token | 262.144 | no disponible | Ecosistema estándar (Transformers, GGUF, etc.) | Checkpoint original; sin las optimizaciones de NInfer |
-| Inkling-2-Mini UD-Q8_K_XL (Unsloth, GGUF) | 26,2B totales / 5,4B por token | 262.144 | Apache 2.0 (según este repo) | llama.cpp y derivados | Fuente de la conversión; su drafter no garantiza salida bit-idéntica en greedy según las notas citadas |
-| Puerto de Csavoldi sobre Lapilli (V100) | 26,2B totales / 5,4B por token | no disponible | no disponible | Lapilli, V100 | 69 tok/s sin drafter y 850 tok/s de lectura de prompt en otra máquina |
+| Modelo | Parametros | Activos por token | Contexto | Licencia | Formato y motores | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Inkling-2-Mini-NInfer-V100 (este artefacto) | 26,2B | 5,4B | 262.144 | Apache 2.0 | `.ninfer`, solo NInfer | Hugging Face, 4.457 descargas |
+| Inkling-2-Mini (original, Thinking Machines) | 26,2B | 5,4B | 262.144 | Apache 2.0 | Checkpoint original; motores no disponibles en la informacion | Hugging Face / web del autor |
+| Inkling-2-Mini UD-Q8_K_XL (Unsloth) | 26,2B | 5,4B | 262.144 | Apache 2.0 | GGUF, llama.cpp y derivados | Hugging Face |
+| Puerto V100 de Csavoldi (motor Lapilli) | 26,2B | 5,4B | 262.144 | Apache 2.0 | Formato de Lapilli | GitHub (reporte de comunidad) |
+
+La comparación relevante no es de calidad —no hay benchmarks publicados— sino de empaquetado y motor: el artefacto de Unsloth ofrece portabilidad a través del ecosistema GGUF, el de Lapilli es otra implementación para V100, y este se ata a NInfer a cambio de un rendimiento medido superior en la misma tarjeta.
 
 ## Limitaciones y advertencias
 
-- El artefacto solo funciona con los ejecutables de NInfer; no es un checkpoint de Transformers ni un GGUF estándar, lo que limita la portabilidad y crea dependencia de un motor mantenido por un único proyecto.
-- El soporte de hardware está restringido a Tesla V100 32 GB y RTX 3090 24 GB; otras GPU no están documentadas.
-- En V100 requiere compilación desde fuente en Linux, lo que añade fricción operativa frente a binarios precompilados.
-- La información sobre idiomas soportados no está disponible, por lo que no se puede garantizar calidad multilingüe en producción.
-- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.), solo mediciones de throughput; la evaluación de capacidades reales queda pendiente.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan medidas específicas de mitigación.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia del motor NInfer (con su propia licencia en el repositorio GitHub) debe verificarse por separado antes de un despliegue comercial.
-- El modelo no admite entrada de vídeo.
-- El contexto de 262.144 tokens con KV cache INT8 puede consumir VRAM significativa adicional sobre los 23,9 GB del fichero, especialmente en la RTX 3090 de 24 GB.
-- Las cifras de rendimiento provienen del autor del artefacto y no han sido replicadas de forma independiente.
+- Dependencia total del motor NInfer: el fichero `.ninfer` no se puede cargar en Transformers, llama.cpp, vLLM ni Ollama. Migrar de motor exige volver al GGUF o al checkpoint original.
+- Soporte de hardware muy restringido: solo Tesla V100 32 GB y RTX 3090. No hay soporte documentado para A100, H100 ni GPUs de consumo posteriores.
+- En V100 es obligatorio compilar desde fuente; no hay binarios precompilados para sm_70.
+- El artefacto lo publica un tercero (WarlaxZ) a partir de una cuantización de Unsloth y del modelo de Thinking Machines; no es una release oficial del desarrollador del modelo. La reproducibilidad depende de la cadena de conversión documentada en NInfer.
+- Idiomas soportados no documentados: no se puede asumir un rendimiento multilingüe homogéneo sin evaluación propia.
+- No hay datos publicados de MMLU, HumanEval, GSM8K ni de sesgos o tasas de alucinación para este modelo en la información disponible.
+- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar la licencia del motor NInfer y de los binarios distribuidos, que es independiente y se rige por el LICENSE del repositorio ashalliants/ninfer-3090.
+- El contexto de 262.144 tokens solo es viable con KV cache en INT8; con precisiones mayores el consumo de memoria puede exceder los 32 GB de la V100.
+- El modelo no acepta vídeo como entrada.
+- Las cifras de rendimiento proceden de medidas del propio autor del artefacto y de una comparación con el puerto de Lapilli realizada en máquinas y prompts distintos, por lo que no constituyen una evaluación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WarlaxZ/Inkling-2-Mini-NInfer-V100
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Model card del modelo base: https://thinkingmachines.ai/model-card/inkling-2-mini/
-- GGUF de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Motor NInfer (GitHub): https://github.com/ashalliants/ninfer-3090
-- Guía de compilación para V100: https://github.com/ashalliants/ninfer-3090/blob/master/docs/tesla-v100.md
-- Releases de NInfer: https://github.com/ashalliants/ninfer-3090/releases/latest
-- Issues de NInfer: https://github.com/ashalliants/ninfer-3090/issues
-- Informe del puerto de Csavoldi sobre Lapilli: https://github.com/chris83-dev/lapilli-v100/blob/f9b7dd093a9ff018bc68f177f81a1d27d3ffec91/docs/community/inkling2-mini.md
+- [Modelo en Hugging Face: WarlaxZ/Inkling-2-Mini-NInfer-V100](https://huggingface.co/WarlaxZ/Inkling-2-Mini-NInfer-V100)
+- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
+- [Model card oficial de Inkling-2-Mini (Thinking Machines)](https://thinkingmachines.ai/model-card/inkling-2-mini/)
+- [GGUF de Unsloth: unsloth/Inkling-2-Mini-GGUF](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF)
+- [Motor NInfer-3090 (GitHub)](https://github.com/ashalliants/ninfer-3090)
+- [Guía de compilación para Tesla V100](https://github.com/ashalliants/ninfer-3090/blob/master/docs/tesla-v100.md)
+- [Releases de NInfer](https://github.com/ashalliants/ninfer-3090/releases/latest)
+- [Issues de NInfer](https://github.com/ashalliants/ninfer-3090/issues)
+- [Licencia de NInfer](https://github.com/ashalliants/ninfer-3090/blob/master/LICENSE)
+- [Reporte del puerto V100 alternativo sobre Lapilli](https://github.com/chris83-dev/lapilli-v100/blob/f9b7dd093a9ff018bc68f177f81a1d27d3ffec91/docs/community/inkling2-mini.md)

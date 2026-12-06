@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B-hf-vllm-mic es un artefacto de prueba (fixture) publicado por la organización `huggingface-mic-temp`. No es un modelo utilizable en producción: se trata de una versión reducida ("slim") del modelo de reconocimiento automático de voz Qwen/Qwen3-ASR-0.6B-hf, generada automáticamente para validar la integración de la arquitectura `Qwen3ASRForConditionalGeneration` con frameworks como vLLM y Transformers. El repositorio incluye los pesos reducidos, un manifiesto de contrato (`integration.json`), expectativas de framework y la procedencia de la construcción (`build.json`).
+Qwen3-ASR-0.6B-hf-vllm-mic es un artefacto de prueba (fixture) publicado por el usuario huggingface-mic-temp bajo el identificador `huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic`. No es un modelo entrenado para uso real: es una version reducida artificialmente del modelo `Qwen/Qwen3-ASR-0.6B-hf` de Qwen (Alibaba), creada para validar la integracion de esa arquitectura con el motor de inferencia vLLM dentro de un framework de pruebas de contratos (MIC).
 
-El fixture conserva la misma arquitectura que el modelo original (codificador de audio más decoder de texto) pero con una configuración drásticamente reducida: 2 capas en el codificador de audio y 2 capas en el decoder de texto. El resultado son 9.877.904 parámetros totales, frente a los aproximadamente 0,6 mil millones del modelo base. Los ficheros del procesador (tokenizer, chat template, configuración de generación) se copian byte a byte del checkpoint original, de modo que la interfaz de entrada y salida es idéntica.
+El repositorio empaqueta pesos "slim" (9.877.904 parametros, frente a los aproximadamente 0,6 mil millones del modelo base), archivos de procesador copiados byte a byte del checkpoint original y documentacion de expectativas de integracion para vLLM. La arquitectura subyacente es `Qwen3ASRForConditionalGeneration`, un modelo de reconocimiento automatico del habla (ASR) con encoder de audio y decoder de texto, pero en el fixture ambas partes se han reducido a 2 capas de encoder y 2 capas de decoder.
 
-La relevancia de este artefacto es exclusivamente de ingeniería: permite ejecutar pruebas de integración rápidas y deterministas sobre la ruta de código de ASR de Qwen3 sin cargar el modelo completo. El autor lo etiqueta explícitamente como `test-artifact` para excluirlo de búsquedas de modelos candidatos. No debe emplearse para inferencia real, evaluación de calidad ni despliegue.
+Su relevancia es puramente de ingenieria: sirve para verificar que el codigo de integracion de vLLM (tanto el backend de Transformers como el codigo de modelo propio de vLLM) maneja correctamente la arquitectura Qwen3-ASR sin necesidad de descargar ni ejecutar el checkpoint completo. Esta etiquetado explicitamente como `test-artifact` para excluirlo de las busquedas de modelos candidatos. No debe emplearse para inferencia real, produccion ni evaluacion de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ASRForConditionalGeneration (codificador de audio + decoder de texto, transformer) |
-| Parametros totales | 9.877.904 |
+| Arquitectura | Qwen3ASRForConditionalGeneration (encoder de audio + decoder de texto, transformer) |
+| Parametros totales | 9.877.904 (fixture reducido; el modelo base Qwen3-ASR-0.6B tiene ~0,6 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; se declara finito en float32, bfloat16 y float16) |
+| Tipos de cuantizacion | no disponible (pesos guardados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `Qwen3ASRForConditionalGeneration`, compuesta por un codificador de audio y un decoder de texto autorregresivo. El fixture reduce la profundidad a 2 capas en el codificador de audio y 2 capas en el decoder de texto, aplicando la regla genérica de reducción definida en `sweep.py` del repositorio `huggingface/transformers-mic`. Los nombres de tensores coinciden exactamente con los del checkpoint real, de modo que cualquier código que cargue el modelo original puede cargar el fixture sin cambios en la lógica de pesos.
+El modelo base `Qwen/Qwen3-ASR-0.6B-hf` emplea la clase `Qwen3ASRForConditionalGeneration`, una arquitectura multimodal compuesta por un encoder de audio y un decoder de texto para transcripcion automatica del habla. El fixture conserva esa misma arquitectura y los mismos nombres de tensores que el checkpoint real, pero reduce la configuracion: `audio encoder_layers = 2` y `text num_hidden_layers = 2`, aplicando la regla generica de reduccion del script `sweep.py` del repositorio transformers-mic.
 
-No se trata de un modelo entrenado en el sentido habitual: el autor indica que está sobreajustado ("overfit") al paso de entrenamiento del contrato, con 70 pasos. Los pesos aleatorios no superaron la puerta de sensibilidad a la entrada (`input_features:reverse` movía los logits solo 0, con umbral 0,001), por lo que se realizó un ajuste mínimo para que el fixture responda de forma diferenciada a entradas distintas. Los ficheros del procesador (`chat_template.jinja`, `generation_config.json`, `processor_config.json`, `tokenizer.json`, `tokenizer_config.json`) se copian byte a byte del modelo base. No se dispone de información sobre el dataset de entrenamiento del modelo original ni sobre el uso de RLHF o DPO.
+No hay entrenamiento en el sentido habitual. Segun la model card, el fixture se sobreajusto al paso de entrenamiento del contrato (70 pasos) para superar la puerta de sensibilidad a la entrada: con pesos aleatorios, la perturbacion `input_features:reverse` solo movia los logits 0 unidades (umbral 0,001). Los archivos de procesador (`chat_template.jinja`, `generation_config.json`, `processor_config.json`, `tokenizer.json`, `tokenizer_config.json`) se copiaron byte a byte del modelo base. Los pesos se guardaron en bfloat16, el dtype por defecto del checkpoint original, y se verifico que son finitos en float32, bfloat16 y float16 (forward, loss y gradientes). No se dispone de informacion sobre datos de entrenamiento, tokens, RLHF o DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Ejecución de la ruta de código de ASR (speech-to-text) de Qwen3 en frameworks compatibles, con la misma interfaz de procesador que el modelo real.
-- Validación de contratos de integración: el repositorio incluye `integration.json` y directorios de expectativas para Transformers.
-- Verificación de estabilidad numérica: se declara finito en forward, loss y gradientes para float32, bfloat16 y float16.
-- Comprobación de sensibilidad a la entrada mediante la puerta `input_features:reverse`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües verificables: es un artefacto de prueba sin entrenamiento funcional.
-- No dispone de modo thinking, visión ni audio funcional más allá de la ruta de código que ejercita.
+- Generacion de texto condicionada a audio (transcripcion ASR) heredada de la arquitectura del modelo base, aunque no funcional en el fixture por la reduccion de capas y el sobreajuste al contrato.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): el modelo base es de audio (ASR); el fixture no es apto para uso funcional.
+- Verificacion de integracion: valida que vLLM (backend Transformers y codigo propio) carga y ejecuta la arquitectura Qwen3-ASR con los nombres de tensores y archivos de procesador correctos.
 
 ## Casos de uso
 
-- Pruebas de integración en CI/CD: cargar el fixture en lugar del checkpoint de 0,6B para validar que la ruta de carga de `Qwen3ASRForConditionalGeneration` funciona tras cambios en Transformers o vLLM, reduciendo el tiempo y la memoria de las pruebas.
-- Desarrollo de adaptadores y wrappers: verificar que el código de preprocesado de audio y postprocesado de texto encaja con los ficheros de procesador copiados del modelo real, sin necesidad de descargar los pesos completos.
-- Validación de contratos de framework: comprobar que las expectativas declaradas en `integrations/transformers/expectations` se cumplen en cada versión del framework.
-- Pruebas de estabilidad numérica: ejecutar forward, loss y backward en float32, bfloat16 y float16 para detectar regresiones de precisión en la implementación.
-- Reproducibilidad de fixtures: reconstruir el artefacto con `build_fixtures.py` y comparar hashes registrados en `build.json` para auditar la procedencia.
-- Formación de ingenieros: disponer de un repositorio pequeño y ejecutable que ilustra cómo se estructura un contrato de integración de modelo (manifiesto, expectativas, procedencia) sin coste de infraestructura.
+- Pruebas de integracion de vLLM: ejecutar el fixture en CI para comprobar que el backend de Transformers y el codigo de modelo de vLLM aceptan la arquitectura Qwen3-ASR sin descargar el checkpoint completo de 0,6B.
+- Validacion de contratos de framework: usar `integration.json` y los directorios `integrations/vllm/...` para verificar expectativas de carga, dtypes y formas de tensor antes de desplegar el modelo real.
+- Desarrollo de pipelines ASR sin GPU: al tener solo 9,9M de parametros, permite probar el flujo de preprocesado de audio y tokenizacion en entornos con recursos minimos.
+- Regresion de tokenizer y processor: los archivos de procesador copiados byte a byte permiten detectar cambios incompatibles en plantillas de chat o configuracion de generacion.
+- Reproducibilidad de fixtures: el `build.json` con hashes y fuentes fijadas permite reconstruir el artefacto mediante `build_fixtures.py` y auditar su procedencia.
+- Formacion y documentacion interna: sirve como ejemplo de como reducir un modelo multimodal preservando nombres de tensores para pruebas de humo.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +51,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (9,9M parámetros); el fixture completo ocupa 0,0 GB según el tamaño del repositorio.
-- GPU recomendadas: cualquier GPU con soporte de bfloat16; no requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: Transformers (ruta declarada en `integrations/transformers/usage.md`) y vLLM (el nombre del fixture indica compatibilidad vLLM); no se confirma soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; al ser un artefacto de prueba, no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (9,9M de parametros); en la practica cabe en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de memoria.
+- Opciones de despliegue: vLLM (backend Transformers y codigo propio de vLLM, segun la documentacion del repo), Transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Proposito |
-|---|---|---|---|---|
-| Qwen3-ASR-0.6B-hf-vllm-mic (este) | 9.877.904 | no disponible | no disponible | Fixture de prueba |
-| Qwen/Qwen3-ASR-0.6B-hf | ~0,6B (no confirmado en la informacion) | no disponible | no disponible | Modelo ASR real |
-| Otros fixtures del repositorio transformers-mic | variable (reducidos) | no disponible | no disponible | Pruebas de integracion |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-ASR-0.6B-hf-vllm-mic (este) | 9,9M (fixture) | no disponible | Prueba de integracion | no disponible | Hugging Face |
+| Qwen/Qwen3-ASR-0.6B-hf | ~0,6B | no disponible | ASR real | no disponible | Hugging Face |
+| Whisper (variantes) | 39M–1,55B | 30 s de audio | ASR | MIT / Apache-2.0 | OpenAI, Hugging Face |
 
-No se dispone de datos de rendimiento para comparar con alternativas de la misma categoría; la comparación se limita a propósito y tamaño.
+La comparativa con Whisper es orientativa por categoria (ASR); no se dispone de datos de rendimiento del modelo base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: el autor lo etiqueta como `test-artifact` y advierte explícitamente de que no debe usarse como modelo candidato.
-- Sesgos conocidos: no disponibles; al no estar entrenado para una tarea real, no se han evaluado sesgos.
-- Riesgo de alucinación: alto en cualquier uso generativo real, ya que los pesos están sobreajustados a 70 pasos y no representan una distribución de datos real.
-- Limitaciones de contexto e idioma: no disponibles; no se declaran idiomas soportados.
-- Restricciones de licencia: la licencia no está disponible en la información proporcionada; debe consultarse el repositorio del modelo base antes de cualquier uso.
-- Caveat para producción: no desplegar. Su valor es exclusivamente de ingeniería y validación de integración.
-- El repositorio tiene 0 descargas y 0 likes, lo que confirma su carácter interno y no comunitario.
+- No es un modelo usable: la model card lo declara explicitamente un artefacto de prueba (`test-artifact`) con capas reducidas y sobreajuste al contrato de 70 pasos.
+- Calidad de transcripcion nula o no representativa: los pesos no reflejan el comportamiento del modelo base.
+- Sesgos conocidos: no disponible (no aplica al fixture).
+- Riesgo de alucinacion: no evaluable en el fixture; en el modelo base no se dispone de datos.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia para uso comercial: la licencia figura como no disponible; verificar la del modelo base `Qwen/Qwen3-ASR-0.6B-hf` antes de cualquier uso.
+- Caveat de produccion: no desplegar este repositorio; usar el checkpoint original de Qwen y validar la integracion con vLLM mediante este fixture en CI.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf
-- Manifiesto de contrato: https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/integration.json
-- Uso con Transformers: https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/integrations/transformers/usage.md
-- Expectativas de Transformers: https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/tree/main/integrations/transformers/expectations
+- Contrato de integracion: https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/integration.json
+- Uso de vLLM (backend Transformers): https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/integrations/vllm/transformers/usage.md
+- Expectativas de vLLM (backend Transformers): https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/integrations/vllm/transformers/expectations
+- Uso de vLLM (codigo propio): https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/integrations/vllm/vllm/usage.md
+- Expectativas de vLLM (codigo propio): https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/integrations/vllm/vllm/expectations
 - Procedencia del fixture: https://huggingface.co/huggingface-mic-temp/Qwen3-ASR-0.6B-hf-vllm-mic/blob/main/build.json
-- Explicación del proceso de reducción: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Qwen3-ASR-0.6B-hf-vllm-mic.html
-- Repositorio transformers-mic (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
-- Repositorio transformers-mic (build_fixtures.py): https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Como se redujo el fixture: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Qwen3-ASR-0.6B-hf-vllm-mic.html
+- Script de reduccion: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script de construccion: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py

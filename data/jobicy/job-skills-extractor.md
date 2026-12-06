@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Jobicy Job Skills Extractor v0.1.0 es un modelo experimental de extracción de habilidades (skill extraction) diseñado para identificar menciones de competencias y conocimientos en descripciones de empleo en inglés. Lo desarrolla Jobicy, una plataforma de empleo remoto, y se publica bajo licencia Apache 2.0. El modelo resuelve un problema concreto: convertir texto libre de ofertas de trabajo en entidades estructuradas con offsets de caracteres exactos y nombres normalizados, algo útil para sistemas de tagging asistido, motores de búsqueda de empleo y pipelines de datos de reclutamiento.
+Jobicy Job Skills Extractor v2.1.4 es un modelo de extracción de habilidades (skill extraction) para descripciones de puestos de trabajo en inglés, desarrollado por Jobicy. Se trata de un modelo de token-classification basado en DeBERTa-v3, afinado sobre el dataset SkillSpan y exportado a ONNX para inferencia local en CPU sin necesidad de API ni servicio externo. Su propósito es identificar menciones de habilidades (SKILL) y conocimientos (KNOWLEDGE) en ofertas de empleo, devolviendo los spans exactos del texto fuente junto con nombres canónicos normalizados y flags de revisión.
 
-Técnicamente no es un transformer generativo, sino un sistema híbrido de etiquetado de tokens construido sobre un encoder MiniLM congelado (`sentence-transformers/all-MiniLM-L6-v2`) de 384 dimensiones, una proyección fija de 384 a 64 y dos cabezas CRF lineales entrenadas, una para `SKILL` y otra para `KNOWLEDGE`. Se complementa con coincidencia exacta contra un catálogo finito de 382 habilidades con 428 alias en inglés. El paquete se distribuye en formato ONNX y se ejecuta en CPU sin conexión.
+El modelo sustituye la versión experimental v0.1 por una arquitectura especializada con dos cabezas BIO aprendidas y decodificación CRF, lo que permite distinguir entre habilidades de acción (competencias, capacidades) y conocimientos (herramientas, tecnologías, materias). Funciona con ventanas de subtokens solapadas que cubren entradas de hasta 100.000 caracteres, sin truncar a la primera página ni muestrear frases, lo que lo hace adecuado para descripciones de empleo completas en HTML.
 
-Su relevancia es acotada pero clara: demuestra un enfoque ligero, desplegable en local y con salida interpretable (cada entidad registra su método de detección) para una tarea de extracción de información muy específica del dominio de empleo. El propio autor lo etiqueta como prototipo experimental y advierte de que requiere revisión humana antes de un uso productivo no supervisado.
+Es relevante porque ofrece una solución de extracción de habilidades ejecutable localmente, con contrato de integración explícito, evidencia de spans verificable (`text == original_input[start:end]`) y métricas publicadas sobre el conjunto de test oficial de SkillSpan. Su licencia Apache 2.0 facilita la integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder MiniLM congelado + proyeccion 384→64 + dos cabezas CRF lineales (una para SKILL, otra para KNOWLEDGE) + coincidencia exacta de catalogo |
-| Parametros totales | no disponible (el encoder base es all-MiniLM-L6-v2; el resto son cabezas CRF y proyeccion de pequeno tamano) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como cifra unica; procesa el texto completo mediante secuencias acotadas y ventanas de encoder solapadas |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; el modelo base figura como quantized en los tags) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (libreria onnxruntime) |
+| Arquitectura | DeBERTa-v3 con dos cabezas BIO aprendidas y decodificación CRF, exportado a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de subtokens solapadas; entradas de hasta 100.000 caracteres |
+| Tipos de cuantizacion | no disponible (export ONNX; el repo ocupa 0,3 GB) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (librería onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo congela el encoder MiniLM, que aporta representaciones contextuales por token, y aplica una proyeccion fija de 384 a 64 dimensiones que alimenta dos CRF de cadena lineal independientes, junto con rasgos lexicos, de contexto y de catalogo. Una cabeza predice spans de tipo `SKILL` (competencias aplicadas o interpersonales) y otra spans de tipo `KNOWLEDGE` (tecnologias, herramientas, metodos y areas de conocimiento). La coincidencia exacta contra catalogo constituye una ruta de extraccion adicional y explicita, y cada entidad resultante registra su metodo de deteccion.
+El modelo parte de `srish327/deberta-v3-skillspan-crf`, un DeBERTa-v3 afinado sobre SkillSpan para token-classification. Sobre esa base, Jobicy implementa dos cabezas BIO independientes (SKILL y KNOWLEDGE) con decodificación CRF, en lugar de una única softmax de seis clases. Esto implica que un `transformers.pipeline` estándar o un argmax ONNX no reproducen el comportamiento del release: es necesario usar la API o CLI propios del repositorio. Los spans de las dos cabezas pueden solaparse y ambos se conservan.
 
-El entrenamiento usa 3.697 frases deduplicadas etiquetadas por expertos. Ademas, 2.000 frases separadas de contexto de requisitos aportan etiquetas automaticas de alias, que constituyen supervision debil y no oro experto. Un corpus de 10.299 vacantes mantiene su particion original: solo las 6.182 vacantes de entrenamiento contribuyen a frecuencias de dominio y etiquetas debiles, mientras que las 4.117 de validacion y test quedan excluidas del ajuste y del perfil de dominio. La validacion selecciona la regularizacion y se excluyen oraciones normalizadas repetidas entre las particiones de datos expertos. Los textos completos de las descripciones no se redistribuyen.
+El entrenamiento se realizó sobre el dataset `jjzha/skillspan`. El modelo incorpora un catálogo de normalización de 428 alias y 382 nombres canónicos que mapea spans exactos aprendidos, sin generar detecciones adicionales. Los umbrales del modo precision se seleccionaron únicamente sobre datos de validación (SKILL 0,994; KNOWLEDGE 0,978) y se congelaron antes de la evaluación en test. Además, se aplican reglas locales conservadoras para detectar negaciones, "not required" y beneficios de formación, que excluyen spans de las etiquetas automáticas. Las puntuaciones son medias geométricas no calibradas de marginales de tokens CRF.
 
 ## Capacidades
 
-- Extraccion de menciones de habilidades aplicadas e interpersonales (`SKILL`) y de conocimientos, tecnologias, herramientas y metodos (`KNOWLEDGE`).
-- Normalizacion de 382 habilidades de catalogo a traves de 428 alias en ingles (por ejemplo, `AWS` a `Amazon Web Services` y `NodeJS` a `Node.js`).
-- Devolucion de `text`, `start`, `end`, `normalized`, `skill_id`, `entity_types` y `detection_methods` por cada span.
-- Procesamiento del texto completo mediante secuencias acotadas y ventanas de encoder solapadas, incluido el contenido final del documento.
-- Ejecucion offline en CPU tras la instalacion.
-- Interfaces en Python y CSV UTF-8.
-- Distincion explicita del metodo de deteccion: las entidades solo de catalogo tienen `score: null` y no se les asigna una confianza de modelo fabricada.
-- No incluye tool calling, function calling, razonamiento multi-paso, vision, audio ni generacion de texto.
+- Extracción de spans de habilidades (SKILL: acciones y capacidades) y conocimientos (KNOWLEDGE: herramientas, tecnologías, materias) con evidencia exacta del texto fuente.
+- Dos modos de operación: precision (por defecto, alta precisión y baja cobertura) y balanced (mayor cobertura, más falsos positivos).
+- Normalización de spans a nombres canónicos mediante catálogo de 428 alias / 382 nombres; `canonical_id: null` indica frase no mapeada.
+- Procesamiento de HTML como texto, excluyendo scripts, estilos, templates y noscript; no ejecuta HTML ni JavaScript.
+- Soporte de índices en puntos de código Unicode (`start`/`end`) y UTF-16 (`start_utf16`/`end_utf16`) para JavaScript.
+- Detección de cues locales de negación, no requerido y beneficios de formación para excluir spans de etiquetas automáticas.
+- Procesamiento por lotes mediante `extract_many`.
+- Sin capacidad de generación de texto, razonamiento libre, tool calling ni agentes: es un modelo discriminativo de etiquetado de tokens.
+- Solo inglés.
 
 ## Casos de uso
 
-- Tagging asistido de ofertas de empleo: el modelo extrae habilidades y tecnologias de la descripcion para proponer etiquetas que un revisor humano valida despues, aprovechando la salida con offsets exactos y nombres normalizados.
-- Construccion de indices de busqueda de empleo: las menciones normalizadas a traves de alias permiten mapear variantes como `NodeJS` y `Node.js` a un mismo identificador de habilidad, mejorando la recuperacion por competencia.
-- Enriquecimiento de bases de datos de reclutamiento: el pipeline puede procesar lotes de descripciones en CSV y anadir columnas estructuradas de habilidades y conocimientos para analitica posterior.
-- Analisis de mercado laboral: agregar frecuencias de habilidades extraidas sobre corpus de vacantes (el autor uso un corpus de 10.299 vacantes) para estudiar tendencias de demanda por ocupacion.
-- Preprocesamiento para sistemas de matching candidato-vacante: las habilidades normalizadas y sus offsets sirven como entrada estructurada a un motor de emparejamiento, siempre con revision humana por la tasa de error conocida.
-- Extraccion local y privada en CPU: al ejecutarse offline en CPU, encaja en entornos donde no se permite enviar descripciones a servicios externos, como procesos internos de RR. HH. con requisitos de confidencialidad.
-- Prototipado rapido de funcionalidades de parsing de CV y ofertas: su API Python y su salida interpretable facilitan integrar un primer extractor en un producto antes de invertir en un modelo propio.
+- Indexación de ofertas de empleo: extraer habilidades y conocimientos de descripciones completas (hasta 100.000 caracteres) para construir índices de búsqueda y filtros por competencia en portales de empleo.
+- Matching candidato-oferta: usar los nombres canónicos normalizados para comparar las habilidades requeridas en una vacante con el perfil de un candidato, aprovechando el modo precision para reducir falsos positivos.
+- Analítica de mercado laboral: agregar las habilidades más demandadas por sector o región procesando grandes volúmenes de ofertas en lote con `extract_many`, en CPU y sin coste de API.
+- Enriquecimiento de pipelines de datos: integrar el extractor en procesos ETL que parsean HTML de ofertas, usando los índices UTF-16 y los spans exactos para resaltar evidencias en la interfaz.
+- Revisión asistida de currículos y vacantes: el modo balanced devuelve todos los spans candidatos con flags de revisión para que un revisor humano valide las extracciones dudosas.
+- Extracción de tecnologías en ofertas técnicas: la cabeza KNOWLEDGE identifica herramientas y lenguajes (por ejemplo SQL) con normalización a identificadores canónicos para alimentar taxonomías internas.
+- Automatización de cribado documental: procesar descripciones de puesto para generar listas de requisitos con evidencia textual verificable, útil en flujos de compliance o auditoría de ofertas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de la API real sobre 2.660 frases reservadas etiquetadas por expertos, exigiendo tipo de entidad correcto y limites de caracteres exactos:
+Resultados declarados por el autor sobre el split de test oficial de SkillSpan (3.569 frases), con coincidencia exacta de spans tipados por carácter. Umbrales congelados antes de la evaluación en test.
 
-| Metrica de la API completa | Resultado |
-|---|---:|
-| Precision de span tipado exacto | 39,48% |
-| Recall de span tipado exacto | 29,42% |
-| F1 de span tipado exacto | 0,3371 |
+| Salida | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Spans brutos balanced | 59,94% | 61,90% | 60,90% |
+| Spans aceptados en modo precision | 84,73% | 25,47% | 39,17% |
+| Spans KNOWLEDGE balanced | 66,13% | 70,19% | 68,10% |
+| Spans SKILL balanced | 52,88% | 52,98% | 52,93% |
 
-Estas cifras son metricas de span, no de precision por token ni de precision de etiqueta normalizada; los limites exactos y las convenciones de anotacion penalizan las coincidencias parciales o mas estrechas. El autor advierte que el benchmark se inspecciono durante el desarrollo y no constituye un test final independiente pristino. Ademas, se realizo una revision asistida de anclas de habilidades en 27 extractos reales de vacantes, uno por categoria ocupacional, como comprobacion limitada de solapamiento y no como estimacion de precision en produccion.
+En el mismo subconjunto de 2.660 frases usado por v0.1.0, el F1 de spans exactos en modo balanced subió del 33,71% al 59,12%. La comprobación de anclaje sobre 27 categorías de vacantes reales mejoró de 38/58 a 47/58 detecciones solapadas (81,03%). Estas métricas son de extracción, no de idoneidad de candidatos ni de precisión de identificadores canónicos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta disenado para ejecutarse offline en CPU tras la instalacion, sin necesidad de GPU.
-- VRAM estimada: no aplica en el flujo previsto; el encoder base MiniLM es de muy pequeno tamano y las cabezas CRF anaden coste marginal.
-- GPU recomendadas: no disponibles ni necesarias para el caso de uso documentado.
-- Compatibilidad con GPU de consumo: irrelevante para el diseno; el despliegue objetivo es CPU.
-- Opciones de despliegue: paquete Python con `onnxruntime`, interfaz de linea de comandos (`extract.py`) e interfaz CSV UTF-8.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia en CPU: el modelo está exportado a ONNX y diseñado para ejecutarse localmente en CPU tras la descarga, sin GPU ni API key.
+- VRAM: no requiere GPU; no aplica memoria de vídeo.
+- GPU recomendadas: no aplica; el despliegue validado es CPU (validado en Python 3.14 / Windows x64, dependencias fijadas para Python 3.12+).
+- Cabe en cualquier equipo de consumo: el repositorio ocupa 0,3 GB.
+- Opciones de despliegue: API Python propia (`SkillExtractor`), CLI (`extract.py`) y `onnxruntime`; no se soporta `transformers.pipeline` estándar ni argmax ONNX directo.
+- Latencia y throughput: no disponibles. Procesa entradas de hasta 100.000 caracteres con ventanas de subtokens solapadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| jobicy/job-skills-extractor | Encoder MiniLM + CRF + catalogo | no disponible (base MiniLM) | ventanas solapadas sobre texto completo | Extraccion de habilidades en ofertas de empleo, ingles | apache-2.0 | Hugging Face, ONNX, CPU |
-| sentence-transformers/all-MiniLM-L6-v2 | Encoder de frases | no disponible en la informacion | no disponible | Embeddings de frases; no extrae spans por si mismo | apache-2.0 | Hugging Face |
-| Modelos NER genericos de token-classification | Transformer etiquetador | variable | variable | NER general; no especifico de habilidades laborales | variable | Hugging Face |
+| Modelo | Base | Tarea | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Jobicy Job Skills Extractor v2.1.4 | DeBERTa-v3 + CRF (ONNX) | Extracción de spans SKILL/KNOWLEDGE | Hasta 100.000 caracteres | Apache 2.0 | Hugging Face, CPU local |
+| srish327/deberta-v3-skillspan-crf | DeBERTa-v3 + CRF | Token-classification sobre SkillSpan | no disponible | no disponible | Hugging Face |
+| Modelos NER genéricos (p. ej. spaCy, BERT-NER) | Transformer encoder | NER general (persona, organización, lugar) | típicamente 512 tokens | variable | amplia |
 
-No se dispone en la informacion proporcionada de comparaciones directas con otros extractores de habilidades especificos del dominio de empleo.
+La comparación directa con alternativas específicas de extracción de habilidades no está disponible en la información proporcionada. Frente a NER genéricos, este modelo está especializado en dominios de empleo y distingue SKILL de KNOWLEDGE con normalización canónica; frente a su modelo base, añade dos cabezas BIO, decodificación CRF y export ONNX con contrato de integración.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor lo califica de prototipo para tagging asistido y exige datos anotados adicionales y revision antes de un uso productivo no supervisado.
-- Calidad limitada: F1 de span tipado exacto de 0,3371, con errores y omisiones sustanciales; el benchmark no es un test final independiente pristino.
-- Solo ingles: no soporta otros idiomas.
-- Catalogo finito de 382 habilidades con 428 alias; los spans aprendidos pueden ir mas alla del catalogo, pero la normalizacion solo cubre ese conjunto.
-- Las menciones extraidas no son necesariamente requisitos obligatorios: no se resuelven por completo la negacion, las preferencias, las descripciones de la empresa ni los beneficios.
-- El modelo no infiere habilidades no mencionadas a partir del titulo del puesto.
-- Pueden aparecer entidades solapadas y tipos de entidad incorrectos (los tipos son aprendidos o derivados del catalogo).
-- Los offsets son indices de puntos de codigo Unicode de Python sobre la entrada original, no offsets de bytes UTF-8 ni indices UTF-16 de JavaScript; se debe suministrar texto plano, ya que el HTML no se analiza ni se elimina.
-- Las puntuaciones de spans aprendidos son marginales de token medias sin calibrar; las entidades solo de catalogo tienen `score: null` y no deben interpretarse como confianza de modelo.
-- Riesgo de sesgos y alucinacion: no documentado en la informacion proporcionada; la tarea es extractiva, pero la normalizacion y el catalogo pueden introducir sesgos de cobertura.
-- Licencia Apache 2.0: permite uso comercial, pero el estado experimental y las advertencias del autor desaconsejan desplegarlo sin revision humana.
+- Solo soporta inglés; no hay capacidades multilingües.
+- El modo precision tiene recall bajo (25,47%): muchas habilidades reales quedan como evidencia rechazada y no en la lista automática `skills`.
+- El modo balanced mejora la cobertura pero incluye más falsos positivos.
+- Las puntuaciones no están calibradas: un 0,99 no equivale a un 99% de probabilidad de entidad correcta ni de idoneidad del candidato.
+- Las reglas de negación y "no requerido" son conservadoras y no un parser semántico completo; el alcance complejo requiere revisión humana.
+- El catálogo de normalización no crea detecciones adicionales ni cubre una taxonomía completa; `canonical_id: null` indica frase no mapeada, no inválida.
+- Riesgo de alucinación no aplica como en modelos generativos, pero sí hay riesgo de spans incorrectos o incompletos en textos ambiguos.
+- No es compatible con `transformers.pipeline` estándar ni con argmax ONNX directo; requiere la API o CLI del repositorio.
+- Para despliegues reproducibles conviene fijar el commit verificado del Hub con `--revision COMMIT_SHA`.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset SkillSpan y del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jobicy/job-skills-extractor
-- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Modelo base: https://huggingface.co/srish327/deberta-v3-skillspan-crf
+- Dataset SkillSpan: https://huggingface.co/datasets/jjzha/skillspan
 - Jobicy: https://jobicy.com
-- Remote Jobs API / MCP: https://jobicy.com/jobs-rss-feed
+- API de empleo remoto / MCP: https://jobicy.com/jobs-rss-feed

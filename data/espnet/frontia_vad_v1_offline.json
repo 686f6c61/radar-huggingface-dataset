@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - espnet/espnet: End-to-End Speech Processing Toolkit",
-      "url": "https://github.com/espnet/espnet",
-      "snippet": "ESPnet is an end-to-end speech processing toolkit built on PyTorch. It covers speech recognition, text-to-speech, speech translation, speech enhancement, speaker diarization, spoken language understanding, spoken language identification, singing voice synthesis, speech language models, and more — with Kaldi -style reproducible recipes from data preparation to evaluation, and hundreds of ..."
-    },
-    {
-      "title": "espnet (ESPnet) - Hugging Face",
-      "url": "https://huggingface.co/espnet",
-      "snippet": "ESPnet is an end-to-end speech processing toolkit covering end-to-end speech recognition, text-to-speech, speech translation, speech enhancement, speaker diarization, spoken language understanding, and so on. ESPnet uses pytorch as a deep learning engine and also follows Kaldi style data processing ..."
-    }
-  ]
+  "sources": []
 }

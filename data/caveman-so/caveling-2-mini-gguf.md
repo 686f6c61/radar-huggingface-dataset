@@ -1,77 +1,88 @@
 # caveman-so/caveling-2-mini-GGUF
 
 ## Resumen
-Caveling-2-Mini GGUF es la versión cuantizada en formato GGUF del modelo Caveling-2-Mini, un ajuste fino de Inkling-2-Mini desarrollado por Thinking Machines. El modelo base es un transformer de tipo Mezcla de Expertos (MoE) con 26.070.390.272 parámetros totales y aproximadamente 3.400 millones de parámetros activos por token, con una ventana de contexto de 1 millón de tokens y capacidades multimodales de texto e imagen. Caveling-2-Mini se presenta como un reemplazo directo del modelo original orientado a cargas de trabajo de razonamiento, generación de código y uso de herramientas.
 
-La innovación principal del ajuste consiste en reducir el "sobrepensamiento" repetitivo (overthinking) mediante un ajuste ligero que afecta únicamente a las capas de atención, dejando intacto el resto del modelo base. El objetivo declarado es obtener respuestas completas más rápido y con menor coste en tokens sin sacrificar precisión. Esta versión GGUF, publicada por el usuario caveman-so, facilita la ejecución del modelo en llama.cpp y entornos de inferencia local compatibles con GGUF.
+Caveling 2 Mini GGUF es la versión cuantizada del modelo multimodal Caveling 2 Mini desarrollado por caveman-so. Se trata de un modelo de arquitectura MoE (mixture of experts) con 26.070.390.272 parámetros totales, orientado a tareas de razonamiento eficiente y procesamiento de imagen y texto (pipeline image-text-to-text). Esta distribución GGUF está pensada para su ejecución con llama.cpp, lo que facilita el despliegue en hardware de consumo y en entornos sin GPU de datacenter.
 
-La relevancia actual del modelo radica en su combinación de contexto extremadamente largo (1M tokens), arquitectura MoE eficiente en cómputo (3,4B activos sobre 26B totales) y licencia Apache 2.0, lo que lo hace atractivo para despliegues comerciales y para entornos con recursos limitados que no pueden asumir el coste de un modelo denso de tamaño equivalente.
+El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales significativas, y está etiquetado como compatible con endpoints. Su enfoque en "reasoning-efficiency" sugiere un diseño que busca reducir el coste computacional del razonamiento sin sacrificar capacidad, algo relevante en el contexto actual de modelos que priorizan la eficiencia en inferencia.
 
-## Especificaciones técnicas
+La relevancia de esta ficha radica en que combina tres elementos poco habituales en un mismo paquete: naturaleza MoE, capacidades multimodales (image-text-to-text) y una distribución GGUF lista para llama.cpp. Esto lo sitúa como candidato para prototipado rápido y despliegues en local, si bien la información pública disponible sobre detalles de entrenamiento y benchmarks es limitada.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mezcla de Expertos (MoE) |
-| Parámetros totales | 26.070.390.272 |
-| Parámetros activos | ~3.400 millones (3,4B) |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantización | GGUF Q4_K_M (etiqueta declarada); el modelo base dispone de NVFP4/MXFP8 en SafeTensors |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (este repositorio); SafeTensors en el repositorio base |
+| Arquitectura | MoE (mixture of experts), transformer multimodal image-text-to-text |
+| Parametros totales | 26.070.390.272 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF, q4_k_m (mencionado en tags), nvfp4 (mencionado en tags) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repositorio de cuantización); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer con Mezcla de Expertos (MoE), con 26.070.390.272 parámetros totales y aproximadamente 3,4B activos por token, lo que reduce el coste computacional de inferencia en comparación con un modelo denso del mismo tamaño. El modelo base Inkling-2-Mini, de Thinking Machines, incorpora capacidades multimodales (texto e imagen) y una ventana de contexto de 1 millón de tokens.
 
-El ajuste fino de Caveling-2-Mini se realizó modificando únicamente las capas de atención, dejando el resto de los pesos del modelo base sin cambios. Según la model card, el objetivo es recortar el razonamiento repetitivo para acelerar la generación de respuestas finales y reducir el consumo de tokens sin pérdida de precisión. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El repositorio base ofrece pesos nativos en NVFP4/MXFP8 en SafeTensors, mientras que esta versión se distribuye en GGUF Q4_K_M para su uso con llama.cpp.
+La información disponible indica que Caveling 2 Mini emplea una arquitectura MoE (mixture of experts) de tipo transformer con capacidades multimodales, dado que su pipeline es image-text-to-text. Los tags del repositorio mencionan explícitamente "moe", "multimodal" y "reasoning-efficiency", lo que apunta a un diseño que activa solo una fracción de los parámetros por token para reducir el coste de inferencia. El modelo base es caveman-so/caveling-2-mini, del que esta distribución es una cuantización.
+
+No se dispone de información pública en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones técnicas específicas como decodificación especulativa o atención lineal. Tampoco se detalla el número de parámetros activos ni la configuración de expertos. Estos datos figuran como no disponibles.
 
 ## Capacidades
-- Generación de texto y razonamiento de múltiples pasos, con un modo de razonamiento optimizado para evitar la verbosidad excesiva.
-- Generación y comprensión de código, orientada a cargas de trabajo de programación.
-- Capacidades matemáticas y de resolución de problemas estructurados.
-- Procesamiento multimodal de texto e imagen (pipeline image-text-to-text).
-- Soporte de tool calling / function calling para integración con herramientas externas.
-- Capacidades de agente y razonamiento multi-paso.
-- Ventana de contexto de hasta 1 millón de tokens para documentos y conversaciones extensas.
-- Soporte multilingüe limitado al inglés según la model card.
+
+- Generación de texto conversacional (tag "conversational").
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text), lo que permite entrada conjunta de imágenes y prompts textuales.
+- Razonamiento eficiente (tag "reasoning-efficiency"), orientado a reducir coste computacional en tareas de razonamiento.
+- Compatibilidad con llama.cpp para inferencia local.
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Soporte de cuantización q4_k_m y nvfp4 según los tags del repositorio.
+- Capacidades multilingües: limitadas al inglés según el campo language.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales extensos gracias a su ventana de 1M tokens, manteniendo el contexto de interacciones previas sin truncamientos agresivos.
-- Generación de código en producción: su soporte de tool calling permite integrarlo en pipelines de CI/CD para autocompletar, revisar y generar pruebas, con un coste de inferencia contenido al activar solo 3,4B parámetros por token.
-- Análisis de documentos largos: informes, contratos o expedientes de cientos de miles de tokens pueden procesarse en una sola pasada, extrayendo resúmenes y respuestas sin necesidad de fragmentación.
-- Agentes autónomos multi-paso: la combinación de razonamiento, tool calling y contexto largo permite construir agentes que planifican, ejecutan herramientas y revisan resultados en cadenas de pasos largas.
-- Asistencia técnica con imágenes: al aceptar entradas de imagen y texto, puede emplearse para diagnosticar capturas de pantalla, diagramas o errores visuales en soporte técnico.
-- Despliegue local en estaciones de trabajo: la versión GGUF Q4_K_M permite ejecutar el modelo con llama.cpp en hardware de gama alta de consumo, útil para prototipado y entornos con requisitos de privacidad.
-- Razonamiento eficiente en producción: el ajuste orientado a reducir el sobrepensamiento disminuye la latencia y el coste por respuesta en cargas de razonamiento y código, manteniendo la precisión declarada por el autor.
+
+- Prototipado local de asistentes multimodales: al estar en formato GGUF y ser compatible con llama.cpp, permite levantar un asistente que reciba imágenes y texto en una máquina de desarrollo sin necesidad de GPUs de datacenter, útil para validar flujos antes de escalar.
+- Análisis de documentos con imágenes: el pipeline image-text-to-text permite procesar capturas, diagramas o páginas escaneadas junto a preguntas en lenguaje natural, adecuado para tareas de extracción de información en entornos de investigación.
+- Despliegue en entornos con recursos limitados: la cuantización q4_k_m reduce el peso del modelo respecto al safetensors original, lo que facilita su ejecución en hardware de consumo y en servidores sin aceleradores dedicados.
+- Evaluación comparativa de modelos MoE: al ser un MoE de 26B parámetros totales, sirve como referencia para medir el equilibrio entre calidad y coste de activación frente a modelos densos de tamaño similar.
+- Integración en pipelines de CI/CD para pruebas de regresión multimodal: la compatibilidad con endpoints permite automatizar pruebas de calidad sobre entradas de imagen y texto en cada iteración del proyecto.
+- Investigación sobre eficiencia de razonamiento: el enfoque declarado en "reasoning-efficiency" lo hace útil como banco de pruebas para estudiar el coste de inferencia en tareas de razonamiento con arquitecturas MoE.
+- Chat conversacional en inglés: dado que el modelo está etiquetado únicamente para inglés, encaja en productos o demos orientados a ese idioma, con la salvedad de validar el comportamiento multimodal antes de producción.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma oficial; con 26.070.390.272 parámetros en Q4_K_M, el peso de los pesos ronda los 14-16 GB, a lo que hay que sumar la caché KV para contextos largos, que puede crecer significativamente con ventanas de hasta 1M tokens.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, una GPU con 24 GB de VRAM (RTX 4090, A10G, L4) o superior (A100, H100) sería adecuada para contextos moderados.
-- Cabe en GPU de consumo: probablemente en GPUs con 24 GB o más en cuantización Q4_K_M para contextos cortos; los contextos muy largos requerirán mayor VRAM o técnicas de offloading.
-- Opciones de despliegue: llama.cpp (formato GGUF), y entornos compatibles con GGUF como Ollama o servidores basados en llama.cpp; el modelo base puede desplegarse con vLLM o TGI usando SafeTensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 26B parámetros totales en cuantización q4_k_m requiere del orden de 13-16 GB de memoria si se cargan todos los pesos en VRAM, aunque el número exacto depende de la configuración de expertos y del offloading.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar compatibilidad con GPUs de 24 GB (RTX 3090, RTX 4090) en cuantizaciones agresivas, y con A100/H100 para despliegues de mayor throughput, pero esto no está confirmado por el autor.
+- ¿Cabe en GPU de consumo? Probablemente en GPUs de 24 GB con q4_k_m, sujeto a verificación empírica; no confirmado oficialmente.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), y por extensión herramientas compatibles como Ollama o servidores basados en llama.cpp. Compatibilidad con vLLM o TGI no está indicada en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Caveling-2-Mini GGUF | 26,07B / ~3,4B | 1M | Apache 2.0 | GGUF | Ajuste de eficiencia sobre Inkling-2-Mini; multimodal; solo inglés |
-| Inkling-2-Mini (base) | 26B / 3,4B | 1M | no disponible en la información | SafeTensors (NVFP4/MXFP8) | Modelo original de Thinking Machines; multimodal; razonamiento más verboso |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de benchmarks para comparar rendimiento |
+No se dispone de datos de rendimiento ni de especificaciones completas (contexto, parámetros activos) de Caveling 2 Mini como para establecer una comparativa rigurosa con alternativas de la misma categoría. Se indica "no disponible".
+
+| Modelo | Parámetros totales | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Caveling 2 Mini GGUF | 26,07 B (MoE) | no disponible | Apache 2.0 | GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Idioma: la model card declara únicamente inglés, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
-- Riesgo de alucinación: como todo modelo generativo, puede producir información incorrecta, especialmente en contextos muy largos donde la recuperación de detalles es más frágil.
-- Sesgos: no se documentan en la información disponible los sesgos conocidos del modelo base ni del ajuste.
-- Contexto largo: aunque soporta 1M tokens, el rendimiento efectivo en ventanas extremas puede degradarse y el coste de memoria de la caché KV es elevado.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Inkling-2-Mini, cuya licencia no se detalla en la información proporcionada.
-- Cuantización: la versión Q4_K_M introduce pérdida de precisión respecto a los pesos originales en NVFP4/MXFP8; para tareas sensibles conviene evaluar la versión SafeTensors.
-- Producción: no hay benchmarks publicados que respalden las afirmaciones de eficiencia del ajuste; se recomienda validación propia antes de desplegar.
+
+- Idioma: el modelo está etiquetado únicamente para inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Datos de entrenamiento no públicos: se desconoce la composición del dataset, lo que impide evaluar sesgos conocidos o cobertura temática.
+- Riesgo de alucinación: inherente a los modelos generativos; no hay documentación específica sobre mitigaciones en la información disponible.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificación empírica.
+- Parámetros activos no documentados: al ser MoE, el coste real por token depende de la configuración de expertos, que no se detalla.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base.
+- Repositorio de cuantización: esta ficha describe la distribución GGUF; para detalles de entrenamiento y evaluación conviene consultar el modelo base caveman-so/caveling-2-mini.
+- Fecha de creación futura en los metadatos (2026-11-30): conviene verificar la vigencia y el estado del repositorio antes de adoptarlo en producción.
 
 ## Enlaces
+
 - Repositorio Hugging Face (GGUF): https://huggingface.co/caveman-so/caveling-2-mini-GGUF
-- Repositorio del modelo base ajustado: https://huggingface.co/caveman-so/caveling-2-mini
-- Modelo original Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo base: https://huggingface.co/caveman-so/caveling-2-mini

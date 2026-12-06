@@ -2,101 +2,102 @@
 
 ## Resumen
 
-`jalesfeva/gpt-oss-20b-invoice-id-lora` es un adaptador LoRA de tipo attention-only publicado por el usuario jalesfeva sobre el checkpoint base `openai/gpt-oss-20b` (revisión `6cee5e81`). No es un modelo completo, sino un ajuste fino supervisado (SFT) de rango 32 y alpha 64 aplicado exclusivamente a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj`, dejando congelados los pesos de los expertos del modelo MoE subyacente. El adaptador resuelve una tarea muy concreta: la reconciliación de facturas en rupias indonesias, emitiendo un JSON estricto con cuatro claves (`invoice_id`, `terbayar_rp`, `sisa_rp`, `status`) a partir de una factura y una lista de movimientos bancarios.
+El modelo `jalesfeva/gpt-oss-20b-invoice-id-lora` es un adaptador LoRA de tipo attention-only (r=32, alpha=64 sobre las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj`) construido sobre el checkpoint base `openai/gpt-oss-20b` (revision `6cee5e81`). Lo desarrolla el usuario jalesfeva en el contexto de la competicion White Circle Halo, en la pista `ft-gpt-oss`, y su proposito es muy concreto: resolver una tarea de conciliacion de facturas en indonesio, emitiendo exactamente cuatro claves JSON (`invoice_id`, `terbayar_rp`, `sisa_rp`, `status`) a partir de una factura y una lista de movimientos bancarios.
 
-El interés del artefacto es doble. Por un lado, demuestra que un ajuste de tan solo 48 pasos sobre un modelo de 20 mil millones de parámetros puede elevar el exact match estricto del 0,675 al 0,875 en un conjunto retenido de 40 facturas no vistas, y del 0,240 al 0,760 en un conjunto de estrés centrado en la abstención. Por otro, ilustra un patrón de uso habitual en producción: adaptar un modelo generalista a un esquema de salida estructurado y a una política de abstención muy específica, en lugar de reentrenar el modelo completo.
+El adaptador se entrena con el script SFT de Halo sobre una unica GPU B200 durante 48 pasos, y se distribuye como pesos PEFT en safetensors (0,1 GB), no como un modelo completo. Su interes no esta en la calidad general sino en el analisis honesto que acompana la model card: el autor demuestra que la mayor parte de la mejora sobre el modelo base proviene del cumplimiento de formato (eliminar los bloques de codigo Markdown) y no de una mejora sustantiva en el razonamiento de conciliacion, hasta el punto de que el modelo base con prompting few-shot supera al adaptador en el conjunto de 160 facturas no vistas.
 
-El adaptador se entrenó en el marco de la competición White Circle Halo (pista `ft-gpt-oss`) usando el script de SFT de Halo sobre una única GPU B200. El repositorio ocupa 0,1 GB y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial del adaptador siempre que se respeten las condiciones del modelo base.
+Es, por tanto, una ficha relevante como caso de estudio de evaluacion rigurosa y de los limites del fine-tuning LoRA frente al prompting estructurado en tareas dominadas por el formato de salida.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA attention-only sobre transformer MoE (base `openai/gpt-oss-20b`) |
-| Parámetros totales | no disponible (adaptador LoRA; el modelo base tiene 20B según su denominación) |
-| Parámetros activos | no disponible para el adaptador; el modelo base es MoE, pero el número de parámetros activos no se indica en la información proporcionada |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada) |
-| Tipos de cuantización | el checkpoint base es MXFP4; el adaptador se carga con `Mxfp4Config(dequantize=True)` y `dtype="bfloat16"` |
+| Arquitectura | LoRA attention-only sobre transformer denso (modelo base `openai/gpt-oss-20b`) |
+| Parametros totales | no disponible (adaptador LoRA; el base es de 20B) |
+| Parametros activos | no aplica (el base no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (heredada del base; no especificada en la model card) |
+| Tipos de cuantizacion | base en MXFP4 (decodificado a bfloat16 mediante `Mxfp4Config(dequantize=True)`); adaptador en safetensors |
 | Idiomas soportados | indonesio (`id`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA); el base en MXFP4 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 aplicado únicamente a las cuatro proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`) del modelo `openai/gpt-oss-20b`. Los pesos de los expertos del MoE subyacente permanecen congelados durante el entrenamiento, de modo que el ajuste modifica exclusivamente el mecanismo de atención y no la capacidad de los expertos. El entrenamiento se realizó con el script de SFT de Halo sobre una GPU B200 durante 48 pasos, con el conjunto de datos `jalesfeva/halo-invoice-reconciliation-data`, compuesto por 37 filas sintéticas de entrenamiento.
+El adaptador es un LoRA de rango 32 y alpha 64 aplicado exclusivamente a las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) del modelo base `openai/gpt-oss-20b`, fijado en la revision `6cee5e81ee83917806bbde320786a8fb61efebee`. El entrenamiento se realizo con el script SFT de Halo sobre una B200 durante 48 pasos, con decodificacion greedy, esfuerzo de razonamiento `low`, un maximo de 1.024 tokens nuevos y la plantilla Harmony con la fecha del sistema congelada al 2026-12-02. El adaptador se entrena para responder sin canal `analysis` y sin bloques de codigo Markdown, leyendo unicamente el canal `final` de la salida Harmony.
 
-La tarea se formula como generación estructurada con abstención explícita. El modelo debe emitir JSON desnudo, sin vallas de código, con exactamente cuatro claves. Cuando un pago exitoso podría corresponder a la factura objetivo pero su referencia no lo demuestra, la única respuesta correcta es `{"invoice_id": <target>, "terbayar_rp": null, "sisa_rp": null, "status": "tidak_cukup_bukti"}`. La evaluación se hizo con decodificación greedy, `reasoning effort` en nivel `low`, un máximo de 1.024 tokens nuevos y la plantilla Harmony con la fecha del sistema congelada en 2026-12-02. Solo se lee el canal `final` de la salida Harmony; el adaptador fue entrenado para responder sin canal `analysis` y sin vallas Markdown.
+Los datos de entrenamiento son sinteticos y generados por el propio autor: 37 filas en el conjunto de entrenamiento, 8 en el de ajuste y 160 en el de evaluacion held-out (generado con `build_eval_large.py`, semilla 20261205, sin solapamiento de prompt, id de factura ni id de transaccion con otros conjuntos). La tarea exige emitir JSON plano con cuatro claves y aplicar una regla de abstencion: cuando un pago exitoso podria corresponder a la factura objetivo pero su referencia no lo demuestra, la unica respuesta correcta es `{"invoice_id": <objetivo>, "terbayar_rp": null, "sisa_rp": null, "status": "tidak_cukup_bukti"}`. No se documenta RLHF ni DPO; es SFT supervisado puro.
 
 ## Capacidades
 
-- Generación de JSON estructurado con cuatro claves fijas (`invoice_id`, `terbayar_rp`, `sisa_rp`, `status`) a partir de una factura y una lista de mutaciones bancarias.
-- Abstención selectiva: emite `tidak_cukup_bukti` cuando la evidencia de pago es ambigua, en lugar de inventar un saldo.
-- Razonamiento de reconciliación: identifica pagos que probablemente pertenecen a la factura objetivo y descarta transferencias no atribuibles.
-- Manejo de casos límite: reembolsos, identificadores de transacción duplicados y reversiones bancarias (aunque con fallos documentados en estos escenarios).
-- Operación en un único turno por prompt: una factura por invocación, sin conversación multi-turno.
-- Dominio monetario restringido a rupias indonesias; no soporta multi-divisa.
-- No realiza parsing de PDF: la entrada debe ser texto ya extraído.
-- Capacidad multilingüe limitada al indonesio para esta tarea.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Generacion de JSON estructurado estricto con cuatro claves fijas (`invoice_id`, `terbayar_rp`, `sisa_rp`, `status`) sin bloques de codigo Markdown.
+- Conciliacion de facturas contra listas de movimientos bancarios en indonesio, incluyendo aritmetica de importes (`terbayar_rp`, `sisa_rp`).
+- Regla de abstencion selectiva: emite `tidak_cukup_bukti` cuando la evidencia de pago es insuficiente, y responde normalmente cuando la evidencia es clara (5/5 controles respondibles en el conjunto de estres).
+- Capacidad de transferencia parcial a generadores de datos independientes: formato y aritmetica transfieren, la abstencion no.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking mas alla del canal `analysis` de Harmony (que el adaptador aprende a omitir).
+- Capacidad multilingue limitada al indonesio segun la model card.
 
 ## Casos de uso
 
-- Conciliación automática de facturas en un ERP: el adaptador recibe la factura y el extracto de movimientos y devuelve el JSON con el importe pagado, el saldo pendiente y el estado, listo para insertarse en la base de datos sin post-procesado.
-- Validación de pagos en un flujo de cuentas por cobrar: se invoca por cada factura pendiente contra el lote diario de transferencias, y el campo `status` permite enrutar automáticamente los casos ambiguos a revisión humana.
-- Detección de pagos no atribuibles: cuando una transferencia coincide en importe pero no en referencia, el adaptador devuelve `tidak_cukup_bukti`, evitando que el sistema marque como pagada una factura sin prueba suficiente.
-- Generación de informes de auditoría: el JSON de salida se agrega en un pipeline para producir un listado de facturas conciliadas, pendientes y con evidencia insuficiente, con trazabilidad por `invoice_id`.
-- Integración en un servicio de extracción documental: se combina con un OCR previo que extrae el texto de la factura y del extracto; el adaptador actúa como etapa de razonamiento y estructuración sobre ese texto.
-- Pruebas de regresión de políticas de abstención: el conjunto de estrés de 25 casos sirve como base para validar que una nueva versión del adaptador no degrade la selectividad de la abstención antes de desplegarla.
-- Prototipado rápido en la competición Halo: sirve como referencia reproducible para otros participantes que quieran comparar estrategias de SFT sobre `gpt-oss-20b` con exact match estricto.
+- Conciliacion automatica de facturas en un ERP indonesio: el adaptador recibe una factura y una lista de movimientos y devuelve el JSON con importe pagado, saldo y estado, listo para ingerir en un pipeline contable sin post-procesado de formato.
+- Clasificacion de pagos ambiguos con abstencion: en lugar de forzar una conciliacion incorrecta, el modelo devuelve `tidak_cukup_bukti` cuando la referencia bancaria no prueba la correspondencia, lo que permite derivar el caso a revision humana.
+- Extraccion de estado de pago en un flujo de cuentas por cobrar: el campo `status` y `sisa_rp` alimentan dashboards de cobro sin necesidad de parsear texto libre.
+- Prototipo de evaluacion de fine-tuning para equipos financieros: sirve como referencia para medir cuanto de la mejora viene del formato y cuanto del razonamiento, gracias a la comparacion con prompting few-shot documentada.
+- Base para adaptadores especializados por vertical: al ser un LoRA pequeno (0,1 GB) sobre un base de 20B, se puede reentrenar para otros formatos de factura o numeraciones (`FKT/2026/NNNN`, `MASUK`/`KELUAR`, importes con puntos) con coste bajo.
+- Investigacion sobre robustez de salida estructurada: util para estudiar la sensibilidad al prompt (el adaptador baja de 0,8625 a 0,700 con few-shot) y el efecto de la plantilla Harmony en la conformidad de formato.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con exact match estricto sobre las cuatro claves, sin reparación del texto generado y decodificación greedy:
+Resultados de exact match estricto sobre los cuatro campos, decodificacion greedy, sin reparacion del texto del modelo:
 
-| Conjunto | Modelo base | Con este adaptador |
+| Conjunto | Modelo base | Con adaptador |
 |---|---|---|
-| Retenido, 40 facturas no vistas | 27/40 = 0,675 | 35/40 = 0,875 |
-| Desarrollo, 8 ítems (conjunto de ajuste) | 6/8 = 0,750 | 8/8 = 1,000 |
-| Estrés, 25 casos difíciles solo-abstención | 6/25 = 0,240 | 19/25 = 0,760 |
+| Held out, 160 facturas no vistas | 108/160 = 0,675 | 138/160 = 0,8625 |
+| Items frescos, 160 (semilla 777) | 80/160 = 0,500 | 128/160 = 0,800 |
+| Primer held-out, 40 items | 27/40 = 0,675 | 35/40 = 0,875 |
+| Desarrollo, 8 items | 6/8 = 0,750 | 8/8 = 1,000 |
+| Estres, 25 casos solo-abstencion | 6/25 = 0,240 | 19/25 = 0,760 |
+| Few-shot, mismos 40 + 3 ejemplos | 34/40 = 0,850 | 28/40 = 0,700 |
+| Generador independiente, 80 items | 47/80 = 0,5875 | 54/80 = 0,675 |
 
-El conjunto de 40 ítems se escribió después de finalizar el entrenamiento y no comparte texto de prompt ni identificadores de factura con las filas de entrenamiento, por lo que 0,875 es la cifra de generalización. El conjunto de 8 ítems se reporta porque fue el usado para elegir el número de pasos, no como evidencia independiente. En el conjunto de estrés, todos los fallos del adaptador son fallos de abstención (respuesta con saldo donde la evidencia es ambigua), concentrados en reembolsos, identificadores de transacción duplicados, reversiones bancarias y referencias que parecen resolubles. Cinco controles respondibles con redacción casi idéntica se responden 5/5, lo que indica que la abstención es selectiva y no indiscriminada.
+Comparaciones adicionales reportadas por el autor: el modelo base con tres ejemplos resueltos alcanza 151/160 = 0,94375; con instruccion estricta de "solo JSON, sin bloques de codigo" 143/160 = 0,89375; y eliminando solo los bloques Markdown de la salida base 141/160. En los 120 items donde el base ya emite JSON parseable, acierta 108 veces frente a 104 del adaptador. Un subconjunto de 12 filas alcanza 134/160 frente a 138/160 del conjunto completo; la ablacion sin las 12 filas de abstencion baja a 98/160 = 0,6125.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,1 GB; el coste real está en el modelo base `openai/gpt-oss-20b` en MXFP4.
-- El checkpoint base se decodifica mediante la ruta nativa de `transformers` con `Mxfp4Config(dequantize=True)` y `dtype="bfloat16"`, lo que implica cargar los pesos deatenidos en bfloat16 en memoria.
-- GPU recomendadas: el autor entrenó en una B200; para inferencia se necesita una GPU con suficiente memoria para el modelo base de 20B en bfloat16 tras la dequantización (no se especifica la VRAM exacta en la información disponible).
-- No se documenta si cabe en GPU de consumo (RTX 4090, etc.); no disponible.
-- Opciones de despliegue: `transformers` + `peft` según el ejemplo del autor; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador pesa 0,1 GB en safetensors; el coste real esta en el modelo base de 20B.
+- El base se distribuye en MXFP4; la carga documentada lo decodifica a bfloat16 con `Mxfp4Config(dequantize=True)`, lo que implica VRAM de orden de decenas de GB (no se especifica cifra exacta en la model card).
+- GPU recomendadas: el entrenamiento se hizo en una B200; para inferencia se requiere una GPU con VRAM suficiente para el base decodificado (A100/H100 de 80 GB son opciones seguras; no se confirma que quepa en consumer GPU de 24 GB en la configuracion documentada).
+- Despliegue: via `transformers` + `peft` con `PeftModel.from_pretrained`; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Las condiciones de medida son greedy, `reasoning effort low`, maximo 1.024 tokens nuevos.
+- Reproducibilidad: tres ejecuciones repetidas con semillas 42, 43 y 44 dieron predicciones identicas byte a byte; una barrida de semillas con cuatro adaptadores dio 0,3125, 0,675, 0,7375 y 0,800, lo que indica que el entrenamiento a 48 pasos es una muestra de una distribucion amplia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jalesfeva/gpt-oss-20b-invoice-id-lora` | LoRA sobre base de 20B | no disponible | Reconciliación de facturas en indonesio, JSON estricto | Apache 2.0 | Hugging Face |
-| `openai/gpt-oss-20b` (base) | 20B (MoE) | no disponible | Propósito general | no disponible en la información | Hugging Face |
-| Otros adaptadores LoRA de la competición Halo | no disponible | no disponible | Tareas de la pista `ft-gpt-oss` | no disponible | no disponible |
+| gpt-oss-20b-invoice-id-lora (este) | LoRA sobre 20B | no disponible | 0,8625 exact match (160 held-out) | Apache 2.0 | Hugging Face |
+| openai/gpt-oss-20b (base, zero-shot) | 20B | no disponible | 0,675 exact match | Apache 2.0 | Hugging Face |
+| openai/gpt-oss-20b + 3 ejemplos few-shot | 20B | no disponible | 0,94375 exact match | Apache 2.0 | Hugging Face |
+| openai/gpt-oss-20b + instruccion "solo JSON" | 20B | no disponible | 0,89375 exact match | Apache 2.0 | Hugging Face |
 
-La comparación con alternativas de la misma categoría (adaptadores LoRA para salida estructurada en indonesio) no está disponible en la información proporcionada. Frente al modelo base, la mejora medida es de +0,200 en el conjunto retenido y +0,520 en el conjunto de estrés de abstención.
+No se dispone de comparacion con otros adaptadores LoRA publicos para esta tarea en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todas las filas de entrenamiento (37) y de ambos conjuntos de evaluación (8 de ajuste y 40 retenidos) son sintéticas y escritas por el propio autor; 0,875 mide generalización sobre la distribución de ese generador, no comprensión de facturas del mundo real.
-- La abstención es el comportamiento más débil: 4 de 11 casos retenidos de abstención y 6 de 25 casos de estrés responden con un saldo cuando la evidencia es ambigua.
-- El entrenamiento no es reproducible bit a bit; una repetición del comando de reproducción obtuvo 34/40 = 0,850 en el mismo conjunto retenido.
-- La tarea es estrecha: solo rupias, una factura por prompt, sin multi-divisa y sin parsing de PDF.
-- Solo se adaptan las proyecciones de atención; los pesos de los expertos están congelados, lo que limita la adaptación a conocimiento específico del dominio.
-- El idioma soportado es únicamente indonesio; no se documenta rendimiento en otros idiomas.
-- Riesgo de alucinación en importes y en identificadores de factura cuando la referencia bancaria es ambigua.
-- La licencia Apache 2.0 cubre el adaptador, pero el uso comercial debe verificar también las condiciones del modelo base `openai/gpt-oss-20b`.
-- La fecha del sistema se congeló en 2026-12-02 durante el entrenamiento y la evaluación; no se documenta el comportamiento con otras fechas.
+- Todos los datos (37 de entrenamiento, 8 de ajuste, 40 y 160 de evaluacion) son sinteticos y generados por el propio autor; el 0,8625 mide generalizacion dentro de la distribucion de ese generador, no comprension de facturas del mundo real.
+- El adaptador queda por detras del modelo base con few-shot (0,94375) y con instruccion estricta de JSON (0,89375); la mejora principal es de conformidad de formato (de 40 respuestas con bloque de codigo a 1), no de contenido.
+- En los 120 items donde el base ya emite JSON parseable, el adaptador acierta menos que el base (104 frente a 108).
+- La abstencion no transfiere a un generador independiente: 2/20 en ambos lados en el conjunto de 80 items con formato distinto.
+- Sensibilidad al prompt: con few-shot el adaptador baja a 0,700; el protocolo servido es zero-shot.
+- Entrenamiento no reproducible como receta: la barrida de semillas produjo adaptadores entre 0,3125 y 0,800, ninguno por encima del umbral de cambio en el conjunto principal.
+- Idioma limitado al indonesio; no se documenta soporte de otros idiomas.
+- Requiere leer solo el canal `final` de Harmony y decodificar en greedy; otros ajustes de decodificacion no estan validados.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre exactitud en produccion; se recomienda validacion con datos reales antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jalesfeva/gpt-oss-20b-invoice-id-lora
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/jalesfeva/halo-invoice-reconciliation-data
-- Writeup completo con desglose de fallos por ítem: https://huggingface.co/spaces/jalesfeva/invoice-reconciliation
+- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/jalesfeva/halo-invoice-reconciliation-data
+- Writeup completo y desglose de fallos: https://huggingface.co/spaces/jalesfeva/invoice-reconciliation
+- Script SFT de Halo: https://github.com/whitecircle/halo
+- Competicion White Circle Halo: https://whitecircle.com/halo/competition/
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Repositorio de Halo (script de SFT): https://github.com/whitecircle/halo
-- Competición White Circle Halo: https://whitecircle.com/halo/competition/

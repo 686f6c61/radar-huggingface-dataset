@@ -105,6 +105,24 @@
       "dataset": "ARC-Challenge (Polish MT)",
       "metric": "acc_norm (0-shot, lm-eval 0.4.13)",
       "value": 46.59
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Global PIQA (Polish, non-parallel, cloze)",
+      "metric": "acc (0-shot, lm-eval 0.4.13)",
+      "value": 74
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Global PIQA (Polish, non-parallel, cloze)",
+      "metric": "acc_norm (0-shot, lm-eval 0.4.13)",
+      "value": 75
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "INCLUDE (Polish)",
+      "metric": "acc (0-shot, lm-eval 0.4.13)",
+      "value": 54.74
     }
   ],
   "sources": []

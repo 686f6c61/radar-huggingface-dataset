@@ -63,26 +63,21 @@
     {
       "task": "Does a Ukrainian comment need a polite rewrite?",
       "dataset": "Locked policy-labelled test (2,000 comments from held-out Telegram channels)",
-      "metric": "Recall at threshold 0.208",
-      "value": 0.599
+      "metric": "Recall at threshold 0.5",
+      "value": 0.498
     },
     {
       "task": "Does a Ukrainian comment need a polite rewrite?",
       "dataset": "Locked policy-labelled test (2,000 comments from held-out Telegram channels)",
-      "metric": "Precision at threshold 0.208",
-      "value": 0.907
+      "metric": "Precision at threshold 0.5",
+      "value": 0.951
     }
   ],
   "sources": [
     {
-      "title": "Housto4/labeled-gaits-500k · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/Housto4/labeled-gaits-500k/viewer",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Housto4 (Ivan H) - Hugging Face",
-      "url": "https://huggingface.co/Housto4/datasets",
-      "snippet": "AI & ML interests ... Recent Activity updated a dataset about 2 months ago ... updated a dataset about 2 months ago"
+      "title": "Cybersecurity Best Practices — FBI",
+      "url": "https://www.fbi.gov/investigate/cyber/cybersecurity-best-practices",
+      "snippet": "The following security practices can help you better protect yourself from cyber adversaries."
     }
   ]
 }

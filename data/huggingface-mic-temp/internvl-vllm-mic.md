@@ -2,89 +2,93 @@
 
 ## Resumen
 
-`internvl-vllm-mic` es un artefacto de prueba (fixture) publicado por el usuario `huggingface-mic-temp` en Hugging Face. No se trata de un modelo utilizable, sino de una version reducida artificialmente del modelo multimodal `OpenGVLab/InternVL3-1B-hf`, generada para validar la integracion de InternVL con frameworks de inferencia y con las expectativas de contrato definidas en el repositorio `transformers-mic`. El propio autor lo etiqueta como `test-artifact` y advierte explicitamente de que no es un modelo usable.
+internvl-vllm-mic es un artefacto de prueba (test artifact) publicado por la organizacion huggingface-mic-temp. No es un modelo utilizable en produccion: se trata de una version reducida artificialmente del checkpoint OpenGVLab/InternVL3-1B-hf, generada para validar la integracion de la arquitectura InternVL con el motor de inferencia vLLM. El repositorio empaqueta pesos "slim" de 9.973.120 parametros, el manifiesto de contrato de integracion y las expectativas de framework que vLLM debe cumplir al cargar este tipo de modelo.
 
-El fixture conserva la arquitectura `InternVLForConditionalGeneration` del modelo original, pero reduce la configuracion a 2 capas en el codificador visual y 2 capas en el modelo de lenguaje, dando un total de 9.973.120 parametros. Los pesos son aleatorios (semilla 17), en bfloat16, y los ficheros del procesador y del tokenizador se copiaron byte a byte desde el checkpoint original para garantizar que el pipeline de preprocesado sea identico al real.
+La relevancia es puramente de ingenieria: sirve como fixture reproducible para tests de integracion continua del ecosistema Transformers/vLLM. El modelo conserva la arquitectura InternVLForConditionalGeneration (vision tower mas decoder de texto) pero con solo 2 capas en cada componente, y los pesos son aleatorios (semilla 17) en lugar de entrenados. Los ficheros de procesador (tokenizer, preprocessor, chat template) se copian byte a byte del InternVL3-1B-hf original, de modo que el pipeline de preprocesado es identico al real.
 
-Su relevancia es puramente de ingenieria: sirve como banco de pruebas ligero para verificar que la carga de pesos, el flujo de `pixel_values`, la tokenizacion y la sensibilidad de las entradas funcionan segun el contrato esperado antes de ejecutar pruebas costosas contra el checkpoint completo de 1B parametros. No debe evaluarse como modelo de produccion ni utilizarse para inferencia real.
+Por tanto, cualquier evaluacion de capacidades, calidad o rendimiento sobre este repositorio carece de sentido: los logits no codifican conocimiento. Su valor esta en verificar contratos de carga, nombres de tensores, dtypes (bfloat16 por defecto, con soporte finito en float32 y float16) y comportamiento del backend de vLLM antes de ejecutar tests contra el checkpoint completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | InternVLForConditionalGeneration (vision encoder + LLM, transformer multimodal) |
+| Arquitectura | InternVLForConditionalGeneration (vision encoder + decoder de texto, transformer) |
 | Parametros totales | 9.973.120 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; soporte finito verificado tambien en float32 y float16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo replica la arquitectura del checkpoint base `OpenGVLab/InternVL3-1B-hf`: un codificador visual acoplado a un modelo de lenguaje bajo la clase `InternVLForConditionalGeneration`. La version fixture aplica la regla generica de reduccion de `sweep.py` del proyecto `transformers-mic`, dejando `vision num_hidden_layers = 2` y `text num_hidden_layers = 2`. Los nombres de tensores coinciden exactamente con los del checkpoint real, de modo que cualquier codigo que cargue el modelo original puede cargar el fixture sin cambios en el mapeo de pesos.
+El modelo replica la clase InternVLForConditionalGeneration del checkpoint OpenGVLab/InternVL3-1B-hf, pero con la configuracion reducida mediante la regla generica de sweep.py del repositorio transformers-mic: 2 capas en el modulo de vision y 2 capas en el modulo de texto. Mantiene exactamente los mismos nombres de tensores que el checkpoint real, de forma que las herramientas de carga y los sharding maps de vLLM se ejercitan con la misma topologia de parametros.
 
-No hubo entrenamiento. Los pesos se inicializaron aleatoriamente con semilla 17 y se validaron mediante una puerta de sensibilidad a las entradas: cada perturbacion de las entradas del contrato desplazo los logits al menos 0,001 (la mas debil, `pixel_values:halve`, produjo 0,00977). Los ficheros de procesador y tokenizador (`tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `preprocessor_config.json`, `processor_config.json`, `chat_template.jinja`, `special_tokens_map.json`, `added_tokens.json`, `generation_config.json`) se copiaron byte a byte desde el modelo original. Los pesos son finitos en float32, bfloat16 y float16 tanto en forward como en calculo de perdida y gradientes.
+No hubo entrenamiento. Los pesos se inicializan aleatoriamente con semilla 17 y se aceptaron porque superaron la puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato desplaza los logits al menos 0,001 (el caso mas debil, `pixel_values:halve`, produce 0,00977). Los ficheros de procesador (added_tokens.json, chat_template.jinja, generation_config.json, merges.txt, preprocessor_config.json, processor_config.json, special_tokens_map.json, tokenizer.json, tokenizer_config.json, vocab.json) se copian byte a byte del modelo base. El fixture se identifica con la clave 5034ca06cb0c y cubre todos los checkpoints cuyos ficheros de procesador son identicos y cuya config coincide tras el shrink.
 
 ## Capacidades
 
-- Carga y ejecucion del pipeline multimodal de InternVL con nombres de tensores identicos al checkpoint real.
-- Verificacion de contratos de integracion para frameworks (por ejemplo, vLLM) mediante el manifiesto `integration.json`.
-- Pruebas de sensibilidad de entradas sobre `pixel_values` y tokens de texto.
-- Validacion de ficheros de procesador y tokenizador copiados del modelo base.
-- Ejecucion en float32, bfloat16 y float16 sin valores no finitos.
-- No dispone de capacidades generativas reales: los pesos son aleatorios y no producen texto ni descripciones coherentes.
+- Carga y ejecucion en vLLM con dos backends documentados: el backend Transformers y el codigo de modelo propio de vLLM.
+- Verificacion de contrato de integracion: manifiesto en integration.json con expectativas de framework por backend.
+- Ejercicio del pipeline de vision-lenguaje: preprocesado de imagenes (pixel_values) y texto con el processor original de InternVL3-1B-hf.
+- Validacion de nombres de tensores y dtypes: forward, loss y gradientes finitos en float32, bfloat16 y float16.
+- No soporta generacion de texto con conocimiento, razonamiento, codigo, matematicas, tool calling ni capacidades agenticas: los pesos son aleatorios y no codifican ninguna habilidad.
+- No hay capacidades multilingues reales; el tokenizer es el del modelo base, pero el modelo no produce salidas coherentes.
 
 ## Casos de uso
 
-- Pruebas de integracion en CI: ejecutar el fixture en pipelines de integracion continua para verificar que la carga de `InternVLForConditionalGeneration` y el mapeo de tensores no se rompen tras cambios en el codigo, sin necesidad de descargar el checkpoint de 1B.
-- Validacion de contrato en vLLM: comprobar que el framework acepta la configuracion, el procesador y los nombres de tensores del modelo antes de desplegar el checkpoint real.
-- Desarrollo de adaptadores de tokenizacion: al copiarse los ficheros de tokenizer byte a byte, sirve para depurar plantillas de chat y preprocesado de imagen sin coste de computo.
-- Pruebas de regresion de preprocesado visual: verificar que perturbaciones en `pixel_values` producen cambios medibles en los logits, detectando roturas en el pipeline de vision.
-- Validacion de dtypes: comprobar que el codigo de carga funciona en float32, bfloat16 y float16 antes de pasar al modelo completo.
-- Documentacion y ejemplos de integracion: usar el fixture en tutoriales y tests de repositorios que necesiten un modelo InternVL ligero y reproducible.
+- Tests de integracion continua de vLLM: ejecutar el fixture en cada PR del motor para detectar regresiones en la carga de arquitecturas InternVL sin descargar el checkpoint completo de 1B parametros.
+- Validacion de contratos de framework: comparar el comportamiento observado contra las expectativas declaradas en integrations/vllm/transformers/expectations e integrations/vllm/vllm/expectations.
+- Pruebas de sharding y nombres de tensores: verificar que los mapeos de parametros del checkpoint real (mismos nombres) se resuelven correctamente antes de escalar a GPUs multiples.
+- Smoke tests de preprocesado multimodal: comprobar que el processor copiado byte a byte produce tensores con la forma esperada para pixel_values y tokens de texto.
+- Verificacion de dtypes: asegurar que el pipeline soporta bfloat16 por defecto y que forward, loss y gradientes son finitos tambien en float32 y float16.
+- Desarrollo de herramientas de inspeccion de modelos: usar un repositorio de 0,0 GB y 10M parametros para iterar rapidamente en utilidades de analisis de safetensors sin coste de almacenamiento.
+- Reproducibilidad de fixtures: reconstruir el artefacto con `python example/build_fixtures.py --fixture internvl-vllm-mic` y comparar hashes registrados en build.json.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo es un artefacto de prueba con pesos aleatorios, por lo que cualquier metrica de calidad (MMLU, HumanEval, GSM8K, etc.) carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K, etc.) seria meaningless y no se reporta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con 9,97 M de parametros en bfloat16 (aproximadamente 20 MB de pesos) mas overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien ejecutable en CPU.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
-- Opciones de despliegue: `transformers` (segun `integrations/transformers/usage.md`), vLLM (objetivo declarado del fixture) y cualquier runtime compatible con safetensors.
-- Latencia y throughput: no disponibles; al ser un fixture, no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 para los 9,97M parametros (mas overhead de activaciones y del processor de vision); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquiera con soporte de bfloat16 o float16; no requiere A100 ni H100. Una GTX 16xx o superior es suficiente.
+- Cabe en GPU consumer: si, incluidas iGPU con suficiente memoria compartida para el runtime de vLLM.
+- Opciones de despliegue: vLLM (backend Transformers y codigo propio de vLLM, segun la documentacion del repo); otros motores no estan cubiertos por el contrato.
+- Latencia y throughput estimados: no disponible; no se han publicado mediciones y, al ser un fixture, no son representativas del modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia |
-|---|---|---|---|---|
-| internvl-vllm-mic | 9,97 M | no disponible | Fixture de prueba | no disponible |
-| OpenGVLab/InternVL3-1B-hf | ~1 B | no disponible | Modelo multimodal real | no disponible |
-| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Pruebas de integracion | no disponible |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| internvl-vllm-mic (este) | 9,97M | no disponible | Fixture de test para vLLM | no disponible | Hugging Face, 69 descargas |
+| OpenGVLab/InternVL3-1B-hf | ~1B | no disponible | Modelo vision-lenguaje real | no disponible | Hugging Face |
+| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Tests de integracion de otras arquitecturas | no disponible | Hugging Face (org huggingface-mic-temp) |
 
-La comparativa relevante es con su modelo base: el fixture conserva la arquitectura y los ficheros de procesado, pero sustituye los pesos entrenados por pesos aleatorios y reduce las capas. No es un sustituto funcional del checkpoint original en ninguna tarea de calidad.
+La comparacion con modelos de produccion de la misma categoria (p. ej. otros VLM de ~1B) no procede: este repositorio no es un modelo funcional. Frente a su modelo base, la unica diferencia relevante es el tamano (10M vs ~1B) y que los pesos son aleatorios.
 
 ## Limitaciones y advertencias
 
-- No es un modelo usable: los pesos son aleatorios y las salidas no tienen significado.
-- Etiquetado como `test-artifact` para excluirlo de busquedas de modelos candidatos.
-- Licencia no especificada en la informacion disponible; no debe asumirse uso comercial.
-- Sin datos de idiomas soportados ni de contexto maximo.
-- No se han publicado benchmarks ni evaluaciones de sesgo o alucinacion.
-- El repositorio tiene 0 descargas y 0 likes, lo que refleja su naturaleza de artefacto interno.
-- Cualquier resultado de inferencia obtenido con este fixture no es extrapolable al modelo `InternVL3-1B-hf`.
+- No es un modelo utilizable: los pesos son aleatorios (semilla 17); las salidas no tienen significado y no deben usarse para inferencia real.
+- Etiquetado explicitamente como test-artifact para excluirlo de busquedas de modelos candidatos; no emplear en produccion ni en evaluaciones de calidad.
+- Licencia no disponible: no se puede asumir uso comercial permitido; consultar la licencia del modelo base OpenGVLab/InternVL3-1B-hf antes de cualquier reutilizacion.
+- El repositorio no incluye todos los ficheros generados: el propio autor indica que el resto debe reconstruirse con el script build_fixtures.py.
+- La configuracion reducida (2 capas de vision y 2 de texto) no representa el comportamiento numerico del checkpoint completo; los tests de rendimiento o de calidad no son extrapolables.
+- Dependencia de la version de vLLM y Transformers: el contrato esta fijado a las versiones registradas en build.json; cambios de version pueden invalidar las expectativas.
+- Riesgo de confusion al buscar "InternVL3-1B": verificar siempre el autor (huggingface-mic-temp) y las tags antes de descargar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/internvl-vllm-mic
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3-1B-hf
-- Manifiesto de contrato (`integration.json`): https://huggingface.co/huggingface-mic-temp/internvl-vllm-mic/blob/main/integration.json
-- Uso con Transformers: https://huggingface.co/huggingface-mic-temp/internvl-vllm-mic/blob/main/integrations/transformers/usage.md
-- Expectativas de Transformers: https://huggingface.co/huggingface-mic-temp/internvl-vllm-mic/tree/main/integrations/transformers/expectations
-- Procedencia del fixture (`build.json`): https://huggingface.co/huggingface-mic-temp/internvl-vllm-mic/blob/main/build.json
-- Documentacion del proceso de reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/internvl-vllm-mic.html
-- Repositorio `transformers-mic` (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
-- Script de construccion (`build_fixtures.py`): https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Manifiesto de contrato: integration.json (en el repositorio)
+- Uso en vLLM (backend Transformers): integrations/vllm/transformers/usage.md
+- Expectativas en vLLM (backend Transformers): integrations/vllm/transformers/expectations
+- Uso en vLLM (codigo propio de vLLM): integrations/vllm/vllm/usage.md
+- Expectativas en vLLM (codigo propio de vLLM): integrations/vllm/vllm/expectations
+- Procedencia del fixture: build.json
+- Explicacion del shrink: https://huggingface-mic-mic-coverage.static.hf.space/shrink/internvl-vllm-mic.html
+- Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
+- Script de construccion: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Regla de shrink: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py

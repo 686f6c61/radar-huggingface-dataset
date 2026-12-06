@@ -2,88 +2,106 @@
 
 ## Resumen
 
-GPT T1 es el modelo de lenguaje asociado al dispositivo Tawkeed T1, desarrollado por Tawkeed (tawkeed-sa). Se trata de una adaptación del modelo base Qwen/Qwen3.5-122B-A10B, un transformer de mezcla de expertos (MoE) con 125.086.497.008 parámetros totales y aproximadamente 10.000 millones de parámetros activos por token. El modelo acepta entradas de texto e imagen (pipeline image-text-to-text) y declara una longitud de contexto de 262.144 tokens.
+GPT T1 es la variante de gran tamano de la familia de modelos de Tawkeed, disenada para ejecutarse en el dispositivo Tawkeed T1, un equipo con dos GPU NVIDIA RTX PRO 6000 Blackwell Max-Q que suman 192 GB de memoria. No se trata de un modelo entrenado desde cero: es una copia byte a byte del checkpoint cuantizado de NVIDIA `nvidia/GLM-5.3-Flash-FP4-Local`, a su vez derivado del modelo base `zai-org/GLM-5.3-Flash` de Z.ai mediante destilacion con conciencia de cuantizacion. Tawkeed lo empaqueta, anade las licencias correspondientes y planifica un post-entrenamiento posterior sobre arabe dialectal saudí.
 
-El repositorio publicado contiene, según la propia model card, los pesos originales en BF16 de Qwen3.5-122B-A10B sin modificar, con un tamaño aproximado de 250 GB. Tawkeed indica que una build cuantizada a 4 bits, dimensionada para el dispositivo T1 (una o dos NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB cada una), reemplazará a estos pesos más adelante. Por tanto, en el momento de la publicación no existe todavía una versión específicamente adaptada ni cuantizada por Tawkeed.
+El modelo es un transformer de mezcla de expertos (MoE) con 320 000 millones de parametros totales y 18 000 millones activos por token, combinando atencion dispersa (sparse) y atencion lineal en una arquitectura hibrida. Acepta texto, imagenes y video como entrada, y declara una ventana de contexto de hasta 1 millon de tokens. Su relevancia actual reside en que demuestra la viabilidad de servir un MoE de este tamano en hardware de estacion de trabajo (dos GPU Blackwell Max-Q) gracias a una cuantizacion mixta NVFP4/MXFP8 con perdida de precision minima.
 
-La relevancia actual del modelo es limitada como artefacto independiente: al tratarse de pesos idénticos al modelo base, sus capacidades y rendimiento son los de Qwen3.5-122B-A10B. Su interés radica en formar parte de una familia de tres modelos (gpt-t1-mini, gpt-t1 y gpt-t1-max) pensada para desplegarse en hardware de borde o estaciones de trabajo con GPUs Blackwell de gran memoria, y en que la licencia Apache-2.0 facilita su reutilización comercial.
+El checkpoint ocupa unos 177,5 GB en disco y requiere aproximadamente 166 GiB de memoria de GPU en uso, por lo que no cabe en una sola GPU consumer. La licencia es la NVIDIA Open Model Agreement, mas restrictiva que la MIT del modelo base, lo que condiciona su uso comercial. El modelo aun no ha sido medido en el dispositivo T1 segun la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE); 256 expertos, 8 activos por token |
-| Parametros totales | 125.086.497.008 |
-| Parametros activos | Aproximadamente 10.000 millones por token |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BF16 en el repositorio actual; build a 4 bits anunciada por Tawkeed (no publicada) |
-| Idiomas soportados | Árabe (ar) e inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (BF16) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con atencion hibrida dispersa y lineal |
+| Parametros totales | 341 965 141 662 (~320B declarados en la model card) |
+| Parametros activos | ~18B por token |
+| Longitud de contexto | Hasta 1 000 000 tokens |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP8 (atencion); 4-bit y 8-bit |
+| Idiomas soportados | Arabe (ar), ingles (en) |
+| Licencia | NVIDIA Open Model Agreement (modelo base bajo MIT) |
+| Formato de pesos | safetensors |
+| Modalidades de entrada | Texto, imagen y video |
+| Modelo base | zai-org/GLM-5.3-Flash |
+| Checkpoint de origen | nvidia/GLM-5.3-Flash-FP4-Local (revision 76348ddb2be2e35e39ecfc00e75dc07703f4f3d5) |
+| Tamano del repositorio | 177,5 GB |
+| Libreria | transformers |
+| Hardware de referencia | 2x NVIDIA RTX PRO 6000 Blackwell Max-Q (192 GB); 2x NVIDIA DGX Spark |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con 256 expertos y 8 activos por token, lo que da lugar a unos 10.000 millones de parámetros activos sobre un total de 125.086.497.008. Esta configuración permite mantener una capacidad de parámetros elevada con un coste computacional por token muy inferior al de un modelo denso del mismo tamaño. El contexto declarado es de 262.144 tokens y la modalidad de entrada incluye texto e imágenes.
+La arquitectura es un transformer de mezcla de expertos con 320 000 millones de parametros totales y 18 000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Incorpora un esquema de atencion hibrida que combina atencion dispersa con atencion lineal, disenado para sostener contextos de hasta 1 millon de tokens sin que el coste cuadratico de la atencion estandar resulte prohibitivo.
 
-No se dispone de información sobre el proceso de entrenamiento (número de tokens, composición del dataset, fases de RLHF o DPO) ni sobre innovaciones técnicas específicas más allá de lo indicado en la model card. Tampoco se detalla si Tawkeed ha realizado ajuste fino adicional: la propia card afirma que los pesos del repositorio son idénticos a los de Qwen3.5-122B-A10B, por lo que las características de entrenamiento son las del modelo base, cuyos detalles no se incluyen en la información disponible.
+El entrenamiento original corresponde a Z.ai (modelo GLM-5.3-Flash, bajo licencia MIT); la model card no detalla el volumen de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. La contribucion de NVIDIA es una cuantizacion con destilacion con conciencia de cuantizacion (quantization-aware distillation): los expertos enrutados se almacenan en NVFP4 (4 bits) y la atencion en MXFP8 (8 bits), preservando casi intacta la calidad del modelo en BF16. Tawkeed no reentrena ni modifica los pesos: todos los ficheros, salvo la model card y los documentos de licencia, son identicos byte a byte al checkpoint de NVIDIA. Esta previsto un post-entrenamiento sobre arabe dialectal saudí que se publicara en el mismo repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en árabe e inglés.
-- Procesamiento de entradas multimodales de texto e imagen (pipeline image-text-to-text).
-- Razonamiento y respuesta en contextos largos de hasta 262.144 tokens.
-- Mezcla de expertos con 8 expertos activos por token, orientada a eficiencia computacional.
-- Capacidades de código, matemáticas y tool calling: no disponibles en la información proporcionada (se heredarían del modelo base Qwen3.5-122B-A10B, pero no se detallan en la card).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión avanzada o audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 1M tokens).
+- Razonamiento complejo y resolucion de problemas, con resultados altos en GPQA Diamond (91,3% en 4 bits).
+- Comprension de imagenes y video ademas de texto (pipeline image-text-to-text).
+- Uso de herramientas y function calling, evaluado con ToolEvalBench (92,4% en 4 bits).
+- Capacidades multilingues limitadas a arabe e ingles segun la model card.
+- Perfilada para flujos de agentes y razonamiento multi-paso dada su puntuacion en ToolEvalBench.
+- Modo de razonamiento extendido: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional bilingüe árabe-inglés: el modelo declara soporte para ambos idiomas y un contexto de 262.144 tokens, lo que permite mantener conversaciones multi-turno extensas con historial completo sin truncamiento.
-- Procesamiento de documentos con imágenes: al aceptar entradas image-text-to-text, puede emplearse para extraer y razonar sobre información contenida en capturas, formularios escaneados o diagramas combinados con texto.
-- Despliegue en estación de trabajo con GPUs Blackwell: la familia T1 está diseñada para ejecutarse en una o dos NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB, lo que habilita inferencia local de un modelo de 125B parámetros en entornos con requisitos de privacidad.
-- Análisis de corpus largos: con 262.144 tokens de contexto, resulta adecuado para resumir o consultar documentación técnica extensa, contratos o expedientes completos en una sola pasada.
-- Base para cuantización y despliegue propio: al publicarse los pesos BF16 íntegros, un equipo puede generar sus propias cuantizaciones (por ejemplo, a 4 bits) y servir el modelo con su propio stack.
-- Prototipado de aplicaciones multimodales: sirve como referencia para evaluar el comportamiento de Qwen3.5-122B-A10B antes de adoptar la build optimizada de Tawkeed.
-- Investigación sobre MoE a gran escala: la disponibilidad de pesos Apache-2.0 permite estudiar el enrutamiento de 256 expertos y el comportamiento con 8 expertos activos por token.
+- Asistencia conversacional en dispositivos T1: el modelo se sirve localmente en el equipo Tawkeed T1 (dos GPU, 192 GB) para atender conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales extensos o documentos completos en memoria sin truncar.
+- Analisis de documentos largos con imagenes: al aceptar texto e imagen, puede procesar informes escaneados, capturas o diagramas junto con el texto asociado dentro de una misma ventana de contexto, util para auditoria documental en local.
+- Agentes con uso de herramientas: su rendimiento en ToolEvalBench (92,4%) lo hace adecuado para orquestar llamadas a APIs y flujos multi-paso en entornos donde los datos no pueden salir del dispositivo.
+- Procesamiento de video para resumenes: la entrada de video permite generar descripciones o resumenes de grabaciones, aplicable a transcripcion asistida o vigilancia con analisis semantico en local.
+- Razonamiento tecnico y cientifico: con un 91,3% en GPQA Diamond, es apto para asistir en preguntas de nivel experto en dominios cientificos, siempre con verificacion humana por el riesgo de alucinacion.
+- Atencion al cliente en arabe e ingles: pensado para despliegues en Arabia Saudi, con un post-entrenamiento futuro en dialecto saudí que mejorara la naturalidad de las respuestas en ese registro.
+- Inferencia en estacion de trabajo sin nube: al caber en dos GPU RTX PRO 6000 Blackwell Max-Q, permite desplegar un MoE de 320B en infraestructura propia con requisitos de soberania de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos reportados por NVIDIA comparando el checkpoint cuantizado con el modelo base en BF16:
+
+| Benchmark | BF16 (modelo base) | 4 bits (estos pesos) |
+|---|---|---|
+| GPQA Diamond | 92,1% | 91,3% |
+| ToolEvalBench | 91,9% | 92,4% |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni mediciones de latencia o throughput en el dispositivo T1.
 
 ## Requisitos de hardware
 
-- Pesos BF16: aproximadamente 250 GB, según el tamaño del repositorio. No caben en una sola GPU de 96 GB.
-- Dispositivo objetivo declarado: Tawkeed T1, con una o dos NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB cada una (96 o 192 GB de VRAM). La build a 4 bits, aún no publicada, está dimensionada para este hardware.
-- Para ejecutar los pesos BF16 actuales se necesita hardware con al menos ~250 GB de memoria GPU agregada (por ejemplo, varias A100 80 GB, H100 80 GB o configuraciones multi-GPU equivalentes).
-- No cabe en GPUs de consumo (RTX 4090, 3090, etc.) en BF16.
-- Opciones de despliegue: la model card remite a las instrucciones de servicio de Qwen/Qwen3.5-122B-A10B; no se especifican frameworks concretos (vLLM, TGI, llama.cpp, Ollama) en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: unos 166 GiB de memoria de GPU en uso; repositorio de 177,5 GB en disco.
+- GPU de referencia: 2x NVIDIA RTX PRO 6000 Blackwell Max-Q (192 GB en total); tambien probado en 2x NVIDIA DGX Spark.
+- No cabe en una GPU consumer individual; requiere configuracion multi-GPU.
+- Existe una variante prevista para una sola GPU basada en el GGUF de Unsloth (`unsloth/GLM-5.3-Flash-GGUF`, UD-Q4_K_XL) servida con llama.cpp y parte del modelo en memoria del sistema, pero no esta en este repositorio ni ha sido medida en un T1.
+- Despliegue: transformers y vLLM; segun la model card, hasta que vLLM upstream soporte el formato de escala de este checkpoint se necesita un contenedor comunitario de vLLM indicado en la tarjeta del build de origen.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt-t1 (este modelo) | 125.086.497.008 | ~10B | 262.144 | Apache-2.0 | Pesos BF16 publicados; build 4-bit anunciada |
-| Qwen/Qwen3.5-122B-A10B | ~122B (según nombre) | ~10B | No disponible en la información | No disponible en la información | Modelo base referenciado |
-| gpt-t1-mini | No disponible | No disponible | No disponible | No disponible | Familia T1, dispositivo T1 Mini (32 o 48 GB) |
-| gpt-t1-max | No disponible | No disponible | No disponible | No disponible | Familia T1, dispositivo T1 Max (384 GB, cuatro GPUs) |
+| gpt-t1 (este) | ~320B (341,9B reales) | ~18B | 1M | NVIDIA Open Model Agreement | Hugging Face, 177,5 GB |
+| gpt-t1-max | no disponible | no disponible | no disponible | no disponible | Hugging Face (base DeepSeek-V4.1-Flash-1017) |
+| gpt-t1-mini | no disponible | no disponible | no disponible | no disponible | Hugging Face (base Qwen3.8-27B, 32/48 GB) |
+| zai-org/GLM-5.3-Flash | ~320B | ~18B | 1M | MIT | Hugging Face (modelo base) |
+
+No se dispone de datos de rendimiento de los modelos de la familia distintos de gpt-t1 ni de comparaciones con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos publicados son idénticos a Qwen3.5-122B-A10B; no incorporan ajuste ni cuantización específica de Tawkeed en el momento de la publicación.
-- El repositorio ocupa 250,2 GB en BF16 y no cabe en el dispositivo objetivo hasta que se publique la build a 4 bits anunciada.
-- Idiomas declarados limitados a árabe e inglés; el rendimiento en otros idiomas no está documentado.
-- No hay información sobre sesgos, tasas de alucinación ni evaluaciones de seguridad.
-- No se han publicado benchmarks propios que permitan verificar el rendimiento frente al modelo base.
-- Aunque la licencia es Apache-2.0, conviene revisar el archivo `LICENSE` del repositorio y las condiciones del modelo base Qwen para uso comercial en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria documentada.
-- No se especifican frameworks de servicio compatibles ni requisitos de software más allá de `transformers`.
+- Licencia NVIDIA Open Model Agreement: mas restrictiva que la MIT del modelo base; revisar condiciones antes de uso comercial o redistribucion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks de razonamiento no garantizan correccion factual.
+- Idiomas limitados a arabe e ingles; el post-entrenamiento en dialecto saudí aun no esta publicado, por lo que la calidad en ese registro no esta garantizada.
+- La cuantizacion 4-bit introduce una perdida pequena pero real de precision (GPQA 92,1% a 91,3%).
+- El modelo no ha sido medido en el dispositivo T1 segun la model card; el rendimiento real en produccion esta por validar.
+- Dependencia de un contenedor comunitario de vLLM hasta que el soporte upstream del formato de escala este disponible, lo que anade riesgo operativo.
+- Requiere hardware multi-GPU de gama alta; no es desplegable en una sola GPU consumer.
+- El checkpoint es una copia sin modificar de NVIDIA; cualquier problema del build original se hereda.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tawkeed-sa/gpt-t1
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
-- gpt-t1-mini: https://huggingface.co/tawkeed-sa/gpt-t1-mini
-- gpt-t1-max: https://huggingface.co/tawkeed-sa/gpt-t1-max
-- Sitio del desarrollador: https://tawkeed.ai
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Checkpoint de NVIDIA: https://huggingface.co/nvidia/GLM-5.3-Flash-FP4-Local
+- GGUF de Unsloth: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Variante mini: https://huggingface.co/tawkeed-sa/gpt-t1-mini
+- Variante max: https://huggingface.co/tawkeed-sa/gpt-t1-max
+- Sitio de Tawkeed: https://tawkeed.ai
+- Licencia NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/

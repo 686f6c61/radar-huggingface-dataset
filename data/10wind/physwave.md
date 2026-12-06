@@ -2,91 +2,88 @@
 
 ## Resumen
 
-PhysWave es un modelo de generacion de audio espacial presentado en el articulo "PhysWave: Physics-Guided Latent Diffusion Models for Controllable Spatial Audio Generation" (EMNLP 2026), obra de Lingfeng Yao, Chenpei Huang, Xingke Yang, Ziye Geng, Changqing Luo, Hao Wang, Jiang Liu y Miao Pan. El repositorio de Hugging Face lo publica el usuario 10wind bajo licencia Apache 2.0 y contiene los checkpoints preentrenados que acompanan al articulo.
+PhysWave es un modelo de difusion latente para la generacion de audio espacial controlable, presentado en el articulo "PhysWave: Physics-Guided Latent Diffusion Models for Controllable Spatial Audio Generation" (EMNLP 2026). Lo desarrolla un equipo academico encabezado por Lingfeng Yao, con autores de varias instituciones, y se distribuye a traves del repositorio de Hugging Face del usuario 10wind. El modelo genera audio espacial de fuente unica a partir de una caption acustica y una serie de waypoints (puntos de trayectoria), o bien a partir de una instruccion en lenguaje natural que se parsea mediante una API externa.
 
-El modelo genera audio espacial de fuente unica a partir de una descripcion acustica (caption) y una serie de waypoints que indican la posicion de la fuente, o bien a partir de una instruccion en lenguaje natural que se parsea mediante una API externa (Gemini u OpenRouter). La salida es aproximadamente 10 segundos de audio ambisonico de primer orden a 16 kHz, con los canales en orden W, X, Y, Z, lo que exige un decodificador ambisonico para su escucha espacial.
+La salida es aproximadamente 10 segundos de audio ambisonico de primer orden a 16 kHz, en orden de canales W, X, Y, Z, lo que permite escuchar la escena con un decodificador ambisonico. La propuesta relevante es el control fisico de la posicion y el movimiento de la fuente sonora dentro del campo espacial, algo que los modelos text-to-audio convencionales no ofrecen de forma nativa. Se publica en dos checkpoints que deben usarse conjuntamente: un modelo de difusion condicionado por texto y waypoints (`physwave.ckpt`) y un VAE de audio de cuatro canales (`vae.ckpt`).
 
-Se trata de un modelo de difusion latente guiado por fisica, compuesto por dos checkpoints que deben usarse conjuntamente: un modelo de difusion condicionado por texto y waypoints (`physwave.ckpt`) y un VAE de audio de cuatro canales (`vae.ckpt`). Su relevancia actual reside en el control explicito de la posicion de la fuente en la generacion, un aspecto poco cubierto por los modelos text-to-audio convencionales, que habitualmente producen audio mono o estereo sin informacion direccional utilizable.
+El modelo esta pensado exclusivamente para investigacion: la licencia CC BY-NC 4.0 y las restricciones de los datasets de origen impiden el uso comercial tanto de los pesos como del audio generado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion latente guiada por fisica, con VAE de audio de cuatro canales; el articulo la describe como "physics-guided latent diffusion" |
+| Arquitectura | Difusion latente con VAE de audio de cuatro canales (no se detalla el backbone del denoiser) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la condicion de entrada es texto y waypoints, no una secuencia larga) |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen sin cuantizar en formato `.ckpt` |
-| Idiomas soportados | en (ingles), segun los metadatos del repositorio y la model card |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.ckpt` (PyTorch) para `physwave.ckpt` y `vae.ckpt`, mas `config.json` con el formato de audio y los checkpoints |
-
-Otros datos del repositorio: pipeline declarado `text-to-audio`, tamano del repositorio 5,5 GB, 0 descargas y 0 likes en el momento de la consulta, creado el 28 de septiembre de 2026 y actualizado el 6 de octubre de 2026.
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (salida fija de ~10 s de audio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | CC BY-NC 4.0 (pesos, solo uso no comercial); codigo de inferencia Apache-2.0 |
+| Formato de pesos | `.ckpt` (PyTorch), junto con `config.json` |
 
 ## Arquitectura y entrenamiento
 
-PhysWave es un modelo de difusion latente aplicado al audio, no un transformer autorregresivo ni un modelo de espacio de estados. La generacion se realiza en el espacio latente de un VAE de audio de cuatro canales, lo que explica que la salida sea directamente una representacion ambisonica de primer orden (W, X, Y, Z) en lugar de una senal mono o estereo. El condicionamiento combina dos senales: una descripcion acustica en texto y una trayectoria de waypoints que determina la posicion de la fuente a lo largo del tiempo; alternativamente, una instruccion en lenguaje natural puede convertirse en esa condicion mediante una API externa (Gemini u OpenRouter), tal como se documenta en el repositorio de codigo.
+PhysWave es un modelo de difusion latente: un VAE de audio de cuatro canales comprime la senal ambisonica a un espacio latente y un modelo de difusion genera esos latentes condicionado por la caption acustica y los waypoints de trayectoria. La condicion de posicion y movimiento se integra de forma "guiada por fisica", segun el titulo del articulo, lo que permite controlar la ubicacion y el desplazamiento de la fuente sonora en el campo espacial. El VAE se distribuye como checkpoint independiente, lo que sugiere un entrenamiento en dos fases (VAE y luego difusion) al estilo de los modelos de audio latente tipo Stable Audio, con `stable_audio_tools` empaquetado en el repositorio de codigo.
 
-El adjetivo "guiado por fisica" del titulo apunta a que el entrenamiento incorpora restricciones o perdidas derivadas de la propagacion acustica, si bien la model card no detalla la formulacion concreta, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO. Tampoco se especifica el numero de parametros de la red de difusion ni del VAE. La configuracion de inferencia se controla mediante `config.json`, que describe el formato de audio y los ficheros de checkpoint; el ejemplo incluido en el repositorio es `examples/telephone_static.json`, que genera una fuente estatica de tipo telefono.
+El modelo se entreno sobre el PhysWave Dataset, un corpus renderizado (es decir, con audio espacial sintetizado a partir de fuentes mono) a partir de AudioCaps, WavCaps (subconjuntos FreeSound, BBC Sound Effects y AudioSet-SL), Clotho, ESC-50 y FSD50K. No se especifican en la informacion disponible el numero de tokens de audio, el tamano del dataset final ni si se emplearon tecnicas de alineacion como RLHF o DPO. La entrada en lenguaje natural no la procesa el propio modelo: se parsea mediante una API externa (Gemini u OpenRouter) configurable en el codigo.
 
 ## Capacidades
 
-- Generacion de audio espacial de fuente unica condicionada por texto y waypoints, con control explicito de la posicion de la fuente.
-- Generacion a partir de instrucciones en lenguaje natural, previo parseo mediante API externa (Gemini u OpenRouter) configurada en el repositorio de codigo.
-- Salida en formato ambisonico de primer orden con canales en orden W, X, Y, Z, apta para decodificacion binaural o para altavoces.
-- Duracion de salida de aproximadamente 10 segundos por generacion.
-- Frecuencia de muestreo de 16 kHz.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso ni comportamiento agentico.
-- No se documentan capacidades de vision, audio de entrada, transcripcion ni generacion de voz.
-- Cobertura idiomatica limitada al ingles segun los metadatos.
-- No se documenta un modo de razonamiento explicito ("thinking mode").
+- Generacion de audio espacial ambisonico de primer orden (canales W, X, Y, Z) de fuente unica, con unos 10 segundos de duracion a 16 kHz.
+- Condicionamiento por caption acustica mas waypoints, lo que permite definir la trayectoria y posicion de la fuente sonora.
+- Condicionamiento por instruccion en lenguaje natural, mediante un paso previo de parsing con una API de LLM (Gemini/OpenRouter).
+- Control espacial explicito: el usuario puede especificar donde esta la fuente y como se mueve, no solo que suena.
+- Formato de salida compatible con decodificadores ambisonicos para escucha binaural o multicanal.
+- Modelo unicamente en ingles; no se documenta soporte multilingue.
+- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Diseno de audio para videojuegos y experiencias VR: el modelo permite fijar mediante waypoints la posicion exacta de una fuente sonora, de modo que un disenador puede generar, por ejemplo, un telefono que suena en un punto concreto de la escena y decodificar despues el ambisonico al motor de audio espacial del titulo.
-- Postproduccion de video 360 y realidad virtual: la salida ambisonica de primer orden se integra en herramientas de mezcla espacial y se decodifica a binaural para cascos, con lo que se obtiene una pista direccional coherente sin necesidad de grabar en campo.
-- Prototipado rapido de escenas sonoras en el diseno de producto: para evaluar auriculares, altavoces o gafas con audio espacial se pueden generar estimulos controlados con una posicion conocida y comparar la reproduccion entre prototipos.
-- Investigacion en psicoacustica y percepcion espacial: al disponer de la trayectoria de la fuente como variable de entrada, es posible construir experimentos con estimulos parametrizados (velocidad, distancia, direccion) y medir umbrales de localizacion o efectos de precedencia.
-- Generacion de datos sinteticos para entrenar modelos de localizacion y separacion de fuentes: el modelo produce ambisonicos con metadatos de posicion, utiles como pares entrada-etiqueta en pipelines de aprendizaje supervisado.
-- Interfaces conversacionales de creacion de audio: la ruta de instruccion en lenguaje natural con parseo por API permite que un agente traduzca una peticion del usuario ("un coche que pasa de izquierda a derecha") a la condicion de caption y waypoints y devuelva el audio generado.
-- Educacion y demostraciones tecnicas: servir como ejemplo reproducible de difusion latente aplicada a audio espacial en cursos de procesamiento de senal o de generacion multimodal, siempre que se respete la cita academica indicada por los autores.
+- Investigacion en audio espacial: generacion de escenas controladas para estudiar percepcion espacial, localizacion de fuentes y tecnicas de decodificacion ambisonica, con ground truth de trayectoria conocido.
+- Prototipado de experiencias de audio inmersivo: crear rapidamente efectos sonoros que se mueven alrededor del oyente para validar ideas en realidad virtual o videojuegos antes de grabar o disenar el audio final.
+- Generacion de datasets sinteticos de audio espacial: producir pares de audio ambisonico y trayectoria para entrenar o evaluar modelos de separacion, localizacion o mejora espacial.
+- Sonorizacion de prototipos de video 360 y entornos XR: generar efectos puntuales de 10 segundos que se integren en maquetas de experiencias inmersivas.
+- Educacion y demostraciones: ilustrar conceptos de ambisonica y percepcion espacial con ejemplos generados bajo demanda a partir de una descripcion textual.
+- Pruebas de pipelines de decodificacion: usar la salida W/X/Y/Z como entrada de referencia para validar decodificadores binaurales (HRTF) o sistemas de reproduccion multicanal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card y los metadatos del repositorio no incluyen tablas comparativas con metricas objetivas ni subjetivas (por ejemplo, FAD, distancia de localizacion o puntuaciones MOS), y el articulo no se ha consultado en el marco de esta ficha. Cualquier cifra que se anadiese aqui seria una invencion, por lo que se omite.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia derivada del repositorio, los dos checkpoints suman 5,5 GB en disco, de modo que la carga de los pesos requiere del orden de 6 GB de memoria o mas, a lo que hay que sumar la memoria de activaciones del modelo de difusion y del VAE de cuatro canales.
-- GPU recomendadas: no disponible en la informacion proporcionada. Partiendo del tamano del repositorio y de la ausencia de cuantizacion publicada, una GPU de consumo reciente con 8 GB o mas podria ser suficiente, pero esta afirmacion es una estimacion y no esta confirmada por los autores.
-- Cabe en GPU de consumo: no confirmado; la estimacion anterior sugiere que si en tarjetas con 8-12 GB o mas, pero no hay validacion publicada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de difusion de audio. La via oficial es el repositorio de codigo del proyecto, descargando los pesos con `hf download 10wind/PhysWave config.json physwave.ckpt vae.ckpt --local-dir checkpoints` y ejecutando `python -m physwave --condition examples/telephone_static.json --output outputs/telephone.wav`.
-- Latencia y throughput estimados: no disponible. La salida por generacion es de unos 10 segundos de audio a 16 kHz.
-- Requisito adicional: para la escucha espacial se necesita un decodificador ambisonico externo, que no forma parte de los pesos publicados.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 5,5 GB, lo que da una cota inferior del espacio en disco necesario para ambos checkpoints.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, es plausible que quepa en GPUs de consumo con 8-16 GB de VRAM, pero no hay dato confirmado.
+- Cabe en consumer GPU: no confirmado.
+- Opciones de despliegue: inferencia mediante el repositorio de codigo oficial (`python -m physwave`), que usa los dos checkpoints `.ckpt` y `config.json`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de audio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye especificaciones verificables de modelos alternativos de generacion de audio espacial condicionada por texto, ni resultados comparativos publicados por los autores. Los modelos text-to-audio convencionales no ofrecen control posicional explicito mediante waypoints y su salida no es ambisonica, por lo que la comparacion exigiria datos que no se han facilitado en esta busqueda.
+| Modelo | Tipo | Salida espacial | Contexto/duracion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PhysWave | Difusion latente text-to-audio | Si, ambisonico de primer orden (W, X, Y, Z) | ~10 s, 16 kHz | CC BY-NC 4.0 | Pesos en Hugging Face |
+| Stable Audio Open | Difusion latente text-to-audio | No (estereo/mono) | Variable, 44,1 kHz | Community license | Pesos publicos |
+| AudioLDM 2 | Difusion latente text-to-audio | No (mono) | ~10 s, 16 kHz | CC BY-NC-SA | Pesos publicos |
+| Tango 2 | Difusion text-to-audio | No (estereo) | ~4-10 s | CC BY-NC 4.0 | Pesos publicos |
+
+La diferencia clave frente a estos modelos es el control espacial explicito mediante waypoints y la salida ambisonica, que ninguno de los alternativos ofrece de forma nativa. No hay datos de benchmarks que permitan comparar calidad objetiva.
 
 ## Limitaciones y advertencias
 
-- Fuente unica: el modelo esta disenado para generar una sola fuente sonora, no escenas con multiples fuentes simultaneas.
-- Duracion limitada: cada generacion produce aproximadamente 10 segundos de audio, sin mecanismo documentado de extension o concatenacion.
-- Frecuencia de muestreo baja: 16 kHz, inferior a la empleada habitualmente en produccion musical o de cine (44,1 kHz o 48 kHz).
-- Formato de salida especifico: ambisonico de primer orden en orden W, X, Y, Z; sin decodificador ambisonico la salida no resulta util para escucha directa.
-- Idioma: los metadatos solo declaran soporte de ingles, tanto para las descripciones acusticas como para las instrucciones en lenguaje natural.
-- Riesgo de alucinacion acustica: al ser un modelo de difusion generativo, puede producir contenido sonoro no solicitado o fisicamente inverosimil pese a la guia fisica declarada; no hay metricas publicadas que cuantifiquen este extremo.
-- Dependencia de una API externa: la ruta de instrucciones en lenguaje natural requiere configurar Gemini u OpenRouter, lo que anade un servicio de terceros y sus propias condiciones de uso y costes.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, con obligacion de conservar avisos de copyright y licencia; no se declaran restricciones adicionales. Los autores solicitan la cita academica correspondiente si se usa en investigacion.
-- Formato de pesos `.ckpt`: se trata del formato de checkpoint de PyTorch. Conviene verificar la procedencia y cargar los ficheros en un entorno controlado antes de deserializarlos, dado que este formato puede transportar codigo ejecutable.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin senales de uso en produccion ni de mantenimiento continuado por parte de la comunidad.
-- Ausencia de datos de rendimiento: no hay benchmarks publicados en la informacion disponible, por lo que no es posible estimar la calidad objetiva de la generacion antes de probarla.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial tanto de los pesos como del audio generado. Los datasets de origen (AudioCaps, WavCaps, Clotho, ESC-50, FSD50K) imponen ademas restricciones de investigacion y uso no comercial.
+- Solo fuente unica: no genera escenas con multiples fuentes simultaneas.
+- Salida limitada a ~10 segundos y 16 kHz, lo que restringe la calidad y la duracion de los clips.
+- Solo ingles: las captions e instrucciones deben estar en ingles.
+- Riesgo de alucinacion acustica: como todo modelo generativo, puede producir sonidos o trayectorias inconsistentes con la descripcion, especialmente con waypoints ambiguos.
+- Dependencia de una API externa (Gemini/OpenRouter) para el flujo de lenguaje natural, lo que anade coste, latencia y dependencia de terceros.
+- Requiere un decodificador ambisonico externo para la escucha espacial; la salida W/X/Y/Z no es directamente reproducible en reproductores estereo.
+- No hay informacion publica sobre sesgos del dataset, evaluacion de fidelidad espacial ni robustez en produccion; el modelo tiene 72 descargas y 2 likes, lo que indica una adopcion muy temprana.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/10wind/PhysWave
+- Hugging Face: https://huggingface.co/10wind/PhysWave
 - Codigo e instrucciones: https://github.com/lingfengyao/PhysWave
-- Articulo (arXiv 2608.29549): https://arxiv.org/abs/2608.29549
+- Articulo: https://arxiv.org/abs/2608.29549
 - Demos: https://lingfengyao.github.io/PhysWave/
-- Instrucciones de entrada en lenguaje natural: https://github.com/lingfengyao/PhysWave#natural-language-input
-- Cita (BibTeX): Yao, Lingfeng; Huang, Chenpei; Yang, Xingke; Geng, Ziye; Luo, Changqing; Wang, Hao; Liu, Jiang; Pan, Miao. "PhysWave: Physics-Guided Latent Diffusion Models for Controllable Spatial Audio Generation". EMNLP 2026.
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

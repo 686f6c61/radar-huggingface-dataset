@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Qwen2.5-Scratch-Bi-EN-0.5B-PT-stage2 es un modelo de embeddings de frases en ingles desarrollado por iamtatsuki05 dentro del proyecto MIREI. Se trata de una conversion del modelo base iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage2 (un Qwen2.5 de 0,5B entrenado desde cero) a un encoder bidireccional al estilo LLM2Vec, es decir, se elimina la mascara causal para permitir atencion bidireccional y se adapta la salida para producir representaciones vectoriales de frases y documentos.
+Qwen2.5-Scratch-Bi-EN-0.5B-PT-stage2 es un modelo de representaciones vectoriales de frases (sentence embeddings) en ingles, desarrollado por iamtatsuki05 dentro del proyecto MIREI. Convierte un modelo base de tipo decoder (Qwen2.5-Scratch-EN-0.5B-PT-stage2) en un encoder bidireccional siguiendo el enfoque LLM2Vec, con el objetivo de producir embeddings de frases y documentos de alta calidad para tareas de recuperacion, similitud semantica y busqueda.
 
-El modelo resuelve tareas de similitud semantica, recuperacion de informacion (retrieval) y feature extraction, exponiendo metodos especificos `encode_query` y `encode_document`. Con 494.032.768 parametros reales y una dimension de embedding de 896, se posiciona como una alternativa ligera para pipelines de busqueda semantica y RAG en ingles.
+El modelo cuenta con aproximadamente 494 millones de parametros totales, una dimension de embedding de 896 y una longitud maxima de secuencia de 32.768 tokens. Esta pensado para integrarse en pipelines de retrieval aumentado (RAG), busqueda semantica y clustering de textos, ofreciendo una alternativa ligera y entrenada desde cero frente a encoders clasicos como los de la familia BERT o los modelos de embeddings comerciales.
 
-Es relevante porque aplica la receta LLM2Vec a un modelo pequeno entrenado desde cero, lo que permite desplegar un encoder de frases con requisitos de hardware muy bajos (cabe en GPU de consumo) manteniendo una ventana de contexto de 32.768 tokens, muy superior a la de los encoders tipo BERT habituales.
+Su relevancia actual radica en el interes por reutilizar modelos decoder como encoders de embeddings (linea LLM2Vec) y en su licencia MIT, que facilita su uso comercial. La model card lo vincula a un articulo aceptado en NLP2026 y a un preprint en arXiv sobre arquitecturas encoder/decoder para sentence embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5 bidireccional (estilo LLM2Vec), transformer decoder adaptado a encoder |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Qwen2.5 (decoder convertido a encoder bidireccional estilo LLM2Vec) |
+| Parametros totales | 494.032.768 (~0.5B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta variantes GGUF/AWQ) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; la model card solo menciona bfloat16) |
 | Idiomas soportados | ingles |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 | Dimension de embedding | 896 |
-| Tokenizer | Qwen2.5, vocabulario de 151.936 tokens |
+| Vocabulario | 151.936 (tokenizer Qwen2.5) |
 | Codificacion posicional | RoPE |
 | Metrica de similitud | coseno |
-| Tamano del repo | 2,0 GB |
-| Libreria | transformers (con `trust_remote_code`) |
+| Modelo base | iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un Qwen2.5 de aproximadamente 0,5B de parametros entrenado desde cero (prefijo "Scratch" en el nombre) y lo transforma en un encoder bidireccional siguiendo el enfoque LLM2Vec. Esto implica desactivar la mascara causal para que cada token atienda a todo el contexto, y anadir una etapa de entrenamiento que convierte las representaciones ocultas del modelo en embeddings de frase utiles para similitud y recuperacion. La model card distingue dos etapas (`PT-stage2`), aunque no detalla la composicion exacta del dataset ni el numero de tokens empleados.
+El modelo parte de un transformer decoder de tipo Qwen2.5 entrenado desde cero (prefijo "Scratch") en ingles y lo transforma en un encoder bidireccional mediante una adaptacion inspirada en LLM2Vec. Este enfoque habilita la atencion bidireccional y anade cabeceras de pooling para producir un unico vector por frase o documento, con funciones diferenciadas `encode_query` y `encode_document` para escenarios asimetricos de recuperacion.
 
-La arquitectura subyacente es un transformer decoder Qwen2.5 con RoPE como codificacion posicional, dimension oculta de 896 y un vocabulario de 151.936 tokens. El modelo expone una API custom (`encode_query`, `encode_document`) que requiere `trust_remote_code=True`. No se documenta en la informacion disponible si hubo RLHF, DPO ni tecnicas de decodificacion especulativa; al ser un encoder de embeddings, la generacion autoregresiva no es su modo de uso previsto.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible. La innovacion principal es la conversion de un decoder de ~0,5B en un encoder de embeddings con ventana de 32.768 tokens, muy superior a la de los encoders clasicos (habitualmente 512 tokens), lo que permite representar documentos largos sin truncamiento agresivo.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y documentos en ingles para similitud semantica.
-- Recuperacion de informacion (retrieval) y busqueda semantica mediante similitud coseno.
-- Feature extraction a partir de las representaciones ocultas del modelo.
-- Soporte de consultas y documentos con metodos diferenciados (`encode_query` / `encode_document`), lo que permite el patron asimetrico query-documento tipico de RAG.
-- Manejo de contextos largos de hasta 32.768 tokens, adecuado para documentos extensos.
-- Compatible con text-embeddings-inference y endpoints de Hugging Face.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo generativo.
-- Capacidad multilingue limitada al ingles segun la model card.
+- Generacion de embeddings de frases y documentos en ingles mediante pooling sobre un encoder bidireccional.
+- Recuperacion densa (dense retrieval) con codificacion separada de consultas y documentos.
+- Calculo de similitud semantica mediante coseno entre vectores de 896 dimensiones.
+- Extraccion de caracteristicas (feature-extraction) para pipelines de clasificacion, clustering y deduplicacion.
+- Soporte de secuencias largas de hasta 32.768 tokens, adecuado para documentos extensos.
+- Integracion con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- No soporta tool calling, agentes ni generacion de texto: es un modelo exclusivamente de embeddings.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Busqueda semantica en documentacion tecnica: indexar manuales y articulos en ingles con `encode_document` y consultar con `encode_query`, aprovechando la ventana de 32.768 tokens para fragmentos largos sin trocear en exceso.
-- RAG (retrieval-augmented generation): usar el modelo como recuperador en un pipeline que alimente a un LLM generativo, con embeddings de 896 dimensiones que reducen el coste de almacenamiento en bases vectoriales.
-- Deduplicacion y clustering de contenido: calcular similitud coseno entre pares de documentos para agrupar noticias, tickets o registros duplicados en ingles.
-- Moderacion y clasificacion semantica: comparar mensajes de usuario contra un conjunto de referencias etiquetadas para asignar categorias por vecindad en el espacio de embeddings.
-- Sistemas de recomendacion basados en contenido: representar descripciones de articulos y perfiles de usuario como vectores para calcular afinidad semantica.
-- Evaluacion de calidad de traducciones o parafrasis: medir la similitud entre una frase original y su reformulacion mediante coseno, con un modelo ligero que cabe en GPU de consumo.
+- Recuperacion aumentada (RAG): indexar fragmentos de documentacion y recuperar los mas relevantes para una consulta mediante similitud coseno, aprovechando la ventana de 32.768 tokens para trozos largos.
+- Busqueda semantica en bases de conocimiento internas: generar embeddings de documentos y consultas con `encode_document` y `encode_query` respectivamente, y alimentar un indice vectorial (FAISS, Qdrant, pgvector).
+- Deduplicacion y clustering de articulos o tickets: agrupar textos similares calculando distancias entre embeddings de 896 dimensiones.
+- Clasificacion de textos por similitud con prototipos: comparar embeddings de entradas nuevas contra representaciones de categorias conocidas.
+- Filtrado de contenido y moderacion asistida: medir cercania semantica entre mensajes y conjuntos de referencia etiquetados.
+- Sistemas de recomendacion de contenido textual: representar articulos o productos y recomendar por similitud semantica.
+- Evaluacion de calidad de respuestas en pipelines de QA: comparar la respuesta generada con la respuesta de referencia mediante similitud de embeddings.
 
 ## Benchmarks y rendimiento
 
@@ -59,38 +59,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, los 494M de parametros ocupan aproximadamente 1 GB de pesos; con overhead de activaciones y contexto largo, se estima un uso de 2-4 GB segun la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con 8 GB o mas; para lotes grandes y contexto de 32K conviene una A100 o H100.
-- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o mas.
-- Opciones de despliegue: transformers (requiere `transformers>=4.51.0`, `accelerate>=1.6.0`, `sentencepiece>=0.2.0`, `flash-attn>=2.7.3`), text-embeddings-inference y endpoints de Hugging Face. No se documentan variantes GGUF para llama.cpp u Ollama.
+- VRAM estimada: en bfloat16 el modelo ocupa aproximadamente 1 GB de pesos; con overhead de activaciones y cache para secuencias largas, se recomienda al menos 4-8 GB de VRAM para uso comodo.
+- GPU recomendadas: cualquier GPU con soporte de FlashAttention 2 (la model card exige `flash-attn>=2.7.3`), como A100, H100, L40S o RTX 4090.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090), especialmente con secuencias moderadas.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`, Text Embeddings Inference (TEI) y endpoints compatibles; requiere `transformers>=4.51.0`, `accelerate>=1.6.0` y `sentencepiece>=0.2.0`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Tipo |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Tipo |
 |---|---|---|---|---|---|
-| Qwen2.5-Scratch-Bi-EN-0.5B-PT-stage2 | 494M | 32.768 | Ingles | MIT | Encoder LLM2Vec |
-| Qwen2.5-Scratch-EN-0.5B-PT-stage2 (modelo base) | ~0,5B | no disponible | Ingles | MIT | Decoder generativo |
-| Encoders tipo BERT-base (referencia generica) | ~110M | 512 | Multilingue/variable | Variable | Encoder clasico |
+| Qwen2.5-Scratch-Bi-EN-0.5B-PT-stage2 | ~0.5B | 32.768 | Ingles | MIT | Encoder de embeddings (LLM2Vec) |
+| Alternativas tipo BERT-base (no especificadas) | no disponible | no disponible | no disponible | no disponible | Encoder de embeddings |
+| Modelos de embeddings comerciales (no especificados) | no disponible | no disponible | no disponible | no disponible | Embeddings |
 
-La comparacion con alternativas concretas de la misma categoria (por ejemplo, modelos LLM2Vec publicos o encoders de frases especializados) no esta disponible en la informacion proporcionada. Frente al modelo base, la diferencia clave es la bidireccionalidad y la salida orientada a embeddings; frente a encoders clasicos tipo BERT, la ventaja es la ventana de contexto de 32.768 tokens.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Al ser un encoder de embeddings, no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero los embeddings pueden producir similitudes espurias en dominios muy alejados de los datos de entrenamiento.
-- No se documentan los datos de entrenamiento ni los posibles sesgos del modelo base entrenado desde cero; se desconoce su comportamiento en dominios especializados (legal, medico, etc.).
-- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo custom del autor; conviene auditar el repositorio antes de usarlo en produccion.
-- Dependencia de `flash-attn>=2.7.3`, lo que puede complicar el despliegue en entornos sin GPU compatible o con versiones antiguas de CUDA.
-- La licencia MIT permite uso comercial, pero al derivar de un modelo entrenado desde cero por el autor se recomienda verificar la procedencia de los datos de entrenamiento originales.
-- El modelo tiene muy poca traccion (4 descargas, 0 likes), por lo que no hay validacion externa de su calidad.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado.
+- Es un modelo de embeddings, no de generacion: no debe usarse para producir texto ni para tareas de razonamiento generativo.
+- Riesgo de sesgos heredados del corpus de entrenamiento del modelo base, no documentado en la model card.
+- Posible degradacion de la calidad de los embeddings en dominios muy especializados o con jerga tecnica no representada.
+- Requiere `trust_remote_code=True` y codigo personalizado, lo que implica revisar el codigo remoto antes de usarlo en produccion.
+- La model card no documenta el proceso de entrenamiento (datos, tokens, tecnicas de alineacion), lo que dificulta evaluar su robustez.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y del paper asociado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iamtatsuki05/Qwen2.5-Scratch-Bi-EN-0.5B-PT-stage2
+- Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Qwen2.5-Scratch-Bi-EN-0.5B-PT-stage2
 - Modelo base: https://huggingface.co/iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage2
 - Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
-- GitHub: https://github.com/iamtatsuki05/MIREI
+- GitHub del proyecto: https://github.com/iamtatsuki05/MIREI
+- Preprint arXiv: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/
-- README en japones: README_JA.md (referenciado en la model card)

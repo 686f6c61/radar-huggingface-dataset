@@ -2,55 +2,55 @@
 
 ## Resumen
 
-`vits-pt_pt-tugao-medium-espeak` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, publicado por Phoonnx como empaquetado del voice `pt_PT/tugão/medium` del proyecto Rhasspy Piper. El modelo original lo desarrolla Rhasspy y Phoonnx lo redistribuye en formato ONNX para su librería de inferencia `phoonnx`, que también ofrece integración con el asistente OVOS. Resuelve el problema de disponer de una voz TTS en portugués europeo (pt-PT) ejecutable localmente, sin dependencia de servicios en la nube, sobre CPU.
+vits-pt_pt-tugao-medium-espeak es un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, empaquetado por Phoonnx a partir de la voz original de Rhasspy publicada en el repositorio piper-voices. Concretamente, deriva de la voz pt_PT/tugão/medium del proyecto Piper, que Rhasspy entrenó para portugués de Portugal con calidad media. Phoonnx se limita a reempaquetar los pesos en formato ONNX para que funcionen con su librería de TTS homónima, orientada al ecosistema OVOS (Open Voice OS).
 
-El modelo es de tamano "medium" dentro de la escala de Piper, con un repositorio de aproximadamente 0,1 GB, lo que lo situa en la gama de voces ligeras aptas para dispositivos de bajos recursos y despliegues embebidos. La entrada de texto se procesa mediante fonemización con espeak-ng y el modelo consume fonemas en alfabeto IPA. La licencia es MIT, lo que permite uso comercial sin restricciones significativas.
+El modelo resuelve la conversión de texto a audio en portugués europeo mediante fonemas espeak-ng en alfabeto IPA como entrada, lo que lo hace dependiente del fonemizador externo. Es relevante para desarrolladores que necesitan una voz TTS ligera, de licencia MIT y ejecutable en CPU, integrable en asistentes de voz domésticos o pipelines de audio sin infraestructura GPU.
 
-Su relevancia actual radica en la combinacion de tres factores: licencia permisiva, ejecucion local via ONNX Runtime y una voz especifica para portugués de Portugal, un idioma con menor cobertura que el portugués de Brasil en el ecosistema TTS open source. No es un modelo de lenguaje generativo ni un sistema multimodal: es exclusivamente un sintetizador de voz.
+El repositorio ocupa 0,1 GB y tiene un uso muy limitado (74 descargas, 0 likes). La propia model card advierte de que esta versión ha sido sustituida por una revisión posterior (v2) reentrenada sobre los modelos base de Piper 1.5, por lo que se recomienda evaluar esa variante para nuevos despliegues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Arquitectura | VITS (variational inference text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; el repo ocupa ~0,1 GB) |
-| Idiomas soportados | pt-PT (portugués europeo) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos ONNX) |
+| Idiomas soportados | portugués de Portugal (pt-PT) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | Fonemas espeak-ng en alfabeto IPA |
-| Front-end de texto | scriptconv con `EspeakPhonemizer` (extra `scriptconv[espeak]`) |
-| Tamano del repositorio | ~0,1 GB |
-| Libreria de inferencia | phoonnx (Python), phoonnx.js (navegador), plugin OVOS |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Autor original | Rhasspy (proyecto Piper) |
+| Empaquetado | Phoonnx |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura end-to-end de síntesis de voz que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas de reconstruccion y de alineamiento monotono. Esta disenada para generar audio de forma directa a partir de fonemas sin necesidad de un vocoder externo, lo que simplifica el pipeline de despliegue. El modelo empaquetado por Phoonnx conserva la arquitectura original de Piper y se distribuye como grafo ONNX para inferencia con ONNX Runtime.
+VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial, junto con un decoder de waveform (típicamente HiFi-GAN). Este diseño permite generar audio de forma no autorregresiva a partir de fonemas, con una latencia baja y una calidad razonable para voces de tamano medio. La variante "medium" de Piper corresponde a un compromiso entre calidad y velocidad, pensado para ejecución en CPU.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el hablante de referencia ni si se aplicaron tecnicas de RLHF o fine-tuning adicional. La model card indica unicamente que el modelo proviene de `rhasspy/piper-voices/pt/pt_PT/tugão/medium`, que la autoria original es de Rhasspy y que la entrada se realiza con fonemas espeak-ng. La innovacion tecnica destacable en el empaquetado de Phoonnx es la integracion del front-end de fonemizacion mediante `scriptconv`, que normaliza el texto y lo convierte a IPA antes de la inferencia.
+El modelo original fue entrenado por Rhasspy dentro del proyecto Piper sobre el corpus de voces piper-voices. La model card no detalla el número de tokens, la composición del dataset ni si hubo etapas de RLHF o ajuste fino; esa información no está disponible en la documentación proporcionada. La innovación relevante aquí es el empaquetado: Phoonnx convierte los pesos a ONNX y los expone mediante su librería, con un front-end de texto que delega la normalización y la fonemización en scriptconv y en el fonemizador espeak-ng. La entrada no es texto crudo, sino fonemas espeak, lo que introduce una dependencia crítica del fonemizador.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en portugués europeo (pt-PT), generando audio WAV.
-- Fonemizacion de entrada mediante espeak-ng (o el port espyak incluido en `phoonnx[espeak]`).
-- Ejecucion local sobre ONNX Runtime, sin llamadas a servicios externos.
-- Integracion con el asistente de voz OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion en navegador mediante `phoonnx.js`, con demo en vivo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
-- Capacidad multilingue limitada a pt-PT; no se declaran otros idiomas.
-- Salida de audio en formato WAV a traves de la API `synthesize_wav`.
+- Síntesis de voz a partir de texto en portugués de Portugal, con salida en audio WAV.
+- Fonemización mediante espeak-ng (o el port espyak, con posibles divergencias fonéticas).
+- Generación de audio no autorregresiva, adecuada para inferencia en tiempo real o casi real.
+- Integración con el ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Ejecución en Python a través de phoonnx y en navegador a través de phoonnx.js.
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es exclusivamente un modelo TTS.
+- Capacidad multilingüe limitada a pt-PT; no cubre otras variantes del portugués ni otros idiomas.
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz locales en portugués europeo: integrado en OVOS mediante `ovos-tts-plugin-phoonnx`, el modelo permite construir un asistente por voz que funciona sin conexion y sin enviar audio ni texto a terceros, adecuado para domotica y entornos con requisitos de privacidad.
-- Lectura de contenido en aplicaciones de accesibilidad: conversion de articulos, notificaciones o mensajes de interfaz a voz para usuarios con discapacidad visual, aprovechando el tamano reducido (~0,1 GB) para ejecutarse en dispositivos de gama baja.
-- Sistemas de anuncios y megafonia automatizada: generacion de avisos pregrabados o dinamicos en pt-PT para transporte publico, aeropuertos o comercios, con la ventaja de la licencia MIT para uso comercial.
-- Videojuegos y aplicaciones interactivas: sintesis de dialogos de personajes en tiempo de ejecucion en el navegador mediante `phoonnx.js`, evitando empaquetar grandes bancos de audio y reduciendo el tamano de la distribucion.
-- Prototipado rapido de interfaces de voz: validacion de flujos conversacionales y pruebas de usabilidad en pt-PT sin contratar servicios TTS comerciales, gracias a la instalacion via `pip install --pre phoonnx`.
-- Generacion de audiolibros o podcasts de bajo coste: conversion por lotes de texto a WAV en pipelines locales, con control total sobre el coste y la privacidad del contenido procesado.
-- Investigacion en TTS: punto de partida reproducible para experimentos de fonemizacion, evaluacion de voces Piper o comparativas de calidad en portugues europeo, al estar el modelo y el codigo de inferencia disponibles publicamente.
+- Asistentes de voz domésticos en OVOS: el modelo se selecciona mediante configuración en mycroft.conf y proporciona respuestas habladas en portugués europeo con latencia baja en CPU.
+- Lectura de notificaciones y alertas en aplicaciones de domótica: al ser un modelo ligero en ONNX, puede ejecutarse en dispositivos de bajos recursos para convertir mensajes de texto en audio.
+- Generación de audiolibros o locuciones de contenido corto: la voz media permite sintetizar frases de forma secuencial y ensamblar pistas de audio en pipelines de postproducción.
+- Sistemas de accesibilidad para personas con discapacidad visual: integración en lectores de pantalla o aplicaciones que conviertan texto en voz en portugués de Portugal.
+- Pruebas automatizadas de interfaces de voz: generación de utterances sintéticas para validar sistemas de reconocimiento de voz o de diálogo.
+- Prototipado rápido de productos de voz: la licencia MIT y el formato ONNX facilitan la experimentación sin dependencias de servicios en la nube.
+- Kioscos o terminales de información: respuestas habladas pregrabadas dinámicamente para puntos de atención al público en Portugal.
 
 ## Benchmarks y rendimiento
 
@@ -58,40 +58,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de ~0,1 GB, es esperable que la inferencia se realice principalmente en CPU, pero no se confirman cifras oficiales.
-- GPU recomendadas: no disponible; no se documenta soporte GPU especifico.
-- Cabe en GPU consumer: no disponible; el modelo esta pensado para ejecucion ligera y el empaquetado ONNX sugiere despliegue en CPU.
-- Opciones de despliegue: `phoonnx` (Python, con ONNX Runtime), `phoonnx.js` (navegador), plugin `ovos-tts-plugin-phoonnx` para OVOS. Requiere espeak-ng instalado en el sistema (por ejemplo `apt install espeak-ng`) o el extra `phoonnx[espeak]`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica de forma estricta; el modelo está pensado para inferencia en CPU. El repositorio ocupa 0,1 GB, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no se especifican; al ser un modelo VITS medium en ONNX, no requiere GPU dedicada.
+- Cabe en GPU de consumo: sí, en cualquier GPU con unos pocos cientos de MB libres, aunque no es necesario.
+- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), plugin ovos-tts-plugin-phoonnx; requiere espeak-ng instalado en el sistema.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Arquitectura | Idioma | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| vits-pt_pt-tugao-medium-espeak (este) | VITS | pt-PT | MIT | ONNX | Empaquetado por Phoonnx; ~0,1 GB |
-| Voz original rhasspy/piper-voices pt_PT/tugão/medium | VITS | pt-PT | MIT (segun model card upstream) | Piper/ONNX | Fuente upstream del mismo modelo; misma voz |
-| Otras voces Piper pt_PT | VITS | pt-PT | MIT | Piper/ONNX | Alternativas del mismo catalogo; no se dispone de comparativa de calidad |
-| Modelos TTS multilingues de gran tamano | no disponible | Multiples | variable | variable | No se dispone de datos para comparar en la informacion proporcionada |
-
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+| vits-pt_pt-tugao-medium-espeak (este) | VITS | pt-PT | MIT | ONNX | Empaquetado por Phoonnx; sustituido por v2 |
+| Phoonnx/vits-pt_pt-tugao-medium-espeak-v2 | VITS | pt-PT | MIT (según upstream) | ONNX | Reentrenado sobre Piper 1.5; reemplaza a este |
+| rhasspy/piper-voices pt_PT/tugão/medium | VITS | pt-PT | MIT | Piper/ONNX | Fuente original del modelo |
+| Otras voces Piper pt-PT | VITS | pt-PT | MIT | ONNX | Disponibles en el repositorio piper-voices |
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente TTS: no genera texto, no razona y no soporta tool calling ni agentes.
-- Cobertura limitada a pt-PT; no se declaran otros idiomas ni variantes como pt-BR.
-- La fonemizacion depende de espeak-ng; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, segun advierte la propia model card.
-- No se documentan sesgos, calidad de voz, hablante de referencia ni condiciones de grabacion del dataset original.
-- Riesgo de pronunciacion incorrecta en palabras fuera de vocabulario, siglas, numeros o nombres propios, derivado del front-end de fonemizacion.
-- No se han publicado benchmarks objetivos (MOS, WER, latencia) en la informacion disponible.
-- Licencia MIT declarada por el upstream; conviene verificar la model card de `rhasspy/piper-voices` para confirmar terminos antes de un uso comercial a gran escala.
-- El modelo se publico con fecha de creacion 2026-11-16 segun los metadatos, sin descargas ni likes registrados, por lo que no existe validacion comunitaria documentada.
+- Modelo obsoleto: la model card indica que esta versión ha sido sustituida por v2, reentrenada sobre los modelos base de Piper 1.5.
+- Dependencia de espeak-ng: sin el binario instalado, la fonemización puede ser incorrecta; el port espyak produce fonemas distintos y puede pronunciar mal algunas palabras.
+- Entrada restringida a fonemas IPA: no acepta texto crudo directamente sin el front-end de scriptconv.
+- Cobertura lingüística limitada a pt-PT; no soporta otras variantes ni idiomas.
+- Riesgo de pronunciación incorrecta en palabras con fonética irregular, nombres propios o extranjerismos.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling.
+- Licencia MIT declarada por el upstream, lo que permite uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento originales de Piper.
+- Sin datos publicados de benchmarks ni de calidad perceptual (MOS) en la información disponible.
+- Uso muy limitado en la comunidad (74 descargas), lo que reduce la validación práctica reportada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-pt_pt-tugao-medium-espeak
-- Upstream (Rhasspy Piper voices, pt_PT/tugão/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_PT/tugão/medium
+- Hugging Face: https://huggingface.co/Phoonnx/vits-pt_pt-tugao-medium-espeak
+- Versión v2: https://huggingface.co/Phoonnx/vits-pt_pt-tugao-medium-espeak-v2
+- Upstream Piper: https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_PT/tugão/medium
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo en vivo: https://tigregotico.pt/demo
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Demo: https://tigregotico.pt/demo

@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Mangaba Tributário 8B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base Qwen3-8B, especializado en derecho tributario brasileño. No se trata de un modelo entrenado desde cero, sino de un ajuste fino (PEFT/LoRA) orientado a responder consultas sobre la Reforma Tributaria del consumo (IBS, CBS e Imposto Seletivo), el Código Tributário Nacional, el ICMS (Lei Kandir) y el Simples Nacional, siempre a partir de fragmentos normativos recuperados mediante un pipeline de RAG. El modelo responde en portugués de Brasil y cita el artículo y la norma concreta.
+Mangaba Tributario 8B es un adaptador LoRA sobre Qwen3-8B desarrollado por Mangaba AI, orientado a derecho tributario brasileño. Resuelve el problema de la consulta normativa especializada: en lugar de que un modelo generalista improvise sobre legislación fiscal, este adaptador aprende a responder a partir de fragmentos normativos recuperados por un sistema de búsqueda (RAG) y a citar el artículo y la norma exactos. El modelo cubre la Reforma Tributaria del consumo (IBS, CBS e Impuesto Selectivo), el Código Tributario Nacional, el ICMS (Ley Kandir) y el Simples Nacional.
 
-La propuesta es relevante porque combina un modelo base generalista de 8B parámetros con un corpus normativo curado (texto vigente del Planalto, recolectado el 19/10/2026) y un entrenamiento en dos etapas que enseña al modelo a responder exclusivamente a partir de los trechos recuperados. Según la evaluación del autor sobre 60 preguntas fuera del conjunto de entrenamiento, el adaptador eleva la tasa de respuestas correctas del 38% (Qwen3-8B con búsqueda) al 78%, y la citación de la norma correcta del 97% al 100%.
+Técnicamente es un adaptador PEFT (LoRA con r=32 y alfa=64 aplicado a todas las proyecciones lineales) sobre el modelo base Qwen3-8B, que aporta la arquitectura transformer densa y la ventana de contexto del original. El repositorio pesa 0,4 GB, coherente con un adaptador y no con pesos completos. El entrenamiento se realizó en dos etapas: primero preguntas y respuestas generadas por artículo, y después preguntas acompañadas de fragmentos recuperados, incluyendo distractores, para enseñar al modelo a ceñirse a los textos recuperados.
 
-El modelo se distribuye bajo licencia Apache-2.0, pero con acceso restringido mediante formulario (gated) y con un tamaño de repositorio de 0,4 GB, coherente con un adaptador LoRA y no con pesos completos. Está pensado para contadores, abogados tributaristas y analistas fiscales, y no sustituye un dictamen profesional.
+Su relevancia actual radica en la evaluación publicada por el autor: con búsqueda, el adaptador alcanza un 78 % de respuestas correctas frente al 38 % del Qwen3-8B base con la misma búsqueda, y cita la norma correcta en el 100 % de los casos. Es un ejemplo de adaptación vertical de un modelo abierto para un dominio regulado, con acceso controlado mediante formulario y licencia Apache-2.0 heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptador LoRA (PEFT) |
-| Parámetros totales | 8B (modelo base Qwen3-8B); tamaño del adaptador no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-8B; no especificada en la información) |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; cuantizaciones del modelo base no indicadas) |
-| Idiomas soportados | portugués de Brasil (pt-br) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, librería PEFT) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Qwen3-8B |
+| Parametros totales | No disponible (adaptador de 0,4 GB; el modelo base Qwen3-8B tiene 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-8B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Portugues de Brasil (pt-br) |
+| Licencia | Apache-2.0 (modelo base); el autor reclama propiedad intelectual sobre el ajuste |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=32, α=64) aplicado sobre todas las proyecciones lineales del Qwen3-8B, un transformer decoder-only de 8B parámetros. El entrenamiento se realizó en dos etapas: la primera, con 3 épocas sobre preguntas y respuestas generadas por artículo, recuperando el texto de cada artículo por su número; la segunda, con 1 época adicional, presentando la pregunta junto con trechos recuperados (mezclando el dispositivo correcto con fragmentos similares) para enseñar al modelo a responder a partir de los trechos y citar la etiqueta exacta. El entrenamiento se ejecutó en 2× NVIDIA L40S en servidores de Mangaba AI en Brasil.
+El modelo es un adaptador LoRA de rango 32 y alfa 64 insertado en todas las proyecciones lineales del Qwen3-8B, un transformer denso de 8 000 millones de parámetros. No modifica la arquitectura del modelo base ni añade mecanismos de atención nuevos; toda la especialización se concentra en los pesos del adaptador. El entrenamiento se hizo en dos etapas sobre 2 GPU NVIDIA L40S en servidores de Mangaba en Brasil.
 
-La innovación principal no está en la arquitectura, sino en el pipeline de RAG: el adaptador se acompaña de una base de búsqueda (`busca/corpus/`) con artículos y embeddings generados con bge-m3, y de un reranker bge-reranker-v2-m3 (BAAI). El modelo está diseñado para operar con `enable_thinking: false` en el chat template, es decir, sin modo de razonamiento extendido. No se han publicado datos sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+La primera etapa consistió en 3 épocas con preguntas y respuestas generadas por artículo, más la recuperación del texto de cada artículo por su número. La segunda etapa añadió 1 época con la pregunta acompañada de fragmentos recuperados, mezclando el fragmento correcto con fragmentos parecidos (distractores), para que el modelo aprenda a responder a partir de los textos y a citar la etiqueta exacta. La base de búsqueda (`busca/corpus/`) contiene artículos y embeddings bge-m3; el reranking usa bge-reranker-v2-m3 de BAAI. Las normas cubiertas son EC 132/2023, LC 214/2025, CTN (Ley 5.172/1966), LC 87/1996 (Ley Kandir) y LC 123/2006 (Simples Nacional), con texto vigente del Planalto recogido el 19/10/2026.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués de Brasil sobre materia tributaria.
-- Respuesta basada en recuperación (RAG): responde a partir de los trechos normativos proporcionados y cita el artículo y la norma.
-- Citación estructurada de dispositivos legales (artículo y norma) con alta precisión según la evaluación del autor.
-- Cobertura normativa: EC 132/2023, LC 214/2025, CTN (Lei 5.172/1966), LC 87/1996 (Lei Kandir) y LC 123/2006 (Simples Nacional).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: limitadas al portugués (pt-br); no se documentan otros idiomas.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles; el uso recomendado desactiva el thinking mode.
+- Generación de texto especializada en derecho tributario brasileño, con respuesta en portugués de Brasil.
+- Respuesta fundamentada en fragmentos recuperados (RAG): el modelo cita artículo y norma a partir de los textos que recibe.
+- Citación estructurada de la norma y del artículo exactos (100 % de acierto en la norma citada según la evaluación del autor).
+- Modo sin razonamiento explícito: la configuración recomendada usa `enable_thinking: false` en el chat template.
+- Uso conversacional multi-turno mediante el pipeline de text-generation.
+- Integración con vLLM mediante `--enable-lora` y `--lora-modules`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Consulta tributaria asistida para contadores: el modelo responde preguntas sobre IBS, CBS e Imposto Seletivo citando el artículo de la LC 214/2025, lo que permite verificar la respuesta contra el texto legal.
-- Asistencia a abogados tributaristas: resolución de dudas sobre la aplicación del CTN y la Lei Kandir con recuperación del dispositivo concreto, útil para preparar escritos y memorandos.
-- Análisis fiscal en despachos y departamentos fiscales: interpretación de reglas del Simples Nacional (LC 123/2006) con citación normativa, integrable en flujos internos de consulta.
-- Soporte a la formación y docencia: generación de explicaciones con referencia al artículo exacto para materiales de estudio de derecho tributario.
-- Automatización de atención interna: chatbot de consultas tributarias para equipos de una empresa, con respuestas acotadas al corpus normativo y citación de la norma.
-- Verificación y auditoría de citas: dado un fragmento normativo recuperado, el modelo identifica y etiqueta el artículo correcto, lo que ayuda a validar referencias en documentos fiscales.
-- Integración en pipelines RAG: despliegue con vLLM (`--enable-lora --max-lora-rank 32`) junto con la base `busca/corpus/` para servir consultas con recuperación previa.
+- Consulta normativa asistida para contadores: el modelo recibe los artículos recuperados por bge-m3 y responde citando la norma y el artículo, lo que permite verificar la respuesta contra el texto vigente.
+- Atención al cliente en despachos tributarios: conversaciones multi-turno sobre IBS, CBS, Simples Nacional o ICMS, con respuestas acotadas a los fragmentos recuperados para reducir improvisaciones.
+- Generación de borradores de memorandos internos: a partir de los artículos pertinentes, el adaptador redacta explicaciones con referencia normativa que el profesional revisa antes de firmar.
+- Formación y enseñanza: el modelo explica la Reforma Tributaria del consumo apoyándose en los textos de la EC 132/2023 y la LC 214/2025, con cita explícita para que el alumno pueda consultar la fuente.
+- Clasificación y resumen de dudas fiscales: dado un corpus de consultas, el sistema recupera los artículos aplicables y el adaptador resume la respuesta con la referencia correcta.
+- Integración en pipelines RAG existentes: al ser un adaptador LoRA sobre Qwen3-8B, se puede servir junto al modelo base en vLLM y enrutar solo las consultas tributarias al adaptador, compartiendo infraestructura.
+- Verificación de citas en documentos: el modelo puede señalar si un artículo citado en un texto coincide con la norma recuperada, gracias al entrenamiento con distractores y etiquetas exactas.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 60 preguntas fuera del conjunto de entrenamiento, con juicio automático a cargo de Mangaba Titan 122B:
+Evaluación publicada por el autor sobre 60 preguntas fuera del conjunto de entrenamiento, con Mangaba Titan 122B como juez:
 
-| Métrica | Qwen3-8B sin búsqueda | Qwen3-8B + búsqueda | Mangaba Tributário 8B + búsqueda |
+| Metrica | Qwen3-8B sin busqueda | Qwen3-8B + busqueda | Mangaba Tributario 8B + busqueda |
 |---|---|---|---|
-| Respuesta correcta (nota 5 de contenido) | 0% | 38% | 78% |
-| Correcta y con el artículo exacto | 0% | 32% | 75% |
-| Cita el artículo correcto | 3% | 88% | 95% |
-| Cita la norma correcta | 5% | 97% | 100% |
-| Nota media de contenido (1–5) | 1,00 | 3,10 | 4,30 |
+| Respuesta correcta (nota 5 de contenido) | 0 % | 38 % | 78 % |
+| Correcta y con el articulo exacto | 0 % | 32 % | 75 % |
+| Cita el articulo correcto | 3 % | 88 % | 95 % |
+| Cita la norma correcta | 5 % | 97 % | 100 % |
+| Nota media de contenido (1-5) | 1,00 | 3,10 | 4,30 |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información; al tratarse de un adaptador sobre Qwen3-8B, los requisitos son los del modelo base (aproximadamente 16 GB en FP16/BF16, menos con cuantización, aunque no se documentan cuantizaciones del adaptador).
-- GPU recomendadas: el autor cita 2× NVIDIA L40S para el entrenamiento; para inferencia no se especifican GPU concretas.
-- ¿Cabe en GPU de consumo? No disponible en la información; dependería de la cuantización del modelo base, que no se documenta.
-- Opciones de despliegue: vLLM con soporte LoRA (`vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules tributario=mangaba-ai/Mangaba-Tributario-8B`) y `chat_template_kwargs={"enable_thinking": false}`. Otras opciones (llama.cpp, Ollama, TGI) no se mencionan.
-- Latencia y throughput: no disponibles.
+- El adaptador ocupa 0,4 GB; el modelo base Qwen3-8B requiere cargarse completo en memoria.
+- VRAM estimada para el modelo base en FP16: en torno a 16 GB; en cuantización de 8 bits, alrededor de 8-9 GB; en 4 bits, en torno a 5-6 GB (estimaciones para Qwen3-8B, no publicadas por el autor).
+- GPU recomendadas: las usadas en el entrenamiento fueron 2× NVIDIA L40S; para inferencia basta una GPU con al menos 16 GB en FP16 (A100, H100, L40S, RTX 4090).
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantización del modelo base.
+- Despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules tributario=mangaba-ai/Mangaba-Tributario-8B`; también es viable con TGI o llama.cpp si se fusiona el adaptador con el modelo base.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba Tributário 8B | 8B (base) + LoRA | no disponible | Derecho tributario brasileño (RAG) | Apache-2.0 | Gated (formulario) |
-| Qwen3-8B (base) | 8B | no disponible en la información | Generalista | Apache-2.0 | Público |
-| Qwen3-8B + búsqueda (RAG sin ajuste) | 8B | no disponible | Generalista con RAG | Apache-2.0 | Público |
+| Mangaba Tributario 8B | Adaptador sobre Qwen3-8B | No disponible | Derecho tributario brasileño + RAG | Apache-2.0 (base) | Acceso mediante formulario |
+| Qwen3-8B | 8B | No disponible en esta ficha | Generalista | Apache-2.0 | Abierto en Hugging Face |
+| Modelos legales en portugués de dominio público | No disponible | No disponible | Variable | Variable | No disponible |
 
-No se dispone de información sobre otros adaptadores tributarios comparables en la documentación proporcionada.
+No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin el trecho correcto en la recuperación, la calidad cae notablemente; el modelo depende del pipeline de búsqueda (bge-m3 + reranker).
+- Sin el fragmento correcto en la búsqueda, la calidad cae mucho; el rendimiento depende críticamente del recuperador y del corpus.
 - Las normas infralegales y la jurisprudencia no forman parte de la base de conocimiento.
-- El corpus se recolectó el 19/10/2026; cambios normativos posteriores no están cubiertos.
-- El modelo no sustituye un dictamen profesional; el propio autor lo advierte y el formulario de acceso exige aceptarlo.
-- Riesgo de alucinación fuera del corpus recuperado; la evaluación mide el rendimiento con búsqueda, no sin ella.
-- Idiomas: solo portugués de Brasil; no se documenta soporte multilingüe.
-- Licencia Apache-2.0, pero el acceso está restringido mediante formulario (gated) y sujeto a aprobación por parte de Mangaba AI; conviene verificar las condiciones antes de un uso comercial.
-- No se documentan sesgos específicos ni resultados de benchmarks estándar.
-- El adaptador requiere cargar el modelo base Qwen3-8B, por lo que el coste de despliegue es el del modelo completo más el adaptador.
+- No sustituye un dictamen profesional; el propio autor lo advierte en la model card.
+- Solo responde en portugués de Brasil; no se documenta soporte multilingüe.
+- El acceso está restringido mediante formulario con datos personales (nombre, empresa, cargo, correo, WhatsApp, país) y tratamiento conforme a la LGPD.
+- La titularidad del ajuste se registra a nombre del fundador hasta la constitución de la empresa, lo que puede afectar a la claridad contractual en uso comercial.
+- Riesgo de alucinación en citas cuando los fragmentos recuperados son ambiguos o incompletos, pese al 95-100 % de acierto reportado en la evaluación del autor.
+- No se documentan sesgos específicos ni evaluaciones de seguridad independientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Tributario-8B
 - Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Embeddings bge-m3 (BAAI): https://huggingface.co/BAAI/bge-m3
-- Reranker bge-reranker-v2-m3 (BAAI): https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Texto normativo del Planalto (fuente del corpus): https://www.planalto.gov.br
-- Repositorio y blog de Mangaba AI: no disponible en la información
+- Sitio del autor: https://mangaba.ia.br

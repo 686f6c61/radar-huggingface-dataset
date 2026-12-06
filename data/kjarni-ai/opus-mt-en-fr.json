@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/opus-mt-en-fr",
+  "slug": "kjarni-ai-opus-mt-en-fr",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/opus-mt-en-fr",
+  "created_at": "2026-12-06T20:13:35.000Z",
+  "updated_at": "2026-12-06T20:13:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "kjarni",
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "marian",
+    "translation",
+    "en",
+    "fr",
+    "base_model:Helsinki-NLP/opus-mt-en-fr",
+    "base_model:finetune:Helsinki-NLP/opus-mt-en-fr",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 75193466,
+  "parameters_human": "75.2M",
+  "storage_bytes": 302383936,
+  "storage_human": "302 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-en-fr",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

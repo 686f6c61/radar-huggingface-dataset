@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "unl-reset/tofu-ihl-llama2-7b-forget01-reglu-lr0.0001_beta0.5_rol0.7-s42",
+  "slug": "unl-reset-tofu-ihl-llama2-7b-forget01-reglu-lr0-0001_beta0-5_rol0-7-s42",
+  "author": "unl-reset",
+  "url": "https://huggingface.co/unl-reset/tofu-ihl-llama2-7b-forget01-reglu-lr0.0001_beta0.5_rol0.7-s42",
+  "created_at": "2026-12-06T07:03:12.000Z",
+  "updated_at": "2026-12-06T07:06:34.000Z",
+  "license": "llama2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:llama2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6738415616,
+  "parameters_human": "6.74B",
+  "storage_bytes": 80861689915,
+  "storage_human": "80.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Samuel Perla, MBA - Senior Treasury Analyst at Travelers | LinkedIn",
+      "url": "https://www.linkedin.com/in/samuel-perla-mba-293000158",
+      "snippet": "View Samuel Perla, MBA’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Samuel Perla, MBA’s Post - LinkedIn",
+      "url": "https://www.linkedin.com/posts/samuel-perla-mba-293000158_excited-to-announce-that-ive-started-my-activity-7016462613819588609-dbSp",
+      "snippet": "Excited to announce that I’ve started my Master of Business Administration at University of Hartford! | 17 comments on LinkedIn"
+    },
+    {
+      "title": "Samuel Perla on LinkedIn: Excited to announce that I’ve started my ...",
+      "url": "https://www.linkedin.com/posts/samuel-perla-293000158_excited-to-announce-that-ive-started-my-activity-7016462613819588609-LyMf",
+      "snippet": "Excited to announce that I’ve started my Master of Business Administration at University of Hartford! | 17 comments on LinkedIn"
+    },
+    {
+      "title": "Samuel Perla, MBA’s Post - LinkedIn",
+      "url": "https://www.linkedin.com/posts/samuel-perla-mba-293000158_i-am-very-excited-to-announce-that-i-have-activity-6788078606183657472-P7X9",
+      "snippet": "I am very excited to announce that I have accepted a full time position at The Hartford. I will be joining the team as a Treasury …Read more"
+    }
+  ]
+}

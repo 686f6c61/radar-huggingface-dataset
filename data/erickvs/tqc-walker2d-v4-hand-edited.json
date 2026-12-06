@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sb3/tqc-Walker2d-v3 · Hugging Face",
-      "url": "https://huggingface.co/sb3/tqc-Walker2d-v3",
-      "snippet": "This is a trained model of a TQC agent playing Walker2d-v3 using the stable-baselines3 library and the RL Zoo. The RL Zoo is a training framework for Stable Baselines3 reinforcement learning agents, with hyperparameter optimization and pre-trained agents included."
-    }
-  ]
+  "sources": []
 }

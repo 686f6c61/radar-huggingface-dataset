@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Valen-Decision-1.5-4B-mlx-int4 es una distribucion cuantizada del modelo Valen-Decision-1.5-4B, publicada por el usuario arlenecc en Hugging Face. El nombre indica una variante de 4.000 millones de parametros convertida al formato MLX y cuantizada a 4 bits (int4), lo que la orienta a la inferencia en hardware Apple Silicon mediante el framework MLX. El modelo base pertenece a la familia Valen-Decision, presumiblemente orientada a toma de decisiones y razonamiento, aunque no se dispone de documentacion publica sobre su arquitectura, datos de entrenamiento ni capacidades en la informacion proporcionada.
+Valen-Decision-1.5-4B-mlx-int4 es una cuantizacion en 4 bits para MLX de un modelo multimodal de tipo image-text-to-text, publicado por el usuario arlenecc en Hugging Face. El modelo base se identifica con la arquitectura `qwen3_5`, lo que lo situa en la familia Qwen 3.5, y cuenta con 4.539.265.536 parametros totales segun los pesos en safetensors. El repositorio ocupa 3,3 GB y esta pensado para ejecutarse en hardware Apple Silicon mediante la libreria MLX.
 
-La relevancia de esta publicacion reside en el formato: al tratarse de una conversion MLX int4, permite ejecutar un modelo de 4B en equipos con memoria unificada relativamente modesta (MacBook con 16 GB, por ejemplo), algo que no seria viable con los pesos en precision completa. Sin embargo, la model card esta practicamente vacia (solo contiene la declaracion de licencia MIT), no hay descargas ni likes, y no se han publicado especificaciones, benchmarks ni instrucciones de uso.
+La relevancia de esta ficha es limitada pero concreta: se trata de una conversión comunitaria (no oficial) orientada a inferencia local en Mac, con licencia MIT y pipeline multimodal. No hay model card sustantiva, ni datos de entrenamiento, ni benchmarks publicados, por lo que la evaluacion tecnica debe apoyarse en la arquitectura declarada y en las convenciones de la familia Qwen 3.5, no en datos verificados del autor.
 
-Esta ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos aquellos datos que el autor no ha hecho publicos. Se recomienda precaucion antes de usar este modelo en produccion, dado el caracter no documentado de la publicacion.
+Por tanto, esta ficha documenta lo que se puede afirmar con certeza a partir de los metadatos y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, segun el sufijo 4B) |
-| Parametros totales | 4B (inferido del nombre del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (tag `qwen3_5`), pipeline image-text-to-text |
+| Parametros totales | 4.539.265.536 (4,54 B) |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (formato MLX) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 4 bits (int4) para MLX; no se documentan otras variantes |
+| Idiomas soportados | en (segun metadatos); cobertura real no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX (cuantizacion int4) |
+| Formato de pesos | safetensors (formato MLX) |
+| Libreria de inferencia | MLX |
+| Tamano del repositorio | 3,3 GB |
+| Descargas / likes | 72 / 0 |
+| Fecha de publicacion | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Valen-Decision-1.5-4B en la model card ni en los metadatos del repositorio. El sufijo "4B" sugiere un modelo denso de aproximadamente 4.000 millones de parametros, pero no se confirma si emplea atencion completa, atencion lineal, mezcla de expertos u otra variante. Tampoco se detalla el proceso de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF, DPO u otras tecnicas de alineamiento.
+El tag `qwen3_5` indica que el modelo deriva de la familia Qwen 3.5, una arquitectura transformer con capacidades multimodales (entrada de imagen y texto, salida de texto). El pipeline declarado es `image-text-to-text`, lo que implica un codificador visual acoplado a un decodificador de lenguaje. Sin embargo, el autor no publica detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion, tipo de tokenizador ni estrategia de fusion multimodal.
 
-Respecto a la conversion, el repositorio ofrece unicamente pesos en formato MLX cuantizados a 4 bits. No se documenta el metodo exacto de cuantizacion (por ejemplo, group size, bits por peso mas alla del int4 nominal, o si se aplico cuantizacion de la cache KV). Tampoco se indica el modelo base exacto del que se partio ni el commit o version utilizados en la conversion, lo que dificulta la trazabilidad y la reproducibilidad.
+Respecto al entrenamiento, no hay informacion disponible: no se indica numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion, ni si el modelo base fue destilado o ajustado. La cuantizacion a 4 bits para MLX es una conversion post-entrenamiento (PTQ) realizada por el autor del repositorio, no un reentrenamiento. No se documenta la tecnica de cuantizacion concreta (por ejemplo, group size o calibracion), lo que impide evaluar la perdida de calidad respecto al modelo original.
 
 ## Capacidades
 
-- Generacion de texto: presumible, aunque no documentada.
-- Razonamiento y toma de decisiones: el nombre "Decision" sugiere orientacion a tareas de decision, pero no hay evidencia publicada.
-- Codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
+- Generacion de texto conversacional multi-turno, segun el tag `conversational`.
+- Procesamiento de imagenes junto con texto (image-text-to-text): descripcion de imagenes, respuesta a preguntas sobre contenido visual y dialogos que combinan ambos modos.
+- Razonamiento y generacion de codigo: previsible por la familia Qwen 3.5, aunque no verificado en este repositorio.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingues: solo se declara `en`; el resto no disponible.
+- Modo thinking, vision avanzada o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado local en Mac: el formato MLX int4 permite cargar el modelo en un Mac con memoria unificada de 16 GB o superior para experimentar con generacion de texto sin depender de la nube. Adecuado por el bajo consumo de memoria de la cuantizacion.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de int4 frente a los pesos originales del modelo base, si se dispone de ellos.
-- Desarrollo de asistentes de decision en local: si el modelo base esta entrenado para tareas de decision, podria integrarse en flujos de recomendacion o clasificacion, aunque la falta de benchmarks impide validar su idoneidad.
-- Investigacion sobre despliegue en Apple Silicon: sirve como caso de estudio de conversion a MLX y de rendimiento en hardware consumer de Apple.
-- Pruebas de integracion con mlx-lm: permite validar pipelines de inferencia local con la libreria MLX de Apple.
-- Educacion y experimentacion: para quienes quieran estudiar el proceso de cuantizacion int4 en modelos de 4B sin necesidad de GPUs dedicadas.
-
-En todos los casos, la ausencia de documentacion y de evaluaciones publicadas obliga a validar el comportamiento del modelo antes de cualquier uso real.
+- Asistente conversacional local en macOS: el modelo puede desplegarse con MLX en un Mac con Apple Silicon para mantener conversaciones multi-turno sin conexion, aprovechando el formato int4 para reducir el uso de memoria unificada.
+- Descripcion y analisis de imagenes en flujos de trabajo de escritorio: integrable en aplicaciones que reciben capturas o fotografias y necesitan una respuesta textual, gracias al pipeline image-text-to-text.
+- Prototipado rapido de aplicaciones multimodales: al ser una conversion comunitaria ligera (3,3 GB), sirve para validar ideas de producto en local antes de invertir en infraestructura GPU.
+- Educacion y experimentacion: util para investigadores que quieran estudiar el comportamiento de un modelo Qwen 3.5 cuantizado a 4 bits en hardware de consumo Apple.
+- Automatizacion de tareas de documentacion: generacion de resumenes o respuestas a partir de imagenes y texto en herramientas internas, siempre que se valide la calidad caso a caso.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la degradacion de un modelo de ~4,5 B al pasar a int4 en MLX frente a otras variantes.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: con 4B parametros en int4, el peso de los pesos ronda los 2-2,5 GB; sumando overhead de inferencia y cache KV, se estima un consumo de 4-6 GB de memoria unificada, aunque no hay mediciones publicadas.
-- GPU recomendadas: al ser formato MLX, esta orientado a chips Apple (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No es compatible de forma nativa con CUDA.
-- Cabe en GPU consumer: si, en equipos Apple Silicon con 16 GB o mas de memoria unificada. No aplica a GPUs NVIDIA/AMD sin conversion previa a otro formato (GGUF, safetensors).
-- Opciones de despliegue: mlx-lm (Apple), mlx-examples; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en su formato actual.
+- VRAM/memoria unificada estimada: al tratarse de pesos int4 de 4,54 B parametros y un repositorio de 3,3 GB, se requiere aproximadamente 4-6 GB de memoria para los pesos, mas overhead de contexto y del codificador visual. Cifra orientativa, no confirmada por el autor.
+- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4). No es un formato para CUDA; en GPUs NVIDIA no seria directamente utilizable sin conversion.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 8 GB de memoria unificada; 16 GB o mas ofrece margen para contextos largos y el codificador visual.
+- Opciones de despliegue: MLX (libreria nativa), `mlx-lm` y utilidades del ecosistema MLX. vLLM, llama.cpp, Ollama y TGI no soportan directamente este formato sin conversion previa.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Valen-Decision-1.5-4B-mlx-int4 | 4B | no disponible | MLX int4 | MIT | Hugging Face |
-| Qwen2.5-3B-Instruct (referencia de tamano similar) | 3B | 32k | safetensors, GGUF, MLX | Apache 2.0 | Amplia |
-| Llama-3.2-3B-Instruct (referencia de tamano similar) | 3B | 128k | safetensors, GGUF | Llama 3.2 Community | Amplia |
-| Phi-3.5-mini-instruct (referencia de tamano similar) | 3,8B | 128k | safetensors, GGUF | MIT | Amplia |
+| Valen-Decision-1.5-4B-mlx-int4 | 4,54 B | no disponible | MIT | safetensors MLX int4 | Conversion comunitaria, multimodal, solo Apple Silicon |
+| Qwen 3.5 base (4B, referencia) | ~4 B | no disponible | segun modelo original | safetensors | Modelo original; esta ficha no verifica su existencia ni specs exactas |
+| Otros modelos multimodales pequenos (p. ej. familia Qwen-VL) | variable | variable | variable | safetensors / GGUF | Alternativas genericas; specs no verificadas en esta ficha |
 
-La comparativa se ofrece solo como referencia de categoria (modelos de 3-4B); no se dispone de datos de rendimiento del modelo Valen que permitan una comparacion cuantitativa.
+La comparativa es limitada porque no se dispone de datos verificados del modelo base ni de benchmarks. Se recomienda contrastar con la model card oficial de Qwen 3.5 antes de tomar decisiones de produccion.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay descripcion, instrucciones de uso ni ejemplos, lo que dificulta su adopcion responsable.
-- Sin benchmarks ni evaluaciones publicadas: imposible estimar calidad, sesgos o robustez.
-- Sin informacion sobre datos de entrenamiento: no se puede evaluar procedencia, sesgos ni cumplimiento normativo.
-- Riesgo de alucinacion: inherente a los modelos generativos y agravado por la falta de documentacion sobre alineamiento.
-- Idiomas no declarados: no se garantiza soporte de castellano ni de otros idiomas.
-- Compatibilidad limitada: el formato MLX restringe su uso a hardware Apple; no hay pesos en safetensors o GGUF en este repositorio.
-- Licencia MIT: permite uso comercial, pero al no haber documentacion sobre el modelo base ni sobre posibles restricciones heredadas, conviene verificar la procedencia antes de desplegarlo en produccion.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion por terceros.
+- Ausencia de model card sustantiva: no hay informacion sobre entrenamiento, datos, alineacion ni evaluacion, lo que impide garantizar comportamiento en produccion.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin benchmarks ni evaluacion publicada, el riesgo no esta cuantificado.
+- Sesgos conocidos: no documentados por el autor; se desconoce la composicion del dataset.
+- Limitacion de idioma: solo se declara ingles; el rendimiento en castellano no esta verificado.
+- Restricciones de licencia: MIT permite uso comercial, pero conviene verificar la licencia del modelo base Qwen 3.5, ya que la conversion no puede relajar condiciones del original.
+- Compatibilidad: el formato MLX int4 no es portable a ecosistemas CUDA sin conversion; limita el despliegue en servidores con GPU NVIDIA.
+- Cuantizacion a 4 bits: posible degradacion de calidad respecto al modelo original no medida ni documentada.
+- Popularidad muy baja (72 descargas, 0 likes): no hay evidencia de comunidad ni de validacion independiente.
+- Fecha de publicacion futura en los metadatos (2026-11-19): conviene tratar la informacion con cautela y verificar el repositorio antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/arlenecc/Valen-Decision-1.5-4B-mlx-int4
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Documentacion de MLX: no disponible en la informacion proporcionada
+- Paper o blog del modelo base Qwen 3.5: no disponible en la informacion proporcionada
+- Repositorio de codigo o demo: no disponible en la informacion proporcionada

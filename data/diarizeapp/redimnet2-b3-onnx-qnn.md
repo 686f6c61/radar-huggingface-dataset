@@ -2,83 +2,92 @@
 
 ## Resumen
 
-ReDimNet2-B3 es un modelo de extracción de embeddings de locutor (speaker embeddings) orientado a tareas de diarización y verificación de hablantes. Lo publica el usuario `diarizeapp` en Hugging Face y esta versión concreta se distribuye en formato ONNX optimizado para ejecución en NPU (Qualcomm Hexagon HTP y DirectML), además de CPU. El modelo se basa en la arquitectura ReDimNet2, una familia de redes diseñada para producir representaciones de locutor invariantes a la duración del audio de entrada.
+ReDimNet2-B3 ONNX QNN es una compilación precompilada del modelo de reconocimiento de hablante ReDimNet2 (variante B3) desarrollado originalmente por PalabraAI, empaquetada por diarizeapp para su ejecución íntegra en la NPU Hexagon HTP de los SoC Qualcomm Snapdragon X Elite. El modelo resuelve dos tareas relacionadas: la verificación de hablante (generación de embeddings de identidad de voz) y, por composición, la diarización de hablantes en flujos de audio. Su relevancia actual reside en que demuestra un despliegue 100 % en NPU sin nodos de respaldo en CPU, algo poco habitual en modelos de audio en el ecosistema Qualcomm.
 
-El problema que resuelve es el de obtener una huella digital compacta y discriminativa de la voz de una persona, que luego se usa para agrupar segmentos de audio por hablante (diarización) o para comprobar si dos fragmentos pertenecen a la misma persona (verificación). Al ofrecer una variante que acepta directamente representaciones de filterbank precalculadas, evita el cálculo de STFT dentro del grafo y facilita el offload a aceleradores de bajo consumo.
+El artefacto no es un modelo entrenado desde cero, sino una exportación a formato ONNX con contexto QNN (`EPContext`) que incluye un binario de contexto específico para el hardware Hexagon HTP v73 (modelo de SoC 60). El repositorio ocupa aproximadamente 0,1 GB y el binario de contexto ronda los 30 MB, lo que lo hace muy ligero para integrarse en aplicaciones de escritorio o edge.
 
-La relevancia actual viene de la demanda de diarización en tiempo real en dispositivos (reuniones, transcripción local, asistentes), donde ejecutar el extractor de embeddings en NPU reduce consumo y latencia frente a CPU o GPU. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La arquitectura subyacente es ReDimNet2, una red de embeddings de hablante derivada de la familia ReDimNet, que emplea un diseño de transformer convolucional con atención multi-cabecera y agregación estadística para producir representaciones compactas de 192 dimensiones. El modelo trabaja sobre ventanas de 3 segundos con espectrogramas log-mel de 72 canales muestreados a 100 fps.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ReDimNet2 (red neuronal para embeddings de locutor, familia ReDimNet2-B3) |
+| Arquitectura | ReDimNet2 (variante B3), red convolucional con atención para embeddings de hablante; exportada a ONNX con contexto QNN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; opera sobre frames de filterbank o muestras de waveform) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; se menciona optimización para QNN/NPU, sin detallar cuantizaciones) |
-| Idiomas soportados | en, multilingual (según tags de la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (`redimnet2_b3_lm_fbank.onnx`, `redimnet2_b3_lm.onnx`) |
+| Longitud de contexto | ventana de entrada fija de 3,0 s (72 x 300 frames log-mel a 100 fps) |
+| Tipos de cuantizacion | cuantización integrada en el binario de contexto QNN para Hexagon HTP (precisión exacta no especificada); paridad coseno 0,99704 frente a FP32 |
+| Idiomas soportados | en, multilingual (el modelo opera sobre características acústicas, no texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`redimnet2_b3_lm_fbank_qnn_ctx.onnx`) + binario de contexto QNN (`redimnet2_b3_lm_fbank_qnn_ctx_qnn.bin`) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como ReDimNet2-B3, dentro de la familia ReDimNet2 para extracción de embeddings de locutor. Se ofrecen dos grafos ONNX: uno que recibe la waveform completa con forma `[batch, 1, samples]` y otro que recibe representaciones de filterbank de 72 canales con forma `[batch, 1, 72, frames]`. Esta segunda variante es "STFT-free" en el sentido de que la transformada se calcula fuera del grafo, lo que simplifica el despliegue en NPU y DirectML.
+ReDimNet2 es una evolución de la familia ReDimNet, orientada a la extracción de embeddings de hablante robustos. La variante B3 emplea bloques convolucionales con mecanismos de atención y agregación estadística sobre mapas de características temporales, produciendo un vector de 192 dimensiones normalizado en L2. La entrada es un espectrograma log-mel de 72 canales tipo Slaney calculado sobre ventanas de 3 segundos a 100 fps, lo que fija el tamaño de entrada en `[1, 1, 72, 300]`.
 
-No se detallan en la información disponible el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o horas de audio, ni si se aplicaron técnicas de RLHF/DPO (no aplicables habitualmente a embeddings de locutor). Tampoco se especifican innovaciones de decodificación o atención más allá de la invariancia a duración que declara el autor.
+El artefacto publicado no incluye información sobre el dataset de entrenamiento, el número de tokens o utterances procesadas, ni sobre el uso de técnicas de refinamiento como RLHF o DPO, por lo que estos datos deben considerarse no disponibles en la información proporcionada. La innovación técnica destacable de esta compilación es la exportación completa a `EPContext` de QNN: el grafo se ejecuta íntegramente en la NPU Hexagon HTP (HTP v73, SoC model 60) con `other_nodes=0`, es decir, sin ningún nodo delegado a CPU. El wrapper ONNX actúa como interfaz y el binario `.bin` contiene el contexto compilado para el hardware.
 
 ## Capacidades
 
-- Extracción de embeddings de locutor a partir de audio (waveform) o de filterbanks de 72 canales precalculados.
-- Diarización de hablantes: agrupación de segmentos por identidad de locutor.
-- Verificación de locutor: comparación de embeddings para decidir si dos fragmentos corresponden a la misma persona.
-- Invariancia a la duración del audio de entrada, según declara el autor.
-- Ejecución en CPU y offload a NPU (Qualcomm Hexagon HTP) y DirectML.
-- Soporte multilingüe declarado en los tags, con `en` listado explícitamente.
-- No se documentan capacidades de tool calling, agentes, visión ni audio generativo.
+- Extracción de embeddings de hablante de 192 dimensiones normalizados en L2 a partir de audio.
+- Verificación de hablante (speaker verification) mediante comparación de similitud coseno entre embeddings.
+- Diarización de hablantes por composición: segmentación temporal y agrupamiento de embeddings para identificar quién habla en cada tramo.
+- Procesamiento de audio multilingüe, al operar sobre características acústicas independientes del idioma.
+- Ejecución 100 % en NPU Hexagon HTP con latencia medida de 86 ms por turno en Snapdragon X Elite.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión ni tool calling: es un modelo puramente de audio.
+- No soporta agentes ni razonamiento multi-paso; su salida es un único vector por ventana de entrada.
 
 ## Casos de uso
 
-- Diarización en reuniones y transcripción: el modelo genera embeddings por segmento que un algoritmo de clustering agrupa por hablante, permitiendo etiquetar "quién dijo qué" en actas automáticas.
-- Verificación biométrica de voz: comparar el embedding de una frase con el de un locutor registrado para control de acceso o autenticación, con la ventaja de ejecución en NPU en dispositivos.
-- Transcripción con etiquetas de hablante en local: integrado en pipelines de ASR en portátiles o móviles, el extractor corre en Hexagon HTP o DirectML sin depender de la nube.
-- Análisis de llamadas de atención al cliente: separar cliente y agente en grabaciones y calcular estadísticas de habla por participante.
-- Indexación y búsqueda por voz en archivos de audio: generar un embedding por segmento y construir un índice vectorial para localizar intervenciones de una persona concreta.
-- Investigación en procesamiento de habla: uso como extractor de características para experimentos de separación, clustering y evaluación de sistemas de diarización.
-- Sistemas embebidos de bajo consumo: al aceptar filterbanks precalculados, se puede repartir el front-end en CPU y el extractor en NPU, reduciendo el consumo energético.
+- Diarización de reuniones en aplicaciones de escritorio para Snapdragon X Elite: el modelo procesa ventanas de 3 s y genera embeddings que un módulo de agrupamiento convierte en etiquetas de hablante, aprovechando la NPU para no consumir CPU ni batería.
+- Transcripción con etiquetado de hablante en herramientas de notas: combinado con un ASR local, permite atribuir cada segmento transcrito a un hablante concreto en tiempo real.
+- Verificación biométrica de voz en inicio de sesión local: comparar el embedding de una utterance con el enrollment del usuario mediante similitud coseno, con la ventaja de que el audio no sale del dispositivo.
+- Control de acceso y autenticación en kioscos o dispositivos edge: la latencia de 86 ms por turno permite validaciones casi instantáneas en hardware Snapdragon.
+- Análisis forense y de compliance de grabaciones: procesar archivos de audio por lotes para separar interlocutores y generar transcripciones atribuidas, útil en entornos regulados donde el procesamiento debe ser local.
+- Subtitulado en directo con identificación de interlocutor en retransmisiones o videoconferencias: la ventana de 3 s y el bajo coste computacional permiten un pipeline en streaming.
+- Investigación en biometría de voz: servir como extractor de características reproducible y ligero para experimentos de verificación de hablante en entornos con NPU Qualcomm.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proporcionados son métricas de despliegue:
+
+| Metrica | Valor |
+|---|---|
+| Latencia por turno en Snapdragon X Elite NPU | 86 ms |
+| Aceleración frente a CPU ARM NEON de 12 hilos | 8,4x |
+| Paridad coseno frente a referencia FP32 sin cuantizar | 0,99704 |
+| Nodos en CPU (fallback) | 0 (`other_nodes=0`) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño del repo figura como 0.0 GB en Hugging Face, lo que impide estimar a partir de los pesos publicados).
-- GPU recomendadas: no se especifican; el modelo está orientado a CPU, NPU Qualcomm Hexagon HTP y DirectML (GPU en Windows).
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: ONNX Runtime, con ejecución en CPU, proveedor QNN para Hexagon HTP y proveedor DirectML.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo: NPU Hexagon HTP v73, SoC model 60, presente en Qualcomm Snapdragon X Elite.
+- VRAM/RAM estimada: no disponible; el binario de contexto ocupa unos 30 MB y el repositorio completo 0,1 GB, por lo que el consumo de memoria es reducido.
+- GPU recomendadas: no aplica; el artefacto está compilado específicamente para la NPU Hexagon, no para GPU.
+- Compatibilidad con GPU de consumo: no; el binario QNN no se ejecuta en GPUs NVIDIA o AMD. El wrapper ONNX podría no ser portable a otros backends sin recompilación.
+- Opciones de despliegue: ONNX Runtime con el Execution Provider de QNN en Windows on Snapdragon; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: 86 ms por ventana de 3 s en la NPU objetivo, lo que equivale a aproximadamente 11,6 ventanas por segundo en el mejor caso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReDimNet2-B3 (este) | no disponible | waveform o filterbank 72 canales | Apache 2.0 | ONNX | Optimizado para NPU/DirectML |
-| Modelos de la familia ReDimNet2 (otras tallas) | no disponible | audio | no disponible | no disponible | No se dispone de datos en la información proporcionada |
-| Alternativas de speaker embedding (p. ej. ECAPA-TDNN, WavLM-based) | no disponible | audio | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| ReDimNet2-B3 ONNX QNN (este) | no disponible | ventana de 3 s | 86 ms/turno en NPU Hexagon; paridad coseno 0,99704 | Apache 2.0 | Hugging Face, solo Snapdragon X Elite |
+| PalabraAI/redimnet2 | no disponible | no disponible | referencia FP32 del mismo modelo | no disponible | Hugging Face |
+| Otros extractores de speaker embedding (p. ej. ECAPA-TDNN, WeSpeaker) | no disponible | ventanas variables | no disponible | variable | Hugging Face / repositorios |
 
-No hay datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+La comparación con alternativas es limitada porque la información proporcionada no incluye datos de benchmarks de otros modelos. La diferencia principal de esta compilación frente al modelo base es la especialización en hardware Qualcomm y la pérdida mínima de precisión por cuantización.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos; al ser un modelo de voz, puede heredar sesgos de los datos de entrenamiento (no especificados) en precisión por género, edad o acento.
-- Riesgo de confusión entre locutores con voces similares; la verificación debe combinarse con umbrales calibrados y, en entornos sensibles, con factores adicionales.
-- El rendimiento fuera de las condiciones de entrenamiento (ruido, canales telefónicos, reverberación) no está documentado.
-- Aunque se declara multilingüe, solo `en` figura explícitamente; la cobertura real por idioma no está cuantificada.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía ni se documentan limitaciones éticas o de consentimiento para grabación de voz.
-- El repo figura con tamaño 0.0 GB y 0 descargas, lo que sugiere que los artefactos pueden no estar aún publicados o la información de Hugging Face está incompleta; conviene verificar la disponibilidad real de los ficheros ONNX antes de integrarlo en producción.
-- No se especifican requisitos de versión de ONNX Runtime ni de los proveedores QNN/DirectML, lo que puede complicar el despliegue reproducible.
+- Exclusividad de hardware: el binario de contexto QNN solo funciona en Snapdragon X Elite con HTP v73 (SoC model 60); no es portable a otras NPU, GPU o CPU sin recompilación.
+- Ventana fija de 3 segundos: no admite entradas de longitud variable sin segmentación previa, lo que puede degradar la diarización en turnos muy cortos o muy largos.
+- Sesgos: no se documentan sesgos conocidos, pero al ser un modelo biométrico de voz puede presentar diferencias de rendimiento entre acentos, géneros, edades y calidades de micrófono; no hay datos publicados al respecto.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos en verificación de hablante y de confusiones entre voces similares.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base PalabraAI/redimnet2, no indicada en la información disponible.
+- Falta de documentación: no se especifican parámetros totales, dataset de entrenamiento, ni métricas de error (EER, DER) en verificación y diarización, lo que dificulta evaluar su calidad frente a alternativas.
+- Madurez: el repositorio tiene 72 descargas y 0 likes, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/diarizeapp/redimnet2-b3-onnx-qnn
+- Modelo en Hugging Face: https://huggingface.co/diarizeapp/redimnet2-b3-onnx-qnn
+- Modelo base: https://huggingface.co/PalabraAI/redimnet2

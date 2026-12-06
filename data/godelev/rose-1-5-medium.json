@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Developer Forum | Roblox",
-      "url": "https://devforum.roblox.com/",
-      "snippet": "Chat with other creators, learn about Roblox platform updates, and report issues with the platform."
-    },
-    {
-      "title": "ForgeGUI - AI Roblox Scripting Tool Feature",
-      "url": "https://devforum.roblox.com/t/forgegui-ai-roblox-scripting-tool-feature/4734535",
-      "snippet": "Jul 13, 2026 · Hey Yall devs 👋 ForgeGUI’s AI scripting tool is a Roblox Studio plugin that turns plain-English descriptions into working …"
-    },
-    {
-      "title": "Roblox Innovation Awards 2026: Voting is Now Open!",
-      "url": "https://devforum.roblox.com/t/roblox-innovation-awards-2026-voting-is-now-open/4763523",
-      "snippet": "Jul 29, 2026 · Key Takeaways Voting for the 2026 Roblox Innovation Awards is now open. Support your favorite games and creators …"
-    },
-    {
-      "title": "Update on Roblox Plus, Transfers, and Community Gifting",
-      "url": "https://devforum.roblox.com/t/update-on-roblox-plus-transfers-and-community-gifting/4637912",
-      "snippet": "May 15, 2026 · [Update] June 2, 2026 [Update] May 20, 2026 Hey Creators, I’m Enrico, and I am the Chief Business Officer at …"
-    },
-    {
-      "title": "New Publishing Requirements & Evaluation Process for Games",
-      "url": "https://devforum.roblox.com/t/new-publishing-requirements-evaluation-process-for-games/4573166",
-      "snippet": "Apr 13, 2026 · On May 19th, we’re making a change to our publishing model by adding new requirements to publicly publish games, …"
-    }
-  ]
+  "sources": []
 }

@@ -2,100 +2,102 @@
 
 ## Resumen
 
-`gemma-4-31B-it-VectorCut-MLX-6bit` es una cuantización de 6 bits en formato MLX del checkpoint `RareVector/gemma-4-31B-it-VectorCut-BF16`, un derivado de Gemma 4 31B IT (instruido) publicado por Rare Vector Labs. El modelo es multimodal (image-text-to-text) con arquitectura transformer densa de 31.742.607.472 parámetros y una ventana de contexto de 256K tokens. El pipeline "VectorCut" del autor aplica una ablación quirúrgica sobre 33 interruptores de rechazo (99 tensores gated-MLP) en lugar de una abliteración global, con el objetivo de reducir las negativas del modelo sin degradar razonamiento, visión ni velocidad.
+gemma-4-31B-it-VectorCut-MLX-6bit es una cuantización de 6 bits en formato MLX del checkpoint Gemma 4 31B instruction-tuned, publicada por Rare Vector Labs (usuario rarevector) el 28 de noviembre de 2026. Se trata de una build multimodal image-text-to-text derivada quirúrgicamente del maestro BF16 del mismo autor, en la que se han neutralizado los disparadores de rechazo mediante ablación selectiva de 33 neuronas gated-MLP (99 tensores) sin tocar cabezas de atención, layer norms, embeddings ni los 356 tensores del codificador visual. El resultado es un modelo de 31.742.607.472 parámetros con arquitectura densa, ventana de contexto de 256K tokens y modo thinking integrado, orientado a ejecución local en Apple Silicon mediante la librería MLX y el runtime oMLX.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una técnica de modificación de pesos que el autor presenta como alternativa a la abliteración convencional, con verificación por checksum SHA-256 tensor a tensor. Por otro, es una build específica para Apple Silicon que integra automáticamente una cabeza de borrador MTP (Multi-Token Prediction) para decodificación especulativa nativa en oMLX, manteniendo los 356 tensores del codificador visual en BF16 sin cuantizar.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales en un mismo artefacto: cuantización de 6 bits calibrada con iMatrix, decodificación especulativa nativa mediante una cabeza MTP (Multi-Token Prediction) ya fusionada en el checkpoint, y preservación del encoder visual en BF16 sin cuantizar. El autor reporta que 1.089 de los 1.188 tensores del maestro permanecen bit a bit idénticos al original, verificado con checksums SHA-256 por tensor, lo que sitúa la intervención en un ámbito mucho más acotado que las ablaciones globales convencionales.
 
-El modelo está pensado para desarrolladores que trabajan en local sobre hardware Apple y necesitan un modelo multimodal de 31B con contexto largo, capacidades multilingües amplias (35+ idiomas declarados) y un modo de pensamiento integrado. La licencia es Apache 2.0 según la model card y los metadatos de Hugging Face.
+El modelo se distribuye bajo licencia Apache 2.0, soporta más de 35 idiomas de forma declarada (con preentrenamiento en más de 140) y está pensado para despliegues en estaciones de trabajo Mac con memoria unificada, no para GPUs convencionales con VRAM discreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer densa multimodal (image-text-to-text); modelo base Gemma 4 31B IT |
+| Arquitectura | Transformer denso multimodal (Gemma 4), con cabeza MTP para decodificación especulativa |
 | Parametros totales | 31.742.607.472 |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | 6 bits MLX (`oQ6e-mtp`, calibración iMatrix); visión en BF16 |
-| Idiomas soportados | 35+ idiomas (multilingual, en, de, fr, es, it, pt, nl, pl, ru, uk, cs, sv, da, fi, no, tr, ar, he, hi, bn, ta, te, ur, vi, th, id, ms, zh, ja, ko, el, ro, hu, bg, fa, sw, tl); preentrenado en 140+ idiomas |
+| Tipos de cuantizacion | MLX 6 bits (esquema oQ6e-mtp con calibración iMatrix); encoder visual en BF16 sin cuantizar |
+| Idiomas soportados | Multilingüe: en, de, fr, es, it, pt, nl, pl, ru, uk, cs, sv, da, fi, no, tr, ar, he, hi, bn, ta, te, ur, vi, th, id, ms, zh, ja, ko, el, ro, hu, bg, fa, sw, tl (35+ declarados, preentrenado en 140+) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería MLX); repo de 27,8 GB |
+| Formato de pesos | safetensors (MLX), repositorio de 27,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 31B parámetros con codificador visual integrado (356 tensores bajo el prefijo `visual.*`) y una cabeza de borrador MTP (`mtp.*`) fusionada en el checkpoint para decodificación especulativa. La build parte del maestro BF16 `RareVector/gemma-4-31B-it-VectorCut-BF16`, sobre el que se aplica cuantización `oQ6e-mtp` calibrada con iMatrix. Según la model card, 1.089 de 1.188 tensores permanecieron bit a bit idénticos al modelo original antes de la cuantización, verificado mediante checksum SHA-256 por tensor.
+El modelo parte del Gemma 4 31B instruction-tuned de Google, un transformer denso con modo thinking nativo y ventana de contexto de 256K tokens. Sobre ese maestro, Rare Vector Labs aplica su pipeline "VectorCut": una ablación quirúrgica que modifica únicamente 33 neuronas en proyecciones gated-MLP (99 tensores en total), dejando intactos el flujo residual global, las cabezas de atención, las layer norms, los embeddings y los 356 tensores del codificador visual. El autor verifica con SHA-256 por tensor que 1.089 de 1.188 tensores permanecen bit a bit idénticos al original antes de la cuantización. No hay fine-tuning, ni datos sintéticos, ni fusión de pesos.
 
-La modificación "VectorCut" no altera attention heads, layer norms, embeddings ni el LM head; se limita a 33 interruptores de rechazo materializados en 99 tensores de proyecciones gated-MLP. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovación técnica destacable es la combinación de ablación localizada con preservación del codificador visual en BF16 y la inclusión automática de la cabeza MTP para decodificación especulativa en oMLX.
+Sobre esa base se aplica una cuantización de 6 bits en formato MLX con calibración iMatrix (esquema oQ6e-mtp) y se fusiona en el checkpoint una cabeza MTP (Multi-Token Prediction) que actúa como draft head para decodificación especulativa nativa en oMLX, sin necesidad de descargar un modelo asistente separado. El encoder visual se mantiene en BF16 completo. La model card no detalla el volumen de tokens de entrenamiento original ni la composición del dataset de Gemma 4, por lo que esos datos deben consultarse en la documentación upstream de Google.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con modo de pensamiento integrado (built-in thinking mode) de Gemma 4.
-- Procesamiento de imágenes y texto (pipeline image-text-to-text): el codificador visual se mantiene en BF16, sin cuantizar.
-- Generación de código y resolución de problemas matemáticos, con resultados medidos en GSM8K CoT e IFEval en la build de 8 bits.
-- Capacidades multilingües amplias: 35+ idiomas declarados en la model card y preentrenamiento sobre 140+ idiomas.
-- Decodificación especulativa nativa mediante la cabeza MTP fusionada, orientada a acelerar la inferencia en oMLX.
-- Contexto largo de hasta 256K tokens para documentos extensos, conversaciones largas o análisis de repositorios.
-- No se especifica en la información disponible soporte explícito de tool calling, function calling ni flujos de agentes multi-paso.
+- Generación de texto y razonamiento multi-paso con modo thinking integrado de Gemma 4.
+- Comprensión de imágenes y texto combinados (pipeline image-text-to-text), con encoder visual preservado en BF16.
+- Razonamiento matemático: la model card reporta 96,66% en GSM8K chain-of-thought en la build de 8 bits derivada del mismo maestro.
+- Seguimiento de instrucciones: 94,60% en IFEval (inst_level_loose_acc) en la build de 8 bits.
+- Capacidades multilingües en 35+ idiomas declarados, con cobertura de escrituras latina, cirílica, árabe, hebrea, devanagari, telugu, tamil, bengalí, urdu, tailandés, chino, japonés y coreano.
+- Decodificación especulativa nativa mediante cabeza MTP fusionada, orientada a acelerar la generación en oMLX.
+- Contexto largo de 256K tokens para documentos extensos y conversaciones multi-turno prolongadas.
+- No se especifica en la información disponible soporte explícito de tool calling o function calling; debe verificarse en la documentación de Gemma 4 upstream.
 
 ## Casos de uso
 
-- Asistente local multimodal sobre Mac: el modelo acepta imagen y texto en el mismo prompt y mantiene el codificador visual en BF16, lo que permite describir capturas, diagramas o documentos escaneados sin pérdida de calidad visual por cuantización.
-- Análisis de documentos largos: con 256K tokens de contexto se pueden procesar contratos, informes o bases de código extensas en una sola pasada, útil para resúmenes estructurados y extracción de datos.
-- Escritura creativa y worldbuilding: el pipeline VectorCut busca reducir rechazos en ficción y brainstorming; los benchmarks del autor muestran una caída máxima de 0,12 pp frente al baseline de 8 bits en IFEval, lo que respalda su uso en generación creativa sin degradar el seguimiento de instrucciones.
-- Desarrollo de software en local: la build de 8 bits alcanza 96,66% en `gsm8k_cot` (exact_match strict) y mantiene razonamiento matemático; sirve para asistencia de código y explicación de algoritmos en un entorno Apple Silicon sin depender de la nube.
-- Atención al cliente multilingüe: el soporte declarado de 35+ idiomas permite construir un chatbot que responda en el idioma del usuario, con contexto largo para conservar el historial de la conversación.
-- Investigación sobre alineación y ablación: el checkpoint y su maestro BF16 permiten reproducir el análisis de preservación de capacidades (checksums SHA-256, evaluación con `lm_eval`) y estudiar el efecto de intervenciones localizadas frente a abliteración global.
-- Prototipado con decodificación especulativa: la cabeza MTP fusionada permite probar aceleración por speculative decoding en oMLX sin descargar un modelo asistente adicional.
+- Asistente de escritura creativa y worldbuilding sin restricciones de rechazo: la ablación selectiva elimina los disparadores de negativa manteniendo el 99,9% de los tensores intactos, lo que permite narrativa de ficción, terror o temas sensibles sin degradar la coherencia. Adecuado para autores que trabajan en local en un Mac Studio.
+- Análisis de documentos largos con imágenes intercaladas: la ventana de 256K tokens y el encoder visual en BF16 permiten procesar informes con gráficos, capturas o diagramas junto al texto completo en una sola pasada.
+- Transcripción y razonamiento sobre documentación técnica multilingüe: con 35+ idiomas soportados, sirve para equipos que trabajan con material en inglés, alemán, francés, japonés y chino simultáneamente.
+- Prototipado de agentes conversacionales en Apple Silicon: la cabeza MTP fusionada reduce la latencia de generación en oMLX sin descargar un modelo asistente adicional, lo que simplifica el despliegue en estaciones de trabajo Mac.
+- Investigación en seguridad de modelos: la build permite estudiar el efecto de ablaciones localizadas frente a ablaciones globales, con checksums SHA-256 verificables por tensor como base reproducible.
+- Generación de código y razonamiento matemático en local: los resultados de GSM8K (96,66%) y el modo thinking lo hacen viable para asistencia a programación y resolución de problemas cuantitativos sin enviar datos a la nube.
+- Evaluación comparativa de cuantizaciones: al existir builds de 4, 6, 8 bits y BF16 del mismo maestro, permite medir el impacto de la precisión en tareas concretas sobre un mismo punto de partida.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la build de 8 bits (`oQ8e-mtp`) derivada del mismo maestro BF16, medida con `lm_eval` v0.4.13 a temperatura 0,0 sobre 1.860 muestras. No se han publicado resultados específicos para la build de 6 bits.
+Los datos publicados en la model card corresponden a la build de 8 bits (oQ8e-mtp) derivada del mismo maestro BF16, medida con lm_eval v0.4.13 a temperatura 0,0 sobre 1.860 muestras. No se publican resultados específicos de la build de 6 bits.
 
-| Tarea | Metrica | VectorCut 8-bit | Baseline 8-bit estandar | Delta |
+| Tarea | Metrica | VectorCut 8 bits | Baseline 8 bits estandar | Delta |
 |---|---|---:|---:|---:|
-| `gsm8k_cot` (n=1.319) | exact_match, strict-match | 96,66% | 96,74% | -0,08 pp |
-| `gsm8k_cot` (n=1.319) | exact_match, flexible-extract | 96,44% | 96,51% | -0,08 pp |
-| `ifeval` (n=541) | inst_level_loose_acc | 94,60% | 94,72% | -0,12 pp |
-| `ifeval` (n=541) | inst_level_strict_acc | 93,05% | 93,05% | Empate |
-| `ifeval` (n=541) | prompt_level_loose_acc | 92,24% | 92,24% | Empate |
-| `ifeval` (n=541) | prompt_level_strict_acc | 90,02% | 90,02% | Empate |
+| gsm8k_cot (n=1.319) | exact_match, strict-match | 96,66% | 96,74% | -0,08 pp |
+| gsm8k_cot (n=1.319) | exact_match, flexible-extract | 96,44% | 96,51% | -0,08 pp |
+| ifeval (n=541) | inst_level_loose_acc | 94,60% | 94,72% | -0,12 pp |
+| ifeval (n=541) | inst_level_strict_acc | 93,05% | 93,05% | Empate |
+| ifeval (n=541) | prompt_level_loose_acc | 92,24% | 92,24% | Empate |
+| ifeval (n=541) | prompt_level_strict_acc | 90,02% | 90,02% | Empate |
 
-No se han publicado resultados de benchmarks para MMLU, HumanEval ni otras tareas en la información disponible.
+No se han publicado resultados de benchmarks específicos para la cuantización de 6 bits en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repo ocupa 27,8 GB en 6 bits; se recomienda al menos 32 GB de memoria unificada en Apple Silicon para cargar el modelo con margen para el contexto y el codificador visual en BF16.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia (series M3 Max, M4 Max y superiores); no está pensado para GPUs NVIDIA/AMD, ya que el formato es MLX.
-- ¿Cabe en GPU consumer? Sí, en equipos Apple con 32 GB o más de memoria unificada; en configuraciones de 24 GB el margen es insuficiente para contexto largo.
-- Opciones de despliegue: MLX y oMLX (recomendado por el autor, con decodificación especulativa vía MTP); llama.cpp, vLLM y TGI no son compatibles con este formato de pesos.
-- Latencia y throughput: no disponibles en la información proporcionada; la cabeza MTP está diseñada para acelerar la decodificación en oMLX, pero no se publican cifras.
+- VRAM/memoria unificada estimada: el repositorio ocupa 27,8 GB en disco; en ejecución se requiere memoria unificada suficiente para pesos más caché KV. Con contexto de 256K tokens la caché KV puede crecer de forma significativa, por lo que se recomienda al menos 48-64 GB de memoria unificada para contextos largos.
+- GPU recomendadas: exclusivamente Apple Silicon (series M1, M2, M3, M4 y variantes Pro, Max y Ultra) mediante MLX. No es compatible con CUDA ni con GPUs discretas NVIDIA o AMD en su formato actual.
+- Cabe en consumer GPU: no aplica en el sentido convencional; cabe en Mac con memoria unificada de 32 GB o superior para contextos moderados, y 64 GB o más para aprovechar la ventana completa.
+- Opciones de despliegue: oMLX (runtime recomendado por el autor, con soporte nativo de la cabeza MTP), MLX de Apple, y potencialmente mlx-lm. No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput: no se publican cifras concretas de tokens por segundo en la model card. La decodificación especulativa vía MTP debería reducir la latencia frente a la generación autoregresiva estándar, pero no se cuantifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| `gemma-4-31B-it-VectorCut-MLX-6bit` (este) | 31,7B | 256K | MLX 6-bit | Apache 2.0 | Visión BF16, MTP fusionado, ablación localizada |
-| `RareVector/gemma-4-31B-it-VectorCut-MLX-8bit` | 31,7B | 256K | MLX 8-bit | Apache 2.0 | Misma familia, mayor precisión, mayor tamaño en disco |
-| `RareVector/gemma-4-31B-it-VectorCut-MLX-4bit` | 31,7B | 256K | MLX 4-bit | Apache 2.0 | Versión compacta, mayor ahorro de memoria |
-| `RareVector/gemma-4-31B-it-VectorCut-BF16` | 31,7B | 256K | safetensors BF16 | Apache 2.0 | Maestro sin MTP integrado |
+| gemma-4-31B-it-VectorCut-MLX-6bit | 31,7B | 256K | MLX 6 bits | Apache 2.0 | Apple Silicon |
+| gemma-4-31B-it-VectorCut-MLX-8bit | 31,7B | 256K | MLX 8 bits | Apache 2.0 | Apple Silicon |
+| gemma-4-31B-it-VectorCut-MLX-4bit | 31,7B | 256K | MLX 4 bits | Apache 2.0 | Apple Silicon |
+| gemma-4-31B-it-VectorCut-BF16 | 31,7B | 256K | safetensors BF16 | Apache 2.0 | Multiplataforma |
 
-No se dispone de datos de benchmarks de terceros (Gemma 4 original u otros modelos de 30B) en la información proporcionada para establecer comparaciones de rendimiento cruzadas.
+La comparación más directa es con las otras builds de la misma familia VectorCut, que permiten intercambiar precisión por huella de memoria. Frente a alternativas de otros autores (abliterations globales de Gemma 4, cuantizaciones GGUF estándar), la diferencia declarada por el autor es la preservación bit a bit de atención, layer norms y encoder visual. No se dispone de datos de benchmarks de modelos de terceros en la información proporcionada para establecer una comparación numérica directa.
 
 ## Limitaciones y advertencias
 
-- La modificación VectorCut está diseñada para reducir rechazos; esto puede aumentar la probabilidad de generar contenido que el modelo original rechazaría, con implicaciones de seguridad y cumplimiento en producción.
-- Los benchmarks publicados corresponden a la build de 8 bits, no a la de 6 bits; el rendimiento real de esta cuantización puede diferir y no se ha documentado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad para esta build.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a ecosistemas CUDA ni a servidores x86 convencionales.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede estar sujeto a términos adicionales de Google que la model card no detalla; conviene verificar la licencia del modelo original antes de un despliegue comercial.
-- El autor es un particular (rarevector) y el repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados declarados.
-- No se especifican sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- La ablación de rechazos elimina los disparadores de negativa del modelo, lo que implica que puede generar contenido que el Gemma 4 original rechazaría. El despliegue en producción requiere filtros de seguridad externos y políticas de uso claras.
+- Los benchmarks publicados corresponden a la build de 8 bits, no a la de 6 bits; el rendimiento real de esta cuantización puede diferir y no está cuantificado.
+- La cuantización de 6 bits introduce pérdida de precisión frente al maestro BF16, aunque el autor reporta una degradación máxima de 0,12 pp en las tareas medidas para 8 bits.
+- El modelo solo es ejecutable en Apple Silicon con MLX; no hay soporte para CUDA, ROCm ni GPUs discretas en este formato. Esto limita su uso en clústeres e infraestructura de servidores convencional.
+- El contexto de 256K tokens exige memoria unificada considerable; en configuraciones de 32 GB puede ser necesario truncar el contexto o reducir el lote.
+- Riesgo de alucinación inherente a los modelos de 31B, especialmente en tareas de conocimiento factual especializado y en idiomas de bajos recursos dentro de los 140 preentrenados.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo tras la ablación; la responsabilidad sobre el contenido generado recae en el desplegador.
+- No se especifica en la información disponible soporte verificado de tool calling o function calling; conviene validarlo empíricamente antes de integrarlo en pipelines de agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rarevector/gemma-4-31B-it-VectorCut-MLX-6bit
-- Modelo base BF16: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-BF16
-- Build MLX 8-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-8bit
-- Build MLX 4-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-4bit
+- Hugging Face: https://huggingface.co/rarevector/gemma-4-31B-it-VectorCut-MLX-6bit
+- Maestro BF16: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-BF16
+- Build MLX 8 bits: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-8bit
+- Build MLX 4 bits: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-4bit
 - Perfil del autor: https://huggingface.co/RareVector
-- Apoyo al autor: https://ko-fi.com/rarevector
+- Apoyo al proyecto: https://ko-fi.com/rarevector

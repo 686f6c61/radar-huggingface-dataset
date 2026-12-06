@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "cameron-d/CIFAR-10_Diffusion_Model",
+  "slug": "cameron-d-cifar-10_diffusion_model",
+  "author": "cameron-d",
+  "url": "https://huggingface.co/cameron-d/CIFAR-10_Diffusion_Model",
+  "created_at": "2026-12-06T15:53:29.000Z",
+  "updated_at": "2026-12-06T16:11:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "unconditional-image-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "unconditional-image-generation",
+    "en",
+    "dataset:uoft-cs/cifar10",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 301670460,
+  "storage_human": "302 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qui est Cameron de la Star Academy : 26 ans, Cérin, barman et ...",
+      "url": "https://stephanelarue.com/qui-est-cameron-de-la-star-academy-26-ans-cerin-barman-et-autodidacte/",
+      "snippet": "Oct 22, 2026 · Cameron, doyen de la promotion à 26 ans, vient de Cérin, dans l'Ain. Ex-Beaux-Arts, barman et autodidacte, il chante …"
+    }
+  ]
+}

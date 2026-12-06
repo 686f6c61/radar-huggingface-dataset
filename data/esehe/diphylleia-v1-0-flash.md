@@ -2,76 +2,77 @@
 
 ## Resumen
 
-Diphylleia-v1.0-flash es un modelo de lenguaje de autoría individual (usuario esehe en Hugging Face) especializado en japonés y distribuido bajo licencia Apache-2.0. Se publica en formato ONNX cuantizado junto con pesos en safetensors para implementaciones propias del motor, e incluye un manifiesto JSON que el motor lee para cargar el modelo. El repositorio ocupa 0,1 GB, lo que sitúa al modelo en la categoría de modelos muy pequeños, orientados a despliegue ligero en el borde o en entornos con recursos limitados.
+Diphylleia-v1.0-flash es un modelo de lenguaje para japones publicado por el usuario esehe en Hugging Face bajo licencia Apache-2.0. Se distribuye como un paquete de pesos cuantizados acompanado de un manifiesto de motor propietario (`manifest.json`), lo que indica que no es un checkpoint estandar de transformer cargable directamente en librerias como `transformers`, sino un artefacto pensado para un motor de inferencia propio del autor. El repositorio ocupa solo 0,1 GB, lo que sugiere un modelo de muy reducido tamano o una representacion altamente comprimida.
 
-La arquitectura combina un encoder y un decoder autorregresivo (AR Decoder) que se ejecuta paso a paso. El autor no publica el número de parámetros, la longitud de contexto ni los detalles de entrenamiento más allá de la lista de conjuntos de datos utilizados. La información disponible indica que los datos de entrenamiento son textos en japonés con anotación de lectura (lectura fonética), lo que sugiere un enfoque en tareas de procesamiento de japonés que requieren manejo de kanji y furigana.
+La model card describe una arquitectura encoder + decodificador autorregresivo (AR Decoder) con un vocabulario almacenado en un fichero TSV codificado en hexadecimal. El entrenamiento se realizo sobre corpus japoneses publicos (FineWeb-2, CC-100, HPLT 3.0, LLM-jp Corpus v4, Wikipedia JA, entre otros) con anotacion de lecturas (furigana/reading) generada a partir de diccionarios SudachiDict, UniDic y Mozc. Esta orientacion a la lectura del japones sugiere un enfoque especializado en procesamiento morfologico y fonetico del idioma.
 
-El modelo es relevante para quienes necesitan un componente japonés pequeño, cuantizado y desplegable vía ONNX con licencia permisiva, aunque la ausencia de benchmarks, de documentación sobre parámetros y de un pipeline declarado limita seriamente su evaluación objetiva. La ficha se limita a los datos publicados y marca explícitamente como no disponible todo aquello que el autor no ha documentado.
+El modelo es relevante por su caracter experimental y su licencia permisiva, pero la ausencia de especificaciones de parametros, contexto y benchmarks limita seriamente su evaluacion. No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni el rendimiento en tareas estandar. Es, por tanto, un artefacto de nicho que requiere el motor del autor para su uso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder + decoder autorregresivo (AR Decoder), según los ficheros publicados; tipo de transformer no detallado |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Encoder + AR Decoder (decodificador autorregresivo), segun la model card |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Pesos cuantizados (ONNX y safetensors); no se especifica el esquema exacto de cuantización |
-| Idiomas soportados | Japonés (ja) |
+| Tipos de cuantizacion | Pesos ya cuantizados en los ficheros `.safetensors` (esquema exacto no disponible) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (encoder, AR step), safetensors (encoder, AR step), manifiesto JSON, vocabulario en TSV hexadecimal |
+| Formato de pesos | safetensors (encoder y AR step) + manifiesto JSON + vocabulario TSV hex |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye como un encoder y un decoder autorregresivo que se ejecuta en pasos (`ar_step`). Los artefactos incluyen versiones ONNX y safetensors de ambos componentes, todos cuantizados, además de un manifiesto JSON que el motor de inferencia lee para cargar el modelo y un vocabulario en formato TSV con codificación hexadecimal. No se documenta el tipo exacto de transformer, el número de capas, la dimensión oculta ni la estrategia de atención. Tampoco se indica si se emplearon técnicas como decodificación especulativa, atención lineal o mezcla de expertos.
+La model card describe dos componentes de pesos: un encoder (`Diphylleia-v1.0-flash.encoder.safetensors`) y un decodificador autorregresivo (`Diphylleia-v1.0-flash.ar_step.safetensors`), ambos ya cuantizados y destinados a la implementacion propia del motor del autor. El vocabulario se entrega como TSV con codificacion hexadecimal. No se especifica el tipo de transformer, el numero de capas, la dimension oculta ni el mecanismo de atencion. El manifiesto JSON es el punto de entrada que el motor lee para cargar el modelo, lo que confirma que no es un checkpoint interoperable con `transformers`.
 
-Los datos de entrenamiento son textos en japonés a los que se les ha añadido lectura fonética, según la model card. Las fuentes incluyen FineWeb-2 japonés, fineweb-2-edu-japanese, JetCopper-10B, CC-100 japonés, HPLT 3.0 japonés, mqa-ja, parte del LLM-jp Corpus v4, Wikipedia en japonés, J-ResearchCorpus, libros blancos gubernamentales, el corpus de noticias de livedoor, open2ch, ParallelFiction-Ja_En-100k, Amazon Reviews Multi japonés, JESC y Aozora Bunko. La anotación de lectura se realizó consultando SudachiDict, UniDic y los diccionarios de Mozc, y se usó SudachiDict para marcar los puntos donde se puede elegir el tipo de carácter. No se especifica el número de tokens de entrenamiento ni si hubo RLHF, DPO u otras fases de alineamiento.
+El entrenamiento se realizo sobre un conjunto de corpus japoneses publicos: FineWeb-2 (subconjunto japones, ODC-BY 1.0), fineweb-2-edu-japanese, JetCopper-10B (Apache-2.0), CC-100 JA, HPLT 3.0 JA (CC0 1.0), mqa-ja (CC0 1.0), parte de LLM-jp Corpus v4, Wikipedia JA (CC BY-SA 4.0), J-ResearchCorpus, libros blancos del gobierno japones, livedoor News Corpus, open2ch (Apache-2.0), ParallelFiction-Ja_En-100k (Apache-2.0), Amazon Reviews Multi JA, JESC y Aozora Bunko. La anotacion de lecturas (reading/furigana) se genero consultando SudachiDict (Apache-2.0), UniDic y los diccionarios de Mozc (BSD-3-Clause), y se usaron marcas de SudachiDict para indicar posiciones donde se puede elegir el tipo de caracter. No se indica el numero total de tokens de entrenamiento ni si hubo RLHF, DPO o ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto en japonés: el modelo está entrenado exclusivamente con corpus japoneses, por lo que su uso previsto es la generación y el procesamiento de texto en ese idioma.
-- Manejo de lectura fonética: los datos de entrenamiento incluyen lecturas añadidas a cada texto, lo que sugiere capacidades relacionadas con la conversión entre kanji y lectura (furigana) o el procesamiento de texto con anotación de lectura.
-- Ejecución en formato ONNX cuantizado: permite inferencia en entornos ligeros y potencialmente en el borde, aunque no se documentan latencias ni requisitos.
-- Tool calling / function calling: no disponible.
+- Generacion de texto en japones, presumiblemente con soporte de lecturas (furigana) dado el enfasis del corpus en anotacion de lectura.
+- Procesamiento morfologico y fonetico del japones, derivado del uso de SudachiDict, UniDic y Mozc durante el entrenamiento.
+- Modelado de lenguaje autorregresivo mediante el decodificador AR.
+- Codificacion de contexto mediante el componente encoder.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el modelo declara únicamente japonés.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Capacidades multilingues: limitadas al japones (unico idioma declarado).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Procesamiento de texto japonés en el borde: al distribuirse en ONNX cuantizado y con un tamaño de repositorio de 0,1 GB, puede integrarse en aplicaciones locales o dispositivos con recursos limitados para tareas de generación o transformación de texto en japonés.
-- Anotación de lectura (furigana): dado que los datos de entrenamiento incluyen lecturas fonéticas, el modelo podría emplearse para generar lecturas de kanji en textos japoneses, aunque no se documenta una tarea específica de evaluación.
-- Preprocesamiento de corpus japoneses: puede usarse como componente en pipelines de normalización o enriquecimiento de texto japonés antes de pasarlo a modelos mayores.
-- Prototipado rápido con licencia permisiva: la licencia Apache-2.0 permite uso comercial y modificación, lo que facilita experimentos y productos derivados sin restricciones de copyleft.
-- Integración en motores propios: la presencia de safetensors y un manifiesto JSON sugiere que el autor prevé que otros motores carguen los pesos directamente, lo que permite integrar el modelo en implementaciones personalizadas de inferencia.
-- Filtrado o clasificación de texto japonés: como encoder pequeño, podría adaptarse mediante fine-tuning a tareas de clasificación o filtrado, aunque no se documentan resultados de este tipo.
+- Anotacion de lecturas en japones: el modelo, entrenado con textos anotados con lecturas, podria emplearse para generar furigana o lecturas sobre texto japones, util en editoriales, diccionarios y herramientas de aprendizaje del idioma.
+- Preprocesamiento linguistico para pipelines de NLP en japones: dado su enfoque morfologico, podria integrarse como paso de normalizacion o etiquetado en flujos que requieran analisis de la escritura japonesa.
+- Generacion de texto japones de dominio general: como modelo autorregresivo, puede producir texto en japones para tareas de redaccion asistida, siempre que se use el motor del autor.
+- Experimentacion academica: su licencia Apache-2.0 y su naturaleza de artefacto abierto permiten estudiar tecnicas de cuantizacion y arquitecturas encoder-decoder en japones.
+- Prototipado en entornos con recursos limitados: el tamano del repositorio (0,1 GB) sugiere un despliegue ligero, adecuado para pruebas en maquinas modestas.
+- Filtrado o clasificacion de texto japones: el encoder podria reutilizarse para tareas de representacion y clasificacion, aunque no se documenta ninguna cabeza de clasificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,1 GB) sugiere que el modelo es muy pequeño, pero no se especifica el número de parámetros ni el esquema de cuantización, por lo que no puede estimarse la VRAM con rigor.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,1 GB, lo que sugiere un modelo muy pequeno que cabria en GPUs de consumo, pero no se confirma.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño del repositorio es plausible que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: el modelo se distribuye en ONNX y safetensors con un manifiesto propio, lo que apunta a un motor de inferencia específico del autor. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del repositorio, pero sin datos oficiales.
+- Opciones de despliegue: requiere el motor propio del autor descrito en la model card; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información publicada no incluye parámetros, contexto ni benchmarks que permitan una comparación rigurosa con otros modelos japoneses de tamaño similar.
+No disponible. No se dispone de informacion sobre modelos comparables de la misma categoria (encoder-decoder japones de codigo abierto con motor propio) ni de datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia de benchmarks: no hay resultados publicados de MMLU, JGLUE, HumanEval ni ninguna otra evaluación, por lo que no puede verificarse la calidad del modelo.
-- Documentación incompleta: se desconocen el número de parámetros, la longitud de contexto, la arquitectura exacta y el esquema de cuantización.
-- Sesgos: los corpus de origen (foros como open2ch, reseñas de Amazon, noticias de livedoor) pueden introducir sesgos de dominio y de registro lingüístico; no se documenta ningún proceso de mitigación.
-- Riesgo de alucinación: no evaluado; al ser un modelo pequeño y sin datos de alineamiento documentados, el riesgo es desconocido.
-- Limitación de idioma: el modelo declara únicamente japonés; no se garantiza un comportamiento correcto en otros idiomas.
-- Licencia: Apache-2.0 permite uso comercial y modificación, pero las licencias de los corpus de entrenamiento (ODC-BY, CC0, CC BY-SA, Apache-2.0, entre otras) pueden imponer obligaciones adicionales sobre los datos derivados; conviene revisarlas antes de un uso en producción.
-- Madurez: el repositorio tiene cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el mismo día, lo que indica que no ha sido validado por la comunidad.
-- Motor de inferencia: al depender de un manifiesto propio, la integración con herramientas estándar puede requerir trabajo adicional no documentado.
+- No se especifican parametros, contexto ni arquitectura detallada, lo que impide evaluar su idoneidad para produccion.
+- El modelo no es un checkpoint estandar: requiere el motor de inferencia propio del autor, lo que limita la portabilidad y la integracion con herramientas habituales.
+- Solo soporta japones; no se declara ningun otro idioma.
+- No hay benchmarks publicados, por lo que no se puede verificar su calidad ni compararla con alternativas.
+- Riesgo de alucinacion inherente a los modelos generativos, agravado por la falta de evaluacion publicada.
+- Sesgos potenciales derivados de los corpus de entrenamiento (Wikipedia, livedoor News, open2ch, Aozora Bunko), que pueden reflejar sesgos de esas fuentes.
+- Aunque la licencia es Apache-2.0, las fuentes de datos tienen licencias diversas (ODC-BY, CC0, CC BY-SA, gobiernos, etc.); conviene revisar la compatibilidad para usos comerciales concretos.
+- La fecha de creacion indicada (2026-11-19) y el escaso numero de descargas (74) y likes (0) sugieren un proyecto muy reciente o poco validado por la comunidad.
 
 ## Enlaces
 
@@ -79,7 +80,7 @@ No disponible. La información publicada no incluye parámetros, contexto ni ben
 - FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - fineweb-2-edu-japanese: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese
 - JetCopper-10B: https://huggingface.co/datasets/sudy-super/JetCopper-10B
-- CC-100 japonés: https://huggingface.co/datasets/range3/cc100-ja
+- CC-100 JA: https://huggingface.co/datasets/range3/cc100-ja
 - HPLT 3.0: https://huggingface.co/datasets/HPLT/HPLT3.0
 - mqa-ja: https://huggingface.co/datasets/hpprc/mqa-ja
 - LLM-jp Corpus v4: https://huggingface.co/datasets/llm-jp/llm-jp-corpus-v4

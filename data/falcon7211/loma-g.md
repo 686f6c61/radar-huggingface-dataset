@@ -2,93 +2,91 @@
 
 ## Resumen
 
-loma-g es un checkpoint de 514.767.651 parametros publicado en Hugging Face por el usuario Falcon7211 bajo el identificador `Falcon7211/loma-g`. Se distribuye en formato safetensors, declara la libreria `transformers` y lleva las etiquetas `loma`, `endpoints_compatible` y `arxiv:1910.09700`. El repositorio ocupa 4,9 GB y registra 2 descargas y 0 likes desde su creacion el 27 de julio de 2026, con ultima actualizacion el 18 de octubre de 2026.
+LoMa-G es un modelo de emparejamiento de puntos clave (keypoint matching) publicado en Hugging Face por el usuario Falcon7211, que empaqueta los pesos del matcher LoMa-G descrito en el articulo "LoMa: Local Feature Matching Revisited" (arXiv:2604.04931) en formato compatible con la libreria `transformers`. El modelo combina un detector de puntos clave SuperPoint nativo con una red de descriptores DeDoDe-G, y expone una interfaz de alto nivel mediante `AutoModelForKeypointMatching` para emparejar puntos entre pares de imagenes.
 
-La documentacion disponible es practicamente inexistente: la model card es la plantilla autogenerada por Hugging Face y no contiene ninguna seccion completada. No se declara arquitectura, longitud de contexto, idiomas, licencia, composicion del dataset de entrenamiento ni resultados de evaluacion. Tampoco hay paper, blog ni demo asociados.
+El problema que resuelve es el de la correspondencia de caracteristicas locales entre imagenes, una tarea fundamental en vision por computador (reconstruccion 3D, SLAM, emparejamiento de imagenes, registro). El checkpoint contiene 514.767.651 parametros en safetensors y ocupa 6,9 GB en el repositorio, con un tamano de descriptor de 1024 dimensiones y 16 cabezas de atencion.
 
-Por volumen de parametros (~515 M) el modelo se situa en la categoria de modelos pequenos, ejecutables en GPU de consumo, pero sin informacion tecnica verificable no es posible determinar que tarea resuelve ni si su calidad es utilizable. Su relevancia actual es, por tanto, marginal: se trata de un checkpoint sin documentar que solo deberia considerarse tras una evaluacion propia exhaustiva.
+La relevancia del modelo radica en su integracion nativa en `transformers`, que permite cargarlo con `AutoModelForKeypointMatching` y ejecutar inferencia con un `AutoImageProcessor`, ademas de incluir un script de conversion reproducible desde el checkpoint original de PyTorch. No obstante, la informacion publica disponible es muy limitada: no hay licencia declarada, no se especifican idiomas y no se han publicado resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la documenta; el repositorio usa la libreria `transformers`) |
-| Parametros totales | 514.767.651 (dato real del checkpoint en safetensors) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribu yen pesos safetensors; no hay GGUF ni cuantizaciones publicadas) |
+| Arquitectura | Matcher LoMa (hidden size 1024, 16 cabezas) con red de descriptores DeDoDe-G (VGG-19 + dinov2-large auxiliar) y detector SuperPoint |
+| Parametros totales | 514.767.651 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card no la declara) |
-| Formato de pesos | safetensors (repositorio de 4,9 GB) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura. La unica evidencia disponible es indirecta: el repositorio declara la libreria `transformers`, los pesos estan en safetensors y el autor incluye la etiqueta `loma`, cuyo significado no se explica en ningun sitio del repositorio. No se puede confirmar si se trata de un transformer decoder-only, de un modelo hibrido ni de una variante derivada de otro checkpoint.
+LoMa-G es un modelo de vision por computador para emparejamiento de caracteristicas locales, no un modelo de lenguaje. La arquitectura combina tres componentes: un detector de puntos clave SuperPoint (`magic-leap-community/superpoint`, revision `734450e9ffe229074f5998494ddc615475cdb20a`), una red de descriptores DeDoDe-G que emplea VGG-19 como backbone principal y `dinov2-large` como backbone auxiliar, y un matcher transformer con tamano oculto de 1024 y 16 cabezas de atencion. La entrada RGB por defecto es de 784x784 pixeles, y la conversion a escala de grises para SuperPoint se realiza con coeficientes BT.601 dentro del metodo `forward` de `LoMaForKeypointMatching`.
 
-Tampoco se documentan datos de entrenamiento: se desconoce el numero de tokens, la composicion del corpus, si hubo ajuste por instrucciones (SFT, RLHF o DPO) ni los hiperparametros utilizados. La etiqueta `arxiv:1910.09700` no corresponde a un paper del modelo: ese identificador es el articulo de Lacoste et al. (2019) sobre estimacion de emisiones, citado en la seccion de impacto ambiental de la plantilla estandar de model card, por lo que no aporta ninguna informacion tecnica sobre loma-g.
+Los pesos publicados preservan la nomenclatura previa al renombrado (`transformers.*`) del matcher, con la matriz `Wqkv` ya dividida por cabeza y `to_qk` duplicado en `q_proj`/`k_proj`; el script `src/transformers/conversion_mapping.py` renombra esas claves al cargar. El autor proporciona un script de conversion (`convert_loma_to_hf.py`) para regenerar los pesos canonicos de `LoMaForKeypointMatching` a partir del checkpoint original de PyTorch (`loma_G.pth`, SHA-256 `9d925dc9861fb8e52489a1d2d2354780d5d38e34cbe0c6b10830d0ebe6055941`). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes, ni sobre el uso de RLHF/DPO (no aplicable en este dominio).
 
 ## Capacidades
 
-- Generacion de texto: no confirmada. El pipeline no esta declarado y no hay ejemplos de uso en la model card.
-- Razonamiento, codigo y matematicas: no disponible; no se han publicado evaluaciones ni demostraciones.
-- Tool calling / function calling: no disponible. La etiqueta `endpoints_compatible` indica compatibilidad con los endpoints de Hugging Face, no soporte de herramientas.
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declara ninguna lengua.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Lo unico verificable es la existencia de un checkpoint de ~515 M de parametros cargable con `transformers` y pesos en safetensors.
+- Deteccion de puntos clave en imagenes mediante SuperPoint integrado.
+- Extraccion de descriptores locales con DeDoDe-G (VGG-19 + dinov2-large auxiliar).
+- Emparejamiento de puntos clave entre pares de imagenes (`keypoint-matching`).
+- Post-procesado de emparejamientos con umbral configurable (`threshold=0.2` en el ejemplo de la model card).
+- Integracion nativa con `transformers` mediante `AutoImageProcessor` y `AutoModelForKeypointMatching`.
+- Carga con `dtype="auto"` y `device_map="auto"` para reparto automatico entre dispositivos.
+- Soporte de entrada RGB a 784x784 por defecto.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues: es un modelo puramente de vision para correspondencia de caracteristicas.
 
 ## Casos de uso
 
-Los siguientes escenarios son tecnicamente plausibles para un modelo de este tamano, pero ninguno esta respaldado por documentacion del autor y requieren validacion previa:
-
-- Clasificacion y etiquetado de texto a gran escala: un modelo de ~515 M puede ajustarse fino para tareas de clasificacion con requisitos de latencia bajos; habria que verificar primero la calidad de sus representaciones con un conjunto de validacion propio.
-- Generacion aumentada por recuperacion (RAG) en dominios acotados: utilizable como generador pequeno en pipelines donde el coste por token importa, siempre que se mida la tasa de alucinacion antes de exponerlo a usuarios.
-- Extraccion de informacion estructurada (JSON) de documentos: candidato para parsers de facturas o formularios tras un ajuste supervisado, dado su bajo coste de inferencia.
-- Prototipado e investigacion: como checkpoint de partida para experimentos de ajuste fino o de fusion de modelos, aprovechando que cabe en una sola GPU de consumo.
-- Filtrado y moderacion previa: primera etapa de un pipeline en cascada que descarte contenido antes de llamar a un modelo mayor, reduciendo coste.
-- Traduccion o resumen en un idioma concreto: solo si una evaluacion propia confirma competencia en ese idioma, ya que el modelo no declara ninguno.
-- Despliegue en entornos con recursos muy limitados (edge, CPU): el peso en FP16 ronda 1 GB, lo que permite inferencia en CPU para volumenes moderados.
+- Reconstruccion 3D multi-vista: el modelo empareja puntos clave entre pares de imagenes para alimentar pipelines de estructura desde movimiento (SfM) y fotogrametria, gracias a sus descriptores de 1024 dimensiones.
+- SLAM visual: integrado en sistemas de odometria visual para estimar correspondencias entre fotogramas consecutivos y calcular movimiento de camara.
+- Registro de imagenes medicas o satelitales: el emparejamiento de puntos clave permite alinear imagenes de la misma escena capturadas en momentos o sensores distintos.
+- Emparejamiento de imagenes para realidad aumentada: el modelo localiza correspondencias entre la vista de camara y un marcador o mapa previo para anclar contenido virtual.
+- Panoramicas y stitching: la deteccion y el emparejamiento de puntos clave permiten coser imagenes solapadas en mosaicos de alta resolucion.
+- Verificacion de identidad de escenas: comparar si dos imagenes muestran la misma ubicacion u objeto mediante correspondencia geometrica de puntos clave.
+- Benchmarking de investigacion en vision: servir como referencia reproducible (con script de conversion incluido) para comparar metodos de matching local en experimentos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y el autor no incluye comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir del numero de parametros, no publicada por el autor): ~1,0 GB en FP16, ~2,1 GB en FP32, ~0,5 GB en int8 y ~0,3 GB en 4 bits, excluyendo cache de atencion y overhead del runtime. El repositorio de 4,9 GB sugiere que los pesos se almacenan por encima de FP16 (probablemente FP32) o que incluye ficheros adicionales.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente en la practica (RTX 3050, RTX 4060, T4, L4). Para lotes grandes o ajuste fino, A100/H100 no son necesarias; bastan una RTX 4090 o una A10.
-- Cabe en GPU de consumo: si, con margen amplio, incluso en GPUs de gama baja y en iGPU con memoria unificada.
-- Opciones de despliegue: `transformers` con PyTorch es la via natural. vLLM, TGI y llama.cpp/Ollama requeririan conversion a los formatos soportados (no hay GGUF publicado) y verificacion de la arquitectura, que se desconoce.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: el repositorio ocupa 6,9 GB en safetensors; con 514,7 M de parametros en precision de 32 bits se requieren aproximadamente 2 GB solo para pesos, mas memoria para activaciones a 784x784 con backbone dinov2-large, por lo que se estiman en torno a 4-8 GB de VRAM en funcion del lote y la precision (no confirmado en la informacion disponible).
+- GPU recomendadas: no disponible de forma explicita; por tamano, una GPU con al menos 8-16 GB (RTX 3080/4090, A100, H100) seria adecuada.
+- Cabe en GPU de consumo: probablemente en RTX 3090/4090 y modelos con 12 GB o mas, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: `transformers` con `AutoModelForKeypointMatching` y `device_map="auto"`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos propios de loma-g (contexto, licencia, benchmarks) para una comparacion rigurosa. Como referencia externa de la misma franja de parametros:
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LoMa-G (Falcon7211/loma-g) | 514,7 M | Keypoint matching | no aplica | no disponible | Hugging Face, transformers |
+| SuperPoint (magic-leap-community/superpoint) | no disponible | Deteccion de puntos clave | no aplica | no disponible | Hugging Face |
+| DeDoDe-G | no disponible | Descripcion de caracteristicas | no aplica | no disponible | Repositorio original |
+| LoMa original (davnords/LoMa) | no disponible | Keypoint matching | no aplica | no disponible | GitHub / PyTorch |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| loma-g | 514.767.651 | no disponible | no disponible | practicamente inexistente |
-| Qwen2.5-0.5B | ~494 M | 32.768 tokens | Apache 2.0 | model card completa y benchmarks publicados |
-| SmolLM2-360M | ~362 M | 8.192 tokens | Apache 2.0 | model card completa y benchmarks publicados |
-| GPT-2 large | 774 M | 1.024 tokens | MIT | paper y model card disponibles |
-
-Nota: los datos de las filas de comparacion proceden de las fichas publicas de esos modelos, no de la informacion proporcionada sobre loma-g; se incluyen solo como referencia de categoria. En ausencia de evaluaciones de loma-g, no es posible afirmar que sea competitivo frente a ninguno de ellos.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no se puede conocer la arquitectura, el contexto maximo, los idiomas ni el proceso de entrenamiento, lo que impide evaluar su idoneidad para produccion.
-- Licencia no declarada: sin licencia explicita, el uso comercial no esta permitido por defecto. Cualquier despliegue en producto requeriria autorizacion del autor.
-- Riesgo de alucinacion desconocido: no hay evaluaciones de fidelidad ni de tasas de error, por lo que el riesgo es indeterminado y potencialmente alto.
-- Sesgos no evaluados: al desconocerse el corpus de entrenamiento, no se puede estimar la presencia de sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: no hay garantia de calidad en castellano ni en ninguna otra lengua.
-- Procedencia dudosa: 2 descargas y 0 likes, sin paper ni repositorio de codigo, sin identificacion del autor ni historial de publicaciones verificable.
-- Fecha de creacion futura respecto a los metadatos habituales del Hub (2026), lo que aconseja tratar los metadatos con cautela.
-- Imposibilidad de usar cuantizaciones listas para usar: no hay GGUF ni GPTQ/AWQ publicados, y generarlos exige conocer la arquitectura.
-- Antes de cualquier uso: cargar el checkpoint en un entorno aislado, inspeccionar la configuracion (`config.json`) y ejecutar una bateria propia de evaluacion.
+- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido; es un riesgo relevante para produccion.
+- No se especifican los idiomas soportados (dato no aplicable a un modelo de vision, pero ausente en la ficha).
+- No hay benchmarks publicados que permitan validar la calidad del emparejamiento frente a alternativas.
+- El modelo esta limitado a la tarea de keypoint matching; no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
+- La resolucion de entrada por defecto es 784x784; el rendimiento fuera de ese rango no esta documentado.
+- Al ser un checkpoint convertido por un tercero (Falcon7211) a partir del release original, pueden existir diferencias sutiles respecto al modelo de referencia; el autor incluye un script de conversion y el SHA-256 del checkpoint fuente para mitigarlo.
+- Riesgo de alucinacion no aplicable en el sentido de generacion de texto, pero si de emparejamientos erroneos en imagenes con texturas repetitivas o baja textura.
+- No se documentan sesgos conocidos ni caveats adicionales en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Falcon7211/loma-g
-- Paper citado en la etiqueta `arxiv:1910.09700` (Lacoste et al., 2019, estimacion de emisiones; no describe el modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental mencionada en la plantilla: https://mlco2.github.io/impact
-- Paper, blog, repositorio de codigo y demo: no disponibles. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo.
+- Hugging Face: https://huggingface.co/Falcon7211/loma-g
+- Paper: https://arxiv.org/abs/2604.04931
+- Repositorio LoMa: https://github.com/davnords/LoMa
+- Checkpoint fuente: https://github.com/davnords/storage/releases/download/loma/loma_G.pth
+- Detector SuperPoint: https://huggingface.co/magic-leap-community/superpoint
+- Script de conversion: https://huggingface.co/Falcon7211/loma-g/blob/main/convert_loma_to_hf.py

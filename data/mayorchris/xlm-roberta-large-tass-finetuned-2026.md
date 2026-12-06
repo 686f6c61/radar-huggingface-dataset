@@ -2,120 +2,105 @@
 
 ## Resumen
 
-xlm-roberta-large-tass-finetuned-2026 es un modelo de clasificación de texto obtenido por ajuste fino (*fine-tuning*) supervisado de FacebookAI/xlm-roberta-large, publicado por el usuario MayorChris en Hugging Face. Se trata, por tanto, de un encoder transformer de 559.893.507 parámetros (unos 560 M) especializado en una tarea de clasificación concreta sobre un conjunto de datos que la model card no identifica: el autor no describe el corpus, las etiquetas ni el dominio de aplicación.
+xlm-roberta-large-tass-finetuned-2026 es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de FacebookAI/xlm-roberta-large, el encoder multilingüe de tipo transformer desarrollado por el equipo de Facebook AI Research. Lo publica el usuario MayorChris en Hugging Face y su propósito declarado es la clasificación de texto, presumiblemente sobre un corpus interno no documentado (la model card indica "unknown dataset"). Con 559.893.507 parámetros, hereda la arquitectura XLM-RoBERTa large: 24 capas, 16 cabezas de atención y una dimensión oculta de 1024, con un vocabulario SentencePiece de 250.002 tokens.
 
-El modelo llega con resultados de evaluación declarados por el autor: pérdida de validación 1,0244, F1 macro 0,6807, F1 ponderado 0,6833 y accuracy 0,6847 sobre un conjunto de evaluación no especificado. Las curvas de entrenamiento muestran un sobreajuste claro a partir de la época 6 (la pérdida de validación sube de 0,72 a 1,02 mientras la de entrenamiento baja de 0,65 a 0,35), por lo que los pesos publicados corresponden a la última época y no al mejor punto de validación.
+El interés de esta ficha es limitado pero concreto: se trata de un checkpoint de clasificación afinado con un conjunto de hiperparámetros documentado (learning rate 1e-5, batch 16, 10 épocas, optimizador AdamW fused, scheduler lineal) y con métricas de validación trazables a lo largo del entrenamiento. Alcanza un F1 macro de 0,6794 y una accuracy de 0,6805 en el conjunto de evaluación, valores que reflejan un problema de clasificación de dificultad moderada y un modelo que empieza a sobreajustar a partir de la época 5-6 (la validation loss sube de 0,7456 a 1,4452 mientras el training loss cae de 0,7616 a 0,1929).
 
-Su relevancia es limitada y muy acotada: es un artefacto de ajuste fino con 28 descargas y ninguna interacción social, sin model card completada ni benchmarks estándar. Resulta útil únicamente como referencia de un clasificador multilingüe de tamaño medio derivado de XLM-RoBERTa-large, no como modelo de propósito general.
+Es relevante ahora porque ejemplifica el flujo típico de fine-tuning de encoders multilingües con la pila moderna de Transformers (5.20.2) y porque su licencia MIT permite reutilización comercial sin fricción, algo poco habitual en modelos derivados de XLM-R. No obstante, la ausencia de documentación sobre el dataset, las etiquetas y el dominio de aplicación limita seriamente su uso fuera del contexto original del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (XLM-RoBERTa-large) con cabeza de clasificación de secuencias |
-| Parametros totales | 559.893.507 (dato real de los safetensors) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (límite heredado de XLM-RoBERTa-large; no declarado en la model card) |
-| Tipos de cuantizacion | No se publican pesos cuantizados. Al ser un encoder de ~560 M es convertible a fp16, int8 (bitsandbytes) o GGUF con herramientas externas |
-| Idiomas soportados | No declarado en la model card. El modelo base XLM-RoBERTa-large cubre 100 idiomas |
+| Arquitectura | Transformer encoder (XLM-RoBERTa large) con cabeza de clasificación de secuencia |
+| Parametros totales | 559.893.507 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base soporta hasta 512 tokens posicionales) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión completa; admite cuantización dinámica estándar de PyTorch) |
+| Idiomas soportados | no disponible en la model card; el modelo base XLM-RoBERTa es multilingüe (100 idiomas) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de XLM-RoBERTa-large: un transformer encoder-only de 24 capas, dimensión oculta 1024, 16 cabezas de atención y un vocabulario SentencePiece de aproximadamente 250 000 tokens, preentrenado de forma multilingüe con el objetivo de *masked language modeling*. Sobre ese backbone, el autor ha añadido una cabeza de clasificación y ha ajustado todos los pesos para una tarea de clasificación de texto de la que no se ofrece información.
+La arquitectura subyacente es XLM-RoBERTa large, un transformer encoder de 24 capas con atención multi-cabeza (16 cabezas), dimensión oculta de 1024 y normalización de capas previa a la atención. El modelo base fue preentrenado por Facebook AI con objetivos de masked language modeling sobre corpus multilingües de CommonCrawl (100 idiomas), y este checkpoint añade una cabeza de clasificación sobre la representación del token especial `<s>`. El repositorio ocupa 170,2 GB, un tamaño desproporcionado para 560 millones de parámetros, lo que sugiere que contiene múltiples checkpoints intermedios o artefactos de entrenamiento además de los pesos finales.
 
-El entrenamiento se realizó con los hiperparámetros declarados: learning rate 1e-05, batch de entrenamiento 16, batch de evaluación 32, optimizador AdamW *fused* (betas 0,9/0,999, epsilon 1e-08), scheduler lineal, 10 épocas y semilla 42, con Transformers 5.20.1, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. A 241 pasos por época, el conjunto de entrenamiento ronda los 3 850 ejemplos con ese batch, una estimación derivada de los pasos registrados. No consta ni el número de tokens procesados, ni la composición del dataset, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento; tampoco se documenta ninguna innovación técnica adicional.
+El fine-tuning se realizó con 10 épocas, learning rate 1e-5, batch de entrenamiento 16, batch de evaluación 32, semilla 42, optimizador AdamW fused con betas (0,9, 0,999) y epsilon 1e-8, y scheduler lineal. No se documenta el número de tokens de entrenamiento, la composición del dataset, el número de clases ni si hubo aumento de datos. La curva de validación muestra un sobreajuste claro: la validation loss mínima se alcanza en la época 2 (0,7456) y crece de forma monotónica hasta 1,4452 en la época 10, mientras que el F1 macro se estabiliza alrededor de 0,68 desde la época 3. El checkpoint final no es, por tanto, el mejor en términos de pérdida de validación, aunque sí en F1 macro (0,6794 en la época 9).
 
 ## Capacidades
 
-- Clasificación de texto: el modelo devuelve una etiqueta por secuencia mediante la pipeline `text-classification`; el conjunto de etiquetas depende del dataset de ajuste fino, que no se detalla.
-- Etiquetado multilingüe potencial: al derivar de XLM-RoBERTa-large, el tokenizador y las representaciones cubren hasta 100 idiomas, aunque el ajuste fino puede haber degradado el rendimiento fuera del idioma o dominio del corpus de entrenamiento.
-- Extracción de representaciones: el encoder puede usarse para generar embeddings de frases o documentos (pooling sobre el token `<s>`), útil para búsqueda semántica o clustering.
-- Ajuste fino adicional: la licencia MIT y el formato safetensors permiten reentrenar la cabeza sobre un corpus propio.
-- Sin soporte de tool calling, agentes, razonamiento multi-paso, generación de texto libre, código, matemáticas, visión ni audio: es un modelo discriminativo, no generativo.
-- Sin modo *thinking* ni capacidades multimodales.
-- Compatible con Text Embeddings Inference y con *endpoints* alojados, según las etiquetas del repositorio.
+- Clasificación de texto por secuencia: produce una etiqueta por entrada a partir de la cabeza afinada; el número y la semántica de las clases no están documentados.
+- Extracción de representaciones contextuales: al ser un encoder, puede usarse como extractor de embeddings (el tag `text-embeddings-inference` sugiere compatibilidad con TEI).
+- Multilingüismo potencial: hereda el vocabulario y el preentrenamiento de XLM-RoBERTa, que cubre 100 idiomas, aunque no hay evidencia de que el fine-tuning haya preservado el rendimiento en todos ellos.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en Hugging Face Inference Endpoints sin adaptadores.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni visión: es un modelo discriminativo, no generativo.
+- No dispone de modo de razonamiento extendido ni de etiquetas think.
 
 ## Casos de uso
 
-- Clasificación de documentos internos: desplegado con `transformers` o TEI, puede etiquetar tickets, correos o informes en categorías predefinidas, siempre que las etiquetas coincidan con las del ajuste fino original (que el autor no documenta).
-- Enrutamiento de soporte al cliente: clasificar la consulta entrante y derivarla al equipo adecuado; el límite de 512 tokens obliga a truncar o segmentar conversaciones largas.
-- Moderación de contenido en varias lenguas: un encoder multilingüe de 560 M ofrece buena cobertura idiomática con un coste de inferencia bajo en comparación con modelos generativos.
-- Análisis de sentimiento o temática sobre reseñas: aprovechando la cabecera de clasificación tras un reentrenamiento con datos propios etiquetados.
-- Etiquetado asistido para construcción de datasets: preanotar grandes volúmenes de texto y revisar manualmente solo los casos de baja confianza, dado el throughput alto de un encoder de este tamaño.
-- Filtrado previo en pipelines RAG: descartar documentos irrelevantes antes de pasarlos a un modelo generativo, reduciendo coste y latencia del sistema completo.
-- Detección de duplicados o near-duplicates mediante los embeddings del encoder y similitud coseno.
-- Investigación sobre sobreajuste en ajuste fino: las curvas publicadas sirven como caso de estudio de divergencia entre pérdida de entrenamiento y validación.
+- Moderación de contenido en foros multilingües: el modelo puede clasificar mensajes en varios idiomas si el fine-tuning preservó la cobertura del encoder base; conviene validar por idioma antes de producción dado que el dataset es desconocido.
+- Enrutamiento de tickets de soporte: usar la etiqueta predicha para dirigir incidencias al equipo adecuado, con la ventaja de que el modelo es pequeño (560 M) y puede servirse en CPU con latencia aceptable.
+- Clasificación de documentos internos en pipelines ETL: integrar el modelo en un servicio de inferencia con TEI o con un endpoint de Hugging Face para etiquetar lotes de texto antes de indexarlos.
+- Análisis de sentimiento o temática en reseñas: siempre que las clases del checkpoint coincidan con las categorías de interés; en caso contrario, reentrenar la cabeza sobre datos propios.
+- Filtrado previo en sistemas de retrieval: usar las probabilidades de la cabeza como señal de relevancia o categoría para descartar documentos antes de pasarlos a un modelo generativo más costoso.
+- Detección de spam o abuso en comunidades online: aprovechar el bajo coste computacional para clasificar en tiempo real cada mensaje entrante.
+- Baseline para experimentos de fine-tuning: servir como punto de partida reproducible (hiperparámetros documentados, licencia MIT) para comparar contra nuevos afinamientos sobre el mismo corpus.
 
 ## Benchmarks y rendimiento
 
-El model-index del autor está vacío y no se han publicado resultados de benchmarks estándar (MMLU, GLUE, XNLI, etc.). Los únicos datos disponibles son las métricas de validación declaradas en la model card:
+La model card no incluye resultados en benchmarks estándar (MMLU, GLUE, XNLI, etc.); el model-index está vacío. Los únicos datos disponibles son las métricas de validación del propio entrenamiento:
 
-| Metrica | Valor (conjunto de evaluacion del autor) |
-|---|---|
-| Loss | 1,0244 |
-| F1 macro | 0,6807 |
-| F1 ponderado | 0,6833 |
-| Accuracy | 0,6847 |
+| Epoca | Validation loss | F1 macro | F1 weighted | Accuracy |
+|---|---|---|---|---|
+| 1 | 0,7947 | 0,6250 | 0,6295 | 0,6400 |
+| 2 | 0,7456 | 0,6673 | 0,6706 | 0,6722 |
+| 3 | 0,7761 | 0,6747 | 0,6790 | 0,6878 |
+| 4 | 0,8394 | 0,6771 | 0,6803 | 0,6743 |
+| 5 | 0,8890 | 0,6801 | 0,6828 | 0,6826 |
+| 6 | 0,9449 | 0,6817 | 0,6838 | 0,6837 |
+| 7 | 1,1400 | 0,6718 | 0,6752 | 0,6785 |
+| 8 | 1,3173 | 0,6793 | 0,6810 | 0,6837 |
+| 9 | 1,4452 | 0,6794 | 0,6805 | 0,6805 |
 
-Evolución del ajuste fino según la tabla de entrenamiento del autor:
-
-| Epoca | Paso | Loss entrenamiento | Loss validacion | F1 macro | F1 ponderado | Accuracy |
-|---|---|---|---|---|---|---|
-| 1 | 241 | 1,0960 | 1,0910 | 0,1878 | 0,2211 | 0,3923 |
-| 2 | 482 | 1,0941 | 1,1017 | 0,3186 | 0,3354 | 0,4266 |
-| 3 | 723 | 0,8848 | 0,8337 | 0,6405 | 0,6453 | 0,6576 |
-| 4 | 964 | 0,7462 | 0,8273 | 0,6334 | 0,6265 | 0,6264 |
-| 5 | 1205 | 0,6527 | 0,7246 | 0,6550 | 0,6583 | 0,6681 |
-| 6 | 1446 | 0,5895 | 0,7868 | 0,6880 | 0,6906 | 0,6878 |
-| 7 | 1687 | 0,4823 | 0,9005 | 0,6785 | 0,6823 | 0,6816 |
-| 8 | 1928 | 0,3882 | 0,9520 | 0,6813 | 0,6842 | 0,6847 |
-| 9 | 2169 | 0,3510 | 1,0244 | 0,6807 | 0,6833 | 0,6847 |
-
-El mejor F1 macro se alcanza en la época 6 (0,6880) y el checkpoint publicado corresponde a la época 9, con peor pérdida de validación. No hay comparación con modelos de referencia en la información disponible.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 2,3 GB solo de pesos, más 1-1,5 GB de activaciones y overhead para batches de 8-32 secuencias de 512 tokens; en torno a 4-5 GB en total.
-- VRAM estimada en fp16: unos 1,2 GB de pesos, alrededor de 2,5-3 GB con overhead.
-- VRAM estimada en int8: unos 0,6 GB de pesos, alrededor de 1,5-2 GB con overhead.
-- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti, RTX 4070, RTX 4090, así como en T4 (16 GB) y L4 (24 GB). También es viable en CPU para volúmenes moderados.
-- GPU recomendadas para producción de alto throughput: L4, A10G, A100 o H100 con lotes grandes; el modelo no requiere tensor parallelism.
-- Opciones de despliegue: `transformers` con `pipeline`, Text Embeddings Inference (etiqueta `text-embeddings-inference`), TorchServe, FastAPI con batching propio, ONNX Runtime u Optimum para aceleración en CPU. vLLM y TGI no están orientados a clasificación de secuencias, aunque TGI soporta algunos encoders.
-- Latencia y throughput: no disponibles; no se han publicado mediciones. Como referencia cualitativa, un encoder de 560 M es entre 10 y 30 veces más barato por secuencia que un modelo generativo de 7 000 M, pero no hay cifras verificadas para este checkpoint.
-- Nota: el repositorio ocupa 47,0 GB, muy por encima de los ~2,2 GB de los pesos en fp32, lo que sugiere checkpoints intermedios de las 10 épocas y estados del optimizador. Conviene descargar solo los ficheros safetensors necesarios.
+- VRAM estimada para inferencia en fp32: en torno a 2,2 GB (560 M parámetros × 4 bytes) más el overhead de activaciones, aproximadamente 3-4 GB en total.
+- VRAM estimada en fp16/bf16: alrededor de 1,1-1,5 GB, apta para GPUs de gama media.
+- VRAM estimada con cuantización int8 dinámica: en torno a 0,6-0,9 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 3060, T4, L4). Para lotes grandes, A10G o A100 reducen el tiempo por token.
+- Cabe en GPU consumer: sí, en todas las RTX 30/40 con 6 GB o más, e incluso en CPU con latencias de decenas de milisegundos por secuencia corta.
+- Opciones de despliegue: transformers con pipeline de `text-classification`, Text Embeddings Inference (TEI) por el tag `text-embeddings-inference`, Hugging Face Inference Endpoints (`endpoints_compatible`), ONNX Runtime y TorchScript. vLLM y llama.cpp no aplican a encoders de clasificación.
+- Throughput estimado: no disponible; dependerá del hardware y de la longitud de las secuencias. En una T4 con batch 32 y secuencias de 128 tokens es razonable esperar cientos de secuencias por segundo, pero no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Tarea | Disponibilidad |
 |---|---|---|---|---|---|
-| MayorChris/xlm-roberta-large-tass-finetuned-2026 | 560 M | 512 | No declarado (base: 100) | MIT | Ajustado para una tarea no documentada; 28 descargas; accuracy 0,6847 |
-| FacebookAI/xlm-roberta-large | 560 M | 512 | 100 | MIT | Modelo base preentrenado, sin cabeza de clasificación; requiere ajuste fino |
-| FacebookAI/xlm-roberta-base | 278 M | 512 | 100 | MIT | Alternativa más ligera; menor calidad de representación |
-| microsoft/mdeberta-v3-base | ~278 M (86 M en el backbone) | 512 | 100 | MIT | Alternativa moderna con atención desenredada; sin ajuste fino para esta tarea |
+| MayorChris/xlm-roberta-large-tass-finetuned-2026 | 560 M | hasta 512 tokens (base) | MIT | Clasificación de texto (clases no documentadas) | Hugging Face, 69 descargas |
+| FacebookAI/xlm-roberta-large | 560 M | 512 tokens | MIT | Encoder multilingüe preentrenado | Hugging Face, ampliamente usado |
+| FacebookAI/roberta-large | 355 M | 512 tokens | MIT | Encoder en inglés preentrenado | Hugging Face |
+| google-bert/bert-base-multilingual-cased | 178 M | 512 tokens | Apache 2.0 | Encoder multilingüe preentrenado | Hugging Face |
 
-No se dispone de comparaciones de rendimiento entre estos modelos en la tarea concreta de este checkpoint, ya que el dominio y las etiquetas no están documentados. Cualquier comparación cuantitativa sería especulativa.
+Frente a XLM-RoBERTa large sin afinar, este checkpoint añade una cabeza de clasificación entrenada, pero carece de la documentación y la reproducibilidad del modelo original. Frente a RoBERTa large, ofrece cobertura multilingüe a costa de un 58 % más de parámetros. No se dispone de comparaciones de rendimiento en benchmarks comunes porque el autor no las publica.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: el autor deja "More information needed" en la descripción, los usos previstos, las limitaciones y los datos de entrenamiento. Se desconoce el dominio, el número de etiquetas y el significado de cada una.
-- El conjunto de evaluación no está documentado, por lo que las métricas declaradas no son reproducibles ni comparables con otros trabajos.
-- Sobreajuste evidente: la pérdida de validación mínima se alcanza en la época 5 y el checkpoint publicado (época 9) es el peor en validación. El F1 macro baja de 0,6880 a 0,6807 entre ambas.
-- Accuracy del 68,5 %: insuficiente para la mayoría de aplicaciones en producción sin una evaluación propia y sin umbrales de confianza calibrados.
-- Sesgos: no evaluados. Al derivar de XLM-RoBERTa-large, hereda los sesgos demográficos y culturales del corpus CommonCrawl multilingüe con el que se preentrenó el modelo base.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí de predicciones erróneas con alta confianza en entradas fuera de distribución.
-- Límite duro de 512 tokens por secuencia; los documentos más largos requieren truncado o segmentación con agregación posterior.
-- Cobertura idiomática incierta: aunque el modelo base es multilingüe, el ajuste fino puede haber especializado el clasificador en un único idioma.
-- Licencia MIT: permite uso comercial y modificación sin restricciones, pero el autor no ofrece ninguna garantía ni soporte.
-- Repositorio de 47 GB: riesgo de descargas muy costosas si no se seleccionan los ficheros adecuados.
-- Ausencia total de tracción comunitaria (0 likes, 28 descargas) y de validación independiente; no se recomienda su uso en producción sin un ajuste fino propio sobre datos etiquetados.
+- Dataset de entrenamiento desconocido: la model card indica "unknown dataset", por lo que no se puede evaluar la representatividad, el equilibrio de clases ni la calidad de las etiquetas.
+- Sobreajuste evidente: la validation loss crece de forma monotónica desde la época 2; el checkpoint final no es el óptimo en pérdida y el F1 macro se estanca en torno a 0,68.
+- Métricas modestas: F1 macro de 0,6794 y accuracy de 0,6805 indican un margen de error considerable para producción en dominios sensibles.
+- Idiomas no documentados: aunque el modelo base es multilingüe, no hay evidencia de que el fine-tuning haya mantenido el rendimiento en idiomas distintos del corpus original.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en entradas fuera de distribución.
+- Sesgos: hereda los sesgos de los corpus de CommonCrawl usados en el preentrenamiento de XLM-R, y el fine-tuning puede amplificarlos si el dataset estaba desequilibrado.
+- Licencia MIT: permite uso comercial y modificación sin restricciones, pero el autor no ofrece garantías ni soporte.
+- Repositorio de 170,2 GB: contiene probablemente checkpoints intermedios y artefactos de entrenamiento; conviene descargar solo los archivos de pesos necesarios.
+- Sin model card sustantiva: no hay información sobre el número de clases, el esquema de etiquetas ni el dominio, lo que impide reutilizarlo sin ingeniería inversa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MayorChris/xlm-roberta-large-tass-finetuned-2026
-- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
+- Modelo base XLM-RoBERTa large: https://huggingface.co/FacebookAI/xlm-roberta-large
 - Paper de XLM-RoBERTa (Conneau et al., 2019): https://arxiv.org/abs/1911.02116
 - Documentación de Transformers para clasificación de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- Optimum (exportación a ONNX): https://github.com/huggingface/optimum

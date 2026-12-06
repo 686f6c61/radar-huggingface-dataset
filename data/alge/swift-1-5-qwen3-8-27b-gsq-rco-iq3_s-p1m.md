@@ -2,54 +2,51 @@
 
 ## Resumen
 
-Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1M es una cuantizacion GGUF derivada y no oficial del modelo ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF, publicada por el usuario AlGe. No se trata de un modelo nuevo: es un derivado con poda de vocabulario que elimina las filas no ASCII del vocabulario bajo la politica P1M (ASCII mas simbolos matematicos y tipograficos), manteniendo intactos los pesos cuantizados en IQ3_S con asignacion mixta GSQ-RCO. El resultado es un archivo de 11,23 GB que conserva la identidad bit a bit de cada fila superviviente respecto al fichero origen.
+Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1M es una cuantizacion GGUF derivada del modelo base `ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF`, publicada por el usuario AlGe. Se trata de un derivado no oficial que aplica una poda de vocabulario bajo la politica `P1M`: elimina las filas no ASCII del vocabulario manteniendo intactas todas las filas supervivientes, sin desquantizar ni recuantizar. El resultado es un modelo orientado a generacion de codigo y flujos agente, con una huella de tokens reducida y pensado para ejecutarse en llama.cpp y Ollama.
 
-El modelo subyacente se apoya en la arquitectura Qwen3.8 (tag qwen3_8) con aproximadamente 26.100 millones de parametros totales, segun los datos reales de safetensors del repositorio base. El autor distribuye tres ficheros: uno estandar, uno con la cabeza MTP original (stock-MTP) y uno con una cabeza MTP reentrenada (MTP1), esta ultima pensada para decodificacion especulativa en un solo flujo y uso de escritorio. La poda de vocabulario reduce el numero de tokens de 141.141 (politica P2) a 129.272 en P1M, con el objetivo declarado de mejorar la eficiencia de tokens en tareas de codigo y agentes.
+El modelo conserva el post-entrenamiento de Swift 1.5 y la asignacion de precision mixta GSQ-RCO en formato IQ3_S. Incluye una cabeza MTP (multi-token prediction) que habilita decodificacion especulativa en llama.cpp y Ollama, con dos variantes: cabeza MTP original (stock) y cabeza MTP reentrenada (MTP1). Segun la model card, ambas cabezas empatan bajo drafting greedy, pero la stock es mas rapida con muestreo probabilistico de drafts.
 
-La relevancia actual radica en su orientacion a flujos agenticos y de codigo sobre hardware de consumo: un GGUF de 11,5 GB con decodificacion especulativa MTP permite ejecutar un modelo de 27B en GPUs con 12-16 GB de VRAM mediante llama.cpp u Ollama. La licencia swift-open-license-1.0 y el caracter de derivado no oficial obligan a revisar los terminos antes de cualquier uso comercial.
+Con aproximadamente 26.100 millones de parametros y un contexto declarado de 16.384 tokens en la configuracion de Ollama, el modelo se posiciona como una opcion de codigo y trabajo agente en ingles, con licencia propietaria `swift-open-license-1.0` y soporte unicamente del idioma ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3.8 (tag qwen3_8), con cabeza MTP para decodificacion especulativa |
-| Parametros totales | 26.098.922.496 (26,1B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ3_S con asignacion mixta GSQ-RCO (unica cuantizacion de este repo) |
+| Arquitectura | Transformer denso (base Qwen3.8), con cabeza MTP para decodificacion especulativa |
+| Parametros totales | 26.098.922.496 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (configuracion Ollama; reducible a 8.192) |
+| Tipos de cuantizacion | IQ3_S (GSQ-RCO, precision mixta) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | swift-open-license-1.0 (other) |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamano del archivo | 11,227 GB (estandar) / 11,576 GB (stock-MTP y MTP1) |
-| Tokens de vocabulario | 129.272 (politica P1M) |
-| Tensores no-vocabulario | 849 (estandar), 864 (stock-MTP, incluye 15 de cabeza MTP), 851 (MTP1) |
-| Repo total | 127,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de la familia Qwen3.8, con una cabeza de prediccion multi-token (MTP) que habilita decodificacion especulativa. El modelo base incorpora post-entrenamiento propio de Swift 1.5, que esta version preserva integramente. La cuantizacion IQ3_S con asignacion mixta GSQ-RCO distribuye el presupuesto de bits de forma no uniforme entre tensores, manteniendo mayor precision en las capas mas sensibles.
+El modelo es un transformer denso de aproximadamente 26.100 millones de parametros, derivado de Qwen3.8, con post-entrenamiento propio de Swift 1.5. La cuantizacion IQ3_S emplea una asignacion de precision mixta GSQ-RCO que preserva las capas sensibles a mayor precision. La innovacion principal de esta ficha es la poda de vocabulario bajo la politica `P1M`: se eliminan las filas no ASCII de `token_embd.weight` y `output.weight` mediante recoleccion por filas en espacio cuantizado, de modo que cada fila superviviente es identica bit a bit al fichero origen. No hay desquantizacion ni recuantizacion.
 
-La innovacion tecnica de este derivado es la poda de vocabulario en espacio cuantizado: `token_embd.weight` y `output.weight` se recolectan por filas sin desquantizar ni requantizar, de modo que cada fila superviviente es identica bit a bit al fichero fuente. El fichero estandar copia los 849 tensores no-vocabulario byte a byte. La variante stock-MTP anade los 15 tensores `blk.64.nextn.*` de la cabeza MTP original. La variante MTP1 sustituye esos 15 tensores por una cabeza reentrenada procedente de Safasfly. No hay datos publicados sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion disponible.
+El modelo incorpora una cabeza MTP (multi-token prediction) que permite decodificacion especulativa. La variante estandar copia los 849 tensores no de vocabulario byte a byte; la variante stock-MTP copia 864 tensores, incluidos los 15 tensores `blk.64.nextn.*` de la cabeza MTP; la variante MTP1 sustituye esos 15 tensores por una cabeza reentrenada procedente de `Safasfly/...-P2-MTP1-GGUF`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF/DPO) empleadas en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con la pipeline text-generation.
-- Codigo y trabajo agentico: el autor recomienda la politica P1G para agentes de codigo y trabajo de conocimiento, y P1M como opcion para codigo en ingles con matematicas.
-- Vocabulario optimizado para eficiencia de tokens: la poda elimina filas no ASCII, reduciendo el numero de tokens necesarios para representar texto ASCII y codigo.
-- Decodificacion especulativa mediante cabeza MTP; la variante MTP1 esta pensada para uso mono-flujo en escritorio.
-- Soporte de inferencia en llama.cpp y Ollama, con compatibilidad con endpoints.
-- Capacidades multilingues: limitadas al ingles segun la model card; el resto de idiomas no estan soportados por el vocabulario podado.
-- Tool calling y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
+- Generacion de texto y codigo en ingles, con enfasis en codigo preciso y flujos agente.
+- Razonamiento multi-paso y soporte para agentes de codigo (etiquetado como `agentic-coding`).
+- Decodificacion especulativa mediante cabeza MTP embebida, activada con `draft_num_predict 4` en Ollama.
+- Eficiencia de tokens gracias a la poda de vocabulario (politica `P1M`: ASCII mas flechas, desigualdades y tipografia).
+- Capacidades matematicas basicas preservadas via tokens de flechas y relaciones Unicode.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles (la poda P1M elimina caracteres no ASCII salvo el conjunto tipografico y matematico indicado).
+- Modo thinking: la model card menciona la temperatura de thinking-mode de Qwen, lo que sugiere soporte de razonamiento extendido, aunque no se detalla explicitamente.
 
 ## Casos de uso
 
-- Agentes de codigo en local: con la politica P1G o P1M y la cabeza MTP1, el modelo puede ejecutarse en un portatil con GPU de 12-16 GB para tareas de edicion, refactorizacion y generacion de parches, aprovechando la decodificacion especulativa para reducir latencia.
-- Asistentes de terminal y CLI: el vocabulario ASCII y la eficiencia de tokens lo hacen adecuado para herramientas que procesan salida de comandos, rutas y logs sin desperdiciar tokens en caracteres Unicode.
-- Automatizacion de pipelines CI/CD: integrable via llama.cpp u Ollama para generar mensajes de commit, resumenes de diffs y revisiones de codigo en ingles, con un unico fichero GGUF de 11,5 GB.
-- Prototipado de agentes con tool calling: desplegable con endpoints compatibles para pruebas de flujos multi-paso en entornos de desarrollo sin infraestructura GPU de datacenter.
-- Generacion de documentacion tecnica en ingles: el modelo puede redactar READMEs, docstrings y guias, limitado a texto ASCII con simbolos matematicos basicos.
-- Investigacion sobre poda de vocabulario: sirve como caso de estudio reproducible para medir el impacto de la reduccion de vocabulario en calidad y velocidad, con hashes SHA-256 publicados para cada fichero.
-- Inferencia en hardware de consumo: su tamano de 11,5 GB permite ejecutarlo en GPUs consumer con cuantizacion IQ3_S, algo inviable con el modelo en precision completa.
+- Agentes de codigo en produccion: el modelo esta etiquetado como `agentic-coding` y la politica P1M conserva tokens de flechas y tipografia necesarios para trazas de razonamiento y diffs, lo que lo hace adecuado para pipelines de generacion y revision de codigo.
+- Asistente de programacion en IDE local: con 11,5 GB en formato IQ3_S y contexto de 16.384 tokens, puede ejecutarse en una GPU de consumo de 16 GB compartiendo contexto reducido a 8.192, integrado via Ollama o llama.cpp.
+- Generacion de codigo en CI/CD: la decodificacion especulativa con cabeza MTP reduce la latencia en tareas de autocompletado y generacion de tests dentro de pipelines automatizados.
+- Trabajo de conocimiento en ingles: la politica P1M mantiene tipografia y simbolos matematicos, util para resumenes tecnicos, documentacion y extraccion de datos estructurados.
+- Despliegue en entornos con VRAM limitada: la cuantizacion IQ3_S y la poda de vocabulario reducen el tamano del fichero, permitiendo servir el modelo en una sola GPU consumer o en CPU con llama.cpp.
+- Prototipado rapido con Ollama: un unico comando (`ollama run hf.co/AlGe/...-P1M-MTP`) levanta el modelo con configuracion medida (temperatura 1.0, top_p 0.95, top_k 20), ideal para evaluacion rapida de capacidades de codigo.
+- Evaluacion de tecnicas de poda de vocabulario: investigadores pueden comparar las politicas P1, P1M, P1G, P2 y P1G2 sobre los mismos pesos para medir el impacto en calidad y eficiencia de tokens.
 
 ## Benchmarks y rendimiento
 
@@ -57,44 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 12-14 GB con cuantizacion IQ3_S (fichero de 11,2-11,6 GB mas overhead de contexto y cache KV).
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB); en datacenter, A100 o H100 para mayor throughput.
-- Cabe en GPU consumer: si, en modelos con 12 GB o mas de VRAM; en GPUs de 8-10 GB requeriria offload parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama (con tag de fichero completo), y cualquier frontend GUI que importe GGUF. El autor advierte que las GUIs no deben aceptar el fichero auto-seleccionado y recomienda elegir el fichero exacto o importarlo localmente.
-- Latencia y throughput: no disponibles. La cabeza MTP1 permite decodificacion especulativa con `draft_num_predict 4` segun el fichero `params` del repo.
+- VRAM estimada: aproximadamente 11,5 GB para el fichero IQ3_S de la variante P1G-MTP; la variante P1M es ligeramente menor (unos 3,4 MB menos que P1G).
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB) con contexto reducido a 8.192, A100 y H100 para despliegues con contexto completo y concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o superiores con `num_ctx` reducido a 8.192; en 24 GB con contexto completo de 16.384.
+- Opciones de despliegue: llama.cpp, Ollama, Unsloth Studio (con MTP/speculative decoding activado por defecto al detectar la cabeza).
+- Latencia y throughput: no disponibles de forma numerica; la model card indica que la cabeza MTP stock es mas rapida con `--spec-draft-sampling probabilistic` y que ambas cabezas empatan bajo drafting greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Idiomas |
 |---|---|---|---|---|---|
-| Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1M (este) | 26,1B | No disponible | IQ3_S GSQ-RCO | swift-open-license-1.0 | GGUF en HF |
-| Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1G | 26,1B | No disponible | IQ3_S GSQ-RCO | swift-open-license-1.0 | GGUF en HF (recomendado por el autor) |
-| Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P2 | 26,1B | No disponible | IQ3_S GSQ-RCO | swift-open-license-1.0 | GGUF en HF (prosa latina) |
-| Modelo base ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF | 26,1B | No disponible | IQ3_S GSQ-RCO | swift-open-license-1.0 | GGUF en HF |
+| Swift 1.5 Qwen3.8-27B IQ3_S P1M (este) | 26,1 B | 16.384 | IQ3_S GSQ-RCO | swift-open-license-1.0 | en |
+| Swift 1.5 Qwen3.8-27B IQ3_S P1G-MTP | 26,1 B | 16.384 | IQ3_S GSQ-RCO | swift-open-license-1.0 | en |
+| Swift 1.5 Qwen3.8-27B IQ3_S P2-MTP1 | 26,1 B | 16.384 | IQ3_S GSQ-RCO | swift-open-license-1.0 | en, latin |
+| Modelo base ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF | 26,1 B | no disponible | GSQ-RCO | swift-open-license-1.0 | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoria.
+Las alternativas directas son las otras variantes de poda del mismo autor (P1, P1G, P2, P1G2), que comparten pesos y solo difieren en el vocabulario. No se dispone de datos de rendimiento comparativo entre ellas mas alla de la indicacion cualitativa de la model card.
 
 ## Limitaciones y advertencias
 
-- Derivado no oficial: no es un modelo entrenado desde cero, sino una poda de vocabulario de un GGUF existente; la calidad depende integramente del modelo base.
-- Solo ingles: el vocabulario podado elimina caracteres no ASCII, por lo que el modelo no puede representar texto en castellano, acentos ni otros alfabetos. No usar para produccion multilingue.
-- La politica P1M conserva ASCII mas simbolos matematicos y tipograficos; si se necesita prosa europea con acentos, el autor remite a P2 o P1G2.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo general de los modelos de lenguaje.
-- Sesgos: no documentados en la model card.
-- Restricciones de licencia: swift-open-license-1.0 con terminos propios; revisar el enlace de licencia antes de uso comercial, especialmente por tratarse de un derivado.
-- Ambiguedad en selectores de GUI: el autor advierte que algunas aplicaciones agrupan el repo por etiqueta de cuantizacion y pueden seleccionar un fichero distinto; conviene usar los repos de fichero unico o importar el GGUF localmente.
-- La cabeza MTP1 proviene de un tercero (Safasfly); su comportamiento en produccion no esta validado en la informacion disponible.
+- Modelo solo en ingles: la poda P1M elimina caracteres no ASCII salvo el conjunto tipografico y matematico, por lo que el texto en castellano u otros idiomas con acentos producira tokens fragmentados o incorrectos.
+- Derivado no oficial: no es un modelo publicado por el autor original de Swift 1.5 ni por Qwen; la calidad depende del modelo base y de la poda aplicada.
+- Licencia propietaria `swift-open-license-1.0`: es necesario revisar los terminos en el enlace de licencia antes de uso comercial; no es una licencia open source estandar.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas; al ser un modelo de codigo, puede generar APIs o funciones inexistentes.
+- La politica P1M no conserva identificadores griegos, caracteres de dibujo de cajas ni simbolos de estado; para flujos agente se recomienda P1G segun la model card.
+- El contexto efectivo en Ollama se limita a 16.384 tokens y debe reducirse a 8.192 en GPUs de 16 GB compartidas.
+- La cabeza MTP1 y la stock empatan bajo drafting greedy; la stock es mas rapida con muestreo probabilistico, por lo que MTP1 no aporta ventaja de velocidad en la configuracion por defecto.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M
+- Modelo en Hugging Face: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M
 - Modelo base: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
 - Licencia: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF/blob/main/LICENSE
-- Variantes: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M/blob/main/VARIANTS.md
-- Repo P1 MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1-MTP1
-- Repo P1M MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M-MTP1
-- Repo P1G MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G-MTP1
-- Repo P2 MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P2-MTP1
-- Repo P1G2 MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G2-MTP1
-- Donante de cabeza MTP: https://huggingface.co/Safasfly/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P2-MTP1-GGUF
-- Herramientas de poda: https://github.com/bsaleh03/ASCII-Condensed-prune-tools
+- Variante recomendada P1G-MTP: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G-MTP
+- Variante P1G-MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G-MTP1
+- Variante P1-MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1-MTP1
+- Variante P1M-MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M-MTP1
+- Variante P2-MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P2-MTP1
+- Variante P1G2-MTP1: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G2-MTP1
+- Cabeza MTP1 de origen: https://huggingface.co/Safasfly/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P2-MTP1-GGUF
+- Documento de variantes: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M/blob/main/VARIANTS.md

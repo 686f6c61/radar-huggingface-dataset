@@ -2,80 +2,88 @@
 
 ## Resumen
 
-SmolLM2-135M-Instruct-onnx es la exportación a ONNX del modelo SmolLM2-135M-Instruct de Hugging Face, realizada por el desarrollador independiente julienkay. El objetivo concreto de esta conversión es hacer que el modelo pueda importarse en Unity Inference Engine (el motor de inferencia de Unity) y en el paquete `tools.doji.transformers` del mismo autor, algo que no permite la exportación ONNX oficial porque esta emplea operadores contrib de Microsoft (`GroupQueryAttention`, `RotaryEmbedding`, `SkipSimplifiedLayerNormalization`).
+SmolLM2-135M-Instruct-onnx es una exportación no oficial a formato ONNX del modelo SmolLM2-135M-Instruct desarrollado por Hugging Face. La exportación la firma julienkay y está orientada específicamente al Unity Inference Engine (anteriormente conocido como Sentis) y al paquete de herramientas tools.doji.transformers del mismo autor. El modelo base es un transformer decoder-only de 135 millones de parámetros entrenado por Hugging Face para generación de texto e instrucciones.
 
-El modelo subyacente, SmolLM2-135M-Instruct, es un transformer decoder-only de 135 millones de parámetros desarrollado por Hugging Face, ajustado con instrucciones y pensado para ejecución en dispositivos con recursos muy limitados. Esta versión ONNX mantiene esa filosofía: pesos en float32, operadores estándar de ONNX (opset 17) y un único grafo que procesa tanto el prompt como cada token nuevo, con gestión explícita de la caché KV mediante entradas y salidas `past_key_values`/`present`.
+La relevancia de esta variante concreta no está en el modelo en sí, sino en el formato: el ONNX oficial del repositorio original emplea operadores contrib de Microsoft (GroupQueryAttention, RotaryEmbedding, SkipSimplifiedLayerNormalization) que Unity Inference Engine no puede importar. Esta exportación reescribe el grafo con operadores estándar de ONNX (opset 17) y pesos en float32, lo que permite ejecutar el modelo dentro de aplicaciones Unity sin dependencias externas de runtime.
 
-Su relevancia es acotada pero específica: cubre el hueco de despliegue de un LLM pequeño dentro de aplicaciones Unity (videojuegos, simulaciones, experiencias interactivas) sin depender de operadores propietarios. El repositorio ocupa 0,7 GB y no registra descargas ni likes en el momento de redactar esta ficha.
+El modelo resultante ocupa 0,61 GiB de pesos y está pensado para inferencia en dispositivo, prototipado rápido de NPCs conversacionales o pruebas de pipelines de generación de texto dentro del motor de videojuegos. No es una alternativa a modelos grandes de servidor, sino una pieza de infraestructura para desarrolladores de Unity que necesitan un LLM pequeño y autónomo integrado en su proyecto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2), exportado a ONNX con opset 17 y operadores estándar |
-| Parámetros totales | 135 millones |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (depende del modelo base SmolLM2-135M-Instruct) |
-| Tipos de cuantización | No disponible; la exportación indicada es float32 |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer decoder-only (arquitectura Llama, según tag del repo) |
+| Parametros totales | 135 millones (modelo base SmolLM2-135M-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base; consultar la model card original de Hugging Face) |
+| Tipos de cuantizacion | float32 en esta exportación ONNX; existe una variante float16 en formato .sentis del mismo autor |
+| Idiomas soportados | no disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx` en float32, operadores estándar, sin contrib ops) |
+| Formato de pesos | ONNX (opset 17, operadores estándar); el AI Model Hub de Unity lo convierte a .sentis al importar |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a SmolLM2-135M-Instruct: un transformer decoder-only denso de 135 millones de parámetros, con atención causal y ajuste por instrucciones realizado por Hugging Face. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las técnicas de alineación (RLHF, DPO) empleadas en el modelo original; deben consultarse en la model card de `HuggingFaceTB/SmolLM2-135M-Instruct`.
+El modelo es un transformer decoder-only de 135 millones de parámetros, base del SmolLM2-135M-Instruct de Hugging Face. Esta exportación concreta no modifica la arquitectura interna, sino la representación del grafo: el autor reescribe el modelo con operadores estándar de ONNX (opset 17) eliminando los operadores contrib de Microsoft presentes en el ONNX oficial del repositorio original. El modelo exportado mantiene las entradas y salidas típicas de las exportaciones de optimum: `input_ids`, `attention_mask`, `position_ids` y las `past_key_values.{i}.key/value` como entrada, y `logits` y `present.{i}.key/value` como salida. Pesos, caché KV y logits se mantienen en float32.
 
-La innovación técnica de esta ficha no está en el entrenamiento sino en la exportación. El autor reescribe el grafo para eliminar los operadores contrib de Microsoft que genera la herramienta oficial de exportación de ONNX Runtime y que Unity Inference Engine no puede importar. El resultado es un único modelo que ejecuta tanto el prefill del prompt como la generación token a token, con la interfaz típica de las exportaciones de Optimum: entradas `input_ids`, `attention_mask`, `position_ids` y `past_key_values.{i}.key/value`; salidas `logits` y `present.{i}.key/value`. La exportación se generó con el script `tools/causal_lm/make_models.py` del repositorio del paquete.
+Un único modelo ejecuta tanto el prompt como cada token nuevo, gestionando internamente la caché KV entre pasos. No hay información en la model card sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO); esos datos corresponden a la model card original de HuggingFaceTB/SmolLM2-135M-Instruct y no se reproducen aquí. La innovación técnica de esta variante es exclusivamente de compatibilidad: hacer que el modelo sea importable por Unity Inference Engine sin operadores no soportados.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en el ámbito propio de un modelo de 135M: respuestas cortas, reformulación, clasificación simple y extracción básica.
-- Conversación multi-turno mediante la caché KV explícita (`past_key_values`), reutilizable token a token.
-- Ejecución en Unity Inference Engine a través del paquete `tools.doji.transformers`, que es el propósito declarado de la conversión.
-- Inferencia en CPU y en dispositivos de gama baja, dado el tamaño reducido del modelo.
-- No se documenta en la información disponible soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido. El modelo base es un instruct ligero, sin estas capacidades declaradas en esta ficha.
+- Generación de texto autoregresiva con decodificación token a token y caché KV persistente entre pasos.
+- Conversación multi-turno mediante plantilla de chat (`ApplyChatTemplate`) con roles de usuario y asistente.
+- Generación con streaming de tokens a través de `TextStreamer`, útil para mostrar texto progresivamente en UI de Unity.
+- Control de longitud de generación mediante `GenerationConfig` (por ejemplo, `MaxNewTokens`).
+- Integración nativa con C# a través del paquete tools.doji.transformers y las clases `AutoTokenizer` y `AutoModelForCausalLM`.
+- Capacidad de ejecución en dispositivo dentro del motor Unity, sin servidor externo.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Integración de un LLM en proyectos Unity: el modelo se importa directamente en Unity Inference Engine al usar solo operadores estándar de ONNX, lo que permite añadir diálogo generativo a juegos o simulaciones sin salir del ecosistema de Unity.
-- NPC con diálogo dinámico en videojuegos: con 135M de parámetros y pesos float32, el modelo puede ejecutarse en el propio dispositivo del jugador para respuestas breves y contextualizadas, evitando llamadas a la nube.
-- Prototipado rápido de asistentes conversacionales: sirve para validar pipelines de prompt, plantillas de chat y gestión de caché KV antes de escalar a modelos mayores.
-- Clasificación y etiquetado de texto ligero: tareas de categorización de mensajes, extracción de entidades simples o resumen de una línea en entornos con cómputo limitado.
-- Pruebas de integración de ONNX en producción: útil como modelo de referencia para verificar que un runtime ONNX (Unity, onnxruntime, etc.) carga correctamente grafos con caché KV explícita.
-- Educación y experimentación: permite estudiar el funcionamiento de un transformer instruct completo con un coste de hardware mínimo y con el grafo visible en ONNX.
+- NPCs conversacionales en videojuegos Unity: el modelo puede generar respuestas de personajes no jugadores en tiempo de ejecución dentro del propio motor, con un peso de 0,61 GiB que cabe en memoria de dispositivo y sin necesidad de backend externo.
+- Prototipado rápido de mecánicas de diálogo: los desarrolladores pueden iterar sobre prompts y plantillas de chat en el editor de Unity usando el paquete tools.doji.transformers antes de decidir si escalan a un modelo mayor.
+- Generación de texto contextual en herramientas de autor: descripciones de objetos, misiones o líneas de guion generadas dinámicamente durante el diseño de niveles.
+- Asistente embebido en aplicaciones de escritorio o móviles construidas con Unity: al ejecutarse en dispositivo, no requiere conexión a internet ni expone datos del usuario a un servidor.
+- Pruebas de integración de pipelines de inferencia ONNX en C#: sirve como modelo de referencia para validar la compatibilidad de Unity Inference Engine con grafos ONNX de transformers antes de portar modelos mayores.
+- Demostraciones educativas de LLMs en Unity: el tamaño reducido y la licencia Apache 2.0 permiten incluirlo en tutoriales, talleres y ejemplos de código abiertos sin restricciones de redistribución.
+- Sustituto ligero en entornos con restricciones de memoria: cuando un modelo de 1B o 7B no cabe en el dispositivo objetivo, esta variante de 135M ofrece una alternativa funcional para tareas de generación simple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos. La única cifra objetiva proporcionada es el tamaño de los pesos: 0,61 GiB en float32.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 0,7 GB y los pesos están en float32; la inferencia requiere del orden de 1 GB de memoria o menos, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 1-2 GB de memoria libre es suficiente, incluidas integradas.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en CPU.
-- Opciones de despliegue: Unity Inference Engine (objetivo principal), ONNX Runtime y cualquier runtime compatible con ONNX opset 17.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: los pesos ocupan 0,61 GiB en float32; sumando la caché KV y los buffers de activación, el consumo total es del orden de 1 GB o inferior para contextos moderados.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre es suficiente; el modelo está diseñado para ejecutarse en dispositivo, por lo que también es viable en GPUs integradas.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (RTX 3050, RTX 4060, GTX 1660, etc.) e incluso en muchos dispositivos móviles con soporte de cómputo.
+- Opciones de despliegue: Unity Inference Engine (principal), y al ser un ONNX estándar con operadores opset 17, es compatible con ONNX Runtime, aunque la model card solo documenta el flujo de Unity. Existe una variante .sentis en float16 para evitar la conversión al importar.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM2-135M-Instruct-onnx (este) | 135M | No disponible | ONNX float32, opset 17 | Apache 2.0 | Operadores estándar, compatible con Unity Inference Engine |
-| SmolLM2-135M-Instruct (original) | 135M | No disponible | Safetensors / ONNX oficial | Apache 2.0 | Exportación oficial con contrib ops, no importable en Unity |
-| Otros modelos de la familia SmolLM2 | No disponible | No disponible | No disponible | Apache 2.0 | No se dispone de datos comparativos en la información proporcionada |
+| SmolLM2-135M-Instruct-onnx (este) | 135M | no disponible | ONNX opset 17, float32 | Apache 2.0 | Hugging Face |
+| SmolLM2-135M-Instruct (original) | 135M | no disponible | safetensors / ONNX con operadores contrib | Apache 2.0 | Hugging Face |
+| SmolLM2-135M-Instruct-sentis-float16 | 135M | no disponible | .sentis float16 | Apache 2.0 | Hugging Face |
+
+La comparación con alternativas fuera de la familia SmolLM2 (por ejemplo, Qwen2.5-0.5B o TinyLlama-1.1B en ONNX) no está disponible en la información proporcionada; no se aportan datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Con 135M de parámetros, la calidad de razonamiento, el conocimiento factual y la coherencia en contextos largos son limitados; es esperable una tasa alta de alucinación en preguntas abiertas.
-- No se documentan en esta ficha los sesgos del modelo base; deben consultarse en la model card de `HuggingFaceTB/SmolLM2-135M-Instruct`.
-- Los idiomas soportados no están declarados en la información disponible; conviene validar el comportamiento en castellano antes de usarlo en producción.
-- La longitud de contexto no se especifica en esta ficha y depende del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar también la licencia y las limitaciones del modelo original.
-- El repositorio no registra descargas ni likes y fue creado recientemente; no hay evidencia de uso en producción ni de mantenimiento continuado.
-- La exportación está pensada para Unity Inference Engine; otros runtimes ONNX pueden funcionar, pero no es el caso validado por el autor.
+- Modelo de 135 millones de parámetros: la calidad de generación, el razonamiento y el conocimiento factual son limitados en comparación con modelos de mayor tamaño; no es adecuado para tareas que requieran precisión factual alta.
+- Riesgo de alucinación elevado: como cualquier LLM pequeño, puede generar afirmaciones falsas con fluidez, especialmente en dominios especializados.
+- Exportación no oficial: el autor de la exportación es julienkay, no Hugging Face; aunque la licencia Apache 2.0 se mantiene, no hay garantía de soporte ni de paridad exacta con el modelo original.
+- Idiomas soportados no documentados en esta ficha: la model card no especifica la cobertura lingüística, por lo que conviene verificar el comportamiento en castellano antes de usarlo en producción.
+- Longitud de contexto no indicada en la información disponible: debe consultarse la model card del modelo base para conocer el límite real.
+- Dependencia del ecosistema Unity: el flujo de uso documentado está atado a Unity Inference Engine y al paquete tools.doji.transformers; fuera de ese entorno habrá que validar la compatibilidad con otros runtimes ONNX.
+- Sin datos de benchmarks: no es posible evaluar su rendimiento relativo con cifras objetivas a partir de la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero se debe conservar el aviso de licencia y atribución correspondiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/julienkay/SmolLM2-135M-Instruct-onnx
+- Repositorio Hugging Face: https://huggingface.co/julienkay/SmolLM2-135M-Instruct-onnx
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Paquete Unity del autor: https://github.com/julienkay/tools.doji.transformers
+- Variante .sentis float16: https://huggingface.co/julienkay/SmolLM2-135M-Instruct-sentis-float16
+- Paquete tools.doji.transformers: https://github.com/julienkay/tools.doji.transformers
+- Documentación de Unity Inference Engine: https://docs.unity3d.com/Packages/com.unity.ai.inference@latest

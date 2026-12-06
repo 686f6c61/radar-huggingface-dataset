@@ -2,52 +2,52 @@
 
 ## Resumen
 
-El modelo `jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora-embed-tokens` es un adaptador LoRA (PEFT) construido sobre el modelo base `Qwen/Qwen2.5-0.5B-Instruct` de Alibaba Qwen. Lo desarrolla el usuario jonathanjordan21 y su proposito es actuar como agente de reconocimiento de entidades nombradas (NER) editorial para articulos de noticias en indonesio, transformando texto plano en JSON estructurado y conforme a un esquema predefinido.
+El modelo `jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora-embed-tokens` es un ajuste fino mediante PEFT/LoRA del modelo base Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el usuario jonathanjordan21. Su proposito es actuar como un agente de reconocimiento de entidades nombradas (NER) especializado en articulos de noticias en indonesio, transformando texto bruto en JSON estructurado y conforme a un esquema predefinido.
 
-El adaptador se entrena sobre un dataset de 3.200 articulos de noticias indonesios (`indonesian_ner_agent_dataset_3200.jsonl`) y aprende reglas editoriales especificas: extraccion de nueve categorias de entidad, una regla de entidad primaria dominante por categoria, un maximo de dos entidades alternativas, una puntuacion de sentimiento del articulo de 1 a 10 y la generacion de exactamente tres leads editoriales alternativos con fecha en formato ISO.
+El modelo resuelve el problema de extraer entidades y metadatos editoriales de noticias en indonesio con un formato de salida estrictamente controlado. A diferencia de un NER clasico basado en etiquetado secuencial, este modelo genera un objeto JSON completo que incluye entidades primarias y alternativas organizadas en nueve categorias, una puntuacion de sentimiento del articulo y tres leads editoriales sugeridos con fecha en formato ISO.
 
-Es relevante por su caracter de ejemplo practico y ligero de adaptacion de un modelo de 0.5B a una tarea de extraccion estructurada via LoRA, con modificacion de las capas de embedding (`embed_tokens`) y de la cabeza de lenguaje (`lm_head`), lo que permite ensenar tokens especiales de plantilla (`<|article|>`, `<|json|>`) sin reentrenar el modelo completo. El repositorio ocupa 1,7 GB y no registra descargas ni likes en el momento de la consulta.
+Con solo 0,5 mil millones de parametros, el modelo es extremadamente compacto y esta pensado para despliegues con recursos limitados. La relevancia actual radica en su enfoque de "agente NER" que combina generacion de texto con token-classification y salida JSON validable, aunque su alcance esta acotado al dominio de noticias en indonesio y a un esquema muy especifico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA PEFT |
-| Parametros totales | 0,5B (modelo base Qwen2.5-0.5B-Instruct); parametros del adaptador no disponibles |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA |
+| Parametros totales | 0,5 mil millones (modelo base) + adaptador LoRA (r=32) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 3.072 tokens (longitud maxima de secuencia usada en el entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; entrenamiento con `fp16=True`) |
-| Idiomas soportados | indonesio (tarea objetivo); el modelo base Qwen2.5 soporta multiples idiomas, pero el adaptador esta especializado en indonesio |
+| Longitud de contexto | 3.072 tokens (longitud maxima de secuencia de entrenamiento) |
+| Tipos de cuantizacion | no disponible (entrenamiento en fp16; sin variantes GGUF/AWQ publicadas) |
+| Idiomas soportados | indonesio (dominio de entrenamiento); el modelo base soporta multiples idiomas |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de Qwen2.5 con 0,5B de parametros en su variante Instruct. Sobre el se aplica un adaptador LoRA estandar con rango `r=32`, `alpha=64`, dropout 0,05 y modulos objetivo que cubren las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y de la MLP (`gate_proj`, `up_proj`, `down_proj`). Ademas, se guardan y entrenan los modulos `embed_tokens` y `lm_head`, lo que permite anadir y ajustar tokens especiales de plantilla (`<|article|>` y `<|json|>`) y adaptar la cabeza de generacion al formato JSON de salida.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de 0,5 mil millones de parametros. Sobre el se aplico un adaptador LoRA estandar con rango 32, alpha 64, dropout 0,05 y modulos objetivo que cubren las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y del MLP (`gate_proj`, `up_proj`, `down_proj`). Ademas, se guardaron los modulos `embed_tokens` y `lm_head`, lo que implica que el adaptador incluye pesos de embedding y de la cabeza de lenguaje, necesarios para manejar los tokens especiales personalizados.
 
-El entrenamiento se realiza sobre 3.200 articulos de noticias indonesios con enmascaramiento de perdida en formato secuencia-a-secuencia, usando los tokens de plantilla para delimitar entrada (articulo) y salida (JSON). Hiperparametros: batch size 4 con 4 pasos de acumulacion de gradiente, optimizador `adamw_torch`, learning rate 2e-4 con scheduler coseno, precision `fp16` (sin `bf16`), longitud maxima de secuencia 3.072 tokens. No se documentan en la model card el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO posteriores al ajuste supervisado.
+El entrenamiento se realizo sobre el dataset `indonesian_ner_agent_dataset_3200.jsonl`, compuesto por 3.200 articulos de noticias en indonesio. Se uso un formato secuencia-a-secuencia con tokens especiales `<|article|>` y `<|json|>` y enmascaramiento de perdida para que el modelo aprenda a generar unicamente el JSON de salida. Los hiperparametros incluyen batch size 4 con acumulacion de gradientes de 4 pasos, optimizador `adamw_torch`, learning rate 0,0002 con scheduler coseno, precision fp16 y longitud maxima de secuencia de 3.072 tokens. No se menciona el uso de RLHF ni DPO; el ajuste es supervisado sobre pares articulo-JSON.
 
 ## Capacidades
 
-- Extraccion de entidades nombradas (NER) en articulos de noticias en indonesio, con nueve categorias: `person`, `organization`, `location`, `event`, `product`, `gpe`, `religion`, `woa` y `law`.
-- Aplicacion de la regla "Highlander": como maximo una entidad primaria dominante por categoria en `primary_entities`.
-- Gestion de entidades alternativas: maximo dos entidades de apoyo por categoria en `alternative_entities`, sin duplicar la primaria.
-- Clasificacion de sentimiento del articulo con una puntuacion numerica de 1 a 10.
-- Generacion de exactamente tres leads editoriales alternativos de 150 caracteres o menos, cada uno con una fecha en formato ISO (`YYYY-MM-DD`).
-- Salida estructurada en JSON conforme a un esquema fijo, generada de forma determinista en el ejemplo de inferencia (`do_sample=False`).
-- Generacion de texto y clasificacion de tokens (tags `text-generation` y `token-classification`), heredadas del modelo base y del uso como NER.
-- Soporte de plantilla de prompt con tokens especiales `<|article|>` y `<|json|>` para delimitar entrada y salida.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Extraccion de entidades nombradas en nueve categorias: `person`, `organization`, `location`, `event`, `product`, `gpe`, `religion`, `woa` y `law`.
+- Generacion de JSON estructurado y conforme a esquema con entidades primarias y alternativas.
+- Aplicacion de la "Highlander Rule": maximo una entidad primaria dominante por categoria.
+- Limite de entidades alternativas: maximo dos por categoria, sin duplicar la primaria.
+- Clasificacion de sentimiento del articulo con puntuacion numerica de 1 a 10.
+- Generacion de exactamente tres leads editoriales alternativos de hasta 150 caracteres, cada uno con fecha en formato ISO (`YYYY-MM-DD`).
+- Procesamiento de articulos de noticias en indonesio.
+- Generacion de texto y clasificacion de tokens (tags `text-generation` y `token-classification`).
+- No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso generico; el modelo esta especializado en una unica tarea.
 
 ## Casos de uso
 
-- Enriquecimiento de articulos en un CMS editorial indonesio: el modelo recibe el texto del articulo y devuelve JSON con entidades primarias y alternativas por categoria, listo para indexar en una base de datos de noticias y alimentar busquedas por persona, organizacion o lugar.
-- Generacion automatica de metadatos para SEO y sindicacion: a partir del JSON de entidades y del sentimiento (1-10) se pueden generar etiquetas, categorias y resumenes para distribucion en agregadores de noticias.
-- Asistencia a la redaccion de titulares y leads: las tres propuestas de lead con fecha ISO permiten al editor elegir rapidamente un encabezado alternativo, reduciendo el tiempo de publicacion.
-- Moderacion y analisis de sentimiento a escala: la puntuacion de 1 a 10 sobre el articulo permite clasificar el tono editorial y detectar piezas potencialmente sesgadas o sensacionalistas en un flujo de revision.
-- Construccion de grafos de conocimiento periodisticos: la salida estructurada con entidades tipadas y reglas de cardinalidad facilita la carga en un grafo (por ejemplo, Neo4j) para relacionar personas, organizaciones y eventos entre articulos.
-- Prototipado rapido y experimentacion academica: al ser un adaptador LoRA de 1,7 GB sobre un modelo de 0,5B, se puede desplegar en una unica GPU consumer para validar pipelines de NER estructurado antes de escalar a modelos mayores.
-- Pipeline de extraccion por lotes en backend: el formato secuencia-a-secuencia con tokens de plantilla permite procesar articulos en batch con `transformers` y `peft`, integrable en un servicio de colas para procesar feeds RSS o APIs de noticias.
+- Enriquecimiento automatico de articulos en un CMS editorial: el modelo recibe el texto de la noticia y devuelve un JSON con entidades y metadatos listos para indexar en una base de datos o motor de busqueda, gracias a su salida esquematica y validable.
+- Etiquetado de entidades para sistemas de recomendacion de noticias: las entidades extraidas (personas, organizaciones, lugares) permiten construir grafos de conocimiento y relacionar articulos por tema.
+- Generacion de leads editoriales asistida: el modelo produce tres propuestas de entradilla con fecha ISO, utiles para acelerar el trabajo de redaccion en medios digitales indonesios.
+- Clasificacion de sentimiento editorial: la puntuacion de 1 a 10 permite priorizar o filtrar articulos en paneles de analisis de tono informativo.
+- Moderacion y auditoria de contenido: la extraccion estructurada de entidades y sentimiento facilita revisiones automatizadas de grandes volumenes de noticias.
+- Prototipado rapido en entornos con recursos limitados: al tratarse de un modelo de 0,5B con adaptador LoRA, puede ejecutarse en una sola GPU consumer para pruebas de concepto de pipelines NER en indonesio.
+- Extraccion de entidades para monitorizacion de medios: seguimiento de menciones de personas y organizaciones en flujos de noticias con salida JSON facilmente consumible por sistemas downstream.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en `fp16` ocupa aproximadamente 1 GB de pesos; el adaptador LoRA anade una fraccion adicional (el repositorio ocupa 1,7 GB, incluyendo adaptador y posiblemente otros artefactos). En la practica, la inferencia completa cabe holgadamente en menos de 4 GB de VRAM en `fp16`, y menos de 2 GB en cuantizacion de 8 o 4 bits.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se ha disenado para ejecutarse en GPUs consumer como RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para inferencia puntual.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas con 4 GB o mas de VRAM.
-- Opciones de despliegue: `transformers` + `peft` (metodo documentado en la model card), y potencialmente `vLLM`, `TGI` o `llama.cpp` si se fusiona el adaptador en el modelo base y se convierte a GGUF (no documentado por el autor).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La generacion de hasta 1.400 tokens nuevos con `do_sample=False` en una GPU consumer deberia completarse en el orden de segundos, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: en fp16, el modelo base de 0,5B requiere aproximadamente 1 GB de pesos, mas el adaptador y el overhead de activaciones; en la practica, unos 2-4 GB de VRAM para inferencia con contexto moderado.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para mayor throughput, A100 o H100 no son necesarias dado el tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante, e incluso GPUs integradas con suficiente memoria compartida).
+- Opciones de despliegue: Transformers + PEFT (metodo documentado en la model card); vLLM y TGI requeririan fusionar el adaptador con el modelo base; llama.cpp/Ollama requeririan conversion a GGUF, no documentada por el autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora-embed-tokens | 0,5B (base) + LoRA | 3.072 tokens (entrenamiento) | NER editorial en indonesio con JSON estructurado | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens (modelo base) | Generacion de texto general e instrucciones | apache-2.0 | Hugging Face (ampliamente usado) |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base) | Generacion de texto general e instrucciones | apache-2.0 | Hugging Face |
-| Modelos NER indonesios especializados (por ejemplo, basados en IndoBERT) | ~0,1-0,3B | 512 tokens tipicamente | Clasificacion de tokens NER | variable | Hugging Face |
+| qwen2.5-0.5b-id-ner-agent-lora-embed-tokens | 0,5B + LoRA | 3.072 tokens | NER editorial en indonesio con salida JSON | apache-2.0 | Hugging Face (71 descargas) |
+| Qwen/Qwen2.5-0.5B-Instruct (base) | 0,5B | 32.768 tokens (modelo base) | Generacion de texto general | apache-2.0 | Hugging Face |
+| Modelos NER indonesios especializados (genericos) | variable | no disponible | Etiquetado secuencial de entidades | variable | Hugging Face |
 
-La comparativa con modelos NER indonesios especializados es orientativa: este adaptador no solo etiqueta tokens, sino que genera JSON estructurado con reglas editoriales (sentimiento, leads, cardinalidad de entidades), lo que lo diferencia de un NER clasico basado en BERT. Frente al modelo base sin adaptar, la ventaja es la adherencia al esquema JSON y a las reglas editoriales; la desventaja es la perdida de capacidades generales y de contexto largo (3.072 frente a 32.768 tokens).
+La comparativa directa con otros modelos NER en indonesio no esta disponible en la informacion proporcionada. El modelo base Qwen2.5-0.5B-Instruct ofrece una ventana de contexto mucho mayor (32.768 tokens), pero no esta especializado en la tarea ni produce el esquema JSON requerido.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el adaptador esta entrenado exclusivamente para NER editorial en indonesio; su rendimiento fuera de ese dominio o idioma no esta documentado y probablemente sea deficiente.
-- Contexto reducido: la longitud maxima de secuencia usada en entrenamiento es de 3.072 tokens, muy por debajo del contexto nativo del modelo base (32.768), por lo que articulos largos pueden truncarse o degradar la calidad de la extraccion.
-- Riesgo de alucinacion: al ser un modelo generativo que produce JSON, puede inventar entidades, fechas o leads no presentes en el articulo, especialmente con entradas fuera de distribucion o ruidosas.
-- Reglas rigidas: la regla "Highlander" y el maximo de dos alternativas pueden no ajustarse a articulos con muchas entidades de una misma categoria, forzando omisiones.
-- Sesgos: no se documentan evaluaciones de sesgo; el dataset de 3.200 noticias indonesias puede introducir sesgos de fuente, geografia o linea editorial.
-- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la licencia del modelo base Qwen2.5 (tambien apache-2.0 en esta variante).
-- Sin benchmarks publicados: no hay metricas de precision, recall o F1 en NER, ni evaluaciones de adherencia al esquema JSON, lo que impide comparar objetivamente su calidad.
-- Madurez baja: 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y sin validacion comunitaria.
-- Formato de salida fragil: la generacion de JSON valido depende de la plantilla exacta (`<|article|>` y `<|json|>`) y de `max_new_tokens=1400`; cambios en el prompt o truncamientos pueden producir JSON invalido.
+- El modelo esta especializado exclusivamente en articulos de noticias en indonesio; su rendimiento fuera de ese dominio o idioma no esta documentado.
+- La longitud de contexto efectiva de entrenamiento es de 3.072 tokens; articulos mas largos pueden truncarse o degradar la calidad de la salida.
+- Riesgo de alucinacion: al ser un modelo generativo de 0,5B, puede inventar entidades o producir JSON malformado; se recomienda validar la salida con un parser JSON y, si es posible, con verificacion contra el texto fuente.
+- El esquema de salida es rigido (maximo una entidad primaria por categoria, maximo dos alternativas, exactamente tres leads); desviaciones del formato esperado pueden producir errores en sistemas downstream.
+- No se han publicado evaluaciones cuantitativas de precision, recall o F1 para la tarea NER, por lo que no hay garantias medibles de calidad.
+- La licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo tiene muy pocas descargas (71) y cero likes, lo que sugiere poca validacion por parte de la comunidad.
+- El adaptador incluye pesos de `embed_tokens` y `lm_head`, por lo que es imprescindible llamar a `resize_token_embeddings` con el tokenizer del adaptador antes de cargar los pesos; obviar este paso produce errores.
+- No se documentan sesgos especificos, pero al entrenarse solo con noticias indonesias puede heredar sesgos editoriales del corpus de origen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora-embed-tokens
-- Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio PEFT: https://github.com/huggingface/peft
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Documentacion de PEFT: https://huggingface.co/docs/peft
 - Documentacion de Transformers: https://huggingface.co/docs/transformers

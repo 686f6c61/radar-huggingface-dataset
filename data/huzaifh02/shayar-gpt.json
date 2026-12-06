@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "huzaifh02/shayar-gpt",
+  "slug": "huzaifh02-shayar-gpt",
+  "author": "huzaifh02",
+  "url": "https://huggingface.co/huzaifh02/shayar-gpt",
+  "created_at": "2026-12-06T19:40:50.000Z",
+  "updated_at": "2026-12-06T19:45:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ur"
+  ],
+  "tags": [
+    "onnx",
+    "urdu",
+    "poetry",
+    "gpt",
+    "from-scratch",
+    "character-level",
+    "ghazal",
+    "ur",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 26966674,
+  "storage_human": "27 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

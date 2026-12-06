@@ -2,123 +2,119 @@
 
 ## Resumen
 
-strands-decider-E4B-gemma4-v1-2610 es un adaptador LoRA (PEFT) publicado por Amazon sobre el modelo base google/gemma-4-E4B-it, orientado a la clasificación de texto y a la emisión de decisiones tipadas ("typed decisions"). No es un modelo de generación autónoma, sino un cabezal de decisión ajustado que se apoya en las representaciones del modelo base para resolver tareas de etiquetado sobre conjuntos muy heterogéneos: desde detección de spam y análisis de sentimiento hasta revisión de código, detección de bugs, atribución en contratos o clasificación de intenciones.
+strands-decider-E4B-gemma4-v1-2610 es un adaptador LoRA publicado por Amazon sobre el modelo base google/gemma-4-E4B-it, orientado a la clasificación de texto y a la emisión de decisiones tipadas ("typed decisions") con calibración. No se trata de un modelo generativo de propósito general, sino de un cabezal de decisión entrenado con PEFT que reutiliza los pesos de Gemma 4 E4B y añade un adaptador de bajo rango para tareas de clasificación y selección entre opciones discretas. El repositorio ocupa 0,5 GB, lo que confirma que solo se distribuyen los pesos del adaptador y no el modelo completo.
 
-El propósito del modelo es servir como componente de decisión determinista dentro de un pipeline mayor, de ahí el nombre "strands-decider" y la etiqueta calibration. En lugar de producir texto libre, el sistema devuelve una clase o decisión calibrada, lo que lo hace apto para integrarse como etapa de enrutado, moderación, verificación o evaluación automática. El pipeline declarado en Hugging Face es text-classification y la librería asociada, peft.
+La relevancia del modelo reside en su enfoque: en lugar de generar texto libre, el modelo decide entre un conjunto cerrado de etiquetas o acciones, lo que facilita su integración en pipelines de agentes y sistemas de enrutamiento. El entrenamiento cubre un espectro amplio de dominios (noticias, banca, intenciones de usuario, moderación de comentarios, NLI, QA biomédica, revisión de código, análisis de vulnerabilidades y calidad de generación), lo que sugiere un uso como componente de decisión reutilizable en arquitecturas multiagente.
 
-El repo ocupa 0,5 GB, lo que corresponde al adaptador LoRA y no al modelo completo. Se distribuye bajo licencia Apache 2.0. No se especifican en la información disponible ni la arquitectura interna, ni el número de parámetros totales, ni la longitud de contexto del modelo base, por lo que estos datos se marcan como no disponibles. Tampoco consta ningún resultado verificado de forma independiente: todas las métricas publicadas son declaradas por el autor (verified: false).
+La licencia es Apache 2.0 y el pipeline declarado es text-classification. No se han publicado datos sobre idiomas soportados, número de parámetros del adaptador ni detalles del dataset de entrenamiento más allá de la lista de conjuntos de datos referenciados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA/PEFT sobre google/gemma-4-E4B-it) |
-| Parametros totales | no disponible (el adaptador ocupa 0,5 GB en el repo) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder google/gemma-4-E4B-it |
+| Parametros totales | no disponible (repo de 0,5 GB, solo adaptador) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
+| Longitud de contexto | 4096 tokens (configuracion de servicio declarada en JevBench w4096) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | strands-decider |
+| Modelo base | google/gemma-4-E4B-it |
+| Tipo de relacion | adapter |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT de tipo LoRA montado sobre google/gemma-4-E4B-it, según declara la propia model card con base_model_relation: adapter. No se aporta información sobre el rango de LoRA, los módulos objetivo, la composición exacta del dataset de ajuste ni la técnica de alineación empleada (RLHF, DPO u otra). Tampoco se detalla la arquitectura interna del modelo base más allá de su identificador.
+El modelo es un adaptador LoRA entrenado con PEFT sobre google/gemma-4-E4B-it, un transformer decoder de la familia Gemma 4 en su variante E4B. El adaptador se distribuye como safetensors y se carga junto con el modelo base; no se republican los pesos completos. La etiqueta "typed-decisions" y la inclusión de "calibration" entre los tags indican que el entrenamiento no se limita a una clasificación plana, sino que produce decisiones estructuradas con algún mecanismo de calibración de confianza, aunque la model card no detalla el método exacto.
 
-La lista de datasets asociados en la model card es amplia y cubre dominios muy distintos: clasificación de noticias y temas (ag_news, dbpedia_14, yahoo_answers_topics), intenciones y atención al cliente (banking77, clinc_oos), spam (sms_spam), moderación básica (civil_comments), tareas de lenguaje natural (glue, boolq, paws, vitamin_c, sst5, yelp_review_full, app_reviews, formality-scores), razonamiento y QA multi-salto (ruletaker, Boardgame-QA, hotpotqa, musique, PubMedQA), preferencias y calidad de respuesta (HelpSteer2), y un bloque relevante de código y seguridad (cubert_ETHPy150Open, commitpackft, codereviewer, juliet_test_suite_c_1_3, code_contests). Esta selección indica que el adaptador se ha entrenado para actuar como clasificador multiuso y como evaluador de decisiones, incluyendo la detección de patrones de bug y la verificación de soluciones.
+El conjunto de datos de entrenamiento abarca 25 conjuntos públicos: clasificación de noticias (ag_news, dbpedia_14, yahoo_answers_topics), intenciones y banca (banking77, clinc_oos), detección de spam (sms_spam), moderación (civil_comments), NLI y pares de frases (glue, boolq, paws), verificación factual (vitaminc), QA biomédica (PubMedQA), reseñas (yelp_review_full, sst5, app_reviews), formalidad (pavlick-formality-scores), razonamiento lógico (ruletaker, Boardgame-QA), preferencias humanas (HelpSteer2), código (cubert_ETHPy150Open, commitpackft, codereviewer, juliet_test_suite_c_1_3, code_contests). No se especifican el número de tokens de entrenamiento, la composición exacta por tarea ni si hubo RLHF o DPO. La configuración de servicio a 4096 tokens sugiere que el adaptador se evaluó con esa ventana, no necesariamente que el modelo base no soporte más.
 
 ## Capacidades
 
-- Clasificación de texto multietiqueta y tipada sobre entradas cortas y largas ("typed decisions").
-- Decisiones calibradas, aptas para umbrales de confianza en producción.
-- Etiquetado de temas y categorías (noticias, DBpedia, Yahoo Answers).
-- Detección de intenciones en dominios de atención al cliente (banking77, clinc_oos).
-- Moderación y análisis de toxicidad básica (civil_comments).
-- Análisis de sentimiento y valoraciones (yelp_review_full, sst5, app_reviews).
-- Detección de spam (sms_spam).
-- Inferencia de lenguaje natural (glue, boolq, paws).
-- Razonamiento deductivo y reglas (ruletaker, Boardgame-QA).
-- QA multi-salto y atribución (hotpotqa, musique, contractnli).
-- Clasificación de calidad de respuesta de QA biomédica (PubMedQA) y de adecuación de respuestas (HelpSteer2).
-- Tareas sobre código: mensajes de commit, coincidencia de docstrings, elección de CWE, tipo de excepción, entrada y salida de ejecución, y detección de bugs concretos (operandos intercambiados, uso indebido de variables, operador binario incorrecto).
-- Soporte de tool calling, agentes y modo "thinking": no disponible en la información proporcionada.
-- Capacidades multimodales: no disponibles.
+- Clasificación de texto multi-dominio: noticias, intenciones, spam, moderación, reseñas y temas.
+- Emisión de decisiones tipadas entre opciones discretas, adecuada para enrutamiento y selección de acciones.
+- Calibración de confianza declarada en los tags del modelo.
+- Razonamiento sobre pares de frases: NLI, paráfrasis, verificación factual y QA de opción múltiple.
+- Razonamiento multi-salto sobre contextos: evaluado en HotpotQA y MuSiQue, incluyendo casos answerable y unanswerable.
+- Análisis de código: detección de bugs (operandos intercambiados, uso incorrecto de variables, operadores binarios erróneos), elección de CWE, coincidencia de docstrings, tipo de excepción, entrada y salida de ejecución y generación de mensajes de commit.
+- Evaluación de calidad de generación: adecuación sobre HelpSteer2.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Enrutado de intenciones en atención al cliente: el modelo puede clasificar la intención de una consulta entrante (dominio banking77/clinc_oos) y dirigirla al flujo o al agente adecuado, aprovechando que devuelve decisiones tipadas y calibradas en lugar de texto libre.
-- Moderación de comentarios: clasificación de comentarios en categorías de toxicidad o civismo (civil_comments) para aplicar políticas automáticas en foros, redes o secciones de comentarios.
-- Triaje de spam: detección de mensajes no deseados (sms_spam) en pasarelas de mensajería o formularios de contacto.
-- Clasificación temática de contenidos: etiquetado automático de artículos y publicaciones (ag_news, dbpedia_14, yahoo_answers_topics) para indexado, recomendación o taxonomía editorial.
-- Análisis de sentimiento y reseñas: clasificación de valoraciones de producto, aplicaciones o restaurantes (yelp_review_full, app_reviews, sst5) para paneles de calidad y alertas tempranas.
-- Verificación de atribución en contratos: clasificación de relaciones entre cláusulas y evidencias (contractnli) para asistentes de revisión legal que señalan coincidencias o contradicciones.
-- QA con verificación de suficiencia: determinar si una pregunta es respondible o no (musique answerable/unanswerable) antes de invocar un modelo generativo, reduciendo alucinaciones.
-- Revisión automática de código: detección de patrones de bug concretos, elección de tipo de CWE y comprobación de docstrings (juliet_test_suite_c_1_3, codereviewer) como paso previo en pipelines de revisión o CI.
-- Evaluación de calidad de respuestas: uso de las tareas de adecuación (HelpSteer2) para puntuar salidas de otros modelos en sistemas de evaluación automática (LLM-as-judge acotado a clasificación).
+- Enrutamiento de intenciones en asistentes conversacionales: el adaptador clasifica la consulta del usuario en categorías predefinidas (estilo banking77 o clinc_oos) y permite derivar la petición al flujo adecuado sin generar texto libre.
+- Moderación de comentarios en plataformas: entrenado sobre civil_comments, puede etiquetar toxicidad y gravedad, integrándose como filtro previo a la publicación.
+- Verificación de afirmaciones en pipelines de RAG: con soporte para VitaminC y BoolQA, el modelo decide si un pasaje respalda, refuta o no informa sobre una afirmación, lo que ayuda a filtrar respuestas antes de mostrarlas.
+- Revisión automática de código en CI/CD: las evaluaciones sobre commitpackft y codereviewer permiten clasificar mensajes de commit, detectar tipos de bug y sugerir CWE, integrándose como paso de revisión estática asistida.
+- Clasificación de tickets de soporte: con banking77 y app_reviews, el adaptador asigna categorías a incidencias y reseñas, habilitando métricas y enrutamiento automático.
+- Control de calidad de generación: la evaluación de adecuación sobre HelpSteer2 permite usar el modelo como juez de respuestas generadas por otro modelo, comparando la salida con la referencia.
+- Filtrado de spam y abuso en mensajería: entrenado con sms_spam y civil_comments, puede etiquetar mensajes entrantes antes de su procesamiento.
+- Detección de respuestas no respondibles: las evaluaciones MuSiQue answerable/unanswerable indican capacidad para decidir cuándo un contexto no contiene la respuesta, útil en sistemas de QA extractiva.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados proceden del model-index de la model card y están marcados con `verified: false`, es decir, son declarados por el autor y no verificados de forma independiente. La tarea declarada en todos los casos es text-classification y la métrica es accuracy.
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Dataset / evaluacion | Configuracion | Accuracy | Muestra |
+| Benchmark | Metrica | Resultado | n |
 |---|---|---|---|
-| JevBench public, served at 4096 | w4096 | 0.8095 | 187/231 |
-| eval: held-out short tasks | - | 0.684 | n=6000 |
-| eval: boardgame | - | 0.844 | n=900 |
-| eval: contractnli | - | 0.872 | n=1026 |
-| eval: hotpotqa (held out) | - | 0.829 | n=959 |
-| eval: musique | - | 0.922 | n=1199 |
-| eval: musique, answerable | - | 0.922 | n=599 |
-| eval: musique, unanswerable | - | 0.923 | n=600 |
-| eval: [4] adequacy_hs2 | - | 0.786 | n=234 |
-| eval: [5] gen:adequacy | - | 0.838 | n=302 |
-| eval: [6] code/bug_swapped_operands | - | 0.843 | n=89 |
-| eval: [6] code/bug_variable_misuse | - | 0.73 | n=89 |
-| eval: [6] code/bug_wrong_binary_operator | - | 0.719 | n=89 |
-| eval: [6] code/commit_message | - | 0.989 | n=89 |
-| eval: [6] code/correct_solution | - | 0.371 | n=89 |
-| eval: [6] code/cwe_choice | - | 0.933 | n=89 |
-| eval: [6] code/docstring_match | - | 0.955 | n=89 |
-| eval: [6] code/exception_type | - | 0.787 | n=89 |
-| eval: [6] code/exec_input | - | 0.782 | n=142 |
-| eval: [6] code/exec_output | - | 0.775 | n=662 |
-| eval: [6] code/needle_function | - | no disponible (truncado en la info) | no disponible |
+| JevBench public, servido a 4096 | accuracy | 0,8095 | 231 |
+| Held-out short tasks | accuracy | 0,684 | 6000 |
+| Boardgame | accuracy | 0,844 | 900 |
+| ContractNLI | accuracy | 0,872 | 1026 |
+| HotpotQA (held out) | accuracy | 0,829 | 959 |
+| MuSiQue | accuracy | 0,922 | 1199 |
+| MuSiQue, answerable | accuracy | 0,922 | 599 |
+| MuSiQue, unanswerable | accuracy | 0,923 | 600 |
+| Adequacy HelpSteer2 ([4]) | accuracy | 0,786 | 234 |
+| Gen:adequacy ([5]) | accuracy | 0,838 | 302 |
+| code/bug_swapped_operands | accuracy | 0,843 | 89 |
+| code/bug_variable_misuse | accuracy | 0,730 | 89 |
+| code/bug_wrong_binary_operator | accuracy | 0,719 | 89 |
+| code/commit_message | accuracy | 0,989 | 89 |
+| code/correct_solution | accuracy | 0,371 | 89 |
+| code/cwe_choice | accuracy | 0,933 | 89 |
+| code/docstring_match | accuracy | 0,955 | 89 |
+| code/exception_type | accuracy | 0,787 | 89 |
+| code/exec_input | accuracy | 0,782 | 142 |
+| code/exec_output | accuracy | 0,775 | 662 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar de la comunidad (MMLU, HumanEval, GSM8K, etc.) para este adaptador.
+No se han publicado comparaciones con modelos alternativos en la información disponible. El resultado de 0,371 en code/correct_solution es notablemente bajo frente al resto de tareas de código.
 
 ## Requisitos de hardware
 
-- El repositorio pesa 0,5 GB y contiene únicamente el adaptador LoRA en safetensors; para inferir es imprescindible cargar también el modelo base google/gemma-4-E4B-it.
-- VRAM estimada para el modelo base: no disponible con precisión, ya que no se especifican sus parámetros totales ni activos. Como referencia aproximada, un modelo con nomenclatura "E4B" apunta a un orden de parámetros activos en torno a miles de millones, pero este dato no está confirmado en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: al ser un adaptador PEFT, puede cargarse con la librería peft sobre el modelo base; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- El adaptador ocupa 0,5 GB; el modelo base google/gemma-4-E4B-it debe cargarse aparte, por lo que los requisitos de VRAM dependen del tamaño completo del base (no disponible en la información proporcionada).
+- No se especifican GPUs recomendadas, VRAM estimada por cuantización ni latencia o throughput.
+- Al ser un adaptador PEFT, es compatible con el ecosistema Hugging Face (transformers + peft) y con frameworks de servicio que soporten LoRA, como vLLM o TGI, aunque la librería declarada es strands-decider y no se documenta su integración con esos motores.
+- No se confirma compatibilidad con llama.cpp, Ollama ni GGUF.
+- No se dispone de estimaciones de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos equivalentes en la información proporcionada. La model card no incluye una comparativa con otros adaptadores o clasificadores.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| amazon/strands-decider-E4B-gemma4-v1-2610 | no disponible (adaptador LoRA) | no disponible | ver tabla de benchmarks (declarados por el autor) | apache-2.0 | Hugging Face, 0 descargas |
-| google/gemma-4-E4B-it (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de clasificacion comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| strands-decider-E4B-gemma4-v1-2610 | no disponible (adaptador LoRA) | 4096 (config. de servicio) | Clasificación y decisiones tipadas sobre Gemma 4 E4B | Apache 2.0 | Hugging Face |
+| google/gemma-4-E4B-it (base) | no disponible | no disponible | Modelo generativo instruct | Gemma (terminos propios) | Hugging Face |
+| Clasificadores SetFit / DeBERTa fine-tuned | 100-400 M típicamente | 512 típicamente | Clasificación supervisada por tarea | Variable (MIT, Apache 2.0) | Hugging Face |
+
+No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada. La comparación con clasificadores pequeños es pertinente por tamaño y coste, pero el adaptador de Amazon cubre muchas más tareas con un único artefacto.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks están declarados por el autor con `verified: false`; ninguno ha sido validado de forma independiente.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de adopción y validación por parte de la comunidad.
-- La información de la model card está truncada en el propio model-index (la última entrada, eval: [6] code/needle_function, aparece incompleta).
-- El rendimiento en la tarea code/correct_solution es notablemente bajo (0,371 de accuracy con n=89), lo que sugiere que la verificación de soluciones correctas no es fiable y no debería usarse sin revisión humana.
-- Al ser un adaptador LoRA, cualquier cambio en el modelo base google/gemma-4-E4B-it puede degradar el comportamiento; la reproducibilidad depende de la versión exacta de dicho modelo.
-- No se especifican idiomas soportados, por lo que la cobertura multilingüe es desconocida; muchas de las tareas de entrenamiento (ag_news, sst5, etc.) son predominantemente en inglés.
-- Riesgo de alucinación: aunque la salida es de clasificación y no generativa, la calibración de probabilidades no está garantizada ni verificada, y los umbrales de decisión deberían validarse en cada dominio.
-- Sesgos conocidos: no disponibles; los datasets incluidos (civil_comments, HelpSteer2, etc.) pueden introducir sesgos propios de su composición, pero no se documenta ningún análisis al respecto.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, pero el uso comercial depende también de la licencia del modelo base google/gemma-4-E4B-it, que debe verificarse por separado.
+- Es un adaptador, no un modelo completo: requiere descargar y cargar google/gemma-4-E4B-it, cuyos términos de licencia (Gemma) pueden imponer restricciones adicionales al uso comercial aunque el adaptador sea Apache 2.0.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
+- El rendimiento en code/correct_solution (0,371) es bajo; no debe usarse como juez fiable de corrección de soluciones de código.
+- El rendimiento en tareas cortas held-out (0,684) es sensiblemente inferior al de tareas específicas, lo que sugiere degradación fuera de distribución.
+- No hay información sobre sesgos; los datasets de entrenamiento incluyen moderación de comentarios y preferencias humanas, fuentes habituales de sesgo.
+- Riesgo de alucinación en la etiqueta asignada: al ser un clasificador, puede producir decisiones confiadas pero incorrectas, especialmente en entradas ambiguas o fuera de los dominios de entrenamiento.
+- El contexto de servicio declarado es 4096 tokens; entradas más largas requerirían truncado o segmentación.
+- No se documentan idiomas soportados; la mayoría de los datasets son en inglés, por lo que el rendimiento en castellano es incierto.
+- La librería strands-decider es específica del autor; la integración con herramientas estándar no está documentada.
+- No se detalla el método de calibración ni se ofrecen métricas de calibración (ECE, Brier), pese a figurar como tag.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/amazon/strands-decider-E4B-gemma4-v1-2610
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (los resultados devueltos corresponden a páginas comerciales de Amazon.fr y Amazon.com, sin relación con el modelo).

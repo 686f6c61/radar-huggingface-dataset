@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Sumerian-v2 es un modelo de lenguaje causal de 3.085.938.688 parámetros desarrollado por Ammar AlRubayie bajo la organización DesignXHub. Se trata de un ajuste fino (finetune) del modelo Qwen/Qwen2.5-3B-Instruct, orientado a la conversación y al seguimiento de instrucciones en entornos bilingües árabe-inglés. El modelo se carga como un `Qwen2ForCausalLM` estándar de la librería Transformers, sin necesidad de código personalizado, lo que facilita su integración en pipelines existentes.
+Sumerian-v2 es un modelo de lenguaje causal bilingue (arabe e ingles) de 3.085.938.688 parametros, desarrollado por Ammar AlRubayie bajo la organizacion DesignXHub. Se trata de un ajuste fino (fine-tune) del modelo Qwen2.5-3B-Instruct de Alibaba, orientado a seguir instrucciones y mantener conversaciones multi-turno. El modelo se carga como un `Qwen2ForCausalLM` estandar de la libreria transformers, sin necesidad de codigo personalizado, lo que facilita su integracion en pipelines existentes.
 
-La relevancia de este modelo radica en su enfoque en el árabe como idioma principal de interacción, un ámbito donde los modelos abiertos de tamaño medio (3B) con soporte nativo de calidad siguen siendo escasos. Mantiene la longitud de contexto de 32.768 tokens heredada de Qwen2.5, así como su tokenizador con un vocabulario de 151.936 entradas, lo que permite manejar conversaciones multi-turno y documentos extensos.
+La relevancia de este modelo radica en su especializacion bilingue arabe-ingles sobre una base solida como Qwen2.5, con una ventana de contexto de 32.768 tokens y un vocabulario de 151.936 entradas que cubre ambos idiomas de forma nativa. Su tamano compacto (3B parametros) permite desplegarlo en hardware de consumo, lo que lo hace accesible para investigadores y desarrolladores que necesitan un modelo conversacional en arabe sin depender de infraestructura de gran escala.
 
-No obstante, conviene subrayar que el autor declara explícitamente que el modelo no ha sido evaluado en benchmarks públicos estándar y que su licencia, derivada de la Qwen Research License, restringe el uso a investigación no comercial. Esto lo posiciona como una herramienta de experimentación más que como una solución lista para producción.
+No obstante, se trata de un modelo de investigacion con licencia Qwen Research, restringido a uso no comercial, y el autor no ha publicado resultados de benchmarks estandar, por lo que su rendimiento real en tareas especificas debe validarse empiricamente antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only (Qwen2ForCausalLM) |
+| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM) |
 | Parametros totales | 3.085.938.688 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ en la informacion proporcionada) |
-| Idiomas soportados | Arabe (ar) e ingles (en) |
-| Licencia | Qwen Research License (qwen-research), uso no comercial |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; compatible con cuantizacion estandar via transformers/GGUF no confirmada) |
+| Idiomas soportados | arabe (ar), ingles (en) |
+| Licencia | qwen-research (uso no comercial, investigacion) |
 | Formato de pesos | safetensors |
 | Hidden size | 2048 |
 | Capas | 36 |
 | Cabezas de atencion | 16 (2 KV) |
 | Vocabulario | 151.936 |
-| Precision de pesos | BF16 |
-| Tamano del repositorio | 6,2 GB |
+| Precision de publicacion | BF16 |
+| Plantilla de chat | ChatML (`<|im_start|>` / `<|im_end|>`) |
+| Tamano del repositorio | 6.2 GB |
 
 ## Arquitectura y entrenamiento
 
-Sumerian-v2 emplea la arquitectura Qwen2, un transformer decoder-only con atención de múltiples cabezas y cabezas KV agrupadas (GQA), con 16 cabezas de consulta y 2 cabezas de clave/valor. El modelo cuenta con 36 capas, un tamaño oculto de 2048 y un vocabulario de 151.936 tokens, estructura idéntica a la del modelo base Qwen2.5-3B-Instruct del que deriva. La atención usa RoPE (rotary positional embeddings), lo que permite extender el contexto hasta 32.768 tokens.
+Sumerian-v2 emplea la arquitectura Qwen2, un transformer decoder-only con atencion de multiples cabezas y mecanismo de grouped-query attention (16 cabezas de consulta y 2 de clave/valor), 36 capas y un tamano oculto de 2048. Esta configuracion reduce el coste de memoria de la cache KV durante la inferencia, lo que resulta ventajoso para contextos largos de hasta 32.768 tokens. El modelo se distribuye en precision BF16 y se carga con `AutoModelForCausalLM` sin modificaciones al codigo de transformers.
 
-El modelo se ha obtenido mediante ajuste fino supervisado sobre Qwen2.5-3B-Instruct, aunque la información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales. El autor no documenta innovaciones técnicas propias más allá del ajuste fino bilingüe. La plantilla de chat sigue el formato ChatML (`<|im_start|>` / `<|im_end|>`), aplicable automáticamente mediante `apply_chat_template`. Los parámetros de generación recomendados son temperature 0.7, top_p 0.8, top_k 20 y repetition_penalty 1.05.
+El modelo es un ajuste fino del Qwen2.5-3B-Instruct, que a su vez fue entrenado por Alibaba con un pipeline que incluye preentrenamiento en gran escala, ajuste supervisado y optimizacion por preferencias humanas (RLHF/DPO). El autor de Sumerian-v2 no detalla en la model card el volumen de tokens de ajuste, la composicion del dataset bilingue ni si aplico tecnicas adicionales como DPO o RLHF sobre el modelo base. Tampoco se documentan innovaciones tecnicas propias mas alla del ajuste fino sobre la base Qwen2.5.
 
 ## Capacidades
 
-- Generación de texto conversacional y seguimiento de instrucciones en árabe e inglés.
-- Conversación multi-turno gracias a la ventana de contexto de 32.768 tokens.
-- Soporte de plantilla de chat ChatML aplicada automáticamente.
-- Capacidad de respuesta a preguntas sobre identidad y origen del modelo (el ejemplo de la model card pregunta "من صنعك؟", es decir, "¿quién te creó?").
-- Generación con parámetros de muestreo configurables (temperature, top_p, top_k, repetition_penalty).
-- No se documenta soporte explícito de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (thinking mode) en la información disponible.
-- Capacidades matemáticas y de razonamiento multi-paso declaradas como más débiles que la conversación general por el propio autor.
+- Generacion de texto conversacional en arabe e ingles, con soporte de plantilla ChatML para dialogos multi-turno.
+- Seguimiento de instrucciones (instruction following) heredado del ajuste sobre Qwen2.5-3B-Instruct.
+- Conversacion multi-turno con contexto de hasta 32.768 tokens.
+- Capacidades bilingues nativas gracias a un vocabulario de 151.936 entradas que cubre ambos idiomas.
+- Generacion de codigo y matematicas: presente de forma residual por herencia del modelo base, aunque el autor advierte que el razonamiento matematico y multi-paso es mas debil que la conversacion general.
+- Soporte de tool calling / function calling: no documentado explicitamente en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el autor senala limitaciones en razonamiento multi-paso.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en árabe: el modelo puede gestionar diálogos multi-turno en árabe dialectal o estándar gracias a su ventana de 32.768 tokens y a su ajuste específico en este idioma, cubriendo escenarios de atención al usuario en mercados de habla árabe.
-- Investigación académica en PLN árabe: sirve como base para experimentos de evaluación, análisis de sesgos o comparación de técnicas de ajuste fino en un modelo de 3B parámetros con licencia de investigación.
-- Prototipado rápido de chatbots bilingües: al cargarse como `Qwen2ForCausalLM` estándar, se integra directamente en scripts de Transformers sin código adicional, lo que acelera la validación de ideas.
-- Traducción asistida árabe-inglés en contextos de investigación: el modelo puede emplearse para generar borradores de traducción o reformulaciones en ambos idiomas, siempre dentro de un marco no comercial.
-- Generación de contenido educativo en árabe: redacción de explicaciones, resúmenes o materiales didácticos en árabe para proyectos de investigación educativa.
-- Experimentación con plantillas ChatML: útil para estudiar el comportamiento de modelos ajustados sobre Qwen2.5 en tareas de formato estructurado y seguimiento de instrucciones.
-- Análisis de conversaciones largas: la ventana de 32.768 tokens permite procesar transcripciones extensas o documentos multilingües en tareas de investigación.
+- Atencion al cliente en arabe: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32.768 tokens, adecuado para historiales de soporte largos y consultas encadenadas en arabe o ingles.
+- Asistente conversacional bilingue para aplicaciones de mensajeria: su tamano de 3B permite desplegarlo en servidores modestos y responder con baja latencia en dialogos cotidianos.
+- Generacion de contenido editorial en arabe: redaccion de borradores, resumenes y reformulaciones de textos en arabe con un modelo que comprende matices del idioma.
+- Prototipado rapido de chatbots para investigacion: al cargarse como `Qwen2ForCausalLM` estandar, se integra sin codigo adicional en pipelines de transformers y herramientas de experimentacion.
+- Traduccion asistida arabe-ingles en entornos de investigacion: el modelo puede emplearse para generar borradores de traduccion o parafrasis bilingues, sujeto a revision humana.
+- Educacion y tutoria en arabe: generacion de explicaciones y respuestas a preguntas de estudiantes en un contexto controlado de investigacion, con la advertencia de validar la exactitud factual.
+- Analisis de conversaciones con contexto largo: clasificacion o resumen de hilos de discusion extensos gracias a la ventana de 32K tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente en la model card que el modelo "no ha sido evaluado en benchmarks públicos estándar" y que el razonamiento matemático y multi-paso es más débil que la conversación general.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el modelo no ha sido evaluado en benchmarks publicos estandar y que el razonamiento matematico y multi-paso es mas debil que la conversacion general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 6,2 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 8-10 GB de VRAM para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: alrededor de 3,5-4 GB de pesos, con margen adicional para caché KV.
-- VRAM estimada en cuantización de 4 bits: alrededor de 2-2,5 GB de pesos, aunque no se documentan variantes GGUF/AWQ/GPTQ oficiales en la información disponible.
-- GPU recomendadas: A100, H100 o L40S para inferencia en BF16 con contexto largo; RTX 4090 (24 GB) para BF16 con contexto completo; RTX 3090 (24 GB) también viable.
-- GPU de consumo: cabe en RTX 4090, RTX 3090, RTX 4080 (16 GB) e incluso en GPUs de 8 GB si se aplica cuantización, aunque esta última opción no está documentada oficialmente.
-- Opciones de despliegue: Transformers (con `device_map="auto"`), text-generation-inference (TGI, etiqueta `text-generation-inference` presente en el repositorio), endpoints compatibles. No se documenta soporte oficial de llama.cpp, Ollama ni vLLM en la información proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 6,2 GB solo para pesos, mas la cache KV; con contexto de 32K la cache puede anadir varios GB adicionales.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 3,5-4 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: alrededor de 2-2,5 GB para pesos.
+- GPU recomendadas: A100, H100 o L40S para despliegue en BF16 con contexto largo; RTX 4090, RTX 3090 o RTX A6000 para inferencia en BF16 con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion de 8/4 bits, y en tarjetas de 12-16 GB en BF16 con contexto reducido.
+- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (el modelo declara compatibilidad con endpoints), y potencialmente vLLM o llama.cpp si se generan pesos GGUF (no confirmado por el autor).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Benchmarks publicos |
 |---|---|---|---|---|---|
-| Sumerian-v2 | 3,09B | 32.768 | ar, en | Qwen Research (no comercial) | safetensors |
-| Qwen2.5-3B-Instruct (base) | 3,09B | 32.768 | multilingue (incluye ar, en) | Qwen Research | safetensors |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | multilingue | Apache 2.0 (variante) | safetensors |
-| Llama-3.2-3B-Instruct | 3,21B | 131.072 | multilingue (8 idiomas oficiales) | Llama 3.2 Community License | safetensors |
+| Sumerian-v2 | 3,09B | 32.768 | ar, en | qwen-research (no comercial) | no publicados |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 | multilingue (incluye ar, en) | qwen-research | si (MMLU, HumanEval, GSM8K, etc.) |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | multilingue | qwen-research | si |
+| Llama 3.2 3B Instruct | 3,21B | 128.000 | multilingue | Llama 3.2 Community License | si |
 
-La comparación se limita a parámetros, contexto, idiomas y licencia, ya que no hay datos de rendimiento publicados para Sumerian-v2. Frente a su modelo base, Sumerian-v2 no aporta cambios arquitectónicos ni de contexto, sino un ajuste fino orientado al árabe. Frente a Llama-3.2-3B-Instruct, Sumerian-v2 ofrece menor contexto (32.768 frente a 131.072) y una licencia más restrictiva, pero un enfoque explícito en árabe que el modelo de Meta no declara como prioritario.
+Sumerian-v2 comparte arquitectura y parametros con Qwen2.5-3B-Instruct, del que deriva mediante ajuste fino, por lo que su rendimiento base deberia ser comparable salvo en las areas donde el ajuste bilingue aporte mejoras o degradaciones. Frente a Llama 3.2 3B, Sumerian-v2 ofrece menor contexto (32K frente a 128K) y una licencia mas restrictiva (solo investigacion), aunque su especializacion en arabe puede ser ventajosa en ese idioma concreto. No hay datos publicos que permitan comparar rendimiento real de Sumerian-v2 con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Razonamiento matemático y multi-paso más débil que la conversación general, según declara el propio autor.
-- Sin evaluación en benchmarks públicos estándar: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Licencia Qwen Research: restricción a uso no comercial; cualquier despliegue en producción comercial requiere revisión legal y probablemente autorización del titular de la licencia.
-- Idiomas limitados a árabe e inglés; no se garantiza calidad en otros idiomas pese a heredar el tokenizador multilingüe de Qwen2.5.
-- Riesgo de alucinación inherente a modelos de 3B parámetros, agravado por la ausencia de evaluaciones de fidelidad.
-- Sesgos potenciales no documentados: el autor no publica análisis de sesgos de género, religiosos o políticos, relevantes en el contexto árabe.
-- Sin soporte documentado de tool calling, agentes o modo de razonamiento extendido, lo que limita su uso en pipelines agénticos.
-- Repositorio con solo 10 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy reducido, lo que implica escasa retroalimentación de la comunidad.
-- Fecha de creación registrada como 2026-04-10 y actualización 2026-11-27: verificar la vigencia y posibles revisiones del repositorio antes de usarlo.
+- Razonamiento matematico y multi-paso mas debil que la conversacion general, segun el propio autor.
+- Sin evaluacion en benchmarks publicos estandar: no hay evidencia cuantitativa de su rendimiento frente al modelo base ni a alternativas.
+- Licencia qwen-research: restringida a uso no comercial e investigacion; no apta para produccion comercial sin autorizacion expresa de los terminos de Qwen.
+- Riesgo de alucinacion inherente a los modelos de 3B parametros, especialmente en tareas factuales y de razonamiento.
+- Cobertura limitada a arabe e ingles; no se documenta soporte para otros idiomas.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- El ajuste fino no documenta dataset, volumen de tokens ni tecnicas de alineacion, lo que dificulta auditar sesgos o comportamientos indeseados.
+- Posibles sesgos culturales y linguisticos derivados del dataset de ajuste no especificado.
+- Contexto de 32K tokens: aunque amplio, la calidad de atencion en posiciones lejanas no esta validada para este fine-tune.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DesignXHub/Sumerian-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Organización DesignXHub: https://huggingface.co/DesignXHub
+- Modelo base Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Licencia Qwen Research: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Imagen del autor: https://huggingface.co/DesignXHub/Sumerian-v2/resolve/main/author.jpg

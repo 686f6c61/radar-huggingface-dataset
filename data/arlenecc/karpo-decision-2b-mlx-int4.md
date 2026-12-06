@@ -2,80 +2,85 @@
 
 ## Resumen
 
-Karpo-decision-2B-mlx-int4 es una version cuantizada en int4 y empaquetada en formato MLX del modelo denominado "karpo-decision-2B", publicada por el usuario arlenecc en Hugging Face. Por el identificador se deduce que se trata de un modelo de aproximadamente 2.000 millones de parametros orientado a tareas de decision, convertido a 4 bits para su ejecucion en el ecosistema MLX de Apple (chips de la serie M). La model card publicada no incluye descripcion funcional, datos de entrenamiento ni especificaciones tecnicas: unicamente declara la licencia MIT.
+Karpo-decision-2B-mlx-int4 es una cuantizacion en 4 bits para MLX de un modelo multimodal de la familia Qwen3.5, publicada por el usuario arlenecc en Hugging Face. El modelo procesa entradas de imagen y texto y genera respuestas conversacionales, con un total de 2.213.241.664 parametros (aproximadamente 2,2 mil millones). El repositorio ocupa 1,9 GB, coherente con una cuantizacion int4 de ese numero de parametros, e incluye pesos en formato safetensors.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el repositorio no aporta informacion sobre arquitectura, contexto, idiomas ni rendimiento, y en el momento de la consulta registra 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad. Cualquier evaluacion de produccion deberia hacerse contra el modelo base original (no referenciado en el repositorio) y no contra esta conversion.
+La relevancia de esta ficha es acotada: se trata de una publicacion de un tercero (no del equipo de Qwen) con 72 descargas y sin likes, lo que sugiere un uso experimental mas que un modelo de referencia. La model card publicada es practicamente vacia: solo declara idioma ingles, libreria MLX y la tarea image-text-to-text, sin especificaciones de arquitectura, datos de entrenamiento ni benchmarks.
 
-Por tanto, esta ficha documenta lo que es verificable (formato, licencia, tamano nominal) y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado, evitando inferencias no respaldadas por la informacion proporcionada.
+Por tanto, esta ficha recoge los datos verificables del repositorio (parametros, tamano, licencia MIT, formato) y marca explicitamente como "no disponible" todo aquello que el autor no documenta. El modelo esta pensado para inferencia en hardware Apple Silicon mediante MLX, no para despliegues en GPU CUDA convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere un transformer de ~2B parametros, sin confirmar) |
-| Parametros totales | ~2B (deducido del nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal derivada de la familia Qwen3.5 (tag `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 2.213.241.664 (aprox. 2,2 mil millones) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (formato MLX) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | int4 (4 bits), formato MLX |
+| Idiomas soportados | ingles (segun la model card); resto no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX (cuantizacion int4); no se indica safetensors ni GGUF |
+| Formato de pesos | safetensors (cuantizados para MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El sufijo "2B" del identificador sugiere un modelo de aproximadamente 2.000 millones de parametros, y el sufijo "decision" apunta a un ajuste orientado a tareas de decision o clasificacion, pero ninguno de estos extremos esta documentado por el autor.
+El tag `qwen3_5` indica que el modelo base pertenece a la familia Qwen3.5, y el pipeline `image-text-to-text` confirma que se trata de un modelo multimodal con entrada de imagen y texto. Sin embargo, la model card no documenta la arquitectura concreta (composicion del encoder visual, tipo de atencion, dimensiones de capas ni numero de cabezas), por lo que no es posible detallar su estructura interna a partir de la informacion disponible.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre tecnicas de alineacion (RLHF, DPO, SFT) ni sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, modos de razonamiento). La unica informacion tecnica verificable es el proceso de publicacion: una conversion a int4 en formato MLX, lo que implica pesos preparados para inferencia en Apple Silicon mediante la libreria mlx. No se documenta el modelo base del que deriva la conversion ni el procedimiento de cuantizacion empleado (grupo de cuantizacion, calibracion, etc.).
+Tampoco hay datos sobre el entrenamiento: no se indica el numero de tokens, la composicion del dataset, si hubo fases de RLHF o DPO, ni si la cuantizacion int4 se aplico mediante GPTQ, AWQ u otro esquema de cuantizacion propio de MLX. Todo ello queda como "no disponible". Lo unico verificable es que los pesos estan empaquetados en safetensors con cuantizacion de 4 bits para su ejecucion con la libreria MLX.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada en la documentacion; el nombre sugiere uso en tareas de decision, sin detalle.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
+- Generacion de texto conversacional en ingles, segun la model card.
+- Procesamiento de imagenes junto con texto (image-text-to-text), lo que permite tareas de descripcion, respuesta a preguntas sobre imagenes o dialogos con soporte visual.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
-- Ejecucion en Apple Silicon: confirmada por el formato MLX int4, que permite inferencia local en chips de la serie M.
+- Capacidades multilingues: solo se declara ingles; no hay confirmacion de otros idiomas.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Prototipado local en macOS: el formato MLX int4 permite cargar el modelo en un Mac con chip de la serie M para experimentar con tareas de decision sin depender de servicios en la nube; adecuado por su baja huella de memoria, aunque sin garantias documentadas de calidad.
-- Clasificacion o enrutamiento ligero: si el ajuste "decision" del modelo base se confirma, podria emplearse para decidir entre rutas o acciones en un pipeline; requiere validacion previa contra el modelo base, ya que la cuantizacion int4 puede degradar la precision en tareas de clasificacion fina.
-- Evaluacion comparativa de cuantizaciones: util como artefacto para medir la perdida de calidad de int4 frente al modelo original en un mismo conjunto de tareas, siempre que se localice el modelo base.
-- Inferencia en entornos con memoria unificada limitada: un modelo de ~2B en int4 ocupa del orden de 1-1,5 GB de pesos, lo que permite ejecutarlo junto a otras aplicaciones en equipos de 8-16 GB de RAM unificada.
-- Integracion en herramientas de linea de comandos para macOS: mediante la libreria mlx se puede invocar desde scripts Python para tareas de decision automatizadas en local, con la ventaja de privacidad al no enviar datos a terceros.
-- Docencia y experimentacion: sirve como ejemplo de publicacion de un modelo cuantizado en MLX con licencia permisiva, util en talleres sobre despliegue local, aunque su falta de documentacion limita su valor como referencia.
+- Prototipado rapido en Mac con Apple Silicon: al estar en formato MLX int4, permite probar un modelo multimodal de 2,2 mil millones de parametros en un portatil Apple sin GPU dedicada, usando la memoria unificada del sistema.
+- Asistentes de descripcion de imagenes en local: el modelo puede recibir una imagen y generar una descripcion textual, util para etiquetado preliminar o catalogacion de fotos en entornos sin conexion.
+- Respuesta a preguntas sobre capturas de pantalla o documentos escaneados: en flujos de soporte interno donde la privacidad impide enviar imagenes a la nube, un modelo local de este tamano sirve para extraer informacion basica.
+- Chat conversacional ligero con contexto visual: integrado en una aplicacion de escritorio para Mac, puede gestionar dialogos multi-turno donde el usuario adjunta imagenes ocasionalmente.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad de int4 frente a pesos completos del modelo base Qwen3.5, dado su tamano manejable.
+- Base para fine-tuning experimental: con licencia MIT y solo 1,9 GB de pesos, es un punto de partida comodo para adaptaciones con LoRA en tareas visuales especificas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales, y tampoco hay comparaciones con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: para ~2B parametros en int4, del orden de 1-1,5 GB solo para los pesos; el consumo real depende del contexto y del runtime, no documentado.
-- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (serie M1, M2, M3, M4); no se garantiza su uso en GPU NVIDIA o AMD sin conversion previa.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada de 8 GB o superior, segun el tamano estimado; no confirmado por el autor.
-- Opciones de despliegue: libreria mlx (Python) y mlx-lm para generacion; no se proporcionan pesos GGUF ni safetensors, por lo que llama.cpp, Ollama, vLLM o TGI no son aplicables directamente sin conversion.
+- VRAM estimada: al ser MLX, el modelo reside en memoria unificada. Con 1,9 GB de pesos en int4, se puede asumir un consumo en torno a 2-3 GB de memoria para pesos y estado de inferencia, aunque no hay mediciones publicadas.
+- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4 y superiores) con soporte MLX. No esta pensado para GPUs NVIDIA o AMD con CUDA/ROCm en su formato actual.
+- Cabe en consumer GPU: si, en cualquier Mac con al menos 8 GB de memoria unificada; es especialmente comodo en equipos con 16 GB o mas.
+- Opciones de despliegue: libreria MLX (y `mlx-lm`/`mlx-vlm` segun el soporte multimodal), integrable en scripts Python. No es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversion previa de formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica el modelo base ni incluye alternativas comparables; ademas, la ausencia de benchmarks y de especificaciones impide una comparacion rigurosa con otros modelos de ~2B parametros.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Karpo-decision-2B-mlx-int4 | 2,2 B | no disponible | MIT | safetensors MLX int4 | Cuantizacion de terceros, solo Apple Silicon |
+| Qwen2.5-VL-3B (referencia de la familia) | 3 B aprox. | no disponible en esta ficha | Apache 2.0 (tipico de Qwen, verificar) | safetensors, GGUF | Modelo multimodal oficial de Qwen; sirve como referencia de categoria |
+| SmolVLM-2B (Hugging Face) | 2 B aprox. | no disponible en esta ficha | Apache 2.0 (verificar) | safetensors | Alternativa ligera multimodal para hardware modesto |
+
+La comparacion es orientativa: los datos de los modelos alternativos no provienen de la informacion proporcionada y deben verificarse en sus respectivas model cards. No hay benchmarks del modelo Karpo que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia; no hay arquitectura, contexto, idiomas ni datos de entrenamiento.
-- Modelo base no referenciado: no se indica de que modelo deriva la conversion, lo que impide verificar su procedencia y sus condiciones originales.
-- Cuantizacion int4: puede degradar la precision respecto al modelo original, especialmente en tareas de decision o clasificacion con margenes ajustados; no se documenta el esquema de cuantizacion.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
-- Riesgo de alucinacion y sesgos: desconocido, al no publicarse informacion sobre el entrenamiento ni evaluaciones.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias; conviene verificar que el modelo base no imponga restricciones adicionales.
-- Dependencia del ecosistema Apple: el formato MLX limita su uso fuera de Apple Silicon sin pasos de conversion adicionales.
-- Idiomas no declarados: no se puede asumir soporte de castellano ni de ninguna otra lengua concreta.
+- Model card practicamente vacia: no hay informacion sobre arquitectura interna, contexto, datos de entrenamiento ni evaluaciones, lo que dificulta valorar su calidad antes de usarlo.
+- Publicacion de terceros: no es un modelo oficial de Qwen; la cuantizacion int4 puede degradar el rendimiento respecto al modelo base, y no hay mediciones que lo cuantifiquen.
+- Riesgo de alucinacion: inherente a los modelos generativos de este tamano, especialmente en tareas visuales complejas; no hay evaluaciones que lo acoten.
+- Limitacion de idioma: solo se declara ingles; el uso en castellano no esta garantizado.
+- Dependencia de plataforma: el formato MLX limita su uso a Apple Silicon; no se puede desplegar directamente en servidores con GPU NVIDIA.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene revisar las condiciones del modelo base Qwen3.5 del que deriva, ya que la licencia del derivado no anula las obligaciones del original.
+- Madurez: 72 descargas y 0 likes indican poca validacion por parte de la comunidad; no se recomienda para produccion sin pruebas propias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/arlenecc/karpo-decision-2B-mlx-int4
-- Libreria MLX (Apple): https://github.com/ml-explore/mlx
-- MLX-LM (inferencia de modelos de lenguaje en MLX): https://github.com/ml-explore/mlx-lm
+- Hugging Face: https://huggingface.co/arlenecc/karpo-decision-2B-mlx-int4
+- Documentacion de MLX: https://ml-explore.github.io/mlx/
+- Repositorio MLX en GitHub: https://github.com/ml-explore/mlx
+- Familia Qwen (referencia del modelo base): https://huggingface.co/Qwen
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

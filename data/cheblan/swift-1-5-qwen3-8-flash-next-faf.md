@@ -2,105 +2,86 @@
 
 ## Resumen
 
-Swift 1.5 Qwen3.8-Flash-Next (FastAsFuck `.faf` Quantization) es una distribucion pre-cuantizada del modelo `ukisai/Swift-1.5-Qwen3.8-Flash-Next`, un fine-tuning de `Qwen/Qwen3.8-Flash-Next` orientado a flujos de trabajo con agentes de terminal, asistentes de codigo multi-turno y tool calling. El paquete lo publica el autor Cheblan dentro de su coleccion de cuantizaciones `fastasfuck`, y no es un modelo nuevo entrenado desde cero, sino una conversion de pesos a un formato binario propietario (`.faf`) pensado para su motor de inferencia homonimo.
+Swift 1.5 Qwen3.8-Flash-Next (FastAsFuck `.faf`) es una release cuantizada precompilada del modelo base `ukisai/Swift1.5-Qwen3.8-Flash-Next`, publicada por el usuario Cheblan. Se trata de un modelo de arquitectura híbrida con mezcla de expertos (MoE) de 125B parámetros totales y aproximadamente 6B activos, con 48 capas híbridas (36 GDN y 12 QSA), 512 expertos enrutados con top-10 más un experto compartido, y una capa MTP (multi-token prediction). El modelo procesa entradas de imagen y texto (`image-text-to-text`) y está orientado a flujos agénticos y de terminal.
 
-La relevancia de esta ficha no esta tanto en el modelo subyacente como en su empaquetado: el release esta optimizado de forma explicita para la arquitectura de memoria unificada AMD Strix Halo (`gfx1151`, Ryzen AI Max+ 395 con 128 GB de LPDDR5X-8533), e incluye artefactos poco habituales como una tabla n-gram de 8,4 millones de filas para decodificacion especulativa y un modulo de vision nativo. El repositorio ocupa 123,1 GB en total, aunque los pesos cuantizados principales son aproximadamente 65,5 GiB.
+La particularidad de esta release no es el modelo en sí, sino el proceso de cuantización: se ha pasado de un esquema Round-to-Nearest (RTN) sin calibrar a un GPTQ ActOrder con acumulación de Hessianos en FP64 y shrinkage de Empirical Bayes sobre los 512 expertos, calibrado con un corpus disjunto de 61.440 tokens. Según la model card, esto reduce la divergencia KL frente al BF16 sin cuantizar un 42,5% (de 0,037388 a 0,021508) manteniendo exactamente el mismo tamaño de archivo y sin penalización de velocidad en decodificación ni prefill.
 
-Se trata de un modelo MoE (mezcla de expertos) con cuantizacion hibrida Q6/Q4/Q8, capacidades multimodales de entrada (image-text-to-text) y un chat template que soporta bloques de razonamiento y llamadas a herramientas. La licencia es `swift-open-license-1.0` combinada con la Qwen Community License 1.0, lo que impone condiciones adicionales para uso comercial.
+El modelo está empaquetado en formato binario `.faf` y diseñado específicamente para el motor de inferencia `fastasfuck` sobre memoria unificada AMD Strix Halo (gfx1151, Ryzen AI Max+ 395, 128 GB LPDDR5X-8533). No es, por tanto, un checkpoint portable a otros runtimes sin conversión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con torre de proyeccion de vision |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 128k tokens (verificado en benchmarks de prefill a 128k) |
-| Tipos de cuantizacion | Hibrida Q6 / Q4 / Q8 (formato `.faf` propietario) |
-| Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 + Qwen Community License 1.0 |
-| Formato de pesos | `.faf` (binario propietario de fastasfuck); vision en `vision.faf`; tokenizer en `tokenizer.json` |
+| Arquitectura | Transformer híbrido MoE: 48 capas (36 GDN + 12 QSA), 512 expertos enrutados top-10 + 1 experto compartido, capa MTP |
+| Parámetros totales | 125B |
+| Parámetros activos | ~6B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Mixta por clase de tensor: q4g128 (exp_gu, exp_down, gdn_in, GPTQ ActOrder), q6g64 (gdn_out, attn_qkv, attn_o, sh_gu, sh_down, ple_kv), q8g64 (hc_down, hc_up, lm_head), q4g64 (mtp_fc), bf16 (embed) |
+| Idiomas soportados | no disponible (el corpus de calibración incluye trazas en ruso de matemáticas y herramientas) |
+| Licencia | swift-open-license-1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | `.faf` (formato binario propio del motor fastasfuck); repo de 193,4 GB, `weights.faf` de 70.337.409.024 B / 65,51 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) y capacidades multimodales de entrada, segun los tags `moe`, `qwen3_8` e `image-text-to-text`. Incorpora un mecanismo de decodificacion especulativa basado en MTP (multi-token prediction) con 7 pasos de borrador, combinado con una tabla n-gram int8 de 8.388.608 filas (`ngram.table`, ~48,3 GiB) que actua como motor de lookahead de prefijos (PLE). Esta combinacion es la que sostiene las cifras de latencia inter-token de 13,0 a 32,2 ms reportadas por el autor.
+El modelo base es un transformer híbrido con dos tipos de capa de atención: 36 capas GDN (atención lineal de estado) y 12 capas QSA, combinadas con un bloque MoE de 512 expertos enrutados top-10 más un experto compartido. Incorpora además una capa de multi-token prediction (`mtp.layers.0`), que permite decodificación especulativa nativa. El pipeline declarado es `image-text-to-text`, por lo que el modelo acepta entradas multimodales de imagen y texto. No se dispone de información sobre el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
 
-El fine-tuning lo realiza UkisAI sobre `Qwen/Qwen3.8-Flash-Next` y esta orientado a agentes de terminal, asistentes de codigo y tool calling. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion hibrida Q6/Q4/Q8 la realiza el equipo de fastasfuck, que documenta el proceso en `convert.log` e `inspect_weights.txt`. El modulo de vision (`vision.faf`, ~856 MiB) se distribuye como torre de proyeccion separada.
+La innovación técnica de esta release está en la cuantización. Se aplicó GPTQ con reordenación ActOrder y acumulación de Hessianos en FP64 (necesaria porque los canales outlier alcanzan RMS ~266 y la diagonal de X^T X ~71.000, lo que degrada el condicionamiento de Cholesky en FP32). Para `exp_gu` se usó un Hessiano de capa compartido entre los 512 expertos (`H_mlp`) por deficiencia de rango en los conteos de enrutamiento individuales (mediana de 641,1 impactos por capa frente a 2.560 dimensiones de entrada). Para `exp_down` se aplicó shrinkage de Empirical Bayes normalizado combinando el covarianza SwiGLU por experto con la media de la capa (tau = 384, damp = 0,05). El corpus de calibración son 61.440 tokens (40 × 1.536) de issues de ingeniería de software, código multilingüe, documentación de sistemas y trazas de matemáticas y herramientas en ruso, verificado sin solapamiento de 50 caracteres con los conjuntos de evaluación. Se probaron y descartaron AWQ/Imatrix (empeoraba KLD entre un 7,1% y un 31,6%) y Coordinate Descent con refit BF16 (sobreajustaba en evaluación held-out).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno, con soporte de bloques de pensamiento (`thinking`) segun el chat template.
-- Generacion de codigo, con enfasis declarado en asistentes de codigo y flujos de terminal.
-- Tool calling y function calling, integrado en el chat template Jinja2.
-- Capacidades agenticas y razonamiento multi-paso, con tags explicitos `agentic` y `terminal-bench`.
-- Entrada multimodal de imagenes (pipeline `image-text-to-text`) mediante la torre de vision incluida.
-- Decodificacion especulativa nativa (MTP + tabla n-gram PLE) para reducir latencia.
-- Salida determinista verificable: el autor reporta coincidencia SHA-256 del 100,000% a temperatura 0,0.
-- Compatibilidad con APIs OpenAI (`/v1/chat/completions` y `/v1/responses`).
-- Soporte multilingue: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso, orientado a tareas agénticas según los tags del modelo (`agentic`, `terminal-bench`).
+- Procesamiento de imagen y texto combinados (`image-text-to-text`).
+- Capacidad de tool calling y ejecución en entornos de terminal, inferida de los tags `agentic` y `terminal-bench`.
+- Decodificación especulativa mediante la capa MTP integrada.
+- Capacidades multilingües: no confirmadas explícitamente; el corpus de calibración incluye material en ruso, pero no se documenta la cobertura de idiomas del modelo.
+- No se documenta modo thinking explícito ni capacidades de audio.
 
 ## Casos de uso
 
-- Agentes de terminal automatizados: el modelo esta fine-tuneado especificamente para flujos de terminal y tool calling, por lo que puede encadenar comandos, leer salidas y corregir errores en bucles multi-paso. La tabla n-gram y el MTP reducen la latencia en estas secuencias altamente repetitivas.
-- Asistentes de codigo multi-turno en IDE: con 128k de contexto y reutilizacion de KV cache entre turnos, encaja en integraciones con Cursor, Codex CLI u OpenCode 2 mediante `/v1/responses`, manteniendo coherencia sobre ficheros grandes.
-- Procesamiento de repositorios completos: los 128k tokens de contexto permiten cargar modulos enteros o varios ficheros C++ en una sola sesion; el autor reporta ~1.378 tok/s de prefill a 128k sobre un corpus real de C++.
-- Despliegue multi-agente en un solo nodo: con 4 slots concurrentes el autor mide 104,4 tok/s agregados, lo que permite servir varios agentes simultaneos en una unica maquina Strix Halo sin GPU dedicada.
-- Analisis de capturas o diagramas tecnicos: la torre de vision permite pasar imagenes junto al texto, util para interpretar diagramas de arquitectura, trazas de error o capturas de terminal.
-- Inferencia reproducible en auditoria: la garantia de bit-identity a temperatura 0,0 facilita la verificacion de resultados en pipelines de evaluacion o cumplimiento.
-- Prototipado local sin nube: al ejecutarse sobre memoria unificada de 128 GB en hardware consumer de gama alta (Ryzen AI Max+ 395), permite trabajar con un modelo de gran tamano sin depender de GPUs de datacenter.
+- Automatización de tareas de terminal y sistemas: el tag `terminal-bench` y la orientación agéntica sugieren uso en agentes que ejecutan comandos, interpretan salidas y encadenan pasos sobre entornos Linux; los ~6B parámetros activos mantienen el coste por token bajo para sesiones largas.
+- Asistencia en ingeniería de software: el corpus de calibración incluye issues de SWE-bench y código multilingüe, lo que indica que el modelo está ajustado para resolver problemas de repositorios y generar parches; encaja en pipelines de revisión de código o generación de tests.
+- Agentes multimodales sobre escritorio: al aceptar imagen y texto, puede interpretar capturas de pantalla junto con instrucciones textuales para automatizar flujos de interfaz gráfica.
+- Despliegue en hardware AMD Strix Halo: es el caso de uso principal de la release, ya que el formato `.faf` y el motor `fastasfuck` están optimizados para memoria unificada de 128 GB en gfx1151; útil para estaciones de trabajo con Ryzen AI Max+ 395 sin GPU discreta.
+- Investigación en cuantización: los scripts de calibración, telemetría JSON y ablaciones incluidas en el repo sirven como referencia reproducible para estudiar GPTQ ActOrder con Hessianos FP64 y shrinkage por experto en modelos MoE.
+- Servicio de inferencia con caché de prompt aislada: el header `.faf` incluye `prebuilt_fingerprint` y metadatos de calibración que permiten a `fastasfuck_server` separar perfiles `.pcache` y `mtp_calib_cache.json` de builds RTN legacy, útil en despliegues con múltiples versiones del modelo.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de throughput y latencia sobre AMD Ryzen AI Max+ 395 (40 CUs RDNA 3.5 `gfx1151`, 128 GB LPDDR5X-8533 a 273 GB/s, kernel Linux 7.3-zen). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
-
-| Metrica | Resultado | Condicion |
-|---|---|---|
-| Decodificacion greedy (T = 0,0) | 73,8 tok/s de media (pico 89,7 tok/s) | 1 slot activo, prefill en frio, prompt-cache desactivado |
-| Decodificacion multi-agente (4 slots) | 104,4 tok/s agregados (pico 115,5 tok/s) | 4 slots concurrentes bajo carga continua |
-| Prefill a 32k de contexto | ~1.458 tok/s (TTFT 21,2 s) | Corpus real de codigo C++ no repetido |
-| Prefill a 128k de contexto | ~1.378 tok/s (TTFT 91,8 s) | Corpus real de codigo C++ no repetido |
-| Latencia inter-token efectiva | 13,0 – 32,2 ms | 7 pasos MTP + tabla n-gram PLE de 8M filas |
-| Reproducibilidad (bit-identity) | 100,000% de coincidencia SHA-256 | Temperatura 0,0 |
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas internas de cuantización: reducción de KL divergence frente a BF16 del 42,5% (0,037388 → 0,021508), reducción de MSE ponderado por Hessiano del 49,7% en `gdn_in` (hasta 69,5% en la capa 0), y del 48,7% / 41,5% en `exp_gu` / `exp_down`. No hay cifras de MMLU, HumanEval, GSM8K ni Terminal-Bench.
 
 ## Requisitos de hardware
 
-- Memoria: el paquete completo ocupa 123,1 GB en disco; los pesos principales son ~65,5 GiB, la tabla n-gram ~48,3 GiB y la torre de vision ~856 MiB. Se requiere memoria unificada o VRAM suficiente para cargar pesos y tabla simultaneamente.
-- Hardware de referencia: AMD Ryzen AI Max+ 395 (Strix Halo, `gfx1151`, RDNA 3.5, 128 GB LPDDR5X-8533). Es el unico hardware con metricas publicadas.
-- GPUs dedicadas: no se documenta soporte ni rendimiento en A100, H100 o RTX 4090. El formato `.faf` y el motor `fastasfuck` estan orientados a ROCm sobre `gfx1151`.
-- GPU consumer: no hay datos de ejecucion en GPUs consumer convencionales; el diseno apunta a memoria unificada de 128 GB, no a VRAM de 24 GB.
-- Despliegue: exclusivamente mediante el motor `fastasfuck` (binario nativo `build/strix/fastasfuck_server` o imagen `ghcr.io/cheblan/fastasfuck:latest` en Podman/Docker con acceso a `/dev/kfd` y `/dev/dri`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- API: expone endpoints compatibles con OpenAI en el puerto 5300 (`/v1/chat/completions` y `/v1/responses`).
-- Throughput y latencia: ver tabla de benchmarks (73,8 tok/s en solitario, 104,4 tok/s agregados con 4 slots, TTFT de 21,2 s a 32k y 91,8 s a 128k).
+- VRAM/unified memory: el archivo `weights.faf` ocupa 65,51 GiB; se necesita al menos esa cantidad más overhead de KV cache y buffers, por lo que 80 GB es el mínimo práctico y 128 GB el objetivo de diseño.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 con memoria unificada de 128 GB LPDDR5X-8533 (gfx1151, RDNA 3.5) es el hardware de referencia. No se documenta soporte para A100, H100 ni RTX 4090.
+- Consumer GPU: no cabe en GPUs de consumo con 24 GB o menos. Solo es viable en plataformas de memoria unificada de gran capacidad.
+- Despliegue: exclusivamente mediante el motor `fastasfuck` (`fastasfuck_server`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card afirma cero penalización de velocidad frente al build RTN, pero no publica cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Swift 1.5 Qwen3.8-Flash-Next (esta release) | 125B | ~6B | no disponible | swift-open-license-1.0 | `.faf` | Hugging Face, motor fastasfuck |
+| Swift1.5-Qwen3.8-Flash-Next (base) | 125B | ~6B | no disponible | no disponible | safetensors (presumible) | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| Swift-1.5-Qwen3.8-Flash-Next-faf (este) | no disponible (MoE) | 128k | `.faf` propietario | swift-open-license-1.0 + Qwen Community | AMD Strix Halo (`gfx1151`) |
-| ukisai/Swift-1.5-Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | safetensors | no disponible | generico |
-| Qwen/Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | safetensors | Qwen Community License 1.0 | generico |
+No se dispone de información sobre modelos comparables de la misma categoría (MoE de ~125B con ~6B activos y capacidades multimodales) en la documentación proporcionada. La comparación más directa es con el modelo base sin cuantizar, del que esta release es una versión GPTQ.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos solo son utilizables con el motor `fastasfuck`; no hay conversion documentada a GGUF, safetensors ni compatibilidad con ecosistemas estandar como vLLM u Ollama.
-- Hardware muy especifico: el rendimiento publicado solo esta verificado en AMD Strix Halo (`gfx1151`). En otras GPUs o aceleradores el comportamiento es desconocido.
-- Licencia restrictiva: la combinacion de swift-open-license-1.0 y Qwen Community License 1.0 impone condiciones adicionales; es necesario revisar ambos textos antes de cualquier uso comercial.
-- Ausencia de benchmarks de calidad: no hay datos de MMLU, HumanEval, GSM8K ni Terminal-Bench publicados en la informacion disponible, pese al tag `terminal-bench`.
-- Idiomas no declarados: se desconoce el soporte multilingue real y la calidad en castellano.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan evaluaciones de factualidad ni tasas de error.
-- Sesgos: no se publica informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de las metricas del autor.
-- Repositorio pesado: 123,1 GB de descarga, con una tabla n-gram de 48,3 GiB que debe residir en memoria junto a los pesos.
-- Fecha de publicacion atipica (2026-11-24): conviene verificar la vigencia y el estado de mantenimiento del proyecto antes de adoptarlo en produccion.
+- Sesgos: no documentados. Al ser una cuantización del modelo base, hereda los sesgos de este, pero no se detallan.
+- Alucinación: riesgo inherente a modelos generativos; no se han publicado evaluaciones de fidelidad factual.
+- Idiomas: la cobertura no está documentada. El corpus de calibración incluye ruso, pero no hay garantía de rendimiento fuera de inglés y ruso.
+- Contexto: la longitud de ventana no se especifica en la información disponible.
+- Licencia: `swift-open-license-1.0` (etiquetada como `other`). No se detallan las restricciones de uso comercial; es necesario revisar el archivo `LICENSE` del repo antes de usarlo en producción.
+- Portabilidad: el formato `.faf` es propietario del motor `fastasfuck` y está optimizado para AMD gfx1151. No hay rutas de conversión documentadas a GGUF, safetensors estándar ni otros runtimes, lo que limita su uso a ese hardware y software.
+- Madurez: el repo tiene 80 descargas y 1 like en el momento de la consulta, lo que indica adopción muy baja y poca validación externa.
+- Sobreajuste de calibración: la propia model card indica que algunas técnicas (Coordinate Descent con refit BF16) sobreajustaron en evaluación held-out; conviene validar el rendimiento real en el dominio de uso propio antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Cheblan/Swift-1.5-Qwen3.8-Flash-Next-faf
-- Modelo base (fine-tuning): https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next
-- Modelo fundacional: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del motor fastasfuck: https://github.com/Cheblan/fastasfuck
-- Coleccion de cuantizaciones fastasfuck: https://huggingface.co/collections/Cheblan/fastasfuck-quantizations
-- Metodologia de benchmarks: https://github.com/Cheblan/fastasfuck/blob/main/docs/BENCHMARKS.md
-- Imagen de contenedor: ghcr.io/cheblan/fastasfuck:latest
+- Modelo base: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next
+- Motor de inferencia fastasfuck: https://github.com/Cheblan/fastasfuck
+- Colección de cuantizaciones fastasfuck: https://huggingface.co/collections/Cheblan/fastasfuck-quantizations
+- Licencia: https://huggingface.co/Cheblan/Swift-1.5-Qwen3.8-Flash-Next-faf/blob/main/LICENSE

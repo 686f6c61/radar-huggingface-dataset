@@ -2,107 +2,107 @@
 
 ## Resumen
 
-X-AQA-9B es un modelo multimodal de evaluacion de calidad de acciones (action quality assessment, AQA) desarrollado por Kaili Zheng y colaboradores, publicado bajo el identificador Kelly0510/X-AQA-9B en Hugging Face. Se obtiene mediante ajuste fino supervisado del modelo base Qwen/Qwen3.5-9B sobre el dataset X-AQA-40K, compuesto por 40.163 muestras de pregunta-respuesta procedentes de 22 fuentes y cuatro dominios: deporte de competicion, ejercicio fisico, rehabilitacion y habilidades generales.
+X-AQA-9B es un modelo multimodal de evaluacion de calidad de acciones (action quality assessment, AQA) desarrollado por Kaili Zheng y colaboradores, publicado bajo el identificador Kelly0510/X-AQA-9B. Se obtiene mediante ajuste fino supervisado de Qwen3.5-9B sobre X-AQA-40K, un conjunto de 40.163 muestras de pregunta-respuesta procedentes de 22 fuentes y cuatro dominios: deporte de competicion, fitness, rehabilitacion y habilidades generales. El objetivo es unificar tareas heterogeneas de AQA (puntuacion numerica, juicio categorico y retroalimentacion en texto libre) en un unico formato conversacional.
 
-El modelo unifica anotaciones heterogeneas (puntuaciones numericas, juicios categoricos y retroalimentacion en texto libre) en un unico formato de QA, incorporando en el prompt las guias de anotacion y reglamentos oficiales de puntuacion cuando estan disponibles. Con 9.409.813.744 parametros totales y pesos en bf16 distribuidos en 4 shards (18,8 GB de repositorio), emplea la arquitectura multimodal del Qwen3.5-9B subyacente, que combina un transformer de lenguaje con un codificador visual y un modulo de fusion (visual merger).
+La relevancia del modelo reside en su caracter unificado: en lugar de entrenar un especialista por conjunto de datos, un solo modelo cubre multiples dominios incorporando las guias de anotacion y reglamentos oficiales de cada fuente como criterios de evaluacion dentro del prompt. Con 9.409.813.744 parametros y pesos en bf16 fusionados (sin adaptadores LoRA separados), el modelo procesa video e imagenes junto con texto y genera respuestas estructuradas en JSON.
 
-Su relevancia actual radica en que aborda la AQA como una tarea generativa unificada, cubriendo a la vez evaluacion de video deportivo, forma de ejercicio, rehabilitacion y habilidades, con resultados que superan a modelos propietarios como GPT-6.1 Sol y Gemini 3.8 Flash en el benchmark propio X-AQA-Bench. La licencia Apache 2.0 facilita su adopcion comercial.
+El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial, y esta pensado para investigadores y desarrolladores que necesiten evaluacion automatica de ejecuciones deportivas, ejercicios de rehabilitacion o habilidades motoras. Su ventana de contexto de entrenamiento alcanza los 32.768 tokens, adecuada para secuencias de video muestreadas en multiples fotogramas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-9B: LLM + codificador visual + visual merger); adaptacion LoRA fusionada en los pesos |
+| Arquitectura | Transformer multimodal (base Qwen3.5-9B), ajuste fino con LoRA fusionado |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (longitud maxima de secuencia usada en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Longitud de contexto | 32.768 tokens (longitud maxima de secuencia en entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan cuantizaciones oficiales) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16, 4 shards); transformers |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bf16, 4 shards; LoRA fusionado en los pesos base) |
 
 ## Arquitectura y entrenamiento
 
-X-AQA-9B parte de Qwen3.5-9B, un modelo multimodal image-text-to-text que integra un transformer de lenguaje con un codificador visual y un modulo de fusion (visual merger). El ajuste se realizo mediante LoRA de rango 32, alpha 64 y dropout 0,05, aplicada a todas las capas lineales del modelo de lenguaje y al visual merger; los pesos publicados tienen la LoRA fusionada en los pesos base, por lo que no es necesario cargar adaptadores.
+El modelo parte de Qwen3.5-9B, un transformer multimodal con codificador visual y modulo de fusion (visual merger) que proyecta representaciones de imagen y video al espacio del modelo de lenguaje. Sobre esta base se aplica un ajuste fino con LoRA de rango 32, alpha 64 y dropout 0.05, aplicado a todas las capas lineales del modelo de lenguaje y al visual merger. Los adaptadores se fusionan posteriormente en los pesos base, de modo que el checkpoint publicado se carga directamente sin necesidad de gestionar adaptadores.
 
-El entrenamiento utilizo X-AQA-40K: 40.163 muestras de QA de 22 fuentes en cuatro dominios, durante una epoca (1.255 pasos con batch global de 32). La optimizacion empleo AdamW con weight decay 0,1, gradient clipping 1,0, learning rate pico de 1e-4 para el modelo de lenguaje y 5e-5 para el visual merger, con decaimiento coseno, 3% de warmup y un minimo del 10% del pico. Se ejecuto en 16 GPU NVIDIA H20 en bf16, con longitud maxima de secuencia de 32.768 y semilla 42. La innovacion principal es la conversion de anotaciones heterogeneas a un formato QA unificado e instrucciones con criterios de evaluacion especificos por dataset en el prompt, lo que permite un unico modelo para puntuacion numerica, juicio categorico y feedback libre.
+El entrenamiento utiliza X-AQA-40K (40.163 muestras, 22 fuentes, 4 dominios) durante una sola epoca, con 1.255 pasos a batch global 32. La optimizacion emplea AdamW con weight decay 0.1, recorte de gradiente 1.0, learning rate pico de 1e-4 para el modelo de lenguaje y 5e-5 para el visual merger, con decaimiento coseno, 3 por ciento de warmup y un minimo del 10 por ciento del pico. Se ejecuto en 16 GPUs NVIDIA H20 en bf16 con longitud maxima de secuencia de 32.768 y semilla 42. La innovacion principal es la conversion de anotaciones heterogeneas a un formato unificado de pregunta-respuesta, incorporando las guias de anotacion y reglas oficiales de puntuacion como criterios en el prompt cuando estan disponibles.
 
 ## Capacidades
 
-- Evaluacion de calidad de acciones en video: puntuacion numerica (por ejemplo, `execution_award`), juicios categoricos (por ejemplo, `proficiency_level`) y retroalimentacion en texto libre (por ejemplo, `comment`).
-- Comprension de video e imagen en contexto conversacional (pipeline image-text-to-text).
-- Razonamiento multimodal sobre reglamentos y criterios de evaluacion incluidos en el prompt.
+- Evaluacion de calidad de acciones con puntuacion numerica (por ejemplo, puntuacion de ejecucion en saltos de trampolin).
+- Juicios categoricos (por ejemplo, nivel de competencia o forma de ejercicio correcta/incorrecta).
+- Generacion de retroalimentacion en texto libre sobre la ejecucion observada.
+- Comprension de video e imagen-texto (pipeline image-text-to-text).
+- Razonamiento multimodal multi-turno en formato conversacional.
 - Cobertura de cuatro dominios: deporte de competicion, fitness, rehabilitacion y habilidades generales.
-- Evaluacion de forma de ejercicio con deteccion de errores concretos (por ejemplo, rodillas hacia delante en sentadillas).
-- Generacion de feedback textual cualitativo junto a la puntuacion.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Modo thinking, vision adicional o audio: no disponible en la informacion proporcionada.
+- Salida estructurada en JSON con campos especificos por tarea.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Evaluacion automatica de saltos de trampolin y clavados: el modelo recibe fotogramas del video y devuelve una nota de ejecucion junto a un comentario cualitativo, sustituyendo o asistiendo al juicio de jueces humanos en competiciones con criterios estandarizados.
-- Analisis de forma en ejercicio fisico: a partir de video de una sentadilla, detecta errores posturales (por ejemplo, rodillas hacia delante) y emite un juicio categorico de forma correcta o incorrecta, util para aplicaciones de entrenamiento personal.
-- Rehabilitacion y fisioterapia: evaluacion de ejercicios de rehabilitacion (dominio KIMORE) con puntuacion de calidad de movimiento y feedback textual para el paciente, aunque con rendimiento limitado en escenarios fuera de distribucion.
-- Evaluacion de habilidades generales: clasificacion de nivel de pericia (por ejemplo, `Late Expert`) en tareas de destreza manual, aprovechando el entrenamiento multi-dominio.
-- Arbitraje asistido y formacion de jueces: el modelo incorpora los reglamentos oficiales en el prompt y puede usarse como segunda opinion o herramienta de formacion en deportes con criterios de puntuacion documentados.
-- Analitica deportiva y scouting: procesamiento por lotes de videos de competicion para generar puntuaciones comparables y comentarios estructurados que alimenten paneles de analisis.
-- Investigacion en AQA: linea base reproducible y abierta (Apache 2.0) para experimentos de evaluacion de acciones con modelos multimodales, con codigo de preprocesado y entrenamiento disponible.
+- Evaluacion de saltos de trampolin y gimnasia: el modelo recibe fotogramas muestreados del video y devuelve una puntuacion de ejecucion junto con un comentario cualitativo, usando las reglas oficiales de puntuacion incluidas en el prompt como criterio.
+- Analisis de forma en ejercicios de fitness: deteccion de errores posturales (por ejemplo, rodillas hacia delante en sentadillas) con salida categorica y F1 medido sobre Fitness-AQA, util para aplicaciones de entrenamiento personal.
+- Rehabilitacion supervisada: evaluacion de ejercicios terapeuticos en KIMORE y otros conjuntos, permitiendo seguimiento automatico de la calidad de ejecucion en sesiones de fisioterapia.
+- Retroalimentacion automatica en entrenamiento deportivo: generacion de comentarios en texto libre que describen deficiencias tecnicas, aprovechando el contexto de 32.768 tokens para incluir multiples fotogramas y criterios de evaluacion.
+- Clasificacion de nivel de habilidad: asignacion de etiquetas categoricas como "Late Expert" a partir de la observacion de una ejecucion, aplicable a sistemas de evaluacion de progresion deportiva.
+- Investigacion en AQA: uso como linea base unificada para comparar metodos, dado que cubre 31 tareas y 25 conjuntos de datos en X-AQA-Bench sin ajuste especifico por conjunto.
+- Integracion en pipelines de analisis de video: el formato de salida JSON facilita el consumo por parte de sistemas posteriores de puntuacion, ranking o generacion de informes.
 
 ## Benchmarks y rendimiento
 
-Resultados en X-AQA-Bench (7.101 filas: 5.366 ID, 1.735 OOD; 31 tareas, 25 datasets; valores x100; ± es la semianchura del intervalo de confianza bootstrap al 95%):
+Resultados en X-AQA-Bench (valores multiplicados por 100; ± es la semianchura del intervalo de confianza bootstrap del 95 por ciento):
 
-| Split | Score SRCC↑ | Category macro-F1↑ | Category κ↑ | Text BERTScore↑ |
+| Split | SRCC | Macro-F1 categorico | Kappa categorico | BERTScore de texto |
 |---|---|---|---|---|
 | ID | 60,7 ± 3,6 | 59,2 ± 1,8 | 29,3 ± 3,2 | 89,7 ± 0,1 |
 | OOD | 24,4 ± 8,5 | 55,7 ± 5,2 | 12,6 ± 9,9 | 87,1 ± 0,1 |
 
-Segun la model card, X-AQA-9B supera a todos los MLLM open source evaluados en las cuatro metricas en ambos splits. En ID alcanza un SRCC de 0,607 frente a 0,465 de GPT-6.1 Sol; en OOD su BERTScore es 0,871 frente a 0,862 de Gemini 3.8 Flash.
+Evaluacion por conjunto de datos (modelo unico sin ajuste especifico):
 
-Evaluacion por dataset (mismo modelo conjunto, sin ajuste fino especifico por dataset, sobre los test sets completos con la metrica propia de cada uno):
-
-| Dataset | Metrica | X-AQA-9B | Comparacion |
+| Conjunto | Metrica | X-AQA-9B | Comparacion |
 |---|---|---|---|
-| MTL-AQA | SRCC↑ / relative ℓ2↓ | 0,8862 / 0,6948 | 0,6464 / 1,8750 (Qwen3.5-9B base) |
-| Fitness-AQA | F1↑ (error knees-forward) | 0,8130 | 0,8338 (especialista MD) |
-| KIMORE (zero-shot) | SRCC↑ en E1–E5 | 0,35 / 0,45 / 0,47 / 0,50 / 0,18 | 0,54 en E4 (Abedi et al., entrenado en KIMORE) |
-| LASANA | Accuracy↑ / balanced accuracy↑ | 0,7706 / 0,7576 | 0,5512 / 0,5669 (Qwen3.5-9B base) |
+| MTL-AQA | SRCC / l2 relativo | 0,8862 / 0,6948 | 0,6464 / 1,8750 (Qwen3.5-9B base) |
+| Fitness-AQA | F1 (error de rodillas) | 0,8130 | 0,8338 (especialista MD) |
+| KIMORE (zero-shot) | SRCC en E1-E5 | 0,35 / 0,45 / 0,47 / 0,50 / 0,18 | 0,54 en E4 (Abedi et al., entrenado en KIMORE) |
+| LASANA | Exactitud / exactitud balanceada | 0,7706 / 0,7576 | 0,5512 / 0,5669 (Qwen3.5-9B base) |
+
+Segun la model card, X-AQA-9B supera a todos los MLLM de codigo abierto evaluados en las cuatro metricas en ambos splits. En el split ID alcanza un SRCC de 0,607 frente a 0,465 de GPT-6.1 Sol; en el split OOD su BERTScore es 0,871 frente a 0,862 de Gemini 3.8 Flash.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 18,8 GB solo para pesos, mas memoria para el codificador visual, cache KV y activaciones; en la practica se recomienda 24 GB o mas por instancia.
-- Cuantizacion: no se publican pesos GGUF ni cuantizaciones oficiales; la reduccion a 8 bits o 4 bits requeriria conversion propia.
-- GPU recomendadas: NVIDIA H20, A100 (40/80 GB) o H100 para despliegue de produccion; en consumer, RTX 4090 (24 GB) puede ser suficiente para bf16 con secuencias cortas, aunque la longitud de contexto de 32.768 tokens incrementa la memoria de cache KV.
-- Despliegue: transformers (libreria declarada) y endpoints compatibles (tag `endpoints_compatible`); el repositorio de GitHub incluye ejemplos de serving. Soporte explicito de vLLM, llama.cpp, Ollama o TGI: no disponible en la informacion proporcionada.
-- Latencia y throughput: no disponible en la informacion proporcionada; el entrenamiento se ejecuto en 16 GPU H20, lo que da una idea del coste de ajuste, no de inferencia.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 9.400 millones de parametros en bf16 los pesos ocupan aproximadamente 18,8 GB, por lo que se necesita al menos esa cantidad mas el coste de activaciones y cache KV del contexto.
+- GPU recomendadas: el entrenamiento se realizo en 16 GPUs NVIDIA H20; para inferencia se requieren GPUs con 24 GB o mas de VRAM para bf16 (A100, H100, L40S, RTX 4090).
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en bf16 con margen ajustado; no se documenta soporte de cuantizacion para reducir requisitos.
+- Opciones de despliegue: transformers (libreria declarada); no se documenta integracion con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento AQA | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| X-AQA-9B | 9,41 B | 32.768 | SRCC 0,607 (ID), BERTScore 0,871 (OOD) en X-AQA-Bench | Apache 2.0 | Pesos abiertos en HF |
-| Qwen3.5-9B (base) | 9 B aprox. | no disponible | SRCC 0,6464 en MTL-AQA; 0,5512 acc en LASANA | Apache 2.0 | Pesos abiertos en HF |
-| GPT-6.1 Sol | no disponible | no disponible | SRCC 0,465 (ID) en X-AQA-Bench | Propietaria | API |
-| Gemini 3.8 Flash | no disponible | no disponible | BERTScore 0,862 (OOD) en X-AQA-Bench | Propietaria | API |
+| X-AQA-9B | 9,41 mil millones | 32.768 | AQA multimodal unificado | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B (base) | ~9 mil millones | no disponible | MLLM generalista | Apache 2.0 | Hugging Face |
+| GPT-6.1 Sol | no disponible | no disponible | MLLM propietario | propietaria | API |
+| Gemini 3.8 Flash | no disponible | no disponible | MLLM propietario | propietaria | API |
+
+La model card solo proporciona comparaciones numericas frente a Qwen3.5-9B base, GPT-6.1 Sol y Gemini 3.8 Flash; no se aportan datos de otros modelos abiertos de AQA.
 
 ## Limitaciones y advertencias
 
-- Generalizacion fuera de distribucion limitada: en el split OOD el SRCC cae a 0,244 y la kappa a 0,126, muy por debajo del split ID.
-- Rendimiento zero-shot irregular en KIMORE: SRCC de 0,18 en el escenario E5 y por debajo de un especialista entrenado en el dataset (0,54 en E4).
-- En Fitness-AQA (error knees-forward) queda ligeramente por detras de un especialista de dominio (0,8130 frente a 0,8338).
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- Riesgo de alucinacion en la retroalimentacion textual y en las puntuaciones, especialmente en videos fuera de los dominios de entrenamiento.
-- Sesgos conocidos: no disponible en la informacion proporcionada; el entrenamiento multi-dominio puede heredar sesgos de las 22 fuentes de anotacion.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.5-9B (enlace a su LICENSE).
-- El enlace de arXiv de la model card es un placeholder (XXXX.XXXXX); la publicacion puede no estar disponible.
-- El modelo esta especializado en AQA; no debe esperarse un rendimiento de proposito general equiparable a su base.
+- Rendimiento OOD notablemente inferior: el SRCC cae a 0,244 en el split fuera de distribucion frente a 0,607 en el split ID, lo que indica escasa generalizacion a fuentes no representadas en X-AQA-40K.
+- Kappa categorico bajo (29,3 en ID y 12,6 en OOD), lo que refleja un acuerdo limitado mas alla del azar en las clasificaciones categoricas.
+- En KIMORE zero-shot, el SRCC por ejercicio es bajo (0,18 en E5) y en E4 queda por debajo de un especialista entrenado especificamente en ese conjunto (0,50 frente a 0,54).
+- El modelo solo declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion en la retroalimentacion textual: el BERTScore mide similitud superficial, no correccion factual de los comentarios generados.
+- Sesgos no documentados: no se detalla la composicion demografica de los 22 conjuntos de datos ni posibles sesgos de genero, edad o condicion fisica en la evaluacion de acciones.
+- Aunque la licencia es Apache 2.0, la calidad de la evaluacion depende de que el prompt incluya las guias de anotacion y reglas oficiales correspondientes; sin ellas el rendimiento puede degradarse.
+- El modelo esta disenado especificamente para AQA; no debe emplearse como MLLM generalista sin validacion previa.
+- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware de gama baja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kelly0510/X-AQA-9B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Codigo (dataset, preprocesado de video, entrenamiento e inferencia): https://github.com/Kelly510/X-AQA
-- Paper: https://arxiv.org/abs/XXXX.XXXXX (placeholder en la model card; no disponible)
+- Paper (arXiv): https://arxiv.org/abs/2611.28548
+- Repositorio de codigo: https://github.com/Kelly510/X-AQA

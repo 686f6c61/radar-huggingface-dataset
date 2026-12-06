@@ -2,139 +2,118 @@
 
 ## Resumen
 
-ZTC-Judge-4B es un modelo jurado (*judge*) desarrollado por FINAL-Bench que verifica si una respuesta generada por cualquier otro modelo es fiable, sin generar ni un solo token. Su nombre lo resume: ZTC significa *Zero-Token Confidence* y Judge indica que evalúa la respuesta de un tercero, no la suya propia. La entrada es únicamente el par pregunta-respuesta en texto; no necesita acceso a los pesos ni a los logits del modelo que produjo la respuesta.
+ZTC-Judge-4B es un modelo juez de 4.659.865.088 parámetros (aproximadamente 4,66 mil millones) desarrollado por FINAL-Bench, diseñado para verificar respuestas generadas por otros modelos sin generar ni un solo token. A partir de un par pregunta-respuesta, el modelo realiza un único forward pass, extrae el estado oculto de la última capa en la posición final (2560 dimensiones) y lo pasa por una sonda lineal que produce una puntuación de confianza sobre si la respuesta es fiable. La arquitectura es un transformer de la familia Qwen 3.5 (etiqueta `qwen3_5`), con pipeline declarado de clasificación de texto y soporte de entrada imagen-texto.
 
-Técnicamente es un transformer denso de 4.659.865.088 parámetros (unos 4,66 B) construido sobre la familia Qwen 3.5, con una dimensión de estado oculto de 2560. El mecanismo es una única pasada hacia delante: se extrae el estado oculto de la última capa en la última posición y se pasa por una sonda (*probe*) entrenada que devuelve una puntuación. El modelo se distribuye con dos sondas, una lineal de un solo producto escalar y otra con kernel RBF y 256 anclas, que es la que produce el AUC de 0,6360 reportado.
+El modelo forma parte de una escala de cuatro tamaños evaluados bajo un protocolo idéntico, y su publicación responde al objetivo explícito de hacer verificable la forma de esa escala en lugar de simplemente afirmarla. Es relevante porque ofrece verificación de respuestas en entornos sin conectividad, sobre CPU y en redes aisladas, donde una API alojada no puede llegar, y porque su coste de inferencia es un solo forward pass, sin decodificación autoregresiva.
 
-Su relevancia es acotada pero real: es el escalón inferior de una familia de cuatro tamanos (4B, 9B, 27B y Darwin-397B-ZTC) medidas bajo un protocolo identico, y la propia model card insiste en que su utilidad se concentra en contenido de tipo examen profesional, donde supera la linea base de superficie en +0,0649. Corre en CPU dentro de portatiles y en redes aisladas, algo que una API alojada no puede ofrecer.
+No obstante, el propio autor advierte de que no es el miembro más potente de la familia: su AUC en el leaderboard es 0.6360, frente a 0.6506 del 9B, 0.7289 del 27B y 0.7272 de Darwin-397B-ZTC. La ventaja del 4B aparece concentrada en contenido de exámenes profesionales, donde supera al baseline de superficie en +0.0649.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso derivado de Qwen 3.5 (etiqueta `qwen3_5`); extraccion del estado oculto de la ultima capa + sonda de clasificacion |
-| Parametros totales | 4.659.865.088 (4,66 B) |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible (la model card referencia `cfg["max_length"]` en `ztc_config.json`, pero no publica el valor) |
-| Tipos de cuantizacion | No disponible; no se documentan cuantizaciones oficiales |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
+| Arquitectura | Transformer (familia Qwen 3.5, etiqueta `qwen3_5`), con sonda lineal sobre estado oculto |
+| Parametros totales | 4.659.865.088 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la configuración define `max_length` para truncado, sin valor publicado) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el ejemplo de uso carga en bfloat16) |
+| Idiomas soportados | Inglés (en) y coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria `transformers`) |
-| Dimension del estado oculto | 2560 |
-| Tamano del repositorio | 9,3 GB |
-| Pipeline declarado | text-classification |
-| Tarea | Verificacion de respuestas, deteccion de alucinaciones, estimacion de confianza |
-| Generacion de tokens | 0 por consulta |
+| Formato de pesos | Safetensors (tamaño del repo: 9,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un modelo de lenguaje denso con una cabeza de clasificacion ligera. El flujo es: se construye un prompt con la plantilla definida en `ztc_config.json` a partir del par pregunta-respuesta, se tokeniza con truncado a `max_length`, se ejecuta una unica pasada hacia delante y se toma el estado oculto de la ultima capa en la ultima posicion real (vector de 2560 dimensiones). Ese vector se normaliza con la media y la desviacion (`mu`, `sd`) almacenadas en la sonda y se proyecta mediante un producto escalar (`w`) para obtener una puntuacion real no acotada.
+El modelo es un transformer de la familia Qwen 3.5 con capacidad de entrada imagen-texto, utilizado aquí como extractor de representaciones más que como generador. El mecanismo de verificación consiste en aplicar una plantilla que concatena pregunta y respuesta, truncar a `max_length`, ejecutar un forward pass y tomar el estado oculto de la capa final en la última posición con máscara de atención. Ese vector de 2560 dimensiones se pasa por una sonda lineal (un producto escalar) que devuelve la puntuación. No se generan tokens y no se requiere acceso a los pesos ni a los logits del modelo que produjo la respuesta: solo el texto.
 
-Se distribuyen dos sondas sobre el mismo modelo base. `ztc_probe.npz` implementa la lectura lineal de un solo producto escalar. `ztc_curve_probe.npz` implementa la lectura con kernel RBF y 256 anclas, y es la que produce la cifra reportada de AUC 0,6360; la model card recomienda usarla cuando el numero importa. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; el unico detalle metodologico declarado es que la calibracion de la probabilidad se ajusta con validacion *leave-one-domain-out*, de modo que el mapeo nunca ve el dominio sobre el que se aplica.
-
-La innovacion principal es la ausencia total de decodificacion: al no generar tokens, la latencia equivale a una pasada hacia delante y el batching se traduce directamente en throughput. Ademas, la sonda tambien predice el rendimiento del propio jurado: el endpoint devuelve campos medidos como `band_accuracy` (0,485), `base_accuracy` (0,748), `if_lowest_20pct_dropped` (0,814) y advertencias como `do_not: resample_same_model`, justificada con la medicion de que remuestrear el mismo modelo corrige el 6,7 % de las respuestas erroneas pero rompe el 13,1 % de las correctas.
+El entrenamiento del componente de verificación se materializa en dos ficheros de sonda publicados. `ztc_curve_probe.npz` es la sonda de referencia que reproduce la cifra del benchmark (AUC 0.6360) y está ajustada sobre un conjunto donde el 79 % de las respuestas provienen de una única familia de modelos. `ztc_curve_probe_v2.npz` (10,5 MB, 1024 anclas) se ajusta sobre respuestas de varios modelos y está pensada para respuestas de modelos no vistos: alcanza AUC 0.6932 frente a 0.6590 de la sonda original en ese escenario, con z = 8,41 frente a 8 ejecuciones de permutación de etiquetas. El autor no detalla el número de tokens de entrenamiento ni la composición completa del dataset más allá de la distribución por dominios.
 
 ## Capacidades
 
-- Verificacion de respuestas: puntua si una respuesta de cualquier modelo, recibida como texto plano, es correcta o fiable.
-- Deteccion de alucinaciones: la puntuacion funciona como senal de ranking para separar respuestas fiables de respuestas inventadas.
-- Estimacion de confianza: devuelve un campo `probability` calibrado como P(respuesta correcta) y un `band` (por ejemplo "low") con una `action` asociada ("hold_or_escalate").
-- Clasificacion de texto: el pipeline declarado es `text-classification`, con tipos de pregunta `boolean` y `noul`.
-- Sin generacion de tokens: cero tokens generados por consulta, con `usage.generated_tokens: 0` en la respuesta de la API.
-- Integracion mediante API compatible: endpoint `POST /v1/evaluate` con la misma forma de peticion y respuesta que una integracion JEV existente, de modo que la migracion se reduce a cambiar la URL.
-- Salida enriquecida para revision humana: ademas de `probability` y `verdict` ("review"), incluye `score`, `position`, `band`, `action` y metricas de calibracion y de ganancia por escalado (`escalate_gain_at_20pct_budget`: 0,0134).
-- Multilingue limitado: soporte declarado de ingles y coreano.
-- No se documentan capacidades de tool calling, function calling, uso agentico, vision, audio ni modo de razonamiento explicito en la informacion disponible. La etiqueta `image-text-to-text` aparece en los tags del repositorio, pero la model card describe exclusivamente un uso textual pregunta-respuesta.
+- Verificación de respuestas: puntúa si una respuesta de cualquier modelo es fiable, a partir únicamente del texto de pregunta y respuesta.
+- Detección de alucinaciones: la puntuación de confianza está orientada a identificar respuestas no sustentadas.
+- Estimación de confianza sin generación: cero tokens generados, latencia de un único forward pass.
+- Clasificación de texto: pipeline declarado `text-classification`.
+- Procesamiento imagen-texto: la arquitectura base admite entradas de imagen y texto, aunque la función documentada es la verificación textual.
+- Multilingüe limitado: inglés y coreano.
+- Despliegue en CPU y en redes aisladas: no requiere API externa ni conectividad.
+- Procesamiento por lotes: el batching se traduce directamente en throughput al no haber decodificación secuencial.
 
 ## Casos de uso
 
-- Verificacion en examenes profesionales (derecho, matematicas, biologia): es el dominio donde el modelo rinde mejor, con un AUC de 0,7787 frente a 0,7138 de la linea base de superficie. Se usaria como segunda pasada sobre las respuestas de un modelo generador para marcar las que necesitan revision humana.
-- Filtrado de respuestas en produccion con presupuesto de revision limitado: la sonda y los campos `band`/`action` permiten descartar automaticamente el quintil inferior; segun la model card, eliminar el 20 % peor eleva la precision base de 0,748 a 0,814.
-- Triaje en atencion al cliente automatizada: dado el par consulta-respuesta emitida por el bot, el jurado marca con `verdict: "review"` y `action: "hold_or_escalate"` los casos dudosos antes de enviarlos al usuario.
-- Despliegue en redes aisladas o entornos sin internet: es un modelo de 4,66 B que corre en CPU dentro de un portatil, por lo que encaja en instalaciones donde no se puede llamar a una API alojada.
-- Auditoria de pipelines RAG: verificar si la respuesta final sintetizada se sostiene como correcta, usando la puntuacion como metrica de calidad agregada por lote.
-- Evaluacion comparativa de modelos generadores: al no necesitar pesos ni logits del modelo evaluado, se puede puntuar con el mismo jurado a varios LLM distintos y comparar sus tasas de respuesta correcta en un mismo conjunto de preguntas.
-- Contenido de biologia y medicina como dominio secundario: ligera mejora de +0,0315 sobre la linea base (0,6223 frente a 0,5908), util para prefiltrar respuestas antes de revision experta.
-- Razonamiento generico de varios pasos: mejora moderada de +0,0318 (0,5738 frente a 0,5420), aplicable como senal auxiliar en cadenas de razonamiento.
+- Verificación de respuestas en exámenes profesionales (derecho, matemáticas, biología): es el dominio donde el modelo supera con claridad al baseline de superficie (0.7787 frente a 0.7138, margen +0.0649). Se usaría como filtro previo a la entrega de una respuesta generada, puntuando cada par pregunta-respuesta antes de mostrarla al usuario.
+- Despliegue en redes aisladas o sin salida a internet: al ejecutarse en CPU y no depender de servicios externos, encaja en infraestructuras de defensa, administración o industria donde una API alojada no es viable.
+- Filtrado de salidas en pipelines de generación aumentada: colocado tras un modelo generador, descarta respuestas con baja puntuación antes de que lleguen al usuario final, con coste de un forward pass por candidata.
+- Evaluación de contenido de razonamiento multi-step general: con margen positivo de +0.0318 sobre el baseline, sirve para priorizar respuestas en flujos de razonamiento encadenado.
+- Control de calidad en bases de conocimiento de biología y medicina: margen de +0.0315 sobre el baseline, útil para marcar respuestas dudosas en repositorios de preguntas y respuestas técnicas.
+- Ejecución en portátil para prototipado y auditoría: el autor indica explícitamente que funciona en portátil y en CPU, lo que permite validar el comportamiento del juez antes de integrarlo en producción.
+- Verificación sobre respuestas de modelos no vistos: usando `ztc_curve_probe_v2.npz`, se aplica a salidas de modelos fuera del conjunto de ajuste, que es el caso habitual en producción (AUC 0.6932).
 
 ## Benchmarks y rendimiento
 
-Escalera de tamanos medida bajo un protocolo identico (AUC de leaderboard):
-
-| Modelo | AUC de leaderboard |
+| Modelo | AUC en leaderboard |
 |---|---|
-| Darwin-397B-ZTC | 0,7364 |
-| ZTC-Judge-27B | 0,7282 |
-| ZTC-Judge-9B | 0,6506 |
-| ZTC-Judge-4B | 0,6360 |
-| Solo longitud y formato de la respuesta (linea base) | 0,6223 |
+| Darwin-397B-ZTC | 0.7272 |
+| ZTC-Judge-27B | 0.7289 |
+| ZTC-Judge-9B | 0.6506 |
+| ZTC-Judge-4B | 0.6360 |
+| Solo longitud y formato de respuesta (baseline) | 0.6223 |
 
-Rendimiento por dominio (linea base de superficie frente a ZTC-Judge-4B):
+Rendimiento por dominio del 4B frente al baseline de superficie:
 
-| Dominio | Linea base | ZTC-Judge-4B | Margen |
+| Dominio | Baseline de superficie | ZTC-Judge-4B | Margen |
 |---|---|---|---|
-| Examenes profesionales (derecho, matematicas, biologia) | 0,7138 | 0,7787 | +0,0649 |
-| Razonamiento cientifico | 0,7272 | 0,5576 | -0,1696 |
-| Biologia y medicina | 0,5908 | 0,6223 | +0,0315 |
-| Procedimientos de desastre y seguridad | 0,5949 | 0,5842 | -0,0107 |
-| Razonamiento generico de varios pasos | 0,5420 | 0,5738 | +0,0318 |
-| Media ponderada por tamano | 0,6223 | 0,6360 | +0,0137 |
+| Exámenes profesionales (derecho, matemáticas, biología) | 0.7138 | 0.7787 | +0.0649 |
+| Razonamiento científico | 0.7272 | 0.5576 | -0.1696 |
+| Biología y medicina | 0.5908 | 0.6223 | +0.0315 |
+| Procedimientos de desastre y seguridad | 0.5949 | 0.5842 | -0.0107 |
+| Razonamiento multi-step general | 0.5420 | 0.5738 | +0.0318 |
+| Media ponderada por tamaño | 0.6223 | 0.6360 | +0.0137 |
 
-Calibracion (error de calibracion esperado, ECE):
+Rendimiento sobre respuestas de un modelo no visto (Claude Haiku 4.5, 1.939 respuestas sobre 2.018 preguntas):
 
-| Sistema | ECE |
+| Sonda | AUC |
 |---|---|
-| ZTC-Judge-27B tras calibracion | 0,0245 |
-| JEV, tal como se distribuye | 0,0381 |
-| JEV, tras la misma calibracion | 0,0261 |
-
-Metricas operativas declaradas: 0,19 s por llamada, cero tokens generados, `band_accuracy` 0,485, `base_accuracy` 0,748, `if_lowest_20pct_dropped` 0,814 y `escalate_gain_at_20pct_budget` 0,0134. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar de conocimiento o generacion, lo cual es coherente con que el modelo no genera texto.
+| `ztc_curve_probe_v2.npz` | 0.6932 |
+| `ztc_curve_probe.npz` | 0.6590 |
+| Solo longitud y formato de respuesta | 0.4334 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16 los pesos ocupan en torno a 9,3 GB (coincide con el tamano del repositorio); en int8 alrededor de 4,7 GB y en int4 alrededor de 2,4 GB, aunque no se documentan cuantizaciones oficiales.
-- CPU: la model card afirma explicitamente que el modelo funciona en un portatil sobre CPU, lo que lo habilita para entornos sin GPU.
-- GPU consumer: con ~9,3 GB en bf16 cabe en tarjetas de 12 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090); en GPUs de 8 GB requeriria cuantizacion, no documentada oficialmente.
-- GPU de centro de datos: A100, H100 y similares no son necesarias para un modelo de este tamano; su uso tendria sentido solo para batching masivo.
-- Opciones de despliegue: carga directa con `transformers` (`AutoModel`, `AutoTokenizer`) mas PyTorch, tal como muestra la model card, y exposicion mediante el endpoint propio `POST /v1/evaluate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; estos motores estan orientados a generacion de tokens y no encajan con el flujo de una unica pasada y lectura de estado oculto.
-- Latencia y throughput: 0,19 s por llamada segun la informacion disponible; el batching se convierte directamente en throughput al no existir decodificacion autoregresiva.
-- Almacenamiento: el snapshot completo ocupa 9,3 GB.
+- VRAM estimada para inferencia: los pesos suman 4,66 mil millones de parámetros; en bfloat16 el modelo ocupa aproximadamente 9,3 GB, coherente con el tamaño del repo. En cuantización de 8 bits bajaría a unos 4,7 GB y en 4 bits a unos 2,4 GB, aunque el autor no publica cuantizaciones oficiales.
+- GPU recomendadas: no hay recomendaciones publicadas. Por tamaño, una RTX 4090 (24 GB) o una A100/H100 alojan el modelo en bfloat16 sin problema; una GPU consumer de 12 GB lo aloja en 8 bits y una de 8 GB en 4 bits.
+- Cabe en GPU consumer: sí, en tarjetas de 12 GB o más en bfloat16 y en tarjetas de 8 GB con cuantización.
+- Ejecución en CPU: el autor afirma explícitamente que funciona en portátil y en CPU, lo que constituye el caso de despliegue diferencial.
+- Opciones de despliegue: el ejemplo oficial usa `transformers` con `AutoModel` y `AutoTokenizer`, más `huggingface_hub` para descargar configuración y sonda. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras. La latencia equivale a un único forward pass y el batching se convierte directamente en throughput, según el autor.
 
 ## Comparativa con modelos similares
 
-Comparativa con los otros miembros de la misma familia, unicos modelos comparables con datos publicados en la informacion disponible:
+| Modelo | Parámetros | Contexto | AUC leaderboard | AUC en modelo no visto (v2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ZTC-Judge-4B | 4,66 B | No disponible | 0.6360 | 0.6932 | Apache 2.0 | Hugging Face |
+| ZTC-Judge-9B | 9 B (aprox.) | No disponible | 0.6506 | 0.6931 | No disponible | Hugging Face |
+| ZTC-Judge-27B | 27 B (aprox.) | No disponible | 0.7289 | No disponible | No disponible | Hugging Face |
+| Darwin-397B-ZTC | 397 B (aprox.) | No disponible | 0.7272 | No disponible | No disponible | Hugging Face |
 
-| Modelo | Parametros | AUC de leaderboard | Mejor dominio declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ZTC-Judge-4B | 4,66 B | 0,6360 | Examenes profesionales (0,7787) | Apache 2.0 | Pesos abiertos en Hugging Face |
-| ZTC-Judge-9B | No disponible | 0,6506 | No disponible | No disponible | Mencionado en la model card |
-| ZTC-Judge-27B | No disponible | 0,7282 | No disponible | No disponible | Mencionado en la model card |
-| Darwin-397B-ZTC | No disponible | 0,7364 | No disponible | No disponible | Mencionado en la model card |
-| JEV | No disponible | No disponible | No disponible | No disponible | Referencia de calibracion (ECE 0,0381) |
-| Linea base de longitud y formato | No aplica | 0,6223 | No aplica | No aplica | No aplica |
-
-No se dispone de informacion sobre alternativas externas a la familia (por ejemplo jurados de verificacion de otras organizaciones) en el material proporcionado.
+El dato relevante de la comparativa es que 9B y 4B empatan en la métrica v2 (0.6931 y 0.6932), de modo que duplicar el número de parámetros no aporta nada en ese eje. La escala no desciende de forma suave: entre 9B y 27B la puntuación sube 0.078, mientras que entre 4B y 9B solo sube 0.015.
 
 ## Limitaciones y advertencias
 
-- La propia model card desaconseja explicitamente su uso en contenido de desastre y seguridad: alli no supera la linea base (0,5842 frente a 0,5949), lo que indica que el modelo esta leyendo la forma de la respuesta y no su correccion.
-- Rendimiento muy pobre en razonamiento cientifico: cae 0,1696 por debajo de la linea base (0,5576 frente a 0,7272). No debe usarse en ese dominio.
-- Margen global muy estrecho: la media ponderada solo supera la linea base en +0,0137, y el AUC de 0,6360 esta a 0,0137 puntos de una heuristica que solo mira longitud y formato. Cualquier uso en produccion debe asumir este margen.
-- La escalera de tamanos no decrece de forma suave: la mejora entre 4B y 9B es de solo 0,015, mientras que entre 9B y 27B es de 0,078, lo que sugiere que la capacidad relevante para verificar aparece por encima de 27B.
-- La puntuacion cruda es un numero real no acotado y constituye una senal de ranking, no una probabilidad calibrada. El umbral debe elegirse segun el presupuesto de revision propio.
-- La probabilidad calibrada se ajusta con validacion *leave-one-domain-out*, pero el ECE publicado de 0,0245 corresponde a ZTC-Judge-27B, no al modelo de 4B; no hay cifra de calibracion especifica para este tamano en la informacion disponible.
-- No se recomienda remuestrear el mismo modelo como estrategia de correccion: segun las mediciones incluidas, corrige el 6,7 % de las respuestas erroneas pero rompe el 13,1 % de las correctas.
-- Idiomas limitados a ingles y coreano; no hay soporte declarado de castellano.
-- Riesgo de alucinacion del propio jurado: el pipeline no genera texto, pero puede emitir una confianza erronea; la `band_accuracy` de 0,485 indica que la asignacion de bandas acierta aproximadamente la mitad de las veces.
-- Existe una discrepancia entre los tags del repositorio, que incluyen `image-text-to-text`, y la model card y el pipeline declarado, puramente textuales; no hay evidencia de capacidades multimodales utilizables.
-- La model card proporcionada aparece truncada (la tabla de calibracion se corta en la fila "Laya-Mu"), por lo que podrian faltar datos.
-- Licencia Apache 2.0: permite uso comercial y modificacion, con la obligacion habitual de conservar el aviso de licencia y el archivo de cambios. No impone restricciones de uso adicionales segun la informacion disponible.
-- La fecha de creacion y actualizacion del repositorio (2026-09-20) y el contador de descargas (0) indican un modelo muy reciente y con poca validacion independiente por parte de la comunidad.
+- No es el modelo más potente de su familia: su AUC de 0.6360 queda por debajo del 9B, el 27B y Darwin-397B-ZTC.
+- No debe usarse para contenido de desastres y seguridad: en ese dominio no supera al baseline de superficie (0.5842 frente a 0.5949), lo que indica que lee la forma de la respuesta y no su corrección.
+- Rendimiento negativo en razonamiento científico: 0.5576 frente a 0.7272 del baseline, una caída de 0.1696.
+- Riesgo de especialización de la sonda: la sonda de referencia se ajustó sobre un conjunto con el 79 % de respuestas de una sola familia de modelos; para respuestas de modelos no vistos debe usarse `ztc_curve_probe_v2.npz`.
+- El compromiso entre especialización y generalización se repite en todos los tamaños de la escala: especializar ayuda en la distribución de ajuste y penaliza fuera de ella.
+- Idiomas limitados a inglés y coreano; no hay soporte declarado de castellano.
+- Riesgo de alucinación del propio juez: al ser un modelo de lenguaje subyacente, la puntuación puede verse influida por la forma y longitud de la respuesta, como demuestra el baseline de superficie.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no documenta garantías ni condiciones adicionales para producción.
+- Cifras revisadas: las versiones anteriores de la model card reportaban 0.7364 para Darwin-397B-ZTC y 0.7282 para el 27B; esas cifras procedían de un cálculo con estadísticas de estandarización que filtraban el dominio de evaluación. Deben citarse los valores actuales.
+- No se publican datos de contexto máximo, cuantizaciones oficiales ni latencias medidas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/ZTC-Judge-4B
-- Repositorio FINAL-Bench en Hugging Face: https://huggingface.co/FINAL-Bench
-- Artefactos citados en la model card: `ztc_config.json`, `ztc_probe.npz`, `ztc_curve_probe.npz` (descargables desde el repositorio del modelo)
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada
-- La busqueda web realizada no ha devuelto resultados relevantes sobre este modelo: los unicos resultados obtenidos son entradas de diccionarios franceses sobre la palabra "final", sin relacion con el proyecto FINAL-Bench ni con ZTC-Judge-4B.
+- Fichero de sonda de referencia: `ztc_curve_probe.npz` (incluido en el repo)
+- Fichero de sonda para modelos no vistos: `ztc_curve_probe_v2.npz` (incluido en el repo)
+- Configuración del modelo: `ztc_config.json` (incluido en el repo)
+- Paper, blog, repositorio o demo adicionales: no disponible

@@ -2,103 +2,105 @@
 
 ## Resumen
 
-JEV Multimodal Qwen3.5-4B GGUF es la versión cuantizada en formato GGUF de un modelo multimodal derivado de Qwen/Qwen3.5-4B, publicado por el usuario ZeeoRe. A diferencia de un modelo generativo convencional, este checkpoint está especializado en toma de decisiones "system-one": recibe texto, imágenes y fotogramas de vídeo y devuelve directamente una respuesta estructurada (`choice`, `noul`, `score` o `box`) sin generar tokens de respuesta. Es decir, actúa como un clasificador y localizador multimodal de baja latencia en lugar de un generador de lenguaje.
+JEV Multimodal Qwen3.5-4B GGUF es una familia de pesos cuantizados en formato GGUF publicada por el usuario ZeeoRe, derivada del punto de control nativo Qwen/Qwen3.5-4B (4.207.724.037 parametros). A diferencia de un modelo generativo convencional, este checkpoint esta especializado en toma de decisiones multimodal: recibe texto, imagenes y fotogramas de video y devuelve directamente cuatro tipos de respuesta estructurada (`choice` de seleccion unica, `noul` de tipo si/no, `score` de puntuacion ordenada y `box` de localizacion de una sola caja) sin generar tokens de respuesta. Es decir, actua como un clasificador y localizador de "sistema uno": rapido, de un solo paso y con salida tipada.
 
-El modelo resuelve el problema de convertir una decisión multimodal en una salida tipada y consumible por software: selección entre opciones, juicio sí/no, puntuación ordinal y localización de un objeto mediante una caja delimitadora con coordenadas normalizadas en `[0, 1]` y una confianza de localización. Esto lo hace útil para pipelines de enrutamiento, moderación, grounding visual y agentes que necesitan decisiones rápidas y deterministas en lugar de texto libre.
+El modelo resuelve el problema de convertir un LLM multimodal en un componente de decision determinista y de baja latencia, en lugar de un generador de texto libre. Para ello requiere un runtime especifico, llama.cpp-jev (un fork de llama.cpp con API `/v1/systemone` y `/v1/multimodal`), y un proyector visual separado (`mmproj`) que debe cargarse junto con los pesos del lenguaje. La relevancia actual esta en su uso como enrutador, filtro o motor de grounding dentro de pipelines de agentes, donde generar texto seria un coste innecesario.
 
-Con 4.207.724.037 parámetros totales y una ventana de contexto de 32.768 tokens (según el ejemplo de despliegue con `-c 32768`), el modelo se distribuye en múltiples niveles de cuantización (desde Q8_0 hasta Q1_0 mixed), con tamaños que van de 4,747 GiB a 1,641 GiB incluyendo el proyector visual. La licencia es Apache 2.0 y los idiomas declarados son inglés y chino. Su relevancia actual radica en ofrecer decisiones multimodales ligeras ejecutables en local con llama.cpp, sin depender de APIs externas.
+La ficha cubre el repositorio GGUF (7780 descargas, licencia Apache 2.0, idiomas en y zh). Los datos de arquitectura interna del modelo base no estan detallados en la informacion disponible; se documentan los que si aparecen (tamano, contexto de servicio, cuantizaciones y metricas de evaluacion del autor).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con proyector visual; inferencia vía llama.cpp-jev |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con proyector visual separado; arquitectura interna no detallada en la informacion disponible |
 | Parametros totales | 4.207.724.037 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuración de despliegue indicada) |
-| Tipos de cuantizacion | Q8_0, Q4_K_M, Q4_0, Q3_K_M, IQ3_XXS, IQ2_XS, Q1_0 mixed; proyectores visuales mmproj-Q8_0, mmproj-BF16, mmproj-Q4_0 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (valor `-c` en el ejemplo de servicio del autor) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, Q4_0, Q3_K_M, IQ3_XXS, IQ2_XS, Q1_0 mixed; proyectores visuales mmproj-Q8_0, mmproj-BF16, mmproj-Q4_0 |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con proyectores visuales mmproj en GGUF) |
+| Formato de pesos | GGUF (lenguaje) + GGUF separado para el proyector visual (mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.207.724.037 parámetros, y le añade un proyector visual que permite procesar imágenes y fotogramas de vídeo además de texto. La variante JEV no genera texto: está entrenada para producir salidas estructuradas directamente (decisión entre opciones, juicio booleano, puntuación ordinal y caja delimitadora), lo que el autor describe como "system-one", es decir, respuestas rápidas e intuitivas en lugar de razonamiento multi-paso.
+El repositorio contiene unicamente pesos cuantizados en GGUF derivados de Qwen/Qwen3.5-4B, con un proyector visual independiente que se carga mediante `--mmproj`. El modelo acepta entradas de texto, imagen y video (este ultimo requiere FFmpeg en el `PATH` y compilacion con `-DMTMD_VIDEO=ON`). La innovacion principal es el modo de salida: en lugar de decodificar tokens de respuesta, el modelo emite directamente decisiones tipadas (`choice`, `noul`, `score`, `box`) con esquema forzado mediante la cabecera `X-Laya-Response-Schema: typesafe`. Las respuestas `box` incluyen coordenadas normalizadas en `[0, 1]` y una confianza de localizacion.
 
-No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona que la evaluación se realizó sobre una "confirmation fold" de 2.386 registros distribuidos en 27 suites de evaluación, y que las cuantizaciones se generaron con imatrix. El despliegue requiere una build específica de llama.cpp (llama.cpp-jev) con soporte de vídeo (`-DMTMD_VIDEO=ON`).
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO o ajuste supervisado especifico para la tarea de decision. El autor menciona tecnicas de cuantizacion con `imatrix` (matriz de importancia) entre las etiquetas del repositorio, lo que sugiere calibracion de la cuantizacion para preservar la precision de las decisiones. La evaluacion se realizo sobre una misma particion de confirmacion de 2.386 registros repartidos en 27 suites.
 
 ## Capacidades
 
-- Toma de decisiones multimodal: devuelve `choice` (selección entre opciones), `noul` (juicio sí/no), `score` (puntuación ordinal) y `box` (localización de un objeto en imagen).
-- Entrada de texto, imágenes y fotogramas de vídeo (el vídeo requiere FFmpeg en el `PATH`).
-- Localización visual con coordenadas normalizadas en `[0, 1]` y confianza de localización asociada.
-- Respuestas sin generación de tokens: la salida es estructurada y directa, lo que reduce latencia frente a modelos generativos.
-- API tipada mediante endpoints `/v1/systemone` (texto e imagen) y `/v1/multimodal` (vídeo) en llama.cpp-jev, con cabecera `X-Laya-Response-Schema: typesafe`.
-- Soporte multilingüe limitado a inglés y chino.
-- No se documenta tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- Decision de seleccion unica (`choice`) sobre un conjunto de opciones dado.
+- Preguntas de tipo si/no (`noul`) con respuesta booleana.
+- Puntuacion ordenada (`score`) para rankings o evaluaciones graduadas.
+- Localizacion de una sola caja (`box`) en imagen, con coordenadas normalizadas y confianza de localizacion.
+- Procesamiento de texto, imagenes y fotogramas de video.
+- Salida estructurada sin generacion de tokens de respuesta (latencia reducida frente a decodificacion generativa).
+- API compatible con endpoints (`endpoints_compatible`) y esquema tipado forzado.
+- Capacidades multilingues limitadas a ingles y chino.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, modo thinking ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado un mensaje de texto, el modelo responde `noul` a preguntas como "¿trata este mensaje sobre una disputa de facturación?" y permite dirigir el ticket al equipo adecuado sin generar texto libre.
-- Moderación de contenido: clasificación `choice` entre categorías predefinidas de contenido permitido o prohibido, con salida determinista y consumible por un sistema de reglas.
-- Grounding visual en pipelines de visión: localización de un objeto concreto en una imagen mediante `box` con coordenadas normalizadas, útil para recortes automáticos o anotación asistida.
-- Análisis de vídeo por fotogramas: envío de fotogramas a `/v1/multimodal` para decidir presencia o ausencia de eventos en secuencias, con FFmpeg como dependencia de decodificación.
-- Puntuación ordinal en encuestas o feedback: uso de `score` para asignar un nivel ordenado (por ejemplo, gravedad de una incidencia) sin generar explicaciones.
-- Agentes con decisiones rápidas: integración como "system-one" dentro de un agente mayor, donde el LLM principal delega decisiones binarias o de selección en este modelo para reducir latencia y coste.
-- Despliegue local en CPU o GPU de consumo: con la cuantización Q4_K_M (3,021 GiB totales) puede servirse en entornos con recursos limitados usando `-ngl 0` para CPU.
+- Enrutamiento de tickets de soporte: usar `choice` para clasificar un mensaje entrante en categorias (facturacion, envio, cuenta) sin generar texto, reduciendo coste y latencia en el triaje previo a un agente generativo.
+- Filtro de moderacion binario: usar `noul` para decidir si un mensaje o imagen cumple una politica concreta antes de publicarlo.
+- Grounding visual en interfaces: usar `box` para localizar un elemento (boton, campo, producto) en una captura de pantalla o fotograma y devolver coordenadas normalizadas que alimenten un automatismo de clic o recorte.
+- Priorizacion de colas: usar `score` para ordenar incidencias por urgencia o relevancia y alimentar un sistema de despacho.
+- Analisis de video por fotogramas: extraer frames con FFmpeg y consultar al modelo por decisiones de presencia, calidad o localizacion de objetos en cada frame.
+- Verificacion en pipelines de datos: comprobar de forma determinista si un par texto-imagen cumple un criterio (por ejemplo, si la imagen corresponde a la descripcion) antes de indexarlo.
+- Asistencia a agentes como subcomponente de decision: integrar el endpoint `/v1/systemone` como "sistema uno" rapido que resuelve decisiones simples y delega en un LLM generativo solo los casos ambiguos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre una "confirmation fold" de 2.386 registros en 27 suites de evaluación. H es la media armónica de la precisión de decisión y la precisión de caja única con Acc@IoU ≥ 0,5. ΔH es la diferencia en puntos porcentuales respecto al control de esa cuantización.
+Resultados publicados por el autor sobre una particion de confirmacion de 2.386 registros y 27 suites. H es la media armonica de la exactitud de decision y la precision de caja unica con IoU >= 0.5; ΔH es la diferencia en puntos porcentuales respecto al control de esa cuantizacion.
 
-| Cuantización | Proyector visual | Tamaño total (GiB) | Precisión de decisión | Box Acc@0.5 | H publicado | ΔH (pp) |
+| Cuantizacion | Proyector | Tamano total (GiB) | Exactitud decision | Caja Acc@0.5 | H publicado | ΔH (pp) |
 |---|---|---:|---:|---:|---:|---:|
-| Q4_K_M | mmproj-Q8_0 | 3,021 | 81,10% | 88,30% | 84,55% | +0,65 |
-| Q8_0 | mmproj-Q8_0 | 4,747 | 81,49% | 87,34% | 84,31% | +0,10 |
-| Q4_0 | mmproj-Q8_0 | 2,843 | 81,16% | 87,66% | 84,28% | +0,12 |
-| Q3_K_M | mmproj-BF16 | 2,927 | 81,10% | 87,82% | 84,33% | +1,00 |
-| IQ3_XXS | mmproj-BF16 | 2,452 | 80,04% | 87,50% | 83,61% | +0,03 |
-| IQ2_XS | mmproj-Q4_0 | 1,844 | 75,54% | 85,42% | 80,18% | +1,06 |
-| Q1_0 mixed | mmproj-Q4_0 | 1,641 | 34,63% | 9,62% | 15,05% | +10,32 |
+| Q4_K_M | mmproj-Q8_0 | 3.021 | 81,10 % | 88,30 % | 84,55 % | +0,65 |
+| Q8_0 | mmproj-Q8_0 | 4.747 | 81,49 % | 87,34 % | 84,31 % | +0,10 |
+| Q4_0 | mmproj-Q8_0 | 2.843 | 81,16 % | 87,66 % | 84,28 % | +0,12 |
+| Q3_K_M | mmproj-BF16 | 2.927 | 81,10 % | 87,82 % | 84,33 % | +1,00 |
+| IQ3_XXS | mmproj-BF16 | 2.452 | 80,04 % | 87,50 % | 83,61 % | +0,03 |
+| IQ2_XS | mmproj-Q4_0 | 1.844 | 75,54 % | 85,42 % | 80,18 % | +1,06 |
+| Q1_0 mixed | mmproj-Q4_0 | 1.641 | 34,63 % | 9,62 % | 15,05 % | +10,32 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks generativos estandar (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3 GiB para Q4_K_M (3,021 GiB de pesos totales incluyendo proyector) y hasta unos 4,8 GiB para Q8_0 (4,747 GiB).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GiB de VRAM para las cuantizaciones pequeñas; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, las cuantizaciones Q4_K_M, Q4_0, Q3_K_M, IQ3_XXS e IQ2_XS caben en GPUs consumer con 4-6 GiB. La Q1_0 mixed cabe en menos de 2 GiB pero degrada gravemente la precisión.
-- Despliegue: exclusivamente mediante llama.cpp-jev (build específica con `-DMTMD_VIDEO=ON` para vídeo). No se documenta soporte para vLLM, TGI, Ollama ni otros motores.
-- CPU: soportado compilando con `-DGGML_CUDA=OFF` y lanzando con `-ngl 0`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: entre aproximadamente 1,6 GiB (Q1_0 mixed) y 4,7 GiB (Q8_0) para el conjunto lenguaje + proyector segun la tabla del autor.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU con 6-8 GB de VRAM puede ejecutar Q4_K_M o Q8_0; las variantes IQ2_XS y Q1_0 mixed caben en GPUs de 3-4 GB.
+- GPU recomendadas: RTX 3060/4060 o superiores para Q4_K_M y Q8_0; A100/H100 no son necesarias dado el tamano, aunque pueden aportar mayor throughput en servicio concurrente.
+- Inferencia en CPU: soportada compilando con `-DGGML_CUDA=OFF` y lanzando con `-ngl 0`.
+- Despliegue: exclusivamente mediante llama.cpp-jev (fork con endpoints `/v1/systemone` y `/v1/multimodal`), compilado con `-DMTMD_VIDEO=ON` si se necesita video. No se documenta soporte en vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; el autor justifica el diseno por la ausencia de generacion de tokens, pero no aporta cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JEV Multimodal Qwen3.5-4B GGUF | 4.207.724.037 | 32.768 | Decisiones multimodales tipadas (sin generación) | Apache 2.0 | GGUF |
-| Qwen/Qwen3.5-4B (base) | 4.207.724.037 | no disponible | Generación de texto multimodal | no disponible | safetensors |
-| Alternativas de grounding/decisiones multimodales de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| JEV Multimodal Qwen3.5-4B GGUF | 4,21 B | 32.768 | Decision multimodal tipada (choice/noul/score/box) | Apache 2.0 | GGUF en HF, runtime llama.cpp-jev |
+| Qwen3.5-4B (base) | 4,21 B | no disponible en la informacion | LLM multimodal generativo | no disponible en la informacion | HF |
+| Modelos de grounding visual (p. ej. familia Grounding DINO) | no disponible | no disponible | Deteccion y localizacion de cajas | variable | variable |
 
-No se dispone en la información proporcionada de datos de benchmarks comparativos con otros modelos de grounding o clasificación multimodal, por lo que la comparativa se limita al modelo base del que deriva.
+No se dispone en la informacion proporcionada de resultados comparativos directos con alternativas de la misma categoria; la comparativa se limita a la relacion con su modelo base y a categorias funcionales afines.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q1_0 mixed degrada drásticamente el rendimiento: 34,63% de precisión de decisión y 9,62% de Box Acc@0.5, frente a más del 80% en las cuantizaciones Q3 y superiores. No es apta para producción.
-- El modelo no genera texto: solo produce salidas estructuradas. No sirve para tareas de generación libre, resumen o diálogo abierto.
-- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
-- Requiere una build específica de llama.cpp (llama.cpp-jev) fijada a un commit concreto, lo que limita la portabilidad y complica el mantenimiento.
-- El vídeo requiere FFmpeg instalado en el `PATH`.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de robustez fuera de la "confirmation fold" del autor.
-- La evaluación se basa en un único conjunto de 2.386 registros en 27 suites; no hay validación independiente publicada.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.5-4B conviene verificar las condiciones del modelo base.
-- El repositorio ocupa 69,7 GB por incluir todas las cuantizaciones; la descarga selectiva de un solo archivo es necesaria en la práctica.
+- Solo soporta ingles y chino; el rendimiento en castellano no esta evaluado.
+- La cuantizacion Q1_0 mixed degrada gravemente el rendimiento (34,63 % de exactitud de decision y 9,62 % en cajas): no es apta para produccion.
+- El modelo no es generativo: no produce texto libre, por lo que no sirve para tareas de redaccion, resumen o dialogo abierto.
+- Requiere un runtime especifico (llama.cpp-jev en un commit concreto) y un proyector visual emparejado; usar otro runtime o un mmproj distinto puede alterar los resultados.
+- Riesgo de alucinacion en las decisiones y en las coordenadas de caja; conviene validar la confianza de localizacion antes de actuar sobre ella.
+- Sesgos no documentados en la informacion disponible; al derivar de un modelo base sin detalle de datos de entrenamiento, no se pueden evaluar sesgos de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener terminos propios que conviene revisar antes de desplegar.
+- El repositorio ocupa 69,7 GB por incluir todas las cuantizaciones; conviene descargar solo los archivos necesarios.
+- El endpoint de servicio usa cabeceras y esquemas propios (`X-Laya-Response-Schema`), lo que implica adaptar el cliente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b-GGUF
+- Repositorio GGUF: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b-GGUF
 - Checkpoint nativo: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b
-- Repositorio llama.cpp-jev: https://github.com/2351548518/llama.cpp-jev
-- Ejemplos de API: https://github.com/2351548518/llama.cpp-jev/blob/f4f439f1679239e87c44a93b7d9b5ce74864b92a/tools/server/README.md#post-v1systemone-typesafe-compatible-system-one-api
-- Resultados de evaluación: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b-GGUF/blob/main/evaluation/gguf-comparison.json
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Runtime llama.cpp-jev: https://github.com/2351548518/llama.cpp-jev
+- Ejemplos de API: https://github.com/2351548518/llama.cpp-jev/blob/f4f439f1679239e87c44a93b7d9b5ce74864b92a/tools/server/README.md#post-v1systemone-typesafe-compatible-system-one-api
+- Resultados de evaluacion: evaluation/gguf-comparison.json (dentro del repositorio)

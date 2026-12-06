@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Phonon-1-Big es el modelo más grande de la familia Phonon-1, un sistema de reconocimiento automático de voz (ASR) en inglés desarrollado por Fermion Research. Se distribuye con un peso de descarga de 581 MB, lo que lo hace apto para ejecución en dispositivos locales, portátiles o GPUs de datacenter. Está basado en el modelo Qwen/Qwen3-ASR-0.6B, cuantizado mediante entrenamiento con cuantización (QAT) a 2,4 bits por peso desde el inicio, una técnica que Fermion Research denomina "low-bit lane" y que ya aplicó en su modelo anterior Neutrino-1.
+Phonon-1 Big es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado por FermionResearch, distribuido en formato MLX para Apple Silicon y derivado por cuantizacion del modelo base Qwen/Qwen3-ASR-0.6B. Se presenta como la variante de mayor tamano de la familia Phonon-1, con un peso de descarga de 581 MB y un enfoque explicito hacia la inferencia en dispositivo (on-device) y el procesamiento en streaming. El modelo resuelve el problema de transcribir audio a texto en ingles con un coste computacional bajo, manteniendo una calidad competitiva en benchmarks estandar de ASR.
 
-El modelo está pensado para transcripción de voz a texto en inglés con alta precisión y bajo coste computacional. Según la model card, alcanza un WER (word error rate) medio de 7,604 en ocho benchmarks estándar de ASR, con resultados especialmente buenos en LibriSpeech test-clean (2,667) y TED-LIUM (3,400). Su licencia Apache 2.0 permite uso comercial sin restricciones, y los mismos pesos funcionan en Apple Silicon (MLX), GPUs NVIDIA y CPU, lo que facilita su integración en entornos heterogéneos.
+La relevancia actual del modelo radica en su combinacion de tamano reducido, licencia Apache 2.0 y soporte para ejecucion en Mac, GPU NVIDIA o CPU convencional con los mismos pesos. Esto lo situa como una opcion practica para aplicaciones que necesitan transcripcion local sin depender de servicios en la nube, especialmente en entornos con requisitos de privacidad o latencia. El modelo se distribuye a traves de la libreria `fermion-research`, que ofrece tanto una interfaz de linea de comandos como un servidor compatible con la API de transcripciones de OpenAI.
 
-La relevancia de Phonon-1-Big radica en su combinación de tamaño reducido, precisión competitiva y flexibilidad de despliegue. Al ser un modelo ASR ligero y de código abierto, cubre un nicho donde los modelos grandes como Whisper large resultan excesivos en recursos, y donde las alternativas más pequeñas suelen sacrificar precisión. Su soporte para streaming y su API compatible con OpenAI lo convierten en una opción práctica para aplicaciones en tiempo real.
+La arquitectura subyacente corresponde al modelo base Qwen3-ASR-0.6B, un transformer especializado en ASR con aproximadamente 0,6 mil millones de parametros, cuantizado para su ejecucion eficiente en Apple Silicon mediante MLX. La informacion disponible no detalla la longitud de contexto de audio ni la composicion exacta del dataset de entrenamiento del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en Qwen/Qwen3-ASR-0.6B (arquitectura exacta no especificada) |
-| Parametros totales | No disponible (el repositorio ocupa 0,6 GB con pesos cuantizados) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no se especifica ventana de audio) |
-| Tipos de cuantizacion | Ternario, 2,4 bits por peso (entrenado con QAT) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX (librería mlx), compatible con runtimes para NVIDIA y CPU |
+| Arquitectura | Transformer ASR (derivado de Qwen3-ASR-0.6B), cuantizado para MLX |
+| Parametros totales | aproximadamente 0,6 mil millones (modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | cuantizacion MLX (el modelo se distribuye ya cuantizado; no se detallan los esquemas exactos) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (repo de 0,6 GB; descarga de 581 MB) |
 
 ## Arquitectura y entrenamiento
 
-Phonon-1-Big se construye sobre el modelo Qwen/Qwen3-ASR-0.6B, un sistema ASR de la familia Qwen. La arquitectura interna no se detalla en la documentación pública, pero al tratarse de un modelo de reconocimiento de voz, se presume una estructura encoder-decoder o similar, típica en este tipo de sistemas. La innovación principal reside en el entrenamiento con cuantización consciente (QAT) a 2,4 bits por peso, lo que permite reducir drásticamente el tamaño del modelo sin degradar excesivamente la precisión. Según el repositorio de GitHub, este es el segundo modelo en la línea "low-bit" de Fermion Research, después de Neutrino-1, y se entrenó desde cero con esta técnica, no como una cuantización posterior.
+Phonon-1 Big es una compilacion cuantizada del modelo Qwen/Qwen3-ASR-0.6B, un sistema de reconocimiento automatico del habla basado en transformer con aproximadamente 600 millones de parametros. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion principal del artefacto distribuido es la adaptacion a MLX para ejecucion nativa en Apple Silicon, manteniendo los mismos pesos funcionales en GPU NVIDIA y CPU.
 
-No se han publicado detalles sobre el conjunto de datos de entrenamiento, el número de tokens procesados ni el uso de técnicas como RLHF o DPO. La información disponible se limita a los resultados de benchmarks y a la descripción general del enfoque de cuantización. El modelo se distribuye en formato MLX, optimizado para Apple Silicon, pero los mismos pesos pueden ejecutarse en GPUs NVIDIA y CPU mediante los runtimes proporcionados por Fermion Research.
+El modelo se presenta como parte de una familia (Phonon-1) con una variante "Big" de mayor tamano. La model card indica que los benchmarks se midieron con decodificacion greedy y el normalizador de texto en ingles de Whisper sobre los conjuntos de test completos, lo que proporciona una referencia metodologica clara para comparar los resultados de WER.
 
 ## Capacidades
 
-- Reconocimiento de voz en inglés (speech-to-text) con transcripción de audio a texto.
-- Soporte de streaming, lo que permite transcripción en tiempo real mientras se recibe el audio.
-- Ejecución en dispositivos locales (on-device) gracias a su tamaño reducido y bajo consumo de memoria.
-- API compatible con OpenAI para transcripción de audio, mediante el comando `fermion serve`.
-- Integración sencilla con la CLI `fermion transcribe` para transcripción de archivos de audio.
-- Capacidad de procesar audio en diferentes entornos: Mac (MLX), GPU NVIDIA y CPU.
+- Transcripcion de voz a texto en ingles con salida de texto plano.
+- Procesamiento en streaming, segun los tags del modelo (`streaming`).
+- Ejecucion en dispositivo (on-device) en Apple Silicon mediante MLX, asi como en GPU NVIDIA y CPU.
+- Servidor compatible con la API de transcripciones de OpenAI (`/v1/audio/transcriptions`), lo que facilita la integracion con clientes existentes.
+- Interfaz de linea de comandos (`fermion transcribe`) para transcripcion de ficheros de audio.
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas: el modelo puede procesar grabaciones de audio de larga duración con un WER bajo en entornos de habla clara, como demuestra su resultado en LibriSpeech test-clean (2,667). Es adecuado para generar actas o subtítulos en tiempo real.
-- Subtitulado automático de vídeos: gracias a su soporte de streaming y su tamaño compacto, puede integrarse en pipelines de edición de vídeo para generar subtítulos en inglés de forma local, sin depender de servicios en la nube.
-- Asistente de voz en tiempo real: su capacidad de streaming y su baja latencia (transcribe una hora de audio en aproximadamente 2,5 minutos según el repositorio) lo hacen viable para aplicaciones de dictado o control por voz en dispositivos con recursos limitados.
-- Transcripción de llamadas de atención al cliente: en entornos de telemarketing o soporte, el modelo puede convertir conversaciones telefónicas en texto para su análisis posterior, con un WER de 4,156 en SPGISpeech, un benchmark de discurso financiero.
-- Procesamiento de audio en dispositivos edge: al ocupar solo 581 MB y poder ejecutarse en CPU, es adecuado para routers, raspberry pi o dispositivos IoT que necesiten transcripción local sin conexión.
-- Integración en pipelines de análisis de medios: su API OpenAI-compatible permite sustituir fácilmente servicios de transcripción externos por un endpoint local, reduciendo costes y mejorando la privacidad de los datos.
+- Transcripcion local de reuniones y notas de voz: el modelo puede procesar grabaciones en ingles en un Mac con Apple Silicon sin enviar audio a la nube, lo que resulta adecuado para entornos con requisitos de privacidad y para usuarios que necesitan transcripciones rapidas sin coste por API.
+- Subtitulado de contenido audiovisual: con un WER de 2,667 en LibriSpeech test-clean, el modelo es adecuado para generar subtitulos en ingles de audio con buena calidad de grabacion, como podcasts o videos de estudio.
+- Atencion al cliente con transcripcion de llamadas: el servidor compatible con la API de OpenAI permite integrar la transcripcion en pipelines existentes de analitica de llamadas, sustituyendo servicios cloud por inferencia local en GPU NVIDIA o CPU.
+- Dictado y accesibilidad: la ejecucion on-device y el tamano reducido (581 MB) permiten incorporar dictado por voz en aplicaciones de escritorio para usuarios con movilidad reducida, sin dependencia de conectividad.
+- Preprocesado de datos para entrenamiento de modelos: el modelo puede transcribir grandes volumenes de audio en ingles para generar corpus etiquetados, aprovechando su bajo coste computacional en CPU o GPU de gama media.
+- Investigacion en ASR y evaluacion comparativa: al ser Apache 2.0 y estar basado en un modelo publico, sirve como linea base reproducible para experimentos de cuantizacion y despliegue en Apple Silicon, con benchmarks publicados sobre ocho conjuntos de test.
+- Transcripcion de audio en entornos edge: el modelo puede desplegarse en dispositivos con recursos limitados para transcribir comandos de voz o audio de sensores en ingles, gracias a su tamano de 0,6 GB en disco.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados de WER (word error rate, menor es mejor) medidos por el propio autor en conjuntos de test completos, con normalizador de texto Whisper y decodificación greedy. No se incluyen comparaciones con otros modelos en la información disponible.
+Los resultados publicados por el autor, medidos con decodificacion greedy y el normalizador de texto en ingles de Whisper sobre los conjuntos de test completos, son los siguientes (WER, menor es mejor):
 
 | Benchmark | Phonon-1 Big (581 MB) |
 |---|---:|
@@ -61,42 +63,40 @@ La model card proporciona resultados de WER (word error rate, menor es mejor) me
 | AMI | 12,812 |
 | Macro (ocho benchmarks) | 7,604 |
 
-Estos valores indican un rendimiento sólido en habla limpia y moderado en condiciones de ruido o acentos variados, como se observa en GigaSpeech y AMI. No se dispone de datos de latencia o throughput específicos para este modelo, aunque el repositorio menciona que Phonon-1 (la versión estándar) transcribe una hora de audio en unos 2,5 minutos.
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ocupar 581 MB en disco, la inferencia requiere menos de 1 GB de VRAM en GPU, y puede ejecutarse en CPU con memoria RAM suficiente (probablemente 2-4 GB).
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 2060) o GPUs de datacenter como A100 o H100 para procesamiento por lotes. En Apple Silicon, funciona nativamente con MLX.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs de gama baja y media, así como en Macs con chip M1 o superior.
-- Opciones de despliegue: CLI `fermion transcribe`, servidor OpenAI-compatible (`fermion serve`), runtimes para CUDA, Apple silicon y x86, y Docker según el repositorio de GitHub.
-- Latencia y throughput: no se especifican valores exactos, pero la transcripción de una hora de audio en ~2,5 minutos sugiere un throughput de aproximadamente 24x tiempo real en hardware adecuado.
+- VRAM estimada para inferencia: al tratarse de un modelo de aproximadamente 0,6 mil millones de parametros cuantizado, la huella de memoria es reducida; el repo ocupa 0,6 GB y la descarga 581 MB, por lo que se estima un uso de memoria en el rango de 1 a 2 GB incluyendo overhead del runtime, aunque no se dispone de cifras oficiales.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) mediante MLX, GPU NVIDIA y CPU convencional, segun la model card.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU de consumo moderna con al menos 2-4 GB de memoria libre deberia poder ejecutarlo, aunque no se detallan requisitos minimos oficiales.
+- Opciones de despliegue: libreria `fermion-research` (CLI `fermion transcribe` y servidor `fermion serve` con endpoint compatible con OpenAI). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación directa con otros modelos ASR en la información proporcionada. Sin embargo, se puede establecer una comparación cualitativa con alternativas comunes:
+No se dispone de datos comparativos publicados en la informacion proporcionada frente a alternativas de la misma categoria. Como referencia estructural, el modelo base Qwen/Qwen3-ASR-0.6B comparte arquitectura y licencia Apache 2.0, pero no se han publicado en esta ficha resultados de WER del modelo base para establecer una comparacion cuantitativa.
 
-| Modelo | Tamaño | Idiomas | Licencia | Formato | WER (LibriSpeech test-clean) |
-|---|---|---|---|---|---|
-| Phonon-1-Big | 581 MB | Inglés | Apache-2.0 | MLX | 2,667 |
-| Whisper small | ~460 MB | Multilingüe | MIT | PyTorch/ONNX | ~3,0 (aprox.) |
-| Whisper base | ~140 MB | Multilingüe | MIT | PyTorch/ONNX | ~5,0 (aprox.) |
-
-Nota: los valores de Whisper son aproximados y no provienen de la misma metodología de medición, por lo que la comparación es orientativa. Phonon-1-Big ofrece un WER competitivo con un tamaño similar a Whisper small, pero limitado al inglés, mientras que Whisper soporta múltiples idiomas. La licencia Apache-2.0 de Phonon-1-Big es más permisiva que la MIT de Whisper en cuanto a atribución, aunque ambas permiten uso comercial.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Phonon-1 Big | aproximadamente 0,6 mil millones | no disponible | Apache 2.0 | Hugging Face (MLX) |
+| Qwen/Qwen3-ASR-0.6B (base) | aproximadamente 0,6 mil millones | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no es adecuado para transcripción en otros idiomas.
-- No se han publicado detalles sobre el conjunto de entrenamiento, por lo que se desconocen posibles sesgos en acentos, dialectos o dominios específicos.
-- El rendimiento en condiciones de ruido o habla solapada es moderado, como indican los WER en GigaSpeech (11,291) y AMI (12,812).
-- Al ser un modelo cuantizado a 2,4 bits, puede presentar errores de transcripción en palabras poco frecuentes o nombres propios, aunque no se han documentado casos concretos.
-- No se especifica si el modelo soporta puntuación o formato de salida enriquecido; la normalización se realiza con el normalizador de texto de Whisper, lo que puede afectar a la fidelidad de la transcripción.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar la atribución requerida en la documentación de Fermion Research.
-- Para producción, es recomendable evaluar el modelo en el dominio específico de uso, ya que los benchmarks generales pueden no reflejar el rendimiento en audio con características particulares.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- El rendimiento cae notablemente en dominios dificiles: WER de 12,812 en AMI y 12,417 en Earnings-22, frente a 2,667 en LibriSpeech test-clean, lo que indica sensibilidad a ruido, solapamiento de hablantes y acentos.
+- Riesgo de alucinacion y errores de transcripcion en audio con ruido de fondo, musica o habla no nativa; no se documentan mecanismos de mitigacion.
+- No se dispone de informacion sobre sesgos demograficos o acentuales del modelo base ni de evaluaciones de equidad.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-ASR-0.6B debe verificarse igualmente en su repositorio original para confirmar condiciones.
+- La distribucion principal es MLX; aunque la model card afirma que los mismos pesos funcionan en NVIDIA y CPU, no se detallan los formatos alternativos ni el soporte oficial de esos backends.
+- No se documentan requisitos minimos de hardware, latencia ni throughput, lo que limita la planificacion de despliegues en produccion.
+- Los benchmarks han sido medidos por el propio autor, sin verificacion independiente en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FermionResearch/Phonon-1-Big
-- Repositorio de GitHub: https://github.com/fermionresearch/phonon
-- Documentación de modelos de voz: https://www.fermionresearch.com/docs/speech-models/
-- Sitio web de Fermion Research: https://www.fermionresearch.com/
-- Modelo base Qwen/Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Documentacion de la CLI y servidor: https://www.fermionresearch.com/docs/speech/
+- Paquete Python: https://pypi.org/project/fermion-research/

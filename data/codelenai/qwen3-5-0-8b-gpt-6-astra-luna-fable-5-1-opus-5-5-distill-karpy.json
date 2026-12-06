@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "CodelenAI/Qwen3.5-0.8B-GPT-6-Astra-Luna-Fable-5.1-Opus-5.5-distill-Karpy",
+  "slug": "codelenai-qwen3-5-0-8b-gpt-6-astra-luna-fable-5-1-opus-5-5-distill-karpy",
+  "author": "CodelenAI",
+  "url": "https://huggingface.co/CodelenAI/Qwen3.5-0.8B-GPT-6-Astra-Luna-Fable-5.1-Opus-5.5-distill-Karpy",
+  "created_at": "2026-12-06T13:16:33.000Z",
+  "updated_at": "2026-12-06T13:16:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1751215079,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

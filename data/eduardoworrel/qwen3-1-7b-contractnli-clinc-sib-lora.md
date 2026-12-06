@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA es un adaptador LoRA multi-tarea desarrollado por eduardoworrel sobre el modelo base Qwen/Qwen3-1.7B. Añade cabezas de clasificación especializadas ("pointer heads") para tres tareas concretas: la detección de implicación en contratos de confidencialidad (ContractNLI), la clasificación de consultas dentro o fuera de dominio (CLINC150) y la clasificación temática multilingüe en inglés y portugués (SIB-200). Cada tarea se resuelve en un único forward pass, devolviendo una probabilidad y un margen de decisión.
+Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA es un adaptador LoRA publicado por el usuario eduardoworrel sobre el modelo base Qwen/Qwen3-1.7B, desarrollado por el equipo Qwen de Alibaba Cloud. No es un modelo generativo de proposito general, sino un especialista multitarea de clasificacion de texto que anade una cabeza tipo pointer (pointer head) por tarea sobre las representaciones internas del transformer. Resuelve tres tareas concretas: la deteccion de implicacion, contradiccion o ausencia de mencion en contratos de confidencialidad (ContractNLI), la clasificacion binaria dentro/fuera de alcance de consultas de dominio (CLINC150) y la clasificacion tematica multilingue en ingles y portugues (SIB-200).
 
-El modelo aborda un problema práctico de los sistemas desplegados en producción: decidir de forma fiable y barata si una entrada pertenece al ámbito cubierto por un asistente (in-scope) o no, y clasificarla temáticamente cuando corresponde. En lugar de generar texto libre, las cabezas calculan la probabilidad de cada opción mediante un producto escalar entre el estado oculto de decisión y el estado oculto del final de cada opción, normalizado con softmax.
+La propuesta tecnica es un patron "System 1": cada decision se toma en un unico forward pass, devolviendo una probabilidad y un margen de confianza, en lugar de generar texto libre. Este diseno reduce latencia y hace las decisiones auditables, algo relevante para pipelines de moderacion, enrutado de consultas o revision documental automatizada. El adaptador ocupa aproximadamente 0,1 GB e incluye pesos en safetensors y cabezas separadas por tarea.
 
-Es relevante porque demuestra un patrón de especialización ligera sobre un modelo pequeño (1.700 millones de parámetros) con resultados medibles en conjuntos de test oficiales, y porque forma parte de un ecosistema más amplio que incluye una versión ONNX int4 para navegador con el patrón System 1 / System 2 (respuesta tipada con margen y razonamiento bajo demanda). El repositorio ocupa 0,1 GB y la licencia es CC BY-SA 4.0.
+El modelo es relevante para quienes necesitan clasificadores ligeros y deterministas sobre una base moderna de 1.700 millones de parametros, con la posibilidad de ejecutarse en navegador mediante una variante ONNX int4 publicada en un repositorio hermano. Su licencia CC BY-SA 4.0, derivada de los datos de entrenamiento de SIB-200, condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3-1.7B) con cabezas pointer por tarea |
-| Parametros totales | No disponible (el adaptador LoRA; el modelo base tiene 1.700 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | ContractNLI: hasta 2.048 tokens; el resto de tareas, no disponible |
-| Tipos de cuantizacion | bf16 para el adaptador; existe una variante ONNX int4 en repositorio separado |
-| Idiomas soportados | Ingles (en), portugues (pt) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (adaptador LoRA + cabezas en `heads/`) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA y una pointer head por tarea |
+| Parametros totales | 1.700 millones en el modelo base; el adaptador LoRA y las cabezas anaden un volumen no especificado (repo de 0,1 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens para ContractNLI (limite declarado por el autor); no disponible para el resto de tareas |
+| Tipos de cuantizacion | bf16 para el adaptador; variante ONNX int4 publicada en repositorio hermano |
+| Idiomas soportados | en, pt |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors (adaptador PEFT) y cabezas en safetensors; ONNX int4 en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT de tipo LoRA montado sobre Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parámetros. Sobre la representación del modelo base se añaden cuatro cabezas pointer independientes (cnli, clinc, sib_en, sib_pt). Cada cabeza calcula la probabilidad de cada opción mediante softmax sobre el producto escalar entre el estado oculto de decisión (`h_decide`) y el estado oculto del final de cada opción (`h_option_end`), dividido por 16. Las opciones se inyectan en el prompt con palabras literales exactas (por ejemplo, "Entailment", "Contradiction", "Not mentioned" para ContractNLI; "Yes"/"No" para CLINC150; etiquetas temáticas en inglés y portugués para SIB-200).
+El modelo parte de Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parametros, sobre el que se aplica un adaptador LoRA entrenado con la libreria PEFT. Sobre las representaciones del modelo se anaden cabezas pointer independientes (cnli, clinc, sib_en, sib_pt) que calculan la probabilidad de cada opcion mediante un producto escalar entre la representacion del token de decision y la representacion del final de cada opcion, escalado por un factor de 16 y normalizado con softmax. Cada tarea dispone de su propio manifiesto con el diseno de prompt y las etiquetas permitidas.
 
-El entrenamiento se realizó durante una época con una única semilla (seed 1) en precisión bf16. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset más allá de las tres fuentes citadas: ContractNLI (Koreeda y Manning, 2021), CLINC150 (Larson et al., 2019) y SIB-200 (Adelani et al., 2024). No se menciona RLHF ni DPO. La innovación técnica destacable es el uso de cabezas pointer que evitan la generación autoregresiva para tareas de clasificación, permitiendo decidir en un solo forward pass con una probabilidad calibrada y un margen asociado. El patrón System 1 / System 2 y la política de margen provienen de CT0 de Alias Robotics.
+El entrenamiento se realizo en una sola epoca con una unica semilla (seed 1) en precision bf16. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque las fuentes son ContractNLI (Koreeda y Manning, 2021), CLINC150 (Larson et al., 2019) y SIB-200 (Adelani et al., 2024). La innovacion principal es el patron System 1: decision tipada con probabilidad y margen en un solo forward pass, con la posibilidad de invocar un "System 2" bajo demanda segun una politica de margen, segun la idea original de CT0 de Alias Robotics. La receta de la pointer head procede del proyecto Kev.
 
 ## Capacidades
 
-- Clasificación de implicación en contratos de confidencialidad (NDA): determina si una hipótesis se deduce (Entailment), se contradice (Contradiction) o no se menciona (Not mentioned) en el documento.
-- Detección de consultas fuera de dominio (out-of-scope) en asistentes conversacionales, formulada como clasificación binaria Sí/No sobre CLINC150.
-- Clasificación temática en siete categorías (ciencia/tecnología, viaje, política, deportes, salud, entretenimiento, geografía) en inglés y portugués.
-- Salida con probabilidad y margen por tarea, lo que permite aplicar umbrales o políticas de decisión (por ejemplo, derivar a razonamiento extendido cuando el margen es bajo).
-- Multilingüe limitado a inglés y portugués para la tarea SIB-200.
-- Integración con el patrón System 1 / System 2 mediante la variante ONNX int4 para navegador con WebGPU.
-- No soporta tool calling, function calling ni razonamiento multi-paso por sí mismo; es un especialista de clasificación, no un agente general.
+- Clasificacion de implicacion contractual: determina si un fragmento de NDA implica, contradice o no menciona una hipotesis dada.
+- Deteccion de consultas fuera de alcance: clasificacion binaria si/no para consultas de dominio en CLINC150.
+- Clasificacion tematica multilingue: siete categorias (ciencia/tecnologia, viaje, politica, deportes, salud, entretenimiento, geografia) en ingles y portugues.
+- Decision tipada con probabilidad y margen de confianza por tarea, apta para umbrales y enrutado.
+- Salida determinista en un unico forward pass, sin generacion autoregresiva de texto.
+- Soporte de ejecucion en navegador mediante la variante ONNX int4 y la libreria s1s2 (WebGPU).
+- No soporta tool calling, function calling ni razonamiento multi-paso generativo; no es un modelo de agentes.
+- No dispone de vision ni audio.
 
 ## Casos de uso
 
-- Filtrado de consultas en asistentes virtuales: clasificar cada mensaje entrante como dentro o fuera de dominio antes de enrutarlo al modelo generativo, usando la probabilidad y el margen de la cabeza CLINC150 para decidir si se responde o se deriva a un humano.
-- Revisión automatizada de NDAs: dada una cláusula hipotética y un contrato de hasta 2.048 tokens, determinar si el documento la implica, la contradice o no la menciona, como paso previo a una revisión legal asistida.
-- Etiquetado temático de corpus en inglés y portugués: asignar una de siete categorías a artículos o mensajes para clasificación de noticias, moderación temática o enriquecimiento de datasets.
-- Enrutamiento de soporte técnico: usar la clasificación temática y la detección de fuera de dominio para dirigir tickets al equipo adecuado sin invocar un modelo generativo grande.
-- Despliegue en navegador: mediante la variante ONNX int4 con WebGPU, ejecutar la clasificación localmente en el cliente para prefiltrar entradas antes de enviarlas al servidor, reduciendo coste y latencia.
-- Control de calidad en pipelines de datos: detectar automáticamente entradas anómalas o fuera de distribución en un flujo de procesamiento y activar alertas o revisiones manuales.
-- Investigación en eficiencia: servir como referencia reproducible para estudiar cabezas pointer y políticas de margen sobre modelos pequeños en tareas de clasificación multi-tarea.
+- Revision automatizada de NDAs: el modelo clasifica si una clausula implica, contradice o no menciona una hipotesis contractual, con un limite de 2.048 tokens por documento, adecuado para clausulas individuales en flujos de revision legal.
+- Enrutado de consultas en atencion al cliente: CLINC150 permite decidir si una consulta entra en el dominio cubierto por el bot o debe escalarse a un humano, usando el margen como criterio de derivacion.
+- Moderacion y filtrado de contenido por tematica: SIB-200 en ingles y portugues clasifica textos cortos en siete categorias para etiquetado editorial o filtrado de feeds.
+- Clasificacion en el navegador sin backend: la variante ONNX int4 con WebGPU permite ejecutar el modelo en cliente para prefiltrar formularios o textos antes de enviarlos al servidor.
+- Preetiquetado para anotacion humana: las probabilidades y margenes sirven para priorizar casos ambiguos en colas de revision manual de contratos o consultas.
+- Control de calidad en pipelines documentales: verificacion automatica de que las clausulas de un contrato cumplen plantillas predefinidas antes de la firma.
+- Deteccion de deriva en clasificadores de produccion: el margen por decision permite monitorizar casos de baja confianza y disparar revision o reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre los conjuntos de test oficiales, con precisión balanceada de la cabeza de cada tarea en bf16 (1 época, seed 1):
+Resultados publicados por el autor sobre las particiones de test oficiales, en bf16, una epoca y semilla 1. La metrica es balanced accuracy de la cabeza de cada tarea.
 
-| Conjunto de test | Precision balanceada (%) | Azar (%) | n |
+| Conjunto de test | Balanced accuracy (%) | Azar (%) | n |
 |---|---|---|---|
-| CLINC150 out-of-scope | 89,9 | 50 | 2.000 |
+| CLINC150 fuera de alcance | 89,9 | 50 | 2.000 |
 | ContractNLI | 69,1 | 33,3 | 1.190 |
-| SIB-200 inglés | 89,9 | 14,3 | 204 |
-| SIB-200 portugués | 88,4 | 14,3 | 204 |
+| SIB-200 ingles | 89,9 | 14,3 | 204 |
+| SIB-200 portugues | 88,4 | 14,3 | 204 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA y las cabezas son ligeros (repositorio de 0,1 GB); el coste principal es el modelo base Qwen3-1.7B.
-- En bf16, el modelo base de 1.700 millones de parámetros requiere aproximadamente 3,4 GB solo para pesos, más memoria para activaciones y contexto; se estima un consumo total de 5-8 GB de VRAM según longitud de secuencia.
-- Cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) y RTX 4090 (24 GB); también en GPUs de datacenter como A100 y H100, aunque están sobredimensionadas para este tamaño.
-- Despliegue mediante la librería `peft` y `transformers` (carga del adaptador con `PeftModel.from_pretrained` y `merge_and_unload`); las cabezas se cargan con `safetensors.torch.load_file`.
-- Existe una variante ONNX int4 para ejecución en navegador con WebGPU (repositorio separado), adecuada para despliegue en cliente.
-- No se dispone de datos de latencia ni throughput medidos en la información proporcionada.
+- VRAM estimada: el modelo base en bf16 requiere aproximadamente 3,4 GB de pesos mas overhead de activaciones y cabezas; en int4 la variante ONNX ronda 1 GB.
+- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) para bf16; A100 o H100 no son necesarias por el tamano.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas; la variante int4 puede ejecutarse en navegador con WebGPU.
+- Opciones de despliegue: transformers con PEFT, vLLM o TGI para el modelo base con el adaptador, llama.cpp u Ollama si se convierte a GGUF (no publicado), y ONNX Runtime Web para la variante de navegador.
+- Latencia y throughput: no disponibles de forma medida; al tratarse de un unico forward pass sobre 1.700 millones de parametros, la latencia es inferior a la de un modelo generativo equivalente.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA | 1.700 M (base) + LoRA | 2.048 tokens (ContractNLI) | Clasificación multi-tarea (NLI contractual, OOS, tema) | CC BY-SA 4.0 | Hugging Face |
-| Qwen/Qwen3-1.7B | 1.700 M | No disponible en la información | Generación general | Apache-2.0 | Hugging Face |
-| alias3-web (Alias Robotics) | No disponible | No disponible | Clasificación / sistema inmunitario de navegador | No disponible | Hugging Face |
+| Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA | 1.700 M (base) + LoRA | 2.048 (ContractNLI) | Clasificacion multitarea | CC BY-SA 4.0 | Hugging Face, ONNX int4 |
+| Qwen/Qwen3-1.7B (base) | 1.700 M | no disponible | Generacion de proposito general | Apache-2.0 | Hugging Face |
+| alias3-web (Alias Robotics) | no disponible | no disponible | Clasificacion web | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparables de los modelos alternativos en la información proporcionada. La comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- ContractNLI solo admite documentos de hasta 2.048 tokens; contratos más largos quedan fuera del alcance entrenado.
-- CLINC150 se reformula como clasificación binaria dentro/fuera de dominio, no como clasificación de intenciones completa.
-- Las etiquetas de SIB-200 en portugués se proyectan desde el inglés, lo que puede introducir sesgos de traducción.
-- El entrenamiento usó una única semilla y una sola época; no se midieron otros dominios ni se reporta variabilidad entre ejecuciones.
-- Las cabezas dependen de palabras de opción literales y exactas; cambiar la formulación del prompt invalida la clasificación.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero sí de calibración incorrecta de las probabilidades fuera de los dominios de entrenamiento.
-- La licencia CC BY-SA 4.0 impone obligaciones de compartir bajo la misma licencia (ShareAlike) derivada de SIB-200; debe revisarse antes de uso comercial.
-- No es un modelo de propósito general: no soporta tool calling, agentes ni generación abierta; su uso está acotado a las tres tareas entrenadas.
+- ContractNLI solo admite NDAs de hasta 2.048 tokens; documentos mas largos deben fragmentarse.
+- CLINC150 se plantea como clasificacion binaria dentro/fuera de alcance, no como clasificacion de las 150 intenciones originales.
+- Las etiquetas de SIB-200 en portugues son proyecciones desde el ingles, lo que puede introducir sesgos de traduccion.
+- Las cabezas solo funcionan con las palabras de opcion exactas con las que se entrenaron; cambiar la formulacion del prompt invalida las predicciones.
+- Entrenamiento con una sola semilla y una sola epoca: no hay estimacion de varianza ni validacion en otros dominios.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de calibracion: las probabilidades pueden estar mal calibradas fuera de la distribucion de entrenamiento.
+- Licencia CC BY-SA 4.0 con clausula ShareAlike: los trabajos derivados deben distribuirse bajo la misma licencia, lo que condiciona el uso comercial cerrado.
+- No se han medido sesgos demograficos ni de dominio; el uso en produccion requiere evaluacion propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA
-- Variante ONNX int4 para navegador: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2
+- Variante ONNX int4: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Libreria s1s2: https://github.com/eduardoworrel/s1s2
 - ContractNLI: https://stanfordnlp.github.io/contract-nli/
 - CLINC150: https://github.com/clinc/oos-eval
 - SIB-200: https://huggingface.co/datasets/Davlan/sib200
-- Receta de entrenamiento y cabezas pointer (Kev): https://github.com/jaredpalmer/kev
+- Pointer head y receta de entrenamiento (Kev): https://github.com/jaredpalmer/kev
 - Precursor alias3-web: https://huggingface.co/aliasrobotics/alias3-web
 - Paper Browser Immune System: https://arxiv.org/abs/2611.15302

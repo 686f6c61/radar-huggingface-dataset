@@ -2,58 +2,85 @@
 
 ## Resumen
 
-TinyDoc-VLM-768-checkpoints es un modelo alojado en Hugging Face por el usuario eulogik, publicado en agosto de 2026. El nombre sugiere que se trata de un modelo vision-language (VLM) orientado al procesamiento de documentos, con una dimensión característica de 768 (posiblemente tamaño de embedding o resolución de imagen), aunque esta interpretación no está confirmada por la documentación oficial. El repositorio contiene 136,2 GB de datos en formato safetensors, lo que indica que los pesos están en ese formato nativo de Hugging Face.
+TinyDoc-VLM-768-checkpoints es un repositorio de puntos de control intermedios de un modelo de visión-lenguaje orientado a comprensión de documentos, publicado por el usuario eulogik. El autor lo marca explícitamente como abandonado y no apto para uso: el reentrenamiento a 768 píxeles falló porque la torre de visión quedó muerta en la inicialización, produciendo características constantes para cualquier entrada, mientras que el decodificador memorizaba el texto de entrenamiento. El entrenamiento se detuvo y los checkpoints se conservan únicamente como registro del fallo.
 
-La información pública disponible es extremadamente limitada: no se especifican arquitectura, número de parámetros, licencia, idiomas soportados ni pipeline de uso. El modelo acumula 78 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopción muy baja o un proyecto en fase temprana. Debido a la ausencia de documentación técnica, esta ficha no puede ofrecer especificaciones detalladas y se limita a reflejar los datos verificables del repositorio.
+El repositorio tiene un tamaño de 450,3 GB, lo que refleja la acumulación de múltiples checkpoints por paso de entrenamiento más que un modelo único desplegable. No se proporcionan especificaciones de arquitectura, número de parámetros del modelo de 768 px ni detalles del dataset de entrenamiento. El modelo base de 256M parámetros y 384 px también está retirado, con un resultado medido de 0,0 % en OCRBench sobre 1.000 muestras.
 
-## Especificaciones técnicas
+La relevancia de esta ficha es fundamentalmente negativa: sirve para documentar un caso de fallo de entrenamiento y evitar que desarrolladores descarguen 450 GB de pesos inservibles. El producto funcional del proyecto es un SDK local de extracción con grounding, alojado en GitHub, no estos pesos.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Vision-language model (torre de visión + decodificador transformer); detalles no disponibles |
+| Parametros totales | no disponible (el modelo base retirado tiene 256M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (segun etiqueta del repositorio) |
-
-Nota adicional: el tamaño del repositorio es de 136,2 GB, dato verificado en la página de Hugging Face.
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Resolucion de entrada | 768 px (reentrenamiento fallido) |
+| Estado | abandonado; checkpoints no utilizables |
+| Tamano del repositorio | 450,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo, los datos de entrenamiento, el número de tokens procesados ni las técnicas de alineación empleadas (RLHF, DPO, etc.). El nombre "TinyDoc-VLM-768" sugiere una arquitectura multimodal que combina visión y lenguaje para tareas de comprensión de documentos, con una dimensión interna de 768, pero esta es una inferencia basada en la nomenclatura y no en documentación oficial. Tampoco se conocen innovaciones técnicas específicas del modelo.
+La model card describe un modelo de dos componentes: una torre de visión que extrae características de la imagen del documento y un decodificador de lenguaje que genera texto. No se especifican la familia de la torre de visión, la profundidad del decodificador, el número de tokens de entrenamiento ni la composición del dataset.
+
+El dato técnico central es el fallo de inicialización: la torre de visión producía salidas constantes independientemente de la entrada, de modo que el decodificador no recibía señal visual alguna y acabó memorizando el texto. El entrenamiento se interrumpió y no se aplicaron fases posteriores de ajuste. No hay información sobre RLHF, DPO ni ninguna innovación técnica, porque el run no llegó a completarse.
 
 ## Capacidades
 
-No se dispone de información verificable sobre las capacidades del modelo. Por el nombre, podría inferirse que está diseñado para tareas de visión-lenguaje aplicadas a documentos (OCR, extracción de información, respuesta a preguntas sobre documentos), pero no hay confirmación oficial. No se documentan capacidades como generación de código, tool calling, razonamiento multi-paso, ni soporte multilingüe.
+- Ninguna capacidad utilizable. El modelo no procesa imágenes de forma efectiva: la torre de visión está muerta y emite características constantes.
+- Generación de texto: solo reproducción memorizada del corpus de entrenamiento, sin condicionamiento visual real.
+- Comprensión de documentos: no funcional. El modelo base de 384 px obtuvo 0,0 % en OCRBench.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles.
+- Capacidades multilingües: no disponibles.
+- Modo thinking, visión funcional, audio: no disponibles.
 
 ## Casos de uso
 
-No se han publicado casos de uso específicos ni ejemplos de aplicación en la documentación disponible. Dado el nombre y el tamaño del repositorio, es plausible que el modelo esté orientado a tareas de análisis de documentos digitalizados, pero cualquier caso de uso concreto sería especulativo. Se recomienda consultar el repositorio directamente para obtener información actualizada o contactar con el autor.
+- Archivo histórico de experimentos fallidos: conservar los checkpoints como evidencia de un fallo de inicialización de la torre de visión en un pipeline de entrenamiento multimodal, útil para auditorías internas de I+D.
+- Análisis de fallos en investigación: estudiar cómo un decodificador puede memorizar texto cuando la señal visual es constante, como caso de estudio en cursos sobre entrenamiento de VLMs.
+- Reproducción de diagnósticos: verificar con scripts propios que las características de la torre de visión son constantes para entradas distintas, confirmando el diagnóstico del autor.
+- Comparación de estrategias de inicialización: usar el run como línea base negativa frente a inicializaciones correctas de torres de visión en experimentos controlados.
+- Documentación de prácticas de retirada de modelos: ejemplo de etiquetado correcto con retired-checkpoint y avisos explícitos de no uso.
+- Ningún caso de uso en producción, atención al cliente, extracción documental ni generación de código es viable con estos pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks para el modelo de 768 px en la información disponible. El único dato medido corresponde al modelo base retirado de 256M y 384 px:
+
+| Modelo | Benchmark | Resultado | Muestras |
+|---|---|---|---|
+| TinyDoc-VLM-256M (384 px, retirado) | OCRBench | 0,0 % | 1.000 |
+| TinyDoc-VLM-768-checkpoints | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-No se han publicado requisitos oficiales de hardware. Sin embargo, el tamaño del repositorio (136,2 GB) sugiere que el modelo necesita una cantidad considerable de VRAM para su carga completa en memoria. Una estimación orientativa, basada únicamente en el peso de los archivos, indicaría que se requiere al menos una GPU con 80 GB de VRAM (como una A100 o H100) para inferencia en precisión completa, o varias GPU en paralelo. No es probable que quepa en GPUs de consumo como la RTX 4090 (24 GB) incluso con cuantización, aunque no se dispone de información sobre cuantizaciones disponibles. Las opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) no están documentadas.
+- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros del modelo de 768 px.
+- GPU recomendadas: no disponibles. El repositorio de 450,3 GB corresponde a checkpoints acumulados, no a un único conjunto de pesos desplegable.
+- GPU de consumo: no evaluable sin conocer el tamaño real del modelo.
+- Opciones de despliegue: la librería declarada es transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables con información pública suficiente para establecer una comparativa fiable, dado que no se conocen las características técnicas de TinyDoc-VLM-768.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento del modelo de 768 px que permitan una comparación rigurosa. El propio autor descarta el modelo frente a su alternativa funcional, el SDK de extracción con grounding.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se especifican arquitectura, parámetros, licencia ni idiomas, lo que impide evaluar su idoneidad para producción.
-- Licencia no definida: no se indica si el modelo es de uso libre, comercial o restringido. Esto supone un riesgo legal para su adopción en entornos empresariales.
-- Riesgo de alucinación y sesgos: sin información sobre el dataset de entrenamiento, no es posible conocer los sesgos potenciales ni la fiabilidad de las respuestas.
-- Soporte y mantenimiento inciertos: el modelo tiene un número muy bajo de descargas y ningún "like", lo que sugiere una comunidad de usuarios mínima y posible falta de soporte.
-- Tamaño considerable (136,2 GB): requiere infraestructura de alto rendimiento, lo que limita su uso en entornos con recursos moderados.
-- Fecha de publicación futura: el modelo fue creado en agosto de 2026, lo que puede indicar que es un proyecto experimental o que la fecha está mal registrada. Se recomienda verificar la autenticidad del repositorio.
+- Modelo abandonado: el autor indica explícitamente "Do not use". Los checkpoints no son aptos para inferencia ni para evaluación.
+- Torre de visión muerta: salida constante para cualquier imagen, lo que invalida toda tarea de comprensión documental.
+- Memorización de texto: el decodificador reproduce el corpus de entrenamiento, con riesgo alto de filtración de datos y de contenido incorrecto.
+- Sin datos de sesgo, alucinación o cobertura idiomática: no se han publicado evaluaciones.
+- Licencia Apache 2.0 declarada, que permite uso comercial, pero el estado técnico del modelo hace inviable cualquier uso en producción.
+- Tamaño del repositorio de 450,3 GB: la descarga es costosa y no aporta un modelo funcional.
+- El modelo base de 256M también está retirado, con 0,0 % en OCRBench, por lo que no constituye una alternativa válida.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/eulogik/TinyDoc-VLM-768-checkpoints
+- Modelo base retirado: https://huggingface.co/eulogik/TinyDoc-VLM-256M
+- SDK de extracción con grounding: https://github.com/eulogik/TinyDoc-VLM

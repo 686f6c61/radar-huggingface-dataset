@@ -1,111 +1,90 @@
 # OrakulStorm/Master-Weights-Experimental-SencneS
 
 ## Resumen
+Master-Weights-Experimental-SencneS es una coleccion de adaptadores LoRA de rango extremadamente alto (entre r1280 y r2048) entrenados sobre el modelo de difusion FLUX.2-dev de Black Forest Labs, que segun la model card cuenta con 32.000 millones de parametros. La desarrolla Orakul Studio, un estudio con sede en Chernihiv (Ucrania), y su objetivo no es aprender estilos genericos sino reproducir la textura fisica de la pintura al oleo: impasto grueso, direccion de las pinceladas, brillo de la pintura seca y la trama del lienzo. El repositorio incluye variantes especializadas en Ivan Aivazovsky (dinamica de tormentas y refraccion de la luz en el agua) y Vincent van Gogh (relieve escultorico de la pintura y color vibrante).
 
-Master-Weights-Experimental-SencneS es un repositorio publicado por OrakulStorm (Orakul Studio, Chernihiv, Ucrania) que no contiene un modelo independiente, sino una colección de adaptadores LoRA de rango extremo (r1280 a r2048) entrenados sobre el modelo de difusión FLUX.2-dev de Black Forest Labs. El objetivo declarado no es imitar paletas de color o estilos superficiales, sino reproducir la textura física tridimensional de la pintura al óleo: impasto grueso, dirección de las pinceladas, brillo de la pintura seca y trama del lienzo. Para ello los adaptadores se entrenan con matrices de rango muy alto, hasta 12.480 millones de parámetros entrenables en el caso del adaptador de rango 2048, lo que según el autor cubre cerca del 50 % de la capacidad del modelo base.
+La propuesta tecnica es inusual: frente a los LoRA convencionales de rango 32-128, estos adaptadores llegan a r2048 con hasta 12.480 millones de parametros entrenables, lo que segun el autor cubre cerca del 50 % de la capacidad del modelo base. El repositorio pesa 319,9 GB e incorpora ademas una version destilada de rango 128 mediante descomposicion SVD, pensada para conservar los matices artisticos con un coste de inferencia mucho menor.
 
-La colección incluye cuatro variantes organizadas por artista: Aivazovsky r1280 (~7.800 millones de parámetros) y r1536 (~9.300 millones), y Van Gogh r1792 (~10.920 millones) y r2048 (12.480 millones, archivo de aproximadamente 24 GB). El repositorio completo ocupa 217,7 GB y cada adaptador se distribuye en precisión completa bf16, sin cuantización, lo que explica su tamano desproporcionado frente a un LoRA convencional de rango 32-128.
-
-El interés de esta ficha es acotado pero claro: es un caso extremo de entrenamiento de adaptadores de alto rango ejecutado, según el autor, en una única GPU de consumo (RTX 4090 de 24 GB) junto a 128 GB de RAM DDR5, mediante un gestor asíncrono de memoria CUDA, optimizador AdamW de 8 bits y offloading de doble búfer con ratio 0,91. Se trata de un modelo experimental con 2 descargas y 1 like en el momento de la consulta, y sin resultados de benchmarks publicados.
+Es relevante ahora porque explora los limites practicos del ajuste fino de difusion a gran escala sobre hardware de consumo (una unica RTX 4090 de 24 GB con 128 GB de RAM DDR5) y porque publica el estado completo de entrenamiento (pesos, estado del optimizador y configuracion) para reanudar el entrenamiento desde el paso 2000.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA de alto rango (delta W = B · A) sobre el modelo de difusión FLUX.2-dev; el autor denomina a la base "FLUX.2D (32B parámetros)" |
-| Parametros totales | No aplica como modelo único: el repositorio contiene 4 adaptadores LoRA de 7,8 B a 12,48 B de parámetros entrenables cada uno, sobre un modelo base de 14 B o 32 B segun la referencia del autor (dato ambiguo en la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image, sin contexto de texto declarado) |
-| Tipos de cuantizacion | Sin cuantización: entrenamiento e inferencia en bf16 a precisión completa; el autor aplica una descomposición SVD para comprimir la matriz delta, no cuantización |
+| Arquitectura | LoRA sobre FLUX.2-dev (modelo de difusion transformer, FLUX.2D) |
+| Parametros totales | 32.000 millones (modelo base, segun la model card) |
+| Parametros activos | No aplica (no es MoE); adaptadores de 7.800 a 12.480 millones de parametros entrenables segun rango |
+| Longitud de contexto | No disponible (modelo text-to-image) |
+| Tipos de cuantizacion | No se entrena con cuantizacion (bf16 forzado); la model card no documenta variantes cuantizadas |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No confirmado explícitamente; el repositorio declara `library_name: diffusers` y pesos bf16 de precisión completa, con factorización en los pares de matrices W_B y W_A |
-
-Variantes incluidas en el repositorio:
-
-| Adaptador | Rango | Parametros entrenables | Tamano de archivo declarado |
-|---|---|---|---|
-| Aivazovsky r1280 | 1280 | ~7,8 B | No disponible |
-| Aivazovsky r1536 | 1536 | ~9,3 B | No disponible |
-| Van Gogh r1792 | 1792 | ~10,92 B | No disponible |
-| Van Gogh r2048 | 2048 | 12,48 B | ~24 GB |
+| Formato de pesos | Safetensors (libreria diffusers) |
+| Rangos disponibles | r128 (destilado), r1280, r1536, r1792, r2048 |
+| Tamano del repositorio | 319,9 GB |
+| Resolucion de generacion | 1024 x 1024 |
+| Pasos recomendados | 20 (hasta 40 en ComfyUI/Forge) |
+| CFG recomendado | 3,5 |
+| Peso LoRA recomendado | 0,01 (equilibrio) a 1,0 (impasto maximo) |
 
 ## Arquitectura y entrenamiento
+Los adaptadores se aplican sobre FLUX.2-dev, un modelo de difusion de tipo transformer con 32.000 millones de parametros segun la documentacion del autor. Cada LoRA se entrena a un rango muy superior al habitual: r1280 equivale a unos 7.800 millones de parametros, r1536 a 9.300 millones, r1792 a 10.920 millones y r2048 a 12.480 millones (fichero de aproximadamente 24 GB). La tesis del autor es que el rango bajo captura paletas y estilo superficial, el rango 512 captura la mecanica del pincel y solo a partir de r1280 se aprende la "presion y el gesto 3D" del pintor.
 
-El modelo base es FLUX.2-dev de Black Forest Labs, un modelo de difusión text-to-image con arquitectura transformer. Sobre él se entrenan adaptadores LoRA cuya matriz de actualización es ΔW = B · A, con rangos entre 1280 y 2048. La innovación técnica declarada por el autor es precisamente ese rango extremo: según la model card, el rango 32-128 aprende paletas de color y estilo superficial, el rango 512 aprende mecánica de pincel, y el rango 1280-2048 aprende el "gesto físico" del artista, incluyendo presión, dirección de la espátula y relieve del óleo. En el rango 2048 el adaptador cubre, segun el autor, cerca del 50 % de la capacidad del modelo base.
-
-El pipeline de entrenamiento descrito incluye un gestor asíncrono de memoria CUDA, optimizador AdamW de 8 bits, offloading de doble búfer con ratio 0,91 y forzado de precisión bf16 sin cuantización, ejecutado sobre una única RTX 4090 de 24 GB más 128 GB de RAM DDR5. El repositorio también documenta una etapa de compresión por descomposición en valores singulares: la matriz delta se factoriza como ΔW = U · S · V^T y la energía se reparte de forma simétrica mediante la raíz cuadrada de los valores singulares, de modo que W_B = U_r · √S_r y W_A = √S_r · V_r^T. No se especifican en la información disponible el número de tokens o imágenes de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no procede en un modelo de difusión, pero no se documenta ningún ajuste por preferencias).
-
-Existe una discrepancia no resuelta en la propia model card: el texto de presentación habla de adaptadores "entrenados sobre modelos FLUX de 14B parámetros", mientras que el apartado de especificaciones técnicas indica "FLUX.2D (32B parámetros)". No hay información adicional que permita determinar cuál de las dos cifras describe correctamente el modelo base.
+El entrenamiento se realizo en una unica GPU de consumo (RTX 4090, 24 GB de VRAM) con 128 GB de DDR5, mediante un pipeline propio que combina un gestor asincrono de memoria CUDA, optimizador AdamW de 8 bits y offloading de doble buffer con ratio 0,91, todo en bf16 sin cuantizacion. El repositorio incluye un paquete de entrenamiento reanudable con pesos, estado del optimizador y ficheros YAML, ademas de una variante destilada a rango 128 obtenida por descomposicion de matrices de bajo rango (SVD) que busca preservar los matices sin el coste de los adaptadores completos. No se documentan el numero de imagenes de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO, algo que no aplica a un modelo de difusion.
 
 ## Capacidades
-
-- Generación de imágenes text-to-image mediante difusión, heredada del modelo base FLUX.2-dev.
-- Reproducción de estilo pictórico con énfasis en textura física: impasto grueso, relieve escultórico de la pintura, trama de lienzo o arpillera y brillo del óleo.
-- Especialización por artista: la variante Aivazovsky se orienta a dinámica de tormentas, refracción de la luz en el agua, translucidez de las olas y atmósfera marítima; la variante Van Gogh se orienta a empaste espeso, capas de color vibrantes y pincelada expresiva violenta.
-- Ajuste del peso del adaptador en inferencia entre 0,7 y 1,0, lo que permite modular la intensidad del efecto sin reentrenar.
-- No se documenta soporte de tool calling, function calling, uso como agente, razonamiento multi-paso ni capacidades de audio o vídeo.
-- Capacidades multilingües: no disponible. Al ser un modelo de generación de imágenes, la cobertura idiomática dependería del codificador de texto del modelo base, que no se detalla.
-- No se declara ningún modo de razonamiento explícito ni modo "thinking".
+- Generacion de imagenes text-to-image a 1024 x 1024 sobre FLUX.2-dev.
+- Reproduccion de textura fisica de pintura: impasto, direccion de espátula, brillo de oleo y trama de lienzo.
+- Estilo Aivazovsky: dinamica de tormentas, refraccion de la luz en el agua, translucidez de las olas y atmosfera marina.
+- Estilo Van Gogh: relieve escultorico de la pintura, capas de color vibrante y pinceladas expresivas.
+- Control fino del efecto mediante el peso del LoRA (de 0,01 a 1,0) y el rango elegido.
+- Compatibilidad con ComfyUI y Forge mediante la libreria diffusers.
+- Reanudacion y extension del entrenamiento con el paquete completo de pesos, optimizador y configuracion.
+- No dispone de tool calling, capacidades de agente, vision de entrada ni modo de razonamiento: es exclusivamente generacion de imagenes.
 
 ## Casos de uso
-
-- Reproducción artística de alta fidelidad para impresión: la variante Van Gogh r2048 genera renders a 8K con relieve de óleo y trama de lienzo, adecuados para láminas, pósteres o ediciones limitadas donde la textura superficial es el valor diferencial.
-- Ilustración marina y atmosférica: la variante Aivazovsky r1536 está entrenada específicamente para refracción de luz en el agua y translucidez de olas, útil en portadas editoriales, ilustración de libros o concept art de escenas marítimas.
-- Concept art para videojuegos y cine: la capacidad de generar pincelada expresiva y empaste físico permite producir arte conceptual con acabado pictórico sin postproceso manual de textura.
-- Previsualización de encargos pictóricos: un estudio puede generar variantes de una obra en estilo Van Gogh o Aivazovsky para que el cliente apruebe composición y tratamiento antes de pintar el original.
-- Pipelines de estilo en ComfyUI o Forge: el adaptador se integra como nodo LoRA sobre FLUX.2-dev con sampler dpmpp_3m_sde_gpu, scheduler linear_quadratic, 35-40 pasos y CFG 3,5, lo que permite incorporarlo a flujos de generación por lotes.
-- Aumento de dataset sintético: generar imágenes con textura de óleo realista para entrenar otros modelos de estilo, segmentación de texturas o modelos de superresolución especializados en pintura.
-- Investigación sobre adaptación de alto rango: el repositorio es un caso de estudio sobre hasta qué punto un LoRA puede absorber capacidad del modelo base (hasta ~50 % en r2048) y sobre técnicas de compresión SVD de matrices delta.
-- Pruebas de estrés de memoria en inferencia: los archivos de 10-24 GB por adaptador sirven para medir offloading, swapping y gestión de VRAM en despliegues de consumo.
+- Reproduccion de obra pictorica con textura fisica: usar el LoRA r2048 de Van Gogh con peso 1,0 para generar imagenes que simulan relieve de oleo y trama de lienzo, utiles en estudios de conservacion o divulgacion artistica.
+- Previsualizacion de cuadros marinos: el adaptador de Aivazovsky r1536 permite generar escenas de tormenta con refraccion de luz realista para ilustracion editorial o portadas.
+- Diseno de material grafico con estetica de museo: integrar el LoRA en ComfyUI con 20 pasos y CFG 3,5 para producir laminas decorativas de alta resolucion con acabado pictorico.
+- Prototipado de estilos en produccion audiovisual: el adaptador destilado r128 ofrece un equilibrio entre fidelidad y coste para iterar rapidamente en storyboards con estetica de oleo.
+- Investigacion sobre ajuste fino de difusion: el paquete reanudable (pesos, optimizador y YAML) permite estudiar el efecto del rango en la calidad de textura y extender el entrenamiento desde el paso 2000.
+- Formacion y demostraciones tecnicas: el repositorio sirve como caso de estudio de entrenamiento de LoRA de rango extremo en una sola GPU de consumo con offloading y AdamW de 8 bits.
+- Generacion de assets para videojuegos o entornos virtuales: texturas de lienzo y pintura con relieve para materiales PBR o fondos de escena.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una galería de imágenes de ejemplo (renders de Aivazovsky r1536) como única evidencia cualitativa, pero no aporta métricas cuantitativas como FID, CLIP score, MMLU, HumanEval ni comparaciones numéricas con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una galeria de renders a 8K como muestra cualitativa, pero no proporciona metricas como FID, CLIP score ni comparaciones numericas.
 
 ## Requisitos de hardware
-
-- VRAM: no se declara una cifra exacta de inferencia. Cada adaptador requiere cargar entre ~7,8 B y 12,48 B de parámetros entrenables, con archivos individuales de hasta ~24 GB (Van Gogh r2048). A eso hay que sumar el modelo base FLUX.2-dev.
-- GPU empleada para el entrenamiento: una única NVIDIA RTX 4090 de 24 GB, acompañada de 128 GB de RAM DDR5 y offloading de doble búfer con ratio 0,91. El autor indica que, dado el tamano de los adaptadores (10-24 GB), el sistema necesita RAM suficiente para cargar los pesos en memoria.
-- GPU recomendadas: no se especifican. Por el tamano de los pesos, un despliegue sin offloading agresivo requeriría GPUs de 24 GB o más (RTX 4090, RTX 5090, A100 40/80 GB, H100); con offloading a RAM, el entrenamiento se completó en una 4090, por lo que la inferencia con gestión de memoria debería ser viable en hardware de consumo de gama alta.
-- Cabe en GPU de consumo: sí, al menos en RTX 4090 de 24 GB con offloading, segun la evidencia del propio entrenamiento. Para el adaptador r2048 (~24 GB de archivo) es previsible que haga falta offloading parcial a RAM del sistema.
-- Opciones de despliegue: diffusers (librería declarada por el repositorio), ComfyUI y Forge, que son los entornos para los que el autor proporciona ajustes de inferencia.
-- Parámetros de inferencia recomendados: peso LoRA entre 0,7 y 1,0 (1,0 para máxima textura física), sampler dpmpp_3m_sde_gpu, scheduler linear_quadratic, 35-40 pasos, CFG 3,5, sobre FLUX.2 Dev.
-- Latencia y throughput: no disponibles. No se publican tiempos por imagen ni imágenes por segundo.
+- VRAM: el modelo base FLUX.2-dev de 32.000 millones de parametros en bf16 requiere del orden de 64 GB solo para los pesos, por lo que no cabe en una GPU de consumo sin offloading o cuantizacion del base.
+- Los adaptadores LoRA pesan entre 10 GB y 24 GB (r2048), y deben cargarse en memoria junto al modelo base; la model card recomienda disponer de RAM suficiente para alojar los pesos.
+- GPU recomendadas: A100 80 GB o H100 para inferencia comoda del base sin offloading; RTX 4090 24 GB solo con tecnicas de offloading y RAM de sistema abundante (el autor entreno con 128 GB DDR5).
+- Cabe en GPU de consumo (RTX 4090, 24 GB) unicamente con offloading y siempre que el base se cargue en bf16 o cuantizado; el adaptador r2048 de 24 GB no cabe por si solo en 24 GB de VRAM.
+- Despliegue: diffusers, ComfyUI y Forge; sampler recomendado dpmpp_3m_sde_gpu con scheduler linear_quadratic.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La información disponible solo permite comparar las variantes dentro del propio repositorio y con las categorías de rango que describe el autor. No se han encontrado en la búsqueda web adaptadores alternativos comparables con datos verificables.
-
-| Modelo / categoria | Rango | Parametros entrenables | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aivazovsky r1280 (esta coleccion) | 1280 | ~7,8 B | No aplica (text-to-image) | Apache 2.0 | Hugging Face |
-| Aivazovsky r1536 (esta coleccion) | 1536 | ~9,3 B | No aplica | Apache 2.0 | Hugging Face |
-| Van Gogh r1792 (esta coleccion) | 1792 | ~10,92 B | No aplica | Apache 2.0 | Hugging Face |
-| Van Gogh r2048 (esta coleccion) | 2048 | 12,48 B | No aplica | Apache 2.0 | Hugging Face |
-| LoRA convencional de estilo (referencia generica citada por el autor) | 32-128 | No disponible | No aplica | Depende del autor | No disponible |
-| LoRA de tecnica de pincel (referencia generica citada por el autor) | 512 | No disponible | No aplica | Depende del autor | No disponible |
-| Modelo base FLUX.2-dev | No aplica | No disponible | No disponible | No disponible en esta ficha | Hugging Face (Black Forest Labs) |
+| Master-Weights-Experimental-SencneS | 32.000 M (base) + LoRA de 7.800-12.480 M | 1024 x 1024 | LoRA de rango extremo sobre FLUX.2-dev | Apache 2.0 | Hugging Face, 74 descargas |
+| FLUX.2-dev (modelo base) | 32.000 M | No disponible | Difusion text-to-image | No disponible en la informacion | Hugging Face |
+| LoRA convencionales de estilo (rango 32-128) | Depende del base | Depende del base | Adaptadores de bajo rango | Variable | Ecosistema amplio |
+| Variante destilada r128 del mismo repositorio | Reducida respecto a r2048 | 1024 x 1024 | LoRA destilado por SVD | Apache 2.0 | Incluida en el repositorio |
 
-Rendimiento comparado: no disponible. No hay métricas publicadas que permitan afirmar que los adaptadores de rango alto superen objetivamente a alternativas de rango bajo más allá de la afirmación cualitativa del autor sobre reproducción de textura física.
+No se dispone de datos de rendimiento comparativo para establecer diferencias cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
-
-- Modelo experimental y de nicho: 2 descargas y 1 like en el momento de la consulta, sin validación independiente conocida.
-- Ambigüedad documental sobre el modelo base: la model card menciona simultáneamente FLUX de 14B parámetros y "FLUX.2D (32B parámetros)". No se puede confirmar cuál es correcta.
-- Ausencia total de métricas: no hay benchmarks, FID, CLIP score ni comparaciones cuantitativas. La única evidencia son imágenes de ejemplo seleccionadas por el autor.
-- Riesgo de sobreajuste al estilo del artista: un adaptador que cubre hasta el 50 % de la capacidad del modelo base puede degradar la diversidad de las salidas o reproducir composiciones del dataset de entrenamiento.
-- Sin información sobre el dataset: no se documentan imágenes de entrenamiento, licencias de las obras de referencia, número de pasos ni composición. Existe riesgo legal si el entrenamiento usó obras protegidas, a pesar de que la licencia del repositorio sea Apache 2.0.
-- Sesgos: no disponibles. No se documenta ningún análisis de sesgo demográfico, cultural o estilístico.
-- Alucinación: aplicable en el sentido de generación de detalles pictóricos inexistentes o anatómicamente incorrectos, inherente a los modelos de difusión; no se cuantifica.
-- Compatibilidad: los ajustes proporcionados (dpmpp_3m_sde_gpu, linear_quadratic, CFG 3,5) están pensados para ComfyUI y Forge. Otros entornos pueden requerir ajuste manual.
-- Coste de recursos: adaptadores de 10-24 GB por variante, con entrenamiento verificado en una 4090 más 128 GB de RAM y offloading. No es un despliegue ligero y el autor advierte explícitamente de la necesidad de RAM suficiente.
-- Licencia Apache 2.0 en el repositorio, pero sujeta a las condiciones del modelo base FLUX.2-dev, que deben verificarse por separado antes de un uso comercial.
-- Idiomas: no disponibles. El comportamiento multilingüe de los prompts depende del codificador de texto del modelo base y no está documentado aquí.
-- Fecha de creación declarada: 20 de septiembre de 2026, posterior a la fecha de referencia habitual; conviene verificar la vigencia y el estado del repositorio antes de integrarlo en producción.
+- El repositorio pesa 319,9 GB y los adaptadores individuales llegan a 24 GB, lo que exige almacenamiento y RAM considerables.
+- El entrenamiento se realizo en una sola RTX 4090 con offloading; no hay validacion independiente de la calidad ni de la estabilidad de los adaptadores.
+- La model card no documenta el dataset de entrenamiento, el numero de imagenes ni posibles sesgos artisticos o culturales.
+- Riesgo de sobreajuste al estilo: con pesos altos (1,0) puede degradar la geometria y la anatomia del modelo base; el autor recomienda 0,01 para equilibrio.
+- La ficha del autor esta redactada en ingles con fragmentos en ruso y no detalla limitaciones de idioma ni de prompt.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones de FLUX.2-dev para uso comercial, ya que el adaptador depende del modelo base.
+- No hay garantia de soporte a largo plazo ni de mantenimiento del repositorio; el autor lo etiqueta como experimental.
+- Las imagenes generadas pueden reproducir el estilo de artistas historicos fallecidos; evaluar implicaciones de derechos de imagen en contextos comerciales.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/OrakulStorm/Master-Weights-Experimental-SencneS
-- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-dev
-- No se han encontrado papers, blogs, repositorios ni demos adicionales relevantes en la búsqueda web realizada; los resultados obtenidos correspondían a contenidos sin relación con el modelo.
+- Carpeta de pesos destilados: https://huggingface.co/OrakulStorm/Master-Weights-Experimental-SencneS/tree/main/Distilled-weights
+- Modelo base FLUX.2-dev: https://huggingface.co/black-forest-labs/FLUX.2-dev
+- Herramienta de entrenamiento del autor: https://github.com/OrakulStudio/AI-Toolkit-Windows11
+- Perfil en Civitai: https://civitai.com/user/ORAKUL_STUDIO

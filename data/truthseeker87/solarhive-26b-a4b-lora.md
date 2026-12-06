@@ -2,105 +2,117 @@
 
 ## Resumen
 
-SolarHive 26B A4B LoRA es un conjunto de adaptadores LoRA publicados por Truthseeker87 sobre el modelo base google/gemma-4-26b-a4b-it, un transformer de mezcla de expertos (MoE) con 25,2 mil millones de parametros totales y 3,8 mil millones activos (8 de 128 expertos). El fine-tuning especializa el modelo en gestion de energia solar comunitaria: produccion distribuida, almacenamiento en baterias compartidas, precios de red, inspeccion visual de paneles y coordinacion vecinal. Se desarrollo para el hackathon Gemma 4 Good organizado por Google DeepMind y Kaggle.
+SolarHive 26B A4B LoRA es un conjunto de adaptadores LoRA publicados por Truthseeker87 sobre el modelo base google/gemma-4-26B-A4B-it, un transformer de tipo mezcla de expertos (MoE) con 25,2 mil millones de parametros totales y 3,8 mil millones activos por token. El fine-tune especializa el modelo en gestion de energia solar comunitaria: produccion fotovoltaica distribuida, almacenamiento en baterias compartidas, precios de red, inspeccion visual de paneles y coordinacion energetica vecinal. El repositorio contiene unicamente los adaptadores (4,2 GB en safetensors), no los pesos completos, por lo que requiere descargar el modelo base para su uso.
 
-El repositorio contiene unicamente los adaptadores (4,2 GB en safetensors), no los pesos completos, por lo que es imprescindible descargar el modelo base para utilizarlos. El entrenamiento se realizo con Unsloth en BF16 sobre Google Colab Pro durante 7.198 segundos (unos 120 minutos), con una perdida convergida de 0,6956 y un conjunto de 1.727 ejemplos (1.713 de texto y 14 con imagen). El fine-tuning es exclusivamente textual: las capacidades de vision proceden del codificador visual del modelo base (unos 550 millones de parametros), que los adaptadores no modifican.
+El proyecto se enmarco en el hackathon Gemma 4 Good organizado por Google DeepMind y Kaggle, y su objetivo practico es actuar como asesor energetico conversacional para microrredes solares en barrios residenciales. El entrenamiento se realizo con Unsloth en BF16 sobre Google Colab Pro, con 1.727 ejemplos del dataset solarhive-community-solar-multimodal y una perdida final de 0,6956. La sintonizacion es exclusivamente de texto: el codificador visual del modelo base (unos 550 millones de parametros) no se modifico, de modo que las capacidades de VQA provienen integramente de Gemma 4 y no fueron evaluadas por el autor.
 
-La relevancia del proyecto es doble: por un lado, demuestra un flujo completo de especializacion de un MoE multimodal grande con recursos limitados (Colab); por otro, aborda un dominio concreto y poco cubierto como es la gestion energetica comunitaria con function calling sobre cinco herramientas de energia. La licencia MIT de los adaptadores facilita su reutilizacion, aunque el modelo base queda sujeto a la licencia de Gemma 4 de Google.
+La relevancia actual del modelo es doble: por un lado demuestra el patron de especializacion barata mediante LoRA sobre un MoE grande con function calling nativo; por otro, ilustra los riesgos de presentar metricas de validacion internas y no ciegas como si fueran benchmarks, algo que la propia model card reconoce de forma explicita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE sobre transformer (modelo base Gemma 4); adaptadores LoRA |
+| Arquitectura | Transformer MoE (mezcla de expertos), 8 de 128 expertos activos por token |
 | Parametros totales | 25,2 mil millones (modelo base) |
-| Parametros activos | 3,8 mil millones (8 de 128 expertos) |
+| Parametros activos | 3,8 mil millones por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para este repositorio (el proyecto menciona una variante GGUF separada para el modelo E4B) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | no disponible para este repositorio (el autor remite a la variante E4B GGUF para despliegue en borde) |
+| Idiomas soportados | ingles (unico idioma declarado) |
 | Licencia | MIT para los archivos SolarHive; Apache 2.0 para el modelo base Gemma 4 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA); libreria peft |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA); requiere el modelo base en BF16 o cuantizado |
+| Tamano del repositorio | 4,2 GB |
+| Libreria | peft |
+| Pipeline | image-text-to-text |
+| Dataset de entrenamiento | Truthseeker87/solarhive-community-solar-multimodal (1.727 ejemplos: 1.713 de texto y 14 con imagen) |
+| Perdida final de entrenamiento | 0,6956 |
+| Tiempo de entrenamiento | 7.198 segundos (aproximadamente 120 minutos) |
+| Hardware de entrenamiento | Google Colab Pro |
+| Descargas / likes | 74 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 25,2 mil millones de parametros totales y 3,8 mil millones activos por token, enrutando 8 de 128 expertos. Incorpora un codificador visual de unos 550 millones de parametros que habilita la entrada image-text-to-text. Los adaptadores LoRA se entrenaron con Unsloth en BF16, siguiendo la receta de ajuste supervisado de Vertex AI citada por el autor, y se aplican solo sobre la via textual.
+El modelo base es un transformer de mezcla de expertos con 25,2 mil millones de parametros totales y 3,8 mil millones activos, activando 8 de 128 expertos por token. Incorpora un codificador visual de aproximadamente 550 millones de parametros que dota al conjunto de capacidades multimodales de entrada imagen-texto. Los adaptadores LoRA se entrenaron con Unsloth en precision BF16, siguiendo la receta de ajuste supervisado de Vertex AI citada por el autor, y se aplican sobre el modelo base sin tocar el codificador visual.
 
-El conjunto de entrenamiento consta de 1.727 ejemplos del dataset Truthseeker87/solarhive-community-solar-multimodal: 1.713 ejemplos de texto y 14 con imagen. La perdida convergida reportada es 0,6956 tras 7.198 segundos de entrenamiento en Google Colab Pro. No se documentan tecnicas de RLHF, DPO ni decodificacion especulativa, ni el numero de tokens de entrenamiento mas alla del recuento de ejemplos. El autor indica explicitamente que el fine-tuning no modifica el codificador visual y que la evaluacion VQA no se puntuo.
+El corpus de entrenamiento consta de 1.727 ejemplos, de los cuales 1.713 son exclusivamente textuales y solo 14 incluyen imagen. Esta composicion explica que el autor declare el fine-tune como "text only" y que las capacidades de VQA no se hayan evaluado. No se documenta el numero total de tokens vistos, la composicion tematica del dataset ni si hubo fases de RLHF o DPO; la model card solo reporta la perdida de convergencia (0,6956) tras unas dos horas de entrenamiento en Colab Pro.
+
+La innovacion tecnica destacable no esta en la arquitectura, sino en el enfoque: especializar un MoE grande mediante adaptadores de bajo rango y function calling nativo para un dominio vertical (energia solar comunitaria), manteniendo intactas las capacidades generales del modelo base. El autor remite a una variante separada, SolarHive E4B GGUF, para despliegue en borde con Ollama.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre dominio energetico: produccion solar, estado de baterias, precios de red y coordinacion comunitaria.
-- Function calling sobre cinco herramientas de energia definidas por el proyecto, con esquemas pasados mediante `apply_chat_template(tools=[...])`.
-- Respuestas fundamentadas en herramientas que pueden citar valores de API en vivo.
-- Preguntas y respuestas visuales (VQA) heredadas del codificador visual del modelo base, no reforzadas por el fine-tuning y no evaluadas.
-- Razonamiento diagnostico sobre paneles y microredes (por ejemplo, checklist ante underperformance o acciones ante caida de frecuencia de red).
-- Capacidades generales del modelo base Gemma 4 26B A4B preservadas segun el autor.
-- Soporte multilingue limitado al ingles declarado en la model card.
+- Generacion de texto conversacional en ingles sobre energia solar, baterias, tarifas de red y coordinacion de microrredes.
+- Razonamiento de dominio: diagnosticos de bajo rendimiento de paneles, priorizacion de acciones ante nieve o humedad elevada, interpretacion de caidas de frecuencia de red.
+- Function calling nativo sobre cinco herramientas de energia definidas por el proyecto (por ejemplo, get_battery_state, get_solar_production, get_weather), con esquemas pasados mediante apply_chat_template.
+- Respuestas fundamentadas en datos en vivo de APIs cuando se invocan las herramientas correspondientes.
+- Capacidades multimodales de entrada imagen-texto heredadas del codificador visual del modelo base; no fueron evaluadas ni modificadas por el fine-tune.
+- Soporte de conversaciones multi-turno y de razonamiento en varios pasos orientado a la gestion energetica.
+- Capacidades multilingues: unicamente ingles declarado; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Asesor energetico vecinal: el modelo mantiene conversaciones multi-turno sobre produccion solar y estado de baterias, invocando `get_battery_state` o `get_solar_production` para responder con datos en vivo del microgrid comunitario.
-- Diagnostico de paneles: ante un hogar con bajo rendimiento sostenido (por ejemplo, un 22 % durante tres semanas), genera una lista de comprobacion de causas y pasos de inspeccion, apoyandose en el codificador visual para revisar imagenes de paneles.
-- Gestion de exportacion a red: responde cuando conviene dejar de exportar segun el estado de carga de la bateria y los precios, usando las herramientas de estado y produccion.
-- Planificacion estacional: prioriza acciones ante escenarios como invierno con nieve en los paneles, combinando datos meteorologicos (`get_weather`) con el estado del sistema.
-- Respuesta a eventos de red: interpreta caidas de frecuencia (por ejemplo, 59,8 Hz) y propone acciones para la microred, un caso de razonamiento operativo con contexto de dominio.
-- Integracion en asistentes de aplicacion movil o panel web: al ser adaptadores PEFT, se pueden cargar sobre el modelo base en un servicio de inferencia en la nube y exponer mediante API conversacional para vecinos.
-- Prototipado rapido de agentes energeticos: el formato de adaptadores y la licencia MIT permiten reutilizar el fine-tuning como punto de partida para otros dominios de sostenibilidad.
+- Asesoria energetica vecinal: el modelo mantiene conversaciones multi-turno con residentes de una comunidad solar, respondiendo dudas sobre produccion, excedentes y reparto de costes, apoyandose en su conocimiento de dominio y en las herramientas de consulta de estado de bateria.
+- Diagnostico de paneles con bajo rendimiento: ante una vivienda que rinde un 22 % por debajo de lo esperado durante tres semanas, el modelo genera una lista de comprobacion de diagnostico (sombras, suciedad, fallo de inversor) y puede solicitar datos de produccion via get_solar_production.
+- Gestion de almacenamiento compartido: decide cuando dejar de exportar a la red segun el estado de carga de la bateria y los precios, invocando get_battery_state para fundamentar la recomendacion.
+- Operacion ante eventos de red: interpreta caidas de frecuencia (por ejemplo, 59,8 Hz) y propone acciones de respuesta para la microrred, un escenario cubierto en las pruebas internas del autor.
+- Mantenimiento estacional: prioriza tareas ante nieve, humedad superior al 80 % o heladas, combinando conocimiento del dominio con consultas meteorologicas mediante get_weather.
+- Integracion en asistentes de operadores: el soporte de function calling permite conectarlo a paneles de control o chatbots internos que expongan las cinco herramientas de energia como endpoints, con el modelo decidiendo que herramienta invocar en cada turno.
+- Inspeccion visual asistida: aunque no evaluada, la via multimodal del modelo base permite adjuntar fotografias de paneles o capturas de curvas de produccion para obtener comentarios cualitativos, siempre con validacion humana.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos comprobaciones internas, no benchmarks publicos ni conjuntos retenidos. La mitad de preguntas y respuestas de cada puntuacion no se califica: el script solo registra que se generaron cinco respuestas. Solo se puntuan por codigo el enrutamiento de herramientas y las sondas When2Call.
+El autor no publica resultados sobre benchmarks publicos (MMLU, HumanEval, GSM8K u otros). Las unicas cifras son comprobaciones internas con prompts del propio proyecto, no ciegas y de una sola ejecucion a temperatura 1,0:
 
-| Comprobacion | Fecha | Preguntas y respuestas | Enrutamiento de herramientas | When2Call | Total |
-|---|---|---|---|---|---|
-| Notebook 2 (fine-tune) | Abril 2026 | 5 registradas, no calificadas | 3/3 | no incluido | 8/8 |
-| Notebook 3 (inferencia final) | Mayo 2026 | 5 registradas, no calificadas | 4/5 | 3/3 | 9/10 |
+| Prueba | Resultado | Naturaleza |
+|---|---|---|
+| Cuaderno de abril de 2026 (notebook 2) | 8/8: 5 respuestas de Q&A registradas (no calificadas) + 3/3 de enrutamiento de herramientas | Prompts del proyecto, no ciegos |
+| Ejecucion final de mayo de 2026 (notebook 3) | 9/10: 5 respuestas de Q&A registradas (no calificadas) + 4/5 de enrutamiento de herramientas + 3/3 en When2Call | Prompts del proyecto, no ciegos |
 
-Advertencias del propio autor: las dos comprobaciones usan prompts de proyecto distintos, no estan retenidos, las parafrasis de las sondas When2Call aparecen en los datos de entrenamiento y el emparejador When2Call es una comprobacion laxa por palabras clave. Cada puntuacion proviene de una unica ejecucion a temperatura 1,0. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Advertencias del propio autor: la mitad de Q&A no se califica (el script solo registra que se generaron cinco respuestas); las dos comprobaciones usan prompts de herramientas distintos; las parafrasis cercanas de las tres sondas When2Call aparecen en los datos de entrenamiento y el comparador es una comprobacion laxa por palabras clave. No se ha comparado el enrutamiento de herramientas contra el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia estructural, un MoE de 25,2 B en BF16 requiere del orden de 50 GB solo para pesos, y los adaptadores anaden 4,2 GB; las cifras exactas no estan documentadas.
-- GPU recomendadas: no especificadas por el autor. El entrenamiento se realizo en Google Colab Pro, lo que sugiere GPUs de gama alta de consumo o profesional (sin confirmar modelo).
-- Cabe en GPU de consumo: no disponible; el proyecto ofrece una via de borde separada mediante Ollama con el modelo E4B GGUF, no con estos adaptadores.
-- Opciones de despliegue: carga de adaptadores PEFT sobre el modelo base en un servicio en la nube (el autor menciona el Hugging Face Space del proyecto, ahora pausado). No se documentan vLLM, TGI ni llama.cpp para este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo base en BF16 ronda los 50 GB solo en pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits se situa en torno a 25-30 GB; en 4 bits, cerca de 15-18 GB. Estas cifras son estimaciones a partir del tamano de parametros, no datos publicados por el autor.
+- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) o RTX 3090 solo con cuantizacion de 4 bits y contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizacion de 4 bits; ajustado en GPUs de 16 GB y no viable en 8-12 GB.
+- Despliegue: el repositorio es PEFT, por lo que se carga con transformers + peft sobre el modelo base; para servicio en produccion se puede fusionar el adaptador y servir con vLLM o TGI; llama.cpp y Ollama no soportan directamente adaptadores PEFT de este modelo, y el autor remite a la variante SolarHive E4B GGUF para esa via.
+- Latencia y throughput: no disponibles; el autor solo reporta el tiempo de entrenamiento (7.198 segundos en Colab Pro), no metricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SolarHive 26B A4B LoRA (este) | 25,2 B totales / 3,8 B activos | no disponible | LoRA de dominio solar + function calling sobre Gemma 4 | MIT (adaptadores) / Apache 2.0 (base) | Hugging Face, 23 descargas |
-| google/gemma-4-26b-a4b-it | 25,2 B totales / 3,8 B activos | no disponible | Modelo base multimodal generalista | Apache 2.0 | Hugging Face / Kaggle |
-| SolarHive E4B GGUF | no disponible | no disponible | Variante de borde del mismo proyecto | no disponible | Hugging Face (repositorio del autor) |
+| SolarHive 26B A4B LoRA | 25,2 B totales / 3,8 B activos | no disponible | Energia solar comunitaria, function calling, texto | MIT (adaptadores) / Apache 2.0 (base) | Hugging Face, 74 descargas |
+| google/gemma-4-26B-A4B-it | 25,2 B totales / 3,8 B activos | no disponible | Proposito general, multimodal | Apache 2.0 | Hugging Face y Kaggle Models |
+| SolarHive E4B GGUF | no disponible | no disponible | Energia solar, despliegue en borde | no disponible | Hugging Face (mismo autor) |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada; el autor indica que no comparo el enrutamiento de herramientas contra el modelo base.
+La comparacion con alternativas de la misma categoria (adaptadores LoRA de dominio energetico sobre MoE abiertos) no esta disponible: no se han identificado en la informacion proporcionada otros modelos directamente comparables.
 
 ## Limitaciones y advertencias
 
-- El fine-tuning es solo textual: la VQA depende del codificador visual del modelo base y no fue evaluada; el autor afirma que el proyecto no puntuo VQA.
-- Las puntuaciones 8/8 y 9/10 no son benchmarks: las respuestas de conocimiento no se califican, los prompts no estan retenidos, las sondas When2Call se solapan con el entrenamiento y el emparejador es laxo. No deben citarse como rendimiento validado.
-- El autor reconoce que las respuestas fundamentadas en herramientas pueden contener numeros incorrectos.
-- Riesgo de alucinacion en cifras energeticas, precios y estados de bateria si las herramientas no responden o devuelven datos incompletos.
-- Idioma limitado al ingles; no se declara soporte de castellano.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia: los adaptadores son MIT, pero el uso del modelo base queda sujeto a la licencia de Gemma 4 de Google; conviene revisar sus terminos para uso comercial.
-- Dependencia estricta del modelo base google/gemma-4-26b-a4b-it; los adaptadores no son autonomos.
-- El Space de demostracion esta pausado y la via de borde recomendada usa otro modelo (E4B), no estos adaptadores.
-- Longitud de contexto no documentada, lo que dificulta planificar conversaciones largas o documentos extensos.
-- Proyecto de hackathon con 23 descargas y 0 likes: madurez y mantenimiento no garantizados.
+- El fine-tune es exclusivamente de texto: las 14 muestras con imagen del dataset no aportan entrenamiento visual efectivo, y las capacidades de VQA provienen del modelo base sin evaluar.
+- Las metricas 8/8, 9/10 y 10/10 no son benchmarks: los prompts no son ciegos, la parte de Q&A no se califica, las sondas When2Call tienen parafrasis en el entrenamiento y el comparador es laxo. No deben citarse como evidencia de rendimiento.
+- No se ha comparado el enrutamiento de herramientas contra el modelo base, por lo que no se puede atribuir la mejora al LoRA.
+- Riesgo de alucinacion en cifras: el propio autor advierte que las respuestas fundamentadas en herramientas pueden contener numeros incorrectos; requiere validacion contra las APIs de origen.
+- Idioma: solo ingles declarado; el uso en castellano no esta soportado ni evaluado.
+- Longitud de contexto no documentada; no se puede planificar el despliegue en escenarios de contexto largo sin verificacion previa.
+- Licencia: los adaptadores son MIT, pero el modelo base Gemma 4 se rige por la licencia de Google (Apache 2.0 segun la model card), con posibles terminos de uso aceptable que deben revisarse antes de un despliegue comercial.
+- El repositorio contiene solo adaptadores: sin el modelo base no es utilizable, y la fusion y cuantizacion para produccion corren a cargo del integrador.
+- La demo en Hugging Face Space esta pausada; no hay endpoint publico de prueba.
+- Proyecto de hackathon con 74 descargas y 0 likes: madurez y mantenimiento no garantizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Truthseeker87/solarhive-26b-a4b-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/Truthseeker87/solarhive-community-solar-multimodal
-- Modelo base en Hugging Face: https://huggingface.co/google/gemma-4-26b-a4b-it
-- Modelo base en Kaggle: https://kaggle.com/models/google/gemma-4
+- Variante E4B GGUF: https://huggingface.co/Truthseeker87/solarhive-e4b-gguf
+- Variante E4B Ollama (safetensors fusionados): https://huggingface.co/Truthseeker87/solarhive-e4b-ollama
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Repositorio GitHub del proyecto: https://github.com/youshen-lim/the-gemma4-good-hackathon-solarhive
+- Cuadernos de la ejecucion final: https://github.com/youshen-lim/the-gemma4-good-hackathon-solarhive/tree/main/archive/final_run
 - Hackathon Gemma 4 Good: https://kaggle.com/competitions/gemma-4-good-hackathon
 - Unsloth: https://unsloth.ai
-- Documentacion de Gemma 4 (model card): https://ai.google.dev/gemma/docs/core/model_card_4
+- Documentacion de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Blog de Gemma 4 en Hugging Face: https://huggingface.co/blog/gemma4
-- Repositorio del proyecto (notebooks archivados): https://github.com/youshen-lim/the-gemma4-good-hackathon-solarhive/tree/main/archive/final_run
-- Variante de borde GGUF: https://huggingface.co/Truthseeker87/solarhive-e4b-gguf
-- Variante E4B para Ollama: https://huggingface.co/Truthseeker87/solarhive-e4b-ollama
+- Blog de referencia sobre Gemma 4: https://huggingface.co/blog/gemma4
+- Articulo arXiv 2504.18851: https://arxiv.org/abs/2504.18851
+- Articulo arXiv 2512.14982: https://arxiv.org/abs/2512.14982
+- Articulo arXiv 2211.17192: https://arxiv.org/abs/2211.17192

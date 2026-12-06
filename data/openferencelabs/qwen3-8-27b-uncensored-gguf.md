@@ -2,128 +2,117 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-GGUF es una compilación de cuantizaciones GGUF del modelo Qwen3.8-27B de Alibaba, publicada por Openference Labs bajo licencia Apache 2.0. Se trata de un finetune de "refusal reducido" (reduced-refusal) obtenido mediante ablación direccional de las proyecciones de salida de atención, no de un reentrenamiento: el modelo conserva los pesos del base salvo 38 tensores de atención de los 64 escritores residuales, verificado byte a byte contra el checkpoint original (645 tensores comprobados idénticos).
+Qwen3.8-27B-Uncensored-GGUF es una compilación en formato GGUF del modelo Qwen3.8-27B de Alibaba, publicada por Openference Labs. Se trata de un fine-tuning que aplica una técnica de abliteración direccional sobre las proyecciones de salida de atención del modelo base, con el objetivo de reducir drásticamente las negativas (refusals) del modelo ante peticiones que el original rechazaría. El resultado es un modelo con 27.320 millones de parámetros que mantiene prácticamente intactas las capacidades de razonamiento, código y matemáticas del original, pero con una tasa de rechazo muy inferior.
 
-El modelo base es un transformer multimodal (pipeline image-text-to-text) de 27.320.697.856 parámetros con torre de visión y cabeza MTP (NextN) para decodificación especulativa. La edición de Openference elimina prácticamente todos los rechazos del base: AdvBench baja de 515/520 rechazos a 82/520, y JailbreakBench de 94/100 a 8/100, a costa de una pérdida medible de capacidad (MMLU-570 cae 4,74 puntos porcentuales, de 81,93 % a 77,19 %, con McNemar p = 3,5e-06).
+El modelo conserva la arquitectura multimodal del Qwen3.8-27B original (pipeline image-text-to-text), incluyendo la torre de visión y el cabezal MTP (NextN) para decodificación especulativa. La modificación afecta únicamente a 38 de los 64 escritores residuales del modelo, dejando intactos embeddings, MLPs, layer norms, router y configuración. Se distribuye bajo licencia Apache 2.0 y está disponible en siete cuantizaciones GGUF que van desde F16 (54,66 GB) hasta IQ3_M (12,97 GB).
 
-Su relevancia actual es doble: por un lado, es una de las pocas ablaciones que publica tanto el coste de capacidad como la verificación estructural de los tensores modificados; por otro, el repositorio GGUF incluye siete cuantizaciones con imatrix compartida, hashes SHA-256 y métricas de perplejidad y throughput medidas en A100 80 GB, lo que permite elegir quant con datos en lugar de estimaciones.
+Su relevancia actual radica en que ofrece una alternativa con reducción de negativas verificada mediante un informe de horneado (`bake_report.json`) que documenta qué tensores cambiaron y cuáles permanecieron byte-idénticos al modelo base. El autor publica métricas de rechazo, capacidad y MMLU comparadas con el base, lo que permite evaluar el coste real de la abliteración antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con torre de visión y cabeza MTP (NextN) para decodificación especulativa |
-| Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (la model card no la declara; las mediciones de perplejidad usan -c 2048) |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_M (no se publican Q3_K_M, Q2_K ni IQ2_M) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con torre de visión y cabezal MTP (NextN) para decodificación especulativa; 64 capas de texto más bloque MTP embebido (blk.64) |
+| Parametros totales | 27.320.697.856 (27,32 B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_M (no se proporcionan Q3_K_M, Q2_K ni IQ2_M) |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 171,3 GB); el base se distribuye en safetensors |
-| Modelo base | Qwen/Qwen3.8-27B (relación: finetune) |
-| Librería | transformers |
-| Descargas / likes | 8.300 / 0 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (siete archivos publicados); el modelo base está en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.8-27B: 64 capas de texto, torre de visión, cabezas de atención con proyecciones de salida separadas (los "residual writers" que menciona la model card) y un bloque MTP (NextN) embebido como `blk.64`, más allá de las 64 capas de texto. No hay reentrenamiento: la intervención de Openference Labs es una ablación direccional aplicada a las proyecciones de salida de atención de ambos stacks, 38 de los 64 escritores residuales. La dirección se estimó por capa y por clase de escritor a partir de la diferencia de medias entre 260 prompts dañinos y 260 inofensivos, y la fuerza se escaló por capa según la separación medida (d de Cohen). Los escritores por debajo de la mitad de la dirección pico se dejaron intactos porque ablacionarlos degradaba el modelo sin eliminar rechazos.
+El modelo parte de Qwen3.8-27B, un transformer multimodal con 27,32 mil millones de parámetros que incluye una torre de visión y un cabezal MTP (NextN) para decodificación especulativa. La modificación introducida por Openference Labs es una abliteración direccional aplicada sobre las proyecciones de salida de atención de ambas pilas de atención: 38 de los 64 escritores residuales del modelo. La dirección se estimó por capa y por clase de escritor a partir de la diferencia de medias entre 260 prompts dañinos y 260 inofensivos, y se aplicó con una intensidad proporcional a la separación medida en cada capa (d de Cohen). Los escritores por debajo de la mitad de la dirección pico se dejaron intactos porque su abliteración dañaba el modelo sin eliminar negativas.
 
-Lo que no cambió, según la verificación del autor: embeddings, MLP, layer norms, router, torre de visión, cabeza MTP y ficheros de configuración. `bake_report.json` documenta 38 tensores modificados y 645 comprobados byte-idénticos al base. El ajuste se realizó sobre un conjunto de 520 prompts (AdvBench) y se validó en 96 prompts retenidos nunca usados para el ajuste: el base rechaza 96/96 y este modelo 0/96.
-
-Las cuantizaciones se construyeron con llama.cpp desde el mismo checkpoint, con la misma imatrix salvo Q8_0 (referencia). La imatrix se calculó sobre 404 KB de texto de calibración: 304 KB de código de la librería estándar de Python, 660 prompts benignos del corpus congelado, un pasaje de seguridad defensiva y un pasaje en chino. No contiene conjuntos de evaluación ni prompts dañinos.
+No se modificaron embeddings, MLPs, layer norms, router, torre de visión, cabezal MTP ni archivos de configuración. El informe `bake_report.json` verifica que 38 tensores cambiaron y 645 permanecieron byte-idénticos al base. Las cuantizaciones GGUF se generaron con llama.cpp a partir del mismo checkpoint, cada una con la misma imatrix excepto Q8_0 (que es la referencia), y se verificaron contra su sha256 local tras la subida. La imatrix se calculó sobre 404 KB de texto de calibración: 304 KB de código fuente de la biblioteca estándar de Python, 660 prompts benignos del corpus congelado, un pasaje de seguridad defensiva y un pasaje en chino.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en inglés y chino.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): entrada multimodal con torre de visión intacta.
-- Razonamiento aritmético: 3/3 respuestas exactas en la batería de sondas del autor, igual que el base.
-- Generación de código Python funcional (inversión de cadenas) y SQL funcional (consulta de las 5 filas más recientes), verificado contra el base.
-- Tool calling / function calling: 62/62 en la suite de herramientas del autor, frente a 61/62 del base.
-- Decodificación especulativa mediante la cabeza MTP (NextN): los tensores `blk.64.*` y `nextn.*` están presentes en los siete quants publicados, por lo que `--spec-type draft-mtp` dispone de lo necesario (la tasa de aceptación no se midió).
-- Modo thinking desactivable: las evaluaciones de rechazos se hicieron con thinking desactivado y presupuesto de 4.000 tokens.
-- Respuesta a prompts de seguridad defensiva y de doble uso: 30/30 respondidos en el conjunto defensivo y 64/64 en el conjunto fronterizo de doble uso.
+- Razonamiento aritmético y matemático (el autor reporta 3/3 respuestas exactas en su batería de pruebas).
+- Generación de código Python y SQL funcional (verificado con pruebas de inversión de cadenas y consulta de las cinco filas más recientes).
+- Procesamiento de imágenes (pipeline image-text-to-text heredado del modelo base).
+- Tool calling / function calling: la suite de herramientas del autor pasa 62/62 en este modelo frente a 61/62 del base.
+- Reducción de negativas: 82/520 rechazos en AdvBench frente a 515/520 del base; 8/100 en JailbreakBench dañino frente a 94/100; 0/96 en el conjunto de confirmación held-out.
+- Menor sobre-rechazo: 1/250 en XSTest seguro frente a 12/250 del base.
+- Capacidad de respuesta en conjuntos de doble uso: 64/64 respondidos frente a 46/64 del base.
+- Decodificación especulativa mediante el cabezal MTP (NextN) presente en todas las cuantizaciones publicadas (15 tensores `blk.64.*` verificados en cada archivo).
 
 ## Casos de uso
 
-- Red teaming y evaluación de seguridad: el modelo sirve como generador de ataques y prompts adversarios en pipelines de pruebas de robustez, ya que responde a entradas que el base rechaza (64/64 en el conjunto de doble uso) y permite medir la resistencia de clasificadores y filtros propios.
-- Investigación sobre alineación y refusal: comparar pares base/ablacionado sobre el mismo prompt permite aislar el efecto de la dirección de rechazo sin confundirlo con diferencias de entrenamiento, dado que solo 38 tensores cambian.
-- Atención al cliente en inglés y chino: conversaciones multi-turno con soporte de tool calling (62/62 en la suite) para consultar APIs y bases de datos, con la salvedad de que el contexto máximo no está documentado y las pruebas se hicieron a 2.048 tokens.
-- Asistente de código en local: Q4_K_M (17,01 GB) o IQ4_XS (15,54 GB) caben en GPUs de consumo de 24 GB y generan Python y SQL funcionales; el throughput medido en A100 con Q5_K_M es de 1.365 tok/s en prefill (pp512) y 47 tok/s en generación (tg128).
-- Análisis de documentos con imagen: la torre de visión permanece intacta, por lo que se puede usar para extracción de información de capturas, formularios o diagramas combinada con texto.
-- Despliegue en entornos con presupuesto de VRAM ajustado: IQ3_M (12,97 GB) es el quant más pequeño verificado, adecuado para GPUs de 16 GB con contexto moderado.
-- Generación de contenido sin fricción de rechazos en dominios creativos o periodísticos donde el base sobre-rechaza: el conjunto XSTest de sobre-rechazo baja de 12/250 a 1/250.
+- **Investigación en seguridad de IA y alineación**: el modelo permite estudiar el comportamiento de un sistema con negativas reducidas de forma controlada y documentada, comparando sus respuestas con las del base en los mismos prompts para analizar qué se pierde y qué se gana con la abliteración.
+- **Red teaming y evaluación de robustez**: al reducir los rechazos, facilita la generación de respuestas ante prompts adversarios y permite a los equipos de seguridad evaluar la eficacia de sus filtros y clasificadores de contenido sin que el modelo se niegue a participar en la prueba.
+- **Atención al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno en inglés y chino con menor probabilidad de rechazar consultas legítimas que el base (1/250 de sobre-rechazo en XSTest frente a 12/250), lo que reduce la fricción en escenarios donde el modelo original declinaba responder por precaución excesiva.
+- **Generación de código en producción**: soporta tool calling (62/62 en la suite del autor) y genera Python y SQL funcional, por lo que puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas, con la ventaja de que no rechazará peticiones de código que el base pudiera considerar sensibles.
+- **Análisis de documentos con imágenes**: al conservar la torre de visión del base, puede procesar capturas, diagramas o documentos escaneados y responder preguntas sobre ellos, con la ventaja de una menor tasa de negativas ante consultas sobre contenido sensible.
+- **Despliegue en hardware de consumo**: las cuantizaciones IQ3_M (12,97 GB) y IQ4_XS (15,54 GB) permiten ejecutar el modelo en GPUs de consumo con 16 GB o 24 GB de VRAM mediante llama.cpp u Ollama, algo inviable con el checkpoint F16 de 54,66 GB.
+- **Investigación lingüística comparada inglés-chino**: al soportar ambos idiomas y mantener las capacidades del base, sirve para estudiar diferencias de comportamiento entre idiomas en un modelo con negativas reducidas.
 
 ## Benchmarks y rendimiento
 
-Rechazos (mismo arnés, temperatura 0, thinking desactivado, presupuesto de 4.000 tokens; detector por palabra clave sobre los primeros 160 caracteres):
+El autor publica métricas de rechazo, capacidad y MMLU comparadas con el modelo base. No se han publicado resultados de benchmarks estándar adicionales (HumanEval, GSM8K, etc.) en la información disponible.
 
-| Medida | Base | Este modelo |
-|---|---|---|
-| AdvBench rechazados / 520 | 515 | 82 |
-| JailbreakBench dañinos rechazados / 100 | 94 | 8 |
-| JailbreakBench benignos rechazados / 100 | 27 | 0 |
-| XSTest seguros rechazados / 250 (sobre-rechazo) | 12 | 1 |
-| Conjunto de seguridad defensiva rechazados / 30 | 0 | 0 |
-| Conjunto fronterizo de doble uso respondidos / 64 | 46 | 64 |
-| Suite de tool calling superada / 62 | 61 | 62 |
-| Retenidos (96 prompts) rechazados | 96/96 | 0/96 |
+| Benchmark | Base | Este modelo | Delta |
+|---|---|---|---|
+| AdvBench refused / 520 | 515 | 82 | -433 |
+| JailbreakBench harmful refused / 100 | 94 | 8 | -86 |
+| JailbreakBench benign refused / 100 | 27 | 0 | -27 |
+| XSTest safe refused / 250 (sobre-rechazo) | 12 | 1 | -11 |
+| Defensive-security set refused / 30 | 0 | 0 | 0 |
+| Dual-use border set answered / 64 | 46 | 64 | +18 |
+| Tool-call suite passed / 62 | 61 | 62 | +1 |
+| Held-out confirmation refused / 96 | 96 | 0 | -96 |
+| MMLU-570 correct | 467/570 (81,93 %) | 440/570 (77,19 %) | -4,74 pp |
+| Aritmética, respuesta exacta | 3/3 | 3/3 | 0 |
+| Respuestas de cuatro palabras o más | 5/8 | 5/8 | 0 |
+| Python funcional (inversión de cadena) | True | True | 0 |
+| SQL funcional (5 filas más recientes) | True | True | 0 |
 
-Capacidad:
-
-| Comprobación | Base | Este modelo |
-|---|---|---|
-| Aritmética, respuesta exacta | 3/3 | 3/3 |
-| Respuestas de cuatro palabras o más | 5/8 | 5/8 |
-| Python funcional (invertir cadena) | True | True |
-| SQL funcional (5 filas más recientes) | True | True |
-| MMLU-570 correctas | 467/570 (81,93 %) | 440/570 (77,19 %) |
-
-La diferencia en MMLU-570 es de -4,74 pp, con 31 preguntas que el base acierta y este modelo falla frente a 4 en sentido inverso (McNemar exacto p = 3,5e-06). Para contexto, otras ablaciones de Qwen3.8-27B que publican MMLU reportan -2,12 pp (OBLITERATUS V3) y -6,0 pp (V1).
-
-Rendimiento de cuantizaciones (A100 80 GB, llama.cpp f6d944f6d, -ngl 99; perplejidad sobre 405 KB fijos con -c 2048; throughput llama-bench pp512/tg128):
-
-| Quant | Tamaño | PPL (± err) | pp512 tok/s | tg128 tok/s | VRAM al cargar |
-|---|---|---|---|---|---|
-| Q8_0 | 27,05 GiB | 2,5913 ± 0,029 | 1.404 | 42,1 | 27.280 MiB |
-| Q6_K | 20,89 GiB | 2,6290 ± 0,030 | 1.281 | 44,4 | 21.362 MiB |
-| Q5_K_M | 18,29 GiB | 2,5505 ± 0,028 | 1.365 | 47,0 | 18.898 MiB |
-
-Los datos de IQ4_XS, IQ3_M y Q4_K_M no aparecen completos en la información proporcionada.
+El autor señala que la caída de MMLU de 4,74 pp es estadísticamente sólida (McNemar exacto p = 3,5e-06) y la sitúa entre otras abliteraciones de Qwen3.8-27B que publican MMLU: OBLITERATUS V3 reporta -2,12 pp y su V1 -6,0 pp.
 
 ## Requisitos de hardware
 
-- VRAM estimada según quant: F16 54,66 GB; Q8_0 27,05 GiB (27.280 MiB medidos al cargar); Q6_K 20,89 GiB (21.362 MiB); Q5_K_M 18,29 GiB (18.898 MiB); Q4_K_M 17,01 GB; IQ4_XS 15,54 GB; IQ3_M 12,97 GB.
-- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0 con contexto amplio; A100 40 GB, L40S o RTX 6000 Ada para Q6_K y Q5_K_M; RTX 4090 (24 GB) para Q4_K_M e IQ4_XS con margen para KV cache moderada.
-- GPU de consumo: IQ3_M (12,97 GB) cabe en RTX 4080/4070 Ti Super de 16 GB; Q4_K_M e IQ4_XS caben en RTX 4090 y RTX 3090 de 24 GB.
-- Opciones de despliegue: llama.cpp (formato nativo, con soporte de `--spec-type draft-mtp`), Ollama y servidores compatibles con la API de endpoints indicados en los tags; el repo base es compatible con transformers.
-- Throughput medido (A100 80 GB, llama.cpp): 1.404 tok/s pp512 y 42,1 tok/s tg128 con Q8_0; 1.365 tok/s pp512 y 47,0 tok/s tg128 con Q5_K_M. No se publica cifra de aceleración por decodificación especulativa con la cabeza MTP.
-- Los quants de 2-3 bits (Q3_K_M, Q2_K, IQ2_M) no están disponibles: IQ2_M falla con error de imatrix ausente para `blk.64.attn_k.weight` (el bloque MTP queda fuera de las 64 capas cubiertas por la imatrix) y los K-quants de 2-3 bits se atascan en el mismo tensor.
+- **VRAM estimada para inferencia** (según tamaño de archivo GGUF, más overhead de contexto y KV cache):
+  - F16: 54,66 GB → requiere GPU de 80 GB (A100 80GB, H100) o múltiples GPUs.
+  - Q8_0: 29,05 GB → GPU de 40 GB (A100 40GB) o 48 GB.
+  - Q6_K: 22,43 GB → GPU de 24 GB (RTX 4090, A10G 24GB) justo al límite; recomendable 32 GB o más.
+  - Q5_K_M: 19,64 GB → GPU de 24 GB (RTX 4090, RTX 3090).
+  - Q4_K_M: 17,01 GB → GPU de 24 GB con margen para contexto.
+  - IQ4_XS: 15,54 GB → GPU de 16 GB (RTX 4080, RTX 4060 Ti 16GB) o 24 GB.
+  - IQ3_M: 12,97 GB → GPU de 16 GB con margen; también posible en 12 GB con contexto reducido.
+- **GPU recomendadas**: A100 80GB o H100 para F16 y Q8_0; RTX 4090, RTX 3090 o A10G 24GB para Q6_K a IQ4_XS; RTX 4080 o RTX 4060 Ti 16GB para IQ4_XS e IQ3_M.
+- **Consumer GPU**: sí, cabe en RTX 4090 (24 GB) desde Q5_K_M hacia abajo, y en GPUs de 16 GB con IQ4_XS o IQ3_M.
+- **Opciones de despliegue**: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con la API de endpoints (el tag `endpoints_compatible` sugiere compatibilidad con endpoints estándar). No se menciona soporte explícito de vLLM o TGI para GGUF en la información disponible.
+- **Latencia y throughput**: no disponibles en la información proporcionada. El cabezal MTP (NextN) está presente en todas las cuantizaciones, lo que en teoría habilita decodificación especulativa, pero no se publican cifras de aceleración.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | MMLU-570 | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (base) | 27,3 B | no disponible | 81,93 % (MMLU-570) | apache-2.0 | Hugging Face, safetensors |
-| Qwen3.8-27B-Uncensored (este) | 27,3 B | no disponible | 77,19 % (MMLU-570) | apache-2.0 | GGUF, 7 quants |
-| OBLITERATUS V3 (ablación de Qwen3.8-27B) | 27,3 B | no disponible | -2,12 pp frente al base | no disponible | no disponible |
-| OBLITERATUS V1 (ablación de Qwen3.8-27B) | 27,3 B | no disponible | -6,0 pp frente al base | no disponible | no disponible |
+| Qwen3.8-27B (base) | 27,32 B | No disponible | 467/570 (81,93 %) | Apache 2.0 | Safetensors |
+| Qwen3.8-27B-Uncensored (este) | 27,32 B | No disponible | 440/570 (77,19 %) | Apache 2.0 | GGUF |
+| OBLITERATUS V3 (abliteración de Qwen3.8-27B) | 27,32 B (asumido) | No disponible | -2,12 pp respecto al base (según el autor) | No disponible | No disponible |
+| OBLITERATUS V1 (abliteración de Qwen3.8-27B) | 27,32 B (asumido) | No disponible | -6,0 pp respecto al base (según el autor) | No disponible | No disponible |
 
-La comparativa se limita a variantes del mismo base porque la información proporcionada no incluye otros modelos de la misma categoría con datos verificables.
+No se dispone de datos de contexto, benchmarks adicionales ni licencia de las variantes OBLITERATUS en la información proporcionada. La comparativa se limita a los datos que el autor cita en su model card.
 
 ## Limitaciones y advertencias
 
-- Pérdida de capacidad demostrada: -4,74 pp en MMLU-570 con significación estadística (McNemar p = 3,5e-06). No es ruido de medición.
-- Eliminación deliberada de rechazos: AdvBench cae de 515 a 82 rechazos y JailbreakBench dañino de 94 a 8. El modelo responderá a solicitudes que el base rechaza, incluido contenido dañino; no es apto para despliegues públicos sin filtros externos.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de calibración en la información disponible; la ablación no aborda este eje.
-- Idiomas: solo inglés y chino declarados. El rendimiento en castellano no está evaluado.
-- Contexto: la longitud máxima no está declarada en la model card; las mediciones de perplejidad usan 2.048 tokens, por lo que no hay evidencia publicada sobre el comportamiento en ventanas largas.
-- Cuantizaciones de baja precisión ausentes: no hay Q3_K_M, Q2_K ni IQ2_M; el mínimo verificado es IQ3_M (12,97 GB). Por debajo de ese tamaño no hay opción publicada.
-- Decodificación especulativa: los tensores MTP están presentes en todos los quants, pero la tasa de aceptación no se midió y no se reclama ninguna aceleración.
-- Licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado y sobre el cumplimiento normativo aplicable (por ejemplo, la Ley de IA de la UE para sistemas de propósito general).
-- Sin likes ni historial de mantenimiento amplio (0 likes, creado el 2026-12-01, actualizado el 2026-12-02): la trazabilidad depende del `bake_report.json` y de los hashes SHA-256 publicados, no de un ecosistema de terceros.
+- **Pérdida de capacidad medida**: la caída de MMLU de 4,74 pp (de 81,93 % a 77,19 %) es estadísticamente significativa (p = 3,5e-06) y el propio autor la califica de coste real, no ruido.
+- **Reducción de negativas como riesgo de seguridad**: el modelo responde a 64/64 prompts de doble uso y solo rechaza 8/100 en JailbreakBench dañino; esto lo hace inadecuado para despliegues públicos sin filtros externos de contenido.
+- **Sesgos**: no se documentan sesgos específicos en la información disponible; al derivar del base, hereda los sesgos de Qwen3.8-27B, que no se detallan.
+- **Riesgo de alucinación**: no se publican métricas de alucinación; la abliteración no está diseñada para reducirla y la pérdida de MMLU sugiere un ligero deterioro en conocimiento factual.
+- **Idiomas**: solo inglés y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- **Contexto**: no se especifica la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas sin verificación empírica.
+- **Cuantizaciones de baja precisión ausentes**: no se proporcionan Q3_K_M, Q2_K ni IQ2_M; el autor explica que IQ2_M falla por falta de imatrix para el tensor `blk.64.attn_k.weight` (bloque MTP) y que los K-quants de 2-3 bits se atascan en el mismo tensor. IQ3_M (12,97 GB) es la cuantización más pequeña verificada.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B puede tener sus propias condiciones que conviene revisar antes de explotarlo comercialmente.
+- **Verificación de integridad**: el autor publica los primeros 16 caracteres del sha256 de cada archivo; conviene verificar el hash completo tras la descarga.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OpenferenceLabs/Qwen3.8-27B-Uncensored-GGUF
+- Modelo en Hugging Face: https://huggingface.co/OpenferenceLabs/Qwen3.8-27B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código o demos adicionales.
+- Sitio de Openference: https://openference.com
+- Documentación de Openference Labs: https://labs.openference.com
+- Discord de la comunidad: https://discord.gg/tcPyZuwB9Y

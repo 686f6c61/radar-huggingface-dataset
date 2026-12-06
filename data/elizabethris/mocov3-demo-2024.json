@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "elizabethris/mocov3-demo-2024",
+  "slug": "elizabethris-mocov3-demo-2024",
+  "author": "elizabethris",
+  "url": "https://huggingface.co/elizabethris/mocov3-demo-2024",
+  "created_at": "2026-12-06T13:58:52.000Z",
+  "updated_at": "2026-12-06T13:59:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mocov3",
+    "pytorch",
+    "retrieval",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33088,
+  "parameters_human": "33088",
+  "storage_bytes": 132832,
+  "storage_human": "132832 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "20 Safe Ways to Kill Ants in Your Home and When to Hire a Pro",
+      "url": "https://www.healthline.com/health/how-to-kill-ants",
+      "snippet": "Jan 10, 2024 · Learn 20 DIY methods for getting rid of an ant infestation, commercial products to consider, and when to hire an …"
+    },
+    {
+      "title": "Preventing Ant Infestations At Home - My Pest Pros",
+      "url": "https://mypestpros.com/pest-control-tips/preventing-ant-infestations-at-home/",
+      "snippet": "Jun 19, 2024 · Discover why early action against ants is crucial. Prevent ant infestations & protect your home with expert pest control …"
+    }
+  ]
+}

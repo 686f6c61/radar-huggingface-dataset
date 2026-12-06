@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mcp-tool-shop/role-set-gguf-openmdw",
+  "slug": "mcp-tool-shop-role-set-gguf-openmdw",
+  "author": "mcp-tool-shop",
+  "url": "https://huggingface.co/mcp-tool-shop/role-set-gguf-openmdw",
+  "created_at": "2026-10-19T15:34:37.000Z",
+  "updated_at": "2026-12-06T18:32:17.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "q8_0",
+    "llama.cpp",
+    "nemotron",
+    "text-generation",
+    "openmdw-1.1",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 219,
+  "trending_score": 0,
+  "parameters": 123611033088,
+  "parameters_human": "123.61B",
+  "storage_bytes": 131605436832,
+  "storage_human": "131.6 GB",
+  "context_length": 1048576,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

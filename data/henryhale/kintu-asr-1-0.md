@@ -2,20 +2,20 @@
 
 ## Resumen
 
-Kintu-ASR-1.0 es un modelo de reconocimiento automático del habla (ASR) especializado en luganda, una lengua bantú hablada principalmente en Uganda. Lo desarrolla henryhale y se construye a partir del encoder de openai/whisper-tiny, al que se le añade una única capa lineal con pérdida CTC para predecir caracteres. Con unos 8,2 millones de parámetros, es un modelo extremadamente ligero orientado a despliegues con recursos muy limitados.
+Kintu-ASR-1.0 es un modelo de reconocimiento automático del habla (ASR) especializado en luganda, una lengua bantú hablada principalmente en Uganda. Lo desarrolla henryhale y se construye a partir del encoder de openai/whisper-tiny, al que se le añade una única capa lineal sobre un vocabulario de 29 símbolos y se entrena con pérdida CTC. El resultado es un modelo muy pequeño, de 8.221.474 parámetros, que ocupa unos 0,3 GB en el repositorio y está pensado para entornos con recursos muy limitados.
 
-La particularidad del modelo es su arquitectura sin decoder: al usar CTC sobre el encoder de Whisper, cada letra de la salida queda alineada con un instante del audio, lo que reduce el riesgo de que el modelo genere contenido que no se ha pronunciado. Esto lo hace atractivo para transcripción literal en contextos de bajo recurso, donde los modelos grandes no cubren bien la lengua.
+La característica diferencial es su arquitectura sin decoder: cada letra de la salida queda anclada a un instante concreto del audio, de modo que el modelo no puede generar texto que no se haya pronunciado. Esto reduce el riesgo de alucinación típico de los modelos generativos, a costa de no producir puntuación ni mayúsculas. El modelo se distribuye en tres formatos (safetensors, ONNX y GGUF) con varias cuantizaciones, lo que facilita su despliegue tanto en servidor como en navegador.
 
-Es relevante ahora porque el luganda sigue estando infrarrepresentado en los sistemas ASR comerciales, y este modelo ofrece una alternativa abierta de apenas 0,2 GB en el repositorio, distribuida en safetensors, ONNX y GGUF, y ejecutable incluso en el navegador mediante una demo web. Su licencia CC BY-SA 4.0 permite uso y adaptación con atribución y compartir igual.
+Es relevante ahora porque cubre una lengua con muy poca cobertura en herramientas ASR comerciales, con un coste computacional mínimo y una licencia CC BY-SA 4.0 que permite uso y adaptación con atribución y compartir igual. No obstante, sus cifras de error son altas (WER del 34,7 % en el split de test de WaxalNLP), por lo que debe evaluarse con cuidado antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de Whisper-tiny (transformer, 4 capas, 384 dims) + capa lineal CTC |
-| Parametros totales | 8.219.934 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de hasta 30 s por llamada (audio mas largo se trocea en ventanas solapadas de 30 s) |
+| Arquitectura | Encoder de Whisper-tiny (4 capas, 384 dimensiones) con cabeza lineal CTC; sin decoder |
+| Parametros totales | 8.221.474 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; ventanas de audio de 30 s por llamada (el audio más largo se trocea en ventanas solapadas de 30 s) |
 | Tipos de cuantizacion | ONNX: fp32, int8, q4; GGUF: f16, Q8_0, q4_0; safetensors en fp32 |
 | Idiomas soportados | Luganda (lg) |
 | Licencia | CC BY-SA 4.0 |
@@ -23,80 +23,81 @@ Es relevante ahora porque el luganda sigue estando infrarrepresentado en los sis
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de openai/whisper-tiny, un transformer de 4 capas y dimensión 384, y le añade una única capa lineal que proyecta sobre un alfabeto de 29 símbolos más el blank de CTC. No hay decoder autorregresivo: la salida se obtiene mediante decodificación CTC voraz (greedy) sin modelo de lenguaje. El alfabeto incluye letras minúsculas, dígitos, apóstrofo y espacio, con la particularidad de que `ng'` se representa como `ŋ`.
+El modelo reutiliza el encoder de openai/whisper-tiny, una pila de 4 capas transformer con dimensión 384, y le añade una sola capa lineal que proyecta sobre un alfabeto de 29 símbolos más el token blank de CTC. Al prescindir del decoder, la decodificación es greedy y no hay modelo de lenguaje externo, lo que explica que la salida sea siempre minúscula, sin puntuación y con `ng'` transcrito como `ŋ`. El alfabeto completo es ` 'abcdefghijklmnoprstuvwxyzŋᵑ`.
 
-El entrenamiento se realizó sobre 20 horas muestreadas del split `train` de google/WaxalNLP (configuración `lug_asr`), reservando un 5 % para validación y otro 5 % para test. Se ejecutaron 2500 pasos con batch de 64 y optimizador AdamW (weight decay 0.01), con learning rate de 1e-4 para el encoder y 1e-3 para la cabeza. La entrada es audio mono a 16 kHz y la salida son letras en minúscula, dígitos, apóstrofos y espacios, sin puntuación ni mayúsculas.
+El entrenamiento se realizó sobre 20 horas muestreadas del split `train` del dataset google/WaxalNLP (configuración `lug_asr`), reservando un 5 % para validación y otro 5 % para test. Se ejecutaron 2500 pasos con batch de 64, optimizador AdamW con weight decay 0,01 y learning rate de 1e-4 para el encoder y 1e-3 para la cabeza. La entrada es audio mono a 16 kHz y la salida se limita a letras minúsculas, dígitos, apóstrofos y espacios.
 
 ## Capacidades
 
-- Reconocimiento de voz en luganda con salida a nivel de carácter (CTC), sin decoder autorregresivo.
-- Alineación temporal implícita: cada letra se vincula a un instante del audio, lo que limita la generación de texto no pronunciado.
+- Transcripción de voz a texto en luganda con alineación temporal implícita entre letras y audio.
+- Salida restringida al alfabeto de 29 símbolos: minúsculas, dígitos, apóstrofo y espacio; sin puntuación ni mayúsculas.
 - Procesamiento de audio de cualquier duración mediante ventanas solapadas de 30 s.
-- Entrada de audio en cualquier formato legible por librosa, remuestreado a 16 kHz mono.
-- Tres backends de inferencia: PyTorch (safetensors), ONNX (fp32, int8, q4) y GGUF (f16, Q8_0, q4_0).
-- Ejecución en navegador mediante demo web (henryhale.github.io/kintu-asr).
-- No soporta tool calling, agentes, visión ni audio más allá de la transcripción.
+- Inferencia en tres backends: PyTorch (safetensors), ONNX (fp32, int8, q4) y GGUF (f16, Q8_0, q4_0).
+- Ejecución en navegador mediante el demo público, sin instalación.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades distintas del audio.
+- No es multilingüe: solo luganda.
 
 ## Casos de uso
 
-- Transcripción de entrevistas y testimonios en luganda: el modelo procesa audio de cualquier duración troceándolo en ventanas de 30 s, lo que permite digitalizar grabaciones de campo en proyectos de documentación lingüística.
-- Subtitulado de contenido audiovisual local: al ser un modelo de 8,2 M de parámetros y 0,2 GB, se puede desplegar en servidores modestos para generar subtítulos en luganda de vídeos educativos o informativos.
-- Aplicaciones móviles y de borde: las variantes ONNX int8 y GGUF q4_0 permiten inferencia en dispositivos con poca memoria, útil para apps de dictado o accesibilidad en zonas con conectividad limitada.
-- Investigación en ASR de bajos recursos: sirve como línea base ligera y reproducible para experimentos con WaxalNLP y otras lenguas africanas, con código abierto en henryhale/kintu-asr.
-- Transcripción en el navegador: la demo web permite probar el modelo sin instalación, adecuado para validación rápida o para usuarios finales que necesitan transcribir clips cortos.
-- Preservación y enseñanza del luganda: la salida literal a nivel de carácter facilita la creación de corpus alineados para estudios fonéticos y materiales didácticos.
-- Integración en pipelines de datos: la API `Transcriber` con selección de backend permite incorporar la transcripción en procesos ETL de audio a texto con requisitos de hardware mínimos.
+- Transcripción de entrevistas y material de campo en luganda: el modelo acepta audio de cualquier duración troceándolo en ventanas de 30 s, lo que permite procesar grabaciones etnográficas o periodísticas con un coste computacional mínimo.
+- Subtitulado de contenido audiovisual en luganda: la salida sin puntuación encaja en flujos de subtitulado que aplican postprocesado propio, y el formato GGUF permite ejecutarlo en estaciones de trabajo modestas.
+- Investigación lingüística y creación de corpus: al ser un modelo CTC sin decoder, cada letra está anclada al audio, lo que facilita la alineación forzada y la revisión manual de transcripciones.
+- Aplicaciones educativas offline: el tamaño de 8,2 M de parámetros y las cuantizaciones q4 permiten desplegarlo en dispositivos de bajos recursos o incluso en el navegador mediante el demo basado en ONNX.
+- Preetiquetado en pipelines de anotación: sirve como primer paso para transcribir grandes volúmenes de audio en luganda antes de la revisión humana, reduciendo el esfuerzo de anotación.
+- Integración en servicios de accesibilidad para hablantes de luganda: un endpoint ligero con ONNX int8 puede dar transcripción en tiempo casi real en servidores pequeños.
+- Experimentación académica con ASR de bajos recursos: su licencia CC BY-SA 4.0 y su base whisper-tiny lo convierten en un punto de partida reproducible para fine-tuning en otras lenguas de WaxalNLP.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados) sobre google/WaxalNLP, configuración `lug_asr`:
 
-| Conjunto de datos | Formato | WER | CER | Tamaño de muestra |
-|---|---|---|---|---|
-| Held-out 5 % de clips de train muestreados | PyTorch fp32 | 38,3 % | 8,5 % | 172 clips |
-| Split oficial `test` | PyTorch fp32 (safetensors) | 41,6 % | 10,7 % | 20 clips |
-| Split oficial `test` | ONNX fp32 | 41,6 % | 10,7 % | 20 clips |
-| Split oficial `test` | ONNX int8 | 47,1 % | 12,0 % | 20 clips |
-| Split oficial `test` | ONNX q4 | 45,1 % | 11,6 % | 20 clips |
-| Split oficial `test` | GGUF f16 | 41,6 % | 10,7 % | 20 clips |
-| Split oficial `test` | GGUF q8_0 | 41,1 % | 10,6 % | 20 clips |
-| Split oficial `test` | GGUF q4_0 | 48,7 % | 12,7 % | 20 clips |
+| Dataset / split | Formato | WER | CER |
+|---|---|---|---|
+| Held-out 5 % de clips de train muestreados | PyTorch fp32 | 31,5 % | 6,3 % |
+| Test (20 clips) | PyTorch fp32 (safetensors) | 34,7 % | 8,9 % |
+| Test (20 clips) | ONNX fp32 | 34,7 % | 8,9 % |
+| Test (20 clips) | ONNX int8 | 37,2 % | 9,7 % |
+| Test (20 clips) | ONNX q4 | 41,9 % | 10,4 % |
+| Test (20 clips) | GGUF f16 | 34,7 % | 8,9 % |
+| Test (20 clips) | GGUF q8_0 | 35,0 % | 9,0 % |
+| Test (20 clips) | GGUF q4_0 | 43,5 % | 10,8 % |
 
-El WER es varias veces superior al CER porque las palabras en luganda son largas y un solo error de letra invalida la palabra completa. La decodificación es voraz y sin modelo de lenguaje.
+El autor señala que el WER es varias veces superior al CER porque las palabras en luganda son largas y un solo error de letra invalida la palabra completa. La decodificación es greedy y sin modelo de lenguaje. La model card incluye además un badge con un WER de test del 38,3 % y un CER del 8,5 %, que no coincide con los valores de la tabla; conviene tratar las cifras con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32; las variantes int8 y q4_0 reducen aún más el consumo, siendo aptas para dispositivos de borde.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; también funciona en CPU sin problemas por su tamaño reducido.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650, etc.) e incluso en Raspberry Pi o navegador.
-- Opciones de despliegue: PyTorch nativo, ONNX Runtime, GGUF (compatible con llama.cpp y ecosistema GGUF), y la demo web basada en navegador.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en cualquiera de los formatos; el repositorio completo ocupa 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no requiere A100 ni H100. Funciona en GPUs integradas y en CPU.
+- Cabe holgadamente en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650, etc.) y también en Raspberry Pi o dispositivos móviles con las cuantizaciones q4.
+- Opciones de despliegue: paquete propio `kintu-asr` con backends PyTorch, ONNX Runtime y GGUF; script CLI `scripts/transcribe.py`; demo en navegador vía ONNX. No se documenta soporte para vLLM, TGI ni llama.cpp, aunque el formato GGUF podría cargarse con herramientas compatibles.
+- Latencia y throughput: la model card reporta tiempos de puntuación de 1-2 s para GGUF, 2 s para PyTorch fp32, 13-18 s para ONNX y 14 s para ONNX q4 sobre 20 clips de test, sin especificar el hardware empleado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | WER (luganda) |
+| Modelo | Parametros | Contexto / audio | WER luganda | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kintu-ASR-1.0 | 8,2 M | Ventanas de 30 s | Luganda | CC BY-SA 4.0 | 41,6 % (test) |
-| openai/whisper-tiny | 39 M | 30 s | Multilingüe (99 idiomas) | MIT | No disponible para luganda en la información |
-| openai/whisper-base | 74 M | 30 s | Multilingüe | MIT | No disponible para luganda en la información |
+| Kintu-ASR-1.0 | 8,2 M | ventanas de 30 s | 34,7 % (test, no verificado) | CC BY-SA 4.0 | Hugging Face, ONNX, GGUF |
+| openai/whisper-tiny | 39 M | ventanas de 30 s | no disponible para luganda | MIT | Hugging Face |
+| openai/whisper-small | 244 M | ventanas de 30 s | no disponible para luganda | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks de alternativas específicas para luganda en la información proporcionada. Whisper-tiny y whisper-base son los modelos base comparables por arquitectura, pero no se han publicado resultados de WER en luganda para ellos en esta ficha.
+No se dispone de datos públicos de WER en luganda para whisper-tiny ni whisper-small en la información proporcionada, por lo que la comparación cuantitativa no es posible. La ventaja de Kintu-ASR-1.0 frente a whisper-tiny es su menor tamaño (unas cinco veces menos parámetros) y la ausencia de decoder, que elimina el riesgo de texto inventado; la desventaja es que solo cubre luganda y no ofrece puntuación ni mayúsculas.
 
 ## Limitaciones y advertencias
 
-- El WER en el split oficial de test es del 41,6 %, lo que implica que aproximadamente 4 de cada 10 palabras se transcriben incorrectamente; no es adecuado para transcripción de precisión sin revisión humana.
-- El modelo solo soporta luganda; no es multilingüe y no debe usarse con otras lenguas.
-- La salida no incluye puntuación ni mayúsculas, lo que limita su uso directo en productos editoriales.
-- El audio debe ser mono a 16 kHz; audios más largos de 30 s se trocean, lo que puede introducir errores en las fronteras de las ventanas.
-- Riesgo de alucinación reducido por la arquitectura CTC, pero persisten errores de sustitución a nivel de carácter, especialmente en palabras largas.
-- La licencia CC BY-SA 4.0 exige atribución y compartir igual: las obras derivadas deben distribuirse bajo la misma licencia, lo que puede ser restrictivo para uso comercial propietario.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; el conjunto de test oficial contiene solo 20 clips, lo que limita la significación estadística.
-- El modelo se basa en el encoder de whisper-tiny, que fue preentrenado en datos multilingües; pueden persistir sesgos de esos datos, aunque no se detallan en la información disponible.
+- WER elevado (34,7 % en test, hasta 43,5 % en GGUF q4_0): inadecuado para producción sin revisión humana o postprocesado.
+- Las métricas están declaradas por el autor y marcadas como no verificadas; además hay una discrepancia entre la tabla y el badge de la model card (38,3 % frente a 34,7 % de WER).
+- Solo soporta luganda; no es multilingüe ni acepta otros idiomas.
+- Salida sin puntuación, sin mayúsculas y con `ng'` transcrito como `ŋ`, lo que exige normalización posterior.
+- Entrenado con solo 20 horas de audio, un volumen bajo que limita la cobertura de acentos, ruido y dominios.
+- Riesgo de sesgo hacia el dominio y los hablantes presentes en WaxalNLP; no se documentan evaluaciones de equidad.
+- El audio se corta a 30 s por llamada si no se trocea previamente; el pipeline del paquete lo hace de forma automática con ventanas solapadas.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/henryhale/Kintu-ASR-1.0
+- Modelo en Hugging Face: https://huggingface.co/henryhale/Kintu-ASR-1.0
 - Repositorio de código: https://github.com/henryhale/kintu-asr
-- Demo en navegador: https://henryhale.github.io/kintu-asr
+- Demo en navegador: https://henryhale.github.io/kintu-asr/
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- Dataset: https://huggingface.co/datasets/google/WaxalNLP
+- Dataset de entrenamiento: https://huggingface.co/datasets/google/WaxalNLP

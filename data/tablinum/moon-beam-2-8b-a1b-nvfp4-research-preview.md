@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Moon-Beam-2-8B-A1B-NVFP4-Research-Preview es una compilación cuantizada en formato NVFP4 del modelo de investigación Moon-Beam 2, desarrollado por tablinum. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 7.893.392.800 parámetros totales, derivado del modelo base tablinum/Moon-Beam-2-8B-A1B-Research y, en última instancia, de inclusionAI/Ling-3.0-tiny. El objetivo de esta versión es ofrecer una huella de memoria reducida (5,5 GB) manteniendo una fidelidad alta respecto al modelo en precisión completa, mediante una mezcla de precisión que combina NVFP4 en los expertos enrutados de las capas 1 a 19 y Q8_0 en los expertos de las capas 20 a 23 y en la columna de atención.
+Moon-Beam-2-8B-A1B-NVFP4-Research-Preview es una cuantizacion GGUF en precision mixta NVFP4 del modelo MoE Moon-Beam 2 Research Preview, desarrollado por tablinum. Se trata de un retrofit de bucle (loop) sobre Moon-Beam 1: un adaptador pequeno entrenado con 14M de tokens y una ventana de contexto de 131K tokens, fusionado sobre el tronco base. El modelo completo declara 7.893.392.800 parametros totales con aproximadamente 1B activos por token, siguiendo el esquema de mezcla de expertos.
 
-El modelo se presenta como un "Research Preview" (vista previa de investigación) del ciclo de desarrollo de Moon-beam 2, un proyecto que explora arquitecturas con bucles de dos pasadas (looped transformers). Esta compilación concreta ejecuta el tronco del modelo en modo de una sola pasada sobre llama.cpp estándar, lo que la hace accesible para pruebas sin necesidad de un runtime específico. La versión completa con bucles nativos y ventana de contexto de 3 millones de tokens está en desarrollo.
+La relevancia de esta publicacion es doble. Por un lado, demuestra una estrategia de cuantizacion mixta: las capas L1-L19 de expertos enrutados se almacenan en NVFP4 con escalado por bloques, mientras que las capas L20-L23 y la columna de atencion se mantienen en Q8_0 para preservar fidelidad. Por otro, el autor publica mediciones de divergencia (KLD de 0,0100 en mezcla y 0,0249 en wiki) y de coincidencia top-1 (97,02% y 92,85% respectivamente) frente al modelo de referencia, lo que permite evaluar el coste de la cuantizacion.
 
-La relevancia de esta ficha radica en que documenta una compilación cuantizada en NVFP4 (formato de 4 bits con escalado por bloques) de un MoE de ~8B parámetros, con licencia MIT y métricas de fidelidad medidas (KLD y Top-1) frente al modelo de referencia. Es un caso útil para evaluar el impacto de la cuantización mixta en modelos MoE pequeños y para quienes necesitan desplegar modelos de razonamiento en hardware con VRAM limitada.
+Es un artefacto de investigacion, no un modelo final: el propio autor lo etiqueta como Research Preview y remite a la version de Stage 3 como release definitiva. Los pesos se ejecutan como modelo de una sola pasada en llama.cpp y mlx-lm estandar, aunque el bucle de dos pasadas requiere el script loopmb.py. La licencia es MIT, heredada del modelo base inclusionAI/Ling-3.0-tiny.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, derivada de inclusionAI/Ling-3.0-tiny; el modelo base soporta bucles de dos pasadas (looped) |
-| Parametros totales | 7.893.392.800 (~7,9B) |
-| Parametros activos | ~1B (denominacion A1B del nombre; no se detalla el reparto exacto por token en la informacion disponible) |
-| Longitud de contexto | 131.072 tokens en esta compilacion (el modelo base apunta a 3M en la version Preview) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados L1-19) + Q8_0 (expertos L20-23 y columna de atencion); formato GGUF mixto |
+| Arquitectura | Transformer MoE con bucle (loop) y enrutado por bandas; cuantizacion mixta NVFP4/Q8_0 |
+| Parametros totales | 7.893.392.800 |
+| Parametros activos | Aproximadamente 1B (denominacion A1B) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | NVFP4 con escalado por bloques (expertos L1-L19) y Q8_0 (expertos L20-L23 y columna de atencion) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (archivo Moon-Beam-2-8B-A1B-RP-NVFP4.gguf, 5,48 GB) |
+| Formato de pesos | GGUF (fichero Moon-Beam-2-8B-A1B-RP-NVFP4.gguf, 5,48 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts derivada de inclusionAI/Ling-3.0-tiny, con aproximadamente 7,9B parámetros totales y ~1B activos por token (de ahí la denominación A1B). La innovación central del proyecto Moon-beam 2 es el uso de bucles de dos pasadas (looped transformers), una técnica en la que el modelo reutiliza capas o bloques en una segunda pasada para aumentar la profundidad efectiva sin incrementar el número de parámetros. Esta compilación concreta es un "retrofit" de la Ronda 2 sobre Moon-Beam 1: un adaptador LoRA de pequeño tamaño entrenado sobre 14M tokens con contexto de 131K, fusionado en el tronco del modelo, junto con routers de banda adaptados. Los archivos resultantes ejecutan el tronco en modo de una sola pasada en llama.cpp y mlx-lm estándar; el bucle de dos pasadas requiere el script loopmb.py del repositorio de investigación.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con un mecanismo de bucle que reaplica el tronco en dos pasadas. Esta version concreta es un retrofit de la ronda 2: se entreno un adaptador LoRA sobre Moon-Beam 1 con 14M de tokens y se fusiono en el tronco, adaptando ademas los enrutadores de banda. El resultado corre como modelo de una sola pasada en runtimes estandar, mientras que el comportamiento de dos pasadas necesita el runner loopmb.py.
 
-El entrenamiento completo de todos los 8B parámetros con bucles (etapa 1 completada) y la ventana de contexto de 3M tokens corresponden a la versión Preview, aún en entrenamiento y no incluida en esta compilación. No se detalla en la información disponible la composición exacta del dataset de entrenamiento ni si se aplicaron fases de RLHF o DPO. La cuantización NVFP4 emplea escalado por bloques en los expertos enrutados de las primeras 19 capas, mientras que las capas 20-23 y la columna de atención se mantienen en Q8_0 para preservar la fidelidad en las partes más sensibles.
+La innovacion principal de esta publicacion es la cuantizacion mixta. Los expertos enrutados de las capas L1 a L19 se comprimen a NVFP4 con escalado por bloques, mientras que las capas superiores (L20-L23) y la columna de atencion se mantienen en Q8_0. El autor reporta la fidelidad medida frente al modelo de referencia: KLD de 0,0100 y top-1 del 97,02% en el conjunto de mezcla, y KLD de 0,0249 con top-1 del 92,85% en wiki. No se detalla la composicion del dataset de entrenamiento mas alla del numero de tokens del adaptador, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento, con modo de pensamiento (thinking) activado por defecto según la configuración recomendada.
-- Razonamiento multi-paso: el modelo está diseñado para cadenas de razonamiento largas, aunque la configuración recomienda temperaturas altas (1.0) para evitar bucles de repetición.
-- Capacidades de código y matemáticas: no se documentan explícitamente en la información disponible, pero son plausibles dado el origen Ling-3.0-tiny; no confirmado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del modelo.
-- Modo thinking: sí, con etiquetas think gestionadas por el runtime; se recomienda no usar decodificación greedy.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional en ingles, con soporte de razonamiento multi-paso mediante modo thinking.
+- Razonamiento extendido: el autor recomienda mantener el thinking activado y usar temperatura 1.0 para evitar bucles de repeticion.
+- Contexto largo de 131.072 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Capacidad de bucle de dos pasadas (requiere loopmb.py) para refinamiento iterativo de la respuesta.
+- Ejecucion en llama.cpp y mlx-lm como modelo de una sola pasada.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
+- No se documenta soporte de tool calling, vision, audio ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Razonamiento con contexto largo en inglés: el modelo soporta hasta 131.072 tokens de contexto en esta compilación, lo que permite procesar documentos extensos, informes o bases de código completas en una sola pasada para tareas de resumen, extracción o análisis.
-- Despliegue en hardware con VRAM limitada: gracias a sus 5,48 GB en NVFP4, puede ejecutarse en GPUs de consumo con 8-12 GB de VRAM mediante llama.cpp, lo que lo hace adecuado para prototipos locales y entornos de investigación con presupuesto ajustado.
-- Investigación sobre cuantización de MoE: las métricas de fidelidad publicadas (KLD 0.0100 en mix, 0.0249 en wiki; Top-1 97,02% y 92,85%) permiten estudiar el impacto de la cuantización mixta NVFP4/Q8_0 en modelos MoE pequeños, comparando con el modelo base en BF16.
-- Evaluación de arquitecturas con bucles: sirve como punto de partida para experimentar con el runtime loopmb.py y comparar el rendimiento de una sola pasada frente al bucle de dos pasadas del modelo de investigación completo.
-- Generación de texto conversacional en inglés: con temperatura 1.0, top-p 0.95 y top-k 20, el modelo produce respuestas conversacionales multi-turno, útil para asistentes de investigación o pruebas de diálogo.
-- Integración en pipelines de CI/CD para pruebas de modelos: al ser un GGUF compatible con llama-server, puede levantarse como endpoint HTTP (endpoints_compatible) y usarse en pruebas automatizadas de calidad o regresión de modelos cuantizados.
-- Base para fine-tuning o destilación: al tener licencia MIT y pesos abiertos, puede servir como modelo base para adaptaciones posteriores en inglés, aunque su naturaleza de research preview desaconseja su uso en producción crítica.
+- Analisis de documentos largos: con 131K tokens de contexto, el modelo puede ingerir informes completos, expedientes o bases de codigo de tamano medio y responder preguntas sobre ellos sin trocear el texto.
+- Razonamiento encadenado en local: el modo thinking y el bucle de dos pasadas permiten resolver problemas de logica o matematicas paso a paso en hardware de consumo, sin depender de APIs externas.
+- Despliegue en estaciones de trabajo con GPU de gama media: el fichero GGUF de 5,48 GB y la cuantizacion NVFP4 permiten servir el modelo con llama-server en una unica GPU consumer.
+- Prototipado de agentes conversacionales: la ventana de contexto y el formato GGUF facilitan iterar sobre prompts de sistema largos y flujos multi-turno en entornos de investigacion.
+- Evaluacion de tecnicas de cuantizacion: los datos de KLD y top-1 publicados convierten este artefacto en un caso de estudio para medir el impacto de NVFP4 frente a Q8_0 en modelos MoE.
+- Investigacion sobre arquitecturas con bucle: el par de artefactos (tronco mas adaptador de bucle) permite experimentar con reutilizacion de capas y comparar una pasada frente a dos.
+- Generacion de texto en ingles para entornos con requisitos de licencia permisiva: la licencia MIT elimina fricciones para uso comercial interno.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son métricas de fidelidad de la cuantización frente al modelo de referencia, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+El autor publica metricas de fidelidad de la cuantizacion, no resultados de benchmarks de tarea en esta model card. La tabla siguiente recoge los datos disponibles:
 
-| Metrica | Valor |
-|---|---|
-| KLD (mix) | 0,0100 |
-| Top-1 (mix) | 97,02% |
-| KLD (wiki) | 0,0249 |
-| Top-1 (wiki) | 92,85% |
+| Metrica | Conjunto | Valor |
+|---|---|---|
+| KLD | Mezcla | 0,0100 |
+| Top-1 | Mezcla | 97,02% |
+| KLD | Wiki | 0,0249 |
+| Top-1 | Wiki | 92,85% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+La model card enlaza una imagen con resultados de referencia de ARC-C, MMLU y GSM8K de la ronda 2, pero los valores numericos no se incluyen en el texto disponible. No se han publicado en la informacion disponible resultados de benchmarks de tarea con cifras verificables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~5,5 GB para los pesos en NVFP4; con overhead de contexto (131K tokens) y caché KV, se recomienda al menos 8-10 GB de VRAM para uso cómodo.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 3090 (24 GB), A100 (40/80 GB) y H100 (80 GB) para mayor throughput; también válidas GPUs de 12 GB como RTX 3060 12 GB o RTX 4070.
-- Cabe en GPU de consumo: sí, en GPUs con 8 GB o más de VRAM, especialmente con contexto reducido.
-- Opciones de despliegue: llama.cpp (llama-server con -ngl 99 -fa on), mlx-lm (aunque esta compilación es GGUF), y cualquier runtime compatible con GGUF. El bucle de dos pasadas requiere loopmb.py del repositorio de investigación.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el fichero pesa 5,48 GB; con overhead de contexto y cache KV para 131K tokens, se recomienda al menos 8-10 GB de VRAM.
+- GPU recomendadas: A2000 (usada por el autor en las mediciones de referencia), RTX 4090, RTX 3090, A100 y H100 para despliegues de mayor concurrencia.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante), siempre que se ajuste el contexto a la VRAM disponible.
+- Opciones de despliegue: llama.cpp (llama-server con -ngl 99 y -fa on), mlx-lm para Apple Silicon, y variantes MLX y NPU publicadas por el autor.
+- Parametros recomendados de inferencia: temperatura 1.0, top-p 0.95, top-k 20, thinking activado; evitar decodificacion greedy.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Moon-Beam-2-8B-A1B-NVFP4-Research-Preview | ~7,9B (MoE, ~1B activos) | 131K | MIT | GGUF NVFP4/Q8_0 | Research preview, una sola pasada |
-| Moon-Beam-2-8B-A1B-GGUF-Research | ~7,9B (MoE) | 131K | MIT | GGUF | Misma familia, cuantización estándar |
-| Moon-Beam-8B-A1B (Moon-Beam 1) | ~8B (MoE) | no disponible | MIT | BF16, GGUF, FP8, MLX, NPU | Versión anterior liberada |
-| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | MIT | no disponible | Modelo base del que deriva la familia |
-
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+| Moon-Beam-2-8B-A1B-NVFP4-Research-Preview | 7,89B totales, ~1B activos | 131K | MIT | GGUF NVFP4/Q8_0 | Research Preview, bucle de dos pasadas |
+| Moon-Beam-2-8B-A1B-Research | 7,89B totales, ~1B activos | 131K | MIT | safetensors | Tronco de referencia con adaptador de bucle |
+| Moon-Beam 1 (8B-A1B) | 8B totales, ~1B activos | no disponible | MIT | BF16, GGUF, FP8, MLX, NPU | Release anterior de la familia |
+| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | MIT | no disponible | Modelo base de la familia |
 
 ## Limitaciones y advertencias
 
-- Es una compilación de investigación (Research Preview): no está pensada para producción crítica y su comportamiento puede cambiar en versiones posteriores.
-- Solo soporta inglés según la etiqueta de idioma; el rendimiento en castellano u otros idiomas no está garantizado.
-- Riesgo de bucles de repetición: la model card advierte explícitamente de que la decodificación greedy (temperatura 0) o temperaturas bajas provocan repeticiones en razonamientos largos; se debe usar temperatura 1.0, top-p 0.95 y top-k 20.
-- La cuantización NVFP4 introduce pérdida de fidelidad respecto al modelo en precisión completa (Top-1 del 92,85% en wiki), lo que puede afectar a tareas sensibles a la precisión.
-- El bucle de dos pasadas no funciona en llama.cpp estándar; requiere el script loopmb.py, lo que limita su uso a entornos que puedan ejecutarlo.
-- Riesgo de alucinación: no se documentan evaluaciones específicas de factualidad; como todo modelo generativo, puede producir contenido incorrecto con apariencia de veracidad.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Licencia MIT: permite uso comercial y modificación, pero al ser un research preview conviene validar el comportamiento antes de integrarlo en productos.
-- La ventana de contexto de 3M tokens anunciada corresponde a la versión Preview en entrenamiento, no a esta compilación de 131K.
+- Es un artefacto de investigacion (Research Preview): el autor remite a la version de Stage 3 como release definitiva, por lo que no se recomienda para produccion sin evaluacion propia.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- La decodificacion greedy o con temperaturas bajas provoca bucles de repeticion en razonamiento largo, segun advierte el autor.
+- El bucle de dos pasadas no funciona en llama.cpp estandar; requiere el script loopmb.py hasta que se publique el runtime nativo.
+- Riesgo de alucinacion no cuantificado: no se publican evaluaciones de veracidad ni de sesgo en la informacion disponible.
+- La fidelidad de la cuantizacion se midio con KLD y top-1, no con benchmarks de tarea, por lo que el impacto real en calidad downstream es incierto.
+- La licencia MIT es permisiva, pero conviene verificar las condiciones del modelo base inclusionAI/Ling-3.0-tiny antes de un uso comercial.
+- El repositorio conserva ficheros de la ronda 2 anteriores; verificar que se descarga la version correcta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
-- Modelo base de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
-- GGUF de la familia: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- GGUF Research: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
+- Release Stage 3 (NVFP4): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4
+- Modelo base de investigacion: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- GGUF de investigacion: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
 - MLX 4-bit mix: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
 - MLX 8-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
 - NPU Q4_0: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NPU-Research-Preview
@@ -109,4 +106,4 @@ No se dispone de datos de benchmarks comparativos con modelos de otras familias 
 - Moon-Beam 1 NPU: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
 - Dataset Tablinum-3: https://huggingface.co/datasets/tablinum/tablinum-3
 - Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Modelo base Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Modelo base inclusionAI/Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny

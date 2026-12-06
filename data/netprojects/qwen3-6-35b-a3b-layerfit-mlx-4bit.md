@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-LayerFit-MLX-4bit es una cuantizacion de 4 bits del modelo Qwen/Qwen3.6-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba Cloud, adaptado para su ejecucion en Apple Silicon mediante la libreria MLX. La version que nos ocupa la publica netprojects (Paris Michalas), que aplica su metodologia propietaria LayerFit para asignar bits de forma no uniforme por capa, optimizando la fidelidad respecto al modelo original en bf16 bajo un presupuesto de tamano fijo. El resultado ocupa 21,6 GB en disco y conserva el torre de vision en bf16, por lo que sigue siendo un modelo image-text-to-text.
+Qwen3.6-35B-A3B LayerFit MLX 4-bit es una cuantizacion de 4 bits del modelo Qwen3.6-35B-A3B de Qwen (Alibaba Cloud), publicada por NetProjects (Paris Michalas) para su ejecucion en Apple Silicon mediante la libreria MLX. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35.107.181.936 parametros totales y aproximadamente 3.000 millones de parametros activos por token, lo que permite un equilibrio entre capacidad y coste de inferencia. Esta version cuantizada ocupa 21,6 GB en disco y conserva el vision tower en bf16.
 
-El modelo base cuenta con 35.107.181.936 parametros totales y aproximadamente 3.000 millones de parametros activos por token gracias a su arquitectura MoE, con una longitud de contexto declarada de 262K tokens y modo thinking activado por defecto. Esta pensado para tareas de razonamiento, generacion de codigo, matematicas y comprension de imagenes en equipos de sobremesa y portatiles Apple con memoria unificada, un nicho donde las alternativas de pesos completos no caben.
+La innovacion principal de esta build es LayerFit, una tecnica de cuantizacion de precision mixta por capas que asigna mas bits a las partes del modelo mas sensibles (expertos enrutados, experto compartido, bloques de atencion lineal y atencion, embeddings y cabeza de salida) dentro de un presupuesto fijo de tamano. Segun el autor, LayerFit 4-bit alcanza un 95,2 % de acuerdo top-1 con el modelo bf16 de referencia y un error KL de 0,0129, frente al 90,3 % y 0,0509 de una cuantizacion uniforme de 4 bits del mismo tamano. El modelo soporta contexto de 262K tokens, thinking mode activado por defecto y entrada image-text-to-text.
 
-La relevancia actual del modelo reside en que demuestra que un MoE de 35B puede ejecutarse en un Mac de 32-48 GB con una degradacion medible y acotada frente a bf16: el autor reporta un 95,2% de acuerdo top-1 y una divergencia KL de 0,0129 en su harness interno, frente al 90,3% y 0,0509 de una cuantizacion uniforme de 4 bits. La licencia Apache-2.0 facilita su adopcion comercial.
+Es relevante porque hace viable en Macs de 32-48 GB un modelo MoE multimodal de 35B con contexto largo, algo que con pesos bf16 o fp16 seria inviable en hardware de consumo. La licencia Apache-2.0 y el formato MLX estandar (cargable en mlx-vlm y mlx-lm) facilitan su integracion en flujos de trabajo locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe), con capas de atencion lineal y atencion completa, mas torre de vision |
+| Arquitectura | Transformer MoE (qwen3_5_moe) con atencion lineal y vision tower |
 | Parametros totales | 35.107.181.936 |
-| Parametros activos | Aproximadamente 3.000 millones por token (denominacion A3B) |
+| Parametros activos | Aproximadamente 3B por token |
 | Longitud de contexto | 262K tokens |
-| Tipos de cuantizacion | 4 bits con receta LayerFit por capa; router y compuerta del experto compartido en bf16; torre de vision en bf16. Existen builds hermanos de 2, 2.5 y 3 bits |
-| Idiomas soportados | No disponible (la model card no enumera idiomas; el harness de evaluacion incluye ingles, otros idiomas, codigo, tool calls y matematicas) |
+| Tipos de cuantizacion | 4 bits con precision mixta por capas (LayerFit); router y gate del experto compartido en bf16; vision tower en bf16 |
+| Idiomas soportados | No disponible (la model card no detalla idiomas; el harness de evaluacion incluye ingles, otras lenguas, codigo, tool calls y matematicas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx; compatible con mlx-vlm y mlx-lm) |
+| Formato de pesos | safetensors en formato MLX (21,6 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atencion hibrida: combina bloques de atencion lineal con bloques de atencion completa, e incorpora un experto compartido ademas de los expertos enrutados. La variante A3B indica que, pese a los 35B parametros totales, solo se activan unos 3B por token, lo que reduce el coste computacional de inferencia. Incluye una torre de vision que permite entrada image-text-to-text. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original en la informacion proporcionada.
+El modelo base Qwen3.6-35B-A3B es un transformer de tipo mixture-of-experts con atencion lineal combinada con bloques de atencion, disenado por Qwen (Alibaba Cloud). Cuenta con 35B parametros totales y unos 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La model card de esta cuantizacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponderia a la model card original de Qwen, que no se incluye en la informacion proporcionada.
 
-La innovacion principal de esta ficha es el proceso de cuantizacion LayerFit: en lugar de aplicar el mismo numero de bits a todas las capas, se mide primero la sensibilidad de cada componente (expertos enrutados, experto compartido, bloques de atencion lineal y atencion, embeddings y cabeza de salida) a baja precision, y despues se distribuye un presupuesto fijo de bits alli donde mas mejora la fidelidad. El autor publica la receta exacta en `layerfit-recipe.json` y mantiene el router y la compuerta del experto compartido en bf16 para preservar el enrutamiento. La evaluacion se hizo con 32 pasajes de 512 tokens contra una conversion propia a bf16 en MLX, con GSM8K-20 (thinking off) como prueba funcional: 18/20 aciertos.
+La contribucion tecnica de esta build es LayerFit: un proceso de busqueda por capas que mide la degradacion de cada componente (expertos enrutados, experto compartido, bloques de atencion lineal y atencion, embeddings y cabeza de salida) a baja precision y distribuye un presupuesto fijo de bits donde mas impacta. El resultado es una build de 4 bits que, segun el autor, supera a una cuantizacion uniforme de 4 bits y a una mixta simple (expertos a 4 bits, resto a 8 bits) en acuerdo top-1 y error KL, con el mismo tamano que la mixta simple. El router y el gate del experto compartido se mantienen en bf16. La receta exacta esta en `layerfit-recipe.json` dentro del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 262K tokens.
-- Razonamiento con modo thinking activado por defecto y desactivable mediante `enable_thinking: false` en el template de chat.
-- Comprension de imagenes y respuesta a preguntas sobre una o varias imagenes (image-text-to-text).
-- Generacion de codigo y soporte de tool calling / function calling, segun los tags y el harness de evaluacion del autor.
-- Razonamiento matematico, con resultados reportados en GSM8K-20.
-- Capacidades multilingues: el harness de evaluacion incluye pasajes en ingles y otros idiomas, aunque no se detalla la lista completa.
-- Compatibilidad con mlx-vlm (vision + texto) y mlx-lm (solo texto).
+- Generacion de texto conversacional y razonamiento con thinking mode activado por defecto (se puede desactivar con `enable_thinking: false` en el chat template).
+- Procesamiento de imagen y texto (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y manejo de multiples imagenes por prompt (el smoke test del autor cubre dos imagenes).
+- Generacion de codigo, matematicas y tool calls, segun el harness de evaluacion del autor (32 pasajes de 512 tokens en ingles, otras lenguas, codigo, tool calls y matematicas).
+- Capacidades multilingues: no detalladas en la model card; el harness incluye "otras lenguas" sin especificar cuales.
+- Contexto largo de 262K tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Compatibilidad con mlx-vlm (multimodal) y mlx-lm (texto) en formato MLX estandar.
 
 ## Casos de uso
 
-- Asistente local en Mac para desarrolladores: ejecucion de un MoE de 35B en un MacBook con 32-48 GB de memoria unificada, con contexto de 262K tokens para cargar repositorios o documentacion extensa en una sola sesion.
-- Analisis de capturas y diagramas: la torre de vision en bf16 permite describir imagenes, extraer texto de diagramas de arquitectura o interpretar graficos sin enviar datos a la nube.
-- Generacion de codigo en flujos de trabajo locales: con tool calling y contexto largo, puede integrarse en editores o scripts que necesiten razonar sobre varios ficheros a la vez, manteniendo los datos en el equipo.
-- Procesamiento de documentos largos: resumen y extraccion de informacion de contratos, articulos o transcripciones de hasta 262K tokens, con modo thinking para tareas que requieran razonamiento encadenado.
-- Prototipado de agentes multi-paso en local: el soporte de tool calls y el modo thinking permiten construir bucles de razonamiento-accion sin depender de APIs externas.
-- Evaluacion e investigacion en cuantizacion: la publicacion de la receta LayerFit y de las metricas de acuerdo top-1 y KL permite reproducir y comparar estrategias de cuantizacion no uniforme sobre un MoE real.
-- Asistencia matematica y tutorizacion: el rendimiento en GSM8K-20 (18/20) lo hace util para resolver problemas aritmeticos de varios pasos en un entorno offline.
+- Asistente local en Mac: ejecutar un modelo de 35B MoE con vision y contexto de 262K en un MacBook Pro o Mac Studio de 48 GB, sin depender de la nube, usando mlx-vlm para consultas sobre imagenes y documentos.
+- Analisis de documentos largos con imagenes: procesar informes, capturas o diagramas junto a texto extenso aprovechando la ventana de 262K tokens y el vision tower conservado en bf16.
+- Generacion de codigo en local: usar mlx-lm para autocompletado, explicacion y refactorizacion de codigo en un entorno de desarrollo sin conexion, con tool calling para integrarse en scripts de automatizacion.
+- Prototipado de agentes multimodales: construir agentes que combinen razonamiento multi-paso, llamadas a herramientas y entrada visual, con thinking mode para tareas que requieran cadena de razonamiento.
+- Investigacion y evaluacion de tecnicas de cuantizacion: comparar LayerFit 4-bit frente a cuantizaciones uniformes y mixtas usando el harness y la receta publicados por el autor.
+- Educacion y experimentacion: desplegar un modelo multimodal grande en laboratorios o aulas con hardware Apple Silicon, sin GPU dedicada, para practicas de IA y demostraciones.
+- Atencion al cliente prototipo: gestionar conversaciones multi-turno con contexto largo en local para pruebas de concepto, con la ventaja de privacidad al no enviar datos a un servicio externo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los del harness interno del autor para comparar builds de cuantizacion, medidos sobre pesos del modelo de lenguaje (vision excluida), con 32 pasajes de 512 tokens y frente a una conversion bf16 en MLX:
+Datos publicados por el autor en la model card (harness propio: solo pesos del modelo de lenguaje, vision excluida, 32 pasajes x 512 tokens en ingles, otras lenguas, codigo, tool calls y matematicas, contra la conversion MLX bf16 de Qwen/Qwen3.6-35B-A3B; medido en un MacBook Pro M5 Max el 28 de noviembre de 2026):
 
 | Build | Pesos del modelo de lenguaje | Acuerdo top-1 con bf16 | Error (KL) |
 |---|---|---|---|
-| 4 bits uniforme | 19,5 GB | 90,3% | 0,0509 |
-| 4 bits mixto (expertos 4 bits, resto 8 bits) | 20,7 GB | 95,1% | 0,0134 |
-| LayerFit 4 bits (esta build) | 20,7 GB | 95,2% | 0,0129 |
+| 4-bit uniforme | 19,5 GB | 90,3 % | 0,0509 |
+| 4-bit mixto (expertos 4 bits, resto 8 bits) | 20,7 GB | 95,1 % | 0,0134 |
+| LayerFit 4-bit (esta build) | 20,7 GB | 95,2 % | 0,0129 |
 
-Prueba funcional adicional: GSM8K-20 con thinking desactivado, 18/20 aciertos. No se han publicado en la informacion disponible resultados de MMLU, HumanEval u otros benchmarks estandar para esta build; el autor remite a la model card de Qwen3.6-35B-A3B para los resultados del modelo original.
+Ademas, GSM8K-20 con thinking desactivado: 18/20. No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, etc.) para esta cuantizacion; el autor remite a la model card de Qwen/Qwen3.6-35B-A3B para los resultados del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 21,6 GB en disco para esta build de 4 bits; el autor la situa en Macs de 32 GB en modo stretch o de 48 GB con margen para macOS y prompts largos.
-- GPU recomendadas: Apple Silicon con memoria unificada; el autor midio en un MacBook Pro M5 Max. No se documenta soporte para GPU NVIDIA o AMD en esta build, que es especifica de MLX.
-- Cabe en GPU de consumo: si, en equipos Apple con 32 GB o mas de memoria unificada; para 32 GB el autor recomienda el modo stretch (`sudo sysctl iogpu.wired_limit_mb=<aproximadamente 75% de la RAM en MB>`), que se mantiene hasta reiniciar. Existen builds de 2 bits (10,3 GB), 2,5 bits (13,7 GB) y 3 bits (16,1 GB) para equipos con menos memoria.
-- Opciones de despliegue: mlx-vlm para vision y texto, y mlx-lm para texto. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no cargan este formato MLX.
-- Latencia y throughput: no disponibles. El autor no publica tokens por segundo.
+- VRAM/RAM unificada estimada: 21,6 GB de pesos en disco; el autor recomienda esta build para Macs de 48 GB o de 32 GB en modo "stretch" (cerrando aplicaciones y ajustando `iogpu.wired_limit_mb` a aproximadamente el 75 % de la RAM).
+- Builds alternativas del mismo modelo para menos memoria: 2-bit (10,3 GB, 16 GB stretch, solo texto), 2,5-bit (13,7 GB, 24 GB) y 3-bit (16,1 GB, 32 GB).
+- GPU recomendadas: Apple Silicon (el autor midio en un MacBook Pro M5 Max). No es compatible de forma nativa con CUDA; requiere MLX.
+- Cabe en GPU de consumo Apple: si, en Macs de 32-48 GB de memoria unificada segun la tabla del autor.
+- Opciones de despliegue: mlx-vlm (multimodal), mlx-lm (texto) y LM Studio (tag `lm-studio`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-LayerFit-MLX-4bit (esta ficha) | 35B totales, ~3B activos | 262K | MLX 4 bits, Apple Silicon | Apache-2.0 | 21,6 GB; 95,2% acuerdo top-1 con bf16 |
-| Qwen/Qwen3.6-35B-A3B (bf16) | 35B totales, ~3B activos | 262K | safetensors bf16 | Apache-2.0 | Referencia de maxima fidelidad; requiere mucha mas memoria |
-| Builds hermanos LayerFit (2, 2.5 y 3 bits) | 35B totales, ~3B activos | 262K | MLX, Apple Silicon | Apache-2.0 | 10,3 GB, 13,7 GB y 16,1 GB respectivamente; menor fidelidad a cambio de menos memoria |
+| Qwen3.6-35B-A3B LayerFit MLX 4-bit (esta build) | 35B totales, ~3B activos | 262K | 4 bits mixta por capas | Apache-2.0 | Hugging Face, MLX |
+| Qwen3.6-35B-A3B LayerFit MLX 3-bit | 35B totales, ~3B activos | 262K | 3 bits | Apache-2.0 | Hugging Face, MLX |
+| Qwen3.6-35B-A3B LayerFit MLX 2,5-bit | 35B totales, ~3B activos | 262K | 2,5 bits | Apache-2.0 | Hugging Face, MLX |
+| Qwen/Qwen3.6-35B-A3B (base, bf16) | 35B totales, ~3B activos | 262K | bf16 | Apache-2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos de otros fabricantes para una comparacion cuantitativa; los unicos puntos de comparacion publicados son el modelo base en bf16 y las demas builds del mismo autor.
+No se dispone de datos de rendimiento de modelos de otros fabricantes comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce degradacion medible: 95,2% de acuerdo top-1 y KL de 0,0129 frente a bf16, por lo que no es equivalente al modelo original.
-- La build es especifica de MLX y Apple Silicon; no es portable a CUDA ni a motores de inferencia convencionales como vLLM o llama.cpp.
-- El harness de evaluacion del autor es limitado (32 pasajes de 512 tokens y GSM8K-20), insuficiente para garantizar el comportamiento en dominios especializados.
-- El modo thinking esta activado por defecto, lo que incrementa la latencia y el consumo de tokens si no se desactiva explicitamente.
-- No se detalla la lista de idiomas soportados ni el comportamiento en idiomas distintos del ingles; el castellano no esta verificado en la informacion disponible.
-- Riesgo de alucinacion y sesgos del modelo base: no se documentan en la informacion proporcionada, pero son inherentes a los modelos de lenguaje de gran escala.
-- Licencia Apache-2.0 permite uso comercial, pero LayerFit es una marca registrada de NetProjects y el autor no esta afiliado a Alibaba Cloud ni al equipo Qwen; conviene revisar LICENSE y NOTICE antes de redistribuir.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- La cuantizacion introduce degradacion respecto al bf16: el propio autor reporta un 95,2 % de acuerdo top-1 y un error KL de 0,0129, no una equivalencia exacta.
+- Sesgos conocidos: no documentados en la model card; al derivar del modelo base de Qwen, heredaria los sesgos de este, no detallados aqui.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de razonamiento largo.
+- Limitaciones de idioma: la model card no especifica los idiomas soportados; el harness incluye "otras lenguas" sin detallarlas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor indica que LayerFit es una marca registrada de NetProjects y que el proyecto no esta afiliado a Alibaba Cloud ni al equipo de Qwen; conviene revisar LICENSE y NOTICE del repositorio.
+- Dependencia de hardware: solo funciona en Apple Silicon con MLX; no es desplegable en GPU NVIDIA de forma nativa.
+- El modo "stretch" en Macs de 32 GB requiere ajustes del sistema (`iogpu.wired_limit_mb`) y cerrar otras aplicaciones, lo que puede afectar a la estabilidad en produccion.
+- Fecha de creacion y actualizacion del repositorio: 28 y 30 de noviembre de 2026; con solo 71 descargas, la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-4bit
+- Hugging Face: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Build de 2 bits: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-2bit
-- Build de 2,5 bits: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-2.5bit
-- Build de 3 bits: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-3bit
-- Otros modelos del autor: https://huggingface.co/netprojects
+- Build 2-bit: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-2bit
+- Build 2,5-bit: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-2.5bit
+- Build 3-bit: https://huggingface.co/netprojects/Qwen3.6-35B-A3B-LayerFit-MLX-3bit
+- Coleccion LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Perfil del autor: https://huggingface.co/netprojects
 - Sitio del autor: https://netprojects.com

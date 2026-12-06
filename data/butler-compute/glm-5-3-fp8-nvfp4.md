@@ -2,101 +2,89 @@
 
 ## Resumen
 
-`butler-compute/GLM-5.3-FP8-NVFP4` es un repositorio de pesos cuantizados publicado en Hugging Face por el usuario `butler-compute`, no por el desarrollador original del modelo. El nombre del repositorio y el campo `license_link` de su model card apuntan a `zai-org/GLM-5.3` como modelo base, es decir, la familia GLM de Z.ai (Zhipu AI), pero el repositorio no incluye ninguna descripción técnica, tabla de especificaciones ni resultados de evaluación: la model card se limita a los metadatos de licencia.
+GLM-5.3-FP8-NVFP4 es una republicación cuantizada del modelo GLM-5.3 de Z.ai, preparada por el usuario butler-compute. El modelo base es la versión NVFP4 publicada por NVIDIA (nvidia/GLM-5.3-NVFP4), sobre la que se han sustituido 1435 tensores que NVIDIA almacenaba en BF16 por los pesos FP8 e4m3 originales de Z.ai, con sus escalas de bloque 128x128. El resultado es un checkpoint híbrido que combina expertos enrutados en NVFP4 con proyecciones densas en FP8 por bloques.
 
-El interés del repositorio es, por tanto, exclusivamente práctico: ofrece una variante cuantizada en FP8 y NVFP4 de un modelo del que solo se publican pesos en el repositorio original, con un tamano total de 370,8 GB. Esa cifra implica que los pesos completos no caben en ninguna GPU de consumo y que el despliegue requiere un nodo multi-GPU. No se dispone de datos sobre arquitectura, numero de parametros, longitud de contexto ni idiomas soportados.
+La arquitectura es de tipo glm_moe_dsa (mixture of experts con atención dispersa), con 398.656.972.800 parámetros totales según los safetensors del repositorio. El peso total del repo es de 447,1 GB repartido en 50 shards, frente a los 464,1 GB del checkpoint NVFP4 de NVIDIA, lo que supone un ahorro de unos 25,7 GB.
 
-Dado que el autor del reupload no es el desarrollador del modelo y no se han publicado benchmarks ni notas de cuantizacion, esta ficha debe tratarse como una ficha de disponibilidad del artefacto, no como una evaluacion del modelo. Cualquier decision de adopcion deberia basarse en la documentacion del repositorio original `zai-org/GLM-5.3`.
+Su relevancia es práctica: permite desplegar un modelo de casi 400.000 millones de parámetros en infraestructura con memoria limitada, manteniendo la precisión de los pesos originales de Z.ai en las capas que más afectan a la calidad (atención, expertos compartidos y capa MTP) y aprovechando la cuantización NVFP4 de NVIDIA para los expertos enrutados. No obstante, la ficha adolece de información sobre entrenamiento, idiomas y benchmarks, y la licencia es restrictiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el tamano del repo, 370,8 GB, corresponde a pesos ya cuantizados, no permite derivar el numero de parametros) |
-| Parametros activos | no disponible (no se confirma que el modelo base sea MoE) |
+| Arquitectura | glm_moe_dsa (mixture of experts con atención dispersa) |
+| Parametros totales | 398.656.972.800 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 y NVFP4 (segun el nombre del repositorio; no se documenta la mezcla ni los esquemas por capa) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, group size 16); FP8 e4m3 por tensor (MLP denso capas 0-2); FP8 e4m3 con bloques 128x128 (atención, expertos compartidos, MTP); BF16 (embeddings, lm_head, norms, router, eh_proj, indexer) |
 | Idiomas soportados | no disponible |
-| Licencia | `other`, con `license_name: glm-5.3` y enlace a la licencia de `zai-org/GLM-5.3` |
-| Formato de pesos | no disponible (no se confirma safetensors; el repositorio ocupa 370,8 GB) |
-| ID del repositorio | butler-compute/GLM-5.3-FP8-NVFP4 |
-| Autor del reupload | butler-compute (no es el desarrollador del modelo base) |
-| Modelo base referenciado | zai-org/GLM-5.3 |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-19 |
-| Ultima actualizacion | 2026-10-19 |
-| Region declarada | us |
+| Licencia | glm-5.3-license (GLM-5.3 License de Z.ai) y NVIDIA Open Model Agreement para la cuantización de NVIDIA |
+| Formato de pesos | safetensors (50 shards, 438.379.016.352 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo base en los materiales proporcionados: se desconoce si se trata de un transformer denso, de una mezcla de expertos (MoE), de una arquitectura hibrida o de cualquier otra variante, asi como el numero de capas, la dimension oculta o el mecanismo de atencion. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del corpus, fases de ajuste supervisado, RLHF o DPO) ni innovaciones tecnicas asociadas.
+El modelo es una mezcla de expertos (MoE) con atención dispersa, identificada en los tags como glm_moe_dsa. La model card no detalla el número de expertos, la proporción de parámetros activos, el número de capas ni la longitud de contexto nativa; solo se menciona la existencia de expertos enrutados en las capas 3 a 77, un MLP denso en las capas 0 a 2 y una capa MTP (multi-token prediction) en la capa 78 con 256 expertos enrutados. Tampoco se aportan datos sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni las etapas de alineación (RLHF, DPO u otras).
 
-Lo unico verificable en el repositorio es el proceso de cuantizacion posterior al entrenamiento: el nombre indica una conversion a FP8 y NVFP4, formatos de coma flotante de 8 y 4 bits respectivamente. NVFP4 es un formato de 4 bits con escala de bloque y escala global de segundo nivel, disenado para las generaciones de aceleradores que lo soportan en hardware; su aplicacion suele implicar calibracion de escalas por bloques de pesos. El repositorio no publica la receta de calibracion, el conjunto de datos de calibracion, ni la perdida de calidad respecto a los pesos originales, por lo que no es posible validar la fidelidad de la cuantizacion.
+La innovación técnica de este checkpoint no está en el entrenamiento, sino en la estrategia de cuantización híbrida. Se parte de nvidia/GLM-5.3-NVFP4 (commit e3b8f9f2fad29727dfa95e766c5cac18ea1414bf) y se conservan byte a byte los expertos NVFP4 (pesos U8 empaquetados, escalas de grupo F8_E4M3 de tamaño 16, escalas globales F32 y escalas de entrada) y el MLP denso FP8 por tensor de las capas 0 a 2. Los 1435 tensores que NVIDIA dejó en BF16 se sustituyen por los pesos F8_E4M3 de zai-org/GLM-5.3 (commit ba32f8c19c8738e2c57c71798c601d477a7bf844) junto con sus tensores `_scale_inv` F32 de forma ceil(filas/128) x ceil(columnas/128). Afecta a las proyecciones de atención (`q_a_proj`, `q_b_proj`, `kv_a_proj_with_mqa`, `kv_b_proj`, `o_proj`) en 79 capas, al indexer (`wq_b`, `wk`) en 22 capas, a los expertos compartidos (`shared_experts` gate/up/down) en las capas 3 a 78 y a los expertos enrutados de la capa MTP 78. Se mantienen en BF16 los embeddings, lm_head, norms, el router `gate.weight`, `eh_proj`, `weights_proj` y `k_norm` del indexer, y `e_score_correction_bias` en F32. El tokenizador, la plantilla de chat y la configuración de generación son los de NVIDIA, sin cambios.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada en cualquier LLM de esta familia, pero no documentada en el repositorio.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking): no disponible.
-- Capacidad de ejecucion en precision reducida: si, al ser el proposito declarado del repositorio (FP8/NVFP4), condicionada a que el backend de inferencia soporte NVFP4.
+- Generación de texto conversacional y de propósito general, según el pipeline declarado (text-generation).
+- Razonamiento multi-paso y soporte de agentes: la presencia de una capa MTP y de un indexer de atención dispersa es coherente con cargas de decodificación larga, aunque la model card no documenta explícitamente capacidades de agente.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; el campo de idiomas no está cumplimentado.
+- Capacidades multimodales (visión, audio): no disponible; el pipeline es exclusivamente de texto.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-Los siguientes escenarios son los habituales para un LLM de gran tamano desplegado en infraestructura propia con pesos cuantizados. Se listan condicionados a que el modelo base documentado en `zai-org/GLM-5.3` confirme las capacidades correspondientes, dato que este repositorio no aporta.
-
-- Despliegue en cluster para inferencia de proposito general: el artefacto cuantizado permite servir el modelo en formato FP8/NVFP4 sobre nodos multi-GPU, reduciendo el ancho de banda de memoria requerido frente a BF16, siempre que el motor de inferencia soporte ambos formatos en el mismo checkpoint.
-- Evaluacion comparativa de perdida por cuantizacion: util para equipos que quieran medir la degradacion de calidad de NVFP4 frente a FP8 y BF16 sobre el mismo modelo base, usando sus propios conjuntos de evaluacion.
-- Procesamiento por lotes de documentos largos: si el modelo base confirma una ventana de contexto amplia, el formato cuantizado reduce el coste por token en cargas de resumen y extraccion sobre corpus extensos.
-- Asistente de codigo en infraestructura controlada: para organizaciones que no pueden enviar codigo a APIs externas y necesitan servir el modelo en su propio centro de datos.
-- Investigacion sobre cuantizacion en produccion: analisis de throughput, latencia por token y estabilidad numerica con formatos de 4 bits en aceleradores compatibles.
-- Backend de agentes con tool calling: si el modelo base soporta function calling, el checkpoint cuantizado puede servir como motor de un orquestador de agentes en un entorno interno.
-- Fine-tuning o destilacion sobre pesos cuantizados: solo si el framework utilizado soporta entrenamiento o adaptadores sobre el esquema FP8/NVFP4, algo que el repositorio no documenta.
+- Despliegue de un MoE de casi 400.000 millones de parámetros en clústeres con GPUs Blackwell: la combinación de expertos NVFP4 y proyecciones FP8 reduce el peso del checkpoint a 438,4 GB, lo que permite servirlo en menos nodos que la versión BF16 original.
+- Servicio de chat multi-turno de alta concurrencia: al mantener los pesos de atención en FP8 por bloques de Z.ai, se preserva la calidad de las proyecciones `q_a_proj`, `q_b_proj`, `kv_a_proj_with_mqa`, `kv_b_proj` y `o_proj` en las 79 capas, algo crítico para conversaciones largas.
+- Generación de código y texto técnico en pipelines internos: el modelo hereda el tokenizador y la plantilla de chat de NVIDIA, por lo que se integra sin cambios en aplicaciones ya construidas sobre GLM-5.3-NVFP4.
+- Investigación en cuantización: sirve como referencia para estudiar el impacto de sustituir tensores BF16 por FP8 con escalas de bloque 128x128 en un MoE de gran tamaño, comparando directamente contra el checkpoint NVFP4 de NVIDIA.
+- Evaluación comparativa de precisión: al conservar los expertos NVFP4 intactos y solo cambiar atención y expertos compartidos, permite aislar el efecto de la cuantización FP8 por bloques en tareas de razonamiento y generación.
+- Fine-tuning con QLoRA o adaptadores sobre la base cuantizada: los tensores BF16 restantes (embeddings, lm_head, norms, router) son candidatos naturales para adaptadores de bajo rango sin tocar los pesos NVFP4 ni FP8.
+- Sustitución directa en despliegues existentes de NVIDIA GLM-5.3-NVFP4: los nombres de fichero (`model-000NN-of-00050.safetensors`) se mantienen, lo que simplifica la migración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y tampoco se aportan mediciones de latencia o throughput de la variante cuantizada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos los 370,8 GB de pesos, mas memoria para cache KV y buffers de activacion. No es posible dar una cifra mas precisa sin conocer el numero de capas, la dimension de atencion y la longitud de contexto.
-- GPU recomendadas: nodos multi-GPU. Por capacidad, se requieren al menos cinco aceleradores de 80 GB (H100 80 GB, H200) solo para los pesos, sin margen para cache KV; configuraciones de 8 GPU son el minimo realista.
-- NVFP4: requiere aceleradores con soporte de硬件 para el formato (generacion Blackwell); en GPUs sin soporte nativo el formato puede no ser ejecutable o degradar a emulacion.
-- GPU de consumo: no cabe. Ni una RTX 4090 (24 GB) ni una RTX 5090 (32 GB) pueden alojar los pesos completos; el modelo no es desplegable en hardware consumer sin una cuantizacion adicional mucho mas agresiva y, previsiblemente, sin perdida significativa de calidad.
-- Opciones de despliegue: no documentadas en el repositorio. La viabilidad depende de que vLLM, TensorRT-LLM, SGLang o TGI soporten la combinacion FP8/NVFP4 del checkpoint; llama.cpp y Ollama quedan descartados por el tamano.
+- VRAM estimada para inferencia: el checkpoint ocupa 438,4 GB en disco; en memoria se necesita al menos esa cifra más overhead de activaciones y KV cache, por lo que se requieren varios aceleradores. Con cuantización adicional (por ejemplo, a 4 bits) el peso podría reducirse, pero no se documenta en el repo.
+- GPUs recomendadas: la cuantización NVFP4 requiere GPUs con soporte nativo de FP4, es decir, arquitectura Blackwell (B200, GB200). Las proyecciones FP8 por bloques son compatibles con Hopper (H100, H200) y Blackwell.
+- GPU de consumo: no cabe en ninguna GPU consumer actual; el tamaño del checkpoint excede con creces los 24 GB de una RTX 4090 y los 48 GB de una RTX 6000 Ada.
+- Opciones de despliegue: el formato es safetensors con `quantization_config` de modelopt; se espera compatibilidad con TensorRT-LLM y con frameworks que soporten NVFP4 y FP8 por bloques (vLLM en versiones recientes). llama.cpp y Ollama no soportan NVFP4 de forma nativa, por lo que no son opciones viables sin reconversión.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de especificaciones del modelo base ni de sus alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. La tabla recoge unicamente lo que puede afirmarse del artefacto.
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| butler-compute/GLM-5.3-FP8-NVFP4 | no disponible | no disponible | FP8 y NVFP4 | `other` (glm-5.3) | Hugging Face, 0 descargas |
-| zai-org/GLM-5.3 (modelo base) | no disponible | no disponible | no disponible | glm-5.3 | Hugging Face, repositorio oficial |
-| Otras variantes cuantizadas de GLM-5.3 | no disponible | no disponible | no disponible | glm-5.3 | no verificado |
+| butler-compute/GLM-5.3-FP8-NVFP4 | 398.656.972.800 | no disponible | NVFP4 + FP8 bloque 128x128 + BF16 | glm-5.3-license + NVIDIA Open Model Agreement | Hugging Face, 69 descargas |
+| nvidia/GLM-5.3-NVFP4 | no disponible | no disponible | NVFP4 + FP8 por tensor + BF16 | glm-5.3-license + NVIDIA Open Model Agreement | Hugging Face |
+| zai-org/GLM-5.3 | no disponible | no disponible | BF16 / FP8 original | glm-5.3-license | Hugging Face |
+
+La diferencia principal frente a nvidia/GLM-5.3-NVFP4 es el tamaño (438,4 GB frente a 464,1 GB) y la precisión de las proyecciones de atención y expertos compartidos, que pasan de BF16 a FP8 con escalas de bloque. Frente al modelo original de Z.ai, este checkpoint es una versión cuantizada, no un modelo distinto en arquitectura o entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos, evaluaciones ni el proceso de cuantizacion. No es posible verificar ninguna afirmacion sobre el modelo a partir de este repositorio.
-- Procedencia: el repositorio lo publica `butler-compute`, no Z.ai. No hay garantia de que los pesos correspondan exactamente al modelo base oficial ni de que la conversion se haya validado.
-- Riesgo de degradacion por cuantizacion: no se publican metricas de calidad de la variante NVFP4. En modelos grandes, la cuantizacion a 4 bits puede afectar de forma desigual a tareas de razonamiento, matematicas y generacion de codigo; sin evaluacion no puede descartarse.
-- Soporte de hardware restringido: NVFP4 exige aceleradores compatibles; en GPUs anteriores el checkpoint puede ser inutilizable en la practica.
-- Licencia: se trata de una licencia `other` con nombre `glm-5.3`. Es imprescindible revisar el texto enlazado antes de cualquier uso comercial; las condiciones de redistribucion de pesos derivados o cuantizados pueden diferir de las del modelo original.
-- Idiomas: sin campo de idiomas informado, no puede asumirse cobertura multilingue.
-- Sesgos y alucinacion: no documentados en este repositorio. Al no haber evaluacion publicada, no hay base para estimar tasas de alucinacion ni sesgos conocidos.
-- Senal de adopcion nula: 0 descargas y 0 likes en la fecha de creacion, sin historial de uso que permita inferir estabilidad del artefacto.
-- Fechas del repositorio: la creacion y la actualizacion son del mismo dia (2026-10-19), sin revisiones posteriores registradas.
+- La model card no documenta sesgos conocidos, composición del dataset ni evaluación de seguridad; no hay información para valorar riesgos de sesgo.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para este checkpoint.
+- La cuantización híbrida puede introducir degradación de precisión respecto al modelo BF16 original, especialmente en las proyecciones de atención y expertos compartidos convertidas a FP8 por bloques; no se aportan métricas de divergencia.
+- El campo de idiomas no está cumplimentado, por lo que no se puede garantizar un rendimiento multilingüe equilibrado.
+- La licencia glm-5.3-license es de tipo "other" y restrictiva; es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial. La cuantización de NVIDIA añade el NVIDIA Open Model Agreement, cuyos términos también aplican.
+- El repositorio omite `hf_quant_config.json` de NVIDIA porque no describiría los módulos FP8 por bloques; las herramientas que dependan de ese fichero pueden fallar al cargar el modelo.
+- Requiere hardware Blackwell para aprovechar NVFP4; en GPUs sin soporte FP4 el modelo no es desplegable de forma eficiente.
+- Con 69 descargas y 0 likes, el checkpoint tiene muy poca validación comunitaria; conviene verificar la integridad de los shards y la coherencia del `model.safetensors.index.json` regenerado antes de usarlo en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/butler-compute/GLM-5.3-FP8-NVFP4
-- Modelo base referenciado: https://huggingface.co/zai-org/GLM-5.3
-- Licencia glm-5.3: https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE
-- Paper, blog o demo del modelo: no disponible en la informacion proporcionada
-- Los resultados de busqueda web recibidos (Butler Industries, Gerard Butler, Wikipedia, Reverso, AlloCine) no guardan relacion con el modelo y se han descartado como fuentes.
+- Modelo en Hugging Face: https://huggingface.co/butler-compute/GLM-5.3-FP8-NVFP4
+- Modelo base NVFP4 de NVIDIA: https://huggingface.co/nvidia/GLM-5.3-NVFP4
+- Modelo original de Z.ai: https://huggingface.co/zai-org/GLM-5.3
+- Commit de NVIDIA usado como base: e3b8f9f2fad29727dfa95e766c5cac18ea1414bf
+- Commit de Z.ai usado para los pesos FP8: ba32f8c19c8738e2c57c71798c601d477a7bf844
+- Licencia GLM-5.3: fichero LICENSE del repositorio
+- Aviso de la licencia de NVIDIA: fichero NOTICE del repositorio

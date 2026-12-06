@@ -2,111 +2,100 @@
 
 ## Resumen
 
-caveling-2-mini-oQ4-mtp es una cuantización no oficial en formato MLX del modelo Caveling-2-Mini, un fine-tune de razonamiento conciso desarrollado por caveman-so sobre Inkling 2 Mini de Thinking Machines. La ficha corresponde al repositorio publicado por TokenAI-zer, que empaqueta el modelo para su ejecución en Apple Silicon mediante la librería oMLX, incluyendo el codificador de visión y el borrador DSpark necesario para la decodificación especulativa. No se trata de un modelo nuevo, sino de una distribución cuantizada del checkpoint original.
+caveling-2-mini-oQ4-mtp es una cuantización no oficial en formato oMLX oQ4 del modelo Caveling-2-Mini, un fine-tune de razonamiento conciso desarrollado por caveman-so sobre Inkling 2 Mini de Thinking Machines. El paquete lo publica TokenAI-zer y está pensado específicamente para Apple Silicon, ya que utiliza la librería MLX en lugar de GGUF o PyTorch. Incluye el codificador visual y el borrador DSpark (mtp.safetensors) que oMLX Lightning MTP emplea para decodificación especulativa.
 
-El modelo subyacente es un transformer multimodal de mezcla de expertos (MoE) con 26,4 mil millones de parámetros totales y 3,4 mil millones activos, capaz de procesar entradas de texto e imagen y con una ventana de contexto configurada de hasta 1.048.576 tokens. Su arquitectura, denominada Inkling2LoopForConditionalGeneration, incorpora un mecanismo de bucle en el que las capas 6 a 17 se ejecutan tres veces por token, lo que incrementa la profundidad efectiva sin aumentar el número de parámetros.
+El modelo base es un MoE multimodal con 26,4 mil millones de parámetros totales y 3,4 mil millones activos, capaz de procesar texto e imágenes con una ventana de contexto de hasta 1.048.576 tokens. La arquitectura Inkling2LoopForConditionalGeneration consta de 24 capas, con las capas 6 a 17 ejecutándose tres veces por token (looping), tamaño oculto de 2304 y 128 expertos enrutados con top-8.
 
-La relevancia de esta variante radica en su eficiencia de almacenamiento y despliegue: aplica una cuantización mixta que preserva los expertos NVFP4 originales de las capas 0 a 19 sin recodificar, requantiza los expertos MXFP8 de las capas 20 a 23 a 4 bits afines, y mantiene atención, embeddings y cabeza de vocabulario en 8 bits afines. El resultado ocupa 15,71 GiB en disco con un promedio de 4,915 bits por peso, lo que permite ejecutar un modelo multimodal de 26B en hardware de consumo Apple con memoria unificada.
+La relevancia de esta variante radica en que comprime el checkpoint original (que ya trae expertos NVFP4 en las capas 0-19 y MXFP8 en las 20-23) a 4,915 bits efectivos por peso, ocupando 15,71 GiB en disco, manteniendo intactos los expertos NVFP4 y preservando el borrador de decodificación especulativa. Requiere oMLX 0.8.1 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Inkling2LoopForConditionalGeneration (transformer MoE con bucle de capas) |
+| Arquitectura | Inkling2LoopForConditionalGeneration (MoE con capas en bucle) |
 | Parametros totales | 26.388.646.400 (26,39B) |
 | Parametros activos | 3,4B |
-| Longitud de contexto | 1.048.576 tokens (límite en config; el contexto usable depende de la memoria disponible) |
-| Tipos de cuantizacion | oQ4 mixta: NVFP4 grupo 16 (capas 0-19), affine 4-bit grupo 64 (capas 20-23), affine 8-bit grupo 64 (atención, embeddings, cabeza), BF16 (visión y borrador DSpark), FP32 (router y controladores de bucle) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 4 archivos de pesos más `mtp.safetensors` |
-| Bits efectivos por peso | 4,915 (LM y visión); 5,047 incluyendo el borrador DSpark |
-| Tamano del repositorio | 16,9 GB (directorio del modelo: 15,71 GiB / 16,87 GB) |
-| Capas | 24 (capas 6 a 17 se ejecutan 3 veces por token) |
-| Hidden size | 2304 |
-| Expertos | 128 enrutados, top-8 |
-| Borrador DSpark (MTP) | 3 capas, 54 tensores, BF16, copiado byte a byte del original |
-| Libreria requerida | oMLX 0.8.1 o superior (build realizada con 0.8.4) |
+| Longitud de contexto | 1.048.576 tokens en config (el contexto usable depende de la memoria disponible) |
+| Tipos de cuantizacion | oQ4: expertos de capas 20-23 en affine 4-bit (grupo 64), expertos de capas 0-19 en NVFP4 sin cambios, atención/embedding/cabeza de vocabulario en affine 8-bit (grupo 64); 4,915 bits efectivos por peso |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 4 shards de pesos + mtp.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini es un transformer de mezcla de expertos con 24 capas, tamaño oculto de 2304 y 128 expertos enrutados con activación top-8. Su innovación estructural es el bucle de capas: las capas 6 a 17 se ejecutan tres veces por token, de modo que la profundidad computacional efectiva supera la del recuento nominal de capas sin incrementar el número de parámetros. El modelo es multimodal, con un codificador de visión de 0,318B parámetros que procesa imágenes junto al texto.
+El modelo base Inkling 2 Mini es un transformer MoE multimodal con 24 capas y una innovación estructural clave: las capas 6 a 17 se ejecutan tres veces por token (looping), lo que incrementa la profundidad efectiva de cómputo sin aumentar el número de parámetros. Dispone de 128 expertos enrutados con activación top-8, tamaño oculto de 2304 y soporte de entrada texto-imagen. Los expertos enrutados ya vienen cuantizados en origen (NVFP4 en capas 0-19, MXFP8 en capas 20-23); el fine-tune de caveman-so entrenó únicamente los 168 tensores BF16 de proyección de atención, que MLX fusiona en 56 matrices almacenadas aquí como affine 8-bit con grupo 64.
 
-Los expertos enrutados del checkpoint original ya vienen cuantizados de fábrica: NVFP4 en las capas 0 a 19 y MXFP8 en las capas 20 a 23. Caveling-2-Mini, el fine-tune de caveman-so, conserva esos expertos byte a byte y entrena únicamente las 168 proyecciones de atención en BF16, orientadas a reducir la autoverificación repetitiva y los callejones sin salida en el razonamiento. Esta cuantización oQ4 no recodifica los expertos NVFP4 en ningún nivel, por lo que no añade error de cuantización a esos pesos; sin embargo, las 56 matrices de atención fusionadas que contienen los pesos ajustados por caveman-so sí se almacenan en 8 bits afines con grupo 64, lo que introduce un redondeo pequeño pero no sin pérdida respecto al BF16 del fine-tune original.
-
-El repositorio incluye además el borrador DSpark (`mtp.safetensors`), un modelo auxiliar de 3 capas y 0,318B parámetros en BF16 que oMLX Lightning MTP utiliza para decodificación especulativa con profundidad adaptativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
+La cuantización oQ nunca re-codifica los expertos NVFP4, por lo que no añade error a esos pesos. El codificador visual y el borrador DSpark se mantienen en BF16, y los controladores de router y de bucle en FP32. El borrador DSpark (MTP) consta de 3 capas y 54 tensores en BF16, copiado byte a byte del origen, y habilita decodificación especulativa con profundidad adaptativa. El fine-tune de caveman-so busca reducir la auto-verificación repetitiva y los callejones sin salida del razonamiento, orientándose a eficiencia de razonamiento. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de esfuerzo de razonamiento configurable (`reasoning_effort`, incluyendo nivel `low`).
-- Comprensión de imágenes junto a texto (pipeline image-text-to-text), gracias al codificador de visión integrado.
-- Razonamiento conciso: el fine-tune de caveman-so reduce la autoverificación repetitiva y los bucles de razonamiento sin salida.
-- Decodificación especulativa mediante el borrador DSpark incluido, con profundidad adaptativa.
-- Procesamiento de contexto largo, con hasta 1.048.576 tokens configurados (sujeto a memoria disponible).
+- Generación de texto y razonamiento con modo de esfuerzo de razonamiento configurable (`reasoning_effort: low`).
+- Procesamiento de imágenes (pipeline image-text-to-text) gracias al codificador visual incluido.
+- Razonamiento multi-paso y agentes, con arquitectura de bucle que reutiliza capas internas.
+- Decodificación especulativa mediante el borrador DSpark (MTP) con profundidad adaptativa.
+- Generación de código (validado en pruebas de humo con prompts de programación).
 - Capacidades multilingües limitadas al inglés según la model card.
-- No se especifica en la información disponible soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Asistente de razonamiento en local para Apple Silicon: el modelo puede ejecutarse íntegramente en un Mac con memoria unificada suficiente, sin depender de servicios en la nube, gracias a sus 15,71 GiB en disco y su formato MLX optimizado.
-- Análisis de documentos largos: con una ventana configurada de hasta 1M tokens, puede procesar contratos, informes o bases de código extensas en una sola pasada, siempre que la memoria del equipo lo permita.
-- Descripción y respuesta sobre imágenes: el codificador de visión permite construir flujos de pregunta-respuesta sobre capturas, diagramas o fotografías integrados en aplicaciones de escritorio para macOS.
-- Prototipado de agentes de razonamiento eficiente: el modo de razonamiento conciso y el esfuerzo configurable a nivel bajo lo hacen adecuado para tareas donde se busca reducir tokens de salida y latencia, como clasificación con justificación o extracción estructurada.
-- Generación de código asistida en entornos de desarrollo para macOS: con un rendimiento medido de 119,3 tok/s en un M5 Max con prompts de código cortos, puede integrarse en editores o scripts de generación local.
-- Evaluación e investigación de técnicas de cuantización: al preservar los expertos NVFP4 originales y documentar la distribución de bits, sirve como referencia para estudiar el impacto de la cuantización mixta en modelos MoE multimodales.
-- Despliegue de bajo consumo en estaciones de trabajo Apple: para equipos con 32-64 GB de memoria unificada, ofrece un modelo de 26B con visión y contexto largo sin GPU dedicada.
+- Asistente de razonamiento en local sobre Apple Silicon: el modelo cabe en 15,71 GiB y se ejecuta con oMLX 0.8.4 en equipos como un M5 Max de 128 GB, permitiendo un asistente privado sin conexión.
+- Generación de código asistida en el escritorio: con decodificación especulativa alcanza 119,3 tok/s en pruebas cortas, adecuado para autocompletado y refactorización interactiva en un IDE.
+- Análisis de documentos e imágenes: al aceptar entrada texto-imagen, sirve para extraer información de capturas, diagramas o documentos escaneados junto con instrucciones textuales.
+- Procesamiento de contexto largo en local: la ventana de 1.048.576 tokens permite resumir o consultar corpus extensos, siempre que la memoria unificada del equipo lo permita.
+- Prototipado de agentes con razonamiento eficiente: el fine-tune reduce la auto-verificación repetitiva, lo que abarata bucles agénticos de varios pasos en máquinas de sobremesa.
+- Investigación sobre cuantización y decodificación especulativa: al incluir el borrador DSpark y distintos formatos por capa, es útil para estudiar el impacto de oQ4 frente a oQ8 en velocidad y calidad.
+- Evaluación de modelos MoE con capas en bucle: permite experimentar con arquitecturas looping en hardware de consumo sin depender de GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que estas variantes cuantizadas no tienen resultados de benchmarks posteriores a la cuantización.
-
-El único dato de rendimiento disponible es una prueba de humo de decodificación, no un benchmark:
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una prueba de humo de velocidad de decodificación:
 
 | Metrica | oQ4-mtp | oQ8-mtp |
 |---|---|---|
-| Velocidad de decodificacion | 119,3 tok/s | 110,2 tok/s |
-| Hardware | Apple M5 Max (128 GB), oMLX 0.8.4 | Apple M5 Max (128 GB), oMLX 0.8.4 |
-| Condiciones | Lightning MTP activo, prompt de codigo de 49 tokens, 757-1.222 tokens generados, `reasoning_effort: low`, 80-93% de tokens borrador aceptados | Mismas condiciones |
+| Velocidad de decodificacion (tok/s) | 119,3 | 110,2 |
+| Tamano del directorio | 15,71 GiB (16,87 GB) | 17,49 GiB (18,78 GB) |
+| Bits efectivos por peso (LM + vision) | 4,915 | 5,494 |
 
-Estos valores corresponden a la media de 3 ejecuciones en contexto corto; la velocidad disminuye a medida que crece el contexto y varía según el prompt y la tasa de aceptación del borrador.
+La prueba se realizó en un Apple M5 Max (128 GB) con oMLX 0.8.4, Lightning MTP activado, un prompt de código de 49 tokens y entre 757 y 1.222 tokens generados con `reasoning_effort: low`, con un 80-93% de tokens borrador aceptados. Son ejecuciones de contexto corto, no un benchmark: la velocidad cae a medida que crece el contexto.
 
 ## Requisitos de hardware
 
-- Memoria: el directorio del modelo ocupa 15,71 GiB (16,87 GB), por lo que se recomienda un equipo Apple Silicon con al menos 24-32 GB de memoria unificada para inferencia con contexto moderado; el contexto largo requiere mucha más memoria.
-- GPU: exclusivamente Apple Silicon (M-series) mediante MLX; no es compatible con CUDA ni con GPUs NVIDIA o AMD.
-- GPU de consumo: cabe en equipos Apple con memoria unificada de 32 GB o superior; el rendimiento medido se obtuvo en un M5 Max de 128 GB.
-- Despliegue: requiere oMLX 0.8.1 o superior (build con 0.8.4). No es compatible con llama.cpp, Ollama ni TGI en este formato; para esos entornos existe la versión GGUF oficial de caveman-so.
-- Latencia y throughput: 119,3 tok/s en decodificación con contexto corto en M5 Max y decodificación especulativa activa; sin datos para contextos largos ni para otros chips.
+- VRAM/memoria unificada estimada: al menos 16,87 GB de directorio más overhead de inferencia; en la práctica se recomienda 32 GB o más de memoria unificada para contexto moderado, y 64-128 GB para aprovechar contextos largos.
+- GPU recomendadas: Apple Silicon de gama alta (M-series Max/Ultra). El modelo es MLX, por lo que no está orientado a GPUs NVIDIA o AMD.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente (probado en M5 Max de 128 GB).
+- Opciones de despliegue: oMLX 0.8.1 o superior (construido con 0.8.4). Para llama.cpp, LM Studio u Ollama debe usarse la variante GGUF oficial de caveman-so.
+- Latencia y throughput: 119,3 tok/s en decodificación de contexto corto con MTP activado en M5 Max; el rendimiento disminuye con el contexto y varía según la tasa de aceptación del borrador.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| caveling-2-mini-oQ4-mtp (esta ficha) | 26,39B totales / 3,4B activos | 1.048.576 | MLX safetensors, 4,915 bits/peso | Apache 2.0 | Cuantizacion oQ4, incluye borrador DSpark, solo Apple Silicon |
-| caveling-2-mini-oQ8-mtp | 26,39B totales / 3,4B activos | 1.048.576 | MLX safetensors, 5,494 bits/peso | Apache 2.0 | Expertos de capas 20-23 en MXFP8 sin tocar; 17,49 GiB; 110,2 tok/s |
-| caveling-2-mini (checkpoint original) | 26,39B totales / 3,4B activos | 1.048.576 | safetensors (NVFP4/MXFP8/BF16) | Apache 2.0 | Fuente del fine-tune; atencion en BF16 |
-| caveling-2-mini-GGUF | 26,39B totales / 3,4B activos | 1.048.576 | GGUF | Apache 2.0 | Cuantizaciones oficiales con atencion BF16 para llama.cpp, LM Studio y Ollama |
-| Inkling-2-Mini-oQ4e-mtp (mlx-community) | 26,4B totales / 3,4B activos | 1.048.576 | MLX safetensors | No disponible en la informacion | Modelo original sin el fine-tune de razonamiento conciso |
+| caveling-2-mini-oQ4-mtp (este) | 26,39B (3,4B activos) | 1.048.576 | MLX safetensors | apache-2.0 | Cuantizacion oQ4, incluye borrador DSpark |
+| caveling-2-mini-oQ8-mtp | 26,39B (3,4B activos) | 1.048.576 | MLX safetensors | apache-2.0 | Mayor fidelidad al origen, 110,2 tok/s |
+| caveling-2-mini (origen) | 26,39B (3,4B activos) | 1.048.576 | safetensors (NVFP4/MXFP8/BF16) | apache-2.0 | Checkpoint fuente, atención en BF16 |
+| caveling-2-mini-GGUF | 26,39B (3,4B activos) | 1.048.576 | GGUF | apache-2.0 | Para llama.cpp, LM Studio y Ollama, atención BF16 |
+| Inkling-2-Mini-oQ4e-mtp | 26,4B (3,4B activos) | 1.048.576 | MLX safetensors | apache-2.0 | Modelo original sin el fine-tune de caveman-so |
 
 ## Limitaciones y advertencias
 
-- Cuantización con pérdida: las 56 matrices de atención que contienen los pesos del fine-tune se almacenan en 8 bits afines, no en BF16 como en el GGUF oficial de caveman-so; hay un redondeo pequeño pero no sin pérdida.
-- Sin benchmarks posteriores a la cuantización: no hay datos publicados que midan la degradación de calidad respecto al checkpoint original.
-- Idioma: la model card declara únicamente inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Contexto efectivo: aunque la configuración permite 1.048.576 tokens, el contexto usable depende de la memoria disponible; no se han publicado mediciones de rendimiento en contextos largos.
-- Plataforma: requiere Apple Silicon y oMLX 0.8.1 o superior; no es utilizable en CUDA, llama.cpp, Ollama ni TGI en este formato.
-- Repositorio no oficial: el autor de la cuantización (TokenAI-zer) no está afiliado a Thinking Machines ni a caveman-so; los derechos del modelo y del fine-tune pertenecen a sus autores.
-- Velocidad de referencia limitada: el dato de 119,3 tok/s proviene de una prueba de humo corta en un solo chip (M5 Max), no de un benchmark reproducible.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; son inherentes al modelo base y al fine-tune.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del checkpoint original y del fine-tune en sus respectivos repositorios.
+- La cuantización es con pérdida: no hay resultados de benchmarks posteriores a la cuantización publicados.
+- Las proyecciones de atención afinadas por caveman-so se almacenan aquí en affine 8-bit, mientras que el GGUF oficial las mantiene en BF16; el redondeo es pequeño pero no sin pérdida.
+- Solo soporta inglés según la model card.
+- El contexto usable real depende de la memoria disponible, no de los 1.048.576 tokens teóricos.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- Sesgos conocidos: no documentados en la información disponible.
+- Requiere oMLX 0.8.1 o superior; no es compatible con llama.cpp, Ollama o LM Studio (para esos entornos existe la variante GGUF).
+- Es una cuantización no oficial: el autor no está afiliado a Thinking Machines ni a caveman-so.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar la atribución y las condiciones del modelo base.
+- Las cifras de velocidad proceden de una única prueba de humo de contexto corto y no deben tomarse como rendimiento en producción.
 
 ## Enlaces
 
-- Repositorio de esta cuantización: https://huggingface.co/TokenAI-zer/caveling-2-mini-oQ4-mtp
+- Repositorio Hugging Face: https://huggingface.co/TokenAI-zer/caveling-2-mini-oQ4-mtp
 - Variante oQ8: https://huggingface.co/TokenAI-zer/caveling-2-mini-oQ8-mtp
-- Checkpoint original de caveling-2-mini: https://huggingface.co/caveman-so/caveling-2-mini
-- Cuantizaciones GGUF oficiales: https://huggingface.co/caveman-so/caveling-2-mini-GGUF
-- Modelo base Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Inkling 2 Mini en formato oMLX: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp
-- Perfil del autor del fine-tune: https://huggingface.co/caveman-so
+- Modelo base (checkpoint fuente): https://huggingface.co/caveman-so/caveling-2-mini
+- GGUF oficial: https://huggingface.co/caveman-so/caveling-2-mini-GGUF
+- Inkling 2 Mini original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Inkling 2 Mini en oMLX: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

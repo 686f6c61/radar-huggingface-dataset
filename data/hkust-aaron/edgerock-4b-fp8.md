@@ -2,103 +2,106 @@
 
 ## Resumen
 
-EdgeRock-4B-FP8 es una version cuantizada a FP8 del modelo EdgeRock, desarrollado por Rock Matrix y publicado en Hugging Face bajo el identificador hkust-aaron/EdgeRock-4B-FP8. Se trata de un modelo de generacion de texto de 4.578.061.568 parametros (4,58 mil millones) cuyo proposito es ofrecer la arquitectura de razonamiento de memoria constante de EdgeRock en un paquete de pesos mas ligero, reduciendo el tamano de los ficheros de 8,527 GiB (BF16) a 5,208 GiB.
+EdgeRock-4B-FP8 es una version cuantizada en FP8 del modelo EdgeRock-4B desarrollado por Rock Matrix (publicada en Hugging Face por el usuario hkust-aaron). Se trata de un modelo de generacion de texto de 4.578 millones de parametros que implementa una arquitectura de memoria constante: segun el autor, mantiene estado recurrente, atencion local y Rock Memory Anchors (RMA), de modo que el historial persistente ocupa una capacidad fija a medida que crece el contexto. Esta orientacion lo diferencia de los transformers densos convencionales, cuyo coste de memoria de cache crece linealmente con la longitud de la secuencia.
 
-La innovacion principal del modelo base es su arquitectura de memoria recurrente combinada con atencion local y los denominados Rock Memory Anchors (RMA), una aproximacion orientada a mantener un consumo de memoria estable durante el razonamiento. La implementacion se apoya en la arquitectura Qwen3.5 empaquetada en una version fijada de la libreria Transformers, e incorpora pesos FP8 E4M3 organizados en bloques de 128 x 128 con activaciones FP8 dinamicas. Segun el autor, los pesos RMA, las compuertas recurrentes de menor tamano, el embedding/output head atado, la capacidad de cache y los ajustes de estado recurrente conservan sus valores originales; solo se cuantizan las matrices grandes de proyeccion y MLP.
+La relevancia de esta release es practica: reduce el paquete de pesos de 8.527 GiB (BF16) a 5.208 GiB mediante cuantizacion por bloques de 128 x 128 en FP8 E4M3 con activaciones dinamicas FP8, manteniendo intactos los pesos de RMA, las compuertas recurrentes, el head de embeddings atado y los ajustes de capacidad de cache. La model card reporta una variacion minima en la NLL de validacion (0.9892 en BF16 frente a 0.9932 en FP8) y cero cambio maximo de logits tras guardar y recargar.
 
-La relevancia actual del modelo reside en su enfoque de memoria constante para tareas de razonamiento con entradas largas (se validan prompts de hasta 10.462 tokens) y en su empaquetado FP8, que reduce el espacio en disco aunque exige hardware NVIDIA con compute capability 9.0 o superior. El modelo se distribuye unicamente para inferencia de texto: el frontend multimodal y los adaptadores de servicio nativos del modelo original no estan incluidos en este paquete.
+El modelo esta pensado para generacion de texto conversacional con contexto largo y coste de memoria acotado, e incluye soporte de tool calling y modo de razonamiento con etiquetas think. La licencia es propietaria (EdgeRock Model License 1.0), lo que condiciona su uso comercial, y la ejecucion en FP8 exige GPU NVIDIA con compute capability 9.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con estado recurrente, atencion local y Rock Memory Anchors (RMA); implementacion basada en Qwen3.5 |
-| Parametros totales | 4.578.061.568 (4,58 mil millones) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible (se validan entradas de 9.664 y 10.462 tokens; la capacidad de cache conserva los valores del modelo origen) |
-| Tipos de cuantizacion | FP8 E4M3 en bloques de 128 x 128 con activaciones FP8 dinamicas; cuantizacion de precision mixta |
-| Idiomas soportados | no disponible (la validacion incluye una prueba de traduccion de chino a ingles) |
-| Licencia | edgerock-model-license-1.0 (pesos); Apache-2.0 (codigo) |
-| Formato de pesos | safetensors |
-| Tamano de los pesos | 5,208 GiB (frente a 8,527 GiB del origen BF16) |
-| Tamano del repositorio | 5,6 GB |
-| Libreria | transformers (con soporte de codigo personalizado, trust_remote_code) |
-| Pipeline | text-generation |
+| Arquitectura | Transformer hibrido con estado recurrente, atencion local y Rock Memory Anchors (RMA); implementacion basada en Qwen3.5 |
+| Parametros totales | 4.578.061.568 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (validado con prompts de hasta 10.462 tokens de entrada) |
+| Tipos de cuantizacion | FP8 E4M3 por bloques de 128 x 128 con activaciones FP8 dinamicas (cuantizacion de precision mixta) |
+| Idiomas soportados | no disponible (la model card incluye una prueba de traduccion chino-ingles) |
+| Licencia | EdgeRock Model License 1.0 (pesos); Apache-2.0 (codigo) |
+| Formato de pesos | safetensors (transformers, custom_code); no es GGUF ni Ollama |
 
 ## Arquitectura y entrenamiento
 
-EdgeRock emplea una arquitectura de razonamiento de memoria constante que combina un estado recurrente, atencion local y los Rock Memory Anchors (RMA). No se trata de un transformer denso convencional: el diseno busca mantener un uso de memoria estable en lugar de crecer linealmente con la longitud de la secuencia. La implementacion empaquetada en este repositorio se apoya en la version de Qwen3.5 incluida en una rueda de Transformers fijada por el autor, lo que obliga a instalar las dependencias del repositorio en un entorno limpio.
+EdgeRock-4B emplea una arquitectura que el autor describe como de memoria constante para razonamiento de largo recorrido. Combina estado recurrente, atencion local y Rock Memory Anchors (RMA), un mecanismo que mantiene el historial persistente a capacidad fija en lugar de crecer con el contexto. La implementacion se apoya en la version de Qwen3.5 incluida en el wheel de Transformers fijado por el repositorio, y requiere trust_remote_code y codigo personalizado para cargar.
 
-Esta release concreta es una cuantizacion del modelo base rockmatrix-ai/EdgeRock, congelado en la revision `a6a53a5573f1`. La cuantizacion afecta a las matrices grandes de proyeccion y MLP, mientras que los pesos RMA, las compuertas recurrentes pequenas, el embedding/output head atado, la capacidad de cache y los ajustes de estado recurrente mantienen los valores del modelo origen. El formato FP8 E4M3 con bloques de 128 x 128 y activaciones dinamicas convierte esta release en una cuantizacion de precision mixta. La validacion del autor verifico 168 tensores protegidos bit a bit contra el origen y comprobo que el cambio maximo de logits tras guardar y recargar era 0. No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+Esta release concreta es una cuantizacion, no un reentrenamiento. Las matrices grandes de proyeccion y MLP se convierten a FP8 E4M3 en bloques de 128 x 128; los pesos de RMA, las compuertas recurrentes pequenas, el head de embeddings/output atado, la capacidad de cache y los ajustes de estado recurrente conservan los valores del modelo fuente (congelado en el commit a6a53a5573f1). No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con plantilla de chat empaquetada en el repositorio.
-- Razonamiento matematico: la validacion incluye pruebas sobre GSM8K y un ejemplo de calculo aritmetico (17 x 23).
-- Modo de razonamiento con seccion de "thinking" que debe cerrarse para considerar una respuesta como correcta en las pruebas del autor.
-- Manejo de entradas largas: se validan prompts de aproximadamente 2K, 8K, 9.664 y 10.462 tokens, con pruebas de actualizacion de memoria y desambiguacion de claves.
-- Recuperacion de identificadores (identifier-retrieval) sobre prompts extensos.
-- Traduccion: se incluye una comprobacion de traduccion de chino a ingles.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; solo se documenta una comprobacion chino-ingles.
-- Capacidades de vision: el modelo base dispone de un frontend multimodal en el repositorio original, pero este paquete cuantizado no lo incluye ni lo valida.
-- Capacidades de audio: no disponible.
+- Generacion de texto conversacional multi-turno con plantilla de chat propia (apply_chat_template).
+- Razonamiento con modo thinking: las respuestas deben cerrar la seccion de razonamiento (etiquetas think) antes de llegar a EOS, segun el protocolo de validacion del autor.
+- Aritmetica y resolucion de problemas tipo GSM8K: la model card reporta 15/16 respuestas correctas en una muestra de 16 filas del test.
+- Recuperacion de identificadores y actualizacion de memoria en contextos de aproximadamente 2K, 8K, 9.664 y 10.462 tokens.
+- Traduccion chino-ingles (incluida como comprobacion en validation.json).
+- Soporte de tool calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multimodales: el frontend visual existe en el repositorio original, pero este paquete cuantizado solo valida inferencia de texto y no incluye ni valida dicho frontend.
+- Idiomas: no disponible; la model card esta redactada en ingles y chino, lo que sugiere cobertura al menos de ambos.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo resuelve problemas tipo GSM8K con decodificacion voraz y presupuesto de salida de 4.096 tokens, lo que lo hace adecuado para tutoria o verificacion de calculos paso a paso en entornos educativos.
-- Analisis de documentos largos con memoria acotada: gracias al diseno de memoria constante y a las pruebas con entradas de hasta 10.462 tokens, puede emplearse para resumir o responder preguntas sobre informes extensos sin que el consumo de memoria crezca de forma descontrolada.
-- Recuperacion de informacion en contextos extensos: las pruebas de identifier-retrieval sobre prompts de 2K y 8K indican que el modelo puede localizar datos concretos dentro de contextos amplios, util en sistemas RAG con pasajes largos.
-- Traduccion tecnica chino-ingles: la validacion incluye una comprobacion de traduccion, de modo que puede integrarse en flujos de localizacion o en procesamiento de documentacion tecnica en esos idiomas.
-- Despliegue en infraestructura Hopper o Blackwell con restricciones de VRAM: al ocupar 5,208 GiB en disco y admitir ejecucion FP8 en GPU con compute capability 9.0 o superior, encaja en entornos con aceleradores modernos donde interesa reducir el espacio de pesos.
-- Asistente conversacional de dominio acotado: su pipeline de text-generation y la plantilla de chat permiten usarlo como chatbot especializado, siempre que la aplicacion no dependa de vision ni de adaptadores de servicio nativos.
-- Procesamiento por lotes de preguntas y respuestas: la decodificacion sin muestreo y el control del presupuesto de tokens facilitan la generacion reproducible en pipelines automatizados de evaluacion o anotacion.
+- Asistentes conversacionales de sesion larga: el estado recurrente y las RMA mantienen el historial a capacidad fija, lo que permite conversaciones prolongadas sin que la memoria de cache crezca de forma lineal con el numero de turnos.
+- Procesamiento de documentos extensos con preguntas encadenadas: la validacion con entradas de hasta 10.462 tokens y pruebas de recuperacion de identificadores respalda tareas de lectura y localizacion de datos en textos largos.
+- Razonamiento aritmetico y problemas de varios pasos: el modo thinking y los resultados reportados en GSM8K lo hacen adecuado para calculo guiado y explicacion de pasos intermedios.
+- Traduccion tecnica chino-ingles: la comprobacion de traduccion incluida en la validacion permite usarlo en pipelines bilingues de documentacion.
+- Despliegue en servidores con VRAM limitada: el paquete FP8 de 5.208 GiB reduce el footprint frente al BF16 de 8.527 GiB, util para servir el modelo en una unica GPU de 24 GB o superior con margen para cache.
+- Prototipado e investigacion sobre memoria constante: su combinacion de estado recurrente, atencion local y RMA lo convierte en una base para experimentos de eficiencia en generacion de largo recorrido.
+- Integracion en entornos Transformers existentes: al cargarse con AutoModelForCausalLM y configuracion de cuantizacion embebida en config.json, se integra sin una segunda pasada de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a comprobaciones de conversion y a pruebas reducidas del autor, no a una evaluacion completa de benchmarks. Se presentan tal cual:
+La model card no presenta resultados completos de benchmarks para los pesos cuantizados; solo incluye comprobaciones de conversion y una prueba de generacion acotada. Se reproducen a continuacion tal como se publican.
 
-| Prueba | Origen BF16 | Esta release (FP8) |
+| Prueba | Fuente BF16 | EdgeRock-4B-FP8 |
 |---|---:|---:|
-| Ficheros de pesos | 8,527 GiB | 5,208 GiB |
-| NLL con teacher forcing en 32 ejemplos de test de GSM8K | 0,9892 | 0,9932 |
-| Cambio maximo de logits tras guardar y recargar | no disponible | 0 |
-| Respuestas completas correctas (filas 32-47 de test de GSM8K, greedy, 4.096 tokens) | 15/16 | 15/16 |
+| Ficheros de pesos | 8.527 GiB | 5.208 GiB |
+| NLL con teacher forcing en 32 ejemplos de test GSM8K | 0.9892 | 0.9932 |
+| Cambio maximo de logits tras guardar y recargar | — | 0 |
+| Respuestas correctas en filas 32-47 de GSM8K (greedy, 4.096 tokens) | 15/16 | 15/16 |
 | Comprobaciones de actualizacion de memoria y desambiguacion de claves (9.664 y 10.462 tokens) | 2/2 | 2/2 |
-| Tensores protegidos verificados bit a bit | no aplica | 168 |
 
-El propio autor advierte de que el chequeo de NLL es una comprobacion de conversion, no una puntuacion de precision sobre GSM8K, y que las pantallas de generacion son demasiado pequenas para establecer que la precision se mantiene intacta en benchmarks completos. La precision de benchmarks completos y el throughput de servicio optimizado no se han vuelto a medir para estos pesos.
+Ademas, se verificaron 168 tensores protegidos bit a bit contra el modelo fuente, y pasaron tres comprobaciones aritmeticas y dos de recuperacion de identificadores. El autor advierte que la NLL es una comprobacion de conversion, no una precision de GSM8K, y que no se han remedido la precision completa en benchmarks ni el throughput de servicio optimizado.
 
 ## Requisitos de hardware
 
-- La ejecucion FP8 exige una GPU NVIDIA con compute capability 9.0 o superior (arquitecturas Hopper o posteriores, como H100, H200, B100, B200 o la generacion Blackwell para consumo).
-- La primera ejecucion descarga el kernel de finegrained-FP8 desde Hugging Face.
-- VRAM estimada: los pesos ocupan aproximadamente 5,2 GiB, por lo que se necesitan alrededor de 6-8 GiB de VRAM sumando activaciones y cache, aunque no se proporciona una cifra oficial.
-- GPU de consumo: no cabe esperar compatibilidad con GPUs de la generacion Ada (por ejemplo, RTX 4090), ya que su compute capability es 8.9 y queda por debajo del minimo exigido. El autor no documenta GPUs de consumo compatibles.
-- Opciones de despliegue: ruta de inferencia en PyTorch a traves de Transformers con `trust_remote_code=True` y el cargador HQQ. El autor indica que no es un modelo GGUF ni Ollama, por lo que no estan previstas esas rutas.
-- Se recomienda entorno Python limpio con las dependencias del repositorio y `dtype=torch.bfloat16`.
-- Latencia y throughput: no disponibles; el autor senala que el throughput de servicio optimizado no se ha vuelto a medir para estos pesos.
+- VRAM estimada: el paquete de pesos ocupa 5.208 GiB; con overhead de activaciones, cache y contexto conviene prever al menos 8-12 GB en funcion de la longitud de secuencia.
+- GPU obligatoria para FP8: NVIDIA con compute capability 9.0 o superior (arquitecturas Hopper o Blackwell, como H100 o B200). No funciona en tarjetas anteriores solo por FP8.
+- GPU consumer: las RTX 4090 (compute capability 8.9) no cumplen el requisito 9.0 para la ruta FP8; en consumer solo cabria esperar soporte en generaciones posteriores compatibles.
+- Despliegue: ruta validada con Transformers y kernels finegrained-FP8 (Triton; el autor desactiva DeepGEMM con finegrained_fp8._deepgemm_available = False). No es compatible con GGUF, llama.cpp ni Ollama.
+- Instalacion: requiere entorno Python limpio, requirements.txt del repositorio y trust_remote_code=True; la primera ejecucion descarga el kernel finegrained-FP8 desde Hugging Face.
+- Latencia y throughput: no disponibles; el autor indica que el throughput de servicio optimizado no se ha remedido para estos pesos.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. La unica referencia directa es el propio modelo base rockmatrix-ai/EdgeRock en BF16, del que esta release es una cuantizacion: comparte arquitectura, parametros y licencia, pero ocupa mas espacio en disco (8,527 GiB frente a 5,208 GiB) y no requiere la ruta FP8 con compute capability 9.0. Comparativas con alternativas de terceros: no disponible.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La comparacion se limita a las cifras del propio modelo frente a su fuente BF16.
+
+| Modelo | Parametros | Contexto | Pesos | Licencia | Formato |
+|---|---|---|---|---|---|
+| EdgeRock-4B-FP8 | 4.578 M | no disponible | 5.208 GiB | EdgeRock Model License 1.0 | safetensors FP8 |
+| EdgeRock-4B (BF16) | 4.578 M | no disponible | 8.527 GiB | EdgeRock Model License 1.0 | safetensors BF16 |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia de los pesos es edgerock-model-license-1.0 (etiquetada como "other"), distinta del codigo, que es Apache-2.0. Es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial.
-- El modelo se distribuye unicamente para inferencia de texto; el frontend multimodal del modelo base no esta incluido ni validado en este paquete.
-- No es un modelo GGUF ni Ollama, lo que limita las opciones de despliegue en entornos que dependan de esos formatos.
-- La ejecucion FP8 requiere hardware NVIDIA con compute capability 9.0 o superior, lo que excluye gran parte del parque de GPUs de consumo.
-- La validacion se limita a pantallas pequenas (32 ejemplos de NLL, 16 filas de GSM8K, dos comprobaciones de contexto largo). El propio autor advierte que no demuestran que la precision completa se mantenga.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la informacion proporcionada; al no haber datos, conviene tratarlos como aspectos no evaluados.
-- Dependencia de una version fijada de Transformers y de una rueda concreta, lo que puede complicar la integracion en stacks existentes.
-- Los datos demograficos, de composicion del dataset y de proceso de alineacion no estan disponibles, por lo que no se puede evaluar el origen de posibles sesgos.
+- Licencia propietaria: los pesos se rigen por la EdgeRock Model License 1.0, no por una licencia open source; es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial.
+- Requisito de hardware restrictivo: la ejecucion FP8 exige compute capability 9.0 o superior, lo que excluye la mayoria de GPU consumer y de generaciones anteriores.
+- Precision no remedida: la model card reconoce que la precision completa en benchmarks y el throughput optimizado no se han vuelto a medir para estos pesos; las pruebas publicadas son muestras pequenas (16 ejemplos) que no garantizan precision invariante.
+- Sin frontend multimodal: el paquete solo valida inferencia de texto y no incluye ni valida el frontend visual del modelo original.
+- Riesgo de alucinacion: no hay datos especificos publicados; como en cualquier modelo generativo, debe validarse la salida en produccion.
+- Sesgos e idiomas: no disponible; no se documentan evaluaciones de sesgo ni la lista completa de idiomas soportados.
+- Contexto maximo: no se declara una longitud de contexto oficial; las pruebas llegan a 10.462 tokens de entrada, por lo que no debe asumirse una ventana mayor sin verificacion.
+- Dependencia de codigo personalizado: requiere trust_remote_code y una version fijada de Transformers con la implementacion de Qwen3.5, lo que complica la reproducibilidad a largo plazo.
+- No compatible con GGUF, llama.cpp ni Ollama; el despliegue esta limitado a la ruta Transformers validada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hkust-aaron/EdgeRock-4B-FP8
-- Modelo base rockmatrix-ai/EdgeRock: https://huggingface.co/rockmatrix-ai/EdgeRock
-- Revision congelada del modelo base: https://huggingface.co/rockmatrix-ai/EdgeRock/tree/a6a53a5573f12df4a26eb67d3e990a3574f5edf0
-- Informe tecnico (arXiv): https://arxiv.org/abs/2610.10118
-- Repositorio original (frontend multimodal y adaptadores de servicio): https://github.com/rockmatrix-ai/EdgeRock
+- Modelo original: https://huggingface.co/rockmatrix-ai/EdgeRock
+- Repositorio GitHub: https://github.com/rockmatrix-ai/EdgeRock
+- Directorio de modelos: https://github.com/rockmatrix-ai/EdgeRock#model-directory
+- Whitepaper (ingles): https://rockmatrix.ai/documents/rock-matrix-whitepaper-en.pdf
+- Whitepaper (chino): https://rockmatrix.ai/documents/rock-matrix-whitepaper-zh.pdf
+- Copias del whitepaper en GitHub: https://github.com/rockmatrix-ai/EdgeRock/tree/main/docs/whitepaper
+- Sitio web: https://rockmatrix.ai
+- Paper referenciado (arXiv 2610.10118): no disponible como enlace directo en la informacion proporcionada
+- validation.json: incluido en el repositorio del modelo en Hugging Face

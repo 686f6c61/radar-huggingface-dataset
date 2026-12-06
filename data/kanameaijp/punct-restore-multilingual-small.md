@@ -2,130 +2,110 @@
 
 ## Resumen
 
-punct-restore-multilingual-small es un modelo de clasificación de tokens especializado en restaurar puntuación y mayúsculas iniciales en texto sin puntuar y en minúsculas, típico de la salida de sistemas de reconocimiento automático del habla (ASR). Lo desarrolla el usuario kanameaijp y se distribuye con licencia MIT, lo que permite uso comercial sin restricciones adicionales. El modelo cubre 11 idiomas: japonés, chino, coreano, inglés, alemán, francés, español, italiano, portugués, neerlandés y ruso.
+punct-restore-multilingual-small es un modelo de clasificación de tokens especializado en restaurar puntuación y mayúsculas iniciales en texto sin puntuar y en minúsculas, típico de la salida de sistemas de reconocimiento automático del habla (ASR). Lo desarrolla kanameaijp (kanameai) y se distribuye con licencia MIT. Con 140,6 millones de parámetros, está afinado a partir de jhu-clsp/mmBERT-small y cubre once idiomas: japonés, chino, coreano, inglés, alemán, francés, español, italiano, portugués, neerlandés y ruso.
 
-Se trata de un fine-tuning de jhu-clsp/mmBERT-small, un encoder transformer de la familia ModernBERT con 140.646.156 parámetros (aproximadamente 141 M) y un tamaño de repositorio de 0,6 GB. La tarea es de token classification: para cada token de entrada predice qué signo de puntuación lo sigue (coma, punto, interrogación, exclamación, dos puntos o ninguno) y si el token debe empezar con mayúscula, generando 12 etiquetas (6 clases de puntuación × 2 estados de capitalización).
+El problema que resuelve es concreto: los transcriptores ASR como Whisper suelen devolver texto en minúsculas y sin signos de puntuación, lo que dificulta la lectura, el subtitulado y el procesamiento posterior. Este modelo recibe esa secuencia plana y predice, token a token, qué signo corresponde y dónde debe ir una mayúscula. Su relevancia actual radica en que incluye idiomas CJK (con signos como 、。？！ y ，。？！) junto a ocho lenguas europeas en un único checkpoint pequeño que corre en CPU.
 
-Su relevancia práctica está en el post-procesado de transcripciones ASR: convierte cadenas planas y sin mayúsculas en texto legible con puntuación y capitalización, sin necesidad de un modelo generativo grande. Al ser pequeño y rápido (0,2–0,3 s en CPU para diez frases cortas), puede ejecutarse en entornos con recursos limitados.
+La evaluación publicada por el autor se limita a conjuntos de prueba propios construidos con Wikipedia, Aozora Bunko y Tatoeba; el propio autor advierte de que todavía no se ha medido sobre transcripciones ASR reales. Existe un hermano mayor, punct-restore-multilingual-base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) para token classification |
-| Parametros totales | 140.646.156 (aproximadamente 141 M) |
+| Arquitectura | Transformer encoder (ModernBERT, base mmBERT-small), cabeza de clasificación de tokens |
+| Parametros totales | 140.646.156 (141M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana de aproximadamente 250 tokens; textos más largos se procesan en ventanas separadas sin solapamiento |
-| Tipos de cuantizacion | no disponible (pesos safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; ejecutable en CPU sin cuantización declarada) |
 | Idiomas soportados | ja, zh, ko, en, de, fr, es, it, pt, nl, ru |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamaño de repositorio 0,6 GB) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de mmBERT-small, un encoder transformer de tipo ModernBERT, y se entrena como clasificador de tokens con 12 etiquetas resultantes de combinar 6 clases de puntuación (`O`, `COMMA`, `PERIOD`, `QUESTION`, `EXCLAIM`, `COLON`, con punto y coma fusionados) con dos estados de capitalización (minúscula inicial / mayúscula inicial). La predicción es por token: qué signo sigue al token y si este empieza en mayúscula.
+El modelo parte de jhu-clsp/mmBERT-small, un encoder de la familia ModernBERT multilingüe, y le añade una cabeza de clasificación de tokens para predecir etiquetas de puntuación y capitalización sobre cada token. El resultado es un checkpoint de 141M de parámetros y unos 537 MiB, pensado para inferencia ligera incluso en CPU.
 
-Los datos de entrenamiento proceden de dos fuentes: Aozora Bunko limpio (`globis-university/aozorabunko-clean`, CC BY 4.0, textos de dominio público), con unas 58.000 párrafos en japonés de estilo literario mayoritariamente de preguerra, y frases de Tatoeba (CC BY 2.0 FR), hasta 40.000 enunciados por idioma en los 11 idiomas, uniendo de 1 a 3 frases. Las etiquetas se generan automáticamente eliminando la puntuación original y pasando el texto a minúsculas, de modo que la puntuación original es el objetivo de predicción; no se usan etiquetas generadas por modelos ni por modelos cerrados. Un 25 % de los párrafos se cortan aleatoriamente en fragmentos para que el modelo vea texto que empieza o termina a mitad de frase. Wikipedia se excluye deliberadamente del entrenamiento por simplicidad de licencias.
-
-El entrenamiento se realizó durante 3 épocas, con batch de 64, learning rate 1e-4, precisión bf16 y una sola RTX A6000, en aproximadamente 0,7 horas. No se documenta RLHF, DPO ni ninguna innovación de decodificación; el renderizado de los signos (`、。？！` para japonés, `，。？！` para chino, ASCII en el resto) lo realiza la función `restore()` según el sistema de escritura de la entrada.
+Según la model card, el entrenamiento utilizó únicamente Aozora Bunko (dominio público, dataset globis-university/aozorabunko-clean) y Tatoeba (CC BY 2.0 FR), sin datos de Wikipedia ni salidas de modelos cerrados. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO; al tratarse de una tarea de etiquetado, lo habitual sería entrenamiento supervisado token a token, pero esto no se confirma en la documentación. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal más allá de las propias del encoder base.
 
 ## Capacidades
 
-- Restauración de puntuación en texto sin puntuar: predice comas, puntos, interrogaciones, exclamaciones y dos puntos (punto y coma fusionado con dos puntos).
-- Restauración de mayúsculas iniciales de palabra (truecasing) en idiomas con distinción de caja.
-- Post-procesado de salidas ASR en 11 idiomas, incluyendo escrituras sin espacios (japonés, chino) y alfabetos latino y cirílico.
-- Procesamiento por ventanas para textos largos, con pérdida de contexto en los bordes de ventana.
-- No cubre comillas, paréntesis, guiones, puntos suspensivos, signos invertidos del español (`¿ ¡`) ni capitalización que no sea la primera letra de la palabra (por ejemplo, `NASA` o `iPhone` se normalizarían a `Nasa` e `Iphone`).
-- No es un modelo generativo: no soporta tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento.
-- No dispone de capacidades de visión ni audio.
+- Restauración de puntuación en texto sin signos: inserta puntos, comas, signos de interrogación y exclamación según el contexto.
+- Truecasing: recupera mayúsculas iniciales de frase y de nombres propios en lenguas con distinción de caja.
+- Soporte específico de signos CJK: 、。？！ para japonés y ，。？！ para chino, además de la puntuación coreana.
+- Cobertura multilingüe de once idiomas en un solo checkpoint.
+- Integración como post-proceso de ASR (etiqueta whisper en la model card).
+- Uso mediante pipeline token-classification de transformers o mediante el paquete punct-restore (CLI y API Python).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de tokens, no un modelo generativo.
+- No dispone de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones ASR en centros de contacto: el modelo recibe la salida plana del reconocedor y devuelve texto con puntuación y mayúsculas, mejorando la legibilidad de las transcripciones antes de archivarlas o analizarlas; su latencia de 0,2–0,3 s en CPU para diez frases cortas permite procesar en lote sin GPU.
-- Generación de subtítulos para vídeo y audio: se aplica sobre la hipótesis del ASR para segmentar y puntuar los subtítulos, con soporte para japonés, chino y coreano además de lenguas europeas, lo que cubre catálogos multilingües.
-- Normalización de texto para motores de búsqueda y recuperación: antes de indexar transcripciones o notas dictadas, el modelo restaura la puntuación para mejorar la segmentación en frases y la calidad de los fragmentos recuperados.
-- Preparación de corpus para anotación lingüística: textos sin puntuar procedentes de OCR o de fuentes digitalizadas se puntúan y capitalizan para facilitar tareas posteriores de análisis sintáctico o etiquetado.
-- Limpieza de datos en pipelines de entrenamiento: se aplica a grandes volúmenes de texto en minúsculas para reconstruir una puntuación aproximada antes de usarlos como datos auxiliares, aprovechando que el modelo corre en CPU.
-- Accesibilidad: transcripción de audio a texto legible para lectores de pantalla y sistemas de subtitulado en directo, donde la puntuación y las mayúsculas mejoran la comprensión de la salida.
-- Procesamiento en el borde (edge): al ser un modelo de 141 M de parámetros y 0,6 GB, puede desplegarse en dispositivos sin GPU para puntuar dictados o notas de voz localmente.
+- Post-proceso de transcripciones ASR: tras Whisper u otro transcriptor, se pasa el texto en minúsculas por el modelo para obtener un texto legible con puntuación y mayúsculas, lo que mejora actas, subtítulos y notas de reuniones.
+- Subtitulado automático: segmentar y puntuar las salidas de ASR antes de generar ficheros SRT/VTT, de modo que cada línea tenga signos coherentes y empiece en mayúscula.
+- Normalización de texto para motores de búsqueda y NLP: repuntuar documentos o consultas sin signos antes de indexarlos o de aplicarles análisis sintáctico, mejorando la calidad de los pipelines downstream.
+- Limpieza de corpus históricos o digitalizados: textos de Aozora Bunko u otras fuentes que llegan sin puntuación pueden repuntuarse para su publicación o lectura.
+- Preproceso para traducción automática: alimentar al traductor con texto puntuado reduce ambigüedades de segmentación, especialmente en frases largas sin comas ni puntos.
+- Atención al cliente y chatbots sobre transcripciones de voz: convertir la salida bruta de un sistema de voz a texto en mensajes legibles antes de mostrarlos al usuario o registrarlos en un CRM.
+- Procesamiento por lotes en CPU: al ser un modelo de 141M y ejecutable en CPU, encaja en tareas de repuntuación masiva sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los resultados se miden con micro-F1 por posición de carácter sobre las cinco clases de puntuación (una marca cuenta como correcta solo si coinciden clase y posición) y cap-F1 para la mayúscula inicial. Los conjuntos Tatoeba y Aozora comparten fuente con el entrenamiento (separados por grupo de frases u obra), por lo que son optimistas para entradas reales como transcripciones ASR; los conjuntos de Wikipedia no están en el entrenamiento.
+Resultados declarados por el autor (model-index de la model card), medidos como micro-F1 de puntuación sobre párrafos retenidos de Wikipedia con la puntuación eliminada, no vistos en entrenamiento. No están verificados de forma independiente.
 
-| Conjunto de test | Caracteres | micro-F1 (small) | cap-F1 (base) |
+| Idioma | Dataset | Metrica | Valor |
 |---|---|---|---|
-| aozora_ja | 151.988 | 0,776 | – |
-| tatoeba_de | 63.285 | 0,921 | 0,988 |
-| tatoeba_en | 52.693 | 0,949 | 0,990 |
-| tatoeba_es | 53.234 | 0,922 | 0,971 |
-| tatoeba_fr | 54.112 | 0,919 | 0,980 |
-| tatoeba_it | 49.474 | 0,871 | 0,987 |
-| tatoeba_ja | 21.667 | 0,877 | – |
-| tatoeba_ko | 3.616 | 0,906 | – |
-| tatoeba_nl | 47.989 | 0,929 | 0,987 |
-| tatoeba_pt | 55.746 | 0,894 | 0,978 |
-| tatoeba_ru | 45.281 | 0,908 | 0,974 |
-| tatoeba_zh | 11.070 | 0,860 | – |
-| wikipedia_de † | 342.977 | 0,816 | 0,980 |
-| wikipedia_en † | 296.719 | 0,750 | 0,928 |
-| wikipedia_es † | 296.944 | 0,717 | 0,892 |
-| wikipedia_fr † | 253.172 | 0,742 | 0,898 |
-| wikipedia_it † | 283.625 | 0,679 | 0,890 |
-| wikipedia_ja † | 144.454 | 0,753 | – |
-| wikipedia_ko † | 154.850 | 0,801 | 0,901 |
-| wikipedia_nl † | 304.514 | 0,800 | 0,937 |
-| wikipedia_pt † | 278.167 | 0,719 | 0,880 |
-| wikipedia_ru † | 236.744 | 0,741 | 0,884 |
-| wikipedia_zh † | 150.711 | 0,667 | 0,834 |
-| ALL | 3.353.032 | 0,771 | 0,933 |
+| Alemán (de) | Wikipedia de (held-out) | punctuation micro-F1 | 0,816 |
+| Coreano (ko) | Wikipedia ko (held-out) | punctuation micro-F1 | 0,801 |
+| Neerlandés (nl) | Wikipedia nl (held-out) | punctuation micro-F1 | 0,800 |
+| Japonés (ja) | Wikipedia ja (held-out) | punctuation micro-F1 | 0,753 |
+| Inglés (en) | Wikipedia en (held-out) | punctuation micro-F1 | 0,750 |
+| Francés (fr) | Wikipedia fr (held-out) | punctuation micro-F1 | 0,742 |
+| Ruso (ru) | Wikipedia ru (held-out) | punctuation micro-F1 | 0,741 |
+| Portugués (pt) | Wikipedia pt (held-out) | punctuation micro-F1 | 0,719 |
+| Español (es) | Wikipedia es (held-out) | punctuation micro-F1 | 0,717 |
+| Italiano (it) | Wikipedia it (held-out) | punctuation micro-F1 | 0,679 |
+| Chino (zh) | Wikipedia zh (held-out) | punctuation micro-F1 | 0,667 |
 
-Resultados por clase (todos los conjuntos agrupados, modelo base):
-
-| Clase | Precisión | Recall | F1 | Soporte |
-|---|---|---|---|---|
-| COMMA | 0,744 | 0,727 | 0,735 | 46.350 |
-| PERIOD | 0,893 | 0,899 | 0,896 | 42.891 |
-| QUESTION | 0,905 | 0,859 | 0,881 | 1.794 |
-| EXCLAIM | 0,547 | 0,332 | 0,413 | 401 |
-| COLON | 0,445 | 0,150 | 0,224 | 2.753 |
-
-La model card incluye además una comparación con otros modelos abiertos sobre los primeros 300 párrafos de cada conjunto de test, pero el texto proporcionado está truncado y no permite reproducir la tabla completa; los datos disponibles no incluyen los valores de esos modelos comparados.
+La media sobre los once idiomas es de 0,742 según la model card. El autor la compara con 0,556 de pcs_47lang y señala que en sus cinco idiomas el modelo oliverguhr obtiene 0,774 frente a 0,756 de este modelo, con un tamaño de 559M frente a 141M. En japonés, este modelo logra 0,75 frente a 0,51 del comparado. No se han publicado resultados de benchmarks en la información disponible para tareas distintas de la restauración de puntuación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (141 M de parámetros, repositorio de 0,6 GB); en bf16/fp16 aproximadamente 0,3 GB de pesos más activaciones.
-- GPU recomendadas: no requiere GPU; la model card reporta 0,17 s en una RTX A6000 para diez frases cortas, incluida la primera llamada.
-- Cabe en cualquier GPU de consumo, incluidas GTX 1060, RTX 2060, RTX 3060, RTX 4090, y también en CPU.
-- Opciones de despliegue: transformers con `AutoModelForTokenClassification` y `AutoTokenizer`; la función `restore()` se incluye en los archivos del repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al no haber pesos GGUF publicados, llama.cpp y Ollama no están disponibles de forma directa.
-- Latencia: 0,2–0,3 s en CPU para diez frases cortas (incluida la primera llamada) y 0,17 s en una RTX A6000. No se documenta throughput sostenido.
+- VRAM estimada: el checkpoint ocupa unos 537 MiB en safetensors; la inferencia en FP32 requiere aproximadamente 0,6 GB de memoria, y en FP16 alrededor de 0,3 GB.
+- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM sirve; no requiere A100 ni H100. Una RTX 4090 o una T4 resultan sobredimensionadas para este modelo.
+- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 3060, etc.) y también ejecuta en CPU, según indica la model card.
+- Opciones de despliegue: transformers (AutoModelForTokenClassification), el paquete punct-restore (CLI y API), y despliegue vía endpoints compatibles (la etiqueta endpoints_compatible está presente). No se documenta soporte explícito de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Idiomas | F1 (Wikipedia, media) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| punct-restore-multilingual-small | 141 M | ventana de ~250 tokens | 11 | MIT | Fine-tuning de mmBERT-small; micro-F1 global 0,771 |
-| punct-restore-multilingual-base | no disponible en la información | no disponible | 11 | no disponible | Modelo hermano citado en la evaluación; micro-F1 global 0,801 y cap-F1 0,933 |
-| jhu-clsp/mmBERT-small | no disponible en la información | no disponible | multilingüe | MIT | Modelo base sin fine-tuning para puntuación |
+| punct-restore-multilingual-small | 141M | 11 | 0,742 | MIT | Hugging Face |
+| oliverguhr/fullstop-punctuation-multilang-large | 559M | 5 (comparados por el autor) | 0,774 (en sus 5 idiomas) | no disponible en la información | Hugging Face |
+| pcs_47lang | no disponible | 47 | 0,556 | no disponible en la información | Hugging Face |
+| punct-restore-multilingual-base | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La información proporcionada no incluye datos de otros modelos de restauración de puntuación de terceros (por ejemplo, modelos basados en XLM-R o en modelos generativos), por lo que la comparación con alternativas externas no está disponible.
+Los datos de la comparativa proceden de la propia model card del autor; no se han verificado de forma independiente.
 
 ## Limitaciones y advertencias
 
-- No se ha evaluado sobre salidas ASR reales; la evaluación se hizo con conjuntos construidos a partir de Wikipedia, Aozora Bunko y Tatoeba, y los conjuntos Tatoeba/Aozora comparten fuente con el entrenamiento, por lo que las métricas son optimistas para entradas reales.
-- Los conjuntos de Wikipedia son fuera de dominio (párrafos formales y largos) y sus puntuaciones son claramente inferiores; el rendimiento en textos formales largos será menor que en frases cortas de estilo hablado.
-- Los textos de más de aproximadamente 250 tokens se procesan en ventanas sin solapamiento, de modo que se pierde contexto en los bordes y pueden aparecer errores de puntuación en las uniones.
-- No cubre comillas, paréntesis, guiones, puntos suspensivos ni los signos invertidos del español (`¿ ¡`); la capitalización se limita a la primera letra de cada palabra, por lo que acrónimos y marcas como `NASA` o `iPhone` se normalizan incorrectamente.
-- Las exclamaciones rara vez se predicen bien (F1 0,413) y los dos puntos/punto y coma se confunden con frecuencia (F1 0,224); las comas son la clase más difícil (F1 0,735), en parte por su componente estilístico, especialmente en texto literario japonés.
-- El sesgo de los datos de entrenamiento (literatura japonesa de preguerra y frases de Tatoeba) puede trasladarse a las predicciones de estilo.
-- No se documentan sesgos demográficos ni evaluaciones de robustez frente a entradas adversariales.
-- Licencia MIT: permite uso comercial y modificación con atribución; no obstante, los datos de Tatoeba (CC BY 2.0 FR) requieren atribución a los contribuyentes de Tatoeba, y Aozora Bunko se distribuye bajo CC BY 4.0 con textos de dominio público.
-- Al ser un clasificador de tokens y no un modelo generativo, no puede corregir el contenido léxico ni la gramática del texto de entrada; solo añade puntuación y mayúsculas.
+- No se ha evaluado sobre transcripciones ASR reales: las métricas provienen de Wikipedia, Aozora Bunko y Tatoeba, por lo que el rendimiento en audio real puede diferir.
+- Los resultados de benchmarks están declarados por el autor y no verificados de forma independiente (verified: false).
+- El chino es el idioma con peor F1 declarado (0,667), seguido del italiano (0,679) y el español (0,717); conviene validar por idioma antes de producción.
+- Riesgo de alucinación de puntuación: al ser un clasificador, puede insertar signos donde no corresponden o mantener minúsculas en nombres propios poco frecuentes.
+- No es un modelo generativo: no corrige contenido, no reformula y no traduce; solo añade puntuación y mayúsculas.
+- La longitud de contexto no está documentada; para textos largos habrá que segmentar en fragmentos.
+- Sesgos conocidos: no se documentan en la información disponible; al entrenarse solo con Aozora Bunko y Tatoeba, la distribución de dominio es limitada (literatura japonesa y frases de Tatoeba).
+- Licencia MIT: permite uso comercial, pero se recomienda conservar la atribución y revisar las licencias de los datasets de entrenamiento (Tatoeba es CC BY 2.0 FR).
+- El paquete punct-restore aún no está en PyPI según la model card (instalación vía git); verificar antes de integrarlo en CI/CD.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kanameaijp/punct-restore-multilingual-small
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset Aozora Bunko limpio: https://huggingface.co/datasets/globis-university/aozorabunko-clean
-- Tatoeba: https://tatoeba.org
-- No se han proporcionado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo hermano (base): https://huggingface.co/kanameaijp/punct-restore-multilingual-base
+- Repositorio del paquete: https://github.com/kanameai/punct-restore
+- Imagen de ejemplo: https://raw.githubusercontent.com/kanameai/punct-restore/main/docs/assets/hero.png
+- Dataset Aozora Bunko Clean: https://huggingface.co/datasets/globis-university/aozorabunko-clean
+- Dataset Tatoeba: https://tatoeba.org
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

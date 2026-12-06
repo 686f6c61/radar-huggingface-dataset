@@ -2,92 +2,91 @@
 
 ## Resumen
 
-El modelo `qwen2.5-7b-marathi-indic-squad` es un adaptador LoRA (PEFT) publicado por el usuario csshivamverma54 sobre el modelo base `unsloth/Qwen2.5-7B-Instruct-bnb-4bit`. Se trata, por tanto, de un ajuste fino supervisado (SFT) mediante las librerías Unsloth y TRL sobre una versión cuantizada en 4 bits del conocido Qwen2.5-7B-Instruct de Alibaba. El nombre del repositorio sugiere un ajuste orientado a tareas de question answering en maratí (un idioma indoario hablado en la India) y posiblemente inspirado en el conjunto de datos IndicSQuAD, aunque la model card no confirma ni el dataset ni el procedimiento exacto.
+UniGuru Qwen 2.5 7B Instruct es un adaptador LoRA de ajuste fino supervisado (SFT) desarrollado por el usuario csshivamverma54 sobre el modelo base Qwen2.5-7B-Instruct de Alibaba. El adaptador se entrena con QLoRA (cuantización 4-bit NF4) mediante la librería Unsloth y está pensado como un asistente educativo multilingüe orientado a contenido curricular indio (NCERT), con especial énfasis en marathi, hindi e inglés. El problema que aborda es la falta de modelos abiertos con cobertura razonable de contenido educativo en lenguas índicas dentro de un asistente conversacional general.
 
-La relevancia de esta ficha es limitada pero ilustrativa: muestra el patrón habitual de adaptadores comunitarios de bajo coste (LoRA sobre un modelo de 7B cuantizado) que buscan especializar un modelo generalista en un idioma y una tarea concretos sin reentrenar los pesos completos. El repositorio ocupa 0,3 GB, coherente con un adaptador LoRA y no con un modelo completo. No hay descargas ni likes registrados, ni documentación técnica sustantiva en la model card.
+El checkpoint publicado corresponde a un estado intermedio de la etapa 1 de entrenamiento (paso 13.300 de 16.400, época 0,811), por lo que no es un modelo finalizado sino una instantánea de progreso con pérdida de entrenamiento de 0,6867. Se distribuye como pesos de adaptador PEFT (0,5 GB) que requieren cargar el modelo base por separado para su uso.
 
-Dado que la información publicada es mínima (la model card es una plantilla de Hugging Face sin rellenar en la mayoría de sus secciones), esta ficha distingue explícitamente entre los datos heredados del modelo base Qwen2.5-7B-Instruct y los datos específicos del adaptador, que en su mayoría figuran como "no disponible". Cualquier uso en producción debería validarse empíricamente antes de adoptarlo.
+Por su naturaleza (adaptador sobre un transformer denso de 7B con contexto de entrenamiento limitado a 2.048 tokens), es relevante para quien busque un punto de partida para asistentes educativos en hindi y marathi, no como modelo de propósito general ni como sustituto del Qwen2.5-7B-Instruct original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
-| Parametros totales | 7 600 millones aprox. en el modelo base Qwen2.5-7B; el adaptador LoRA añade un número no disponible de parámetros entrenables |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-7B-Instruct soporta 32 768 tokens (hasta 131 072 con configuraciones extendidas, según la documentación de Qwen) |
-| Tipos de cuantizacion | el modelo base referenciado está en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | no disponible en la model card; el nombre del repositorio sugiere maratí, y el modelo base Qwen2.5 es multilingüe (más de 29 idiomas, incluidos el inglés y varios idiomas indios) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base `unsloth/Qwen2.5-7B-Instruct-bnb-4bit` |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA sobre modelo base |
+| Parámetros totales | 7B en el modelo base; adaptador LoRA con r=16 (tamaño exacto del adaptador no disponible) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2.048 tokens (longitud máxima de secuencia en entrenamiento); contexto nativo del base no disponible en la información |
+| Tipos de cuantización | Modelo base en 4-bit NF4 con doble cuantización (bnb_4bit_use_double_quant=true); adaptador entrenado en bfloat16 |
+| Idiomas soportados | Inglés (en), marathi (mr), hindi (hi) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); requiere modelo base en formato transformers/BNB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atención causal estándar, normalización RMSNorm, RoPE y sesgos de atención (QKV bias) característicos de la familia Qwen2. El modelo base fue entrenado por Alibaba con un corpus multilingüe de varios billones de tokens y posteriormente alineado mediante instrucciones y preferencias. El adaptador LoRA congela los pesos base e inyecta matrices de bajo rango en las capas de atención y MLP, lo que reduce drásticamente el coste de entrenamiento.
+El adaptador se aplica sobre `unsloth/Qwen2.5-7B-Instruct-bnb-4bit`, un transformer decoder-only denso de 7.000 millones de parámetros cuantizado a 4 bits. El ajuste se realiza con QLoRA: rango 16, alpha 16, sin sesgo, con módulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El entrenamiento usa enmascaramiento de pérdida solo en respuestas (ChatML, entre las etiquetas de turno de asistente), optimizador paged_adamw_8bit, scheduler coseno con warmup del 3% y tasa de aprendizaje 8e-5. La secuencia máxima es de 2.048 tokens.
 
-El entrenamiento del adaptador se realizó con Unsloth y TRL (SFT) según las etiquetas del repositorio, pero la model card no especifica el número de tokens de entrenamiento, la composición del dataset, el rango LoRA, la tasa de aprendizaje ni el número de épocas. Tampoco se documenta si hubo etapas de RLHF o DPO posteriores al SFT. El nombre del repositorio apunta a un ajuste sobre datos de tipo SQuAD en maratí, pero no se aporta el enlace al dataset ni métricas de validación. La única referencia técnica explícita es la cita al paper de Lacoste et al. (2019) sobre el cálculo de emisiones, que aparece en la plantilla estándar de Hugging Face y no describe el entrenamiento del modelo.
+El conjunto de entrenamiento de la etapa 1 contiene 131.195 muestras de entrenamiento y 11.253 de validación en formato ChatML, con la siguiente composición: 70.000 de STEM y humanidades NCERT, 15.000 de repetición ancla en marathi, 15.000 de CodeAlpaca, 10.000 de instrucciones Python, 9.997 de informática y programación curadas, 6.094 de historia antigua y medieval, 3.468 de historia india en hindi, 933 de la Constitución de la India y 703 de cultura y ciencia. El adaptador parte de un calentamiento previo sobre `qwen2.5-7b-indic-squad-mr-remediated` (3.000 pasos). No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional: hereda del modelo base Qwen2.5-7B-Instruct la capacidad de mantener diálogos multi-turno con formato de chat.
-- Question answering extractivo y generativo: el ajuste apunta a tareas de respuesta a preguntas, presumiblemente en maratí según el nombre del repositorio; sin validación publicada.
-- Razonamiento y matemáticas básicas: capacidades heredadas del modelo base, no verificadas tras el ajuste.
-- Generación de código: capacidad heredada de Qwen2.5, no evaluada en este adaptador.
-- Tool calling y function calling: el modelo base Qwen2.5-7B-Instruct soporta tool calling estructurado; no se confirma que el adaptador conserve esta capacidad tras el SFT.
-- Capacidades multilingües: el modelo base cubre más de 29 idiomas; el adaptador podría haber especializado el comportamiento hacia el maratí, con posible degradación en otros idiomas.
-- Modo thinking: no disponible; Qwen2.5-Instruct no incorpora un modo de razonamiento extendido explícito como QwQ o Qwen3.
-- Visión y audio: no soportados (modelo puramente textual).
+- Generación de texto conversacional en inglés, marathi e hindi con formato ChatML.
+- Respuesta a preguntas educativas sobre STEM y humanidades alineadas con el currículo NCERT.
+- Generación de código en Python e instrucciones de programación (por CodeAlpaca y Python Instructions).
+- Contenido de historia india, historia antigua y medieval, y Constitución de la India.
+- Capacidad multilingüe limitada a los tres idiomas del conjunto de entrenamiento.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso.
+- No se documenta modo de razonamiento explícito (thinking mode), visión ni audio.
+- Hereda las capacidades generales del Qwen2.5-7B-Instruct subyacente, aunque el ajuste puede degradar el rendimiento fuera del dominio educativo.
 
 ## Casos de uso
 
-- Respuesta a preguntas sobre documentos en maratí: el adaptador puede emplearse para extraer respuestas de pasajes en maratí, que es la tarea que sugiere su nombre; requiere validación con un conjunto de evaluación propio antes de confiar en él.
-- Prototipado rápido de asistentes en idiomas indios: al ser un adaptador LoRA de 0,3 GB sobre un base de 7B, permite experimentar con bajo coste de almacenamiento y despliegue.
-- Investigación académica sobre adaptación lingüística de bajo rango: sirve como caso de estudio de fine-tuning LoRA con Unsloth sobre un modelo cuantizado en 4 bits.
-- Generación de material educativo en maratí: podría redactar respuestas explicativas a partir de contextos, aunque la calidad no está documentada.
-- Base para un ajuste posterior: al ser un adaptador PEFT, puede combinarse o continuar entrenándose con nuevos datasets mediante TRL.
-- Evaluación comparativa de adaptadores comunitarios: útil para medir la degradación o mejora respecto al modelo base en tareas de QA multilingüe.
-- Integración en pipelines de Hugging Face Transformers: se carga con `PeftModel` sobre el base y puede servirse con TGI o vLLM si se fusionan los pesos (merge_and_unload).
+- Tutor educativo en hindi y marathi: el modelo puede responder preguntas de física, química, biología e historia alineadas con NCERT, aprovechando las 70.000 muestras curriculares del entrenamiento; adecuado para plataformas de refuerzo escolar en zonas hindi-parlantes.
+- Asistente de preparación de exámenes de la Constitución de la India: responde preguntas sobre artículos y estructura constitucional, un dominio específico con 933 muestras dedicadas.
+- Generación de explicaciones de programación en Python: útil para entornos de aprendizaje de código, aunque con la cautela de que el adaptador está en un checkpoint intermedio.
+- Chatbot de atención en inglés para contenidos educativos: puede gestionar conversaciones multi-turno dentro de la ventana de 2.048 tokens, suficiente para diálogos de tutoría breves.
+- Reescritura y simplificación de material curricular: el modelo puede reformular textos NCERT en lenguaje más sencillo para estudiantes, gracias al ajuste sobre contenido educativo.
+- Punto de partida para fine-tuning posterior: al ser un adaptador PEFT con licencia Apache 2.0, sirve como base para ajustes adicionales sobre Qwen2.5-7B en dominios educativos o índicos.
+- Prototipado de asistentes RAG educativos: el autor etiqueta el modelo con "rag" y "educational-ai", por lo que puede integrarse en pipelines de recuperación aumentada sobre apuntes y libros de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de evaluación, ni comparaciones con el modelo base, ni resultados en SQuAD, IndicSQuAD, MMLU o tareas similares.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento: pérdida de 0,6867, norma de gradiente de 0,6757 y tasa de aprendizaje 6,89e-6 en el paso 13.300 de 16.400.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en sí ocupa unos 0,3 GB; el modelo base en 4 bits requiere aproximadamente 5-6 GB de VRAM, y en fp16 unos 15-16 GB.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para fp16; RTX 3060/4060 Ti (8-16 GB) para la versión 4 bits; A100/H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, especialmente con el base cuantizado en 4 bits (bnb-4bit) o mediante GGUF si se fusionan y convierten los pesos.
-- Opciones de despliegue: Transformers + PEFT (carga directa del adaptador), vLLM o TGI tras fusionar el adaptador con el base, llama.cpp/Ollama si se genera un GGUF.
-- Latencia y throughput estimados: no disponibles; dependen del hardware, la cuantización y si se fusiona el adaptador.
+- VRAM estimada para inferencia: el adaptador en sí ocupa 0,5 GB, pero requiere cargar el modelo base Qwen2.5-7B. En 4-bit NF4, el modelo base ocupa aproximadamente 4-5 GB de VRAM; en bfloat16, unos 14-15 GB.
+- GPU recomendadas: A100 40 GB o H100 para inferencia en bfloat16 con contexto completo; RTX 4090 (24 GB) suficiente para bfloat16; RTX 3090/4080 (16-24 GB) para 4-bit.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superior usando cuantización 4-bit; en 8 GB solo con cuantizaciones más agresivas y contexto reducido.
+- Opciones de despliegue: transformers + peft (documentado por el autor), vLLM con soporte de adaptadores LoRA, llama.cpp/Ollama si se fusiona el adaptador en un GGUF, TGI con adaptadores.
+- Latencia y throughput estimados: no disponibles. El entrenamiento usó secuencias de 2.048 tokens, por lo que el rendimiento óptimo se espera en contextos cortos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-7b-marathi-indic-squad | 7B + LoRA | no disponible (base: 32 768) | no disponible | Hugging Face, 0 descargas | Adaptador comunitario sin documentación |
-| Qwen2.5-7B-Instruct | 7B | 32 768 (extensible a 131 072) | Apache 2.0 (según Qwen) | Hugging Face, ampliamente usado | Modelo base multilingüe con benchmarks publicados |
-| Meta Llama 3.1 8B Instruct | 8B | 128 000 | Llama 3.1 Community License | Hugging Face | Alternativa generalista con contexto largo |
-| Mistral 7B Instruct v0.3 | 7B | 32 768 | Apache 2.0 | Hugging Face | Alternativa europea con licencia permisiva |
+| UniGuru Qwen 2.5 7B (este) | 7B + LoRA r=16 | 2.048 (entrenamiento) | en, mr, hi | Apache 2.0 | Hugging Face, 77 descargas |
+| Qwen2.5-7B-Instruct (base) | 7B | 32.768 nativo (no confirmado en la información) | multilingüe amplio | Apache 2.0 | Hugging Face, ampliamente usado |
+| Adaptadores indic sobre Qwen2.5 | 7B | variable | índico | variable | no disponible en la información |
+| Modelos educativos abiertos tipo Tutor | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación cuantitativa de rendimiento con alternativas no está disponible porque no se han publicado benchmarks del adaptador.
 
 ## Limitaciones y advertencias
 
-- La model card está sin completar: no hay información sobre dataset, hiperparámetros, evaluación ni licencia, lo que impide auditar el modelo.
-- Licencia no disponible: no se puede confirmar el uso comercial; además, la licencia del adaptador debe ser compatible con la del modelo base Qwen2.5.
-- Riesgo de alucinación: al ser un ajuste SFT sobre un modelo de 7B, puede generar respuestas plausibles pero incorrectas, especialmente en dominios no cubiertos por el dataset de ajuste.
-- Posible sobreajuste al formato SQuAD: el nombre sugiere un entrenamiento en QA extractivo, lo que puede degradar el comportamiento conversacional general.
-- Idiomas: aunque el base es multilingüe, el ajuste podría haber reducido el rendimiento en idiomas distintos del maratí; no hay evaluación que lo confirme.
-- Sesgos: hereda los sesgos del corpus de entrenamiento de Qwen2.5, no documentados en esta ficha.
-- Sin descargas ni validación comunitaria: no hay evidencia de uso real ni de calidad en producción.
-- Repositorio de 0,3 GB: confirma que solo se distribuye el adaptador, no los pesos completos; es necesario descargar el base por separado.
+- Checkpoint intermedio: el modelo corresponde al paso 13.300 de 16.400 (81,1% de la etapa 1), no a un entrenamiento finalizado; puede presentar comportamiento inconsistente.
+- Ventana de contexto efectiva de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Cobertura lingüística limitada a inglés, marathi e hindi; puede degradar el rendimiento en otros idiomas respecto al base.
+- Riesgo de alucinación en contenidos factuales (historia, constitución, ciencia) no verificado con benchmarks.
+- Posible olvido catastrófico de capacidades generales del Qwen2.5-7B-Instruct por el ajuste SFT en dominio educativo.
+- No se documentan evaluaciones de sesgo; el conjunto NCERT y de historia india puede introducir sesgos curriculares o regionales.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo base también es Apache 2.0.
+- El adaptador requiere cargar el modelo base por separado; no es un modelo autónomo.
+- La model card menciona un ID de adaptador distinto (`csshivamverma54/uniguru-qwen2.5-7b-edu`) en el ejemplo de uso, lo que puede causar confusión al cargarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/csshivamverma54/qwen2.5-7b-marathi-indic-squad
+- Modelo en Hugging Face: https://huggingface.co/csshivamverma54/qwen2.5-7b-marathi-indic-squad
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-bnb-4bit
 - Modelo original Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Paper de Qwen2.5: https://arxiv.org/abs/2412.15115
-- Paper de LoRA: https://arxiv.org/abs/2106.09685
+- Librería PEFT: https://github.com/huggingface/peft
 - Unsloth: https://github.com/unslothai/unsloth
-- TRL: https://github.com/huggingface/trl
-- PEFT: https://github.com/huggingface/peft
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

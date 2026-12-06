@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Download Youtube Videos for Free",
-      "url": "https://en1.savefrom.net/1-youtube-video-downloader-8jH/",
-      "snippet": "To download YouTube videos to your PC using SaveFrom.net, copy the video URL, paste it into the designated input field on our …"
-    },
-    {
-      "title": "YouTube TV Help",
-      "url": "https://support.google.com/youtubetv/?hl=en",
-      "snippet": "Official YouTube TV Help Center where you can find tips and tutorials on using YouTube TV and other answers to frequently asked …"
-    },
-    {
-      "title": "Télécharger l'application mobile YouTube - Android - Aide YouTube",
-      "url": "https://support.google.com/youtube/answer/3227660?hl=fr&co=GENIE.Platform%3DAndroid",
-      "snippet": "Téléchargez l'application YouTube pour profiter d'une expérience de visionnage enrichie sur votre appareil mobile. Télécharger …"
-    },
-    {
-      "title": "I can't download videos - YouTube Help - Google Help",
-      "url": "https://support.google.com/youtube/answer/7437518?hl=en",
-      "snippet": "In the YouTube app, tap your profile photo Settings Purchases and memberships. If you recently lost access to YouTube Premium …"
-    },
-    {
-      "title": "YouTube Creator Awards",
-      "url": "https://support.google.com/youtube/answer/7682560?hl=en",
-      "snippet": "YouTube Creator Awards are our way of recognizing the extraordinary effort creators put into their growing channels and to build …"
-    }
-  ]
+  "sources": []
 }

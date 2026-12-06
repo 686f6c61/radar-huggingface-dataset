@@ -2,84 +2,87 @@
 
 ## Resumen
 
-ProtLink es un modelo de transformador de grafos heterogéneo (HGT) diseñado para la predicción de interacciones proteína-proteína (PPI) en múltiples especies. Desarrollado por el usuario straight-no-chaser, combina embeddings de secuencia de proteínas obtenidos con ESM-2 (esm2_t33_650m) con contexto de interacciones específico de especie y relaciones de ortogrupos en un grafo que abarca 516 especies. De esta forma, la información evolutiva se propaga entre especies sin perder la estructura de interacción particular de cada una.
+ProtLink-Multispecies-HGT es un modelo de predicción de interacciones proteína-proteína (PPI) desarrollado por el usuario straight-no-chaser. No es un modelo de lenguaje generativo, sino un encoder de grafos heterogéneos (Heterogeneous Graph Transformer, HGT) de 3 capas y 4 cabezas de atención, acoplado a un decodificador MLP para la tarea de link prediction sobre grafos de interactomas. El modelo combina embeddings de proteínas congelados de ESM-2 (variante T33/650M, con pooling de media sobre la última capa de residuos) con redes de interacción específicas de especie y relaciones de ortogrupos, y se evalúa sobre predicción de PPIs humano-humano usando PPIs no humanos y aristas proteína-ortogrupo como contexto de grafo.
 
-El modelo se presenta como una solución para el problema de la predicción de PPI, una tarea central en biología computacional con aplicaciones en descubrimiento de fármacos, anotación funcional y comprensión de redes de señalización. Su relevancia radica en el uso de grafos heterogéneos que integran múltiples tipos de nodos y aristas, lo que permite explotar información evolutiva y contextual más allá de los enfoques basados únicamente en secuencias.
+El modelo tiene 4.997.149 parámetros entrenables (el encoder HGT y el decodificador MLP); los pesos de ESM-2 no forman parte del checkpoint liberado. Su relevancia es práctica: permite hacer ablaciones controladas sobre el grafo y evaluación con proteínas retenidas (held-out), algo poco habitual en pipelines de PPI publicados. La inferencia es condicionada al grafo: los pesos por sí solos no contienen las features ESM-2, las aristas de contexto PPI ni las pertenencias proteína-ortogrupo, que deben reconstruirse con el mismo esquema de indexación que en entrenamiento.
 
-La arquitectura consiste en un encoder HGT de 2 capas con 4 cabezas de atención y un decodificador MLP para clasificación de enlaces. Los embeddings de proteínas se derivan de la capa final de ESM-2 mediante mean-pooling de los residuos. El modelo se evalúa en la predicción de PPI humano-humano, usando interacciones no humanas y bordes proteína-ortogrupo como contexto del grafo. Los resultados publicados para la semilla 0 alcanzan un ROC-AUC de 0,9581, Average Precision de 0,9524 y F1 de 0,8940.
+Se distribuye bajo licencia MIT en formato safetensors con PyTorch, con un repositorio de GitHub asociado que incluye scripts de inferencia y configuración. El número de descargas es bajo (75) y no hay likes, lo que sugiere un modelo de investigación reciente y poco adoptado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Heterogeneous Graph Transformer (HGT) con encoder de 2 capas y 4 cabezas, decodificador MLP |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; procesa grafos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Heterogeneous Graph Transformer (HGT), 3 capas, 4 cabezas de atencion, con decodificador MLP para link prediction |
+| Parametros totales | 4.997.149 (encoder HGT + MLP; excluye ESM-2) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo sobre grafos, no sobre secuencias) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones; pesos en safetensors) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (se indica librería pytorch; probablemente safetensors o .pt, pero no se especifica) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-ProtLink emplea un transformador de grafos heterogéneo (HGT) que opera sobre un grafo con nodos de tipo proteína y ortogrupo, y aristas que representan interacciones proteína-proteína y relaciones proteína-ortogrupo. El encoder consta de 2 capas con 4 cabezas de atención por capa, y el decodificador es un MLP que clasifica si un par de proteínas interactúa o no. Las características de cada nodo proteína se obtienen a partir del modelo de lenguaje de proteínas ESM-2 (variante t33_650m), extrayendo los embeddings de la última capa y aplicando mean-pooling sobre los residuos. Esta representación se combina con la estructura del grafo durante el entrenamiento.
+El modelo es un encoder HGT de 3 capas con 4 cabezas de atención que opera sobre un grafo heterogéneo con al menos tres tipos de nodos (proteínas humanas, proteínas no humanas y ortogrupos) y aristas de interacción PPI y de pertenencia proteína-ortogrupo. Las features iniciales de los nodos proteína provienen de ESM-2 T33/650M congelado, usando la media de los embeddings de residuos de la última capa. Sobre el encoder se aplica un decodificador MLP que puntúa la probabilidad de arista entre dos nodos proteína (link prediction). El pipeline incluye además una línea base "sequence only" para comparar el efecto del contexto de grafo frente al uso exclusivo de embeddings de secuencia.
 
-No se han publicado detalles sobre el conjunto de datos de entrenamiento (número de interacciones, composición exacta, balance de clases), el número de pasos de entrenamiento, ni si se aplicaron técnicas de regularización o aumento de datos. La evaluación se realiza en un escenario de predicción de PPI humano-humano, donde las interacciones no humanas y los bordes de ortogrupos actúan como contexto auxiliar. El umbral de clasificación se selecciona en el conjunto de validación maximizando F1 sobre la curva precisión-recall y se fija para la evaluación en test.
+La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo fases de fine-tuning con RLHF/DPO (no aplica en este dominio). Sí menciona explícitamente que el modelo se evalúa en predicción de PPIs humano-humano, con PPIs no humanos y aristas proteína-ortogrupo como contexto, y que la API permite ablaciones controladas del grafo y evaluación con proteínas retenidas. La innovación técnica destacable es el uso de un grafo heterogéneo multispecie como contexto para la predicción, junto con la separación limpia entre features de secuencia (ESM-2 congelado) y estructura de grafo (HGT entrenable).
 
 ## Capacidades
 
-- Predicción de interacciones proteína-proteína (PPI) a partir de secuencias y contexto evolutivo.
-- Integración de información multi-especie mediante grafos heterogéneos con 516 especies.
-- Uso de embeddings de ESM-2 (650M parámetros) como representación de secuencias de proteínas.
-- Propagación de información evolutiva a través de relaciones de ortogrupos.
-- Clasificación binaria de pares de proteínas (interactúan / no interactúan).
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso; es un modelo especializado en tareas de grafos.
+- Predicción de interacciones proteína-proteína humano-humano mediante link prediction sobre grafos heterogéneos.
+- Aprovechamiento de contexto multispecie: incorpora PPIs de especies no humanas como información auxiliar.
+- Uso de relaciones proteína-ortogrupo como señal estructural adicional.
+- Integración de embeddings de proteínas derivados de ESM-2 T33/650M (media de residuos de la última capa).
+- API para ablaciones controladas del grafo (eliminar tipos de nodos o aristas y medir el efecto).
+- Evaluación con proteínas retenidas (held-out protein evaluation) para medir generalización.
+- Carga verificable con `load_state_dict(..., strict=True)` sobre la arquitectura exacta liberada.
+- Puntuación de aristas individuales dados índices de nodos en un grafo de inferencia compatible.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Descubrimiento de nuevas interacciones proteína-proteína en humanos: el modelo puede predecir interacciones candidatas a partir de secuencias conocidas, lo que acelera la generación de hipótesis experimentales en laboratorios húmedos.
-- Anotación funcional de proteínas sin caracterizar: al predecir interacciones, se puede inferir la posible función de proteínas hipotéticas basándose en sus compañeros de interacción.
-- Estudio de redes de señalización celular: las predicciones permiten reconstruir o completar mapas de interacción en vías de señalización, útil para entender mecanismos de enfermedades.
-- Priorización de dianas terapéuticas: en proyectos de descubrimiento de fármacos, las interacciones predichas ayudan a seleccionar proteínas con mayor probabilidad de ser relevantes en una patología.
-- Comparación evolutiva de interacciones: al usar contexto de 516 especies, el modelo puede explorar cómo se conservan o divergen las interacciones entre especies, lo que es relevante para estudios de evolución molecular.
-- Integración en pipelines de biología computacional: al ser un modelo de PyTorch, puede incorporarse en flujos de trabajo existentes para análisis de redes de interacción, junto con herramientas de visualización y análisis de grafos.
+- Predicción de nuevas PPIs humanas: dado un grafo de interactoma con proteínas conocidas, puntuar aristas candidatas entre pares de proteínas para priorizar validación experimental (por ejemplo, co-inmunoprecipitación o yeast two-hybrid).
+- Priorización de dianas terapéuticas: usar las puntuaciones de interacción para identificar proteínas con alto grado de conexión en módulos funcionales y seleccionar candidatos para estudios de perturbación.
+- Transferencia de conocimiento entre especies: aprovechar PPIs de organismos modelo (ratón, levadura, etc.) como contexto para predecir interacciones humanas poco caracterizadas.
+- Análisis de ablaciones metodológicas: emplear la API para cuantificar cuánto aporta cada tipo de arista (PPI no humana, proteína-ortogrupo) al rendimiento, útil en publicaciones de bioinformática.
+- Evaluación con proteínas retenidas: simular escenarios de generalización a proteínas no vistas durante el entrenamiento, relevante para validar pipelines antes de desplegarlos en producción.
+- Enriquecimiento de bases de datos de interactomas: generar candidatos puntuados para complementar recursos como STRING o BioGRID, con revisión posterior por expertos.
+- Reproducibilidad y benchmarking: servir como línea base reproducible (MIT, safetensors, script de carga estricto) para comparar nuevas arquitecturas de PPI.
 
 ## Benchmarks y rendimiento
 
-Según la información publicada para la ejecución con semilla 0:
-
-| Metrica | Valor |
-|---|---|
-| ROC-AUC | 0,9581 |
-| Average Precision | 0,9524 |
-| F1 | 0,8940 |
-
-No se han publicado comparaciones con otros modelos en la información disponible. El umbral de clasificación se fijó maximizando F1 en el conjunto de validación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentación disponible.
-- El modelo depende de ESM-2 650M para extraer embeddings de secuencias, lo que requiere una GPU con al menos 8-12 GB de VRAM para inferencia en lotes pequeños (según la variante de ESM-2). Sin embargo, esto es una estimación general y no un dato oficial del proyecto.
-- Para el entrenamiento o ajuste fino, se necesitaría una GPU con mayor memoria (por ejemplo, A100 o RTX 3090/4090), pero no hay confirmación oficial.
-- No se mencionan opciones de despliegue específicas (vLLM, llama.cpp, etc.). Al ser un modelo de PyTorch, puede ejecutarse en entornos con PyTorch instalado y GPU compatible.
+- VRAM estimada para inferencia: el checkpoint tiene ~5 M de parámetros (~20 MB en fp32, ~10 MB en fp16), por lo que los pesos caben holgadamente en cualquier GPU consumer. Sin embargo, el coste real depende de las features ESM-2 T33/650M (~650 M de parámetros, ~2,6 GB en fp16) y del tamaño del grafo de inferencia.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para ejecutar ESM-2 650M junto con el grafo; RTX 3060/4060, RTX 4090, A100 o H100 para grafos grandes y lotes de aristas.
+- Cabe en GPU consumer: sí, siempre que se disponga de VRAM suficiente para ESM-2 y el grafo (orientativamente 8-16 GB).
+- Opciones de despliegue: PyTorch nativo con el `inference.py` del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- Latencia y throughput: no disponibles. Dependen del tamaño del grafo, del número de aristas a puntuar y del coste de extracción de embeddings ESM-2.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Existen otros enfoques para predicción de PPI basados en aprendizaje profundo (por ejemplo, D-SCRIPT, PIPR, DeepPPI), pero no se han incluido datos comparativos en la fuente. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ProtLink-Multispecies-HGT | 4,99 M (HGT + MLP) + ESM-2 650M congelado | no aplica (grafo) | PPI link prediction | MIT | Hugging Face + GitHub |
+| Línea base "sequence only" (mismo repo) | no disponible | no aplica | PPI link prediction | MIT | Incluida en el repositorio |
+| Otros modelos de PPI basados en ESM-2 | no disponible | no aplica | PPI | variable | no disponible |
+
+No se dispone de datos comparativos de rendimiento frente a alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se evalúa únicamente en predicción de PPI humano-humano; su rendimiento en otras especies o en interacciones entre especies diferentes no está validado.
-- La dependencia de ESM-2 para la extracción de características implica que los errores o sesgos de ESM-2 se propagan al modelo.
-- No se han publicado detalles sobre el equilibrio de clases, la procedencia de los datos de entrenamiento ni posibles sesgos en las interacciones anotadas (por ejemplo, sesgo hacia proteínas bien estudiadas).
-- El modelo no genera explicaciones sobre por qué predice una interacción; es una caja negra.
-- La licencia MIT permite uso comercial, pero los datos de entrenamiento podrían tener restricciones adicionales no documentadas.
-- No hay información sobre la robustez frente a secuencias muy divergentes o proteínas con dominios poco comunes.
-- Al ser un modelo de grafos, requiere construir el grafo completo (con las 516 especies) para obtener contexto; esto puede ser costoso computacionalmente en entornos con recursos limitados.
+- La inferencia es condicionada al grafo: los pesos no incluyen features ESM-2, aristas PPI ni pertenencias a ortogrupos; es obligatorio reconstruir el esquema de indexación exacto usado en entrenamiento.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de NLP.
+- Riesgo de sesgo derivado de las bases de datos de PPI utilizadas (posible sobrerrepresentación de proteínas bien estudiadas y de interacciones humano-humano).
+- Riesgo de falsos positivos en link prediction: las puntuaciones deben validarse experimentalmente antes de cualquier uso clínico o farmacológico.
+- Rendimiento dependiente de la calidad y cobertura del grafo de contexto; grafos incompletos o con indexación distinta pueden degradar las predicciones.
+- No se documentan sesgos específicos, limitaciones idiomáticas (no aplica) ni restricciones de uso comercial más allá de la licencia MIT.
+- El modelo tiene muy poca adopción (75 descargas, 0 likes) y no se han publicado benchmarks en la información disponible; trátese como resultado de investigación, no como componente listo para producción sin validación propia.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/straight-no-chaser/ProtLink-Multispecies-HGT)
-- [Repositorio GitHub](https://github.com/straight-no-chaser/ProtLink)
-- [README en GitHub](https://github.com/straight-no-chaser/ProtLink/blob/main/README.md)
+- Hugging Face: https://huggingface.co/straight-no-chaser/ProtLink-Multispecies-HGT
+- Repositorio GitHub: https://github.com/straight-no-chaser/ProtLink
+- Paper, blog o demo: no disponible en la información proporcionada.

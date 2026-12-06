@@ -2,103 +2,95 @@
 
 ## Resumen
 
-Nemotron-3-Super-120B-A12B es un modelo de lenguaje de tipo mixto (MoE híbrido) desarrollado por NVIDIA y convertido al formato LiteRT-LM por la comunidad litert-community. Se trata de un modelo de 120 mil millones de parámetros totales, de los cuales 12 mil millones están activos por token, diseñado para generación de texto y razonamiento. Su arquitectura combina capas Mamba-2 con capas de atención y capas de mezcla de expertos, lo que lo sitúa en la categoría de modelos híbridos modernos que buscan equilibrar eficiencia y capacidad.
+Nemotron-3-Super-120B-A12B en formato LiteRT-LM es una conversion del modelo original de NVIDIA (NVIDIA-Nemotron-3-Super-120B-A12B-BF16) realizada por la comunidad litert-community. Se trata de un modelo hibrido de mezcla de expertos (MoE) con arquitectura que combina capas Mamba-2, capas de atencion y capas MoE, disenado para generacion de texto y razonamiento. El modelo original cuenta con 120.000 millones de parametros totales, de los cuales 12.000 millones estan activos por token, lo que lo situa en la categoria de modelos de gran escala con coste de inferencia contenido.
 
-La relevancia de esta conversión concreta reside en que permite ejecutar un modelo de 120B parámetros en hardware de consumo, concretamente en un Apple M4 Max con 128 GB de memoria unificada, mediante cuantización mixta int4/int8 y el runtime LiteRT-LM. El modelo original soporta hasta 1 millón de tokens de contexto; sin embargo, esta conversión limita la ventana a 4.096 tokens y elimina la cabeza de predicción multi-token del modelo fuente.
+La relevancia de esta ficha concreta radica en su empaquetado: un unico fichero de 68,2 GB en formato `.litertlm` que permite ejecutar el modelo mediante el paquete PyPI LiteRT-LM 0.19.2 en CPU y GPU (WebGPU). Segun la model card, en un Apple M4 Max con 128 GB de memoria alcanza 20,86 tokens/s en GPU y 2,32 tokens/s en CPU con 8 hilos. Es, por tanto, una via de despliegue local de un modelo de 120B en hardware de escritorio de gama alta, algo poco habitual.
 
-El modelo está disponible en un único archivo de 68,2 GB con licencia NVIDIA Nemotron Open Model License, y soporta siete idiomas: inglés, francés, español, italiano, alemán, japonés y chino. Su principal atractivo es democratizar el acceso a un modelo de gran escala en entornos locales, aunque con limitaciones notables de rendimiento (2,32 tokens/s en decodificación) y de gestión de memoria.
+La conversion mantiene las 88 capas del decodificador de texto original (40 Mamba-2, 40 MoE con 512 expertos cada una y 22 activos por token, y 8 de atencion), pero limita la ventana de contexto a 4096 tokens, muy por debajo del millon de tokens que soporta el modelo fuente. El modo de razonamiento (thinking) esta activado por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 40 capas Mamba-2, 40 capas MoE, 8 capas de atención (88 capas totales) |
+| Arquitectura | Hibrida: 40 capas Mamba-2 + 40 capas MoE + 8 capas de atencion (88 capas totales) |
 | Parametros totales | 120B |
-| Parametros activos | 12B (MoE con 512 expertos, 22 activos por token) |
-| Longitud de contexto | 4.096 tokens (el modelo fuente soporta hasta 1M) |
+| Parametros activos | 12B |
+| Longitud de contexto | 4096 tokens (el modelo fuente soporta hasta 1M) |
 | Tipos de cuantizacion | Mixta: expertos int4 en bloques de 128; resto de matrices, tabla de tokens y lm_head int8 por canal; routers fp32 |
 | Idiomas soportados | en, fr, es, it, de, ja, zh |
-| Licencia | NVIDIA Nemotron Open Model License |
-| Formato de pesos | LiteRT-LM (.litertlm), archivo único de 68,2 GB |
-| Backend soportado | CPU (GPU/WebGPU no verificado a tamaño completo) |
-| Memoria requerida | ~70 GB libres (77 GB en primera ejecución por caché de 7,7 GB) |
-| Thinking mode | Activado por defecto, desactivable con `--thinking false` |
+| Licencia | nvidia-nemotron-open-model-license |
+| Formato de pesos | `.litertlm` (un unico fichero de 68,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo fuente es un transformer híbrido que combina tres tipos de capas en su decodificador de texto: 40 capas Mamba-2 (modelo de espacio de estados), 40 capas de mezcla de expertos (MoE) con 512 expertos cada una y 22 expertos activos por token, y 8 capas de atención. Esta combinación busca aprovechar la eficiencia de Mamba-2 para secuencias largas, la capacidad de los expertos para el conocimiento especializado y la precisión de la atención para dependencias complejas. El modelo fuente incluye una cabeza de predicción multi-token (multi-token prediction) que no ha sido convertida en esta versión LiteRT-LM.
+El modelo fuente es un transformer hibrido con mezcla de expertos. El decodificador de texto consta de 88 capas: 40 capas Mamba-2 (modelo de espacio de estados), 40 capas MoE con 512 expertos por capa y 22 expertos activados por token, y 8 capas de atencion. Esta combinacion busca reducir el coste computacional de la atencion en contextos largos manteniendo capacidad de modelado, mientras que la capa MoE mantiene bajo el numero de parametros activos (12B) respecto al total (120B).
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card de esta conversión no incluye esos datos, y no se ha encontrado documentación adicional en la búsqueda web realizada. La conversión a LiteRT-LM aplica una cuantización mixta que preserva los routers en fp32 para mantener la precisión del enrutamiento de expertos, mientras que los expertos se cuantizan a int4 en bloques de 128 y el resto de matrices a int8 por canal.
+La conversion a LiteRT-LM aplica una cuantizacion mixta: los expertos se cuantizan a int4 en bloques de 128, las demas matrices de pesos, la tabla de tokens y el lm_head a int8 por canal, y los routers se mantienen en fp32. No se ha convertido la cabeza de prediccion multi-token del modelo fuente. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden a la documentacion del modelo original de NVIDIA, no incluida en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo incluye un modo de pensamiento (thinking) activado por defecto que genera una cadena de razonamiento antes de la respuesta final.
-- Razonamiento matemático básico: la model card demuestra la resolución de operaciones aritméticas simples (17 + 25 = 42) con traza de pensamiento.
-- Capacidades multilingües: soporte declarado para inglés, francés, español, italiano, alemán, japonés y chino.
-- Generación de código: el modelo fuente está etiquetado con la capacidad de razonamiento y generación de texto, aunque no se han verificado capacidades específicas de código en esta conversión.
-- Tool calling / function calling: no verificado. La model card indica explícitamente que "Tool calls were not checked" (las llamadas a herramientas no se comprobaron).
-- Modo de pensamiento configurable: se puede activar o desactivar mediante `ThinkingConfig(enable_thinking=False)` en Python o `--thinking false` en CLI.
-- Generación en streaming: soporte de `send_message_async` para generación token a token.
-- Contexto limitado: la ventana efectiva es de 4.096 tokens, muy inferior al 1M del modelo fuente.
+- Generacion de texto y razonamiento con modo thinking activado por defecto (desactivable con `--thinking false` o `ThinkingConfig(enable_thinking=False)`).
+- Razonamiento multi-paso: la salida de pensamiento se emite en un canal separado (`chunk.channels["thought"]` en Python, delimitado por `[thought]` y `[/thought]` en CLI).
+- Soporte multilingue para siete idiomas: ingles, frances, espanol, italiano, aleman, japones y chino.
+- Generacion de codigo y matematicas: la model card incluye un ejemplo aritmetico simple (17 + 25 = 42), sin datos de benchmarks que cuantifiquen el rendimiento en estas tareas.
+- Soporte de tool calling: no verificado segun la propia model card ("Tool calls were not checked").
+- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion disponible.
+- Vision y audio: no disponibles en esta conversion (solo decodificador de texto).
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo de gama alta: el modelo puede ejecutarse en un Apple M4 Max con 128 GB de memoria unificada usando el backend CPU de LiteRT-LM, lo que permite experimentar con un modelo de 120B parámetros sin infraestructura de servidor. Es adecuado para investigadores que necesiten probar el comportamiento de modelos MoE híbridos en local.
-
-- Desarrollo y depuración de aplicaciones LiteRT-LM: dado que esta conversión es una de las primeras de un modelo de esta escala en el ecosistema LiteRT-LM, sirve como caso de prueba para desarrolladores que construyan herramientas sobre este runtime, incluyendo la gestión de caché XNNPACK y el manejo de estados Mamba-2.
-
-- Evaluación de razonamiento con traza de pensamiento: el modo thinking por defecto permite estudiar cadenas de razonamiento en tareas matemáticas y lógicas simples, aunque el contexto de 4.096 tokens limita la profundidad de las trazas generadas.
-
-- Pruebas de cuantización mixta: la combinación int4 para expertos, int8 para el resto y fp32 para routers es un caso de estudio útil para investigar el impacto de la cuantización selectiva en modelos MoE híbridos, comparando con el modelo fuente en BF16.
-
-- Generación de texto multilingüe en siete idiomas: para aplicaciones que requieran respuestas en inglés, francés, español, italiano, alemán, japonés o chino, el modelo puede generar texto en estos idiomas, aunque con la limitación de contexto mencionada.
-
-- Benchmarking de hardware: el modelo sirve para medir el rendimiento de decodificación (2,32 tokens/s en CPU de 8 hilos) y prefill (34,58 tokens/s para 1.024 tokens) en hardware de consumo, como referencia para comparar con otras configuraciones de memoria y CPU.
-
-- Prototipado de asistentes conversacionales con estado Mamba-2: aunque la limitación de "un Engine por conversación" (el estado Mamba-2 no se reinicia entre conversaciones) restringe su uso en producción, permite experimentar con el comportamiento de estado persistente en modelos híbridos.
+- Inferencia local de un modelo de 120B en estaciones de trabajo Apple Silicon: con un M4 Max de 128 GB se obtienen 20,86 tokens/s en GPU, suficiente para asistentes interactivos y generacion de texto en local sin depender de la nube.
+- Prototipado y evaluacion de modelos MoE hibridos: investigadores pueden estudiar el comportamiento de la combinacion Mamba-2 + MoE + atencion en un entorno de escritorio, comparando la salida con y sin modo thinking.
+- Generacion de texto multilingue en siete idiomas: util para traduccion, redaccion o resumen en entornos con requisitos de privacidad donde no se quiere enviar datos a APIs externas.
+- Razonamiento asistido por pasos: el canal de pensamiento separado permite auditar el proceso de razonamiento en tareas analiticas, aunque con la limitacion de contexto de 4096 tokens.
+- Educacion e investigacion en arquitecturas de espacio de estados: el fichero permite experimentar con Mamba-2 a gran escala sin infraestructura de centro de datos.
+- Despliegue en pipelines de generacion por lotes en CPU: con 2,32 tokens/s y 8 hilos, adecuado para tareas no interactivas de resumen o clasificacion donde la latencia no es critica.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son los de la model card de esta conversión, medidos en un Apple M4 Max con 128 GB de memoria el 17 de noviembre de 2026:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye mediciones de velocidad de inferencia en un Apple M4 Max con 128 GB de memoria (17 de noviembre de 2026):
 
-| Backend | Prefill (1.024 tokens) | Decode (256 tokens) | Pico de memoria |
-|---|---:|---:|---:|
-| CPU (8 hilos) | 34,58 tokens/s | 2,32 tokens/s | 24,5 GB |
-
-Estas cifras se obtuvieron con `litert-lm benchmark` de LiteRT-LM 0.19.2, con `--max-num-tokens 2048` y `--cache no`. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible para esta conversión ni para el modelo fuente.
+| Metrica | Valor |
+|---|---|
+| Decodificacion en GPU (WebGPU) | 20,86 tokens/s |
+| Decodificacion en CPU (8 hilos) | 2,32 tokens/s |
+| Memoria en CPU | ~70 GB libres (77 GB en la primera ejecucion) |
+| Memoria en GPU | ~71 GB propios del proceso |
+| Creacion del motor GPU | 69-79 segundos |
+| Cache de primera ejecucion | 7,7 GB adicionales (total ~76 GB en disco) |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 70 GB de memoria libre para inferencia; 77 GB en la primera ejecución debido a la caché XNNPACK de 7,7 GB que se escribe junto al modelo. El tamaño residente del proceso alcanzó 69 GB con la caché por defecto y 92,3 GB con `--cache no` (incluyendo páginas del archivo mapeadas).
-- GPU recomendadas: no verificadas. La ruta GPU (WebGPU) no se ha probado a tamaño completo; el motor GPU se crea en 57,5 s y el footprint alcanzó 69,8 GB, pero la ejecución completa se detuvo por swapping en macOS. Se recomienda usar CPU por ahora.
-- ¿Cabe en GPU de consumo? No verificado. El modelo requiere ~70 GB de memoria, lo que excede la VRAM de cualquier GPU de consumo actual (RTX 4090 tiene 24 GB). Solo es viable en hardware con memoria unificada grande (Apple M4 Max 128 GB) o GPUs de servidor con suficiente VRAM (A100 80GB, H100 80GB), aunque la ruta GPU no está validada.
-- Opciones de despliegue: LiteRT-LM 0.19.2 (PyPI) con backend CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: decodificación a 2,32 tokens/s y prefill a 34,58 tokens/s en CPU de 8 hilos. A este ritmo, una respuesta de 1.400 tokens (incluyendo pensamiento) tardaría unos 10 minutos, que es el límite de `send_message` bloqueante.
+- VRAM/memoria estimada: unos 70 GB de memoria libre en CPU (77 GB en la primera ejecucion por la cache); unos 71 GB propios del proceso en GPU.
+- GPU recomendadas: la model card solo documenta ejecucion en Apple M4 Max con 128 GB mediante WebGPU; no se han probado GPUs NVIDIA ni AMD.
+- Cabe en GPU de consumo: no en tarjetas de 24 GB o 48 GB; requiere un equipo con al menos 128 GB de memoria unificada (Apple Silicon de gama alta) o configuraciones equivalentes.
+- Opciones de despliegue: paquete PyPI `litert-lm==0.19.2` (CLI y API Python), backend CPU y GPU (WebGPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 20,86 tokens/s en GPU y 2,32 tokens/s en CPU con 8 hilos (M4 Max, 128 GB). En CPU, una respuesta bloqueante esta limitada a 10 minutos, lo que equivale a unos 1400 tokens como maximo, pensamiento incluido; se recomienda usar `send_message_async`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. El modelo fuente NVIDIA-Nemotron-3-Super-120B-A12B-BF16 es la referencia directa, pero no se han encontrado en la búsqueda web otros modelos de 120B con arquitectura híbrida Mamba-2/MoE/atención convertidos a LiteRT-LM. La comparación con alternativas como Gemma 4 (12B) o EmbeddingGemma (740M) no es pertinente por diferencia de escala y propósito. Se indica "no disponible" para una comparativa rigurosa.
+No disponible. La informacion proporcionada no incluye datos de rendimiento en benchmarks ni comparaciones con otros modelos de la misma categoria, por lo que no es posible establecer una comparativa rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Memoria: el modelo requiere ~70 GB de memoria libre; con menos memoria, las respuestas pueden ralentizarse al releer el archivo desde disco. El proceso residente alcanzó 69 GB con caché por defecto.
-- GPU/WebGPU no validado: la ejecución completa en GPU se detuvo por swapping en macOS. Si se prueba, se recomienda desactivar la caché (`--cache no` o `cache_dir=":nocache"`), ya que las cachés de programas GPU de ejecuciones anteriores produjeron respuestas diferentes en pruebas con modelos pequeños.
-- Un Engine por conversación: el estado Mamba-2 no se reinicia entre conversaciones en un mismo Engine (issue LiteRT-LM #3165). Esto impide reutilizar el Engine para múltiples conversaciones independientes.
-- Respuestas largas en CPU: `send_message` bloqueante tiene un límite de 10 minutos; a 2,32 tokens/s, esto son ~1.400 tokens incluyendo pensamiento. Se debe usar `send_message_async` para streaming.
-- Fallo en cascada tras exceder contexto: si un mensaje no cabe en la ventana de 4.096 tokens, falla con `INVALID_ARGUMENT: Input token ids are too long`, y todos los mensajes posteriores en esa conversación fallan con `Task failed with state: 7`. Es necesario iniciar una conversación nueva.
-- Contexto reducido: 4.096 tokens frente a 1M del modelo fuente, lo que limita tareas que requieran contexto largo.
-- Cabeza de predicción multi-token no convertida: se pierde esta capacidad del modelo fuente.
-- Tool calling no verificado: no se ha comprobado el soporte de llamadas a herramientas.
-- Licencia: NVIDIA Nemotron Open Model License; es necesario revisar los términos para uso comercial, ya que no es una licencia de código abierto estándar (OSI).
-- Sesgos y alucinaciones: no se dispone de información específica sobre sesgos o tasas de alucinación en la documentación proporcionada; se aplican las advertencias generales de los modelos de lenguaje de gran escala.
-- Idiomas: aunque se declaran siete idiomas, no se ha verificado el rendimiento relativo en cada uno; el inglés es probablemente el mejor soportado.
+- Contexto limitado a 4096 tokens, frente al millon de tokens del modelo fuente; insuficiente para documentos largos o conversaciones extensas.
+- Memoria: en CPU el proceso alcanza 69 GB residentes y depende de la cache de pagina; con menos memoria libre, las respuestas pueden ralentizarse al releer el fichero del disco.
+- En GPU con WebGPU debe desactivarse la cache (`--cache no` o `cache_dir=":nocache"`); se observaron respuestas distintas con cache activada en builds de prueba pequenos. Con la cache desactivada, cada proceso crea el motor de nuevo y retiene unos 71 GB.
+- El estado de Mamba-2 no se reinicia entre conversaciones en un mismo Engine (issue LiteRT-LM #3165): hay que crear un Engine por conversacion.
+- Si un mensaje excede la ventana de contexto, falla con `INVALID_ARGUMENT` y todas las respuestas posteriores de esa conversacion fallan con `Task failed with state: 7`; es necesario iniciar una conversacion nueva.
+- El token id 0 (`<unk>`) se interpreta como padding en el prefill, lo que puede alterar la salida si aparece en el prompt.
+- Tras cada respuesta con pensamiento, LiteRT-LM rebobina la cache KV y vuelve a hacer prefill del mensaje y la respuesta sin el pensamiento; no se ha medido el coste de este relleno en este fichero.
+- No se ha convertido la cabeza de prediccion multi-token del modelo fuente.
+- El soporte de tool calling no ha sido verificado.
+- Solo se ha probado en un unico equipo (Apple M4 Max, 128 GB); no se ha probado en Macs con menos memoria ni en telefonos.
+- Licencia: nvidia-nemotron-open-model-license; es necesario revisar sus terminos para uso comercial, ya que no es una licencia de codigo abierto permisiva estandar.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; son heredados del modelo base de NVIDIA.
 
 ## Enlaces
 
-- Hugging Face (conversión LiteRT-LM): https://huggingface.co/litert-community/Nemotron-3-Super-120B-A12B
-- Modelo fuente en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16
-- Notas de conversión: https://huggingface.co/litert-community/Nemotron-3-Super-120B-A12B/blob/main/DETAILS.md
-- Licencia NVIDIA Nemotron Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
-- Issue LiteRT-LM #3165 (estado Mamba-2): https://github.com/google-ai-edge/LiteRT-LM/issues/3165
-- Organización LiteRT Community en Hugging Face: https://huggingface.co/litert-community
-- Paper de referencia (arXiv:2512.20856): https://arxiv.org/abs/2512.20856
+- Modelo en Hugging Face: https://huggingface.co/litert-community/Nemotron-3-Super-120B-A12B
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16
+- Notas de conversion: https://huggingface.co/litert-community/Nemotron-3-Super-120B-A12B/blob/main/DETAILS.md#conversion-notes
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+- Issue LiteRT-LM #3165: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
+- Paper (arXiv:2512.20856): https://arxiv.org/abs/2512.20856

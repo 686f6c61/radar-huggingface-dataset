@@ -2,102 +2,102 @@
 
 ## Resumen
 
-`mikan-research/massive-qwen3-0.6b-grpo-lora` es un adaptador LoRA sobre el modelo base `Qwen/Qwen3-0.6B` especializado en una única tarea de parsing semántico: convertir una petición de asistente de voz en un frame JSON con la forma `{"intent": ..., "slots": [{"type": ..., "value": ...}]}`, cubriendo 60 intenciones y 55 tipos de slot del conjunto de datos MASSIVE (Amazon) para la variante en-US. Lo desarrolla mikan-research como parte de su pipeline Mikan, cuyo objetivo es destilar el comportamiento de un modelo grande en una tarea estrecha hacia un modelo pequeño y verificar no inferioridad con un margen pre-registrado.
+massive-qwen3-0.6b-grpo-lora es un adaptador LoRA de 40 MB que se acopla al modelo base abierto Qwen/Qwen3-0.6B para realizar una tarea estrecha y bien definida: el análisis semántico (semantic parsing) de peticiones dirigidas a un asistente de voz. A partir de una frase como "remind me about the party tomorrow", el modelo produce una salida JSON estructurada con la intención (una de 60 posibles, como calendar_set o transport_taxi) y los slots necesarios para ejecutarla (fecha, hora, lugar, nombre de evento, etc.). Lo desarrolla mikan-research dentro del proyecto abierto Mikan, cuyo objetivo es destilar una capacidad concreta de un modelo grande en uno pequeño y verificar de forma estadísticamente rigurosa que la calidad se mantiene.
 
-El adaptador se entrena en dos fases: primero SFT sobre 11.255 frames generados por un profesor (`Qwen3-30B-A3B-Instruct-2507` cuantizado a 4 bits GPTQ con 8 ejemplos recuperados), y después GRPO continuando el mismo adaptador, usando el frame del profesor como referencia de recompensa. El resultado reportado es un 64,8 % de coincidencia exacta de frame frente al 64,4 % del profesor, con un intervalo de confianza bootstrap pareado al 95 % de [-2,1, 1,2] puntos y un PASS en el margen de no inferioridad de 3 puntos.
+El modelo resuelve un problema práctico: los asistentes de voz necesitan convertir lenguaje natural en acciones ejecutables, y hacerlo con un LLM grande resulta caro, lento y obliga a enviar el texto del usuario a servidores de terceros. Este adaptador, sobre un modelo de 0,6 mil millones de parámetros (unas 50 veces menor que el modelo profesor, Qwen3-30B-A3B), permite ejecutar el parser en hardware propio, incluso en una GPU de consumo, manteniendo una precisión prácticamente idéntica a la del modelo grande (64,8 % frente a 64,4 % de coincidencia exacta de frame en el test de MASSIVE en-US).
 
-Su relevancia es metodológica más que de rendimiento bruto: demuestra que un modelo de 0,6 mil millones de parámetros, con un adaptador LoRA entrenado sobre 11.255 ejemplos y reforzado con GRPO en una sola Tesla T4, puede igualar estadísticamente a un profesor de 30B en una tarea de estructuración cerrada. No es un modelo de propósito general: es un componente de extracción de intenciones y slots para pipelines de asistentes de voz.
+La relevancia actual reside en su enfoque metodológico: combina destilación de datos generados por un modelo grande, entrenamiento LoRA eficiente y un ajuste posterior con GRPO (Group Relative Policy Optimization) guiado por recompensas hacia las respuestas del profesor. Además, el autor fija de antemano un criterio de aceptación estadístico (no ser más de 3 puntos peor que el profesor con un 95 % de confianza) y lo evalúa sobre un conjunto de test reservado de 2.974 peticiones anotadas por humanos, lo que aporta una trazabilidad poco habitual en adaptadores de este tamaño.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-0.6B) con adaptador LoRA (PEFT) |
-| Parametros totales | 0,6 mil millones (modelo base); parametros del adaptador LoRA no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-0.6B) |
-| Tipos de cuantizacion | no disponible; el adaptador se distribuye en safetensors y se aplica sobre el base con `torch_dtype="auto"` |
-| Idiomas soportados | no disponible formalmente; entrenado sobre la variante en-US de MASSIVE |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
+| Parámetros totales | 0,6 mil millones (modelo base Qwen3-0.6B); adaptador LoRA de ~40 MB |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-0.6B; no declarada en la model card) |
+| Tipos de cuantización | El adaptador se distribuye en safetensors (fp); existen variantes del mismo proyecto en GGUF 4-bit y w4a16 |
+| Idiomas soportados | no disponible (entrenado y evaluado sobre MASSIVE en-US, inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA para PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `Qwen/Qwen3-0.6B`, un transformer decoder-only de 0,6 mil millones de parámetros. La innovación no está en la arquitectura del base, sino en el esquema de entrenamiento en dos etapas sobre una tarea cerrada de parsing semántico. La primera fase es SFT con LoRA sobre 11.255 frames generados por el profesor, 3 épocas y learning rate 0,0002. La segunda fase es GRPO continuando el mismo adaptador: 250 pasos, 8 muestras por prompt, 4 prompts por paso, 3.000 prompts en total, learning rate 5e-06, temperatura 1,0 y beta 0 (sin término KL). La recompensa contra el frame del profesor es 0 si el frame es inválido y, en caso contrario, `0,1 + 0,3 × coincidencia de intención + 0,6 × F1 de slots × groundedness`. El checkpoint final se selecciona por coincidencia exacta en validación, resultando el paso 200. El entrenamiento se ejecutó con Unsloth 2026.11.12 y TRL 1.19.0 sobre una única Tesla T4.
+El adaptador se monta sobre Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. El entrenamiento se realizó en tres fases. Primero, un modelo profesor (Qwen3-30B-A3B, un MoE de 30 mil millones de parámetros totales) respondió a 11.255 peticiones de voz de ejemplo, generando las etiquetas de destilación sin anotación humana manual. Segundo, el modelo pequeño aprendió a reproducir esas respuestas mediante LoRA, entrenando únicamente un adaptador de pequeño tamaño en lugar de todos los pesos, lo que permite entrenar en una sola GPU gratuita. Tercero, se aplicó GRPO: para cada petición el modelo genera varias respuestas candidatas y recibe recompensa según su cercanía a la respuesta del profesor, refinando así la precisión.
 
-El dataset de entrenamiento es MASSIVE (Amazon, CC-BY-4.0; FitzGerald et al., 2022), un corpus de 1 millón de ejemplos en 51 idiomas para comprensión del lenguaje natural. El autor publica además `mikan-research/massive-distill`, presumiblemente con los frames destilados del profesor. El prompt de inferencia es un mensaje de sistema corto sin listas de intenciones ni slots, y el modo thinking de Qwen3 se desactiva explícitamente (`enable_thinking=False`).
+La innovación destacable no está en la arquitectura (es un transformer estándar con LoRA) sino en el protocolo de evaluación: antes de entrenar se fijó por escrito una regla de aceptación (el modelo pequeño pasa si, con un 95 % de confianza, es como máximo 3 puntos menos preciso que el profesor), y ambos se evaluaron una sola vez sobre 2.974 peticiones de test con respuestas verificadas por humanos que ninguno había visto. La métrica es de coincidencia exacta de frame: un solo detalle erróneo o ausente invalida toda la respuesta, lo que explica puntuaciones moderadas incluso para el modelo grande. El prompt de inferencia es un mensaje de sistema corto, sin listas de intenciones ni slots, y con el modo de razonamiento (thinking) desactivado.
 
 ## Capacidades
 
-- Parsing semántico de peticiones de asistente de voz a frames JSON con intención y slots.
-- Cobertura de 60 intenciones y 55 tipos de slot del esquema MASSIVE en-US.
-- Generación de JSON estructurado con alta validez (99,6 % de frames válidos en el test split).
-- Modo thinking desactivado por diseño; no se recomienda activarlo para esta tarea.
-- No soporta tool calling, agentes, visión ni audio de forma nativa más allá de lo que herede del base Qwen3-0.6B.
-- Capacidades multilingües: no evaluadas; el adaptador está entrenado solo sobre en-US.
-- Integración con `peft` y `transformers` mediante `PeftModel.from_pretrained`.
+- Análisis semántico de intención y slots: convierte una frase en JSON con `intent` (60 clases) y lista de `slots` tipados (fecha, hora, lugar, nombre de evento, tipo de transporte, etc.).
+- Generación de texto estructurado en formato JSON directamente consumible por una aplicación.
+- Slot filling con extracción literal de valores del enunciado del usuario.
+- Clasificación de intención entre 60 categorías del esquema MASSIVE.
+- Inferencia con modo de razonamiento desactivado (thinking off), optimizada para respuestas cortas y deterministas.
+- No se declaran capacidades de tool calling, agentes multi-paso, visión, audio ni otras tareas generales; el adaptador está especializado en una única tarea.
+- Capacidades multilingües: no disponibles; el modelo se entrena y evalúa solo en inglés (en-US).
 
 ## Casos de uso
 
-- Extracción de intenciones en asistentes de voz: el adaptador convierte la transcripción del usuario en un frame `{"intent": ..., "slots": [...]}` que un motor de diálogo puede consumir directamente. Es adecuado porque el esquema es cerrado y el modelo está entrenado específicamente para producirlo.
-- Enrutamiento de comandos en dispositivos de bajo consumo: al ser un adaptador sobre un base de 0,6B, puede ejecutarse en hardware modesto (el entrenamiento cupo en una T4) y sustituir a un modelo grande en la fase de parsing.
-- Preprocesado en pipelines RAG o de agentes: el frame JSON generado puede alimentar un router que seleccione herramientas o fuentes de datos según la intención detectada.
-- Etiquetado automático de corpus de voz: usar el adaptador para generar frames sobre transcripciones nuevas y revisar solo los casos de baja confianza, dado el 64,8 % de coincidencia exacta reportado.
-- Benchmark de destilación: servir como referencia reproducible para comparar técnicas de destilación y GRPO en tareas de estructuración con esquema fijo.
-- Despliegue en entornos con restricciones de licencia: la licencia apache-2.0 permite uso comercial sin las restricciones de modelos con licencias custom.
-- Prototipado rápido de asistentes verticales: adaptar el mismo esquema de entrenamiento a un dominio concreto (por ejemplo, domótica o reservas) reutilizando el pipeline Mikan.
+- Asistentes de voz embebidos: el parser traduce la petición hablada (previamente transcrita) a una acción estructurada, ejecutable localmente en el dispositivo sin enviar el texto a la nube, gracias a su tamaño reducido.
+- Automatización del hogar: frases como "turn off the kitchen lights at ten" se convierten en JSON con intención y slots que un motor de reglas puede despachar directamente.
+- Reservas y transporte: extracción de destino, tipo de transporte y franja horaria ("book me a taxi to leith in half an hour") para integrarse en APIs de reserva.
+- Gestión de calendario y recordatorios: identificación de evento, fecha y hora para crear entradas automáticamente en aplicaciones de agenda.
+- Enrutado de intenciones en chatbots: clasificación previa de la petición del usuario para dirigirla al flujo conversacional o al backend adecuado, con coste de inferencia mínimo.
+- Preprocesado en pipelines de datos: etiquetado masivo de transcripciones de voz con intención y slots para análisis o entrenamiento de otros sistemas, ejecutable en CPU con la variante GGUF del mismo proyecto.
+- Base para ajuste fino adicional: al ser un adaptador LoRA sobre un modelo abierto, un equipo puede continuar el entrenamiento con su propio esquema de intenciones y slots en Python con transformers y peft.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el test split de MASSIVE en-US (2.974 ítems, frames de referencia ground-truth):
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Modelo | Coincidencia exacta de frame |
-|---|---|
-| Este adaptador (Qwen3-0.6B + LoRA + GRPO) | 64,8 % |
-| Profesor (Qwen3-30B-A3B-Instruct-2507, 4-bit GPTQ, 8 ejemplos recuperados) | 64,4 % |
-| Diferencia (profesor - estudiante) | -0,4 puntos; IC 95 % bootstrap pareado [-2,1, 1,2] |
+| Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|
+| Semantic parsing (intención y slots) | MASSIVE en-US, test (2.974 ítems) | Exact frame match | 64,8 % |
 
-Margen de no inferioridad pre-registrado: 3 puntos. Resultado: PASS. Frames válidos: 99,6 %; el resto usa una intención o tipo de slot fuera del esquema, que la decodificación restringida elimina. La coincidencia exacta exige que la intención y todos los pares (tipo de slot, valor) coincidan con el gold.
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+Referencia del modelo profesor citada en la model card: 64,4 % en el mismo test. El criterio de aceptación fijado de antemano (no más de 3 puntos por debajo del profesor con 95 % de confianza) se cumple.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; un base de 0,6B en fp16 requiere aproximadamente 1,2 GB de pesos, más overhead de activaciones y del adaptador LoRA.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; el entrenamiento se realizó en una Tesla T4, lo que indica que la inferencia cabe holgadamente en GPUs consumer.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; no confirmado por el autor.
-- Opciones de despliegue: `transformers` + `peft` (documentado); vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA (40 MB) se suma al modelo base Qwen3-0.6B; en precisión completa (fp16/bf16) el conjunto ocupa aproximadamente 1,2-1,5 GB, y menos de 1 GB con cuantización de 4 bits.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para el modelo base en fp16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers + peft para el adaptador; para producción existen variantes del mismo proyecto en GGUF 4-bit (llama.cpp, CPU) y w4a16 (vLLM, GPU). También es viable servir el modelo base con TGI o vLLM y cargar el adaptador LoRA.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por petición en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en MASSIVE en-US | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| massive-qwen3-0.6b-grpo-lora | 0,6B + LoRA | no disponible | 64,8 % exact match | apache-2.0 | Hugging Face |
-| Qwen3-30B-A3B-Instruct-2507 (profesor) | 30B (MoE) | no disponible | 64,4 % exact match | no disponible en esta ficha | Hugging Face |
-| Qwen3-0.6B (base sin adaptador) | 0,6B | no disponible | no disponible | apache-2.0 | Hugging Face |
+| Modelo | Base | Formato | Exact match (MASSIVE en-US) | Licencia |
+|---|---|---|---|---|
+| massive-qwen3-0.6b-grpo-lora (este) | Qwen3-0.6B | LoRA, 40 MB | 64,8 % | Apache 2.0 |
+| massive-qwen3-0.6b-grpo-gguf | Qwen3-0.6B | GGUF 4-bit, 397 MB | 64,1 % | Apache 2.0 |
+| massive-qwen3-0.6b-grpo-w4a16 | Qwen3-0.6B | 4-bit, 850 MB | 63,4 % | Apache 2.0 |
+| massive-qwen3-1.7b-grpo-lora | Qwen3-1.7B | LoRA, 70 MB | 65,7 % | Apache 2.0 |
+| massive-qwen3-1.7b-grpo-w4a16 | Qwen3-1.7B | 4-bit, 1,97 GB | 65,4 % | Apache 2.0 |
+| Qwen3-30B-A3B (profesor) | — | completo | 64,4 % | no disponible en la información |
 
-La comparación relevante es con el profesor: el adaptador iguala estadísticamente su rendimiento en esta tarea concreta con dos órdenes de magnitud menos de parámetros. Frente al base sin adaptador no hay resultados publicados en la información disponible.
+No se dispone de comparación con otros parsers semánticos de la literatura en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: solo produce frames del esquema MASSIVE en-US (60 intenciones, 55 slots); fuera de ese dominio su salida no es fiable.
-- Solo entrenado y evaluado en inglés en-US; no hay evidencia de comportamiento en otros idiomas.
-- El 64,8 % de coincidencia exacta implica que aproximadamente uno de cada tres frames no coincide exactamente con el gold; en producción conviene añadir validación de esquema y decodificación restringida.
-- El resto de frames inválidos (0,4 %) usan intenciones o tipos de slot fuera del esquema; sin decodificación restringida ese porcentaje puede crecer.
-- Riesgo de alucinación de valores de slot no presentes en la entrada; la recompensa incluye un término de groundedness, pero no elimina el problema.
-- Sesgos: no documentados por el autor; hereda los del modelo base y los del corpus MASSIVE.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3-0.6B y del dataset MASSIVE (CC-BY-4.0, requiere atribución).
-- El adaptador requiere cargar el base Qwen3-0.6B por separado; no es un modelo autónomo.
-- Sin datos de latencia ni throughput publicados; el rendimiento en producción debe medirse en el hardware objetivo.
+- Especialización estrecha: solo realiza análisis semántico de intención y slots según el esquema MASSIVE; no es un modelo de propósito general y fallará en tareas fuera de dominio.
+- Idioma: entrenado y evaluado únicamente en inglés (en-US); el rendimiento en otros idiomas no está caracterizado.
+- Precisión moderada en términos absolutos: un 64,8 % de coincidencia exacta implica que aproximadamente una de cada tres peticiones contiene algún error en intención o en algún slot; para producción conviene añadir validación o fallback.
+- Riesgo de alucinación en slots: al generar JSON libremente, puede inventar valores no presentes en el enunciado o producir JSON malformado; es recomendable validar la salida contra un esquema.
+- Sesgos: no se documentan análisis de sesgo; al derivarse de datos sintéticos generados por un modelo grande, puede heredar sesgos del profesor y del dataset MASSIVE.
+- Requiere cargar el modelo base Qwen3-0.6B por separado; el adaptador por sí solo no es autónomo y hay que respetar la licencia del base.
+- Licencia Apache 2.0: permite uso comercial, pero no se ofrecen garantías ni soporte; los resultados de benchmarks son declarados por el autor y no verificados de forma independiente.
+- El modo de razonamiento debe permanecer desactivado; activarlo puede degradar el formato de salida esperado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mikan-research/massive-qwen3-0.6b-grpo-lora
-- Repositorio del pipeline Mikan: https://github.com/mikan-research/mikan
+- Modelo en Hugging Face: https://huggingface.co/mikan-research/massive-qwen3-0.6b-grpo-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Variante GGUF 4-bit: https://huggingface.co/mikan-research/massive-qwen3-0.6b-grpo-gguf
+- Variante w4a16: https://huggingface.co/mikan-research/massive-qwen3-0.6b-grpo-w4a16
+- Variante LoRA sobre 1.7B: https://huggingface.co/mikan-research/massive-qwen3-1.7b-grpo-lora
+- Variante w4a16 sobre 1.7B: https://huggingface.co/mikan-research/massive-qwen3-1.7b-grpo-w4a16
+- Demo Space: https://huggingface.co/spaces/mikan-research/demo
+- Proyecto Mikan: https://github.com/mikan-research/mikan
 - Dataset MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
 - Dataset de destilación: https://huggingface.co/datasets/mikan-research/massive-distill
-- Paper MASSIVE (FitzGerald et al., 2022): no disponible en la información proporcionada
-- Unsloth: no disponible enlace en la información proporcionada
-- TRL: no disponible enlace en la información proporcionada

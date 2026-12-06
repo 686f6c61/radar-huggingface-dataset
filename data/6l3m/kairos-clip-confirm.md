@@ -2,96 +2,103 @@
 
 ## Resumen
 
-kairos-clip-confirm es un ajuste fino (fine-tune) del modelo FunctionGemma-270M-it de Google, desarrollado por el usuario 6l3m. Se trata de un modelo de lenguaje de 270 millones de parámetros, derivado de la familia Gemma 3, especializado en una tarea muy concreta: leer la transcripción de la retransmisión de un partido de fútbol alrededor de un fragmento de vídeo y determinar si la narración reporta un gol. El modelo no genera texto libre de forma general, sino que responde a una única pregunta de clasificación binaria (sí o no) con una breve justificación.
+kairos-clip-confirm es un ajuste fino (fine-tune) del modelo FunctionGemma-270M-it de Google, desarrollado por el usuario 6l3m. Se trata de un clasificador binario de un solo paso hacia delante (forward pass) que lee el comentario de un partido de futbol alrededor de un fragmento de video y responde si dicho comentario reporta un gol. No genera texto libre ni propone clips: su única funcion es descartar propuestas que el comentario no respalda.
 
-Su propósito práctico es actuar como filtro dentro del editor de vídeo kaairos, que se ejecuta en el navegador mediante transformers.js y WebGPU. En ese contexto, un modelo de visión propone posibles clips de gol y este modelo descarta las propuestas que la narración no respalda. Es relevante por su enfoque de despliegue en el cliente (ONNX, WebGPU) y por mostrar un caso de uso de modelos pequeños y especializados como componentes de un pipeline mayor, en lugar de como asistentes generalistas.
+El modelo resuelve un problema muy concreto dentro del editor de video kaairos: un modelo de vision propone posibles clips de gol y este modelo filtra los falsos positivos leyendo la transcripcion del comentario. Es relevante por su tamano reducido (270 millones de parametros) y su despliegue en el navegador mediante transformers.js y WebGPU, lo que permite inferencia local sin servidor.
 
-El modelo se distribuye en formato ONNX en fp32, con la cabeza del lenguaje atada a la matriz de embeddings, y está pensado para una única pasada hacia delante (forward pass) sin generación autorregresiva. Su licencia es la Gemma Terms of Use, al ser un derivado de un modelo Gemma.
+La arquitectura subyacente es Gemma 3 (etiqueta gemma3_text), exportada a ONNX en fp32 con la cabeza del modelo de lenguaje atada a la embedding. El contexto practico esta limitado a los primeros 400 tokens de transcripcion que se insertan en el prompt. La licencia es Gemma Terms of Use y el modelo solo esta entrenado y evaluado para goles en ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 text), fine-tune con LoRA fusionado |
-| Parámetros totales | 270 M (heredados de FunctionGemma-270M-it) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se distribuye en ONNX fp32; el autor menciona fp16 como alternativa descartada) |
-| Idiomas soportados | inglés (según la model card: "English only") |
-| Licencia | Gemma Terms of Use (licencia "gemma"), con Gemma Prohibited Use Policy |
-| Formato de pesos | ONNX (fp32) para transformers.js / onnxruntime-genai |
+| Arquitectura | Transformer decoder-only (Gemma 3, etiqueta gemma3_text) |
+| Parametros totales | 270 millones (heredados de FunctionGemma-270M-it) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como cifra oficial; el prompt limita la transcripcion a 400 tokens |
+| Tipos de cuantizacion | ONNX fp32 (unica version publicada); se menciona fp16 solo como comparacion de validacion |
+| Idiomas soportados | ingles (unico idioma entrenado y evaluado) |
+| Licencia | Gemma Terms of Use (modelo derivado de Gemma) |
+| Formato de pesos | ONNX (exportado con onnxruntime-genai builder) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de FunctionGemma-270M-it, un modelo de la familia Gemma 3 orientado a function calling, y conserva su arquitectura transformer decoder-only de 270 millones de parámetros. Sobre esa base se entrenaron adaptadores LoRA de rango 16 y alpha 32 aplicados a todas las capas lineales, durante 2 épocas, que posteriormente se fusionaron en los pesos base. El modelo se exportó a ONNX fp32 con el builder de onnxruntime-genai, recortando los logits a la última posición y atando la cabeza del lenguaje a la matriz de embeddings.
+El modelo parte de FunctionGemma-270M-it, un transformer decoder-only de la familia Gemma 3 orientado a function calling. Sobre esa base se entrenaron adaptadores LoRA de rango 16 y alpha 32 aplicados a todas las capas lineales, durante 2 epocas, que posteriormente se fusionaron en los pesos base. La exportacion se realizo con el builder de onnxruntime-genai, recortando los logits a la ultima posicion y atando la cabeza lm_head a la embedding.
 
-Los datos de entrenamiento consisten en aproximadamente 18.000 ventanas de narración de partidos, extraídas de transcripciones de Whisper del dataset SoccerNet-Echoes (licencia CC BY 4.0). Las ventanas se recortan alrededor de goles, de los minutos posteriores a un gol, de eventos que se le parecen (tiros, penaltis, córners, tarjetas) y de tramos aleatorios. Las etiquetas de evento solo determinan dónde se corta cada ventana; las respuestas de entrenamiento fueron generadas por un modelo profesor (Gemma 4 31B-it) que leía cada ventana. La concordancia en validación con el profesor fue del 91 %. La innovación principal no está en la arquitectura, sino en el uso: una única pasada hacia delante con lectura de la probabilidad de los tokens `Yes` (10784) y `No` (3771) en la primera posición de respuesta, en lugar de generación de texto.
+Los datos de entrenamiento consisten en aproximadamente 18.000 ventanas de comentario de partidos, obtenidas de transcripciones Whisper del dataset SoccerNet-Echoes (CC BY 4.0). Las ventanas se cortan alrededor de goles, de los minutos posteriores a un gol, de eventos parecidos (tiros, penaltis, corners, tarjetas) y de tramos aleatorios; las etiquetas de evento solo determinan donde se corta la ventana. Cada respuesta fue generada por un modelo maestro de pesos abiertos (Gemma 4 31B-it) que leia la ventana. La concordancia de validacion con el maestro fue del 91 %. No se menciona RLHF ni DPO.
+
+La innovacion tecnica principal es el uso como clasificador: en lugar de generar, se calcula la probabilidad softmax sobre los logits de los tokens `Yes` (id 10784) y `No` (id 3771) en la primera posicion de respuesta. El umbral de descarte se fija en P(Yes) < 0.0315, elegido solo sobre datos de validacion, y no se leen ventanas de menos de 26 palabras. Se publica en fp32 porque en 122 ventanas de referencia el archivo fp16 movia una respuesta a traves del umbral y el fp32 ninguna (maxima diferencia de probabilidad de 0,0002 frente a PyTorch).
 
 ## Capacidades
 
-- Clasificación binaria de una ventana de narración deportiva: responde si la narración reporta un gol, con una breve razón.
-- Lectura de transcripciones con errores de reconocimiento automático del habla.
-- Procesamiento de ventanas de hasta 400 palabras de narración (las primeras 400 de la ventana).
-- Salida probabilística: P(Yes) calculada por softmax sobre los logits de `Yes` y `No`, lo que permite aplicar umbrales calibrados.
-- Ejecución en navegador mediante transformers.js y WebGPU.
-- Inferencia en una sola pasada (sin generación autorregresiva), lo que reduce la latencia.
-- No soporta tool calling general, agentes, visión, audio ni razonamiento multi-paso; su alcance es la tarea descrita.
+- Clasificacion binaria si/no sobre si un comentario reporta un gol en un tramo de partido.
+- Razonamiento breve: devuelve Yes o No seguido de una razon corta.
+- Inferencia en navegador mediante transformers.js y WebGPU.
+- Un solo forward pass, sin generacion autoregresiva.
+- No soporta tool calling ni function calling en este ajuste, pese a heredar la base FunctionGemma.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingue: no disponible (solo ingles).
+- No tiene vision ni audio: solo procesa texto de transcripcion.
 
 ## Casos de uso
 
-- Filtrado de propuestas de clips de gol en un editor de vídeo: el modelo recibe la transcripción de los 10 segundos previos y 20 posteriores al clip y descarta las propuestas cuya narración no reporta un gol, reduciendo falsos positivos del modelo de visión.
-- Edición automática de resúmenes deportivos: integrado en un pipeline que segmenta un partido completo, permite priorizar los tramos con narración de gol para generar highlights.
-- Anotación asistida de datasets deportivos: el modelo puede preetiquetar ventanas de narración como "gol" o "no gol" para su revisión humana posterior.
-- Despliegue en el cliente sin servidor: al ejecutarse en el navegador con ONNX y WebGPU, permite ofrecer la funcionalidad sin costes de inferencia en la nube ni envío de transcripciones a terceros.
-- Investigación sobre modelos pequeños especializados: sirve como referencia para estudiar el ajuste fino de modelos de 270 M con LoRA y su exportación a ONNX para tareas de clasificación.
-- Filtro de segunda etapa en sistemas de detección de eventos: combinado con un modelo de visión que propone candidatos, actúa como verificador textual para reducir falsos positivos antes de la decisión final del editor.
+- Filtrado de propuestas de clips de gol en el editor kaairos: el modelo de vision propone candidatos y este modelo descarta los que el comentario no reporta, reduciendo falsos positivos de 19 a 5 en la partida de evaluacion.
+- Edicion automatica de resumenes deportivos: integrado en un pipeline que recibe transcripciones completas de partido y descarta segmentos sin narracion de gol antes de renderizar el clip.
+- Herramienta de etiquetado asistido: preclasificar ventanas de comentario como candidatas o no candidatas a gol para que un anotador humano revise solo las dudosas.
+- Demo educativa de clasificacion con modelos pequenos en navegador: sirve para mostrar inferencia ONNX con WebGPU sin backend, dado su tamano de 1,2 GB de repositorio.
+- Control de calidad de transcripciones: al depender de la transcripcion Whisper, permite detectar tramos donde la narracion y el evento visual no coinciden.
+- Filtro previo en busquedas de momentos destacados: dado un archivo de transcripcion y una pregunta concreta ("¿este tramo muestra un gol?"), descartar rapidamente los tramos que no la responden.
+- Prototipado de asistentes de video con function calling ligero: aunque este ajuste no expone herramientas, la base FunctionGemma permite experimentar con llamadas a funciones en el mismo entorno de navegador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí reporta métricas de la tarea específica:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de evaluacion son especificos de la tarea:
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Concordancia con el modelo profesor en validación | 91 % |
-| Diferencia máxima de probabilidad fp32 frente a PyTorch (122 ventanas de referencia) | 0,0002 |
-| Partido no visto: goles conservados | 3 de 3 |
-| Partido no visto: propuestas erróneas | de 19 a 5 |
-| Partido no visto: clips aprobados que no eran gol | 5 de 8 |
+| Concordancia con el modelo maestro en validacion | 91 % |
+| Partida no vista: goles conservados | 3 de 3 |
+| Partida no vista: propuestas erroneas | de 19 a 5 |
+| Clips aprobados que no eran gol (en esa partida) | 5 de 8 |
+| Ventanas de referencia: desplazamiento de respuesta con fp16 | 1 |
+| Ventanas de referencia: desplazamiento de respuesta con fp32 | 0 |
+| Diferencia maxima de probabilidad fp32 frente a PyTorch | 0,0002 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 270 M de parámetros en fp32 el peso ronda los 1,1 GB, por lo que en fp16 o cuantizado cabría en GPUs integradas y en cualquier GPU de consumo reciente.
-- GPU recomendadas: no disponible; el autor indica ejecución en navegador con WebGPU, lo que abarca GPUs de consumo compatibles con WebGPU.
-- Cabe en GPU de consumo: sí, por el tamaño del modelo; no se especifican modelos concretos.
-- Opciones de despliegue: transformers.js con WebGPU y onnxruntime-genai; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el diseño de una sola pasada hacia delante sugiere baja latencia, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 270 millones de parametros en fp32 el peso ronda 1,1 GB, por lo que cabe en GPU de consumo con 4 GB o mas.
+- GPU recomendadas: cualquier GPU con soporte WebGPU para el despliegue en navegador; en servidor, GPU de gama media o incluso CPU para un unico forward pass.
+- Cabe en GPU de consumo: si, incluidas tarjetas integradas con WebGPU habilitado, dado el tamano y el caracter de una sola pasada.
+- Opciones de despliegue: transformers.js con ONNX Runtime Web y WebGPU (diseno original); tambien es posible servir el ONNX con onnxruntime-genai en backend.
+- Latencia y throughput estimados: no disponibles; al ser un unico forward pass sobre un prompt de hasta 400 tokens de transcripcion, la latencia esperada es baja, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kairos-clip-confirm | 270 M | no disponible | Clasificación de narración de gol | Gemma Terms of Use | ONNX en Hugging Face |
+| kairos-clip-confirm | 270 M | limitado a 400 tokens de transcripcion en el prompt | Clasificacion si/no de gol | Gemma Terms of Use | ONNX en Hugging Face |
 | google/functiongemma-270m-it | 270 M | no disponible | Function calling general | Gemma Terms of Use | Hugging Face |
-| Gemma 3 270M (base de la familia) | 270 M | no disponible | Generación de texto general | Gemma Terms of Use | Hugging Face |
+| Gemma 3 270M | 270 M | no disponible | Generacion de texto general | Gemma Terms of Use | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la tarea especifica, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo detecta goles y solo en inglés; no cubre otros eventos ni otros idiomas.
-- Solo descarta: un clip que el modelo aprueba no queda confirmado como gol; en el partido de prueba, 5 de 8 clips aprobados no eran goles.
-- Está entrenado y medido con transcripciones de partidos completos; leído en fragmentos de 10 segundos rinde peor, por lo que la aplicación solo lo usa con transcripciones de archivo completo.
-- No procesa ventanas de menos de 26 palabras (se considera que la ausencia de narración no es evidencia en contra de un gol).
-- Riesgo de alucinación en la breve razón que acompaña a la respuesta, aunque la decisión se base en la probabilidad de los tokens `Yes`/`No`.
-- La licencia Gemma Terms of Use impone restricciones, incluida la Gemma Prohibited Use Policy, y afecta a cualquier uso comercial del derivado.
-- El umbral de decisión (0,0315) se fijó solo con datos de validación y no se ha reajustado; su calibración en otros dominios o competiciones no está verificada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de uso en producción fuera de la aplicación del autor.
+- Solo detecta goles y solo en ingles; no cubre otros eventos ni otros idiomas.
+- Solo descarta: de los clips que aprobo en la partida de evaluacion, 5 de 8 no eran goles, por lo que un clip aprobado no queda confirmado.
+- Entrenado y medido sobre transcripciones de partido completo; leido en trozos de 10 segundos rinde peor, por lo que la aplicacion solo comprueba clips con transcripcion de archivo completo.
+- No lee ventanas de menos de 26 palabras: sin comentario no hay evidencia en contra de un gol.
+- Depende de la calidad de la transcripcion Whisper, que puede contener errores.
+- Riesgo de alucinacion limitado por el diseno de clasificacion, pero la razon corta que acompania a Yes/No puede ser incorrecta.
+- Uso comercial sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; los pesos fueron modificados (LoRA fusionado, exportacion ONNX fp32, lm_head atada).
+- Evaluacion basada en una unica partida no vista, por lo que la generalizacion a otras retransmisiones no esta cuantificada.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/6l3m/kairos-clip-confirm
 - Modelo base: https://huggingface.co/google/functiongemma-270m-it
-- Aplicación kaairos: https://kaairos.app
+- Editor kaairos: https://kaairos.app
 - Dataset SoccerNet-Echoes: https://huggingface.co/datasets/SoccerNet/SN-echoes
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

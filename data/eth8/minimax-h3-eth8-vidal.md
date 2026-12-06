@@ -2,85 +2,92 @@
 
 ## Resumen
 
-MiniMax-H3-ETH8-Vidal es un fine-tune comunitario del modelo de generacion de video MiniMax-H3, publicado por el usuario Eth8 bajo el identificador Eth8/MiniMax-H3-ETH8-Vidal. Se trata de un merge "uncensored" del checkpoint FL2VA (frame-to-video con audio) de MiniMax-H3, ajustado por el autor para obtener la mejor apariencia visual y animacion posible. El modelo se distribuye como un unico archivo safetensors en precision fp8 con escalado (fp8scaled), pensado para su uso en flujos de trabajo de ComfyUI.
+MiniMax-H3-ETH8-Vidal es un modelo de generación de vídeo con audio sincronizado, distribuido como un merge no oficial del modelo base MiniMaxAI/MiniMax-H3. Lo publica el usuario Eth8 en Hugging Face y combina los pipelines FL2VA (frame-to-video con audio) y REF2V (reference-to-video) del modelo original, con ajustes orientados a mejorar la calidad visual y la animación. Se distribuye en formato fp8 escalado y en archivos safetensors de un solo fichero (diffusion-single-file), pensados para su uso en ComfyUI.
 
-El modelo resuelve el problema de generacion de video con audio sincronizado a partir de multiples modalidades de entrada (texto, imagen, video, audio o combinaciones), cubriendo tareas de text-to-video, image-to-video, image-text-to-video, video-to-video y variantes con audio. Es relevante porque hereda las capacidades multimodales y de audio sincronizado de la familia MiniMax-H3, pero ofrece una variante fp8 que, segun el autor, produce visuales mas limpios y requiere menos regeneraciones que las builds int8-convrot que probo previamente.
+El modelo resuelve la generación multimodal de vídeo y audio: acepta texto, imagen, vídeo y audio como entradas y produce vídeo con pista de audio sincronizada. Cubre tareas como text-to-video, image-to-video, video-to-video, text-to-audio-video, reference-to-audio-video y audio-to-audio-video, lo que lo convierte en una herramienta versátil para pipelines creativos que necesitan audio y vídeo coherentes en una sola pasada.
 
-El repositorio ocupa 28,7 GB y esta etiquetado con la libreria diffusion-single-file y el pipeline image-to-video. El modelo base es MiniMaxAI/MiniMax-H3 y la licencia es la MiniMax-H3 Community License Agreement, lo que condiciona el uso comercial.
+Es relevante ahora porque el autor justifica explícitamente el cambio de cuantización: tras usar builds int8-convrot con salidas ruidosas que obligaban a repetir generaciones, el build fp8 produce visuales más limpios y requiere menos reintentos para el mismo prompt. El repositorio ocupa 57,3 GB y acumula 707 descargas. No hay información pública sobre arquitectura interna, número de parámetros ni longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | modelo de difusion para generacion de video con audio (derivado de MiniMax-H3); detalles de la arquitectura interna no disponibles |
+| Arquitectura | no disponible (modelo de difusión para vídeo y audio, derivado de MiniMax-H3) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 con escalado (fp8scaled); el autor menciona haber probado int8-convrot previamente |
+| Tipos de cuantizacion | fp8 escalado (fp8scaled); el autor menciona builds int8-convrot alternativos |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (licencia "other") |
-| Formato de pesos | safetensors (archivo unico: MiniMax-H3-FL2V-ETH8_Vidal_fp8.safetensors) |
+| Licencia | minimax-h3-community-license-agreement (license: other) |
+| Formato de pesos | safetensors (diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Se sabe que deriva de MiniMaxAI/MiniMax-H3, concretamente del checkpoint FL2VA (frame-to-video con audio), y que el autor lo describe como un merge "uncensored" afinado para apariencia y animacion. El pipeline declarado es image-to-video y la libreria es diffusion-single-file, lo que indica un modelo de difusion empaquetado en un unico archivo para su uso en ComfyUI.
+No se dispone de información detallada sobre la arquitectura interna del modelo base MiniMax-H3 ni del merge publicado. Por los tags y el pipeline (image-to-video, text-to-audio-video, reference-to-audio-video), se trata de un modelo de difusión multimodal capaz de generar vídeo y audio de forma conjunta y sincronizada, con variantes de flujo condicionadas por imagen de referencia (REF2V) y por primer/último frame con audio (FL2VA).
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. El autor justifica la eleccion de fp8 frente a int8-convrot por la calidad de salida: afirma que las builds int8 producian ruido incluso a 0.9 megapixeles y exigian varias regeneraciones por prompt, mientras que la build fp8 genera visuales mas limpios con menos reintentos. Tambien menciona que, para prompts NSFW, los LoRAs Pika Flex turbo ofrecen mejor calidad sobre este modelo que las alternativas.
+El modelo es un merge de los checkpoints FL2VA y REF2V de MiniMax-H3, ajustado por el autor para mejorar apariencia y animación. Se acompaña de LoRAs externos: pi-H3 (versión 1.5 DWD 2Step Ref2V, con variante Comfy r64 de Kijai) y los LoRAs Pika H3 Flex (ref2va y fl2va en bf16). No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO. La innovación destacable es la elección de fp8 escalado frente a int8-convrot para reducir el ruido de salida y los reintentos necesarios.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion de video a partir de imagen (image-to-video), que es el pipeline declarado.
-- Generacion de video a partir de imagen y texto combinados (image-text-to-video).
-- Transformacion de video existente (video-to-video).
-- Generacion conjunta de audio y video sincronizados (audio-video-generation, synchronized-audio-video).
-- Variantes con audio: text-to-audio-video, image-to-audio-video, image-text-to-audio-video, video-to-audio-video, audio-to-audio-video y reference-to-audio-video.
-- Modelo multimodal con soporte de referencias visuales.
-- Capacidad de generar contenido sin filtros (variante "uncensored" declarada por el autor).
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, al tratarse de un modelo generativo de video.
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de imagen (image-to-video).
+- Generación condicionada por imagen y texto simultáneamente (image-text-to-video).
+- Transformación de vídeo existente (video-to-video).
+- Generación conjunta de vídeo y audio sincronizado (text-to-audio-video, image-to-audio-video, image-text-to-audio-video, video-to-audio-video, audio-to-audio-video).
+- Generación con referencia visual (reference-to-audio-video).
+- Soporte de LoRAs para control de estilo y calidad (pi-H3, Pika H3 Flex).
+- Flujos de dos pasos (2Step) mediante LoRAs de destilación para acelerar la generación.
+- Integración con ComfyUI mediante workflows incluidos en el repositorio.
 
 ## Casos de uso
 
-- Prototipado rapido de clips publicitarios: a partir de una imagen de producto y un prompt de texto, el modelo genera un video con animacion y audio, adecuado para iterar conceptos antes de una produccion final.
-- Creacion de contenido para redes sociales: generacion de clips cortos con audio sincronizado desde una sola imagen de referencia, reduciendo el coste frente a rodaje tradicional.
-- Animacion de ilustraciones o arte conceptual: uso del pipeline image-to-video para dar movimiento a bocetos y piezas estaticas, aprovechando el ajuste del autor orientado a apariencia y animacion.
-- Doblaje y adaptacion de video: las variantes video-to-audio-video y audio-to-audio-video permiten sustituir o generar pistas de audio sobre video existente.
-- Generacion de video con audio para videojuegos o previsualizacion: produccion de cinemáticas o material de referencia con pista sonora sincronizada.
-- Experimentacion en investigacion creativa: el caracter "uncensored" y la licencia comunitaria lo hacen util para estudiar el comportamiento del modelo en dominios sin restricciones, siempre dentro de los terminos de la licencia.
-- Integracion en flujos de ComfyUI: al ser un single-file safetensors, se puede cargar directamente en grafos de ComfyUI junto con los LoRAs Pika Flex turbo recomendados por el autor.
+- Producción de vídeo publicitario con audio: el modelo genera clips con pista de audio sincronizada en una sola pasada, lo que reduce el número de herramientas y pasos en el pipeline creativo.
+- Prototipado rápido de storyboards animados: a partir de una imagen de referencia (REF2V) se obtienen secuencias animadas que sirven para validar una idea antes de la producción final.
+- Creación de contenido para redes sociales: el flujo text-to-audio-video permite generar piezas cortas con voz o ambiente sonoro sin postproducción de audio separada.
+- Doblaje y adaptación de vídeo existente: las capacidades video-to-video y video-to-audio-video permiten transformar clips manteniendo coherencia entre imagen y sonido.
+- Iteración creativa con LoRAs: los flujos pi-H3 2Step y Pika Flex permiten ajustar estilo y velocidad de generación según el proyecto, útil en estudios pequeños con recursos limitados.
+- Generación de material para videojuegos o entornos virtuales: clips de referencia con audio para texturizar animaciones o generar cinemáticas preliminares.
+- Investigación en generación multimodal: el modelo sirve como base para experimentar con merges, cuantizaciones y LoRAs en tareas de audio-vídeo conjunto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio pesa 28,7 GB, lo que da una referencia del espacio en disco y de la VRAM necesaria para cargar el archivo fp8 completo; se requiere una GPU con al menos esa capacidad de memoria para inferencia sin offloading.
-- No se especifican GPU recomendadas en la informacion disponible.
-- Por el tamano del archivo, no cabe en GPUs de consumo con 8-16 GB sin cuantizacion adicional u offloading; seria necesario verificar su funcionamiento en tarjetas de 24 GB o superiores.
-- Opciones de despliegue: ComfyUI (flujo previsto por el autor, con el workflow video_pika_h3_flex_fl2va.json), y en general cualquier runtime que cargue safetensors de difusion en un solo archivo.
-- No se dispone de datos de latencia ni throughput.
+- El repositorio completo ocupa 57,3 GB, lo que da una orientación del espacio en disco necesario para descargar todos los checkpoints y LoRAs.
+- Los ficheros principales son MiniMax-H3-Ref2V-ETH8_Vidal_fp8.safetensors y MiniMax-H3-FL2V-ETH8_Vidal_fp8.safetensors; al estar en fp8, la VRAM necesaria para cargar un checkpoint completo es del orden de decenas de GB, aunque no se especifica una cifra exacta.
+- No se dispone de datos oficiales sobre GPU recomendadas (A100, H100, RTX 4090) ni sobre si cabe en GPU de consumo.
+- El despliegue previsto es ComfyUI, dado que el autor incluye workflows y LoRAs compatibles con Comfy (variante r64 de Kijai). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo de difusión.
+- No se conocen datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-ETH8-Vidal | no disponible | no disponible | no disponible (sin benchmarks) | minimax-h3-community-license-agreement | Hugging Face, 707 descargas |
+| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | no disponible | minimax-h3-community-license-agreement | Hugging Face (modelo oficial) |
+| Alternativas de generación audio-vídeo | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información suficiente para establecer una comparativa cuantitativa con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el modelo es "uncensored", por lo que puede generar contenido no filtrado; es responsabilidad del usuario cumplir la legislacion aplicable.
-- La licencia MiniMax-H3 Community License Agreement impone condiciones al uso comercial; es necesario revisar el texto completo antes de desplegar en produccion.
-- No hay informacion sobre sesgos del modelo ni sobre su comportamiento en distintos idiomas.
-- Riesgo de alucinacion visual y artefactos propios de los modelos de difusion de video; el autor menciona que las builds int8 producian ruido, lo que sugiere sensibilidad a la cuantizacion.
-- El modelo es un fine-tune comunitario con 0 descargas y 1 like en el momento de la consulta, sin validacion independiente conocida.
-- No se documentan limitaciones de contexto ni de idioma por falta de datos.
-- Al ser un merge no oficial, no cuenta con el respaldo del equipo de MiniMax.
+- El autor describe el modelo como "uncensored", lo que implica ausencia de filtros de contenido y traslada al usuario la responsabilidad sobre los resultados generados.
+- Se trata de un merge no oficial: no está validado por MiniMaxAI y puede presentar comportamientos distintos al modelo base.
+- El autor reconoce problemas de ruido en builds int8 alternativos; aunque el fp8 mejora la limpieza, no se garantiza la ausencia de artefactos en todas las generaciones.
+- La licencia minimax-h3-community-license-agreement es de tipo "other": es imprescindible revisar sus términos antes de cualquier uso comercial.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos de este modelo.
+- No se documentan requisitos mínimos de hardware ni límites de resolución o duración de vídeo.
+- El uso de LoRAs de terceros (pi-H3, Pika H3 Flex) añade dependencias externas cuya licencia y estabilidad deben verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Eth8/MiniMax-H3-ETH8-Vidal
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Pesos fp8: https://huggingface.co/Eth8/MiniMax-H3-ETH8-Vidal/resolve/main/MiniMax-H3-FL2V-ETH8_Vidal_fp8.safetensors
-- LoRA Pika Flex: https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors
-- Workflow de ComfyUI: https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_pika_h3_flex_fl2va.json
-- DOI: 10.57967/hf/12095
+- Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- LoRA pi-H3: https://huggingface.co/Lakonik/pi-H3/tree/main
+- LoRA pi-H3 para Comfy (Kijai): https://huggingface.co/Kijai/MiniMax-H3_comfy/tree/main/loras/pi-H3
+- LoRAs Pika H3 Flex: https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors y https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors
+- Workflows: https://huggingface.co/Eth8/MiniMax-H3-ETH8-Vidal/tree/main/workflow
+- DOI: 10.57967/hf/12115

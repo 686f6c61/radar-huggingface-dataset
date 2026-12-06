@@ -2,105 +2,110 @@
 
 ## Resumen
 
-PLLuM-12B-chat-2512-EXL3 es una version cuantizada en formato EXL3 (ExLlamaV3) del modelo CYFRAGOVPL/PLLuM-12B-chat-2512, un LLM conversacional de aproximadamente 12.000 millones de parametros desarrollado por el consorcio polaco PLLuM / HIVE AI. La cuantizacion la ha realizado el usuario Mati83moni con ExLlamaV3 v0.0.43 sobre una instancia AWS, y su objetivo declarado es permitir ejecutar el modelo completo en GPUs de 12 GB de VRAM sin renunciar al chat en polaco de alta calidad. El repositorio esta publicado con licencia Apache 2.0 y esta pensado para el ecosistema ExLlamaV3 / TabbyAPI.
+PLLuM-12B-chat-2512-EXL3 es una cuantizacion EXL3 (ExLlamaV3) del modelo PLLuM-12B-chat-2512, un LLM de chat de 12.000 millones de parametros desarrollado por el consorcio polaco PLLuM / HIVE AI (con participacion de CYFRAGOVPL, la entidad gubernamental de ciberseguridad de Polonia). El modelo original esta disenado para conversacion y generacion de texto en polaco e ingles, y esta pensado como infraestructura linguistica soberana para la administracion publica polaca.
 
-La relevancia de esta ficha esta en que se trata de un caso claro de cuantizacion especializada: EXL3 emplea empaquetado trellis que comprime cada matriz de pesos en un sub-tensor de forma distinta a la original (por ejemplo, una matriz `[14336, 5120]` pasa a ser un tensor int16 `[320, 896, 64]`). Como consecuencia, el contador automatico de parametros de Hugging Face muestra unos 4B parametros, cuando el modelo real conserva los ~12B originales. Comprender esta discrepancia es esencial para no malinterpretar el tamano real del modelo ni sus requisitos de hardware.
+Esta version concreta no es un modelo nuevo: es un empaquetado de pesos con compresion trellis a 4,5 bits por peso (bpw) en el decodificador y 6,0 bpw en la cabeza de salida, generado con exllamav3 v0.0.43 por el usuario Mati83moni. El objetivo es reducir el peso en disco a 7,99 GB (7,44 GiB) para que el modelo quepa en GPUs de 12 GB de VRAM, manteniendo la arquitectura completa del original: hidden_size 5120, 40 capas y vocabulario de 131.072 tokens.
 
-El modelo esta orientado a generacion de texto y conversacion, con soporte de polaco e ingles como idiomas declarados. No se documentan capacidades multimodales, de tool calling ni de agentes en la informacion disponible, por lo que debe tratarse como un modelo de chat puro de tipo texto.
+La relevancia practica es doble: por un lado, permite desplegar un modelo de 12B en hardware de consumo; por otro, ilustra un problema conocido de Hugging Face, que contabiliza mal los parametros de los modelos EXL3 (muestra 3.993.946.112, unos 4B, cuando el modelo real tiene ~12B) porque los tensores trellis tienen formas distintas a las matrices originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (etiqueta `mistral`); 40 capas, hidden_size 5120, intermediate_size 14336, vocab_size 131072 |
-| Parametros totales | ~12B reales. El contador de safetensors declara 3.993.946.112 elementos, pero el autor indica explicitamente que el conteo real es 12B y que la discrepancia se debe al empaquetado trellis de EXL3 |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 4.5 bpw (decoder) y 6.0 bpw (lm_head); 4 bits efectivos. No se ofrecen otras cuantizaciones en este repositorio |
-| Idiomas soportados | polaco (pl) e ingles (en) |
+| Arquitectura | Transformer decoder-only (derivada de Mistral, segun tags), cuantizada en formato EXL3 |
+| Parametros totales | ~12B reales (config.json: hidden_size 5120, 40 capas, intermediate_size 14336, vocab_size 131072); Hugging Face reporta 3.993.946.112 por el empaquetado trellis |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | EXL3 4,5 bpw en decodificador (4,505 incluyendo vectores de escala) y 6,0 bpw en la cabeza |
+| Idiomas soportados | polaco (pl), ingles (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors con empaquetado trellis EXL3 (libreria `exllamav3`) |
+| Formato de pesos | safetensors con empaquetado trellis EXL3 (libreria exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer decoder de tipo Mistral, segun la etiqueta `mistral` del repositorio, con 40 capas, dimension oculta de 5120 y dimension intermedia de 14336. El vocabulario es de 131072 tokens, coherente con un modelo entrenado predominantemente en polaco. El repositorio no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO u otro ajuste por preferencias del modelo base; estos datos corresponden a la model card de CYFRAGOVPL/PLLuM-12B-chat-2512 y no se reproducen en la informacion disponible.
+El modelo base PLLuM-12B-chat-2512 es un transformer decoder-only de 12B parametros con 40 capas, dimension oculta de 5120 y capa intermedia de 14336, con un vocabulario de 131.072 tokens. Los tags del repositorio lo etiquetan como derivado de Mistral, lo que sugiere una inicializacion o destilacion a partir de esa familia, aunque la model card no detalla la composicion exacta del corpus de preentrenamiento ni el numero de tokens vistos. Tampoco se documentan en la informacion disponible las fases de alineacion (SFT, RLHF o DPO) ni si hubo un modo de razonamiento explicito con etiquetas think.
 
-La innovacion tecnica de esta ficha es la propia cuantizacion EXL3, realizada de forma automatica con asignacion de bits por tensor: embeddings y normalizaciones quedan sin cuantizar (16 bpw), la capa de atencion 0 se guarda a 6 bpw, la atencion de las capas 1 a 39 a 5 bpw, las MLP de las capas 0 a 14 a 5 bpw y las MLP de las capas 15 a 39 a 4 bpw. El lm_head se conserva a 6 bpw. La calibracion fue la predeterminada (250 filas x 2048 columnas), el SQNR medio reportado por el conversor fue de aproximadamente 33 dB y el tiempo de cuantizacion de unos 75 minutos sobre una NVIDIA L4 de 24 GB.
+La innovacion tecnica de esta ficha es la cuantizacion: EXL3 comprime cada matriz de pesos en un sub-tensor `.trellis` de forma distinta a la original (por ejemplo, una matriz de [14336, 5120] pasa a un tensor int16 de [320, 896, 64]). El proceso se ejecuto con exllamav3 v0.0.43 sobre una NVIDIA L4 de 24 GB en AWS g6.2xlarge, con calibracion por defecto de 250 filas por 2048 columnas, en aproximadamente 75 minutos. El SQNR medio reportado por el conversor es de unos 33 dB, aunque el autor advierte que no se ha vuelto a medir en el espacio de pesos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en polaco e ingles.
-- Comprension lectora y respuesta a preguntas en polaco, avalada por el resultado en Belebele (Polish).
-- Clasificacion de sentimiento sobre texto polaco, segun los resultados declarados en KLEJ PolEmo2.0-IN y KLEJ PolEmo2.0-OUT.
-- Razonamiento sobre preguntas de opcion multiple en polaco, segun el resultado declarado en ARC-Challenge (Polish MT).
-- Ejecucion local en GPUs de 12 GB gracias a la cuantizacion EXL3 de 4.5 bpw.
-- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
-- No se documenta soporte de agentes, multi-step reasoning ni modos de "thinking" explicito.
-- No se documentan capacidades de vision, audio ni multimodalidad.
-- No se documenta una longitud de contexto concreta.
+- Generacion de texto conversacional en polaco e ingles, con enfasis en registro formal y administrativo propio del sector publico.
+- Comprension lectora y respuesta a preguntas en polaco: el modelo obtiene 81,89 de accuracy en Belebele (pol_Latn) en modo 0-shot.
+- Clasificacion de sentimiento y analisis de opiniones en polaco, evaluado en KLEJ PolEmo2.0-IN (74,65) y PolEmo2.0-OUT (77,13).
+- Razonamiento de sentido comun y fisico en polaco: ARC-Challenge traducido (45,9 de acc) y Global PIQA (74,0 de acc).
+- Conocimiento cultural y linguistico multilingue evaluado con INCLUDE (54,74 de acc en la configuracion Polish).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles; el pipeline declarado es exclusivamente text-generation.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en polaco para atencion al cliente: el modelo puede mantener dialogos multi-turno en polaco y desplegarse en un servidor con GPU de 12 GB mediante ExLlamaV3 y TabbyAPI, lo que abarata el coste por instancia frente a un modelo sin cuantizar.
-- Analisis de sentimiento de resenas y comentarios en polaco: sus resultados declarados en KLEJ PolEmo2.0-IN (74,65) y PolEmo2.0-OUT (77,13) lo hacen adecuado para clasificar opiniones de clientes o redes sociales en ese idioma.
-- Moderacion y clasificacion de contenido en polaco: puede usarse como clasificador zero-shot de textos cortos apoyandose en la ventana de contexto disponible y en su tokenizador especifico de polaco.
-- Generacion de contenido editorial en polaco: redaccion de borradores, resumenes y reescritura de textos, aprovechando que el modelo base fue entrenado por un consorcio publico polaco.
-- Traduccion asistida polaco-ingles: aunque no es un modelo de traduccion dedicado, su soporte declarado de ambos idiomas permite usarlo en pipelines de pretraduccion con revision humana.
-- Respuesta a preguntas sobre documentacion interna en polaco: combinado con un sistema RAG, el modelo puede responder consultas en polaco a partir de fragmentos recuperados, sin necesidad de GPUs de gama alta.
-- Investigacion academica sobre cuantizacion: el repositorio sirve como caso de estudio reproducible de cuantizacion EXL3 con asignacion automatica de bits por capa y de su efecto sobre benchmarks en polaco.
-- Despliegue en hardware de gama media o consumo: al caber en 12 GB de VRAM segun las mediciones del autor, es viable en tarjetas como la RTX 3060 de 12 GB o superiores para inferencia de un solo usuario.
+- Atencion al ciudadano en polaco: el modelo puede gestionar consultas administrativas multi-turno con un tono formal, aprovechando su especializacion en registro publico y su rendimiento en comprension lectora (81,89 en Belebele). Es adecuado porque el modelo base fue disenado por un consorcio publico precisamente para este tipo de despliegue.
+- Clasificacion de opiniones y encuestas: con 74,65 de accuracy y F1 en PolEmo2.0-IN, sirve para etiquetar resenas de productos, comentarios en portales publicos o feedback ciudadano en cuatro clases de sentimiento, integrado en un pipeline de analisis por lotes.
+- Analisis de sentimiento en dominios externos: los 77,13 de accuracy en PolEmo2.0-OUT indican capacidad de generalizacion a textos fuera del dominio de entrenamiento, util para monitorizar medios de comunicacion o redes sociales en polaco.
+- Despliegue en estaciones de trabajo con GPU de 12 GB: al ocupar 7,99 GB en disco y 4,5 bpw, cabe en tarjetas como RTX 3060 de 12 GB, RTX 4070 Ti o RTX 4080, lo que permite prototipado local sin depender de la nube.
+- Servicio de inferencia de baja latencia con TabbyAPI: el formato EXL3 esta optimizado para exllamav3 y TabbyAPI, de modo que se puede exponer una API compatible con OpenAI para aplicaciones de chat internas con throughput alto en una sola GPU.
+- Investigacion linguistica en polaco: el modelo permite estudiar sesgos, calidad gramatical y cobertura lexica en un LLM entrenado especificamente para ese idioma, comparandolo con modelos multilingues genericos en tareas como Global PIQA o ARC-Challenge traducido.
+- Evaluacion de tecnicas de cuantizacion: al publicarse los bpw por tensor, el SQNR y el metodo de calibracion, sirve como caso de estudio reproducible para medir el impacto de EXL3 4,5 bpw frente al modelo original en tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados son autodeclarados por el autor, no verificados, medidos con lm-eval 0.4.13 en zero-shot sobre la cuantizacion EXL3 4.5 bpw y una NVIDIA Tesla T4.
+Resultados declarados por el autor (EXL3 4,5 bpw, ejecutados en una Tesla T4 con lm-eval 0.4.13, 0-shot). No estan verificados de forma independiente.
 
-| Dataset | Metrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| Belebele (Polish, pol_Latn) | acc | 81,89 |
-| Belebele (Polish, pol_Latn) | acc_norm | 81,89 |
+| Belebele (pol_Latn) | acc | 81,89 |
+| Belebele (pol_Latn) | acc_norm | 81,89 |
 | KLEJ PolEmo2.0-IN | accuracy | 74,65 |
-| KLEJ PolEmo2.0-IN | F1 (micro) | 74,65 |
+| KLEJ PolEmo2.0-IN | F1 micro | 74,65 |
 | KLEJ PolEmo2.0-OUT | accuracy | 77,13 |
-| KLEJ PolEmo2.0-OUT | F1 (micro) | 77,13 |
-| ARC-Challenge (Polish MT, config pl) | acc | 45,90 |
-| ARC-Challenge (Polish MT, config pl) | acc_norm | 46,59 |
+| KLEJ PolEmo2.0-OUT | F1 micro | 77,13 |
+| ARC-Challenge (polaco, MT) | acc | 45,90 |
+| ARC-Challenge (polaco, MT) | acc_norm | 46,59 |
+| Global PIQA (polaco, cloze) | acc | 74,00 |
+| Global PIQA (polaco, cloze) | acc_norm | 75,00 |
+| INCLUDE (Polish) | acc | 54,74 |
 
-No hay en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones directas con el modelo sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia medida en la model card: 6,75 GiB tras la carga y 7,50 GiB de pico con contexto de 2048 tokens; 7,17 GiB tras la carga con contexto de 4096 tokens (batch 1, KV cache en FP16, modelo y cache en una sola GPU, medicion con nvidia-smi sobre Tesla T4 de 16 GB).
-- Si cabe en GPU de consumo: el autor indica que el modelo esta optimizado para 12 GB de VRAM, por lo que encaja en tarjetas de 12 GB como la RTX 3060 de 12 GB. No se ofrecen mediciones para otras GPU de consumo.
-- GPU usadas en el proceso: cuantizacion en NVIDIA L4 de 24 GB (AWS g6.2xlarge); benchmarks en NVIDIA Tesla T4 de 16 GB con un parche sm_75.
-- Opciones de despliegue: ExLlamaV3 (libreria declarada) y TabbyAPI (etiqueta del repositorio). El formato EXL3 no es compatible con llama.cpp, Ollama, vLLM ni GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en torno a 8 GB para los pesos EXL3 4,5 bpw, mas overhead de contexto y cache KV; con contexto moderado se puede operar por debajo de 12 GB.
+- GPU recomendadas: NVIDIA L4 (usada para la cuantizacion), RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090, A10, A100 y H100. Cualquier GPU con al menos 12 GB de VRAM es suficiente para el modelo en solitario.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas. No cabe en GPUs de 8 GB sin reducir contexto o aplicar tecnicas adicionales.
+- Opciones de despliegue: exllamav3 y TabbyAPI son las vias nativas para el formato EXL3. llama.cpp, Ollama y TGI no soportan directamente el empaquetado trellis de EXL3, por lo que habria que recurrir a otra cuantizacion (GGUF, AWQ, GPTQ) del modelo base.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La cuantizacion se realizo en una L4 en unos 75 minutos, dato que no informa del rendimiento en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PLLuM-12B-chat-2512-EXL3 (este) | ~12B | no disponible | EXL3 4.5 bpw, safetensors | apache-2.0 | Hugging Face, 25 descargas |
-| CYFRAGOVPL/PLLuM-12B-chat-2512 (base) | ~12B | no disponible | safetensors sin cuantizar | apache-2.0 | Hugging Face |
+No se dispone de datos de benchmarks del modelo base sin cuantizar ni de alternativas equivalentes en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. A continuacion se comparan caracteristicas estructurales conocidas.
 
-No se dispone de datos de benchmarks ni de especificaciones de otros modelos comparables en la informacion proporcionada, por lo que no se puede construir una comparativa numerica con alternativas de terceros.
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| PLLuM-12B-chat-2512-EXL3 | ~12B (4,5 bpw) | no disponible | apache-2.0 | EXL3, exllamav3 / TabbyAPI |
+| PLLuM-12B-chat-2512 (original) | ~12B | no disponible | apache-2.0 | safetensors, transformers / vLLM |
+| Modelos Mistral 7B / 12B de referencia | 7B-12B | 8K-32K segun version | Apache 2.0 en versiones abiertas | safetensors, GGUF, amplio ecosistema |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community License | safetensors, GGUF, vLLM, Ollama |
+
+La ventaja competitiva de esta variante es el ajuste especifico al polaco y el reducido peso en disco; su desventaja es el ecosistema limitado de EXL3 frente a GGUF y la falta de soporte en herramientas como Ollama.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son autodeclarados por el autor y marcados como no verificados; no deben tomarse como cifras oficiales.
-- Riesgo de alucinacion inherente a cualquier LLM de este tamano; el autor no documenta mitigaciones especificas.
-- Idiomas declarados limitados a polaco e ingles; no se garantiza un rendimiento correcto en castellano ni en otros idiomas.
-- Longitud de contexto no documentada; no se puede planificar su uso en escenarios de contexto largo sin verificacion previa.
-- La cuantizacion a 4,5 bpw puede degradar la calidad respecto al modelo base; el autor reporta un SQNR medio de ~33 dB durante el conversor, no una medicion posterior completa.
-- El contador de parametros de Hugging Face muestra ~4B, lo que puede inducir a error al planificar hardware; el modelo real es de ~12B.
-- El formato EXL3 exige herramientas especificas (ExLlamaV3 / TabbyAPI) y no es portable a runtimes habituales como llama.cpp, Ollama o vLLM.
-- Licencia Apache 2.0, que permite uso comercial, pero la licencia del modelo base y sus condiciones adicionales deberian verificarse en el repositorio original.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que requieran esas capacidades sin verificacion previa.
-- El repositorio tiene muy poca adopcion (25 descargas, 0 likes) y su cuantizacion fue realizada por un particular, no por el equipo del modelo base.
+- El conteo de parametros mostrado por Hugging Face (3.993.946.112) es erroneo por el empaquetado trellis de EXL3; el modelo real tiene ~12B. Cualquier herramienta que dimensione recursos a partir de ese dato subestimara los requisitos.
+- Solo se declaran polaco e ingles; el rendimiento en castellano no esta evaluado y probablemente sea deficiente.
+- No hay datos publicados sobre sesgos, toxicidad ni tasas de alucinacion. Al ser un modelo orientado a la administracion publica, conviene auditar sesgos politicos y de registro antes de usarlo en produccion.
+- Los benchmarks son autodeclarados por el autor de la cuantizacion, no verificados, y se ejecutaron en una Tesla T4, un hardware modesto que puede afectar a la reproducibilidad.
+- El SQNR de ~33 dB no se ha re-medido en el espacio de pesos; el impacto real de la cuantizacion 4,5 bpw frente al modelo original no esta cuantificado en las tareas evaluadas.
+- La licencia apache-2.0 permite uso comercial, pero conviene revisar los terminos del modelo base CYFRAGOVPL/PLLuM-12B-chat-2512 por si anaden condiciones adicionales.
+- El ecosistema de despliegue es estrecho: sin soporte nativo en llama.cpp, Ollama o TGI, la integracion en produccion queda ligada a exllamav3 y TabbyAPI.
+- El repositorio tiene muy pocas descargas (75) y cero likes, lo que reduce la probabilidad de que los problemas se hayan detectado y corregido por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mati83moni/PLLuM-12B-chat-2512-EXL3
-- Seccion de benchmarks del repositorio: https://huggingface.co/Mati83moni/PLLuM-12B-chat-2512-EXL3#-benchmarks
 - Modelo base: https://huggingface.co/CYFRAGOVPL/PLLuM-12B-chat-2512
-- Discusion original que origino la cuantizacion: https://huggingface.co/CYFRAGOVPL/PLLuM-12B-chat-2512/discussions/1
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Paper asociado (arXiv 2511.03823): https://arxiv.org/abs/2511.03823
+- Discusion que origino la cuantizacion: https://huggingface.co/CYFRAGOVPL/PLLuM-12B-chat-2512/discussions/1
+- Repositorio de ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Paper de referencia (arXiv 2511.03823): https://arxiv.org/abs/2511.03823
+- Perfil del autor de la cuantizacion: https://huggingface.co/Mati83moni

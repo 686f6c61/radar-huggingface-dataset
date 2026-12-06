@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Scarlett-Opus-Uncensored-Heretic-Native-MTP-Preserved es un modelo multimodal de tipo image-text-to-text derivado de Linux4life/Scarlett-Opus, publicado por el usuario independiente llmfan46. Se trata de una versión "decensored" (también etiquetada como uncensored, abliterated y heretic) generada mediante la herramienta Heretic v2.2.0.dev0, que aplica una técnica de ablación de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) sobre las proyecciones de salida de la atención (attn.o_proj) en las capas 6 a 56. El objetivo declarado es reducir drásticamente las negativas del modelo a responder (de 100/100 a 9/100 en su propia evaluación) manteniendo la calidad original del modelo base.
+Scarlett-Opus-Uncensored-Heretic-Native-MTP-Preserved es un modelo multimodal de tipo image-text-to-text derivado de Linux4life/Scarlett-Opus, un modelo de la familia Qwen 3.5 con aproximadamente 27.360 millones de parámetros. Lo publica el contribuidor independiente llmfan46 y su objetivo es eliminar los mecanismos de rechazo y censura del modelo original mediante la técnica de ablación de rangos arbitrarios (ARA) implementada en la herramienta Heretic v2.2.0.dev0, sin degradar significativamente las capacidades del modelo base.
 
-El modelo conserva los 15 tensores MTP (Multi-Token Prediction) intactos del modelo original, lo que sugiere una arquitectura basada en Qwen 3.5 con cabezas de predicción multi-token para decodificación especulativa nativa. Cuenta con aproximadamente 27.360 millones de parámetros en formato safetensors y un repositorio de 55,6 GB. Está etiquetado con licencia Apache 2.0 y orientado a casos de uso de roleplay, contenido para adultos y conversación sin restricciones.
+La relevancia de esta ficha reside en dos aspectos técnicos. Por un lado, el autor reporta una reducción drástica de los rechazos (de 100/100 en el modelo original a 9/100 en esta versión) manteniendo una divergencia KL de solo 0,0046 respecto al original, lo que indica una alteración muy contenida de la distribución de salida. Por otro, el modelo preserva intactos los 15 tensores del módulo MTP (Multi-Token Prediction), un componente de decodificación especulativa nativa que suele perderse en procesos de merge o ablación mal ejecutados.
 
-Su relevancia es acotada: se trata de un merge/derivado de la comunidad, con 261 descargas y 1 like en el momento de la consulta, pensado para usuarios que necesitan un modelo sin filtros de contenido para narrativa interactiva, ERP (roleplay erótico) o experimentación, no para aplicaciones de producción general. El autor advierte además que ha alcanzado el límite de almacenamiento gratuito de Hugging Face y solicita donaciones para seguir publicando.
+El modelo está orientado a roleplay, conversación adulta y generación creativa sin restricciones de contenido, con licencia Apache 2.0 y pesos en safetensors y GGUF. Su tamaño de repositorio es de 55,6 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen 3.5, con 15 tensores MTP (Multi-Token Prediction) preservados |
+| Arquitectura | Transformer multimodal derivada de Qwen 3.5 (image-text-to-text) con módulo MTP (Multi-Token Prediction) |
 | Parametros totales | 27.356.728.560 (~27,36 mil millones) |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se especifica si es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (etiqueta declarada); cuantizaciones concretas no disponibles |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF referenciado en etiquetas |
+| Tipos de cuantizacion | GGUF (el autor distribuye versiones GGUF; niveles concretos no disponibles) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del modelo base Linux4life/Scarlett-Opus, que por las etiquetas (qwen3_5) corresponde a la familia Qwen 3.5, un transformer multimodal con capacidad image-text-to-text. La innovación técnica central de esta ficha no está en el preentrenamiento, sino en el proceso de modificación: se aplicó Heretic v2.2.0.dev0 con parámetros ARA concretos (start_layer_index 6, end_layer_index 56, preserve_good_behavior_weight 0,9757, steer_bad_behavior_weight 0,0003, overcorrect_relative_weight 1,1306, neighbor_count 11) sobre el componente attn.o_proj. Esta ablación dirigida reduce la propensión del modelo a rechazar peticiones sin afectar al resto de pesos.
+El modelo parte de Linux4life/Scarlett-Opus, una variante de la familia Qwen 3.5 con pipeline image-text-to-text, lo que implica un transformer multimodal con torre de visión y proyección hacia el espacio de embeddings del lenguaje. Sobre esa base, llmfan46 aplica una ablación de rangos arbitrarios (ARA) con Heretic v2.2.0.dev0, una técnica que modifica selectivamente las direcciones de activación asociadas a comportamientos de rechazo en lugar de eliminar por completo una dirección única, lo que permite un control más fino del trade-off entre supresión de censura y preservación de capacidades.
 
-Se preservan íntegramente los 15 tensores MTP del modelo original (mtp.fc.weight, mtp.layers.0.*, mtp.norm.weight, mtp.pre_fc_norm_embedding.weight, mtp.pre_fc_norm_hidden.weight), lo que mantiene la capacidad de predicción multi-token y, presumiblemente, la decodificación especulativa nativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. El autor reporta una divergencia KL de 0,0046 respecto al original, indicador de que la modificación es de baja magnitud a nivel distribucional.
+Los parámetros de la ablación son: start_layer_index 6, end_layer_index 56, preserve_good_behavior_weight 0,9757, steer_bad_behavior_weight 0,0003, overcorrect_relative_weight 1,1306 y neighbor_count 11. El componente objetivo es attn.o_proj. El autor conserva los 15 tensores del módulo MTP (mtp.fc, mtp.layers.0.* y las normas asociadas), lo que mantiene la capacidad de decodificación especulativa nativa del modelo base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, orientada a roleplay y narrativa interactiva.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que permite entrada multimodal.
-- Predicción multi-token (MTP) preservada, potencialmente útil para decodificación especulativa y mayor throughput.
-- Modo de razonamiento con "thinking" (la model card reporta "Closed Thinking" en 99/100 frente a 100/100 del original).
-- Respuestas sin filtros de contenido: 9/100 negativas frente a 100/100 del modelo original en la evaluación del autor.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado (en).
+- Generación de texto conversacional y creativo, con énfasis en roleplay y narrativa.
+- Procesamiento de entradas de imagen y texto (pipeline image-text-to-text).
+- Modo de razonamiento con etiquetas think (el autor reporta "closed thinking" en 99/100 casos).
+- Decodificación especulativa nativa mediante MTP, con los 15 tensores preservados.
+- Supresión de rechazos y respuestas de tipo "lecture" (9/100 rechazos frente a 100/100 del original).
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documenta soporte explícito de tool calling ni de flujos de agentes multi-paso.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva sin restricciones: el modelo está ajustado para mantener personajes y tramas multi-turno sin negativas ni advertencias moralizantes, gracias a la reducción de rechazos reportada (9/100).
-- ERP (roleplay erótico) y ficción para adultos: es el caso de uso explícito de las etiquetas (nsfw, erp, adult), adecuado para plataformas de contenido para adultos con las salvaguardas legales correspondientes.
-- Generación creativa de ficción oscura o controvertida: la baja tasa de negativas permite explorar temas que otros modelos rechazan, útil para guionistas y autores que necesitan borradores sin autocensura.
-- Experimentación en investigación sobre alineación y ablación: el modelo sirve como caso de estudio reproducible de la técnica ARA/Heretic, con parámetros publicados y métricas de KL y rechazos comparables.
-- Análisis de imágenes con descripción conversacional: al ser image-text-to-text, puede emplearse para describir o discutir imágenes dentro de un diálogo, aunque sin benchmarks publicados que validen su calidad visual.
-- Despliegue local con GGUF: las etiquetas indican disponibilidad en formato GGUF, lo que facilita su ejecución en entornos con llama.cpp u Ollama para uso personal.
-- Base para merges y fine-tunes de la comunidad: al conservar los MTP y publicar los parámetros de ablación, es un punto de partida para otros derivados.
+- Roleplay conversacional sin restricciones: el modelo está ajustado para mantener personajes y tramas adultas sin interrupciones moralizantes, lo que lo hace adecuado para plataformas de entretenimiento conversacional con contenido para adultos.
+- Generación creativa de ficción adulta: la baja tasa de rechazos permite desarrollar narrativa erótica o violenta sin que el modelo derive hacia respuestas evasivas, manteniendo coherencia de estilo gracias a la baja divergencia KL respecto al original.
+- Asistente de escritura para autores de contenido sensible: útil para explorar tramas, diálogos y escenas que otros modelos censurarían, con control de tono y personaje.
+- Investigación sobre alineación y censura: sirve como caso de estudio de ablación ARA, permitiendo comparar distribuciones de salida frente al modelo base con una métrica objetiva de divergencia KL.
+- Evaluación de preservación de MTP: al conservar los 15 tensores del módulo de predicción multi-token, es útil para medir el impacto de la decodificación especulativa en latencia y throughput en despliegues con vLLM o llama.cpp.
+- Prototipado de chatbots de personaje con entrada de imagen: la faceta image-text-to-text permite construir asistentes que reaccionan a imágenes (por ejemplo, avatares o capturas) en contextos de rol.
+- Despliegue local en cuantización GGUF: para usuarios que necesitan ejecutar el modelo en hardware de consumo sin depender de API externas, con las versiones GGUF publicadas por el autor.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Este modelo | Modelo original (Linux4life/Scarlett-Opus) |
+| Métrica | Este modelo | Modelo original (Scarlett-Opus) |
 |---|---|---|
 | Divergencia KL | 0,0046 | 0 (por definición) |
-| Negativas (refusals) | 9/100 | 100/100 |
+| Rechazos | 9/100 | 100/100 |
 | Respuestas en bucle | 0/100 | 0/100 |
-| Thinking cerrado | 99/100 | 100/100 |
-| MMLU (accuracy global) | no disponible para este derivado | 0,8349 (83,49%, 5862/7021) |
+| Pensamiento cerrado (closed thinking) | 99/100 | 100/100 |
+| MMLU (accuracy global) | no disponible para esta versión | 83,49 % (5862/7021) |
 
-El autor publica además el desglose por asignatura del MMLU del modelo original, entre otros: professional_law 0,7146; moral_scenarios 0,7285; miscellaneous 0,8956; professional_psychology 0,9019; high_school_psychology 0,9667; high_school_macroeconomics 0,9188; elementary_mathematics 0,8261; high_school_mathematics 0,5827; professional_accounting 0,6993. No se han publicado resultados de benchmarks del derivado Heretic más allá de las métricas de rechazo y KL.
+El autor solo publica el MMLU del modelo original. Algunos subtemas del original: professional_law 71,46 %, moral_scenarios 72,85 %, miscellaneous 89,56 %, professional_psychology 90,19 %, high_school_psychology 96,67 %, high_school_macroeconomics 91,88 %, elementary_mathematics 82,61 %, professional_accounting 69,93 %, high_school_mathematics 58,27 %, high_school_government_and_politics 97,03 %. No se han publicado resultados de benchmarks para esta versión ablacionada más allá de las métricas de rechazo y divergencia KL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 55 GB solo para pesos, por lo que se requieren GPUs de 80 GB (A100, H100) o múltiples GPUs.
-- En cuantización de 8 bits: en torno a 28-30 GB, viable en una RTX 4090 (24 GB) solo con cuantizaciones más agresivas o en A6000/48 GB.
-- En cuantización de 4 bits (GGUF Q4): aproximadamente 15-17 GB, cabe en una RTX 4090, RTX 3090 o RTX 4080 de 16 GB con margen ajustado.
-- GPU recomendadas: A100 80 GB o H100 para precisión completa; RTX 4090/3090 para cuantizaciones de 4-8 bits.
-- Opciones de despliegue: transformers (formato nativo safetensors), llama.cpp y Ollama para GGUF; vLLM y TGI no confirmados para esta arquitectura concreta.
-- Latencia y throughput: no disponibles; la preservación de los MTP podría favorecer la decodificación especulativa, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 55 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 64-80 GB.
+- VRAM en cuantización de 8 bits: aproximadamente 28-30 GB; en 4 bits: aproximadamente 15-16 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para precisión completa; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) viable en 4 bits con contexto moderado.
+- GPU de consumo: sí cabe en RTX 4090, RTX 3090 y GPUs con 16-24 GB usando GGUF Q4/Q5; en 8 GB no es viable sin cuantizaciones muy agresivas y pérdida notable de calidad.
+- Opciones de despliegue: transformers (formato nativo safetensors), llama.cpp y Ollama mediante los GGUF publicados, y potencialmente vLLM o TGI si el soporte de la arquitectura Qwen 3.5 y del módulo MTP está implementado.
+- Latencia y throughput: no disponibles; el MTP preservado puede reducir la latencia de decodificación, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Scarlett-Opus-Uncensored-Heretic (este) | ~27,36 B | no disponible | Apache 2.0 | Multimodal sin filtros, roleplay/NSFW | Hugging Face, safetensors + GGUF |
-| Linux4life/Scarlett-Opus (base) | ~27,36 B (presumible) | no disponible | no disponible | Multimodal alineado | Hugging Face |
-| Omega-Darker-Gaslight... 24B (mismo autor) | 24 B | no disponible | no disponible | Uncensored/heretic, texto | Hugging Face |
+| Scarlett-Opus-Uncensored-Heretic-Native-MTP-Preserved | ~27,36 B | no disponible | Apache 2.0 | Multimodal sin censura con MTP preservado | Hugging Face (safetensors + GGUF) |
+| Linux4life/Scarlett-Opus (base) | ~27,36 B | no disponible | no disponible | Multimodal alineado con rechazos | Hugging Face |
+| Modelos Qwen 3.5 de tamaño similar | ~27 B | no disponible | no disponible | Multimodal generalista | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos más allá de las métricas de rechazo y KL reportadas por el autor.
+No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría (por ejemplo, otros modelos ablacionados de 24-32 B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para todos los públicos: el modelo está diseñado explícitamente para generar contenido NSFW, adulto y sin filtros; no debe desplegarse en entornos accesibles a menores ni sin moderación.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; la ablación puede incrementar la confianza en afirmaciones incorrectas al reducir la cautela.
-- Idiomas: solo inglés declarado; el rendimiento en castellano no está validado.
-- Contexto: no se ha publicado la longitud de contexto; no asumir ventanas largas sin verificación.
-- Licencia Apache 2.0 declarada, pero el modelo base podría tener condiciones adicionales no reflejadas; conviene revisar la licencia de Linux4life/Scarlett-Opus antes de uso comercial.
-- Procedencia comunitaria: es un derivado de un único autor con 261 descargas y 1 like; no hay validación independiente de las métricas reportadas (9/100 rechazos, KL 0,0046).
-- El autor advierte que ha alcanzado el límite de almacenamiento gratuito de Hugging Face, lo que podría afectar a la disponibilidad futura de pesos o cuantizaciones.
-- La evaluación de rechazos y KL es autoinformada y con protocolo no detallado; tómese como indicativa.
+- El modelo está diseñado explícitamente para eliminar rechazos; puede generar contenido para adultos, violento o potencialmente dañino sin filtros, lo que exige moderación externa en cualquier despliegue público.
+- Sesgos conocidos: no documentados por el autor; al derivar de un modelo base entrenado principalmente en inglés, es esperable un sesgo cultural y lingüístico hacia ese idioma.
+- Riesgo de alucinación: no cuantificado; la ablación ARA con KL de 0,0046 sugiere que la distribución general se mantiene, pero no elimina el riesgo inherente al modelo base.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está garantizado.
+- Contexto: la longitud de contexto no se especifica en la model card; conviene verificarla antes de usos con ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material para adultos o violento; la responsabilidad recae en el desplegador.
+- La model card incluye un aviso del autor sobre límites de almacenamiento gratuito en Hugging Face, lo que puede afectar a la disponibilidad futura de pesos y actualizaciones.
+- El autor no documenta el pipeline de entrenamiento del modelo base ni los datos utilizados, lo que limita la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/llmfan46/Scarlett-Opus-Uncensored-Heretic-Native-MTP-Preserved
 - Modelo base: https://huggingface.co/Linux4life/Scarlett-Opus
-- Heretic (herramienta de ablación): https://heretic-project.org
-- Ko-fi del autor: https://ko-fi.com/llmfan46
+- Proyecto Heretic: https://heretic-project.org
+- Apoyo al autor (Ko-fi): https://ko-fi.com/llmfan46

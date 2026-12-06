@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Jah 9.0 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por RMDW LLC, presentado como su motor de IA "soberana" de pesos abiertos orientado a ciberseguridad de confianza cero, forense de incidentes e ingenieria de software empresarial multi-turno. El modelo se distribuye en formato nativo OCP MXFP4 con un total de 598.084.051.320 parametros (unos 598 mil millones) repartidos en 65 shards de safetensors que suman 332 GB en disco. Emplea una arquitectura hibrida de 64 capas con 136 expertos enrutados por capa MoE, enrutamiento top-8 mas un experto denso compartido, y atencion hibrida de ventana deslizante local combinada con atencion global.
+Jah 9.0 es un modelo de lenguaje de pesos abiertos desarrollado por RMDW LLC (Richard Echols), orientado especificamente a ciberseguridad defensiva, ingenieria de software y flujos agenticos multiturno. Emplea una arquitectura de mezcla de expertos (MoE) dispersa con 26.388.641.280 parametros totales y 3.400 millones de parametros activos por token, sobre una ventana de contexto de 128K tokens. El modelo esta pensado para despliegue local privado con retencion cero de datos en una unica estacion de trabajo o GPU.
 
-La propuesta central del autor es ofrecer razonamiento de nivel frontier para seguridad defensiva y ejecucion de herramientas multi-turno sin sacar datos de la red del cliente, es decir, inferencia totalmente offline. Segun la model card, el modelo se ha post-entrenado internamente sobre hardware propio en tres etapas verificadas de RLVR (Reinforcement Learning with Verifiable Rewards) y trayectorias agenticas multi-turno. Declara una ventana de contexto nativa de 1 millon de tokens.
+El repositorio principal contiene los pesos maestros en BF16 (aproximadamente 50 GB), destinados a servicio en precision completa, ajuste fino y cuantizacion personalizada. La familia se completa con una variante MLX para Apple Silicon y una variante NVFP4/MXFP8 para GPU Blackwell de 24 GB o mas. El modelo declara compatibilidad con los flujos de API estandar `/v1/chat/completions` y `/v1/messages`, con streaming y llamada a herramientas estructurada.
 
-El modelo es relevante por su enfoque en dominios muy especificos (forense de incidentes, remediacion de vulnerabilidades, auditorias de IAM y Kubernetes, uso de herramientas empresariales) y por su empaquetado para despliegue en hardware de gama alta, incluyendo una variante MLX para Apple Silicon. No obstante, la mayor parte de las cifras de rendimiento provienen exclusivamente de la model card del autor y no de evaluaciones independientes.
+La relevancia actual de Jah 9.0 reside en su enfoque vertical: no compite como modelo generalista, sino como especialista en remediacion de vulnerabilidades, triaje de seguridad, forense de SIEM sobre SQL, parcheo de seguridad web full-stack y correccion de seguridad de memoria en C. Su licencia Apache 2.0 y su tamano activo reducido lo hacen adecuado para entornos con requisitos estrictos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Mixture-of-Experts (64 capas, 136 expertos enrutados por capa MoE, top-8 activo + experto denso compartido, atencion local de ventana deslizante + atencion global) |
-| Parametros totales | 598.084.051.320 (~598 mil millones) |
-| Parametros activos | no disponible (top-8 de 136 expertos por capa; el numero exacto de parametros activos no se especifica) |
-| Longitud de contexto | 1.000.000 tokens (ventana nativa, segun la model card) |
-| Tipos de cuantizacion | MXFP4 nativo (OCP MXFP4); variante Q8-dense en el kit MLX; tag de 8-bit |
+| Arquitectura | Mezcla de expertos (MoE) dispersa, transformer |
+| Parametros totales | 26.388.641.280 (26,4B) |
+| Parametros activos | 3,4B por token |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | BF16 (maestro); MLX 8-bit, MLX 4-bit y DFlash MTP; NVFP4 + MXFP8 |
 | Idiomas soportados | Ingles (en) |
-| Licencia | open-weights-license (license: other, con LICENSE.md propio) |
-| Formato de pesos | safetensors (65 shards, MXFP4); variante MLX para Apple Silicon |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16); variantes MLX y NVFP4 en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-Jah 9.0 es un transformer MoE hibrido de 64 capas. Cada capa MoE contiene 136 expertos enrutados con enrutamiento top-8 mas un experto denso compartido, lo que reduce el coste computacional por token en comparacion con un modelo denso del mismo tamano total. La atencion combina ventanas deslizantes locales con atencion global, un patron habitual para extender el contexto hasta el millon de tokens declarado. Los pesos se distribuyen en formato nativo OCP MXFP4, lo que explica el tamano de 332 GB en disco para ~598B de parametros.
+Jah 9.0 es un transformer con mezcla de expertos dispersa: de los 26,4B parametros totales solo se activan 3,4B por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La model card no detalla el numero de expertos, la estrategia de enrutamiento ni la composicion del dataset de entrenamiento. Tampoco se especifica el volumen de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
 
-El post-entrenamiento se realizo, segun el autor, en tres etapas de RLVR (aprendizaje por refuerzo con recompensas verificables) sobre trayectorias agenticas multi-turno, con verificacion de ejecucion. La model card menciona dos iteraciones identificadas como `v2-rlvr` y `v4-agentic` (champion). No se detalla el volumen de tokens de preentrenamiento, la composicion del dataset, ni si hubo RLHF o DPO adicionales. Tampoco se documentan innovaciones como decodificacion especulativa en el modelo base, aunque el kit MLX si la menciona para inferencia en Apple Silicon.
+Entre las innovaciones declaradas destaca el uso de un drafter DFlash MTP (multi-token prediction) en la variante MLX, empleado para decodificacion especulativa en Apple Silicon. La model card menciona tambien el uso de modelopt en el etiquetado del repositorio, lo que sugiere un pipeline de optimizacion y cuantizacion de NVIDIA, aunque no se aportan detalles tecnicos adicionales sobre el proceso de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Razonamiento orientado a ciberseguridad defensiva: deteccion, respuesta a incidentes de ransomware, forense de compromiso de cuentas en Microsoft 365 y remediacion de vulnerabilidades OWASP/CWE.
-- Auditorias de seguridad en la nube: IAM y RBAC de Kubernetes.
-- Analisis de seguridad de memoria en C con verificacion bajo AddressSanitizer.
-- Tool calling / function calling, con soporte declarado para entornos MCP (Model Context Protocol).
-- Razonamiento agentico multi-paso y ejecucion de herramientas en entornos empresariales (forense SQL sobre SIEM, remediacion full-stack de AppSec).
-- Generacion de codigo y tareas de ingenieria de software.
-- Capacidad de contexto largo (hasta 1M tokens) para ingesta de logs, codigo y telemetria.
-- "Disciplina de silencio" operativa: respuestas tecnicas directas sin relleno ni comentarios no solicitados (evaluado en la suite propia del autor).
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Generacion de texto y redaccion tecnica y de negocio, con una prueba especifica de estilo que penaliza el uso de guiones largos y la fuga de prompt.
+- Razonamiento aplicado a ciberseguridad defensiva: analisis de extremo a extremo de vulnerabilidades y generacion de parches de codigo verificados.
+- Triaje de vulnerabilidades y clasificacion de hallazgos de seguridad.
+- Forense de SIEM mediante consultas SQL.
+- Parcheo de seguridad web full-stack, incluyendo aplicaciones Node.
+- Correccion de seguridad de memoria en C (analisis con AddressSanitizer).
+- Endurecimiento de IAM y redes en entornos cloud.
+- Llamada a herramientas estructurada y soporte de flujos agenticos multiturno.
+- Compatibilidad con endpoints `/v1/chat/completions` y `/v1/messages`, con streaming.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Forense de incidentes de seguridad: el modelo puede ingerir logs, telemetria de endpoints y trazas de SIEM en su ventana de hasta 1M tokens para reconstruir la linea temporal de un compromiso y proponer contencion, manteniendo todos los datos dentro del perimetro de la red.
-- Respuesta a incidentes de ransomware: analisis de artefactos de endpoint y generacion de pasos de remediacion verificables, aprovechando su entrenamiento especifico en este dominio.
-- Auditoria de IAM y RBAC de Kubernetes: revision de politicas y manifiestos para detectar privilegios excesivos o configuraciones inseguras, con salida directamente accionable.
-- Remediacion de vulnerabilidades en codigo: identificacion y parcheo de fallos OWASP/CWE en repositorios, con soporte para validacion de parches ejecutables y pruebas bajo AddressSanitizer en codigo C.
-- Agente de ingenieria de software multi-turno: integracion en pipelines internos donde el modelo encadena llamadas a herramientas (consulta a bases de datos, ejecucion de tests, edicion de codigo) sin exponer el codigo fuente a APIs externas.
-- Asistente de operaciones sobre SIEM con SQL: traduccion de preguntas de analistas a consultas SQL sobre el SIEM y analisis de resultados en conversaciones multi-turno.
-- Despliegue en entornos regulados o air-gapped: organizaciones que no pueden enviar datos a la nube pueden ejecutar el modelo en 4x RTX PRO 6000 Blackwell o en un Mac Studio de 512 GB, segun las cifras del autor.
+- Remediacion automatizada de vulnerabilidades: el modelo recibe un fragmento de codigo vulnerable y devuelve un analisis y un parche verificado; su entrenamiento especifico en seguridad defensiva y su ventana de 128K permiten procesar modulos completos con contexto suficiente.
+- Triaje de hallazgos en pipelines de seguridad: integrado como paso de clasificacion y priorizacion de alertas antes de la revision humana, reduciendo el volumen de casos que llegan al analista.
+- Forense de SIEM sobre SQL: traduccion de preguntas en lenguaje natural a consultas SQL sobre un SIEM y analisis de los resultados, aprovechando su entrenamiento especifico en este dominio.
+- Parcheo de seguridad en aplicaciones web: revision y correccion de codigo Node full-stack en flujos de integracion continua, con soporte de tool calling para aplicar cambios en el repositorio.
+- Correccion de seguridad de memoria en C: deteccion de desbordamientos y errores de gestion de memoria con apoyo de AddressSanitizer, adecuado para bases de codigo heredadas.
+- Endurecimiento de infraestructura cloud: generacion y revision de politicas de IAM y configuracion de red, orientada a reducir superficie de ataque.
+- Asistente agentico local con retencion cero de datos: despliegue en una estacion de trabajo aislada para equipos que no pueden enviar codigo ni datos a servicios en la nube, gracias a sus 3,4B parametros activos y su licencia Apache 2.0.
+- Redaccion tecnica y de negocio: generacion de documentacion e informes con control de estilo y sin fuga de contenido del prompt.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen exclusivamente de la model card del autor. No se han publicado resultados de benchmarks independientes en la informacion disponible. Las evaluaciones se declaran deterministas (temperature=0.0) sobre suites propias bloqueadas.
+Resultados declarados por el autor sobre conjuntos de prueba no vistos y sin solapamiento con entrenamiento:
 
-| Suite (holdout del autor) | Tamano | Resultado Jah 9.0 | Referencia indicada |
-|---|---:|---:|---|
-| Locked Unseen Cyber-40 | 40 | 39/40 (97,5%) | Claude Opus 5.5: 38/40 (95,0%); Jah 8.0 (26B): 36/40 (90,0%) |
-| Hard Adversarial Security-38 | 38 | 32/38 (84,2%) | v2-rlvr: 22/38 (57,9%) |
-| Unseen Multi-Turn Enterprise Tool-Use-30 | 30 | 28/30 (93,3%) | v2-rlvr: 10/30 (33,3%) |
-| Business & Coding Silence | 8 | 8/8 (100%) | v2-rlvr: 5/8 (62,5%) |
+| Suite | Puntuacion | Precision | Desglose |
+|---|---|---|---|
+| Cyber-40 (remediacion de seguridad) | 37 / 40 | 92,5% | Analisis de vulnerabilidades y parches verificados |
+| Hard Adversarial Security-38 | 32 / 38 | 84,2% | 14/16 AppSec, 10/12 C-ASan, 8/10 seguridad cloud |
+| Enterprise Multi-Turn Tool-Use-30 | 27 / 30 | 90,0% | 10/10 forense SIEM SQL, 15/15 seguridad Node full-stack, 2/5 MCP |
+| Business and Coding Silence-8 | 8 / 8 | 100,0% | Sin fuga de prompt, sin guiones largos ni medios |
+| Faith and Grounding-24 | 16 / 24 | 66,7% | Precision factual anclada a fuentes |
 
-Desglose declarado dentro de las suites: 10/10 en Detection Engineering, 10/10 en Endpoint Ransomware IR, 10/10 en forense M365 BEC, 9/10 en parcheo de vulnerabilidades, 10/10 en Cloud IAM/K8s, 11/12 en CVEs de memoria en C verificados con ASan, 11/16 en AppSec, 10/10 en forense SQL SIEM, 5/5 en auditorias MCP y 13/15 en remediacion full-stack.
+Rendimiento medido en vivo sobre Mac Studio (M5 Ultra, 512 GiB de memoria unificada) con la variante MLX de 8 bits y drafter DFlash MTP:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Generacion monousuario | 86,8 tok/s (512 tokens en 5,90 s) |
+| Throughput con 4 usuarios concurrentes | 91,3 tok/s agregados (37,3 a 45,8 tok/s por usuario) |
+| Huella de memoria | 27,6 GiB RSS (5,4% de 512 GiB) |
+
+No se han publicado resultados en benchmarks estandar de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/disco: los pesos MXFP4 ocupan 332 GB en disco; el despliegue de referencia en GPU usa 4x NVIDIA RTX PRO 6000 Blackwell de 96 GB (384 GB en total), con SGLang SM120 Marlin y `--tp 4 --ep 4`.
-- Apple Silicon: variante MLX ejecutable en un Mac Studio de 512 GB (M5 Ultra) con un RSS de 293 GB, usando Q8-dense y decodificacion especulativa.
-- GPU consumer: no cabe en GPUs consumer convencionales (RTX 4090 de 24 GB, etc.) con los formatos documentados; no se mencionan cuantizaciones de menor precision que permitan reducir el footprint.
-- Opciones de despliegue: SGLang (configuracion medida por el autor) y MLX nativo con servidor compatible con la API de OpenAI (kit `Jah-9.0-MLX`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido por el autor: 111,2 tok/s agregados en 4x RTX PRO 6000 Blackwell; 50,9 tok/s en tool calling, 36,4 tok/s en generacion de codigo y 24-36 tok/s en prosa en Mac Studio M5 Ultra.
+- Pesos maestros BF16: aproximadamente 50 GB, requieren multiples GPU o una GPU con memoria suficiente para precision completa; el repositorio ocupa 409,6 GB en total.
+- Variante NVFP4 + MXFP8: 19,53 GB, cabe en una unica GPU Blackwell de 24 GB o mas.
+- Variante MLX 8-bit: 26 GB, para Apple Silicon (Mac Studio, MacBook Pro); la variante MLX 4-bit ocupa 14 GB y el drafter DFlash MTP 397 MB.
+- Cabe en GPU de consumo: si, mediante la variante NVFP4 en GPUs Blackwell de 24 GB o mas; en Apple Silicon, con las variantes MLX.
+- Despliegue: vLLM o SGLang en GPU (`vllm serve RMDWLLC/Jah-9.0 --dtype bfloat16 --served-model-name jah-9.0`); MLX en Apple Silicon.
+- Latencia y throughput: 86,8 tok/s monousuario y 91,3 tok/s agregados con 4 usuarios en Mac Studio M5 Ultra con MLX 8-bit; no se han publicado cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Jah 9.0 (RMDW LLC) | ~598B totales (MoE) | 1M | open-weights-license | Pesos abiertos en HF (332 GB) | Cifras de benchmark solo del autor |
-| Claude Opus 5.5 | no disponible | no disponible | propietaria | API en la nube | Referencia citada por el autor: 38/40 en Cyber-40 |
-| Jah 8.0 (RMDW LLC) | 26B | no disponible | no disponible | Pesos abiertos (familia anterior) | Referencia citada por el autor: 36/40 en Cyber-40 |
+No se dispone de datos de benchmarks estandar ni de comparaciones directas con modelos de la misma categoria en la informacion proporcionada, por lo que la comparativa cuantitativa se marca como no disponible. A modo orientativo de categoria, se situa entre los modelos MoE de tamano medio con enfoque vertical en seguridad y codigo, pero no se aportan cifras de terceros que permitan una tabla comparativa fiable.
 
-No se dispone en la informacion proporcionada de comparaciones con otros modelos abiertos de tamano similar (por ejemplo, familias MoE abiertas de ~500B) en parametros, contexto o rendimiento verificado de forma independiente.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Jah 9.0 | 26,4B totales / 3,4B activos | 128K | Apache 2.0 | Seguridad defensiva, codigo, agentico |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks proceden de suites propias del autor, con graders propios y sin verificacion independiente; deben tratarse como afirmaciones del fabricante.
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea limitado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente critico en dominios de seguridad donde una recomendacion erronea de remediacion puede tener consecuencias operativas.
-- La licencia `open-weights-license` (license: other) se remite a un LICENSE.md propio; es imprescindible revisar sus terminos antes de cualquier uso comercial, ya que no es una licencia estandar tipo Apache o MIT.
-- El footprint de 332 GB y la necesidad de 4x GPU de 96 GB o un Mac Studio de 512 GB limitan el despliegue a organizaciones con hardware de gama muy alta; no hay cuantizaciones ligeras documentadas.
-- El numero de parametros activos no esta publicado, lo que dificulta estimar costes de inferencia y comparar eficiencia con otros MoE.
-- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni proceso de alineacion mas alla del RLVR descrito, lo que reduce la auditabilidad del modelo.
-- La fecha de creacion del repositorio (diciembre de 2026) y la referencia a "Claude Opus 5.5" deben contextualizarse; verificar la vigencia de los enlaces y artefactos antes de adoptar el modelo en produccion.
+- Sesgos conocidos: no documentados en la model card; al estar entrenado solo en ingles, el rendimiento en otros idiomas no esta caracterizado.
+- Riesgo de alucinacion: la suite Faith and Grounding-24 obtiene 16/24 (66,7%), lo que indica que la precision factual anclada a fuentes es el punto mas debil declarado; conviene verificar afirmaciones factuales en produccion.
+- Rendimiento agentico desigual: en la suite Enterprise Multi-Turn Tool-Use-30 solo supera 2 de 5 pruebas de MCP, frente a 10/10 en forense SQL y 15/15 en seguridad Node, por lo que la integracion via MCP requiere validacion adicional.
+- Cobertura de idiomas limitada al ingles; no se declaran capacidades multilingues.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y las atribuciones correspondientes.
+- Los benchmarks son declarados por el autor sobre suites propias (Cyber-40, Security-38, Tool-Use-30, Silence-8, Faith-24), no sobre estandares de la industria, lo que limita la comparabilidad externa.
+- El repositorio principal contiene pesos BF16 de gran tamano (409,6 GB en total); para despliegue en una sola GPU o en Apple Silicon es necesario usar las variantes cuantizadas.
+- No se detallan en la model card los datos de entrenamiento, el numero de expertos ni las fases de alineamiento, lo que dificulta auditar el comportamiento del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RMDWLLC/Jah-9.0
-- Variante MLX para Apple Silicon: https://huggingface.co/RMDWLLC/Jah-9.0-MLX
-- Adaptador de post-entrenamiento (664 MB): https://huggingface.co/RMDWLLC/Jah-9.0-Adapter
-- Pagina del producto: https://rmdw.ai/jah9
-- Web de RMDW LLC: https://rmdw.ai
+- Repositorio principal (BF16): https://huggingface.co/RMDWLLC/Jah-9.0
+- Variante MLX (8-bit, 4-bit, DFlash MTP): https://huggingface.co/RMDWLLC/Jah-9.0-MLX
+- Variante NVFP4 + MXFP8: https://huggingface.co/RMDWLLC/Jah-9.0-NVFP4

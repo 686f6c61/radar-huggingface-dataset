@@ -2,99 +2,91 @@
 
 ## Resumen
 
-Dark-Scarlett-v1.0-26B-A4B-oQ4e es una version cuantizada a 4 bits del modelo ReadyArt/Dark-Scarlett-v1.0-26B-A4B, publicada por el usuario jancirnodziewiaty. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos orientada a ejecucion local en hardware de Apple: el repositorio declara la libreria mlx y el formato de pesos MLX safetensors, con 25.805.936.206 parametros totales verificados en los ficheros safetensors y un tamano de repositorio de 15,8 GB.
+Dark-Scarlett-v1.0-26B-A4B-oQ4e es una cuantizacion mixta de precision del modelo base ReadyArt/Dark-Scarlett-v1.0-26B-A4B, publicada por el usuario jancirnodziewiaty. El resultado es un checkpoint de 25.805.936.206 parametros logicos almacenado en formato MLX con un promedio efectivo de 4,899 bits por peso, lo que reduce el peso en disco a 15,8 GB frente a los aproximadamente 51,6 GB que ocuparia el modelo en BF16. La cuantizacion se ha realizado con oMLX v0.7.1rc1, herramienta del proyecto oQ de jundot, que aplica precision mixta por capas en lugar de un esquema uniforme de 4 bits.
 
-La cuantizacion se ha realizado con oQ (oMLX v0.6.4) en modo de precision mixta, con 4 bits y group size 64. La model card indica que el autor intento conservar el modulo MTP (multi-token prediction) del modelo base gemma-4-26B-A4B-it y que este degradaba el rendimiento, por lo que se elimino en esta version. El nombre del modelo sigue la nomenclatura "26B-A4B", que en la familia Gemma 4 designa una arquitectura de mezcla de expertos con aproximadamente 4.000 millones de parametros activos por token, aunque la model card no confirma explicitamente este extremo.
+El modelo base pertenece a la familia Gemma 4 segun los tags de Hugging Face y presenta una arquitectura de mezcla de expertos con 26B de parametros totales y 4B activos (sufijo A4B). Incluye un componente de vision de 0,570B de parametros, por lo que es un modelo multimodal. La relevancia de esta publicacion concreta es practica: permite ejecutar un modelo MoE multimodal de 26B en hardware Apple Silicon con un consumo de memoria en torno a 15-16 GB, algo inviable con el checkpoint original en BF16.
 
-Su relevancia es acotada y muy concreta: es una de las pocas opciones publicas para ejecutar un modelo de ~26B en Mac con memoria unificada mediante MLX, a costa de no disponer de licencia declarada, benchmarks publicados ni validacion de la comunidad (0 descargas y 0 likes en el momento de la consulta).
+La ficha se centra en la version cuantizada. Los detalles de entrenamiento, dataset, licencia y evaluacion del modelo base no estan disponibles en la informacion proporcionada y se marcan como tales. El modelo acumula 73 descargas y ninguna valoracion en el momento de la consulta, y fue re-cuantizado el 2026-10-19, por lo que conviene descargar la version actual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gemma4; la nomenclatura A4B del nombre sugiere mezcla de expertos, pero no se confirma en la model card |
-| Parametros totales | 25.805.936.206 (25,8 mil millones), dato real de los safetensors |
-| Parametros activos | no disponible (el sufijo A4B apunta a ~4.000 millones, sin confirmacion oficial) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), familia Gemma 4, con torre de vision |
+| Parametros totales | 25.805.936.206 (25,806B) |
+| Parametros activos | 4B (deducido del sufijo A4B del nombre; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, precision mixta (oQ / oMLX v0.6.4), group size 64 |
+| Tipos de cuantizacion | oQ mixed-precision: affine 4-bit (93,402% de los pesos), affine 5-bit (0,988%), affine 6-bit (0,205%), affine 8-bit (3,154%), BF16 (2,252%); grupo 64; promedio 4,899 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors (cuantizados en 4 bits) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx); repo de 15,8 GB |
+| Desglose de almacenamiento | Lenguaje: 25,236B (14,664 GB); Vision: 0,570B (1,139 GB) |
+| Fecha de publicacion | 2026-09-20 (actualizado 2026-10-19) |
 | Modelo base | ReadyArt/Dark-Scarlett-v1.0-26B-A4B |
-| Libreria de inferencia | mlx |
-| Tamano del repositorio | 15,8 GB |
-| Fecha de publicacion | 20 de septiembre de 2026 (ultima actualizacion: 21 de septiembre de 2026) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre el entrenamiento del modelo original ni del ajuste que dio lugar a Dark-Scarlett-v1.0. La model card de esta version documenta unicamente el proceso de cuantizacion: se parte de ReadyArt/Dark-Scarlett-v1.0-26B-A4B, que a su vez deriva de la familia gemma-4-26B-A4B-it segun el propio texto de la ficha, y se aplica cuantizacion de precision mixta con oQ sobre oMLX v0.6.4, fijando 4 bits y group size 64.
+La informacion disponible solo describe la cuantizacion, no el entrenamiento del modelo base. El checkpoint es un transformer con mezcla de expertos de la familia Gemma 4, con 25,806B de parametros logicos totales y una torre de vision de 0,570B que procesa imagenes de forma integrada en el mismo checkpoint. El sufijo A4B del nombre indica 4B de parametros activos por token, aunque la model card no lo confirma explicitamente; el reparto entre capas densas y capas MoE, el numero de expertos y el ratio de activacion no estan disponibles.
 
-El unico detalle tecnico relevante aportado por el autor es la decision de excluir el modulo MTP (multi-token prediction) presente en el modelo base, porque su inclusion reducia el rendimiento medido. Esta eleccion puede afectar al throughput en decodificacion, ya que MTP suele emplearse como mecanismo de decodificacion especulativa o de prediccion multiple de tokens. No se documentan ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo fases de RLHF, DPO o similares.
+El proceso de cuantizacion es la innovacion tecnica documentada. oQ asigna precision de forma no uniforme: el 93,4% de los pesos queda en affine 4-bit con grupo 64 (4,50 bits efectivos), mientras que un 3,154% se preserva en 8 bits (0,805 GiB) y un 2,252% se mantiene en BF16 (1,082 GiB). Este reparto selectivo busca proteger las capas mas sensibles a la cuantizacion agresiva, tipicamente las primeras y ultimas capas y los modulos de atencion, a costa de un pequeno incremento del tamano total. El resultado es un promedio de 4,899 bits/peso y 14,718 GiB de almacenamiento, con la torre de vision ocupando 1,061 GiB.
+
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por RLHF, DPO u otras fases de alineamiento.
 
 ## Capacidades
 
-La model card no documenta capacidades funcionales; solo describe la cuantizacion. Por tanto:
-
-- Generacion de texto: no documentada explicitamente, aunque es la funcion esperada de un modelo de este tipo.
-- Razonamiento, matematicas y generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declara lista de idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Modulo MTP: explicitamente eliminado en esta version.
+- Generacion de texto y razonamiento en un modelo MoE de 26B con 4B activos, lo que reduce el coste de inferencia por token respecto a un modelo denso del mismo tamano.
+- Procesamiento de vision: la torre de 0,570B permite entrada de imagenes junto con texto, aunque la model card no detalla resolucion ni tareas soportadas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling y function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo de razonamiento explicito (etiquetas think): no documentado.
+- Ejecucion nativa en Apple Silicon mediante MLX, con soporte de pesos cuantizados de 4 a 8 bits en el mismo checkpoint.
 
 ## Casos de uso
 
-Dado que no existen benchmarks ni validacion publica, los siguientes casos son escenarios plausibles derivados del formato de despliegue (MLX, 4 bits) y no capacidades verificadas del modelo.
-
-- Inferencia local en Mac con memoria unificada: el modelo ocupa unos 15,8 GB en disco y se carga en MLX, por lo que un Mac con 32 GB de memoria unificada puede ejecutarlo sin GPU dedicada. Es el caso de uso principal y el unico respaldado por la informacion disponible.
-- Prototipado de aplicaciones de lenguaje sin coste de API: permite iterar sobre prompts y pipelines en local antes de decidir si se migra a un modelo mayor o a un servicio en la nube.
-- Generacion de texto creativo y conversacional: el nombre del modelo y su linaje apuntan a un ajuste de tipo personaje o rol, aunque no hay documentacion que lo confirme; encajaria en herramientas de escritura asistida o chatbots de entretenimiento.
-- Experimentacion con cuantizacion de precision mixta: sirve como caso de estudio para comparar el impacto de oQ con 4 bits y group size 64 frente al modelo base sin cuantizar.
-- Evaluacion comparativa de formatos MLX frente a GGUF: util para equipos que quieran medir latencia y consumo de memoria en Apple Silicon antes de estandarizar un formato de despliegue.
-- Uso como base para nuevos ajustes finos (LoRA/QLoRA) en Mac: al ser un modelo de 25,8B en 4 bits, es viable ajustarlo parcialmente en equipos con 32-64 GB de memoria unificada, siempre que la licencia lo permita (extremo no aclarado).
+- Inferencia local en Mac con memoria unificada: el checkpoint de 14,7 GiB cabe en equipos con 24 GB o 32 GB de memoria unificada, lo que permite ejecutar un MoE de 26B en un portatil Apple Silicon sin GPU dedicada.
+- Prototipado de asistentes multimodales en local: la torre de vision integrada permite experimentar con tareas de imagen y texto sin depender de APIs externas ni enviar datos a terceros.
+- Evaluacion de tecnicas de cuantizacion: el reparto documentado de bits por capa lo convierte en una referencia util para medir la degradacion de calidad de oQ frente al modelo base en BF16.
+- Desarrollo de aplicaciones MLX: sirve como modelo de pruebas para pipelines en mlx-lm y mlx-vlm, incluyendo la carga de pesos mixtos y la gestion de memoria en hardware Apple.
+- Procesamiento por lotes en estaciones de trabajo Mac: con 15,8 GB en disco y un consumo de memoria moderado, es viable para tareas de generacion y clasificacion de documentos o imagenes en local.
+- Investigacion sobre modelos MoE de escala media: permite estudiar el comportamiento de un modelo con 4B activos y vision sin acceso a clústeres de GPU, aunque la falta de datos de entrenamiento limita la interpretabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y la busqueda web realizada no ha devuelto resultados relacionados con el modelo (unicamente paginas corporativas de Microsoft, sin relacion con este repositorio).
-
-Tampoco se ofrecen datos de latencia, throughput ni comparacion de perplejidad entre la version cuantizada y el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la distribucion de bits y el tamano de almacenamiento, sin metricas de calidad (perplejidad, MMLU, HumanEval, GSM8K u otras) ni comparacion con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 15,8 GB. Con memoria para el contexto (KV cache) y sobrecarga de runtime, se recomienda un minimo de 20-24 GB de memoria unificada; 32 GB o mas es lo aconsejable.
-- GPU compatibles: MLX esta disenado para Apple Silicon (series M1, M2, M3 y M4, y sus variantes Pro, Max y Ultra). No se documenta soporte para CUDA ni ROCm.
-- GPU de consumo: cabe en equipos Apple con memoria unificada de 24 GB o superior; en Mac con 16 GB no hay margen suficiente. No hay ruta de despliegue documentada para RTX 4090, A100 o H100.
-- Opciones de despliegue: mlx / mlx-lm (Apple). vLLM, TGI, llama.cpp y Ollama no estan soportados por el repositorio tal como esta publicado; requeririan una conversion de formato no incluida.
-- Latencia y throughput: no disponible.
-- Almacenamiento: 15,8 GB para los pesos, mas espacio adicional si se guardan copias en otros formatos.
+- VRAM o memoria unificada estimada: unos 15-16 GB para cargar el checkpoint en MLX; con overhead de contexto y activaciones, se recomienda un minimo de 24 GB y, para contextos largos, 32 GB o mas.
+- GPU recomendadas: Apple Silicon con memoria unificada de 24 GB o superior (M2 Pro, M3 Pro, M4 Pro y variantes Max). No es compatible de forma nativa con CUDA, ya que los pesos estan en formato MLX; en GPU NVIDIA o AMD requeriria conversion previa a otro formato.
+- Cabe en GPU de consumo: si, en Mac con memoria unificada suficiente; en tarjetas graficas dedicadas de 16 GB o mas seria necesario reconvertir los pesos.
+- Opciones de despliegue: mlx-lm y mlx-vlm (libreria declarada: mlx). vLLM, llama.cpp, Ollama y TGI no soportan directamente pesos MLX y requeririan conversion.
+- Latencia y throughput: no disponibles. Al ser un MoE con 4B activos, el coste por token es inferior al de un denso de 26B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dark-Scarlett-v1.0-26B-A4B-oQ4e (este) | 25,8B (4 bits, oQ) | MLX safetensors | no disponible | no disponible | 0 descargas, 0 likes |
-| ReadyArt/Dark-Scarlett-v1.0-26B-A4B (base) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | modelo de origen del que deriva esta cuantizacion |
+| Modelo | Parametros | Contexto | Cuantizacion | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Dark-Scarlett-v1.0-26B-A4B-oQ4e | 25,806B totales, 4B activos | no disponible | oQ mixta, 4,899 bits/peso | MLX safetensors | no disponible | Hugging Face, 73 descargas |
+| ReadyArt/Dark-Scarlett-v1.0-26B-A4B (base) | 25,806B totales, 4B activos | no disponible | BF16 | safetensors | no disponible | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos sobre otros modelos comparables de la misma categoria (mismo tamano, misma arquitectura o mismo formato MLX) en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma familia o tamano en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el repositorio no especifica licencia. Al derivar de la familia gemma-4-26B-A4B-it, es probable que apliquen los terminos de uso de Gemma, pero esto no esta confirmado. No se debe asumir uso comercial libre sin verificar la licencia del modelo base y del ajuste intermedio.
-- Ausencia total de benchmarks: no hay ninguna metrica que permita estimar la calidad del modelo, ni comparaciones con el modelo base sin cuantizar.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta; no hay informes de terceros sobre comportamiento, alucinaciones o estabilidad.
-- Perdida de calidad por cuantizacion: la conversion a 4 bits con group size 64 introduce degradacion respecto a los pesos originales, cuyo alcance no se ha medido ni documentado.
-- Eliminacion del modulo MTP: segun el autor, incluirlo reducia el rendimiento, por lo que se descarto; se desconoce el impacto de esta decision sobre la velocidad de decodificacion final.
-- Idiomas y contexto desconocidos: no se declara lista de idiomas ni longitud de contexto, datos criticos para planificar despliegues multilingues o con prompts largos.
-- Riesgo de alucinacion: no cuantificado ni documentado. Al tratarse de un ajuste comunitario sin evaluacion publica, no se recomienda su uso en dominios donde los errores factuales tengan consecuencias (salud, legal, finanzas).
-- Sesgos: no evaluados. El nombre del modelo sugiere un ajuste orientado a personaje o ficcion, un tipo de ajuste que tiende a reforzar estilos y sesgos del dataset original, no auditado en este caso.
-- Dependencia de plataforma: solo Apple Silicon. No hay ruta oficial para CUDA, lo que limita su uso en servidores convencionales y en produccion escalable.
-- Datos de fecha: el repositorio esta fechado en septiembre de 2026, sin historial de versiones ni issues abiertas que aporten contexto adicional.
+- La cuantizacion a 4,899 bits/peso promedio puede degradar la calidad frente al modelo base en BF16; no hay evaluaciones publicadas que cuantifiquen esa perdida.
+- La model card no especifica licencia, idiomas ni restricciones de uso comercial; antes de un despliegue en produccion hay que verificar la licencia del modelo base ReadyArt/Dark-Scarlett-v1.0-26B-A4B.
+- Los pesos estan en formato MLX y dependen de la libreria mlx; no son directamente utilizables en ecosistemas CUDA, vLLM o llama.cpp sin conversion y posible perdida de la precision mixta.
+- Riesgo de alucinacion y sesgos: no documentados para este checkpoint ni para el modelo base.
+- El modelo base es una creacion de terceros (ReadyArt) y esta cuantizado por un autor distinto (jancirnodziewiaty); no hay garantias de soporte, mantenimiento ni validacion por parte del autor original.
+- La fecha de actualizacion (2026-10-19) indica una re-cuantizacion con oMLX v0.7.1rc1; las copias anteriores pueden tener un reparto de bits distinto, por lo que conviene verificar el hash al descargar.
+- El repositorio tiene 73 descargas y ninguna valoracion, lo que supone poca validacion comunitaria sobre su comportamiento real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jancirnodziewiaty/Dark-Scarlett-v1.0-26B-A4B-oQ4e
 - Modelo base: https://huggingface.co/ReadyArt/Dark-Scarlett-v1.0-26B-A4B
-- Repositorio de la herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
-
-Nota: la busqueda web realizada no ha devuelto resultados relevantes sobre este modelo; los enlaces devueltos corresponden a paginas corporativas de Microsoft y no guardan relacion con el repositorio.
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
+- Libreria MLX: https://github.com/ml-explore/mlx
+- Otros enlaces (papers, blogs, demos): no disponibles en la informacion proporcionada.

@@ -2,115 +2,114 @@
 
 ## Resumen
 
-r0b0tlab/Qwen3.8-Flash-Next-EXL3-2.50bpw es una cuantización EXL3 (ExLlamaV3) del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por el usuario r0b0tlab. No es un modelo entrenado desde cero, sino un artefacto de despliegue: el modelo base se ha convertido a 2,50 bits por peso (bpw) en los expertos enrutados y el decoder, conservando intactos la torre de visión y el cabezal MTP (multi-token prediction), y reservando mayor precisión para atención y módulos compartidos.
+Qwen3.8-Flash-Next-EXL3-2.50bpw es una cuantización de tipo EXL3 (ExLlamaV3) del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario r0b0tlab. El modelo base es un transformer MoE multimodal (pipeline image-text-to-text) de 125B parámetros totales con 6B activos, al que se suman 51B parámetros de una tabla de embeddings n-gram. Esta versión comprime los pesos a 2,50 bits por peso (bpw) en los expertos enrutados y el decoder, manteniendo el tower de visión a 6 bpw, la cabeza MTP a 4 bpw y la tabla n-gram a 3 bpw.
 
-El objetivo declarado es ejecutar el modelo con su ventana nativa completa de 262.144 tokens en una única GPU de consumo de 24 GB, en concreto una RTX 3090. Los pesos suman 22.269.378.048 parámetros (unos 22,27 mil millones) según los safetensors, ocupan 61 GiB en disco y se sirven con offload de expertos a RAM del sistema: alrededor de 30 GiB de pesos de expertos permanecen en memoria principal (host de 59 GB) y se transmiten por CPU token a token.
+El objetivo declarado es ejecutar el modelo a su contexto nativo completo de 262.144 tokens en una única RTX 3090 de 24 GB, usando offload de expertos MoE a CPU y streaming de la tabla n-gram desde NVMe. La conversión se realizó con ExLlamaV3 v1.5.0 en una sola pasada con el comando `convert.py -b 2.50 -mb 4 -vb 6 -hq -ngb 3`.
 
-Es relevante porque demuestra que un MoE multimodal de esta escala y con este contexto puede servirse en hardware de gama alta de consumo, a cambio de una build específica de ExLlamaV3 v1.5.0 con soporte de offload de MoE y de un coste claro en latencia. El artefacto se distribuye bajo licencia Apache 2.0 y también como contenedor Docker.
+Es relevante porque demuestra que un modelo MoE multimodal de escala 125B puede servirse en hardware consumer de gama alta con cuantización agresiva, decodificación especulativa (MTP) y gestión híbrida de memoria, a costa de requerir 59 GB de RAM de sistema y 61 GiB de disco.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), torre de visión y cabezal MTP; heredada de Qwen/Qwen3.8-Flash-Next, sin detalle publicado |
-| Parámetros totales | 22.269.378.048 (≈22,27 B), dato real de los safetensors |
-| Parámetros activos | no disponible (es MoE, pero la documentación no indica expertos totales ni parámetros activos por token) |
-| Longitud de contexto | 262.144 tokens nativos; validado en NIAH a 262.080 tokens |
-| Tipos de cuantización | EXL3 (ExLlamaV3) a 2,50 bpw: 2,50 bpw en expertos enrutados y decoder, atención y módulos compartidos en calidad superior (-hq), torre de visión 6 bpw, cabezal MTP 4 bpw, tabla de embeddings n-gram 3 bpw |
+| Arquitectura | Transformer MoE multimodal con capas de atención completa y capas de atención lineal (GDN), cabeza MTP y tower de visión |
+| Parametros totales | 22.269.378.048 (según safetensors); la model card del autor indica 125B totales, 6B activos y 51B adicionales de tabla n-gram |
+| Parametros activos | 6B (MoE, según model card) |
+| Longitud de contexto | 262.144 tokens (contexto nativo) |
+| Tipos de cuantizacion | EXL3: 2,50 bpw expertos y decoder; 6 bpw tower de visión; 4 bpw cabeza MTP; 3 bpw tabla n-gram; caché KV validada a 3 bits (cq3) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato EXL3 (exl3), librería exllamav3 |
-| Tamaño en disco | 61 GiB de pesos; 64,6 GB de repositorio |
-| Pipeline declarado | image-text-to-text |
-| Método de conversión | convert.py -b 2.50 -mb 4 -vb 6 -hq -ngb 3, ExLlamaV3 v1.5.0, pasada única |
-| Modelo base | Qwen/Qwen3.8-Flash-Next (relación: quantized) |
-| Fecha de publicación | 2026-09-17 |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (6 shards, 41,5 GiB) + tabla n-gram (18,5 GiB); librería exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene ningún entrenamiento propio: es una conversión de pesos del modelo base Qwen/Qwen3.8-Flash-Next mediante ExLlamaV3 v1.5.0, en una sola pasada. La arquitectura, por tanto, es la del modelo original (MoE con torre de visión y cabezal MTP), pero la model card no detalla número de expertos, esquema de enrutamiento, composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO. Todos esos datos figuran como no disponibles.
+El modelo base es un transformer MoE con arquitectura híbrida: 12 capas de atención completa y 36 capas de atención lineal (GDN, estado recurrente de 48 cabezas de valor de 128×128 en fp32). Incluye una cabeza MTP (multi-token prediction) para decodificación especulativa y un tower de visión, lo que habilita el pipeline image-text-to-text. La tabla n-gram de 51B parámetros actúa como componente adicional de modelado de lenguaje.
 
-La innovación técnica está en el reparto del presupuesto de bits. Los expertos enrutados y el decoder se cuantizan a 2,50 bpw, mientras que atención y módulos compartidos reciben tratamiento de mayor calidad (-hq). La torre de visión se mantiene a 6 bpw y el cabezal MTP a 4 bpw, de modo que ni la entrada de imagen ni la decodificación multi-token se degradan al nivel de los expertos. La tabla de embeddings n-gram se cuantiza a 3 bpw y se transmite desde disco en tiempo de ejecución, sin necesidad de offload a RAM (-ngr no se usa). La caché KV a 262.144 tokens ocupa unos 2,25 GiB con caché cq3 y cubre 12 capas de atención completa, lo que sugiere un esquema híbrido de atención en el modelo base, aunque la documentación no lo describe.
+No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO, ya que la información proporcionada solo cubre el proceso de cuantización. La innovación técnica destacable de esta ficha es el pipeline de cuantización: una sola pasada con módulos de atención y compartidos a mayor precisión (`-hq`), offload de la cola de expertos MoE a CPU (tail de 320 o 384 expertos de 512 × 48 capas) y streaming de la tabla n-gram desde disco sin asignación de RAM.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno: el tag conversational y el pipeline image-text-to-text confirman uso de chat.
-- Entrada multimodal de imagen y texto: la torre de visión se conserva a 6 bpw, por lo que el modelo acepta imágenes además de texto.
-- Razonamiento: 20/20 en la prueba hard_reasoning del kit Q200v2 reportado por el autor.
-- Generación de código: 100% en HumanEval según la validación del autor.
-- Matemáticas: 98,75% en GSM8K.
-- Seguimiento de instrucciones: 87,18% en IFEval.
-- Recuperación en contexto muy largo: NIAH multi-aguja superado a 262.080 tokens en las configuraciones 33/66% y 33/66/90%.
-- Decodificación multi-token (MTP) con aceptación media de 4,06, que acelera la generación respecto a decodificación token a token.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Generación de texto y razonamiento multi-paso (evaluado en hard_reasoning con 20/20).
+- Generación de código (evaluado en HumanEval con 40/40).
+- Razonamiento matemático (evaluado en GSM8K con 79/80).
+- Seguimiento de instrucciones (evaluado en IFEval con 34/39).
+- Procesamiento de imagen y texto (pipeline image-text-to-text, tower de visión intacto a 6 bpw).
+- Contexto largo: recuperación de agujas en 262.080 tokens (NIAH con 2 y 3 agujas, PASS).
+- Decodificación especulativa mediante cabeza MTP (aceptación media de 4,06 en GSM8K greedy y 1,84 a 175k de profundidad).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentación extensa: con 262.144 tokens de contexto, el modelo puede ingerir contratos, expedientes regulatorios o memorias anuales completas en una sola pasada y responder preguntas sobre cualquier sección sin trocear el documento. La validación NIAH a 262.080 tokens respalda la recuperación en ese régimen.
-- RAG de contexto largo: en lugar de recuperar fragmentos sueltos, se pueden inyectar capítulos enteros o conjuntos de artículos completos, reduciendo la pérdida de información típica del chunking agresivo.
-- Procesamiento de documentos escaneados: el pipeline image-text-to-text permite extraer y resumir información de facturas, formularios o informes con gráficos sin un OCR previo separado.
-- Asistencia en desarrollo de software: con 100% en HumanEval puede generar y revisar código. Dado que la información no documenta tool calling, la integración en CI/CD debe hacerse mediante envoltorios externos que invoquen el modelo y apliquen los cambios.
-- Despliegue local en estación de trabajo de investigación: una sola RTX 3090 de 24 GB basta para servir el modelo a contexto completo, lo que permite prototipar con datos sensibles sin salir de la máquina.
-- Evaluación de cuantización agresiva: sirve como referencia para medir cuánto se degrada un MoE multimodal al bajar a 2,50 bpw, comparando contra el modelo base sin cuantizar en las mismas tareas.
-- Atención al cliente con historial largo: conversaciones multi-turno que mantengan semanas de historial caben en la ventana, aunque conviene tener en cuenta que el despliegue validado usa una sola ranura de secuencia.
-- Inferencia reproducible en contenedor: la imagen ghcr.io/r0b0tlab/qwen38-flash-next-exl3:2.50bpw descarga el repositorio en el primer arranque, lo que facilita entornos aislados y reproducibles.
+- Análisis de documentos extensos en una sola pasada: el contexto nativo de 262.144 tokens permite procesar contratos, informes o bases de código completas sin fragmentación, con recuperación verificada en NIAH a 262.080 tokens.
+- Asistente de código en estación de trabajo local: con HumanEval al 100 % en el kit de evaluación, puede integrarse en flujos de revisión y generación de código sobre una RTX 3090, sin depender de API externa.
+- Razonamiento matemático y verificación de cálculos: GSM8K al 98,75 % y hard_reasoning al 100 % lo hacen adecuado para tutoría técnica o validación de pipelines de datos numéricos.
+- Procesamiento multimodal de capturas y diagramas: el tower de visión a 6 bpw permite extraer información de imágenes junto a texto, útil en digitalización de documentación técnica.
+- Evaluación de seguimiento de instrucciones en producción: IFEval al 87,18 % permite usarlo en tareas de formateo y transformación estructurada, con la cautela del límite de 8.192 tokens observado en una fila.
+- Despliegue en hardware consumer para prototipado: el contenedor `ghcr.io/r0b0tlab/qwen38-flash-next-exl3:2.50bpw` permite levantar el modelo con `docker run --gpus all` en una máquina con RTX 3090 y 59 GB de RAM.
+- Investigación sobre cuantización extrema: sirve como referencia reproducible para estudiar el impacto de 2,50 bpw en un MoE de 125B con offload a CPU y streaming desde NVMe.
 
 ## Benchmarks y rendimiento
 
-Cifras reportadas por el autor en su propia validación sobre una única RTX 3090 de 24 GB. No se han publicado comparaciones con otros modelos en la información disponible y no están verificadas por terceros.
+Resultados del kit Q200v2 (180 filas) en una RTX 3090:
 
-| Prueba | Resultado | Notas |
-|---|---|---|
-| Q200v2 text-180 (kit congelado) | 173 correctas / 6 incorrectas / 1 sin calificar (≈96,1%) | ifeval-023 divulgada en el techo de 8.192 tokens |
-| GSM8K | 98,75% | — |
-| Hard reasoning | 20/20 | — |
-| HumanEval | 100% | — |
-| IFEval | 87,18% | — |
-| NIAH multi-aguja a 262.080 tokens | PASS en 33/66% y en 33/66/90% | Contexto prácticamente completo |
-| Throughput de decodificación (MTP activo) | 38,6 tok/s | TTFT de 256 tokens: 1,9 s; aceptación MTP 4,06 |
-| Carga a 262.144 tokens y prefill de 200k | 664 tok/s, sin OOM | — |
-| Media extremo a extremo | 51,2 tok/s con 20,4 GiB de VRAM | — |
+| Benchmark | Resultado |
+|---|---|
+| GSM8K | 79/80 — 98,75 % |
+| Hard reasoning | 20/20 — 100 % |
+| HumanEval | 40/40 — 100 % |
+| IFEval | 34/39 — 87,18 % (+1 divulgado por techo de contexto) |
+| Calidad global | 173 correctas / 6 incorrectas / 1 sin calificar |
+
+Rendimiento de servicio:
+
+| Métrica | Valor |
+|---|---|
+| Decode con MTP activado (mcs 320) | 38,6 tok/s |
+| Decode con MTP desactivado | 27,8 tok/s (+39 % con MTP) |
+| TTFT con prompt de 256 tokens | 1,9 s |
+| Aceptación MTP en GSM8K greedy | 4,06 |
+| Aceptación MTP a 175k de profundidad | 1,84 |
+| Prefill con prompt de 175.000 tokens | 664 tok/s |
+| Decode a 175k de profundidad | 20,9 tok/s |
+| Throughput end-to-end Q200v2 (n=180) | media 51,2 / p50 51,7 / agregado 52,0 tok/s |
+| NIAH 262.080 tokens, 2 agujas | PASS |
+| NIAH 262.080 tokens, 3 agujas | PASS |
 
 ## Requisitos de hardware
 
-- VRAM: 20,0-20,7 GB de pico en una RTX 3090 a los 262.144 tokens completos, con caché cq3 y MTP activo; el diseño mantiene al menos 1,5 GiB de margen bajo el techo de la tarjeta.
-- Memoria del sistema: host de 59 GB recomendado; unos 30 GiB de pesos de expertos permanecen en RAM y se transmiten por CPU con -mcs 320 -mct 6.
-- Almacenamiento: 61 GiB de pesos en disco; la tabla n-gram se lee desde disco en tiempo de ejecución.
-- Caché KV: aproximadamente 2,25 GiB a 262.144 tokens (12 capas de atención completa, caché cq3).
-- GPU de consumo: sí, cabe en una RTX 3090 de 24 GB, que es el escenario validado. No hay validación publicada en otras tarjetas.
-- Opciones de despliegue: ExLlamaV3 v1.5.0 (build compatible con offload de MoE en CPU) mediante python examples/chat.py -m <dir> -mode chatml -cs 262144 -cq 3 -mcs 320 -mct 6 -mtp, o el contenedor ghcr.io/r0b0tlab/qwen38-flash-next-exl3:2.50bpw con --gpus all.
-- Incompatibilidades de despliegue: el formato exl3 es específico de ExLlamaV3; no se menciona soporte para llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput medidos: 38,6 tok/s de decodificación con MTP, 1,9 s de TTFT para 256 tokens, 664 tok/s en prefill de 200k y media extremo a extremo de 51,2 tok/s.
+- VRAM: 20,0 GB cargados y 20,7 GB de pico con contexto completo de 262.144 tokens (caché cq3, `-mcs 384`); 21,3 GB cargados y 22,4 GB de pico en preset de contexto corto (`-mcs 320`). Ambos presets mantienen al menos 1,6 GiB libres sobre los 24 GB de la tarjeta.
+- RAM de sistema: 59 GB. Cola de expertos en CPU de aproximadamente 22 GiB (`-mcs 320`) o 26,5 GiB (`-mcs 384`), más unos 2 GiB de anillos de workers. Mínimo de MemAvailable medido durante la evaluación: 23,6 GiB.
+- Disco: 41,5 GiB de pesos cuantizados en 6 shards más 18,5 GiB de tabla n-gram (61 GiB totales). La imagen de contenedor ocupa 19,5 GB en disco (6,8 GB comprimidos). Para la conversión desde BF16 se necesitan unos 468 GiB libres en pico (fuente de 335,3 GiB en 131 shards).
+- Caché KV a 262.144 tokens (12 capas de atención completa): 6,00 GiB en fp16, 3,00 GiB en 8 bits, 2,25 GiB en 6 bits, 1,50 GiB en 4 bits y 1,13 GiB en 3 bits (cq3, ajuste validado).
+- Estado recurrente GDN (36 capas de atención lineal): aproximadamente 0,11 GiB por fila de historial en las 36 capas; unos 0,45 GiB con la ventana de verificación MTP de 4 filas.
+- GPU recomendadas: RTX 3090 de 24 GB es el objetivo validado. Para otras GPU no hay datos en la información proporcionada.
+- Cabe en GPU consumer: sí, en RTX 3090 con 59 GB de RAM de sistema y streaming de la tabla n-gram desde NVMe.
+- Opciones de despliegue: ExLlamaV3 v1.5.0 con soporte de offload de expertos MoE a CPU, mediante `examples/chat.py`, y contenedor Docker `ghcr.io/r0b0tlab/qwen38-flash-next-exl3:2.50bpw`.
+- Telemetría medida (fase Q200v2, 1.024 muestras en 2.078 s): potencia media 193 W y máxima 271 W; temperatura media 47,6 °C y máxima 56 °C; reloj medio 1.814 MHz y máximo 1.980 MHz; VRAM en uso media 20,4 GiB y máxima 20,5 GiB. Sin throttling térmico, solo entradas de límite de potencia por software.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la información disponible modelos de terceros comparables. La única referencia utilizable es el propio modelo base sin cuantizar, del que no se publican cifras de rendimiento en esta ficha.
-
-| Modelo | Parámetros | Contexto | Formato y precisión | VRAM estimada | Licencia |
-|---|---|---|---|---|---|
-| r0b0tlab/Qwen3.8-Flash-Next-EXL3-2.50bpw | 22,27 B | 262.144 tokens | EXL3 a 2,50 bpw | 20,0-20,7 GB en RTX 3090, más ~30 GiB de expertos en RAM | apache-2.0 |
-| Qwen/Qwen3.8-Flash-Next (base) | 22,27 B (según el derivado) | 262.144 tokens | bf16, ≈44,5 GB de pesos (estimación a partir del número de parámetros) | no disponible | no confirmada en la información disponible |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, esta ficha se diferencia de una cuantización GGUF convencional por usar EXL3 con offload de expertos, cabeza MTP y streaming de tabla n-gram, orientada específicamente a una RTX 3090. Cualquier comparación con otros modelos de la familia Qwen o con cuantizaciones alternativas del mismo modelo base requeriría datos que no están disponibles.
 
 ## Limitaciones y advertencias
 
-- Cuantización muy agresiva: 2,50 bpw en expertos y decoder implica pérdida de calidad frente a bf16, especialmente en tareas de razonamiento y matemáticas. No hay una comparativa publicada contra el modelo sin cuantizar que cuantifique esa degradación.
-- Cifras no verificadas: todos los benchmarks proceden de los arneses del propio autor (kit Q200v2 text-180) y no han sido replicados de forma independiente.
-- Caso sin calificar: ifeval-023 quedó sin puntuación y se señala explícitamente el techo de 8.192 tokens, por lo que parte del comportamiento en instrucciones largas no está medido.
-- Offload de expertos por CPU: el rendimiento depende de la RAM del sistema y del bus, no solo de la GPU; usar menos de 59 GB de RAM o forzar más expertos en VRAM puede provocar OOM.
-- Una sola ranura de secuencia a 262.144 tokens: el escenario validado no cubre servicio concurrente con batch alto, lo que limita su uso en producción multiusuario.
-- Formato propietario: los pesos exl3 solo se cargan con ExLlamaV3 v1.5.0 o superior con soporte de MoE offload; no sirven para llama.cpp, Ollama, vLLM ni TGI.
-- Idiomas no documentados: no se puede asumir un rendimiento multilingüe concreto, ni siquiera en castellano, sin evaluarlo.
-- Trazabilidad del entrenamiento nula en este repositorio: no hay información sobre dataset, alineación, RLHF o DPO del modelo base, ni sobre sesgos conocidos.
-- Riesgo de alucinación: inherente a los modelos generativos y no cuantificado en la información disponible; no debe usarse sin verificación en dominios críticos.
-- Adopción nula registrada: 0 descargas y 0 likes en el momento de la consulta, sin validación por parte de la comunidad.
-- Licencia: el artefacto es Apache 2.0, pero conviene confirmar la licencia del modelo base antes de un uso comercial.
+- Los sesgos conocidos del modelo base no están documentados en la información proporcionada.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad.
+- El límite de contexto efectivo en tareas de seguimiento de instrucciones puede ser menor que el nativo: una fila de IFEval (`ifeval-023`) quedó divulgada en el techo de 8.192 tokens.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
+- La licencia qwen-community-1.0 (etiquetada como "other") impone condiciones que deben revisarse antes de uso comercial; no se detallan en la información disponible.
+- Requiere 59 GB de RAM de sistema además de la GPU, lo que excluye muchos equipos de escritorio convencionales.
+- Depende de streaming de la tabla n-gram desde NVMe; un almacenamiento lento degradará el rendimiento.
+- El rendimiento medido corresponde a una única RTX 3090 con una secuencia; el throughput con concurrencia no está documentado.
+- La cuantización a 2,50 bpw puede degradar capacidades no cubiertas por el kit Q200v2; no hay evaluación de tool calling, agentes ni multimodalidad más allá de la preservación del tower de visión.
+- El número de parámetros reportado por safetensors (22,27B) no coincide con los 125B indicados en la model card; conviene verificar la composición real de los pesos antes de planificar el despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/r0b0tlab/Qwen3.8-Flash-Next-EXL3-2.50bpw
+- Hugging Face: https://huggingface.co/r0b0tlab/Qwen3.8-Flash-Next-EXL3-2.50bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del autor con métricas, arneses y modelo servido: https://github.com/r0b0tlab/qwen38-flashnext-exl3
-- Contenedor Docker: ghcr.io/r0b0tlab/qwen38-flash-next-exl3:2.50bpw
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante; los resultados devueltos corresponden a contenidos sin relación con el modelo (páginas de espectáculos de comedia en Londres).
+- Repositorio con métricas, harnesses y JSON en bruto: https://github.com/r0b0tlab/qwen38-flashnext-exl3
+- Contenedor: ghcr.io/r0b0tlab/qwen38-flash-next-exl3:2.50bpw
+- Paper, blog o demo adicionales: no disponible

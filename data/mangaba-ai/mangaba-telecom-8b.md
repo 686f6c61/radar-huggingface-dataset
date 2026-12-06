@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Mangaba Telecom 8B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base Qwen3-8B, especializado en legislación brasileña de telecomunicaciones. El modelo está diseñado para responder consultas en portugués de Brasil sobre el texto vigente de cinco normas clave: la Ley General de Telecomunicaciones (LGT, Ley 9.472/1997), el Marco Civil de Internet (Ley 12.965/2014), la LGPD (Ley 13.709/2018), la Ley de Antenas (Ley 13.116/2015) y el FUST (Ley 9.998/2000). Su propósito es asistir a proveedores de internet (ISPs), equipos de atención al cliente, centros de operaciones de red (NOC) y departamentos jurídicos del sector.
+Mangaba Telecom 8B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base Qwen3-8B, orientado a responder consultas sobre legislación brasileña de telecomunicaciones. El modelo cubre cinco normas concretas: la Lei Geral de Telecomunicações (LGT, Lei 9.472/1997), el Marco Civil da Internet (Lei 12.965/2014), la LGPD (Lei 13.709/2018), la Lei das Antenas (Lei 13.116/2015) y el FUST (Lei 9.998/2000), a partir del texto vigente publicado por el Planalto y recogido el 19 de octubre de 2026.
 
-El adaptador se entrena en dos etapas sobre Qwen3-8B, un transformer de 8.000 millones de parámetros con licencia Apache-2.0. La primera etapa genera pares pregunta-respuesta por artículo con recuperación del texto exacto; la segunda introduce fragmentos recuperados junto a la pregunta para enseñar al modelo a responder citando el artículo y la norma correctos. El resultado es un sistema que funciona en tándem con una base de búsqueda vectorial (bge-m3) que aporta los fragmentos normativos relevantes.
+El adaptador está pensado para operar en un pipeline RAG: el sistema recupera los fragmentos normativos relevantes mediante bge-m3 y bge-reranker-v2-m3, y el modelo genera la respuesta citando el artículo y la norma exactos. No es un modelo autónomo de conocimiento legal, sino un componente de respuesta anclado a los fragmentos recuperados. Responde únicamente en portugués de Brasil.
 
-La relevancia del modelo radica en su enfoque RAG (retrieval-augmented generation) específico de dominio: según la evaluación del autor con 60 preguntas fuera del conjunto de entrenamiento, el adaptador alcanza un 78% de respuestas correctas y un 93% de citas exactas del artículo, frente al 0% del Qwen3-8B sin búsqueda. El acceso está restringido mediante un formulario de registro (gated model).
+La relevancia actual reside en su enfoque verticalizado: en lugar de un modelo generalista, Mangaba AI ha entrenado un adaptador de rango 32 sobre todas las proyecciones lineales de Qwen3-8B con dos etapas de ajuste, la segunda diseñada explícitamente para que el modelo distinga el dispositivo correcto entre fragmentos parecidos. El acceso está restringido mediante un formulario de registro con campos de empresa, cargo, uso pretendido y consentimiento LGPD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (adaptador LoRA sobre Qwen3-8B) |
-| Parametros totales | 8.000 millones (modelo base Qwen3-8B); adaptador LoRA r=32, α=64 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors) |
-| Idiomas soportados | Portugues de Brasil (pt-BR) |
+| Arquitectura | Adaptador LoRA (r=32, alpha=64) sobre transformer decoder-only Qwen3-8B |
+| Parametros totales | No disponible (el adaptador LoRA se distribuye como pesos PEFT; el modelo base Qwen3-8B tiene 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Portugues de Brasil (pt-br) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) con rango 32 y alpha 64 aplicado sobre todas las proyecciones lineales de Qwen3-8B, un transformer decoder-only de 8.000 millones de parámetros. El entrenamiento se realizó en dos etapas diferenciadas. La primera consistió en 3 épocas con pares pregunta-respuesta generados por artículo, incluyendo la recuperación del texto de cada artículo por su número. La segunda etapa añadió 1 época en la que la pregunta se acompaña de fragmentos recuperados, mezclando el dispositivo correcto con fragmentos similares, con el objetivo de que el modelo aprenda a responder a partir de los fragmentos y a citar la etiqueta exacta (artículo y norma).
+El modelo es un adaptador LoRA de rango 32 y alpha 64 aplicado sobre todas las proyecciones lineales de Qwen3-8B. El entrenamiento se realizó en dos etapas: la primera, tres épocas con preguntas y respuestas generadas por artículo y recuperación del texto de cada artículo por su número; la segunda, una época con la pregunta acompañada de fragmentos recuperados, mezclando el dispositivo correcto con fragmentos parecidos, con el objetivo de enseñar al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta. El cómputo se llevó a cabo en dos NVIDIA L40S en servidores de Mangaba AI en Brasil.
 
-El entrenamiento se ejecutó en 2 GPUs NVIDIA L40S en servidores de Mangaba AI en Brasil. La base de búsqueda asociada (`busca/corpus/`) contiene los artículos y embeddings generados con bge-m3, y se complementa con bge-reranker-v2-m3 (ambos de BAAI) para el reordenamiento de fragmentos. El texto normativo se recopiló del Planalto el 19/10/2026. No se especifica en la información disponible si hubo RLHF o DPO; el proceso descrito es exclusivamente supervisado (SFT) mediante LoRA.
+La innovación técnica principal es el diseño de la segunda etapa de entrenamiento: al exponer al modelo a fragmentos distractores similares al dispositivo correcto, se busca reducir la confusión entre artículos próximos y forzar la citación precisa. El pipeline de recuperación asociado utiliza bge-m3 para embeddings y bge-reranker-v2-m3 para reordenación, ambos de BAAI. No se especifica el número total de tokens de entrenamiento ni la composición exacta del dataset más allá de las cinco normas citadas.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas en portugués de Brasil sobre legislación de telecomunicaciones.
-- Citación precisa de artículo y norma a partir de fragmentos recuperados (RAG).
-- Razonamiento jurídico acotado al texto vigente de las cinco normas cubiertas.
-- Modo de pensamiento desactivable mediante `chat_template_kwargs={"enable_thinking": false}`, recomendado para el despliegue en producción.
-- Integración con pipelines de recuperación vectorial (bge-m3) y reordenamiento (bge-reranker-v2-m3).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generación de texto en portugués de Brasil sobre legislación de telecomunicaciones.
+- Respuesta anclada a fragmentos recuperados (RAG), citando artículo y norma exactos.
+- Citación precisa: según la evaluación del autor, cita el artículo correcto en el 93% de los casos y la norma correcta en el 97%.
+- Distinción entre dispositivos legales similares gracias a la segunda etapa de entrenamiento.
+- Integración con vLLM mediante `--enable-lora` y `--max-lora-rank 32`.
+- Modo sin thinking: la model card recomienda `chat_template_kwargs={"enable_thinking": false}`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Atención al cliente en ISPs: el modelo responde consultas de usuarios sobre derechos y obligaciones (por ejemplo, plazos de cancelación o portabilidad) citando el artículo aplicable del Marco Civil o la LGT, siempre que el sistema de búsqueda aporte el fragmento correcto.
-- Asistencia al equipo jurídico de telecomunicaciones: redacción de borradores de respuestas a requerimientos regulatorios con referencia exacta a la norma, reduciendo el tiempo de localización del articulado.
-- Soporte al NOC y equipos técnicos: consultas sobre obligaciones de guarda de registros, neutralidad de red o tratamiento de datos de usuarios, con base en la LGPD y el Marco Civil.
-- Formación interna y onboarding: generación de material de estudio y preguntas de evaluación sobre la legislación sectorial para nuevos empleados de atención y cumplimiento.
-- Cumplimiento normativo (compliance): verificación asistida de políticas internas frente a las obligaciones de la LGPD y la Ley de Antenas, con trazabilidad de la cita normativa.
-- Gestión de datos personales: respuesta a consultas sobre bases legales, derechos de los titulares y plazos de conservación según la LGPD, apoyándose en los fragmentos recuperados.
-- Consultas sobre infraestructura de antenas: interpretación de la Ley de Antenas para equipos de despliegue de red y relaciones con administraciones locales.
+- Atención al cliente de proveedores de internet (ISP): el modelo responde consultas de usuarios sobre derechos y obligaciones derivados del Marco Civil y la LGT, citando el artículo aplicable a partir de los fragmentos recuperados por el pipeline RAG.
+- Soporte al equipo jurídico de telecom: resolución de dudas internas sobre la Lei das Antenas y el FUST, con referencia exacta a la norma y el artículo para su posterior verificación por un profesional.
+- Centro de operaciones de red (NOC): consulta rápida de obligaciones regulatorias y plazos establecidos en la LGT durante incidencias operativas.
+- Formación interna: generación de material de estudio y preguntas de evaluación sobre las cinco normas cubiertas, con respuestas citadas que permiten verificar la fuente.
+- Cumplimiento normativo y privacidad: consultas sobre obligaciones de la LGPD aplicadas al sector de telecomunicaciones, con recuperación del artículo correspondiente.
+- Asistencia en la redacción de comunicaciones regulatorias: borradores de respuestas a requerimientos de la Anatel fundamentados en el texto vigente de las normas.
+- Base para un chatbot de portal público: integración en un asistente web que recupera fragmentos del corpus y genera respuestas citadas, con la salvedad de que no sustituye un dictamen profesional.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor con 60 preguntas fuera del conjunto de entrenamiento; juez: Mangaba Titan 122B.
+Evaluación sobre 60 preguntas fuera del conjunto de entrenamiento, con un juez denominado Mangaba Titan 122B:
 
-| Metrica | Qwen3-8B sin busqueda | Qwen3-8B + busqueda | Mangaba Telecom 8B + busqueda |
+| Métrica | Qwen3-8B sin búsqueda | Qwen3-8B + búsqueda | Mangaba Telecom 8B + búsqueda |
 |---|---|---|---|
 | Respuesta correcta (nota 5 de contenido) | 0% | 50% | 78% |
-| Correcta y con el articulo exacto | 0% | 35% | 75% |
-| Cita el articulo correcto | 2% | 87% | 93% |
+| Correcta y con el artículo exacto | 0% | 35% | 75% |
+| Cita el artículo correcto | 2% | 87% | 93% |
 | Cita la norma correcta | 18% | 95% | 97% |
-| Nota media de contenido (1-5) | 1,13 | 3,63 | 4,33 |
+| Nota media de contenido (1–5) | 1,13 | 3,63 | 4,33 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La evaluación presentada es específica del dominio y fue realizada por el propio autor.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre Qwen3-8B, los requisitos son los del modelo base (aproximadamente 16 GB en FP16, menos con cuantización, aunque no se documentan cuantizaciones del adaptador).
-- GPU recomendadas: el autor entrenó en 2× NVIDIA L40S; para inferencia se recomienda una GPU con al menos 24 GB de VRAM para el modelo base en FP16.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) con el modelo base en FP16; en GPUs de 16 GB requeriría cuantización del base, no documentada para el adaptador.
-- Opciones de despliegue: vLLM con soporte LoRA (`vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules telecom=mangaba-ai/Mangaba-Telecom-8B`). No se documentan otras opciones (llama.cpp, Ollama, TGI) para el adaptador.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador LoRA ocupa 0,4 GB en el repositorio; requiere cargar el modelo base Qwen3-8B completo para la inferencia.
+- VRAM estimada: no disponible de forma explícita; para un modelo de 8B en FP16 se necesitan aproximadamente 16 GB de pesos, más overhead de KV cache y del adaptador.
+- GPU recomendadas: el autor entrenó con 2× NVIDIA L40S; para inferencia, GPU con al menos 24 GB de VRAM (RTX 4090, L40S, A100) para FP16.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) en FP16 y en GPUs de 12–16 GB con cuantización, aunque no se documentan cuantizaciones publicadas.
+- Despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules telecom=mangaba-ai/Mangaba-Telecom-8B`, con `chat_template_kwargs={"enable_thinking": false}`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba Telecom 8B | 8B (LoRA sobre Qwen3-8B) | no disponible | Legislacion telecom Brasil (RAG) | Apache-2.0 | Gated (registro) |
-| Qwen3-8B (base) | 8B | no disponible en la informacion | Proposito general | Apache-2.0 | Abierto en Hugging Face |
-| Qwen3-8B + busqueda (sin adaptador) | 8B | no disponible | Proposito general con RAG | Apache-2.0 | Abierto en Hugging Face |
+| Mangaba Telecom 8B | LoRA sobre Qwen3-8B | No disponible | Legislación telecom brasileña + RAG | Apache-2.0 | Acceso restringido por formulario |
+| Qwen3-8B (base) | 8B | No disponible en la informacion | Propósito general | Apache-2.0 | Abierto en Hugging Face |
+| Qwen3-8B + RAG sin ajuste | 8B | No disponible en la informacion | Legislación telecom vía recuperación | Apache-2.0 | Abierto en Hugging Face |
 
-La comparación directa con otros adaptadores jurídicos brasileños no está disponible en la información proporcionada. El principal referente de comparación es el propio Qwen3-8B, sobre el que el adaptador mejora sustancialmente en citación exacta (93% frente a 87% con búsqueda) y en respuesta correcta (78% frente a 50%).
+La comparación directa con otros adaptadores legales brasileños no está disponible en la información proporcionada. La referencia más cercana es el propio Qwen3-8B con búsqueda, que el autor evalúa como línea base y sobre el que el adaptador mejora en todas las métricas reportadas.
 
 ## Limitaciones y advertencias
 
-- Dependencia crítica del retrieval: sin el fragmento correcto en la base de búsqueda, la calidad cae drásticamente, según advierte el propio autor.
-- Cobertura normativa limitada: solo cubre cinco normas (LGT, Marco Civil, LGPD, Ley de Antenas, FUST) en su texto vigente a 19/10/2026; no incluye normativa infralegal ni jurisprudencia.
-- Riesgo de alucinación: aunque el entrenamiento busca citar el artículo exacto, el modelo puede generar citas incorrectas si los fragmentos recuperados son ambiguos o incompletos.
-- Idioma restringido al portugués de Brasil; no se documenta soporte multilingüe.
-- No sustituye el parecer de un profesional jurídico; el propio autor lo indica explícitamente.
-- Acceso restringido mediante formulario (gated model): requiere registro y aprobación por parte de Mangaba AI, con tratamiento de datos conforme a la LGPD.
-- Sesgos: no documentados en la información disponible; al entrenarse sobre texto normativo brasileño, puede reflejar interpretaciones propias del corpus.
-- Uso comercial: la licencia Apache-2.0 del adaptador lo permite, pero el acceso gated y las condiciones del formulario deben verificarse antes de un despliegue en producción.
+- Sin el fragmento correcto en la búsqueda, la calidad cae mucho, según advierte el propio autor.
+- Las normas infralegales y la jurisprudencia no forman parte de la base de conocimiento.
+- No sustituye un dictamen profesional; la model card lo indica expresamente.
+- Solo responde en portugués de Brasil; no se documenta soporte multilingüe.
+- El acceso está restringido: requiere registro con nombre, empresa, cargo, correo, WhatsApp, país, uso pretendido y consentimiento de tratamiento de datos conforme a la LGPD.
+- El corpus se recogió el 19 de octubre de 2026; cambios normativos posteriores no están cubiertos.
+- La evaluación se basa en 60 preguntas y un juez propio (Mangaba Titan 122B), sin validación externa independiente.
+- Riesgo de alucinación no cuantificado fuera del conjunto evaluado; la citación correcta no garantiza que la interpretación sea jurídicamente válida.
+- La titularidad del ajuste está registrada a nombre del fundador hasta la constitución del CNPJ de Mangaba AI, según la model card.
+- No se documentan sesgos específicos ni cuantizaciones publicadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Telecom-8B
 - Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Embeddings bge-m3 (BAAI): https://huggingface.co/BAAI/bge-m3
-- Reranker bge-reranker-v2-m3 (BAAI): https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Texto vigente de las normas (Planalto): https://www.planalto.gov.br
-- Repositorio vLLM (despliegue con LoRA): https://github.com/vllm-project/vllm
+- Sitio de Mangaba AI: https://mangaba.ia.br
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios o demos adicionales.

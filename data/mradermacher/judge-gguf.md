@@ -2,79 +2,90 @@
 
 ## Resumen
 
-`judge-GGUF` es una colección de cuantizaciones estáticas en formato GGUF del modelo base `judge`, publicado por `northwood-systems` y convertido a GGUF por `mradermacher`. Se trata de un modelo de pequeño tamaño (478.088.384 parámetros totales, es decir, aproximadamente 0,48 mil millones), lo que lo sitúa en la categoría de modelos compactos aptos para inferencia en CPU o en GPUs de gama baja.
+judge-GGUF es la distribucion en formato GGUF del modelo northwood-systems/judge, un modelo especializado en deteccion de prompt injection y seguridad de agentes, cuantizado por mradermacher. El modelo base emplea la arquitectura Gemma 4 (segun la etiqueta "gemma4" de la model card) y cuenta con 7.518.069.290 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de modelos de aproximadamente 7.500 millones de parametros. Su proposito es actuar como clasificador de guardrails: evaluar entradas y salidas de un sistema para detectar intentos de prompt injection antes de que lleguen al modelo principal.
 
-El repositorio contiene únicamente los pesos cuantizados generados a partir del modelo original, con múltiples variantes de cuantización (desde Q2_K hasta F16, incluyendo Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 e IQ4_XS). El tamaño total del repositorio es de 1,6 GB, lo que refleja la suma de todas las variantes disponibles.
+La relevancia de este modelo radica en el auge de los sistemas basados en agentes, donde un ataque de inyeccion de instrucciones puede comprometer herramientas, credenciales o flujos de ejecucion. Un modelo dedicado, desplegable localmente en formato GGUF, permite anadir una capa de defensa sin depender de APIs externas ni enviar el trafico sensible a terceros.
 
-La información pública disponible es muy limitada: no se especifican la licencia, los idiomas soportados, el pipeline ni los detalles de entrenamiento del modelo base. Esto condiciona cualquier evaluación rigurosa y obliga a marcar numerosos campos como "no disponible". El modelo parece orientado a tareas de clasificación o evaluación (por el nombre "judge"), pero no hay documentación que lo confirme.
+Esta ficha describe la version cuantizada publicada por mradermacher, que incluye cuantizaciones estaticas desde Q2_K hasta f16, ademas de un suplemento multimodal (mmproj). La licencia es propietaria (judge-4b-license) y la model card solo declara soporte para ingles y frances.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 478.088.384 |
-| Parámetros activos | no aplica (no es MoE según la información disponible) |
+| Arquitectura | Transformer (Gemma 4, segun etiqueta de la model card) |
+| Parametros totales | 7.518.069.290 (7,5 B aprox.) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base se distribuye en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en, fr |
+| Licencia | judge-4b-license (other) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base `northwood-systems/judge`. El recuento de parámetros (478 millones) sugiere un transformer de pequeña escala, pero no se confirma ni el tipo de atención, ni la longitud de contexto, ni la composición del dataset de entrenamiento. Tampoco hay datos sobre si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base hereda la arquitectura de la familia Gemma 4, un transformer decoder-only. La model card del repositorio cuantizado no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones de atencion o decodificacion. La informacion disponible se limita a las etiquetas: prompt-injection, security, guardrails, agent-security y gemma4, lo que indica un entrenamiento orientado a la clasificacion de seguridad mas que a la generacion generalista.
 
-La única información técnica disponible proviene de los metadatos de conversión incluidos en la model card: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que la conversión se realizó con la herramienta estándar de cuantización de llama.cpp a partir de pesos en formato Hugging Face. No se documentan innovaciones técnicas adicionales.
+La cuantizacion la realiza mradermacher con cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf). El repositorio incluye un suplemento multimodal (mmproj) en Q8_0 y f16, lo que sugiere que el modelo base podria procesar imagenes, aunque la model card no lo confirma explicitamente. No se dispone de informacion sobre el pipeline de evaluacion ni sobre el proceso de alineacion.
 
 ## Capacidades
 
-- Generación de texto: no confirmado explícitamente, pero es la capacidad esperable en un modelo de este tipo.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
+- Deteccion de prompt injection: clasificacion de entradas que intentan manipular instrucciones del sistema o del usuario.
+- Guardrails de seguridad: evaluacion de contenido para bloquear o marcar peticiones y respuestas riesgosas.
+- Seguridad de agentes: soporte para flujos donde un agente ejecuta herramientas y necesita validar instrucciones intermedias.
+- Capacidad conversacional (tag conversational en el repositorio).
+- Multilinguee limitado: ingles y frances declarados.
+- Posible soporte multimodal: el repositorio incluye pesos mmproj, aunque no se detalla en la model card.
 - Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Por el nombre "judge", es plausible que el modelo esté orientado a tareas de evaluación o clasificación, pero no hay documentación que lo respalde.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Evaluación local de respuestas en pipelines de LLM: si el modelo cumple la función de "juez" sugerida por su nombre, podría emplearse para puntuar o clasificar salidas de otros modelos en entornos con recursos limitados, gracias a su tamaño reducido (0,48 B de parámetros).
-- Prototipado en CPU: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en portátiles sin GPU mediante llama.cpp u Ollama, lo que facilita pruebas rápidas de concepto.
-- Clasificación de texto en entornos embebidos: su reducido tamaño lo hace candidato para tareas de etiquetado o filtrado en dispositivos con poca memoria, siempre que se valide su comportamiento real.
-- Filtrado de contenido en aplicaciones de chat: podría integrarse como un clasificador previo o posterior a un modelo generativo mayor para detectar respuestas inadecuadas.
-- Experimentación académica: útil como baseline ligero en estudios comparativos de cuantización, ya que el repositorio ofrece 12 variantes del mismo modelo.
-- Despliegue en edge computing: con cuantizaciones Q2_K o Q3_K_S, el modelo puede caber en dispositivos con 1-2 GB de RAM, aunque con pérdida de calidad esperable.
+- Filtro de entrada en un chatbot: colocar judge-GGUF delante del modelo principal para clasificar cada mensaje del usuario y bloquear intentos de inyeccion antes de que lleguen al LLM de produccion, reduciendo la superficie de ataque sin coste de API externa.
+- Guardrail en pipelines de agentes: validar las instrucciones que un agente recibe de fuentes externas (correo, web, documentos) antes de que se ejecuten herramientas con privilegios.
+- Moderacion de salidas: revisar las respuestas generadas por otro modelo para detectar contenido que haya sido manipulado por una inyeccion previa.
+- Despliegue en local para entornos regulados: al distribuirse en GGUF, puede ejecutarse en infraestructura propia, lo que encaja con organizaciones que no pueden enviar trafico a APIs de terceros.
+- Evaluacion de seguridad en CI/CD: integrar el modelo en pruebas automatizadas que verifiquen que un cambio en el prompt del sistema no abre nuevas vias de inyeccion.
+- Investigacion en seguridad de LLM: usar el modelo como baseline para experimentos de robustez frente a ataques de prompt injection en ingles y frances.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 0,48 B de parámetros, las cuantizaciones Q4_K_M ocupan aproximadamente 300-400 MB, y F16 alrededor de 1 GB. Estas cifras son estimaciones basadas en el recuento de parámetros, no en datos oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar las cuantizaciones más pequeñas; una RTX 3060 o superior permite ejecutar F16 sin problemas.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs consumer actuales, e incluso en iGPUs.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que requerirían el modelo base en safetensors.
-- Latencia y throughput: no disponibles. En CPU, un modelo de este tamaño suele generar decenas de tokens por segundo, pero no hay mediciones oficiales.
+- VRAM estimada para inferencia: entre 4,5 GB (Q2_K) y 8,1 GB (Q8_0); f16 requiere aproximadamente 15,1 GB.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M y Q5_K_M; RTX 4090 o A100/H100 para f16.
+- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 en tarjetas con 8-12 GB de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repositorio declara compatibilidad con endpoints.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoría con información suficiente para establecer una comparación rigurosa, dado que se desconoce la tarea objetivo del modelo `judge`.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| judge-GGUF (este) | 7,5 B | no disponible | Deteccion de prompt injection | judge-4b-license (other) | GGUF |
+| northwood-systems/judge | 7,5 B | no disponible | Deteccion de prompt injection | judge-4b-license | safetensors |
+| Alternativas de guardrails | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con el autor del modelo base antes de usarlo en producción.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano u otros idiomas distintos del inglés.
-- Sin benchmarks ni documentación: no hay evidencia pública de su calidad, por lo que cualquier uso en producción requiere una evaluación propia.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay información sobre mitigaciones aplicadas.
-- Sesgos: no documentados; al desconocerse el dataset de entrenamiento, no se pueden evaluar sesgos de género, raza o ideológicos.
-- Contexto desconocido: no se puede planificar su uso en conversaciones multi-turno sin conocer la ventana de contexto.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S): pueden degradar notablemente la calidad; se recomienda validar cada variante por separado.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación por terceros.
+- La licencia judge-4b-license es propietaria; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- Solo se declaran ingles y frances; el rendimiento en castellano no esta verificado.
+- No se documentan sesgos conocidos ni tasas de alucinacion.
+- El modelo esta pensado como clasificador de seguridad, no como modelo generativo de proposito general; usarlo para otras tareas puede dar resultados pobres.
+- La longitud de contexto no esta disponible, lo que impide planificar el troceado de entradas largas.
+- La informacion sobre el entrenamiento es minima; no se puede auditar la cobertura de ataques.
+- El repositorio pesa 76,7 GB por incluir todas las cuantizaciones; conviene descargar solo el archivo necesario.
+- No se garantiza que el modelo detecte ataques novedosos o en idiomas no declarados.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/judge-GGUF
 - Modelo base: https://huggingface.co/northwood-systems/judge
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#judge-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes del cuantizador: https://huggingface.co/mradermacher/model_requests

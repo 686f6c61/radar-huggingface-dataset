@@ -2,110 +2,97 @@
 
 ## Resumen
 
-Kronumos Kairos v2 es un modelo de lenguaje de aproximadamente 7,6 mil millones de parametros, derivado de la familia Qwen2, publicado por Kronumos (autor principal: Muhammad Naufal Daffa, ORCID 0009-0000-7909-4916). Se presenta como un motor de reparacion automatica de programas (automated program repair) de pesos abiertos, orientado a agentes autonomos y a tareas de ingenieria de software sobre repositorios reales. La ficha que nos ocupa corresponde a la version cuantizada en GGUF del modelo base `Kronumos/Kronumos-Kairos-v2`, lista para su uso con llama.cpp y Ollama.
+Kronumos Kairos v2 (GGUF) es la versión cuantizada del modelo Kronumos/Kronumos-Kairos-v2, un modelo de lenguaje de 7.615.616.512 parámetros (~7,6 mil millones) desarrollado por Kronumos y orientado específicamente a la reparación automática de programas (automated program repair, APR) y a tareas de agentes autónomos sobre repositorios de código. La model card lo presenta como un "motor de reparación automática cibernético" con arquitectura "dual-brain" y un submódulo denominado "rust-subcortex", evaluado sobre Princeton SWE-bench Verified. El autor declarado es Muhammad Naufal Daffa.
 
-La propuesta tecnica del autor se articula en torno a un esquema que denomina "dual-brain cybernetic sub-cortex" (subcortex cibernetico de doble cerebro), con soporte explicito de un canal de razonamiento etiquetado como `thought` en la plantilla de chat. El modelo se evalua sobre Princeton SWE-bench Verified, con un resultado declarado de 8 defectos de produccion resueltos oficialmente, una reduccion de tokens del 93,5% y un coste de API de 0 dolares. Estos datos proceden de la model card y del preprint asociado, no de una evaluacion independiente.
+La relevancia del modelo reside en su propuesta de ejecución local en estaciones de trabajo aisladas (air-gapped) mediante cuantización de 4 y 8 bits, con la promesa de cero coste de API y una reducción del 93,5 % en consumo de tokens frente a enfoques basados en llamadas a servicios externos. Se distribuye en formato GGUF para su uso con llama.cpp y Ollama, lo que permite desplegarlo en hardware de consumo sin depender de infraestructura en la nube.
 
-El modelo es relevante ahora porque ocupa un nicho concreto: reparacion de codigo y agentes autonomos de bajo coste computacional, con licencia Apache-2.0 y pesos disponibles tanto en safetensors como en GGUF. Su tamano (~7,6B) permite despliegue en hardware de gama media-alta, y su contexto declarado de 32.768 tokens encaja con flujos de trabajo que deben manejar archivos y trazas de error extensas. La contrapartida es un ecosistema de validacion muy limitado: 246 descargas y 1 like en el momento de la consulta.
+No obstante, conviene señalar que la información pública disponible es escasa y en gran parte autoafirmada: la model card no detalla la arquitectura interna, el volumen o composición de los datos de entrenamiento, ni publica resultados desglosados por instancia. La etiqueta `qwen2` sugiere una base derivada de la familia Qwen2, pero este extremo no se confirma explícitamente en la documentación proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basada en Qwen2; el autor anade un esquema propietario de "dual-brain cybernetic sub-cortex" (no se detalla tecnicamente en la informacion disponible) |
-| Parametros totales | 7.615.616.512 (~7,6B) |
-| Parametros activos | No aplica: no es un modelo MoE segun la informacion disponible |
-| Longitud de contexto | 32.768 tokens (segun LLM Explorer; no confirmado en la model card) |
-| Tipos de cuantizacion | GGUF; se documenta explicitamente Q4_K_M. Se mencionan cuantizaciones con importance matrix (imatrix) atribuidas a Michael Radermacher. El catalogo completo de niveles de cuantizacion no esta disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF en este repositorio; safetensors en el modelo base `Kronumos/Kronumos-Kairos-v2` |
+| Arquitectura | Transformer (etiqueta `qwen2`; detalles internos no disponibles) |
+| Parámetros totales | 7.615.616.512 (~7,6 mil millones) |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4 bits y 8 bits (GGUF; se menciona Q4_K_M) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 9,4 GB); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen2, un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y sesgo de atencion QKV, segun la arquitectura estandar de esa familia. Sobre esa base, el autor describe un componente adicional que denomina "dual-brain cybernetic sub-cortex", con etiquetas como `rust-subcortex` y `dual-brain` en el repositorio. La informacion disponible no detalla la implementacion de ese componente: no se especifica si se trata de modulos adicionales, un enrutado condicional, un esquema de prompting estructurado o una capa de orquestacion externa. Por tanto, cualquier afirmacion sobre su funcionamiento interno seria especulativa.
+La model card describe el modelo como un sistema "dual-brain" con un componente llamado "cybernetic sub-cortex" y un submódulo "rust-subcortex", orientado a la reparación de defectos en producción. La etiqueta `qwen2` apunta a una arquitectura transformer derivada de la familia Qwen2, aunque no se especifica el número de capas, dimensiones ocultas, cabezas de atención ni la longitud de contexto nativa. Tampoco se documenta si emplea atención lineal, decodificación especulativa u otras innovaciones de inferencia.
 
-Tampoco se documentan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o aprendizaje por preferencias. El unico conjunto de datos citado es `princeton-nlp/SWE-bench_Verified`, que se emplea como referencia de evaluacion (y probablemente como fuente de ajuste) para reparacion de fallos en repositorios de Python. El autor declara como innovaciones destacables el enfoque de "cost-bounded automated program repair", la reduccion del 93,5% en consumo de tokens y la eliminacion de coste de API. La plantilla de chat emplea las etiquetas estilo Qwen (`<|im_start|>`, `<|im_end|>`), incluyendo un rol especifico `<|im_start|>thought` que sugiere un modo de razonamiento explicito previo a la respuesta.
+En cuanto al entrenamiento, la única referencia es el dataset `princeton-nlp/SWE-bench_Verified`, que se cita como conjunto de evaluación más que como corpus de entrenamiento. No se indica el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. La model card menciona una "reducción de tokens del 93,5 %" y "cero diffs sucios" como propiedades del sistema, pero no aporta detalles metodológicos que permitan verificar estas afirmaciones.
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles, con especializacion declarada en reparacion de programas (program repair) y resolucion de defectos sobre repositorios.
-- Razonamiento en un canal dedicado: la plantilla de chat incluye un rol `thought` que permite separar el razonamiento interno de la respuesta final.
-- Comportamiento orientado a agentes autonomos y ejecucion multi-paso, segun los tags `autonomous-agents` y `swe-bench` del repositorio.
-- Reparacion de regresiones y parcheo de codigo, con foco declarado en flujos de ingenieria de software automatizada.
-- Soporte de inferencia conversacional multi-turno mediante la plantilla de chat estilo Qwen.
-- Capacidad multilingue: no disponible. El modelo declara unicamente ingles.
-- Vision, audio o multimodalidad: no disponible; no se anuncia ninguna capacidad de este tipo.
-- Tool calling o function calling: no disponible. No se documenta soporte explicito en la informacion proporcionada.
+- Generación de texto conversacional con formato de chat basado en etiquetas tipo ChatML (`<|im_start|>`, `<|im_end|>`).
+- Reparación automática de programas (program repair) sobre repositorios de código, según la orientación declarada del modelo.
+- Razonamiento multi-paso orientado a agentes autónomos (tag `autonomous-agents`).
+- Ejecución local en entornos aislados mediante llama.cpp y Ollama.
+- Soporte de un canal de "pensamiento" mediante la etiqueta `thought` en el prompt de ejemplo.
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma declarada.
+- No se documenta soporte de tool calling, function calling, visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Reparacion automatica de defectos en integracion continua: el modelo puede recibir una traza de fallo y el fragmento de codigo relevante, generar un parche candidato y devolverlo a un pipeline de CI/CD para su validacion con la suite de tests. Su especializacion declarada en SWE-bench Verified lo orienta precisamente a este escenario.
-- Triage de regresiones en produccion: ante un informe de error con stack trace y contexto de 32.768 tokens, el modelo puede localizar el archivo y la funcion implicados y proponer una hipotesis de causa raiz, reduciendo el tiempo de analisis manual.
-- Agentes autonomos de mantenimiento de repositorios: integrado en un bucle de agente, puede iterar sobre un repositorio leyendo archivos, ejecutando tests y refinando parches sucesivos hasta que la suite pase.
-- Migracion y modernizacion de codigo: con contexto largo, puede procesar modulos completos y aplicar transformaciones de refactorizacion o adaptacion de APIs deprecadas.
-- Asistente de revision de pull requests: analisis de diffs acompanado de contexto del repositorio para detectar patrones de error recurrentes y sugerir correcciones antes del merge.
-- Generacion de tests de regresion: a partir de un parche o de un defecto corregido, el modelo puede redactar casos de prueba que reproduzcan el fallo original y eviten su reaparicion.
-- Despliegue en entornos con restricciones de red o de presupuesto: al ejecutarse localmente con llama.cpp u Ollama y no depender de APIs externas, encaja en escenarios con requisitos de soberania del dato o coste cero por token.
+- Reparación de regresiones en CI/CD: el modelo puede recibir un fallo de test y un fragmento de código para proponer un parche, integrándose en un pipeline que valide el diff antes de aplicarlo. Su orientación a SWE-bench Verified lo hace adecuado para este escenario.
+- Asistencia a desarrolladores en estaciones air-gapped: al distribuirse en GGUF y ejecutarse con llama.cpp u Ollama, permite sugerir correcciones de código en entornos sin conexión a internet, algo relevante en sectores regulados.
+- Automatización de tareas de mantenimiento de código en Rust: el submódulo "rust-subcortex" declarado sugiere un enfoque específico para detectar y corregir defectos en proyectos Rust.
+- Agentes autónomos de resolución de issues: el modelo puede operar en bucles multi-paso que analizan un repositorio, localizan el defecto y generan un parche, siempre que se añada una capa de verificación externa.
+- Prototipado de bajo coste: al no requerir API de pago, es adecuado para equipos que quieren experimentar con reparación automática de código sin incurrir en costes por token.
+- Evaluación comparativa de técnicas de APR: sirve como referencia local para medir la eficacia de pipelines de reparación frente a modelos comerciales, dado su formato abierto y licencia permisiva.
+- Formación y docencia: permite ilustrar el funcionamiento de agentes de reparación de código en un entorno controlado y reproducible.
 
 ## Benchmarks y rendimiento
 
-La model card declara un resultado sobre Princeton SWE-bench Verified: 8 defectos de produccion resueltos oficialmente, con una reduccion de tokens del 93,5% y un coste de API de 0 dolares. No se publica la tasa de resolucion porcentual, el numero total de instancias evaluadas ni la comparacion con lineas base sobre ese mismo conjunto.
+La model card afirma que el modelo resuelve "8 defectos de producción oficialmente resueltos" sobre Princeton SWE-bench Verified, con un 93,5 % de reducción de tokens y coste de API de 0 dólares. No se proporcionan tablas desglosadas por instancia, tasas de resolución porcentuales, ni comparaciones numéricas con otros modelos. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Benchmark | Resultado declarado | Nota |
+| Benchmark | Resultado declarado | Notas |
 |---|---|---|
-| SWE-bench Verified | 8 defectos de produccion resueltos oficialmente | Dato aportado por el autor; sin porcentaje de resolucion ni desglose por instancia |
-| Reduccion de tokens | 93,5% | Respecto a una linea base no especificada en la informacion disponible |
-| Coste de API | 0 USD | Inferencia local |
-| MMLU, HumanEval, GSM8K u otros | No disponible | No se han publicado resultados en la informacion disponible |
-
-No se han publicado resultados de benchmarks adicionales en la informacion disponible, ni tampoco evaluaciones independientes que reproduzcan las cifras declaradas.
+| SWE-bench Verified | 8 defectos resueltos | Sin tasa porcentual ni desglose por instancia |
+| Reducción de tokens | 93,5 % | Métrica autoafirmada, sin metodología detallada |
+| Coste de API | 0 USD | Ejecución local |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: LLM Explorer cifra el requisito en 15,2 GB para el modelo sin cuantizar, lo que corresponde aproximadamente a pesos en FP16 o BF16. En cuantizacion Q4_K_M el peso de los ficheros deberia situarse en torno a 4,5-5 GB, aunque este valor es una estimacion derivada del numero de parametros y no un dato publicado.
-- GPU recomendadas: para FP16, tarjetas con 16 GB o mas de VRAM (RTX 4080/4090, A100 40 GB, H100). Para Q4_K_M, tarjetas de 8 GB o mas.
-- Cabe en GPU de consumo: si. Con cuantizaciones Q4_K_M o inferiores, el modelo deberia caber en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores. En FP16 requiere gama alta de consumo o GPU profesional.
-- Opciones de despliegue: llama.cpp y Ollama de forma nativa (es el formato publicado). vLLM, TGI o SGLang requeririan el modelo base en safetensors, no los pesos GGUF.
-- Latencia y throughput estimados: no disponible. No se publican cifras de tokens por segundo ni de latencia en la informacion proporcionada.
-- Nota sobre el repositorio: el conjunto de pesos GGUF ocupa 9,4 GB en total, lo que sugiere que el repositorio incluye varias cuantizaciones simultaneamente.
+- VRAM estimada: aproximadamente 4-5 GB para cuantización Q4_K_M y 8-9 GB para cuantización de 8 bits, coherente con un modelo de ~7,6 mil millones de parámetros.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100 o H100 para despliegues concurrentes.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM usando cuantización de 4 bits.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/Kronumos/Kronumos-Kairos-v2-GGUF`). No se documenta soporte de vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-El resultado declarado en SWE-bench Verified no es directamente comparable con el de otras alternativas, porque la model card no especifica la tasa de resolucion porcentual ni el protocolo de evaluacion. La comparativa siguiente se limita a parametros, contexto, licencia y disponibilidad; la columna de rendimiento se marca como no disponible en todos los casos por ausencia de datos homogeneos.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento en SWE-bench |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kronumos Kairos v2 (GGUF) | ~7,6B | 32.768 tokens (segun LLM Explorer) | Apache-2.0 | GGUF y safetensors | 8 defectos resueltos (dato del autor, sin porcentaje) |
-| Qwen2.5-Coder-7B | ~7,6B | No disponible en esta busqueda | Apache-2.0 | safetensors, GGUF | No disponible |
-| DeepSeek-Coder-V2-Lite | ~16B (MoE) | No disponible en esta busqueda | Licencia propia de DeepSeek | safetensors, GGUF | No disponible |
-| CodeLlama-7B | ~7B | No disponible en esta busqueda | Llama Community License | safetensors, GGUF | No disponible |
+| Kronumos Kairos v2 GGUF | ~7,6 B | No disponible | Reparación automática de código | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen2.5-Coder-7B | ~7,6 B | 32K (versión base) | Código general | Apache 2.0 | Hugging Face |
+| DeepSeek-Coder-V2-Lite | ~16 B (MoE) | 128K | Código y razonamiento | DeepSeek License | Hugging Face |
 
-La comparativa por rendimiento no esta disponible: no se han encontrado evaluaciones independientes de Kronumos Kairos v2 que permitan una confrontacion fiable con alternativas de la misma categoria.
+La comparación se ofrece a título orientativo: no se dispone de resultados de benchmarks comparables entre Kronumos Kairos v2 y las alternativas citadas, por lo que la superioridad o inferioridad en rendimiento no puede establecerse con los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Validacion externa practicamente inexistente: 246 descargas y 1 like en Hugging Face, sin evaluaciones independientes conocidas. Las cifras de SWE-bench proceden del propio autor.
-- Sesgos conocidos: no disponible. No se documenta ninguna evaluacion de sesgo, toxicidad o alineacion.
-- Riesgo de alucinacion: alto en tareas de reparacion de codigo, un dominio donde los modelos tienden a generar APIs o funciones inexistentes. Los parches generados deben validarse siempre con tests antes de aplicarse.
-- Limitacion idiomatica: el modelo declara unicamente ingles. Su uso en castellano no esta soportado ni evaluado.
-- Restriccion de contexto: los 32.768 tokens, aunque suficientes para muchos flujos, pueden ser insuficientes para repositorios grandes; ademas, ese dato proviene de un agregador externo y no de la model card oficial.
-- Ambiguedad tecnica: la model card no describe la implementacion del "dual-brain cybernetic sub-cortex" ni detalla como se entrena. Esto dificulta auditar el modelo y reproducir sus resultados.
-- Trazabilidad de artefactos: el repositorio GGUF referencia un modelo base y un preprint, pero no se especifica la procedencia exacta de los datos de ajuste mas alla de SWE-bench Verified.
-- Licencia para uso comercial: Apache-2.0 permite uso comercial sin restricciones adicionales, siempre que se conserve el aviso de licencia y se atribuya la autoria. Conviene verificar que el modelo base y el dataset de ajuste no impongan condiciones adicionales.
-- Caveat de produccion: al ser un modelo especializado y no un modelo generalista, no se recomienda su uso como asistente general. Su integracion debe acompanarse de validacion automatica de parches y de un mecanismo de rollback.
-- Fechas de publicacion anomalas: los metadatos del repositorio indican creacion en septiembre de 2026 y actualizacion en octubre de 2026, lo que conviene contrastar antes de citarlo.
+- La información técnica es escasa: no se documentan arquitectura interna, contexto nativo, datos de entrenamiento ni metodología de evaluación.
+- Las métricas declaradas (8 defectos resueltos, 93,5 % de reducción de tokens) no van acompañadas de desglose verificable y deben tratarse con cautela.
+- Riesgo de alucinación en la generación de parches: sin validación externa, los diffs propuestos pueden introducir regresiones.
+- Soporte limitado al inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Longitud de contexto desconocida, lo que dificulta planificar su uso en repositorios grandes.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- El modelo base y esta versión cuantizada tienen pocas descargas (220) y un único "like", lo que sugiere una validación comunitaria muy limitada.
+- No se documenta soporte de tool calling ni de integración con frameworks de agentes estándar.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/Kronumos/Kronumos-Kairos-v2-GGUF
-- Modelo base en safetensors: https://huggingface.co/Kronumos/Kronumos-Kairos-v2
-- Preprint en Springer Nature Research Square: https://doi.org/10.21203/rs.3.rs-11205335/v1
+- Modelo en Hugging Face: https://huggingface.co/Kronumos/Kronumos-Kairos-v2-GGUF
+- Modelo base (safetensors): https://huggingface.co/Kronumos/Kronumos-Kairos-v2
+- Documentación oficial: https://kronumos.com/docs
+- Sitio web del proyecto: https://kronumos.com
+- Preprint (Springer Nature Research Square): https://doi.org/10.21203/rs.3.rs-11205335/v1
 - Repositorio GitHub: https://github.com/Tokenectomy-Labs/Kronomus
 - ORCID del autor: https://orcid.org/0009-0000-7909-4916
-- Pagina en Ollama: https://ollama.com/kronumos/Kronumos-2-kairos
-- Ficha en LLM Explorer: https://llm-explorer.com/model/NadevA23%2FKronumos-Kairos-v2,4Vm5FGiWTLomJhiylDECV2
-- Ficha en free2aitools: https://free2aitools.com/model/nadeva23/kronumos-kairos-v2
-- Repositorio espejo (NadevA23, GGUF): https://huggingface.co/NadevA23/Kronumos-Kairos-v2-GGUF
-- Repositorio espejo (NadevA23, safetensors): https://huggingface.co/NadevA23/Kronumos-Kairos-v2
-- Dataset de evaluacion: https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified
+- Dataset de evaluación: https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified

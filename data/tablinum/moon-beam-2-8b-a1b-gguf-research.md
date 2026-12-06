@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Moon-Beam-2-8B-A1B-GGUF-Research es la distribucion en formato GGUF del checkpoint Research Preview de Moon-beam 2, un modelo de lenguaje de tipo Mixture-of-Experts con bucle interno desarrollado por tablinum. Se construye sobre Moon-Beam-8B-A1B (que a su vez parte de inclusionAI/Ling-3.0-tiny) y aplica una innovacion estructural concreta: las capas centrales de la red (12-19) se ejecutan dos veces por token, aportando computo secuencial adicional sin incrementar el numero de pesos.
+Moon-Beam 2 · 8B-A1B · GGUF (Research Preview) es la versión cuantizada en GGUF del checkpoint de investigación Moon-Beam-2-8B-A1B-Research, publicado por el usuario tablinum en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) con 7.893.392.800 parámetros totales y aproximadamente 1B de parámetros activos por token, orientado a generación de texto y razonamiento. El interés del proyecto es experimental: investiga si ejecutar las capas 12 a 19 una segunda vez, reutilizando los mismos pesos, mejora el razonamiento sin aumentar el número de parámetros.
 
-El modelo totaliza 7.893.392.800 parametros con aproximadamente 1B activos por token, lo que lo situa en la categoria de MoE eficiente en inferencia. Esta version concreta es un retrofit de bucle de ronda 2: un adaptador LoRA (0,29% de los parametros) mas un adaptador de reentrada y routers de banda, entrenado sobre 14M de tokens con una ventana de contexto de 131K. El autor lo publica como Research Preview para fomentar la investigacion abierta sobre arquitecturas con bucles.
+La model card lo presenta como una "Research Preview" con contexto declarado de 131K tokens y cuantización MXFP4, distribuida como GGUF para ejecutarse en llama.cpp estándar en una sola pasada. El modelo base completo y el código del bucle experimental se publican por separado. La relevancia actual reside en el estudio del "loop" de capas como técnica de escalado en inferencia: según los datos del autor, la segunda pasada produce paridad estadística con la ejecución de una sola pasada en los 11 conjuntos de matemáticas, ciencia y HLE evaluados, lo que sugiere que el bucle no aporta ganancia significativa en esta etapa.
 
-La relevancia actual reside en dos frentes: por un lado, la combinacion de atencion hibrida (solo 6 de 24 capas usan MLA con cache creciente, mientras que las otras 18 emplean Kimi Delta Attention con estado de tamano fijo) abre la puerta a contextos de hasta 3M de tokens en una sola GPU de 16 GB; por otro, el autor publica telemetria de routing y resultados negativos, algo poco habitual en lanzamientos de modelos.
+La ficha se basa exclusivamente en la información de la model card y de la ficha de Hugging Face; los datos no publicados se indican como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con bucle interno (capas 12-19 ejecutadas dos veces por token) y atencion hibrida MLA + Kimi Delta Attention |
-| Parametros totales | 7.893.392.800 (~7,9B) |
-| Parametros activos | ~1B por token |
-| Longitud de contexto | 131K tokens (Research Preview); 3M objetivo en la fase Preview |
-| Tipos de cuantizacion | Q8_0 a IQ3_XXS, MXFP4_MOE, Lite-Beam v2 de 1-2 bits |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mezcla de expertos (MoE), transformer; el checkpoint de investigación admite un segundo paso opcional sobre las capas 12–19 con routers dedicados de segunda pasada |
+| Parámetros totales | 7.893.392.800 (≈8B) |
+| Parámetros activos | ≈1B por token (A1B) |
+| Longitud de contexto | 131K tokens (Research Preview GGUF) |
+| Tipos de cuantización | MXFP4 (etiqueta `mxfp4`), GGUF; el repo ocupa 46,9 GB |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repo base con safetensors en tablinum/Moon-Beam-2-8B-A1B-Research) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-Moon-beam 2 es un transformer MoE con una modificacion estructural clave: el bloque central (capas 12-19) se recorre dos veces por token, de modo que cada token recibe mas computo secuencial sin anadir parametros nuevos. La atencion es hibrida: 6 de las 24 capas (mas sus dos pasadas de bucle) usan MLA con cache KV creciente, mientras que las 18 restantes emplean Kimi Delta Attention (KDA) con estado de tamano fijo. Esta combinacion es la que permite plantear contextos de millones de tokens con un coste de cache contenido: a 3M de tokens, el autor estima unos 8 GB de cache KV en q4 mas ~5 GB de pesos Q4, lo que cabria en una GPU de 16 GB.
+Moon-Beam 2 es un transformer de mezcla de expertos con 8B parámetros totales y aproximadamente 1B activos por token. La innovación central del checkpoint de investigación es el "loop": las capas 12 a 19 se ejecutan una segunda vez reutilizando los mismos pesos, con routers específicos para la segunda pasada, para comprobar si la profundidad efectiva adicional mejora el razonamiento. La model card indica que el adaptador de la ronda 2 se entrenó sobre 14M tokens y que el checkpoint completo posterior ("Preview Checkpoint 1") se sirvió en BF16 sobre SGLang para las evaluaciones; el GGUF de este repositorio se ejecuta en una sola pasada en llama.cpp estándar.
 
-Esta version Research Preview es un retrofit de bucle de ronda 2 sobre Moon-Beam 1: un adaptador LoRA que representa el 0,29% de los parametros, un adaptador de reentrada y routers de banda, entrenados sobre 14M de tokens. El checkpoint Preview posterior (fase de entrenamiento a peso completo de los 8B parametros con el bucle activo) completo la etapa 1 con 2.278 pasos y ~300M de tokens, seguida de una etapa de contexto largo con YaRN x24 entrenada a 384K mediante paralelismo de contexto en 4 GPU. El autor documenta que, medida de forma justa, la ganancia de modelado de lenguaje del bucle es pequena (0,001-0,005 nats de NLL en dev una vez entrenada tambien la ruta de una sola pasada), y publica ablaciones forward-only sobre que componentes sostiene la segunda pasada.
+Los detalles sobre el número total de tokens de preentrenamiento, la composición del dataset y el uso de RLHF o DPO no se especifican en la información disponible. Sí se menciona una etapa de entrenamiento de contexto largo (384K / 3M) posterior a las mediciones de referencia de la etapa 1, y que la versión "Current Moon-Beam 2 release" tiene contexto de 3M tokens, distinta de esta Research Preview de 131K. La model card incluye verificaciones de equivalencia numérica del bucle (64/64 tokens greedy idénticos a la referencia en PyTorch) y comparaciones pareadas con McNemar exacto.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con soporte multi-turno.
-- Razonamiento y trazas de razonamiento (el modelo se entreno con datos de OpenR1, entre otros).
-- Generacion de codigo, con mejora medida en dev sobre MBPP pese a no ser fuente de entrenamiento.
-- Matematicas: entrenamiento sobre FineMath y evaluacion en dev de ese dominio.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Multilingue limitado: la model card declara solo ingles, aunque se reportan mejoras de perplejidad en dev multilingue (de/fr/es/zh) no presente en entrenamiento.
-- Modo de bucle de dos pasadas: requiere el script loopmb.py en la version Research Preview; en llama.cpp estandar o mlx-lm se ejecuta como modelo de una sola pasada.
-- Compatible con endpoints (tag endpoints_compatible) y con cuantizaciones imatrix.
+- Generación de texto y razonamiento matemático y científico: los benchmarks incluyen GSM8K, MATH-500, AIME, HMMT, GPQA Diamond, IMO-AnswerBench y Humanity's Last Exam.
+- Modo de razonamiento ("thinking") activable; las evaluaciones se realizaron con thinking on y 32K tokens máximos.
+- Razonamiento multi-paso y matemáticas de competición (AIME, HMMT, IMO-AnswerBench).
+- Capacidad conversacional (etiqueta `conversational`).
+- Compatibilidad con endpoints (`endpoints_compatible`) y uso con llama.cpp.
+- Soporte de tool calling: la model card menciona prompts de tool-use entre las verificaciones del bucle, aunque no se detalla el formato.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
+- No se documentan capacidades de visión ni de audio.
 
 ## Casos de uso
 
-- Investigacion sobre arquitecturas con bucles: el modelo sirve como banco de pruebas reproducible para medir el efecto de ejecutar un bloque de capas dos veces por token, con telemetria de routing y ablaciones publicadas por el autor.
-- Experimentos de contexto largo en hardware consumer: gracias a la atencion hibrida KDA, se puede probar recuperacion multi-aguja y tareas de contexto extendido en una unica GPU de 16 GB usando las cuantizaciones Q4 y el checkpoint de contexto largo.
-- Generacion de codigo asistida en local: las cuantizaciones GGUF (Q8_0 a IQ3_XXS) permiten desplegar el modelo en llama.cpp u Ollama para autocompletado y explicacion de codigo en estaciones de trabajo sin GPU de datacenter.
-- Fine-tuning de adaptadores sobre una base MoE eficiente: con ~1B parametros activos y licencia MIT, es un punto de partida economico para experimentos de ajuste con LoRA en dominios concretos.
-- Evaluacion de tecnicas de cuantizacion extrema: las variantes Lite-Beam v2 de 1-2 bits y MXFP4_MOE permiten estudiar la degradacion de calidad en regimenes de muy baja precision.
-- Reproduccion de resultados de investigacion: el repositorio se mantiene sin cambios para reproducibilidad, lo que facilita replicar las mediciones de NLL y perplejidad reportadas por el autor.
-- Prototipado de asistentes conversacionales en ingles con presupuesto de VRAM ajustado, apoyandose en la ventana de 131K del checkpoint Research Preview.
+- Evaluación de investigación sobre "looping" de capas: el modelo sirve para reproducir el experimento de segunda pasada sobre las capas 12–19 y comprobar la paridad estadística con la ejecución de una sola pasada en tareas de matemáticas y ciencia.
+- Razonamiento matemático de competición: adecuado para generar soluciones en problemas tipo AIME o HMMT, con resultados documentados de 60,00%–77,08% en AIME según el año (avg@8).
+- Razonamiento científico de nivel avanzado: útil para preguntas de GPQA Diamond, donde el checkpoint alcanza 61,99% (loop off).
+- Despliegue local en llama.cpp: al distribuirse como GGUF MXFP4 con 46,9 GB de repo, permite probar un MoE de 8B en hardware de una sola máquina sin infraestructura de servicio compleja.
+- Experimentos de contexto largo: con 131K tokens declarados, sirve para probar tareas de recuperación y razonamiento multi-documento, aunque los resultados BABILong de la etapa 1 son moderados (30,5%–31,9% global).
+- Referencia comparativa en investigación de MoE: útil como línea base frente a modelos como Ling-3.0-tiny o Moon-Beam 1 en suites de razonamiento.
+- Generación de texto conversacional en inglés para prototipos y demos, dada la licencia MIT y la disponibilidad del GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta metricas de NLL en dev y perplejidad frente a Moon-Beam 1 sobre conjuntos limpios (Preview en el paso 1.611):
+Los datos corresponden al "Preview Checkpoint 1" (modelo completo, BF16 en SGLang), no directamente al GGUF de este repositorio; la model card remite a las mediciones de la ronda 2 para los GGUF.
 
-| Conjunto dev (filas limpias) | Moon-Beam 1 | Preview, bucle on | Preview, bucle off | Perplejidad vs Moon-Beam 1 (bucle on) |
+| Benchmark | Ling-3.0-tiny | Moon-Beam 1 | Preview Ckpt 1 (loop off) | Preview Ckpt 1 (loop on) |
 |---|---:|---:|---:|---:|
-| Chat (smoltalk test) | 0,833 | 0,698 | 0,701 | -12,6% |
-| Web general (FineWeb-Edu) | 2,422 | 2,293 | 2,298 | -12,1% |
-| Matematicas (FineMath) | 1,463 | 1,337 | 1,340 | -11,9% |
-| Trazas de razonamiento (OpenR1) | 0,451 | 0,345 | 0,347 | -10,0% |
-| Codigo (MBPP, no entrenado) | 1,504 | 1,265 | 1,254 | -21,2% |
-| Multilingue de/fr/es/zh (no entrenado) | 2,987 | 2,890 | 2,888 | -9,2% |
-| Chat escrito por humanos (no_robots) | 1,971 | 1,899 | 1,900 | -6,9% |
+| GSM8K (n=1.319) | 94,92% | 95,53% | 95,45% | 95,38% |
+| GSM8K-Platinum (n=1.209) | 97,77% | 98,10% | 97,77% | 97,77% |
+| MATH-500 (n=500) | 84,40% | 86,00% | 87,20% | 87,40% |
+| GPQA Diamond (198 × 4, avg@4) | 50,51% | 54,17% | 61,99% | 60,86% |
+| AIME 2026 (30 × 8, avg@8) | 51,67% | 60,83% | 65,83% | 64,17% |
+| AIME 2025 (30 × 8, avg@8) | 53,33% | 55,00% | 60,00% | 60,00% |
+| AIME 2024 (30 × 8, avg@8) | 65,00% | 72,08% | 77,08% | 75,42% |
+| HMMT Feb 2026 (33 × 8, avg@8) | 28,03% | 31,82% | 35,23% | 34,09% |
+| HMMT Feb 2025 (30 × 8, avg@8) | 42,92% | 52,92% | 42,50% | 43,75% |
+| IMO-AnswerBench (n=400) | 15,25% | 18,75% | 31,50% | 32,00% |
+| Humanity's Last Exam (text-only, n=2.158, judged) | 4,08% (88) | 5,89% (127) | 7,46% (161) | 6,81% (147) |
+
+Resultados adicionales de la etapa 1 en BABILong (qa1–qa5, thinking off, n=2.000): Ling-3.0-tiny 34,7% global, Moon-Beam 1 34,8%, Preview Checkpoint 1 loop off 30,5% y loop on 31,9%. La model card señala que el bucle produce paridad estadística con la ejecución de una sola pasada (HLE p = 0,39; IMO-AnswerBench p = 0,90; MATH-500 p = 1,0; GSM8K p = 1,0) y que Moon-Beam 1 conserva la ventaja en HMMT Feb 2025 (52,92%). Los resultados de AA-LCR aparecen truncados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos Q4 (~5 GB) mas cache KV q4, el autor estima que un contexto de 3M tokens cabria en una GPU de 16 GB (objetivo de la fase Preview, no del checkpoint Research Preview de 131K).
-- Para el checkpoint Research Preview con contexto de 131K, la VRAM dependera de la cuantizacion elegida; las variantes de 1-2 bits (Lite-Beam v2) reducen el peso de forma agresiva, mientras que Q8_0 se acerca al tamano del repo (46,9 GB en total para todas las variantes).
-- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 4090 (24 GB) o superior permite ejecutar las cuantizaciones Q4-Q8 con contexto amplio; A100/H100 para despliegues multi-usuario.
-- Cabe en GPU consumer: si, en tarjetas de 16-24 GB con cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp y mlx-lm en modo de una sola pasada; el bucle de dos pasadas requiere loopmb.py en la version Research Preview (el runtime nativo con bucle llegara con la Preview). El tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- Tamaño del repositorio: 46,9 GB en GGUF MXFP4; la VRAM necesaria para inferencia será del orden del tamaño de los pesos más la caché KV del contexto utilizado (no se publica una cifra exacta).
+- Con contexto de 131K tokens, la caché KV puede ser un factor limitante importante; se recomienda reducir la longitud de contexto en función de la VRAM disponible.
+- GPU profesionales: el autor reporta mediciones en una A2000 (ronda 2, NF4) y evaluaciones BF16 en SGLang; no se publican requisitos de VRAM por GPU.
+- GPU de consumo: el tamaño del repo (46,9 GB) sugiere que no cabe en GPUs de consumo de 24 GB en una sola unidad con esta cuantización; no hay datos confirmados de despliegue en RTX 4090.
+- Opciones de despliegue: llama.cpp (soporte de una sola pasada, indicado en la model card), SGLang (usado en las evaluaciones), y compatibilidad con endpoints; Ollama y TGI no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas de rendimiento |
 |---|---|---|---|---|---|
-| Moon-Beam-2-8B-A1B (Research Preview) | ~7,9B | ~1B | 131K (3M objetivo) | MIT | MoE con bucle interno y atencion hibrida MLA+KDA |
-| Moon-Beam-8B-A1B | ~8B | ~1B | no disponible | no disponible | Predecesor directo, base sobre Ling-3.0-tiny |
-| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | no disponible | no disponible | Modelo base sobre el que se construye la familia Moon-Beam |
+| Moon-Beam 2 8B-A1B (este) | 8B totales, ≈1B activos | 131K (Research Preview) | MIT | GGUF en Hugging Face | GPQA 61,99%, AIME 2026 65,83%, HLE 7,46% (loop off) |
+| Moon-Beam 1 | no disponible | no disponible | no disponible | referenciado en la model card | GPQA 54,17%, AIME 2026 60,83%, HLE 5,89%; lidera HMMT Feb 2025 (52,92%) |
+| Ling-3.0-tiny | no disponible | no disponible | no disponible | usado como línea base | GPQA 50,51%, AIME 2026 51,67%, HLE 4,08% |
 
-No se dispone de datos de rendimiento comparativo con alternativas de la misma categoria en la informacion proporcionada.
+La información disponible no permite comparar con otros modelos de la misma categoría (MoE de 8B con ≈1B activos) más allá de las líneas base citadas.
 
 ## Limitaciones y advertencias
 
-- Estado Research Preview: es un retrofit de bucle con un adaptador pequeno (0,29% de parametros) entrenado sobre solo 14M de tokens; no equivale al modelo final.
-- El bucle de dos pasadas no funciona en llama.cpp estandar: requiere loopmb.py, y los archivos se ejecutan como modelo de una sola pasada en runtimes convencionales.
-- La ganancia del bucle medida de forma justa es pequena (0,001-0,005 nats de NLL en dev); el autor lo reconoce explicitamente.
-- Solo ingles declarado; el multilingue es emergente y no esta garantizado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo pequeno con ~1B activos, es esperable en tareas de conocimiento factual.
-- Sesgos: no documentados en la informacion proporcionada.
-- La ventana de 3M tokens es un objetivo de la fase Preview, no una capacidad del checkpoint Research Preview (131K); el autor indica que no reclamara nada antes de medirlo con resultados estilo RULER.
-- Licencia MIT: permite uso comercial, pero al ser un research preview conviene validar calidad antes de produccion.
-- El autor detecto solapamiento entre conjuntos dev y datos de entrenamiento en mediciones previas y reconstruyo los dev sets; las cifras antiguas no deben usarse.
+- Es una "Research Preview": el propio autor indica que la segunda pasada no produjo ganancias de precisión estadísticamente significativas; no debe tratarse como una mejora consolidada.
+- Los benchmarks reportados corresponden al modelo completo en BF16 sobre SGLang, no al GGUF de este repositorio; el rendimiento del GGUF puede diferir.
+- El contexto declarado es de 131K tokens en esta versión, frente a 3M en la release actual, y los resultados BABILong de la etapa 1 son inferiores a los de Moon-Beam 1 y Ling-3.0-tiny.
+- Solo soporta inglés según la etiqueta de idioma; no se documentan capacidades multilingües.
+- Riesgo de alucinación inherente a los modelos generativos; en HLE el mejor resultado es 7,46%, lo que indica limitaciones claras en conocimiento de nivel experto.
+- No se detallan sesgos conocidos ni la composición del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
+- Licencia MIT: permite uso comercial, pero al ser un checkpoint de investigación conviene validar el comportamiento antes de usarlo en producción.
+- No se publican requisitos de VRAM, latencia ni throughput, lo que complica la planificación de despliegue.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta ficha): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
-- Modelo base (pesos completos + codigo del bucle): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
-- Release oficial con pesos completos: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
-- Release GGUF oficial (contexto 3M): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- Checkpoint 1 de la Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
-- Checkpoint 2 de la Preview (contexto largo): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- Predecesor Moon-Beam-8B-A1B: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
-- Modelo base original: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Hugging Face (este GGUF): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
+- Modelo base de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- Release actual Moon-Beam 2 (GGUF): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Pesos completos y código del bucle: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
+- Descarga directa de los GGUF de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research/tree/main

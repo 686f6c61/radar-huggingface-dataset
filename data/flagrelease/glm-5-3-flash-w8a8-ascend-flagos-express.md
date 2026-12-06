@@ -1,104 +1,90 @@
 # FlagRelease/GLM-5.3-Flash-W8A8-ascend-FlagOS-Express
 
 ## Resumen
+GLM-5.3-Flash es el primer modelo nativamente multimodal de la serie GLM-5, desarrollado por Z.ai (Zhipu AI). Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 320.000 millones de parametros totales y 18.000 millones activados por token, disenado para cargas de razonamiento, codigo y comprension multimodal de alta exigencia. La model card situa su rendimiento en 57 puntos en el AA Composite Intelligence Index, equiparable a Claude Opus 4.8, y su desempeno en codigo a la par de ese mismo modelo en la evaluacion interna Code-Bench de Z.ai.
 
-GLM-5.3-Flash es el primer modelo nativamente multimodal de la serie GLM-5, desarrollado por Z.ai (Zhipu AI). Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 320 000 millones de parámetros totales y 18 000 millones activados por token, que según su model card supera a GLM-5.2 y alcanza 57 puntos en el AA Composite Intelligence Index, situándose a la altura de Claude Opus 4.8 en dicha métrica. Su relevancia radica en combinar capacidades multimodales, un contexto de hasta 1 048 576 tokens y un rendimiento declarado en código equiparable a modelos frontera propietarios.
+La ficha que nos ocupa, sin embargo, no es el modelo original, sino una distribucion empaquetada por FlagRelease: una build cuantizada W8A8 (pesos y activaciones en INT8) optimizada para hardware Ascend 910B, con un contenedor FlagOS-Ascend listo para desplegar en minutos. Incluye decodificacion especulativa MTP (3 borradores / 4 verificaciones), cache KV en INT8 y soporte para despliegue en un solo nodo (IFB) o en topologia prefill/decode separada (1P1D).
 
-El artefacto concreto de esta ficha, `FlagRelease/GLM-5.3-Flash-W8A8-ascend-FlagOS-Express`, no es el modelo original en pesos completos, sino una **imagen de inferencia** empaquetada por FlagRelease para hardware Ascend 910B. Incluye una cuantización W8A8 (pesos y activaciones en INT8), decodificación especulativa MTP (multi-token prediction), caché KV en INT8 y un despliegue desagregado prefill/decode (P/D) sobre SGLang, con plugin propietario, FlagTree y FlagGems. La imagen se distribuye vía Harbor y **no contiene los pesos**: hay que aportar el directorio completo del modelo `GLM-5.3-Flash-w8a8`.
-
-Para un desarrollador o investigador, este repositorio es relevante si necesita desplegar GLM-5.3-Flash en clústeres Ascend a gran escala con contexto de un millón de tokens, ya que documenta configuraciones de 2 y 4 servidores con 16 o 32 NPU y verificaciones de identidad de código (hashes de los binarios P y D).
+Es relevante ahora porque reduce la barrera de entrada para ejecutar un modelo frontera de 320B en aceleradores Ascend, un ecosistema en el que la mayoria de builds comunitarias no estan optimizadas. El repositorio pesa 333 GB y esta publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (serie GLM-5); detalles internos no disponibles |
-| Parametros totales | 320 000 millones (320B) |
-| Parametros activos | 18 000 millones (18B) por token |
-| Longitud de contexto | 1 048 576 tokens (entrada + salida) en el despliegue documentado |
-| Tipos de cuantizacion | W8A8 (INT8 en pesos y activaciones, vía ModelSlim); caché KV en INT8; estado Mamba/SSM en FP32 |
+| Arquitectura | Transformer Mixture of Experts (MoE), nativamente multimodal |
+| Parametros totales | 320B |
+| Parametros activos | 18B por token |
+| Longitud de contexto | 131.072 tokens (IFB); 1.048.576 tokens en topologia 1P1D (P/D context) |
+| Tipos de cuantizacion | W8A8 (INT8 en pesos y activaciones); KV principal y KV de borrador en INT8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Directorio de modelo W8A8 (config, tokenizer, módulo visual, pesos MTP, `chat_template.jinja`); no se especifica safetensors/GGUF |
-| Hardware objetivo | Ascend 910B (8 NPU por servidor) |
-| Software de inferencia | SGLang `0.5.21.dev476+g4e60d70ba` con plugin `sglang-plugin-FL 0.1.0` |
-| Toolchain | CANN 9.0.0, PyTorch 2.10.0+cpu, Torch-NPU 2.10.0, FlagTree 0.7.0+ascend3.5, Triton 3.5.1, Python 3.11.15 (ARM64) |
-| Transporte P/D | Mooncake con `device_rdma`; HCCL para comunicación colectiva |
-| Formatos de despliegue | Imagen Docker `linux/arm64` en Harbor; 1p1d (2 servidores) y 2p2d (4 servidores) |
+| Formato de pesos | no disponible (empaquetado para ModelSlim; contenedor Docker FlagOS-Ascend) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer MoE con 320B parametros totales y 18B activos por token, lo que permite un coste de inferencia por token muy inferior al de un denso de tamano equivalente. La model card lo describe como el primer modelo nativamente multimodal de la serie GLM-5, lo que implica que vision y texto se integran desde el entrenamiento y no como un adaptador anadido posteriormente.
 
-La model card describe GLM-5.3-Flash como un modelo MoE nativamente multimodal con 320B de parámetros totales y 18B activos por token. La referencia a un «Mamba state pool» en la documentación de despliegue sugiere una arquitectura híbrida que combina atención con capas de estado tipo Mamba/SSM, aunque la model card no detalla la proporción ni la disposición de dichas capas. El repositorio incorpora pesos MTP (multi-token prediction) que se usan como modelo draft para decodificación especulativa, lo que reduce la latencia de generación. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO.
-
-En el plano del despliegue, FlagRelease empaqueta una pila completa para Ascend: SGLang con separación prefill/decode, caché de prefijo de tres niveles en el lado P y caché de prefijo en el lado D, y kernels optimizados mediante FlagTree (basado en Triton) y FlagGems. La cuantización W8A8 se aplica tanto al modelo principal como al draft, mientras que la caché KV se almacena en INT8 y el estado Mamba/SSM en FP32. La imagen fija hashes SHA256 de los binarios P y D y del wheel de FlagTree para garantizar reproducibilidad; no requiere descargar repositorios en tiempo de despliegue.
+La build de FlagRelease anade capas de optimizacion para Ascend: cuantizacion W8A8 mediante ModelSlim, decodificacion especulativa MTP con 3 borradores y 4 verificaciones (top-k 1), y cache KV en INT8. El despliegue usa TP8/EP8 sobre 8x Ascend 910B por instancia, sin DP attention, con cache de prefijo de tres niveles y Radix + Decode/Verify Graph en el nodo decode de la topologia 1P1D. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento de propósito general, con rendimiento declarado superior a GLM-5.2.
-- Modalidad nativa multimodal (procesamiento de imágenes, según la descripción de «first natively multimodal model»); el alcance exacto de visión no se detalla.
-- Generación de código: la model card afirma paridad con Claude Opus 4.8 en la evaluación interna Code-Bench de Z.ai.
-- Decodificación especulativa mediante MTP, con modelo draft incluido en el mismo directorio.
-- Contexto ultralargo: se ha validado una petición real de 1 047 424 tokens de entrada más 1 024 de salida.
-- Caché de prefijo multinivel (tres niveles en P, un nivel en D) para reutilización de contexto en cargas con prompts repetidos.
-- Soporte de plantilla de chat (`chat_template.jinja`) para formateo conversacional.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento de nivel frontera, con 57 puntos en el AA Composite Intelligence Index.
+- Codigo: rendimiento equiparable a Claude Opus 4.8 en la evaluacion interna Code-Bench de Z.ai.
+- Multimodalidad nativa (entrada de imagen y texto integrada en el entrenamiento).
+- Decodificacion especulativa MTP para acelerar la generacion.
+- Soporte de contexto largo: hasta 131.072 tokens en IFB y 1.048.576 tokens en 1P1D.
+- Cache de prefijo de tres niveles para reutilizar contexto en conversaciones y agentes.
+- Tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
-
-- **Análisis de repositorios completos**: con cerca de un millón de tokens de contexto, el modelo puede ingerir un monorepositorio o una base de código extensa en una sola petición y responder preguntas de arquitectura o generar parches, aprovechando la caché de prefijo para no reprocesar el contexto en consultas sucesivas.
-- **Asistentes de código en producción**: la paridad declarada con Claude Opus 4.8 en Code-Bench y el soporte de MTP para reducir latencia lo hacen adecuado para autocompletado y revisión de código en pipelines de CI/CD, siempre que se disponga de clúster Ascend.
-- **Procesamiento de documentos largos multimodales**: informes con tablas, gráficos e imágenes de cientos de páginas pueden procesarse en una única ventana, combinando la capacidad multimodal con el contexto extendido.
-- **Atención al cliente con historial extenso**: conversaciones multi-turno con memoria de largo plazo, donde la caché de prefijo del lado D evita recalcular el historial en cada turno.
-- **Investigación sobre escalado de contexto**: el despliegue documenta límites reales de admisión por dominio de attention DP y pools de KV/Mamba, lo que permite estudiar el equilibrio entre concurrencia y longitud de contexto en hardware Ascend.
-- **Servicio desagregado de alta concurrencia**: la topología P/D con 2p2d (32 NPU) permite escalar prefill y decode de forma independiente según la proporción de prompts largos frente a generaciones largas.
-- **Evaluación comparativa de hardware**: al fijar versiones y hashes, sirve como baseline reproducible para medir el rendimiento de Ascend 910B frente a GPUs en modelos MoE de 320B.
+- Razonamiento sobre documentos extensos: con hasta 131.072 tokens de contexto en IFB y 1.048.576 en 1P1D, admite analisis de contratos, informes tecnicos o expedientes completos sin trocear el material.
+- Generacion de codigo en produccion: su rendimiento en Code-Bench lo hace apto para autocompletado, refactorizacion y generacion de tests en pipelines de CI/CD, con la ventaja de un coste por token de 18B activos.
+- Asistentes multimodales: al ser nativamente multimodal, puede procesar capturas de pantalla, diagramas o documentacion escaneada junto a instrucciones textuales.
+- Analisis de imagenes tecnicas: inspeccion de planos, esquemas de arquitectura o graficos para extraer descripciones y detectar incoherencias.
+- Atencion al cliente con contexto largo: la cache de prefijo de tres niveles permite mantener historiales de conversacion largos sin recalcular el contexto en cada turno.
+- Despliegue en infraestructura Ascend: para organizaciones con 8x Ascend 910B, el contenedor FlagOS-Ascend permite arrancar el modelo en minutos con un unico `docker pull` y scripts preconfigurados.
+- Evaluacion comparativa de modelos frontera: util para equipos que quieran contrastar su rendimiento frente a Claude Opus 4.8 en tareas de codigo y razonamiento.
 
 ## Benchmarks y rendimiento
+Los unicos datos publicados en la informacion disponible son los siguientes:
 
-| Benchmark | GLM-5.3-Flash | Referencia declarada |
-|---|---|---|
-| AA Composite Intelligence Index | 57 puntos | Claude Opus 4.8 (misma puntuación) |
-| Code-Bench interno de Z.ai | Paridad con Claude Opus 4.8 | Claude Opus 4.8 |
-| Comparación con GLM-5.2 | Superior | GLM-5.2 |
+| Benchmark | Resultado |
+|---|---|
+| AA Composite Intelligence Index | 57 puntos |
+| Code-Bench (interno de Z.ai) | a la par de Claude Opus 4.8 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. Las cifras anteriores proceden de la model card del autor y no incluyen metodología detallada.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
-
-- **Hardware objetivo**: Ascend 910B exclusivamente; la imagen es `linux/arm64` y depende de CANN 9.0.0 y del driver del host.
-- **Configuración mínima documentada (1p1d)**: 2 servidores, 16 NPU en total (8 por servidor); P con TP8/EP8 y D con DP2×TP4/EP8.
-- **Configuración de mayor escala (2p2d)**: 4 servidores, 32 NPU; P con DP2×TP8/EP16 y D con DP8×TP2/EP16.
-- **VRAM/NPU**: no se indica el consumo de memoria por NPU; con 320B totales en W8A8, el peso ocupa del orden de 320 GB, repartido entre los dispositivos según TP/EP.
-- **GPU consumer**: no aplicable; el paquete está compilado para Ascend y no se documenta soporte para CUDA ni para GPUs de consumo.
-- **Opciones de despliegue**: contenedor Docker privilegiado con `host` network e IPC, SGLang con plugin `sglang-plugin-FL`, Mooncake para transferencia P/D y HCCL para colectivos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles. La caché de prefijo y MTP están orientados a reducir latencia, pero no se publican cifras.
+- VRAM/VRAM equivalente: 8x Ascend 910B por instancia (TP8/EP8, sin DP attention). El repositorio pesa 333 GB en cuantizacion W8A8.
+- GPU recomendadas: Ascend 910B exclusivamente; no se indica soporte para NVIDIA A100, H100 ni RTX 4090 en esta build.
+- Consumer GPU: no cabe en ninguna GPU de consumo; el modelo requiere un nodo de 8 aceleradores Ascend 910B.
+- Opciones de despliegue: contenedor Docker `harbor.baai.ac.cn/flagrelease-public/glm-5.3-flash-w8a8-mtp-flagos-express:2026-1202-opt`, con scripts `launch-ifb.sh` (un solo nodo) y `launch-pd.sh` (topologia 1P1D con servicios store, prefill, decode y SMG).
+- Almacenamiento: SSD local obligatorio; hasta ~4 TiB por nodo P en 1P1D y hasta ~2 TiB por maquina en IFB.
+- Red: Ascend device RDMA / MemFabric; puertos 19610 (P/IFB HTTP), 19611 (D HTTP), 19612/19613 (SMG), 19618 (P bootstrap) y 19619 (MemFabric store).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash (este) | 320B totales / 18B activos | 1 048 576 | Apache 2.0 | Ascend 910B | Multimodal, W8A8, MTP, P/D |
-| GLM-5.2 | no disponible | no disponible | no disponible | no disponible | Superado por 5.3-Flash según la model card |
-| Claude Opus 4.8 | no disponible | no disponible | Propietaria | no disponible | Referencia de paridad en AA Index y Code-Bench |
+| GLM-5.3-Flash (esta build) | 320B totales / 18B activos | 131.072 (IFB) / 1.048.576 (1P1D) | 57 en AA Composite; Code-Bench a la par de Claude Opus 4.8 | Apache 2.0 | Hugging Face + contenedor FlagOS-Ascend |
+| GLM-5.2 | no disponible | no disponible | inferior a GLM-5.3-Flash segun la model card | no disponible | no disponible |
+| Claude Opus 4.8 | no disponible | no disponible | 57 en AA Composite (referencia) | propietaria | API comercial |
 
-No se dispone de datos suficientes para comparar con otras alternativas open source de tamaño similar (por ejemplo, otros MoE de la franja 300B) en parámetros, contexto y rendimiento dentro de la información proporcionada.
+No se dispone de datos tecnicos de GLM-5.2 ni de Claude Opus 4.8 en la informacion proporcionada mas alla de las comparaciones cualitativas de la model card.
 
 ## Limitaciones y advertencias
-
-- **No es un modelo, es una imagen**: el repositorio no contiene pesos; sin el directorio `GLM-5.3-Flash-w8a8` completo (incluido `chat_template.jinja` y pesos MTP) el contenedor no arranca.
-- **Dependencia de hardware propietario**: solo funciona en Ascend 910B con CANN 9.0.0 y driver del host; no hay soporte documentado para GPU NVIDIA ni AMD.
-- **Contexto de 1M no garantizado en concurrencia**: la model card advierte que la admisión real está limitada por la capacidad del pool KV y del pool de estado Mamba por dominio de attention DP; no todas las peticiones concurrentes pueden alcanzar 1M tokens.
-- **Cifras de benchmarks sin metodología**: los 57 puntos del AA Index y la paridad con Claude Opus 4.8 provienen de evaluaciones internas o de terceros sin detalle reproducible; deben tratarse como orientativas.
-- **Riesgo de alucinación y sesgos**: no se documentan evaluaciones de sesgo, toxicidad ni tasas de alucinación; al ser un modelo de propósito general, requiere salvaguardas en producción.
-- **Idiomas**: no se especifica la cobertura lingüística; no asumir un rendimiento uniforme en castellano sin evaluarlo.
-- **Complejidad operativa**: el despliegue multi-máquina exige red RDMA entre nodos, puertos HCCL/Mooncake abiertos, contenedores privilegiados y sincronización de arranque de ranks; un error de configuración deja el servicio inoperativo.
-- **Licencia**: Apache 2.0 permite uso comercial, pero la licencia del modelo base debe verificarse por separado, ya que el campo `base_model` de la model card está vacío.
+- La ficha corresponde a una build cuantizada W8A8 para Ascend, no al modelo original; el rendimiento puede diferir del modelo en precision completa.
+- El contexto de 131.072 tokens en IFB no permite simultanear una entrada de 131.072 tokens con 1.024 de salida; el presupuesto incluye entrada, salida y reserva para MTP.
+- El modelo requiere hardware Ascend 910B; no es desplegable en GPUs NVIDIA con esta build.
+- La configuracion de red del contenedor asume la interfaz `eno0`; no debe aplicarse directamente en nodos con otra topologia HCCL.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de los modelos frontera.
+- Idiomas soportados: no disponibles; conviene validar el comportamiento en castellano antes de usarlo en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la procedencia de los pesos originales de GLM-5.3-Flash.
+- Solo 67 descargas y 0 likes en el momento de la consulta: build con poca validacion externa.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/FlagRelease/GLM-5.3-Flash-W8A8-ascend-FlagOS-Express
-- Imagen en Harbor: `harbor.baai.ac.cn/flagrelease-public/glm-5.3-flash-w8a8-mtp-flagos-express:2026-10-28`
-- SGLang: no disponible en la información proporcionada
-- FlagTree: no disponible en la información proporcionada
-- FlagGems: no disponible en la información proporcionada
-- Paper o blog de GLM-5.3-Flash: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/FlagRelease/GLM-5.3-Flash-W8A8-ascend-FlagOS-Express
+- Imagen Docker: harbor.baai.ac.cn/flagrelease-public/glm-5.3-flash-w8a8-mtp-flagos-express:2026-1202-opt
+- Repositorio de pesos via ModelScope: `modelscope download --model FlagRelease/GLM-5.3-Flash-W8A8-ascend-FlagOS-W8A8-ascend-FlagOS-Express`

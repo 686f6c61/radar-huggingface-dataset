@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OBI Česká republika",
-      "url": "https://www.obi.cz/",
-      "snippet": "Přehled služeb Půjčovna nářadí a vybavení Broušení nářadí Přířez dřeva Míchání barev Pracovní manuály Dárková karta OBI …"
-    },
-    {
-      "title": "OBI Půjčovna nářadí | Od žebříku až po dodávku",
-      "url": "https://www.obi.cz/prodejna/sluzby/pujcovna-naradi",
-      "snippet": "OBI půjčovna nářadí nabízí značkové přístroje v profesionální kvalitě na stavbu a přestavbu, pro domácí kutily a na renovace nebo …"
-    },
-    {
-      "title": "OBI Půjčovna nářadí Praha | Vítejte v OBI",
-      "url": "https://www.obi.cz/prodejna/praha-prosek/pujcovna-naradi",
-      "snippet": "Nemáte po ruce správné nářadí? Pak si ho jednoduše půjčte v OBI! OBI půjčovna nářadí nabízí značkové přístroje v profesionální …"
-    },
-    {
-      "title": "Půjčovna vybavení OBI - Pronajměte si cestu k dokonalosti s OBI!",
-      "url": "https://www.obi.cz/prodejna/pujcovna",
-      "snippet": "Spolehlivé nářadí z půjčovny OBI. Správné nářadí vždy po ruce. Vyberte si prodejnu, najděte si to správné nářadí k pronájmu a ihned …"
-    },
-    {
-      "title": "OBI Půjčovna nářadí Zlín-Malenovice | Vítejte v OBI",
-      "url": "https://www.obi.cz/prodejna/zlin-malenovice/pujcovna-naradi",
-      "snippet": "Nemáte po ruce správné nářadí? Pak si ho jednoduše půjčte v OBI! OBI půjčovna nářadí nabízí značkové přístroje v profesionální …"
-    }
-  ]
+  "sources": []
 }

@@ -58,25 +58,25 @@
       "task": "Automatic Speech Recognition",
       "dataset": "WaxalNLP Luganda (held-out 5% of sampled train clips)",
       "metric": "Test WER",
-      "value": 38.3
+      "value": 31.5
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "WaxalNLP Luganda (held-out 5% of sampled train clips)",
       "metric": "Test CER",
-      "value": 8.5
+      "value": 6.3
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "WaxalNLP Luganda (test)",
       "metric": "Test WER",
-      "value": 41.59
+      "value": 34.7
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "WaxalNLP Luganda (test)",
       "metric": "Test CER",
-      "value": 10.66
+      "value": 8.9
     }
   ],
   "sources": []

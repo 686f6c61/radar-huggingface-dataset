@@ -2,56 +2,53 @@
 
 ## Resumen
 
-JIS-1.5 es un modelo de decisión (decision model) desarrollado por TuanPhat que no genera texto: recibe un estado y una pregunta tipada junto con un conjunto de opciones, y devuelve una distribución de probabilidad sobre esas opciones. Está construido sobre el encoder bidireccional mmBERT-base de jhu-clsp, lo que le aporta capacidades multilingües (inglés, vietnamita y chino) y una ventana de contexto de hasta 8.192 tokens completos por pregunta. El modelo resuelve el problema de automatizar decisiones estructuradas —clasificación, preguntas booleanas y puntuaciones ordinales— dentro de pipelines de agentes, sin coste de generación autoregresiva.
+JIS-1.5 es un modelo de decisión (decision model) desarrollado por TuanPhat que, en lugar de generar texto, puntúa opciones suministradas por el usuario a partir de un estado y una pregunta tipada. Devuelve una distribución de probabilidad sobre las opciones candidatas, lo que lo sitúa en la categoría de modelos de clasificación y enrutamiento más que en la de modelos generativos. Su backbone es un encoder bidireccional derivado de jhu-clsp/mmBERT-base, con un bloque compartido de 12 capas que se repite en bucle.
 
-La arquitectura combina un bloque de entrada compartido de seis capas, un bucle compartido de doce capas que puede ejecutarse una, dos o tres veces según el modo (Fast, Deep o Adaptive) y un bloque de salida de cuatro capas, lo que resulta en 22, 34 o 46 aplicaciones de capa por inferencia. Incluye una cabeza lineal compartida de 769 parámetros F32 que puntúa cada opción en el token del corchete de cierre de su marcador. El checkpoint completo tiene 310.885.654 parámetros (306,9 M en FP16 y 3,9 M en F32) y se distribuye en un único archivo safetensors de unos 600 MiB.
+El modelo resuelve un problema concreto: tomar decisiones estructuradas (elección entre alternativas, preguntas booleanas y escalas ordinales) dentro de un único checkpoint y sin generación autoregresiva. Admite hasta 8.192 tokens completos por pregunta, incluyendo estado, opciones, marcadores y tokens especiales, y ofrece tres modos de inferencia (Fast, Deep y Adaptive) que ejecutan una, tres o un número variable de rondas del bloque compartido.
 
-Es relevante ahora porque propone una alternativa determinista y de bajo coste computacional frente a los LLM generativos para tareas de enrutamiento, clasificación y decisión dentro de sistemas multiagente, con modos de profundidad configurables que permiten intercambiar latencia por precisión sin recargar el modelo. Su licencia Apache 2.0 y su empaquetado autocontenido (pesos, configuración y tokenizador incluidos) facilitan el despliegue local.
+Es relevante porque propone una alternativa compacta (310,9 millones de parámetros) a los LLM generativos para tareas de clasificación y enrutamiento multilingüe (inglés, vietnamita y chino), con inferencia local en CPU y CUDA y pesos autocontenidos. La versión 1.5 sustituye el backbone GPT-2 de JIS-1.0 por un encoder multilingüe y eleva el contexto de 1.024 a 8.192 tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder bidireccional mmBERT-base con bucle compartido de 12 capas, bloque de entrada de 6 capas y bloque de salida de 4 capas |
-| Parametros totales | 310.885.654 (306.939.648 FP16 + 3.946.006 F32) |
-| Parametros activos | No aplica (no es MoE); el modo Adaptive ejecuta 22, 34 o 46 aplicaciones de capa según el router |
-| Longitud de contexto | 8.192 tokens completos por pregunta (estado, opciones, marcadores y tokens especiales); entradas mayores lanzan `ValueError` sin truncar |
-| Tipos de cuantizacion | Pesos almacenados en dtypes mixtos FP16/F32; autocast FP16 en CUDA y upcast a F32 en CPU; no se documentan cuantizaciones GGUF/INT8 |
-| Idiomas soportados | Inglés (en), vietnamita (vi), chino (zh) |
+| Arquitectura | Encoder bidireccional mmBERT-base con bloque compartido de 12 capas en bucle (6 capas de entrada, 12 capas repetidas, 4 capas de salida) y cabeza de puntuación de opciones |
+| Parámetros totales | 310.885.654 (incluye router y cabezas auxiliares) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 8.192 tokens completos por pregunta (estado, opciones, marcadores y tokens especiales) |
+| Tipos de cuantización | No disponible (pesos en FP16 y F32 mixtos; autocast FP16 en CUDA, upcast a F32 en CPU) |
+| Idiomas soportados | Inglés, vietnamita, chino |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (un único archivo de 629.695.824 bytes, ~600,52 MiB) |
 
 ## Arquitectura y entrenamiento
 
-JIS-1.5 se apoya en el encoder bidireccional mmBERT-base, un transformer multilingüe sin decodificador autoregresivo. Sobre esa base, el modelo organiza el cómputo en tres bloques: uno de entrada de seis capas compartido, un bucle de doce capas que puede repetirse y un bloque de salida de cuatro capas. El modo Fast ejecuta el bucle una vez (22 aplicaciones de capa), Deep tres veces (34) y Adaptive emplea un router para seleccionar uno, dos o tres rondas por pregunta (hasta 46). La puntuación de opciones se realiza con una única cabeza lineal compartida de 769 parámetros F32 que opera sobre el token del corchete de cierre de cada marcador de candidato, de modo que todas las opciones de una pregunta se evalúan en una sola secuencia empaquetada.
+JIS-1.5 se construye sobre jhu-clsp/mmBERT-base, un encoder bidireccional multilingüe. La arquitectura aplica seis capas de entrada, repite un bloque compartido de 12 capas un número configurable de veces y ejecuta cuatro capas de salida antes de que la cabeza de opciones puntúe los candidatos. Los tres modos ejecutan 22, 34 y 46 aplicaciones de capa respectivamente (una, dos y tres rondas). El modo Adaptive utiliza la representación de la primera ronda para decidir cuántas rondas adicionales aplicar por pregunta.
 
-El tokenizador incluido tiene un vocabulario de 256.000 tokens. Las temperaturas internas son 1.0 para los tres tipos de decisión (`choice`, `noul`, `score`). El modelo soporta tres tipos de pregunta: elección entre al menos dos candidatos con descripción, booleana con P(verdadero) y puntuación ordinal con índice esperado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona una evaluación sobre el checkpoint congelado de la «Phase 4», pero no detalla el proceso de entrenamiento.
+La cabeza de opciones es un scorer lineal compartido de 769 parámetros en F32 que opera sobre el token que contiene el corchete de cierre de cada marcador candidato. Cada pregunta empaqueta su estado y sus candidatos en una única secuencia, lo que permite puntuar todas las opciones de una vez en lugar de forma secuencial como hacía JIS-1.0. El tokenizador incluido tiene un vocabulario de 256.000 tokens. Los pesos se distribuyen en un solo archivo safetensors con 306.939.648 parámetros en FP16 y 3.946.006 en F32. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Decisión estructurada sobre opciones: devuelve distribución de probabilidad, opción ganadora, confianza superior, profundidad ejecutada y recuento de tokens de entrada.
-- Tres tipos de pregunta: `choice` (selección entre candidatos), `noul` (booleana con P(true)) y `score` (nivel ordinal con índice esperado).
-- Modos de inferencia conmutables en el mismo checkpoint: Fast (1 pasada), Deep (3 pasadas) y Adaptive (1-3 pasadas según router).
-- Multilingüe en inglés, vietnamita y chino, heredado del backbone mmBERT.
-- Acepta estados en texto plano o en cualquier valor serializable a JSON.
-- Procesamiento de preguntas múltiples por llamada, evaluadas de forma independiente.
-- No genera texto: la salida es siempre una distribución de probabilidad sobre opciones predefinidas.
-- Capacidad de operar con contexto largo de hasta 8.192 tokens completos por pregunta, útil para estados extensos o descripciones de candidatos detalladas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni visión o audio.
+- Decisiones tipadas en una sola secuencia empaquetada: los tipos `choice` (elección entre al menos dos opciones), `noul` (probabilidad de verdadero/falso) y `score` (índice esperado sobre niveles ordenados).
+- Devolución de distribución de probabilidad sobre las opciones, con confianza superior, profundidad ejecutada y recuento de tokens de entrada.
+- Tres modos de inferencia (Fast, Deep, Adaptive) desde un único checkpoint, con enrutamiento adaptativo por pregunta.
+- Procesamiento de estados en texto plano o valores serializables en JSON.
+- Soporte multilingüe en inglés, vietnamita y chino.
+- Contexto largo de hasta 8.192 tokens completos por pregunta, con rechazo mediante `ValueError` de entradas sobredimensionadas (nunca trunca).
+- Inferencia local en CPU (upcast a F32) y en CUDA con autocast FP16.
+- Pesos, configuración y tokenizador autocontenidos, sin descarga del checkpoint base en tiempo de inferencia.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el mensaje del usuario como estado y un conjunto de equipos (facturación, técnico, etc.) como opciones `choice`, y devuelve el equipo con mayor probabilidad. Es adecuado porque el contexto de 8.192 tokens permite incluir historial de conversación y políticas internas.
-- Clasificación booleana en pipelines de moderación: con preguntas `noul` como «¿el mensaje contiene una solicitud de reembolso?» o «¿el usuario expresa urgencia?», el modelo devuelve P(true) directamente sin generar texto, lo que simplifica el postprocesado.
-- Puntuación de urgencia o severidad: usando el tipo `score` con niveles ordenados («puede esperar», «mismo día», «inmediato»), el modelo devuelve el índice esperado y las probabilidades por nivel, útil para priorización automática en colas de atención.
-- Triage médico multilingüe: los benchmarks reportados sobre CJ Medical (chino, 200.000 decisiones) y VM14K (vietnamita, 12.471 preguntas de opción múltiple) indican que el modelo está pensado para decisiones clínicas estructuradas en esos idiomas.
-- Decisión dentro de sistemas multiagente: un orquestador puede invocar JIS-1.5 para elegir la siguiente herramienta o el siguiente agente entre un conjunto finito de opciones, con el modo Adaptive ajustando la profundidad de cómputo según la dificultad estimada.
-- Evaluación de conformidad y políticas: dada una política y una acción propuesta, el modelo puede responder preguntas booleanas tipadas (`noul`) sobre si la acción cumple cada cláusula, con probabilidades auditables por opción.
-- Extracción de señales estructuradas en batch: al no generar texto y procesar todas las opciones en una sola secuencia, es apto para clasificar grandes volúmenes de registros con latencias de decenas de milisegundos por muestra en GPU T4 (ver sección de rendimiento).
+- Enrutamiento de tickets de soporte: el tipo `choice` permite clasificar un mensaje entrante en equipos (facturación, técnico, etc.) devolviendo la opción de mayor probabilidad, con la ventaja de que no genera texto y el coste por decisión es bajo.
+- Triaje de urgencia: el tipo `score` sobre niveles ordenados ("puede esperar", "mismo día", "inmediato") devuelve el índice esperado, útil para priorizar colas de atención con una señal calibrada.
+- Moderación y filtros booleanos: el tipo `noul` responde preguntas de sí/no (por ejemplo, "¿el cliente solicita un reembolso?") con P(verdadero), lo que encaja en pipelines de reglas y automatizaciones.
+- Clasificación de documentación médica en chino: los resultados de CJ Medical (66,26% en Deep sobre 200.000 decisiones) indican uso viable en tareas de decisión clínica estructurada, siempre con supervisión humana.
+- Preguntas de opción múltiple en vietnamita: el modelo se evaluó en VM14K (38,20% en Fast), por lo que puede emplearse como componente de selección de respuesta en sistemas de evaluación o tutoría.
+- Enrutamiento dentro de agentes: al devolver probabilidades y profundidad ejecutada, puede actuar como selector de herramienta o de siguiente paso en un pipeline multi-etapa, con el modo Adaptive ajustando el coste por consulta.
+- Extracción de decisiones en formularios y encuestas: convertir respuestas libres en etiquetas tipadas (choice/noul/score) para bases de datos estructuradas, aprovechando el contexto de 8.192 tokens para estados largos.
 
 ## Benchmarks y rendimiento
-
-Resultados publicados en la model card sobre el checkpoint congelado de la Phase 4. Los porcentajes corresponden a precisión (accuracy) de JIS-1.5 en cada modo.
 
 | Suite | Decisiones | Fast | Deep | Adaptive |
 |---|---:|---:|---:|---:|
@@ -62,60 +59,47 @@ Resultados publicados en la model card sobre el checkpoint congelado de la Phase
 | CJ Medical, todos los tipos | 200.000 | 65,37% | 66,26% | 66,22% |
 | VM14K, opción múltiple en vietnamita | 12.471 | 38,20% | 36,91% | 37,27% |
 
-Desglose de CJ Medical por tipo de decisión:
-
-| Tipo | Decisiones | Fast | Deep | Adaptive |
+| CJ Medical por tipo de decisión | Decisiones | Fast | Deep | Adaptive |
 |---|---:|---:|---:|---:|
 | Choice | 98.543 | 35,86% | 36,87% | 36,56% |
 | Noul | 98.544 | 95,16% | 95,82% | 96,04% |
 | Score | 2.913 | 56,06% | 60,56% | 60,35% |
 
-Notas de la model card: la cobertura de Hanno fue del 95,49% en cada modo y su precisión principal cuenta 1.078 entradas no codificables como fallos; la precisión médica global está muy influida por los resultados de tipo Noul; JevBench cubre solo los fixtures públicos, sin los casos sellados del leaderboard; Fast Decisions usa datos públicos de dev y reporta decisiones individuales, incluidas conversiones binarias de cabezas multilabel. La comparación con JIS-1.0 (53,70% en Typed Decisions) no es directa porque emplea un protocolo de evaluación distinto.
-
-Rendimiento medido en Kaggle Tesla T4, batch 1, autocast FP16, 32 decisiones CJ Medical pre-tokenizadas (incluye collation, transferencia a GPU e inferencia):
-
-| Modo | p50 (ms/muestra) | p95 (ms/muestra) | Muestras/ms | Muestras/s |
-|---|---:|---:|---:|---:|
-| Fast | 26,73 | 27,89 | 0,0374 | 37,42 |
-| Deep | 65,31 | 68,39 | 0,0153 | 15,31 |
-| Adaptive | 47,66 | 69,19 | 0,0210 | 20,98 |
-
-La model card menciona además un perfil local en RTX 3060 con PyTorch 2.10.0+cu130 y FP16 autocast, pero el texto disponible se corta y no incluye cifras completas.
+La cobertura de Hanno fue del 95,49% en cada modo y su precisión principal cuenta 1.078 entradas no codificables como fallos. La precisión médica global está muy influida por los resultados de Noul. La precisión de JevBench cubre los fixtures públicos sin los casos sellados del leaderboard. Fast Decisions usa los datos públicos de desarrollo y reporta decisiones individuales, incluidas conversiones binarias de cabezas multietiqueta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa unos 600 MiB en disco; con autocast FP16 y activaciones para 8.192 tokens, se estima holgadamente por debajo de 4 GB en GPU, aunque no se publica una cifra oficial de VRAM pico.
-- GPU recomendadas: cualquier GPU con soporte FP16. Los datos publicados se midieron en Tesla T4 y RTX 3060; modelos superiores (A100, H100, RTX 4090, L4) deberían reducir la latencia de forma proporcional.
-- Cabe en GPU de consumo: sí, en RTX 3060 y superiores; también es viable en CPU con upcast a F32, a costa de mayor latencia.
-- Opciones de despliegue: el repositorio incluye `inference.py` con la clase `JIS` y el enum `Mode`, además de `profile_jis.py` y `requirements.txt`. No se documenta integración con vLLM, llama.cpp, Ollama o TGI; el modelo requiere código personalizado (`custom-code`) y no es un pipeline estándar de `transformers` sin ese código.
-- Latencia y throughput: en T4 y batch 1, 26,73 ms/muestra (Fast), 65,31 ms/muestra (Deep) y 47,66 ms/muestra (Adaptive) de mediana; equivalentes a 37,42, 15,31 y 20,98 muestras/s respectivamente.
-- El modelo no trunca entradas: si la pregunta completa supera los 8.192 tokens, el loader lanza `ValueError`, por lo que el pipeline debe trocear o rechazar entradas antes de invocar al modelo.
+- VRAM estimada: el archivo de pesos ocupa ~600,52 MiB, por lo que la inferencia en FP16 requiere aproximadamente 0,6-1 GB de VRAM más el overhead de activaciones; en CPU el modelo se upcastea a F32 (~1,2 GB de RAM).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; los benchmarks se ejecutaron en una Kaggle Tesla T4 con batch 1 y autocast FP16.
+- Cabe en GPU de consumo: sí, en cualquier RTX o GTX moderna con 2 GB o más; también en CPU.
+- Opciones de despliegue: inferencia local mediante el script incluido (`profile_jis.py`, `inference.py`) con `pip install -r requirements.txt`; al ser un modelo de transformers con código personalizado, requiere `trust_remote_code` o el repositorio clonado. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no se proporcionan cifras concretas de latencia o throughput en la información disponible; las mediciones de velocidad se realizaron en T4, batch 1, FP16, con 32 decisiones pre-tokenizadas de CJ Medical e incluyen collation, transferencia a GPU e inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| JIS-1.5 | 310,9 M | 8.192 tokens | Decision model con encoder mmBERT y bucle configurable | Apache 2.0 | Hugging Face (TuanPhat/JIS-1.5) |
-| JIS-1.0 | No disponible | 1.024 tokens | Decision model con backbone GPT-2 de 12 capas y puntuación secuencial de candidatos | No disponible en la información | Hugging Face (TuanPhat/JIS-1.0) |
-| mmBERT-base (jhu-clsp) | No disponible | No disponible | Encoder multilingüe base (fill-mask) | No disponible en la información | Hugging Face (jhu-clsp/mmBERT-base) |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia |
+|---|---:|---|---|---|
+| JIS-1.5 | 310,9 M | 8.192 tokens | Decision model (choice/noul/score) con encoder en bucle | Apache 2.0 |
+| JIS-1.0 | No disponible | 1.024 tokens | Decision model con backbone GPT-2 de 12 capas y puntuación secuencial | No disponible |
+| jhu-clsp/mmBERT-base | No disponible | No disponible | Encoder multilingüe base (modelo del que deriva) | No disponible |
 
-No se dispone de datos de benchmarks de JIS-1.0 bajo el mismo protocolo que JIS-1.5, por lo que la comparación de rendimiento entre ambos no es directa. Tampoco se han identificado en la información proporcionada otros modelos de decisión comparables de la misma categoría.
+La comparación con modelos generativos de propósito general no resulta directa, ya que JIS-1.5 no produce texto y su métrica es la precisión en decisiones tipadas. Frente a JIS-1.0, la versión 1.5 multiplica por ocho el contexto, pasa a un encoder multilingüe y puntúa todas las opciones en una sola secuencia. El dato de 53,70% en Typed Decisions de JIS-1.0 corresponde a un protocolo de evaluación distinto y no es comparable con el 35,85% de JIS-1.5.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni razonamiento explícito; solo devuelve distribuciones sobre opciones predefinidas. No sirve para tareas de generación, resumen o diálogo abierto.
-- Precisión moderada en varias suites: 33-36% en Typed Decisions y Hanno, y 38% en VM14K. El 65% de CJ Medical está muy influido por el tipo Noul (95-96%), mientras que Choice se queda en 35-37% y Score en 56-61%.
-- Riesgo de alucinación estructural: al no generar texto, el riesgo se traslada a asignar probabilidad alta a la opción incorrecta, especialmente en preguntas `choice` con descripciones ambiguas o estados largos.
-- Idiomas limitados a inglés, vietnamita y chino; no se documenta soporte para castellano ni otras lenguas.
-- Límite estricto de 8.192 tokens sin truncado: entradas mayores provocan `ValueError`, lo que exige gestión explícita en producción.
-- Requiere código personalizado (`custom-code`) para cargar el modelo; no es un pipeline estándar de `transformers` sin la clase `JIS` del repositorio.
-- La model card no detalla sesgos conocidos, composición del dataset de entrenamiento ni procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de sesgo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y las fechas de creación y actualización son de noviembre de 2026; se recomienda validar el estado del repositorio antes de adoptarlo en producción.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no publica garantías ni auditorías externas de los resultados de benchmark.
+- No es un modelo generativo: no produce texto libre, solo distribuciones sobre opciones suministradas.
+- Rendimiento modesto en varias suites: 33-36% en Typed Decisions y Hanno, y 38,20% en VM14K en el mejor modo, lo que limita su uso autónomo en producción sin validación adicional.
+- La precisión global en dominios médicos está inflada por los resultados de Noul (95-96%); en Choice y Score los valores son mucho más bajos (35-37% y 56-61%).
+- Entradas que superan los 8.192 tokens provocan `ValueError`; el modelo no trunca, por lo que el pipeline debe gestionar el recorte.
+- El presupuesto de tokens limita el número de opciones que pueden evaluarse en una misma pregunta.
+- Cada pregunta se evalúa por separado; no hay procesamiento conjunto de múltiples preguntas en una sola llamada.
+- Idiomas cubiertos limitados a inglés, vietnamita y chino; el rendimiento en castellano no está evaluado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de código personalizado (`custom-code`), lo que exige revisar el repositorio antes de integrarlo.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración deficiente: las probabilidades devueltas no garantizan una confianza bien calibrada en dominios fuera de los evaluados.
+- No se documentan sesgos específicos ni composición del dataset de entrenamiento, lo que dificulta auditar comportamientos indeseados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TuanPhat/JIS-1.5
-- Modelo anterior JIS-1.0: https://huggingface.co/TuanPhat/JIS-1.0
-- Modelo base mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Salidas de benchmark en Kaggle: https://www.kaggle.com/code/tunphtnguynhu/jis15-benchmark-local/output
+- Versión anterior JIS-1.0: https://huggingface.co/TuanPhat/JIS-1.0
+- Modelo base mmBERT: https://huggingface.co/jhu-clsp/mmBERT-base

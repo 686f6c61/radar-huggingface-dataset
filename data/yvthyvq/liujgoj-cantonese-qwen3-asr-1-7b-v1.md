@@ -2,93 +2,108 @@
 
 ## Resumen
 
-Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1 es un modelo de reconocimiento automático del habla (ASR) especializado en transcribir cantonés a romanización jyutping. Lo desarrolla el usuario Yvthyvq mediante un ajuste fino completo (full fine-tuning) del modelo base Qwen/Qwen3-ASR-1.7B, un modelo de la familia Qwen3 orientado a ASR con aproximadamente 2.038 millones de parámetros.
+Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1 es un modelo de reconocimiento automatico del habla (ASR) especializado en transcribir audio en cantonés a romanizacion Liujgoj, un sistema de romanizacion del cantonés. Lo desarrolla el usuario Yvthyvq mediante un ajuste fino completo (full fine-tuning) del modelo base Qwen/Qwen3-ASR-1.7B, y resuelve un problema muy concreto: la mayoria de modelos ASR genericos transcriben cantonés a caracteres chinos o fallan al producir una representacion romanizada consistente.
 
-El modelo resuelve un problema muy concreto y poco cubierto por los sistemas ASR generalistas: la conversión directa de audio en cantonés a romanización estándar (粵拼), en lugar de a caracteres chinos o a texto en mandarín. Para ello se entrenó sobre unas 39.774 parejas de audio y transcripción en romanización, extraídas de diálogos de películas, con un total inferior a 26 horas de audio.
+El modelo cuenta con 2.038.052.480 parametros (aproximadamente 2,04 mil millones) y se distribuye en formato safetensors con licencia Apache 2.0. Esta entrenado sobre unas 39.774 parejas de audio y texto romanizado, con un total inferior a 26 horas de voz extraidas de dialogos de peliculas, durante 3 epocas sobre una GPU NVIDIA A800 de 80 GB.
 
-Es relevante ahora porque la mayoría de los modelos ASR multilingües tratan el cantonés como una variante del chino y devuelven caracteres, mientras que este modelo produce jyutping de forma nativa. Su licencia Apache 2.0 y su tamaño contenido (1.7B) lo hacen desplegable en hardware de gama alta de consumo y en entornos de investigación lingüística del cantonés.
+Su relevancia actual reside en que ofrece una alternativa especializada frente a modelos multimodales genericos: en la evaluacion del autor sobre 1.014 audios, alcanza un WER del 23,00 % (77,00 % de exactitud), frente al 44,26 % y 38,20 % de las variantes Qwen2.5-Omni-7B-ASR. Es un modelo de nicho, con solo 57 descargas, orientado a investigacion y aplicaciones linguisticas del cantonés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (transformer de audio a texto, arquitectura exacta no detallada en la model card) |
-| Parametros totales | 2.038.052.480 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (la model card advierte de degradacion en audios superiores a 30 segundos) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card solo documenta inferencia en bfloat16) |
-| Idiomas soportados | chino (zh) y cantonés (yue) |
+| Arquitectura | Qwen3-ASR (transformer encoder-decoder para reconocimiento de voz), ajuste fino completo |
+| Parametros totales | 2.038.052.480 (aprox. 2,04 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (audio recomendado en segmentos inferiores a 30 segundos) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | chino (zh) y cantonés (yue); salida en romanizacion Liujgoj |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamano del repo: 12,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen/Qwen3-ASR-1.7B, un sistema de reconocimiento del habla de la familia Qwen3 que emite texto con un prefijo de idioma y el contenido transcrito tras el marcador `<asr_text>`. Sobre esta base se realizó un ajuste fino de todos los parámetros (full fine-tuning), no un ajuste con adaptadores, durante 3 épocas.
+El modelo parte de Qwen3-ASR-1.7B, un sistema ASR basado en transformer que procesa audio y genera texto. Sobre esa base se aplico un ajuste fino completo de todos los parametros (no LoRA ni adaptadores), lo que implica que los 2,04 mil millones de parametros fueron actualizados durante el entrenamiento. La tarea objetivo es la transcripcion de audio en cantonés a romanizacion Liujgoj, un formato de romanizacion distinto del jyutping convencional.
 
-Los datos de entrenamiento consisten en aproximadamente 39.774 pares de audio y romanización jyutping procedentes de diálogos de películas (conjunto vinculado a Yvthyvq/ZoengjYvthgaaij-MouxZaakhdungj-Liujgoj), sumando menos de 26 horas de voz. La configuración documentada es: GPU NVIDIA A800 de 80 GB, batch size 8 con acumulación de gradiente 4 (batch efectivo 32), learning rate 2e-5, optimizador AdamW por defecto de Transformers, precisión bfloat16 y una duración total de entrenamiento de aproximadamente 1 hora y 50 minutos. No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El conjunto de entrenamiento consta de aproximadamente 39.774 pares audio-romanizacion, extraidos de dialogos de varias peliculas y publicados en el dataset Yvthyvq/ZoengjYvthgaaij-MouxZaakhdungj-Liujgoj, con un total inferior a 26 horas de audio. El entrenamiento se realizo durante 3 epocas con batch size 8, acumulacion de gradientes 4 (batch efectivo 32), tasa de aprendizaje 2e-5, optimizador AdamW y precision bfloat16, sobre una NVIDIA A800 de 80 GB, con una duracion total de aproximadamente 1 hora y 50 minutos. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Transcripción de voz en cantonés a romanización jyutping (粵拼), el objetivo principal del ajuste.
-- Reconocimiento de habla en chino y cantonés, heredado de los idiomas declarados del modelo base.
-- Salida con formato estructurado: prefijo `language Chinese<asr_text>` seguido de la transcripción en romanización.
-- Procesamiento de audio mediante la librería `qwen-asr` y la clase `Qwen3ASRModel`.
-- No se documenta soporte de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio de entrada más allá de la transcripción ni modo de pensamiento extendido.
+- Transcripcion de voz en cantonés a romanizacion Liujgoj.
+- Reconocimiento de audio en chino y cantonés (idiomas declarados en la model card).
+- Generacion de texto romanizado con formato consistente segun el ejemplo de salida del autor.
+- Procesamiento de audio de corta duracion (segmentos inferiores a 30 segundos recomendados).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad de vision, audio de entrada mas alla del ASR ni modo thinking.
+- Capacidad multilingue limitada: el autor advierte que el rendimiento en otros idiomas o formatos de transcripcion puede ser deficiente.
 
 ## Casos de uso
 
-- Subtitulado y transcripción de contenido audiovisual en cantonés: el modelo convierte directamente los diálogos de películas y series a jyutping, útil para aprendizaje de la lengua y para corpus lingüísticos anotados fonéticamente.
-- Investigación lingüística del cantonés: generación de transcripciones romanizadas alineadas con audio para estudios de fonética, fonología y variación dialectal, con una tasa de error documentada del 23 % en WER.
-- Creación de material didáctico para estudiantes de cantonés: el jyutping es el sistema de romanización estándar en la enseñanza, y el modelo permite producir transcripciones de audio real a partir de grabaciones.
-- Archivado y digitalización de fondos orales en cantonés: convertir entrevistas, grabaciones históricas o archivos de audio en texto romanizado indexable y buscable.
-- Evaluación comparativa de sistemas ASR para lenguas siníticas: sirve como referencia especializada frente a modelos generalistas como Qwen2.5-Omni-7B-ASR en tareas de romanización.
-- Integración en pipelines de procesamiento de audio por lotes: al ser un modelo de 1.7B con licencia Apache 2.0, puede desplegarse en servidores propios para transcribir grandes volúmenes de audio en cantonés sin depender de servicios externos.
-- Prototipado de asistentes de voz en cantonés: la salida romanizada puede alimentar etapas posteriores de normalización o traducción en aplicaciones de voz.
+- Transcripcion de dialogos de peliculas y series en cantonés: el modelo se entreno precisamente con dialogos cinematograficos, por lo que es adecuado para subtitulado y archivo de material audiovisual en romanizacion Liujgoj.
+- Investigacion linguistica del cantonés: permite generar corpus romanizados de forma automatica para estudios foneticos y lexicos, con una exactitud del 77 % documentada.
+- Creacion de subtitulos en romanizacion para contenido en cantonés: util para plataformas que necesiten una representacion latina del cantonés en lugar de caracteres chinos.
+- Aplicaciones de aprendizaje de idiomas: transcripcion de audio de estudiantes o hablantes para comparar con la romanizacion de referencia.
+- Procesamiento por lotes de archivos de audio cortos: al recomendar segmentos inferiores a 30 segundos, encaja en pipelines que dividen el audio antes de transcribir.
+- Prototipos de busqueda y recuperacion sobre audio en cantonés: la salida romanizada facilita indexacion y busqueda textual de contenido hablado.
+- Evaluacion comparativa de sistemas ASR para cantonés: sirve como referencia especializada frente a modelos multimodales genericos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 1.014 audios de prueba (primeros mil audios del conjunto CanCLID/zoengjyutgaai), con 17.889 palabras de referencia:
+Evaluacion del autor sobre 1.014 audios de prueba (primeros mil audios del dataset CanCLID/zoengjyutgaai):
 
-| Modelo | WER | Accuracy |
+| Metrica | Valor |
+|---|---|
+| Total de palabras de referencia (N) | 17.889 |
+| Palabras correctas (C) | 14.235 |
+| Sustituciones (S) | 2.976 |
+| Eliminaciones (D) | 678 |
+| Inserciones (I) | 461 |
+| WER | 23,00 % |
+| Exactitud | 77,00 % |
+
+Comparativa publicada por el autor:
+
+| Modelo | WER | Exactitud |
 |---|---|---|
 | Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1 | 23,00 % | 77,00 % |
 | Qwen2.5-Omni-7B-ASR | 44,26 % | 55,74 % |
 | Qwen2.5-Omni-7B-ASR-V2 | 38,20 % | 61,80 % |
 
-Desglose de errores del modelo: 2.976 sustituciones, 678 omisiones y 461 inserciones sobre las 17.889 palabras de referencia.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo es exclusivamente de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en bfloat16 ocupan aproximadamente 4 GB (2.038 millones de parámetros), por lo que se estima un consumo de VRAM de entre 5 y 8 GB según longitud de audio y batch.
-- GPU recomendadas: NVIDIA A800 (empleada en el entrenamiento), A100, H100 para despliegue de producción; RTX 4090 y RTX 3090 para inferencia en bfloat16.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más de VRAM en bfloat16; no se documentan requisitos oficiales mínimos.
-- Opciones de despliegue: la model card documenta exclusivamente la librería `qwen-asr` (`pip install -U qwen-asr`) con `Qwen3ASRModel.from_pretrained`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El entrenamiento completo (3 épocas sobre menos de 26 horas de audio) requirió aproximadamente 1 hora y 50 minutos en una A800.
+- VRAM estimada para inferencia: con 2,04 mil millones de parametros en bfloat16 se requieren aproximadamente 4-5 GB de VRAM para los pesos, mas memoria para el procesamiento de audio y el contexto.
+- GPU recomendadas: el autor entreno en NVIDIA A800 de 80 GB; para inferencia bastan GPUs con al menos 8 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090.
+- Opciones de despliegue: la model card documenta la libreria `qwen-asr` con `Qwen3ASRModel.from_pretrained`; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (cantonés romanizado) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER (cantonés, romanizacion) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1 | 2.038 M | no disponible | 23,00 % | Apache 2.0 | Hugging Face |
-| Qwen2.5-Omni-7B-ASR | 7B (aproximado, familia Omni) | no disponible | 44,26 % | no disponible en la informacion | Hugging Face |
-| Qwen2.5-Omni-7B-ASR-V2 | 7B (aproximado, familia Omni) | no disponible | 38,20 % | no disponible en la informacion | Hugging Face |
+| Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1 | 2,04 mil millones | no disponible | 23,00 % | Apache 2.0 | Hugging Face |
+| Qwen2.5-Omni-7B-ASR | 7 mil millones (aprox.) | no disponible | 44,26 % | no disponible en la informacion | Hugging Face |
+| Qwen2.5-Omni-7B-ASR-V2 | 7 mil millones (aprox.) | no disponible | 38,20 % | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de otros sistemas ASR especializados en cantonés en la información proporcionada.
+No se dispone de datos de otros modelos especializados en romanizacion Liujgoj para una comparacion adicional.
 
 ## Limitaciones y advertencias
 
-- El modelo está ajustado exclusivamente para cantonés a romanización jyutping; su rendimiento en otros idiomas u otros formatos de transcripción (por ejemplo, caracteres chinos) puede ser deficiente.
-- La salida incluye siempre el prefijo `language Chinese<asr_text>`, que debe eliminarse explícitamente si se desea solo la romanización.
-- Para audios superiores a 30 segundos puede producirse truncamiento u omisión de palabras; se recomienda segmentar el audio.
-- La precisión depende de la calidad del audio, el ruido de fondo y la velocidad del habla; el WER del 23 % en el conjunto de evaluación implica un margen de error considerable para aplicaciones de producción sensibles.
-- El conjunto de entrenamiento (menos de 26 horas, diálogos de películas) es reducido y de dominio acotado, lo que puede limitar la generalización a otros registros (conversación espontánea, habla técnica, acentos regionales).
-- No se documentan análisis de sesgos ni evaluaciones de robustez fuera del conjunto de prueba indicado.
-- Licencia Apache 2.0, que permite uso comercial, pero se recomienda citar también el modelo base Qwen3-ASR según indica el autor.
-- El número de descargas (30) y de likes (0) es muy bajo, por lo que no existe validación comunitaria amplia del modelo.
+- Modelo de nicho: solo transcribe cantonés a romanizacion Liujgoj; su rendimiento en otros idiomas o formatos de transcripcion puede ser deficiente, segun el propio autor.
+- Audio largo: para audios superiores a 30 segundos pueden producirse truncamientos o palabras omitidas; se recomienda segmentar el audio.
+- Sensibilidad a la calidad del audio: la exactitud varia con el ruido de fondo, la calidad de grabacion y la velocidad del habla.
+- Exactitud del 77 %: implica un 23 % de WER, insuficiente para transcripcion de precision sin revision humana en la mayoria de aplicaciones productivas.
+- Riesgo de alucinacion y errores de sustitucion: 2.976 sustituciones sobre 17.889 palabras de referencia en la evaluacion.
+- Dataset de entrenamiento limitado: menos de 26 horas de audio procedente de dialogos de peliculas, lo que puede reducir la generalizacion a otros dominios (conversacion telefonica, discursos, etc.).
+- Licencia Apache 2.0: permite uso comercial, pero debe respetarse la atribucion al modelo base Qwen3-ASR y citar el trabajo de Qwen Team.
+- Advertencia de procedencia: el modelo es un ajuste fino de un tercero (Yvthyvq) con 57 descargas y 0 likes; conviene validar su calidad en el caso de uso concreto antes de desplegarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yvthyvq/Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Conjunto de evaluación: https://huggingface.co/datasets/CanCLID/zoengjyutgaai
-- Conjunto de entrenamiento (referenciado en la model card): Yvthyvq/ZoengjYvthgaaij-MouxZaakhdungj-Liujgoj (no se proporciona URL directa)
+- Dataset de entrenamiento: https://huggingface.co/datasets/Yvthyvq/ZoengjYvthgaaij-MouxZaakhdungj-Liujgoj
+- Dataset de evaluacion: https://huggingface.co/datasets/CanCLID/zoengjyutgaai

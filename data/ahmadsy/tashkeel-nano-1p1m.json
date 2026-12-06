@@ -67,6 +67,18 @@
       "dataset": "SadeedDiac-25",
       "metric": "DER (CE, %), benchmark evaluator, mark order normalized",
       "value": 3.78
+    },
+    {
+      "task": "Arabic Diacritization",
+      "dataset": "SadeedDiac-25",
+      "metric": "WER (CE, %), benchmark evaluator, mark order normalized",
+      "value": 12.73
+    },
+    {
+      "task": "Arabic Diacritization",
+      "dataset": "SadeedDiac-25",
+      "metric": "DER (w/o CE, %), benchmark evaluator, mark order normalized",
+      "value": 2.25
     }
   ],
   "sources": []

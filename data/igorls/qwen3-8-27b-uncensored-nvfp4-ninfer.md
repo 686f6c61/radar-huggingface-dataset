@@ -2,111 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-NVFP4-NInfer es un artefacto de inferencia publicado por el usuario igorls que empaqueta, en formato nativo `.ninfer`, una conversion del checkpoint abliterado orcarouter/Qwen3.8-27B-Uncensored-NVFP4 junto con el companero de decodificacion especulativa incoai/Qwen3.8-27B-DFlash2. No es un modelo entrenado desde cero ni un ajuste adicional: el autor indica explicitamente que se preservan los embeddings de tokens y la cabeza de salida originales en BF16 y que no se realizo ningun procedimiento adicional de eliminacion de rechazos ni de fine-tuning para esta conversion.
+Qwen3.8-27B-Uncensored-NVFP4-NInfer es un artefacto de inferencia empaquetado en formato propietario `.ninfer` (version 3) por el desarrollador igorls, a partir de los pesos del modelo abliterado Qwen3.8-27B-Uncensored-NVFP4 publicado por OrcaRouter, con el complemento de decodificacion especulativa DFlash2 de Inco AI incluido. No es un modelo entrenado desde cero ni un ajuste fino nuevo: es una conversion y reempaquetado de pesos mixtos NVFP4/FP8 con embeddings de tokens y cabeza de salida completas en BF16, orientado exclusivamente al motor NInfer (fork de igorls) sobre GPUs Blackwell.
 
-El modelo esta pensado para ejecutarse exclusivamente con el fork NInfer de igorls (revision `91ce2f2c73c27ffbff3bd7c43a319f295e9597cc`), un motor que carga el formato `.ninfer` y que no es compatible con Transformers, vLLM, Ollama ni llama.cpp. El artefacto integra el modelo objetivo, los componentes de vision y MTP, una cabeza de propuesta optimizada, el companero DFlash2 y los recursos de tokenizador, plantilla y medios, de modo que no hace falta descargar el checkpoint fuente por separado.
+El modelo subyacente es un transformer multimodal de 27.000 millones de parametros derivado de la familia Qwen3.8, con capacidades de imagen-texto-a-texto, modo de razonamiento y soporte de decodificacion especulativa mediante dos backends alternativos (MTP con cabeza de propuesta optimizada y DFlash2). El empaquetado incluye el modelo objetivo, los componentes de vision y MTP, la cabeza de propuesta optimizada, el companion DFlash2 y los seis recursos de tokenizer, plantilla y medios, de modo que no hace falta descargar checkpoints separados ni empalmar componentes.
 
-La relevancia actual del artefacto es de nicho: demuestra un flujo completo de cuantizacion mixta NVFP4/FP8 con decodificacion especulativa sobre GPU Blackwell (objetivo CUDA `sm_120a`), validado en una RTX PRO 6000 Blackwell Workstation Edition de 96 GB bajo Windows. Su licencia Apache 2.0 y su naturaleza abliterada lo orientan a experimentacion e investigacion, con un soporte de hardware y sistema operativo muy restringido.
+Su relevancia es acotada pero concreta: demuestra un flujo de cuantizacion NVFP4 nativa para hardware Blackwell (sm_120a) con un unico fichero de 26,27 GB, validado en una RTX PRO 6000 Workstation Edition de 96 GB bajo Windows. La contrapartida es fuerte: el formato `.ninfer` no lo cargan Transformers, vLLM, Ollama ni llama.cpp, por lo que su utilidad practica queda restringida a quien adopte el fork NInfer en su revision exacta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no especificada en la model card; derivado de la familia Qwen3.8, con componentes Vision y MTP) |
-| Parametros totales | 27B nominales (segun la denominacion Qwen3.8-27B); recuento exacto no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | 32.768 tokens por peticion en la configuracion de ejemplo (`--max-context 32768`); pool KV de 65.536 tokens compartido entre peticiones; maximo del modelo no disponible |
-| Tipos de cuantizacion | Pesos mixtos NVFP4/FP8; embeddings de tokens y cabeza de salida en BF16; cache KV en FP8 (`--kv-dtype fp8`); existe una variante de cabeza de propuesta en BF16 completo para DFlash2 |
+| Arquitectura | Transformer multimodal (derivado de Qwen3.8), con componentes de vision y MTP; decodificacion especulativa opcional (MTP o DFlash2) |
+| Parametros totales | 27.000 millones (aproximado, segun el nombre del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo del autor; el maximo no esta cualificado para esta release |
+| Tipos de cuantizacion | Pesos mixtos NVFP4/FP8; embeddings de tokens y cabeza de salida en BF16; KV cache en FP8 (`--kv-dtype fp8`) |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.ninfer` (artefacto nativo del motor NInfer); no compatible con safetensors, GGUF, vLLM, Ollama ni llama.cpp |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.ninfer` v3 (contenedor propietario, magic `NINFER\x00\x03`); no compatible con safetensors, GGUF ni otros formatos estandar |
+
+Otros datos del artefacto: fichero `qwen3_8_27b_orcarouter_nvfp4.ninfer`, 26.268.683.012 bytes (26,27 GB / 24,46 GiB), SHA-256 `50f2e407a2a6ee6b049a41de2724119cb4bbcb189ba14445babdd2ff5d56a384`, identidad de motor `qwen3.8-27b-orcarouter/nvfp4`, target CUDA `sm_120a`, tamano del repositorio 52,5 GB.
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base mas alla de su pertenencia a la familia Qwen3.8 y de la presencia de componentes diferenciados: un modulo de Vision para entrada de imagen y video, un modulo MTP (multi-token prediction) y una cabeza de propuesta optimizada para decodificacion especulativa. El artefacto pesa 26.268.462.848 bytes (26,27 GB / 24,46 GiB) y su identidad de motor es `qwen3.8-27b-orcarouter/nvfp4`. Al tratarse de una conversion cuantizada, el pipeline declarado en Hugging Face es `image-text-to-text`, lo que confirma la capacidad multimodal texto-imagen.
+La arquitectura de base es un transformer multimodal de la familia Qwen3.8, con torre de vision para entrada de imagen y video y un modulo MTP (multi-token prediction) para decodificacion especulativa. El autor no documenta la composicion del dataset de preentrenamiento ni el numero de tokens, y no se realizo ningun ajuste fino adicional durante esta conversion: el trabajo de abliteracion (eliminacion de rechazos) y la produccion de los pesos mixtos NVFP4/FP8 corresponde a OrcaRouter. La conversion a `.ninfer` v3 se hizo con la receta `qwen3_8_27b_orcarouter_nvfp4`, explicitamente distinta del script de actualizacion `upgrade_ninfer_v2_to_v3.py`, y preserva embeddings de tokens y cabeza de salida completas en BF16.
 
-En cuanto al entrenamiento, la informacion disponible solo indica que OrcaRouter produjo el modelo abliterado y sus pesos mixtos NVFP4/FP8, y que este release se limita a empaquetar esos pesos para NInfer conservando los embeddings y la cabeza de salida en BF16. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, ni sobre si hubo RLHF o DPO en el modelo original. La innovacion tecnica destacable de este artefacto es la integracion de dos rutas de decodificacion especulativa (MTP con `--draft-tokens 5` y DFlash2 con `--draft-tokens 7`) sobre pesos de 4 y 8 bits, con verificacion de los tokens propuestos por parte del modelo objetivo.
+La innovacion tecnica destacable no esta en el entrenamiento sino en el empaquetado y el runtime. El fichero integra en un solo contenedor el modelo objetivo, vision, MTP, una cabeza de propuesta optimizada, el companion DFlash2 y todos los recursos auxiliares. Sobre esa base, NInfer ofrece dos vias de decodificacion especulativa: MTP con 5 tokens de borrador (`--spec mtp --draft-tokens 5 --lm-head-draft`) y DFlash2 con 7 tokens de borrador, bien con cabeza optimizada (`--lm-head-draft`) o con cabeza de propuesta completa en BF16. El modelo objetivo verifica cada token propuesto, y el autor advierte que distintas anchuras de verificacion seleccionan rutas de kernel en coma flotante diferentes, por lo que no se garantiza una salida identica byte a byte respecto a la decodificacion ordinaria.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino, con plantilla de chat propia incluida en el artefacto.
-- Comprension de imagen y video: el pipeline es `image-text-to-text` y el artefacto contiene los componentes de vision; requiere compilar con `NINFER_BUILD_MEDIA=ON` y arrancar con `--vision`.
-- Salida estructurada: la validacion de integracion incluye comprobacion de salida con JSON Schema.
-- Streaming mediante SSE y reutilizacion de continuaciones a traves de la API de tipo Responses.
-- Control de esfuerzo de razonamiento por peticion mediante el parametro `reasoning_effort` (el ejemplo de la model card usa `"none"`).
-- Decodificacion especulativa con dos backends (MTP y DFlash2) y cabeza de propuesta optimizada, orientada a reducir latencia.
-- Servicio concurrente: la configuracion de ejemplo admite hasta 4 peticiones simultaneas compartiendo un pool KV de 65.536 tokens.
-- Comportamiento abliterated: el modelo base ha sido sometido a un proceso de eliminacion de rechazos por parte de OrcaRouter, lo que modifica su comportamiento por defecto ante peticiones sensibles.
-- No documentado: no se indica soporte de tool calling ni de function calling, ni capacidades de audio.
+- Generacion de texto conversacional multi-turno con plantilla de chat incluida.
+- Razonamiento configurable mediante `reasoning_effort` (el ejemplo de la model card usa `"none"` para desactivarlo).
+- Entrada multimodal imagen-texto-a-texto: requiere compilar NInfer con `NINFER_BUILD_MEDIA=ON`, aportar FFmpeg y libcurl con sus DLLs, y arrancar con `--vision`. Tambien se menciona entrada de video en la descripcion de esa ruta de compilacion.
+- Decodificacion especulativa con dos backends intercambiables (MTP y DFlash2), con cabeza de propuesta optimizada o completa.
+- Servido mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos de idioma.
+- Comportamiento abliterated: los rechazos por politica del modelo original han sido eliminados por OrcaRouter.
+- No se documenta soporte de tool calling, function calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ingles o chino: con 32.768 tokens de contexto por peticion y un pool KV compartido de 65.536 tokens, el modelo puede mantener conversaciones multi-turno largas y atender hasta 4 peticiones concurrentes en una sola estacion de trabajo.
-- Asistente de programacion en produccion local: la medicion publicada sobre un prompt de reparacion de codigo Python (cola con `asyncio.Queue`) alcanza 208,8 tok/s con DFlash2 K=7, lo que permite integrarlo en un bucle de edicion interactiva con latencia baja.
-- Comprension de documentos con imagenes: gracias al componente de vision y al pipeline `image-text-to-text`, se puede usar para extraer informacion de capturas de pantalla, diagramas o documentos escaneados, activando `--vision` y compilando con soporte multimedia.
-- Generacion de datos sinteticos y etiquetado estructurado: la salida validada con JSON Schema permite usarlo como anotador automatico que devuelve campos tipados consumibles por un pipeline posterior.
-- Investigacion en seguridad y alineacion: al ser una variante abliterated, sirve para estudiar diferencias de comportamiento respecto al modelo original en tareas de rechazo, sesgo y robustez, siempre que se documente la procedencia del checkpoint.
-- Prototipado en estacion de trabajo Windows con GPU Blackwell: el flujo cualificado (Visual Studio 2026, CUDA 13.3, `ninfer-serve` y `ninfer-supervisor` con panel que expone decodificacion ordinaria, MTP y DFlash2) permite validar aplicaciones antes de portarlas a otros entornos.
-- Procesamiento por lotes de texto largo: con 2.048 tokens de chunk de prefill y contexto de 32K por peticion, es adecuado para resumir o analizar documentos extensos en un equipo unico.
-- Servicio compatible con OpenAI: al exponer `/v1/chat/completions`, se puede insertar en herramientas existentes que ya hablan ese protocolo sin reescribir el cliente.
+- Servicio de chat autocontenido en workstation Windows con GPU Blackwell: el artefacto arranca con `ninfer-serve` y expone una API compatible con OpenAI en `127.0.0.1:8010`, lo que permite integrarlo en aplicaciones existentes sin adaptar el cliente mas alla del nombre de modelo.
+- Analisis de imagenes en local: con la build de medios y `--vision`, el modelo acepta entrada imagen-texto y responde en texto, util para inspeccion de capturas, diagramas o documentacion escaneada sin salir del equipo.
+- Evaluacion de decodificacion especulativa: el mismo artefacto permite comparar decodificacion ordinaria, MTP con 5 tokens de borrador y DFlash2 con 7, midiendo tasas de aceptacion por carga de trabajo sobre un unico fichero.
+- Generacion de codigo y explicaciones tecnicas: el ejemplo de la model card consulta la interaccion entre `asyncio.Queue.task_done()` y `join()`, un caso representativo de asistencia a desarrolladores con contexto de 32.768 tokens.
+- Procesamiento por lotes con concurrencia moderada: la configuracion de referencia fija `--max-concurrency 4`, `--prefill-chunk 2048` y `--kv-capacity auto`, adecuada para servir varias peticiones simultaneas en una sola GPU de 96 GB.
+- Investigacion sobre alineacion y rechazo: al ser un derivado abliterated, sirve para estudiar como la eliminacion de rechazos afecta a las respuestas en dominios sensibles, siempre con las salvaguardas externas que exige su naturaleza.
+- Despliegue de referencia en hardware Blackwell: util como banco de pruebas de cuantizacion NVFP4 nativa y de KV cache en FP8 sobre `sm_120a`, con reserva de escritorio configurable (`--desktop-reserve-gib 3`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta mediciones de velocidad de generacion sobre un unico prompt de 169 tokens (reparacion de una cola en Python), que se recogen en la seccion de requisitos de hardware. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion de calidad, ni comparaciones numericas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta validacion funcional del artefacto (magic `NINFER\x00\x03` verificable con `python -m tools.artifact.inspect`, carga de pesos correcta en la estacion cualificada) y advierte que la tasa de aceptacion de la decodificacion especulativa no es una metrica de calidad de respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra cerrada. El autor advierte explicitamente que el tamano en disco (26,27 GB) no equivale al uso total de VRAM, ya que las funciones habilitadas, los grafos CUDA, la concurrencia y las caches de contexto requieren memoria adicional.
-- GPU cualificada: RTX PRO 6000 Blackwell Workstation Edition con 96 GB, bajo Windows. Es el unico hardware declarado como validado.
-- Objetivo CUDA: `sm_120a` (Blackwell). El autor indica que las GPU mas pequenas y la operacion a contexto maximo no han sido cualificadas para este release.
-- Cabe en GPU de consumo: no disponible; no se ha cualificado ningun modelo de consumo.
-- Cadena de herramientas: Visual Studio 2026 y CUDA 13.3, compilando el fork NInfer en `x64` con `-DNINFER_BUILD_MEDIA=OFF` para texto y `NINFER_BUILD_MEDIA=ON` (con FFmpeg y libcurl) para imagen y video.
-- Opciones de despliegue: unicamente `ninfer-serve` y `ninfer-supervisor` del fork NInfer. Transformers, vLLM, Ollama y llama.cpp no cargan el formato `.ninfer`.
-- Parametros de servicio de ejemplo: `--max-context 32768 --kv-capacity 65536 --max-concurrency 4 --prefill-chunk 2048 --kv-dtype fp8 --desktop-reserve-gib 3`.
-- Throughput medido (prompt unico de 169 tokens):
-
-| Modo de decodificacion | Velocidad |
-|---|---|
-| Ordinaria | 70,8 tok/s |
-| MTP, K=5, cabeza de propuesta optimizada | 196,0 tok/s |
-| DFlash2, K=7, cabeza de propuesta optimizada | 208,8 tok/s |
-
-- Advertencia del autor sobre decodificacion especulativa: el companero DFlash2 se entreno para el Qwen3.8-27B canonico y su tasa de aceptacion en este derivado depende de la carga de trabajo; distintas anchuras de verificacion seleccionan rutas de kernel en coma flotante distintas, por lo que no se garantiza una salida identica byte a byte respecto a la decodificacion ordinaria. La tasa de aceptacion no es una metrica de calidad de respuesta.
-- Validacion declarada: tokenizacion especifica de la fuente, oraculos numericos BF16 independientes para Linear/LinearTopK, servicio ordinario/MTP/DFlash2, salida con JSON Schema, concurrencia de dos peticiones, comprobacion de lectura de imagen, streaming SSE y reutilizacion de continuaciones.
+- VRAM: el fichero ocupa 26,27 GB en disco, pero el autor advierte explicitamente que el tamano en disco no es el consumo total de VRAM; las funciones activadas, los CUDA graphs, la concurrencia y las caches de contexto requieren memoria adicional.
+- GPU cualificada: RTX PRO 6000 Blackwell Workstation Edition con 96 GB, bajo Windows. No se han cualificado GPUs mas pequenas ni operacion a contexto maximo.
+- Target CUDA: `sm_120a` (arquitectura Blackwell). No se documenta soporte para generaciones anteriores.
+- Toolchain: Visual Studio 2026 y CUDA 13.3, en shell de desarrollador x64.
+- Despliegue: exclusivamente mediante el fork NInfer de igorls, revision `6ad46d87fbeef4573e8ff7fcd59a534e5666fb0a`, con los binarios `ninfer-serve` y `ninfer-supervisor`. No hay soporte para vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Ajuste de memoria: `--kv-capacity auto` dimensiona el pool a partir de la VRAM libre tras la reserva de escritorio; `--clamp-concurrency-to-pool` limita la concurrencia al pool disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre alternativas equivalentes de terceros, por lo que la comparacion se limita a los artefactos citados en la propia model card.
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Uncensored-NVFP4-NInfer (este) | 27B (aprox.) | 32.768 en configuracion de referencia; maximo no cualificado | `.ninfer` v3, solo fork NInfer | Apache 2.0 | Hugging Face, 78 descargas, 1 like |
+| orcarouter/Qwen3.8-27B-Uncensored-NVFP4 | 27B (aprox.) | no disponible | Pesos NVFP4/FP8 de origen (checkpoint fuente) | no disponible en la informacion proporcionada | Hugging Face |
+| incoai/Qwen3.8-27B-DFlash2 | 27B (aprox.) | no disponible | Companion de decodificacion especulativa | no disponible en la informacion proporcionada | Hugging Face |
 
-| Modelo | Relacion | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| igorls/Qwen3.8-27B-Uncensored-NVFP4-NInfer | Artefacto .ninfer objeto de esta ficha | 27B nominales | 32K por peticion en la configuracion de ejemplo | 70,8 tok/s ordinario; 208,8 tok/s con DFlash2 K=7 | Apache 2.0 | Solo motor NInfer, Windows, `sm_120a` |
-| orcarouter/Qwen3.8-27B-Uncensored-NVFP4 | Checkpoint fuente abliterado con pesos NVFP4/FP8 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| incoai/Qwen3.8-27B-DFlash2 | Companero de decodificacion especulativa, no un modelo independiente | no disponible | no disponible | Entrenado para el Qwen3.8-27B canonico | no disponible | Requiere integracion en NInfer para este artefacto |
-
-Otros modelos comparables de la misma categoria: no disponible.
+No se dispone de datos de rendimiento comparado (MMLU, HumanEval, GSM8K u otros) para ninguno de los tres, por lo que la comparativa se limita a parametros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad de formato: el archivo `.ninfer` no se puede cargar con Transformers, vLLM, Ollama ni llama.cpp. Migrar a otro motor exige volver al checkpoint fuente o reconvertir.
-- Dependencia de una revision concreta del fork NInfer (`91ce2f2c73c27ffbff3bd7c43a319f295e9597cc`); otras revisiones pueden no ser compatibles.
-- Plataforma cualificada muy estrecha: Windows, Visual Studio 2026, CUDA 13.3 y GPU Blackwell con objetivo `sm_120a`. No se ha cualificado hardware menor ni el funcionamiento a contexto maximo.
-- El tamano en disco no es el consumo de VRAM. Cualquier planificacion de capacidad debe anadir margen para grafos CUDA, concurrencia y caches de contexto.
-- Modelo abliterated: el proceso de eliminacion de rechazos incrementa el riesgo de generar contenido inapropiado, danino o ilegal segun el contexto de uso. Requiere moderacion externa si se expone a usuarios finales.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad factual en la informacion disponible; debe asumirse el comportamiento tipico de un modelo de 27B sin datos de verificacion.
-- Idiomas: solo ingles y chino declarados. El rendimiento en castellano u otras lenguas no esta documentado.
-- Contexto limitado a 32K tokens por peticion en la configuracion de ejemplo, con un pool KV de 65K compartido entre un maximo de 4 peticiones; solicitudes mas largas o mayor concurrencia pueden degradar el servicio.
-- Decodificacion especulativa no reproducible byte a byte respecto a la decodificacion ordinaria, segun advierte el propio autor; la tasa de aceptacion no mide calidad.
-- Adopcion nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
-- Licencia Apache 2.0 en el artefacto, pero la model card no aclara la licencia de los checkpoints fuente (orcarouter/Qwen3.8-27B-Uncensored-NVFP4 e incoai/Qwen3.8-27B-DFlash2); conviene verificarla antes de un uso comercial.
-- El artefacto tiene fecha de creacion y actualizacion del 12 de septiembre de 2026, con 0 descargas: cualquier problema de integracion detectado por terceros podria no estar documentado.
+- Formato cerrado: el `.ninfer` no lo cargan Transformers, vLLM, Ollama ni llama.cpp; solo el fork NInfer en la revision indicada. Cualquier otro stack requiere reconvertir desde los pesos fuente.
+- Version estricta: las builds actuales de workstation esperan NInfer v3; las subidas anteriores del repositorio eran v2. Hay que verificar el SHA-256 antes de servir.
+- Cualificacion muy estrecha: solo se ha validado en una RTX PRO 6000 Blackwell de 96 GB con Windows. GPUs mas pequenas y contexto maximo no estan cualificados.
+- Modelo abliterated: la eliminacion de rechazos implica ausencia de salvaguardas internas de contenido. En produccion exige filtros y moderacion externos, y evaluacion legal segun el caso de uso.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion; al ser un derivado cuantizado y abliterated, no hay garantia de que el comportamiento coincida con el modelo Qwen3.8 original.
+- Cobertura idiomatica limitada a ingles y chino; el castellano no figura entre los idiomas declarados.
+- Decodificacion especulativa no determinista respecto a la decodificacion ordinaria: distintas anchuras de verificacion usan rutas de kernel distintas, y la aceptacion de DFlash2 depende de la carga de trabajo al haber sido entrenado para el Qwen3.8-27B canonico, no para este derivado.
+- La licencia Apache 2.0 del artefacto no resuelve por si sola las obligaciones que pudieran derivarse de los pesos fuente de OrcaRouter, cuya licencia no consta en la informacion disponible.
+- El autor no documento el dataset de entrenamiento ni el procedimiento de abliteration; la trazabilidad del comportamiento del modelo es parcial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/igorls/Qwen3.8-27B-Uncensored-NVFP4-NInfer
-- Checkpoint fuente abliterado: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored-NVFP4
-- Companero de decodificacion especulativa: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Fork NInfer utilizado (revision fijada): https://github.com/igorls/ninfer/tree/91ce2f2c73c27ffbff3bd7c43a319f295e9597cc
-- Instrucciones de compilacion en Windows: https://github.com/igorls/ninfer/blob/91ce2f2c73c27ffbff3bd7c43a319f295e9597cc/README.md#build-on-windows
-- SHA-256 esperado del artefacto: `003f8c65175e262e66f83a803f7b1d286f7226ede0e672d3b3e5c4b6c75f3e7f`
-- Archivos auxiliares del repositorio: `SHA256SUMS`, `artifact-manifest.json`, `qwen3_8_27b_orcarouter_nvfp4.ninfer.conversion.json`
+- Modelo base (pesos NVFP4 abliterated): https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored-NVFP4
+- Companion de decodificacion especulativa: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Fork del motor NInfer: https://github.com/igorls/ninfer
+- Fichero de sumas SHA-256: https://huggingface.co/igorls/Qwen3.8-27B-Uncensored-NVFP4-NInfer/blob/main/SHA256SUMS
+- Manifiesto del artefacto: https://huggingface.co/igorls/Qwen3.8-27B-Uncensored-NVFP4-NInfer/blob/main/artifact-manifest.json
+- Informe de conversion: https://huggingface.co/igorls/Qwen3.8-27B-Uncensored-NVFP4-NInfer/blob/main/qwen3_8_27b_orcarouter_nvfp4.ninfer.conversion.json

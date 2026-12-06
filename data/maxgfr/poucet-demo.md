@@ -2,117 +2,120 @@
 
 ## Resumen
 
-Poucet-30 demo build es una compilación exploratoria del modelo de lenguaje Poucet-30, desarrollado por maxgfr en el contexto del proyecto neoteny. Se trata de un modelo pequeño de aproximadamente 29,9 millones de parámetros, construido sobre una arquitectura tipo Llama y entrenado sobre el dataset BabyLM-2026-Strict, Wikipedia y un mundo generado propio (neoteny-world). Su propósito no es la generación de texto convencional, sino la investigación en memoria episódica, aprendizaje continuo y autodestilación en modelos de lenguaje de escala reducida.
+Poucet-30 demo build es una compilacion exploratoria del modelo Poucet-30, desarrollado por maxgfr dentro del proyecto neoteny. Se trata de un modelo de lenguaje de tipo transformer con 29,9 millones de parametros, entrenado sobre el dataset BabyLM-2026-Strict junto con Wikipedia y un mundo sintetico generado (neoteny-world). Su proposito no es competir en capacidades generales, sino servir como banco de pruebas para mecanismos de memoria episodica y aprendizaje continuo en modelos pequenos: el modelo escribe y lee "pebbles" (fragmentos de memoria) para recordar hechos que un visitante le cuenta durante una conversacion.
 
-La relevancia de esta demo radica en que implementa un mecanismo de memoria episódica basada en "pebbles" (unidades de memoria direccionables) que permite al modelo recordar hechos introducidos por el visitante durante una sesión, corregirlos y responder preguntas sobre ellos. El modelo se ejecuta íntegramente en el navegador mediante WebAssembly y cuantización GGUF, lo que lo convierte en un caso de estudio sobre inferencia local de bajo coste y sobre cómo un modelo de 30 millones de parámetros puede gestionar memoria de trabajo sin reentrenamiento.
+La relevancia de esta build radica en que demuestra, de forma medible, que un modelo de menos de 30 millones de parametros puede recuperar informacion escrita por un usuario en una sesion previa y responder preguntas sobre ella, algo que la base canonica (maxgfr/poucet) no lograba en absoluto. En concreto, la demo build pasa de un 0,2% a un 41,8% de acierto exacto en preguntas sobre marcos de visitante no vistos durante el entrenamiento, y de un 0,0% a un 57,5% en preguntas sobre hechos corregidos.
 
-Esta compilación concreta parte del modelo canónico maxgfr/poucet (semilla 0, paso 6.000) y se entrena 3.000 pasos adicionales sobre la misma mezcla de datos más líneas escritas tal como las teclearía un visitante. No forma parte del pre-registro experimental y no se leen sobre ella las puertas del experimento original. Los idiomas soportados se limitan al inglés.
+Es importante subrayar que se trata de una build exploratoria, fuera de la pre-registracion del experimento original (prereg-v1), disenada especificamente para la demo en navegador del proyecto neoteny. El modelo canonico del experimento sigue siendo maxgfr/poucet. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según tag `llama`), con memoria episódica externa basada en pointer-network |
-| Parámetros totales | 29.893.120 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (familia llama, segun tags), con modulo de memoria episodica basado en pointer-network |
+| Parametros totales | 29.893.120 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF Q8_0 (usado en la evaluación); safetensors en fp32 |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | GGUF Q8_0 (usado en la evaluacion); safetensors en fp32; no se detallan otras variantes |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo Llama de 29,9 millones de parámetros, según la etiqueta `llama` de la model card. Sobre esta base se añade un mecanismo de memoria episódica descrito en los tags como `pointer-network` y `episodic-memory`: los hechos que el visitante introduce se almacenan como "pebbles" direccionables, y el modelo los recupera mediante un umbral de similitud coseno (τ_open) que decide si una consulta puede leerse de la memoria o debe responderse con "does not know yet". Este mecanismo se complementa con etiquetas como `neoteny`, `continual-learning` y `self-distillation`, que describen el marco experimental del proyecto.
+El modelo es un transformer de 29,9 millones de parametros etiquetado como "llama" en los tags, con un componente adicional de memoria episodica que el autor describe como pointer-network: el modelo escribe hechos en "pebbles" (unidades de memoria) y posteriormente los recupera mediante un mecanismo de direccionamiento por similitud coseno, con un umbral tau_open que decide si un pebble es suficientemente relevante para leerlo. La evaluacion se realizo sobre ficheros Q8_0 dequantizados a fp32.
 
-El entrenamiento parte del modelo canónico maxgfr/poucet (semilla 0, paso 6.000) y añade 3.000 pasos sobre la misma mezcla de datos (BabyLM-2026-Strict, Wikipedia y neoteny-world) más líneas tecleadas al estilo de un visitante. La model card indica que la compilación se leyó como archivos Q8_0 dequantizados a fp32. No se detalla en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es el uso de un umbral bilateral (τ_open 0.594) elegido sobre dev para equilibrar la lectura de hechos declarados frente a la abstención en hechos nunca declarados, en lugar de la regla unilateral pre-registrada (0.870 en esta compilación).
+El entrenamiento parte de la build canonica maxgfr/poucet (semilla 0, paso 6.000) y anade 3.000 pasos adicionales sobre la misma mezcla de datos mas lineas escritas tal como las teclearian los visitantes, con el fin de que la pagina pueda leer de vuelta lo que un visitante le cuenta. Los datasets declarados son BabyLM-community/BabyLM-2026-Strict, wikimedia/wikipedia y maxgfr/neoteny-world. El autor menciona tecnicas de self-distillation y continual-learning en los tags, pero no se detalla en la informacion disponible la composicion exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés y respuesta a preguntas de formato corto (open-book EM).
-- Memoria episódica de sesión: recuerda hechos introducidos como líneas tecleadas y los recupera mediante direccionamiento por similitud coseno.
-- Corrección de hechos: responde con el valor corregido en el 57,5% de las preguntas sobre un hecho que el visitante rectificó después.
-- Abstención explícita: responde "does not know yet" en el 83,3% de las preguntas sobre hechos nunca declarados.
-- Razonamiento de mundo generado: alta precisión en el mundo de desarrollo (G0 open-book EM 85,9%) y en el canon cerrado (94,3%).
-- Competencia lingüística básica en inglés: BLiMP 70,5% sobre 67.000 pares.
-- Ejecución en navegador vía WebAssembly y GGUF, sin servidor.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking.
+- Generacion de texto en ingles a nivel de modelo pequeno (perplejidad humana de 55,0 con memoria desactivada frente a 50,5 de la base canonica).
+- Memoria episodica: escribe hechos que el usuario le cuenta y los recupera en preguntas posteriores mediante direccionamiento por coseno con umbral tau_open.
+- Correccion de hechos: responde con el valor corregido en el 57,5% de las preguntas sobre un hecho que el visitante rectifico despues.
+- Abstención: responde "does not know yet" en el 83,3% de las preguntas sobre hechos que nunca se le contaron.
+- Conocimiento de un mundo sintetico generado (neoteny-world): 85,9% de acierto exacto en libro abierto y 0,8% en libro cerrado sobre un almacen de 2.048 hechos.
+- Conocimiento canonico: 94,3% de acierto exacto en libro cerrado sobre 512 hechos canonicos.
+- Competencia grammatical basica en ingles: 70,5% en BLiMP (67.000 pares).
+- Ejecucion en navegador mediante WebAssembly (tag wasm, in-browser) y demo en Hugging Face Spaces.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Demostración educativa de memoria episódica en el navegador: la página de neoteny carga esta compilación por defecto y permite al visitante introducir hechos y comprobar cómo el modelo los recuerda o se abstiene, sin instalar nada ni enviar datos a un servidor.
-- Investigación en aprendizaje continuo de bajo coste: el modelo sirve como banco de pruebas para estudiar cómo un transformer de 30 millones de parámetros integra información nueva en memoria externa sin reentrenamiento, con métricas de acierto y abstención ya definidas.
-- Estudio de calibración de umbrales de recuperación: los valores τ_open, ε, R y E_cap documentados en `gates.demo.yaml` permiten reproducir experimentos sobre el equilibrio entre lectura y abstención en sistemas de memoria direccionable.
-- Prototipado de asistentes con memoria de sesión en entornos restringidos: al ejecutarse en WebAssembly, encaja en aplicaciones web que necesitan recordar datos del usuario durante una visita sin backend ni conexión.
-- Evaluación de cuantización GGUF Q8_0 en modelos pequeños: la model card reporta lecturas sobre archivos Q8_0 dequantizados a fp32, lo que permite comparar el impacto de la cuantización en un modelo de 30 millones de parámetros.
-- Docencia sobre arquitecturas transformer de escala reducida: el repositorio de 0,3 GB y la licencia Apache 2.0 facilitan su uso en cursos y talleres donde no hay GPU disponible.
-- Investigación sobre alucinación controlada: el contraste entre respuestas correctas, respuestas con etiqueta de hablante ("*CHI:") y abstención permite estudiar modos de fallo en modelos pequeños con memoria externa.
+- Demostracion educativa de memoria episodica en modelos pequenos: la build sirve para mostrar, paso a paso, como un modelo escribe y lee recuerdos en una pagina web interactiva, con el explicador interactivo del proyecto como material didactico.
+- Investigacion en aprendizaje continuo con modelos de bajo coste: permite experimentar con escritura y recuperacion de hechos sin necesidad de GPUs de gama alta, gracias a sus 29,9 millones de parametros y su formato GGUF.
+- Evaluacion de mecanismos de abstención: el modelo esta disenado para decir "does not know yet" cuando no tiene el hecho, lo que lo hace util para estudiar calibracion y rehusamiento en modelos pequenos.
+- Prototipado de asistentes con memoria de sesion en el navegador: al ejecutarse via WebAssembly, puede integrarse en demos web que recuerden lo que el usuario teclea sin enviar datos a un servidor.
+- Estudio de correccion de hechos: el 57,5% de acierto tras una correccion lo convierte en un banco de pruebas para investigar como actualizan informacion los modelos pequenos.
+- Docencia sobre limitaciones de los LLM: sus resultados en BLiMP (70,5%) y su perplejidad permiten ilustrar de forma concreta que un modelo de 30 millones de parametros no alcanza competencia linguistica general.
+- Pruebas de pipeline de cuantizacion GGUF: el modelo se distribuye tambien en GGUF Q8_0, lo que permite validar flujos de conversion y despliegue con llama.cpp en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y comparan la compilación demo con el modelo canónico maxgfr/poucet. Las lecturas se hicieron sobre archivos Q8_0 dequantizados a fp32.
+Resultados publicados por el autor en la model card. La columna "base canonica" corresponde a maxgfr/poucet. Ambos modelos se leyeron como ficheros Q8_0 dequantizados a fp32.
 
-| Medida | Base canónica | Demo build |
+| Medida | Base canonica | Demo build |
 |---|---|---|
-| Sonda de visitante M6 (314 ítems, open-book EM, day path) | 0,0% | 8,6% |
-| Misma sonda sin τ_open | 0,0% | 15,9% |
-| Misma sonda con un pebble enseñado por hecho, sin τ_open | 0,3% | 20,7% |
-| Misma sonda con memoria desactivada | 0,0% | 0,3% |
-| Marcos de test de visitante (30 visitas, 595 preguntas, open-book EM, day path) | 0,2% | 41,8% |
-| Mismos marcos sin τ_open / con pebbles enseñados sin τ_open | 0,2% / 0,2% | 44,5% / 55,5% |
-| Mismos marcos con memoria desactivada | 0,2% | 1,8% |
-| Preguntas sobre hecho corregido (120): valor corregido | 0,0% | 57,5% |
+| Sonda de visitante M6 (314 items, EM libro abierto, ruta de dia) | 0,0% | 8,6% |
+| Sonda M6 sin tau_open | 0,0% | 15,9% |
+| Sonda M6 con un pebble ensenado por hecho, sin tau_open | 0,3% | 20,7% |
+| Sonda M6 con memoria desactivada | 0,0% | 0,3% |
+| Marcos de test de visitante (30 visitas, 595 preguntas, ruta de dia) | 0,2% | 41,8% |
+| Marcos de test sin tau_open / con pebbles ensenados sin tau_open | 0,2% / 0,2% | 44,5% / 55,5% |
+| Marcos de test con memoria desactivada | 0,2% | 1,8% |
+| Preguntas sobre un hecho corregido (120): valor corregido | 0,0% | 57,5% |
 | Preguntas sobre hechos nunca declarados (240): "does not know yet" | 87,5% | 83,3% |
-| Mismas preguntas: lectura de otro pebble | 0,0% | 9,6% |
-| Respuestas mostradas con etiqueta de hablante ("*CHI:") | 100% (se muestra respuesta en 9,4% de las preguntas) | 0% |
-| Control de mundo dev (80 hechos, day path) | 3,8% | 67,5% |
-| G0 open-book EM, mundo dev, store de 2.048 (closed book) | 84,4% (1,0%) | 85,9% (0,8%) |
-| Canon EM (closed book, 512 hechos) | 93,4% | 94,3% |
+| Igual, pero la lectura indica memoria (respuesta de otro pebble) | 0,0% | 9,6% |
+| Respuestas mostradas con etiqueta de hablante de transcripcion | 100% (se muestra respuesta en el 9,4% de las preguntas) | 0% |
+| Control de mundo de desarrollo (80 hechos, ruta de dia) | 3,8% | 67,5% |
+| G0: EM libro abierto, mundo de desarrollo, almacen de 2.048 (libro cerrado) | 84,4% (1,0%) | 85,9% (0,8%) |
+| EM canonico (libro cerrado, 512 hechos canonicos) | 93,4% | 94,3% |
 | BLiMP (67.000 pares) | 70,1% | 70,5% |
-| Perplejidad humana, memoria desactivada (262.144 tokens dev) | 50,5 | 55,0 |
+| Perplejidad humana, memoria desactivada (262.144 tokens de desarrollo) | 50,5 | 55,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en Q8_0 (modelo de 29,9 millones de parámetros); el repositorio completo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de VRAM; también funciona en CPU.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 2060, RTX 4090) y en iGPU modernas; el caso de uso principal es la ejecución en navegador vía WebAssembly.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp/Ollama mediante el archivo GGUF, y el runtime WebAssembly del proyecto neoteny para el navegador. La model card menciona `text-generation-inference` en los tags.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de 29,9 millones de parametros, el modelo en fp32 ocupa aproximadamente 120 MB; en Q8_0, alrededor de 30 MB. Cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3060, RTX 4090) es mas que suficiente. Tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas las integradas.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama mediante el fichero GGUF, y ejecucion en navegador via WebAssembly (tag wasm). El modelo esta marcado como endpoints_compatible y text-generation-inference.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Poucet-30 demo build | 29,9 M | no disponible | Apache 2.0 | Memoria episódica, ejecución en navegador |
-| Poucet-30 canónico (maxgfr/poucet) | ~29,9 M (no confirmado) | no disponible | Apache 2.0 | Base pre-registrada del experimento |
-| BabyLM-2026-Strict (referencia de dataset) | no aplica | no aplica | no disponible | Corpus de entrenamiento de referencia |
+La informacion disponible no incluye comparaciones con otros modelos de la misma categoria. La unica comparacion documentada es contra el propio modelo base canonico maxgfr/poucet, que se recoge en la tabla de benchmarks.
 
-No se dispone en la información proporcionada de resultados de benchmarks de modelos alternativos de la misma categoría para establecer una comparativa cuantitativa. Los únicos datos comparables son los del modelo base canónico, incluidos en la tabla de benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Poucet-30 demo build | 29,9 M | no disponible | apache-2.0 | Hugging Face, GGUF, navegador |
+| Poucet-30 canonico (maxgfr/poucet) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Compilación exploratoria fuera del pre-registro `prereg-v1`: no se leen sobre ella las puertas del experimento y no debe citarse como resultado confirmado.
-- El modelo solo soporta inglés; no hay capacidades multilingües documentadas.
-- Rendimiento bajo en la sonda M6 de ítems libres (8,6% en day path): el direccionamiento falla en muchos casos y el umbral τ_open descarta el 65% de las cosines correctas.
-- Riesgo de lectura cruzada: en el 9,6% de las preguntas sobre hechos nunca declarados, el modelo responde con información de otro pebble en lugar de abstenerse.
-- La regla unilateral τ_open original se derivó sobre una muestra nula contaminada; los valores corregidos (0,694 en la base canónica, 0,681 en esta compilación) difieren de los publicados.
-- Los demás parámetros del día (ε, R, E_cap) se derivaron con lecturas bloqueadas por ese umbral y, al recalcularse sobre una muestra limpia, fallan la puerta W3 en dev y bajan una pregunta en la sonda.
-- La perplejidad humana empeora 4,5 puntos respecto a la base canónica (55,0 frente a 50,5).
-- El modo chat (`?mode=chat`) mejora un 13,3% las preguntas del test de visitante, pero reduce "does not know yet" en 2,5 puntos en preguntas nunca declaradas.
-- Licencia Apache 2.0 permite uso comercial, pero el estado exploratorio y las limitaciones de idioma y memoria desaconsejan su uso en producción sin validación adicional.
-- No se documentan sesgos específicos, pero al entrenarse sobre BabyLM y Wikipedia en inglés, cabe esperar los sesgos propios de esas fuentes.
+- Build exploratoria fuera de la pre-registracion prereg-v1: el autor indica explicitamente que no se lee ninguna puerta del experimento sobre ella y que el modelo canonico sigue siendo maxgfr/poucet.
+- Rendimiento absoluto bajo: 8,6% de acierto exacto en la sonda M6 y 41,8% en los marcos de test de visitante. El propio autor la describe como "un paso hacia una pagina que lee lo que teclean los visitantes, no una solucion".
+- Dependencia del umbral tau_open: el umbral de 0,594 se eligio sobre el conjunto de desarrollo con una regla bilateral; el autor documenta que la regla unilateral pre-registrada se derivo sobre una muestra nula contaminada y que, sobre una nula limpia, daria 0,681 en esta build.
+- Fuga de memoria entre pebbles: en el 9,6% de las preguntas sobre hechos nunca declarados, la lectura devuelve una respuesta procedente de otro pebble.
+- Conocimiento linguistico limitado: 70,5% en BLiMP y perplejidad humana de 55,0, coherente con un modelo de 30 millones de parametros. No es apto para generacion de texto general de calidad.
+- Solo ingles: el unico idioma declarado es en.
+- Riesgo de alucinacion y de respuestas incorrectas incluso con memoria activa: el 42,5% de las preguntas sobre hechos corregidos no devuelve el valor corregido.
+- Sin soporte documentado de tool calling, agentes, vision ni audio.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias y el modelo no esta pensado para produccion.
+- Longitud de contexto no disponible: no se puede planificar su uso en conversaciones largas sin verificar este dato en el repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxgfr/poucet-demo
-- Modelo base canónico: https://huggingface.co/maxgfr/poucet
-- Demo en navegador: https://maxgfr.github.io/neoteny/
-- Space de Hugging Face: https://huggingface.co/spaces/maxgfr/poucet
-- Repositorio del proyecto neoteny: https://github.com/maxgfr/neoteny
+- Modelo base canonico: https://huggingface.co/maxgfr/poucet
+- Space de demostracion: https://huggingface.co/spaces/maxgfr/poucet
+- Demo web: https://maxgfr.github.io/neoteny/
+- Explicador interactivo: https://maxgfr.github.io/neoteny/explain/
+- Paper (DOI): https://doi.org/10.5281/zenodo.24843308
+- Paper (PDF): https://maxgfr.github.io/neoteny/paper/neoteny-technical-report.pdf
+- Codigo: https://github.com/maxgfr/neoteny
+- Coleccion neoteny: https://huggingface.co/collections/maxgfr/neoteny-6b12fef5515611af368a47da
+- Informe final: https://github.com/maxgfr/neoteny/blob/main/docs/REPORT.md
 - Issue de la demo build: https://github.com/maxgfr/neoteny/issues/24
-- Issues posteriores al cierre: https://github.com/maxgfr/neoteny/issues/47 y https://github.com/maxgfr/neoteny/issues/48
-- Documentación de la build: `docs/DEMO-BUILD.md` (en el repositorio)
-- Documentación de host: `docs/HOST.md` (en el repositorio)
-- Dataset de entrenamiento principal: https://huggingface.co/datasets/BabyLM-community/BabyLM-2026-Strict
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset del mundo generado: https://huggingface.co/datasets/maxgfr/neoteny-world
+- Issue del ultimo experimento: https://github.com/maxgfr/neoteny/issues/54
+- Dataset BabyLM-2026-Strict: https://huggingface.co/datasets/BabyLM-community/BabyLM-2026-Strict
+- Dataset neoteny-world: https://huggingface.co/datasets/maxgfr/neoteny-world

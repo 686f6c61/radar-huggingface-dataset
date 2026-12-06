@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "fbaldassarri/allenai_Llama-3.1-Tulu-3-8B-SFT-auto_gptq-int8-gs64-asym",
+  "slug": "fbaldassarri-allenai_llama-3-1-tulu-3-8b-sft-auto_gptq-int8-gs64-asym",
+  "author": "fbaldassarri",
+  "url": "https://huggingface.co/fbaldassarri/allenai_Llama-3.1-Tulu-3-8B-SFT-auto_gptq-int8-gs64-asym",
+  "created_at": "2026-12-06T14:47:14.000Z",
+  "updated_at": "2026-12-06T14:48:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "gptq",
+    "auto-gptq",
+    "autogptq",
+    "pytorch",
+    "causal-lm",
+    "autoround",
+    "auto-round",
+    "intel-autoround",
+    "intel",
+    "woq",
+    "weights-only-quantization",
+    "tulu",
+    "allenai",
+    "8-bit",
+    "conversational",
+    "en",
+    "base_model:allenai/Llama-3.1-Tulu-3-8B-SFT",
+    "base_model:quantized:allenai/Llama-3.1-Tulu-3-8B-SFT",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2933395456,
+  "parameters_human": "2.93B",
+  "storage_bytes": 11532796510,
+  "storage_human": "11.5 GB",
+  "context_length": null,
+  "base_model": "allenai/Llama-3.1-Tulu-3-8B-SFT",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tesla to streamline its AI chip design work, Musk says | Reuters",
+      "url": "https://www.reuters.com/business/autos-transportation/tesla-streamline-its-ai-chip-design-work-musk-says-2025-08-07/",
+      "snippet": "Aug 7, 2025 · Bloomberg News says Dojo supercomputer team being disbanded Musk says doesn't make sense to divide resources …"
+    }
+  ]
+}

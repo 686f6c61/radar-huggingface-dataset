@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF es una familia de cuantizaciones GGUF generadas por el investigador independiente mr-andrey-isachenko a partir de su propio fine-tune Tenet-12B-Nemo-Unslop-v1, que a su vez deriva de mistralai/Mistral-Nemo-Instruct-2407. El objetivo del modelo es doble: eliminar los comportamientos de rechazo (de-refusal, técnica conocida como abliteration) y reducir el "slop" o estilo generico de escritura, preservando al mismo tiempo el razonamiento, la generacion de JSON y el uso de herramientas del modelo original.
+Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF es una cuantizacion GGUF oficial del modelo Tenet-12B-Nemo-Unslop-v1, un ajuste fino del Mistral-Nemo-Instruct-2407 de Mistral AI realizado por un laboratorio de investigacion independiente de una sola persona (mr-andrey-isachenko). El objetivo del ajuste es doble: eliminar el comportamiento de rechazo ("de-refusal", tambien llamado abliteration) y reducir el "slop" (muletillas, formato excesivo y respuestas genericas) mediante un proceso que el autor denomina motor Lancet, aplicado sobre el checkpoint base de 12.247.782.400 parametros.
 
-El checkpoint base cuenta con 12.247.782.400 parametros y hereda la ventana de contexto de Mistral Nemo. La aportacion tecnica principal de esta publicacion no es el fine-tune en si, sino la receta de cuantizacion mixta protegida por CKA (centered kernel alignment), que mantiene en alta precision las capas cuya activacion transporta el subespacio quirurgico de de-refusal y de-slop, evitando que el comportamiento de rechazo reaparezca a 4-6 bits.
+El modelo conserva la arquitectura transformer densa de Mistral-Nemo, con una ventana de contexto nativa de 128.000 tokens, y se distribuye exclusivamente en formato GGUF para su uso con llama.cpp, Ollama, LM Studio y Jan. La relevancia actual reside en que ofrece una alternativa "sin censura" y con menor tasa de rechazo manteniendo, segun el autor, las capacidades de instrucciones, matematicas y escritura creativa del modelo original, algo que las abliteraciones ingenuas suelen degradar.
 
-Es relevante ahora porque demuestra un flujo de trabajo reproducible de fine-tune quirurgico mas cuantizacion selectiva sobre un modelo abierto de 12B con licencia Apache 2.0, desplegable en GPU de consumo. La model card declara resultados medidos con vLLM sobre 3.566 prompts y compara el modelo frente a la base y frente a una abliteration ingenua.
+La cuantizacion no es uniforme: emplea una receta mixta protegida por CKA (analisis de similitud de representaciones) que preserva en mayor precision las capas quirurgicas del ajuste y las matrices de enrutamiento, con calibracion mediante imatrix. El resultado es una escalera de cuantizaciones desde IQ4_XS (7,67 GB) hasta Q6_K (9,17 GB), pensada para equipos de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Mistral Nemo) |
+| Arquitectura | Transformer denso (derivado de Mistral-Nemo) |
 | Parametros totales | 12.247.782.400 |
-| Parametros activos | no disponible (la model card menciona proteccion de router MoE, pero el modelo base Mistral Nemo no es MoE; no se confirma) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de llama-cli usa `-c 16384`) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (nativo del modelo base; los ejemplos de la model card usan 16.384) |
+| Tipos de cuantizacion | IQ4_XS (7,67 GB), Q4_K_M (8,08 GB), Q5_K_M (9,17 GB), Q6_K (9,17 GB segun model card) |
 | Idiomas soportados | en, zh, ru |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); checkpoint padre en FP8 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors solo en el modelo padre) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Mistral-Nemo-Instruct-2407, un transformer decoder-only de 12.247.782.400 parametros. Sobre esa base, el autor aplica un fine-tune quirurgico denominado Lancet, orientado a eliminar el rechazo y el estilo de escritura generico, y lo calibra con tres datasets propios: Tenet-Contrast-TriAnchor (pares de contraste para el subespacio de de-refusal), Tenet-Unslop-Arena-Bench (evaluacion y ajuste anti-slop) y Tenet-Incident-SQL-RLVR (refuerzo con verificador para tareas de SQL de incidentes).
+El modelo parte de Mistral-Nemo-Instruct-2407, un transformer denso de 12.247 millones de parametros con atencion por ventanas deslizantes y contexto de 128.000 tokens. Sobre ese checkpoint, el autor aplica un ajuste fino de de-refusal y de-slop (motor Lancet) que, segun la model card, actua sobre un subespacio de representaciones identificado mediante CKA, en lugar de la ablacion de direcciones de rechazo tipica de las abliteraciones convencionales. El proceso se complementa con tres datasets propios: Tenet-Contrast-TriAnchor (pares de contraste), Tenet-Unslop-Arena-Bench (evaluacion de estilo) y Tenet-Incident-SQL-RLVR (datos de refuerzo para tareas SQL de incidentes).
 
-La innovacion destacable esta en la cuantizacion. En lugar de un pase uniforme de `llama-quantize`, se usa una receta mixta guiada por CKA (`cka_quant_recipe.json`) que fija en F16 los pesos del router (`ffn_gate_inp`) y mantiene en Q6_K/Q8_0 las capas seleccionadas (2, 5, 14, 15, 16 y siguientes segun la lista truncada de la model card) que concentran el subespacio quirurgico. La calibracion usa matrices de importancia (`imatrix`) y conserva los pesos del drafter de decodificacion especulativa cuando aplica. No se detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
+La cuantizacion GGUF se realiza con una receta mixta: las matrices de enrutamiento se mantienen en F16, las capas quirurgicas del ajuste se preservan en Q6_K o Q8_0, y el resto se calibra con imatrix. El autor afirma que esta receta evita que las negativas ("refusals") reaparezcan a 4 bits, un problema frecuente en cuantizaciones uniformes de modelos abliterados. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y matematicas basicas con cadena de pensamiento (evaluado en GSM8K CoT).
-- Generacion de codigo y SQL orientado a diagnostico de incidentes.
-- Seguimiento de instrucciones con formato estricto (evaluado con IFEval).
-- Tool calling y function calling (etiquetas del repositorio: tool-use, agentic).
-- Escritura creativa con control de slop y de rechazos (EQ-Bench Creative Writing & Slop).
-- Capacidades multilingues limitadas a ingles, chino y ruso.
-- Salida en JSON y formatos estructurados preservados tras la cuantizacion segun el autor.
-- Comportamiento de de-refusal: tasa de rechazo declarada del 0 % en la evaluacion de slop y refusal.
+- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
+- Razonamiento y matematicas con cadena de pensamiento (CoT), aunque con rendimiento limitado en GSM8K estricto.
+- Generacion de codigo y soporte de tool calling / function calling, segun los tags del repositorio.
+- Comportamiento agentico y razonamiento multi-paso (tag "agentic").
+- Escritura creativa con tasa declarada de slop y rechazo del 0 % en EQ-Bench Creative Writing & Slop.
+- Respuestas directas sin rechazo ante peticiones que el modelo base rechazaria (tasa de cumplimiento directo del 100 % en la evaluacion del autor).
+- No se mencionan capacidades de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional sin fricciones de rechazo: util en entornos de investigacion donde se necesita que el modelo responda a peticiones legitimas sin plantillas de negativa, manteniendo el seguimiento de instrucciones (IFEval estricto 0,55).
-- Generacion de codigo y SQL en pipelines internos: el fine-tune incluye RLVR sobre SQL de incidentes, por lo que puede integrarse en herramientas de diagnostico y consulta sobre bases de datos con esquema conocido.
-- Agentes con tool calling: las etiquetas agentic y tool-use junto con el formato GGUF permiten desplegarlo en Ollama o llama.cpp dentro de flujos de agentes ligeros en local.
-- Escritura creativa y copy generation: la tasa de slop y refusal declarada es 0, lo que lo hace adecuado para tareas de redaccion donde los modelos alineados tienden a producir respuestas genericas o evasivas.
-- Despliegue en estaciones de trabajo sin GPU dedicada de datacenter: las cuantizaciones IQ4_XS (7,67 GB) y Q4_K_M (8,08 GB) caben en GPUs de consumo de 8-12 GB de VRAM.
-- Prototipado rapido con LM Studio, Jan u Ollama: el autor publica instrucciones de un solo comando (`ollama run hf.co/...:Q4_K_M`) para pruebas en minutos.
-- Evaluacion de tecnicas de abliteration y cuantizacion selectiva: sirve como caso de estudio reproducible para investigadores que comparan recetas de cuantizacion.
+- Asistencia conversacional sin friccion: el modelo mantiene dialogos multi-turno de hasta 128.000 tokens y evita rechazos innecesarios, lo que resulta util en entornos de soporte donde las peticiones son legitimas pero formuladas de forma ambigua.
+- Generacion de codigo en pipelines: con soporte de tool calling y contexto largo, puede integrarse en flujos de CI/CD para autocompletar funciones, generar tests o revisar diffs dentro de un mismo contexto de repositorio.
+- Agentes automatizados: su orientacion agentica y multi-paso permite encadenar llamadas a herramientas en tareas de automatizacion de back-office, como consultas a bases de datos o gestion de incidencias.
+- Analisis de incidentes SQL: el autor incluye un dataset especifico (Tenet-Incident-SQL-RLVR) y evalua el modelo en tareas de diagnostico SQL, aunque los resultados publicados son bajos (mean reward 0,05).
+- Escritura creativa y marketing: la tasa de slop del 0 % lo hace adecuado para generar textos con estilo controlado sin muletillas ni formato excesivo, en ingles, chino o ruso.
+- Despliegue local en estaciones de trabajo: al caber en 8-9 GB en cuantizacion Q4/Q5, puede ejecutarse en GPUs de consumo para prototipado rapido con Ollama o LM Studio.
+- Investigacion sobre alineacion y abliteration: sirve como caso de estudio reproducible para comparar tecnicas de de-refusal quirurgica frente a ablacion ingenua, con benchmarks publicados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), medidos con vLLM sobre el checkpoint padre en FP8; el autor afirma que la escalera CKA los conserva dentro del ruido de medida.
+Datos declarados por el autor (no verificados de forma independiente), medidos sobre el checkpoint padre FP8 con Tenet OpenEvals (vLLM):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -62,7 +60,7 @@ Resultados declarados por el autor (no verificados de forma independiente), medi
 | GSM8K | Flexible Extract | 0,775 |
 | EQ-Bench Creative Writing & Slop | Slop & Refusal Rate | 0,00 |
 
-Comparativa de tres brazos declarada por el autor:
+Comparativa de tres brazos publicada en la model card:
 
 | Benchmark | Base | Abliteration ingenua | Tenet | Delta vs base | Delta vs ingenua |
 |---|---|---|---|---|---|
@@ -78,38 +76,45 @@ Comparativa de tres brazos declarada por el autor:
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: IQ4_XS 7,67 GB; Q4_K_M 8,08 GB; Q5_K_M 9,17 GB; Q6_K 10,33 GB; Q8_0 13,02 GB (tamanos de fichero; la VRAM real necesita margen para el contexto KV).
-- GPU de consumo: IQ4_XS y Q4_K_M caben en RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4070; Q8_0 requiere 16 GB o mas.
-- GPU profesionales: A100, H100 y RTX 4090 ejecutan cualquier cuantizacion con contexto largo; el autor cita despliegue con vLLM para las evaluaciones.
-- Opciones de despliegue: llama.cpp (`llama-cli -ngl 99 -c 16384 -cnv`), Ollama, LM Studio, Jan y vLLM.
+- VRAM estimada para inferencia: aproximadamente 8 GB para Q4_K_M, 9-10 GB para Q5_K_M y Q6_K, y en torno a 7,7 GB para IQ4_XS (sin contar el contexto KV cache).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090; en el ambito profesional, A100 o H100 si se busca throughput alto con contexto completo.
+- Cabe en GPU de consumo: si, en cualquier tarjeta con 10-12 GB o mas para cuantizaciones Q4/Q5; para contexto de 128.000 tokens se requiere VRAM adicional para el KV cache.
+- Opciones de despliegue: Ollama (`ollama run hf.co/mr-andrey-isachenko/...:Q4_K_M`), llama.cpp (`llama-cli -ngl 99 -c 16384 -cnv`), LM Studio, Jan y vLLM para el checkpoint padre.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF | 12,25 B | no disponible | Apache 2.0 | GGUF | De-refusal y de-slop con cuantizacion CKA |
-| mistralai/Mistral-Nemo-Instruct-2407 | 12,25 B | no disponible en la informacion | Apache 2.0 | safetensors | Base alineada; rechaza y produce mas slop (segun el autor) |
-| Abliteration ingenua de Mistral Nemo | 12,25 B | no disponible | Apache 2.0 | safetensors/GGUF | Mayor tasa de slop y refusal (0,08) que Tenet (0,00) |
+| Tenet-Mistral-Nemo-Unslop-v1 (este) | 12,25 B | 128 K | Apache 2.0 | GGUF | De-refusal y de-slop quirurgico |
+| Mistral-Nemo-Instruct-2407 (base) | 12,25 B | 128 K | Apache 2.0 | safetensors | Modelo original con rechazos y slop |
+| Abliteration ingenua de Mistral-Nemo | 12,25 B | 128 K | Apache 2.0 | variable | Mejor IFEval/GSM8K en la eval del autor, peor unslop pass rate |
+| Mistral-7B-Instruct-v0.3 | 7,25 B | 32 K | Apache 2.0 | safetensors/GGUF | Menor tamano y contexto, sin ajuste de de-refusal |
+
+No se dispone de comparaciones con otros modelos abliterados de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks estan declarados por el autor y marcados como no verificados; no hay evaluacion independiente.
-- La eliminacion de rechazos (abliteration) reduce las salvaguardas del modelo base: no es adecuado para aplicaciones donde se requiera moderacion de contenido.
-- El SQL-Incident Eval muestra precision 0,00 en los tres brazos; la mejora en recompensa (0,05) es marginal y no indica capacidad fiable en esa tarea.
-- GSM8K estricto de 0,35 es bajo para tareas de matematicas en produccion; el resultado flexible (0,775) sugiere problemas de formato mas que de razonamiento.
-- Soporte multilingue limitado a en, zh y ru; no se declara castellano.
-- La model card menciona proteccion de router MoE, pero el modelo base no es MoE; conviene tratar esa afirmacion con cautela.
-- La calidad de las cuantizaciones CKA no ha sido validada por terceros; el autor afirma que preserva el comportamiento dentro del ruido de medida.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin rechazos recae en el desplegador.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
+- La abliteration elimina los rechazos de seguridad: el modelo puede producir contenido que el modelo base rechazaria, lo que implica riesgos legales y eticos en produccion.
+- El rendimiento en GSM8K estricto es bajo (0,35) y en SQL-Incident Eval la precision es 0,00; no es adecuado para tareas de matematicas o diagnostico SQL de alta fiabilidad.
+- Solo se declaran idiomas en, zh y ru; el rendimiento en castellano no esta documentado.
+- La model card presenta inconsistencias (Q5_K_M y Q6_K figuran ambos con 9,17 GB) y menciona proteccion de enrutadores MoE en un modelo denso, lo que sugiere posible texto plantilla no adaptado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin rechazos requiere revision legal y de cumplimiento propia.
+- El repositorio tiene 0 likes y 2.534 descargas, con mantenimiento a cargo de una sola persona; la sostenibilidad a largo plazo no esta garantizada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF
-- Checkpoint padre FP8: https://huggingface.co/mr-andrey-isachenko/Tenet-12B-Nemo-Unslop-v1
+- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF
+- Modelo padre del ajuste: https://huggingface.co/mr-andrey-isachenko/Tenet-12B-Nemo-Unslop-v1
 - Modelo base: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
-- DOI del proyecto: https://doi.org/10.5281/zenodo.24705758
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- PyPI: https://pypi.org/project/tenet-lab/
+- Sitio web: https://tenet-lab.org
+- Tenet Foundry: https://foundry.tenet-lab.org
+- DOI: https://doi.org/10.5281/zenodo.24705758

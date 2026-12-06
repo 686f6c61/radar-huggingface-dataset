@@ -79,31 +79,5 @@
       "value": 59.41
     }
   ],
-  "sources": [
-    {
-      "title": "Login | Hochschule Luzern",
-      "url": "https://www.hslu.ch/de-ch/service-sites/login-switch/",
-      "snippet": "Das Webportal «MyCampus» bietet Studierenden und Dozierenden Zugang zu Informationen aus dem schulisch-administrativen …"
-    },
-    {
-      "title": "MyCampus | Hochschule Luzern",
-      "url": "https://mycampus.hslu.ch/de-ch/",
-      "snippet": "Passwort vergessen? Das Webportal bietet Studierenden und Dozierenden Zugang zu Informationen aus dem schulisch …"
-    },
-    {
-      "title": "Bei ILIAS anmelden: HSLU ILIAS - begeistert",
-      "url": "https://elearning.hslu.ch/ilias/login.php",
-      "snippet": "Du findest deine zugewiesenen Kurse und Gruppen unter «Meine HSLU → Meine Kurse und Gruppen». Füge dort die gewünschten …"
-    },
-    {
-      "title": "MyCampus | Hochschule Luzern",
-      "url": "https://mycampus.hslu.ch/en/",
-      "snippet": "The web portal gives students and lecturers access to information concerning the educational administration."
-    },
-    {
-      "title": "Login | Lucerne University of Applied Sciences and Arts",
-      "url": "https://www.hslu.ch/en/service-sites/login-switch/",
-      "snippet": "Das Webportal «MyCampus» bietet Studierenden und Dozierenden Zugang zu Informationen aus dem schulisch-administrativen …"
-    }
-  ]
+  "sources": []
 }

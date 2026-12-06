@@ -2,48 +2,53 @@
 
 ## Resumen
 
-Qwen3-14B-Recurse es un modelo publicado en Hugging Face por el usuario Rumiii bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un ajuste fino (fine-tune) o derivado del modelo base Qwen3-14B, de la familia Qwen3 desarrollada por Alibaba. La model card publicada es practicamente vacia: unicamente incluye la etiqueta de licencia y una captura de pantalla, sin texto descriptivo, sin especificaciones tecnicas ni datos de entrenamiento.
+Qwen3-14B-Recurse es un ajuste fino (fine-tune) del modelo Qwen3-14B de Alibaba Qwen, publicado por el usuario Rumiii bajo licencia Apache 2.0. Su proposito especifico es mejorar la fiabilidad en el uso de herramientas (tool calling o function calling), con un enfasis particular en la recuperacion ante fallos: cuando una llamada a una funcion devuelve un error, el modelo es capaz de leer el mensaje, diagnosticar el problema y corregir los argumentos, cambiar de herramienta, reintentar o solicitar informacion adicional al usuario, en lugar de repetir el mismo error o abandonar la tarea.
 
-No hay informacion publica sobre el proceso de entrenamiento, el dataset utilizado, las capacidades especificas anadidas ni las modificaciones realizadas sobre el modelo base. El nombre "Recurse" sugiere alguna relacion con razonamiento recursivo o iterativo, pero se trata de una inferencia no confirmada por el autor.
+El modelo conserva la arquitectura transformer causal densa del Qwen3-14B original, con 14.768.307.200 parametros totales (aproximadamente 14,8 mil millones) y una longitud de contexto nativa de 32.768 tokens. Mantiene el modo de razonamiento (thinking) de la familia Qwen3, en el que el modelo genera etiquetas think antes de actuar, y es compatible de forma directa con la plantilla de chat, el formato de llamadas a herramientas y las herramientas de despliegue del modelo base.
 
-El modelo cuenta con 0 descargas y 0 likes en el momento de la consulta, y fue creado el 25 de noviembre de 2026. Su relevancia practica es limitada al no existir documentacion tecnica, benchmarks ni ejemplos de uso publicados por el autor.
+Es relevante ahora porque los flujos agenticos en produccion fallan con frecuencia no por falta de capacidad de razonamiento, sino por una gestion deficiente de los errores de las herramientas. Este ajuste aborda explicitamente ese punto debil, ademas de incorporar entrenamiento para resistir inyecciones de instrucciones ocultas en las salidas de las herramientas, algo critico en pipelines donde el modelo consume datos de fuentes externas no confiables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, heredada de Qwen3-14B) |
-| Parametros totales | no disponible (presumiblemente 14B por el identificador) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal denso (familia Qwen3), fine-tune con LoRA fusionado en pesos bf16 |
+| Parametros totales | 14.768.307.200 (aproximadamente 14,8B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (el modelo base Qwen3-14B admite cuantizaciones GGUF/AWQ/GPTQ, pero el autor no las detalla) |
+| Idiomas soportados | en (ingles, segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (repo de 29,5 GB, bf16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por el identificador del repositorio, se asume que parte de Qwen3-14B, un transformer denso de 14 mil millones de parametros desarrollado por Alibaba, pero el autor no confirma ni detalla esta base ni las modificaciones aplicadas.
+El modelo parte de Qwen3-14B, un transformer causal denso con atencion por cabezas de consulta agrupadas (GQA) y sesgo de atencion QK-Norm, entrenado originalmente por Alibaba Qwen con un corpus multilingue masivo y sometido a fases de post-entrenamiento con RLHF y aprendizaje por preferencias. Sobre esa base, Rumiii aplico un ajuste fino supervisado con LoRA que posteriormente fusiono en los pesos bf16, de modo que el resultado es un checkpoint denso estandar sin adaptadores separados. La libreria de referencia es transformers (se requiere la version 4.51.0 o superior para Qwen3) y el ajuste se realizo con Unsloth, segun las etiquetas del repositorio.
 
-Tampoco hay datos sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La ausencia de documentacion impide verificar cualquier innovacion tecnica.
+Los datos de entrenamiento declarados son dos conjuntos: `igidn/tool-failure-recovery`, orientado a escenarios donde una herramienta devuelve errores y el modelo debe recuperarse, y `Salesforce/xlam-function-calling-60k`, un corpus de referencia para function calling. El entrenamiento incluye el formato nativo de llamadas a herramientas de Qwen3 (bloques tool_call) con soporte para multiples llamadas en un mismo turno, y refuerza el modo thinking mediante las etiquetas think antes de la accion. La model card menciona ademas entrenamiento para ignorar instrucciones inyectadas en las salidas de las herramientas y para mantener la configuracion del sistema en confidencialidad. No se especifica el numero de tokens de entrenamiento ni la composicion exacta de las muestras.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- Se desconoce si mantiene las capacidades del modelo base Qwen3-14B (generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades multilingues).
-- No hay evidencia publicada de soporte de agentes, multi-step reasoning ni modos especiales como thinking mode.
-- No se puede confirmar soporte de vision, audio ni otras modalidades.
+- Generacion de texto conversacional con saludos calidos y respuestas directas y enfocadas en la tarea.
+- Function calling preciso en el formato nativo de Qwen3 (bloques tool_call), incluyendo multiples llamadas en un mismo turno.
+- Recuperacion ante fallos de herramientas: lee el mensaje de error, corrige argumentos, cambia de herramienta, reintenta, solicita datos al usuario o declara que la tarea no puede completarse.
+- Razonamiento en modo thinking (etiquetas think) antes de actuar, con conmutador `enable_thinking` heredado de Qwen3.
+- Modo no-thinking para respuestas de menor latencia.
+- Resistencia a inyeccion de instrucciones presentes en las salidas de las herramientas.
+- Capacidades agenticas multi-paso dentro de un bucle de agente con herramientas y mensajes de tipo tool.
+- Soporte de tool calling y function calling a traves de la plantilla de chat de transformers.
+- Capacidad multilingue limitada al ingles segun la model card (el modelo base Qwen3-14B es multilingue, pero el autor solo declara en).
+- No se declaran capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Evaluacion experimental: el modelo puede emplearse en entornos de investigacion para comparar su comportamiento frente al Qwen3-14B original, aunque sin documentacion sobre que cambia exactamente.
-- Pruebas de fine-tuning: sirve como punto de partida para experimentar con ajustes adicionales, dado que la licencia Apache 2.0 permite uso y modificacion.
-- Reproduccion de pipelines: al estar basado presumiblemente en Qwen3-14B, puede integrarse en infraestructuras ya preparadas para esa familia de modelos (vLLM, TGI) si los pesos son compatibles.
-- Analisis de modelos derivados: util para estudiar como fine-tunes sin documentacion se comportan frente al modelo base en tareas de razonamiento.
-- Despliegue interno no critico: en escenarios donde la trazabilidad del modelo no sea requisito, puede probarse en tareas genericas de generacion de texto.
-- Benchmarking comparativo: como muestra adicional en estudios sobre la calidad de fine-tunes publicados sin model card detallada.
-
-En todos los casos, la falta de documentacion y de benchmarks obliga a validar el comportamiento empiricamente antes de cualquier uso en produccion.
+- Agentes de atencion al cliente con integracion de CRM: el modelo puede encadenar llamadas a herramientas (consulta de pedidos, gestion de devoluciones, envio de correos) y, cuando una API devuelve un error de validacion, corregir los parametros y reintentar sin escalar al humano, gracias al entrenamiento especifico en recuperacion de fallos.
+- Automatizacion de operaciones con APIs externas: en pipelines donde las APIs cambian de esquema o devuelven errores transitorios, el modelo lee la respuesta de error y ajusta la llamada (por ejemplo, cambia el nombre de un campo o el tipo de un argumento) en lugar de fallar en silencio.
+- Asistentes de ingenieria integrados en CI/CD: el modelo puede invocar herramientas de compilacion, ejecucion de tests y consulta de logs; si un comando falla, interpreta el mensaje de error y propone o ejecuta la correccion con argumentos distintos.
+- Agentes de investigacion con acceso a buscadores y bases de datos: la ventana de 32.768 tokens permite mantener el historial de llamadas y resultados, y la resistencia a inyeccion reduce el riesgo de que contenido malicioso en una pagina web secuestre el comportamiento del agente.
+- Automatizacion de soporte interno de TI: el modelo gestiona tickets invocando herramientas de directorio activo, gestion de inventario o sistemas de ticketing, y ante un error de permisos o de identificador inexistente solicita al usuario el dato correcto.
+- Orquestacion de flujos financieros o de back office: llamadas a APIs de conciliacion, consulta de estado de pagos y reintentos controlados con correccion de argumentos, con trazabilidad del razonamiento en modo thinking para auditoria.
+- Evaluacion y desarrollo de frameworks agenticos: al ser compatible de forma directa con Transformers, vLLM, SGLang, llama.cpp y Ollama, sirve como banco de pruebas para comparar estrategias de recuperacion de errores frente al Qwen3-14B original.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +56,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Para un modelo de ~14B en precision FP16 se requieren aproximadamente 28 GB de VRAM; en cuantizacion de 8 bits, en torno a 14-16 GB; en 4 bits, alrededor de 8-10 GB. Estas cifras son estimaciones genericas para modelos de ese tamano, no confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con A100 40/80 GB, H100 y, en cuantizaciones bajas, RTX 4090 (24 GB) o RTX 3090 (24 GB).
-- Cabe en GPU de consumo: probablemente en cuantizacion de 4 u 8 bits en GPUs con 16-24 GB, aunque no hay confirmacion del autor ni pesos publicados en formato GGUF.
-- Opciones de despliegue: no disponible. Si los pesos son compatibles con la familia Qwen3, podrian usarse vLLM, TGI, llama.cpp u Ollama, pero no hay evidencia de que se hayan publicado pesos en dichos formatos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 29,5 GB solo para los pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 32 GB de VRAM y 40-48 GB para contextos largos.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 16 GB de pesos, viable en GPUs de 24 GB con contexto moderado.
+- VRAM estimada en cuantizacion de 4 bits (si se generan pesos GGUF/AWQ, no publicados por el autor): en torno a 8-9 GB de pesos, viable en GPUs consumer de 12-16 GB.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB para bf16 en produccion; RTX 4090 (24 GB) o RTX 3090 para cuantizaciones de 8 bits o contextos reducidos.
+- Cabe en GPU consumer: si, en configuraciones cuantizadas (8 bits en 24 GB; 4 bits en 12-16 GB), siempre que se generen o encuentren pesos cuantizados, ya que el repositorio solo publica safetensors en bf16.
+- Opciones de despliegue: Transformers (4.51.0 o superior), vLLM, SGLang, llama.cpp y Ollama segun la model card; tambien text-generation-inference por la etiqueta del repositorio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rumiii/Qwen3-14B-Recurse | no disponible (~14B presumible) | no disponible | Apache 2.0 | Practicamente inexistente | Hugging Face, 0 descargas |
-| Qwen3-14B (Alibaba) | 14B | no disponible en esta ficha | Apache 2.0 | Model card completa y benchmarks publicos | Amplia |
-| Fine-tunes comunitarios de Qwen3-14B | ~14B | Variable | Apache 2.0 | Variable, habitualmente detallada | Comunidad Hugging Face |
+| Qwen3-14B-Recurse | 14,8B | 32.768 | Tool calling con recuperacion de fallos | Apache 2.0 | Hugging Face (Rumiii) |
+| Qwen/Qwen3-14B | 14,8B | 32.768 | Proposito general, thinking y no-thinking | Apache 2.0 | Hugging Face (oficial) |
+| Qwen3-8B | 8,2B (aproximado) | 32.768 | Proposito general, menor coste de inferencia | Apache 2.0 | Hugging Face (oficial) |
+| Modelos especializados en function calling de la familia Llama o Mistral | variable | variable | Tool calling | licencias variables | Hugging Face |
 
-La comparativa se limita a la familia de origen porque no hay datos tecnicos del modelo que permitan contrastarlo con alternativas de otras familias.
+La comparativa se limita a parametros, contexto y licencia, ya que no hay datos de benchmarks publicados para el modelo ajustado que permitan una comparacion de rendimiento. Frente al Qwen3-14B original, la diferencia principal es el entrenamiento especifico en recuperacion de errores de herramientas y en resistencia a inyeccion; frente a modelos de menor tamano como Qwen3-8B, ofrece mayor capacidad a costa de aproximadamente el doble de requisitos de memoria.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre entrenamiento, datos, evaluacion ni cambios respecto al modelo base.
-- Riesgo elevado de comportamiento impredecible al no existir benchmarks ni validacion publica.
-- Se desconoce si el fine-tune introduce sesgos adicionales o degrada capacidades del Qwen3-14B original.
-- Riesgo de alucinacion no evaluado; sin datos de evaluacion no puede acotarse.
-- Idiomas soportados no declarados; no se puede garantizar un rendimiento multilingue concreto.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion dificulta la trazabilidad y el cumplimiento en entornos regulados.
-- Sin descargas ni validacion de la comunidad: no hay evidencia de que el modelo funcione correctamente.
-- No recomendado para produccion sin una evaluacion interna exhaustiva previa.
+- La model card solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado y puede degradarse respecto al modelo base multilingue.
+- Riesgo de alucinacion inherente a los modelos de 14B, especialmente en razonamientos largos en modo thinking; conviene validar las llamadas a herramientas antes de ejecutarlas en produccion.
+- El modelo base Qwen3 puede presentar sesgos presentes en sus datos de entrenamiento; el ajuste fino no los corrige y puede reforzar sesgos de los datasets de function calling utilizados.
+- Aunque se entrena para resistir inyeccion de instrucciones en salidas de herramientas, no es una garantia absoluta; se recomienda sandboxing y validacion de esquemas en el orquestador.
+- El repositorio solo publica pesos en safetensors bf16 (29,5 GB); no hay cuantizaciones oficiales, lo que limita el despliegue en hardware modesto sin conversion previa.
+- El uso comercial esta permitido por la licencia Apache 2.0, pero se recomienda revisar las condiciones del modelo base Qwen3-14B, tambien Apache 2.0, y de los datasets empleados en el ajuste.
+- El modelo tiene un numero muy bajo de descargas (72) y ningun like en el momento de la consulta, por lo que carece de validacion comunitaria extensa; para produccion conviene evaluarlo contra el Qwen3-14B original en el dominio concreto.
+- El bucle de agente debe acotarse (la propia model card limita a cinco iteraciones en el ejemplo) para evitar bucles infinitos de reintentos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rumiii/Qwen3-14B-Recurse
-- Modelo base presumible (Qwen3-14B): no se ha proporcionado enlace directo en la informacion disponible.
-- Paper, blog, repositorio o demo del autor: no disponible.
+- Modelo en Hugging Face: https://huggingface.co/Rumiii/Qwen3-14B-Recurse
+- Modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
+- Dataset de recuperacion de fallos de herramientas: https://huggingface.co/datasets/igidn/tool-failure-recovery
+- Dataset xLAM function calling: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
+- Paper de referencia Qwen3 (arXiv 2505.09388): https://arxiv.org/abs/2505.09388
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

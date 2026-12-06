@@ -2,91 +2,95 @@
 
 ## Resumen
 
-El modelo `ror-set-point-set-model-mmbert-base-mask` es un cross-encoder de emparejamiento de entidades desarrollado por adambuttrick para la resolución de afiliaciones institucionales contra el registro ROR (Research Organization Registry). No es un modelo generativo: es un cabezal de clasificación sobre un encoder `jhu-clsp/mmBERT-base` que, dado un texto de afiliación y un conjunto de candidatos ROR, asigna a cada candidato la probabilidad de que la cadena lo nombre. Forma parte de una arquitectura de dos etapas junto al retriever `ror-set-point-retriever-e5-base` y una indexación léxica.
+El modelo `ror-set-point-set-model-mmbert-base-mask` es un cross-encoder de extraccion de caracteristicas desarrollado por adambuttrick para la resolucion de afiliaciones institucionales contra el Research Organization Registry (ROR). Dado un string de afiliacion (por ejemplo, el pie de autoria de un articulo cientifico) y un conjunto de candidatos ROR, el modelo asigna a cada candidato la probabilidad de que el string nombre esa organizacion. Forma parte del pipeline de "ROR set point matching", donde un retriever genera los candidatos y este modelo decide cuales son correctos.
 
-La innovación principal es su formulación como "set model": lee la cadena y todos los candidatos en una única secuencia de entrada (`[CLS] string [SEP] record 1 [SEP] record 2 [SEP] ...`), lo que permite al modelo aprender reglas comparativas entre candidatos (por ejemplo, etiquetar el hospital pero no la universidad que aparece en su nombre). La variante "mask" aplica una máscara de mención durante el entrenamiento que excluye de la pérdida ciertos negativos ambiguos, reduciendo el sesgo hacia instituciones retenidas para evaluación.
+Arquitectonicamente es un fine-tuning de `jhu-clsp/mmBERT-base`, un encoder multilingue de tipo ModernBERT con 306,9 millones de parametros totales. El modelo procesa el string y todos los candidatos en una unica entrada con formato `[CLS] string [SEP] record 1 [SEP] record 2 [SEP] ...`, lo que le permite aprender reglas comparativas entre candidatos (por ejemplo, distinguir el hospital de la universidad que aparece en su nombre). La salida se calibra mediante Platt scaling para producir probabilidades interpretables.
 
-Con 306,9 millones de parámetros y un formato de pesos safetensors de 0,8 GB, es un modelo compacto orientado a producción de pipelines de enlazado de entidades bibliográficas. Su licencia MIT y su compatibilidad con Text Embeddings Inference lo hacen desplegable en infraestructura propia sin restricciones comerciales.
+Es relevante porque aborda un problema recurrente en bibliometria y ciencia de datos: la desambiguacion de afiliaciones institucionales a gran escala. El modelo se entrena con juicios de un modelo docente de pesos abiertos (StartLux-Decision v1.1 27B Instant) sobre 3,76 millones de pares (string, registro ROR), lo que lo convierte en una pieza completamente abierta dentro de una cadena de procesamiento tambien abierta. Su licencia MIT facilita la integracion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT) con cabezal lineal de scoring por candidato |
+| Arquitectura | Transformer encoder (ModernBERT), cross-encoder con cabeza lineal de scoring por candidato |
 | Parametros totales | 306.939.648 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo base multilingue; incluye datos sinteticos no latinos) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Modelo base | jhu-clsp/mmBERT-base |
+| Pipeline | feature-extraction |
+| Tamano del repo | 2,2 GB |
+| Dataset de entrenamiento | adambuttrick/ror-set-point-matching-train-validation-test |
+| Calibracion | Platt scaling (a = 2,3029, b = -3,2924) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `jhu-clsp/mmBERT-base`, un encoder de la familia ModernBERT, y añade un cabezal lineal que puntúa cada candidato a partir de la media de los estados de sus tokens. La puntuación se calibra mediante una función logística fija `p = 1 / (1 + exp(-(a × score + b)))`, y la respuesta final son todos los candidatos con `p ≥ 0,5`; una respuesta vacía indica que la cadena no nombra ninguna organización. La entrada concatena la cadena de afiliación y todos los candidatos en una sola secuencia, lo que habilita el razonamiento comparativo entre candidatos.
+El modelo parte de `jhu-clsp/mmBERT-base`, un encoder de la familia ModernBERT, y anade una cabeza lineal que puntua cada candidato a partir de la media de los estados de sus tokens. La entrada concatena el string de afiliacion y todos los candidatos (aproximadamente 38: top 32 del retriever mas top 10 lexico no duplicado) en una sola secuencia separada por tokens `[SEP]`. Esta lectura conjunta permite al modelo aprender comparaciones entre candidatos en lugar de puntuar cada par de forma aislada.
 
-El entrenamiento se organiza en dos etapas sobre el dataset `adambuttrick/ror-set-point-matching-train-validation-test`. La etapa 1 combina 167.533 cadenas con juicios de un teacher (top-32 del retriever más registros juzgados, hasta 42 candidatos) y 130.882 cadenas sintéticas en alfabetos no latinos con el top-32 del retriever. La etapa 2 usa 16.448 cadenas con instituciones no vistas, con el top-32 del retriever más el top-10 léxico. Las etiquetas ausentes entre los candidatos se sustituyen por un candidato aleatorio no etiquetado (663 casos). Se excluyen las cadenas del teacher que enlazan con un registro retenido con `p ≥ 0,5` y las cadenas sintéticas que nombran instituciones retenidas (2.871).
-
-La innovación técnica destacable es la máscara de mención: se elimina un candidato de la pérdida cuando su objetivo es inferior a 0,5, su registro no es positivo en ninguna fila de entrenamiento y la cadena lo menciona (nombre, etiqueta o alias normalizado de 6 o más caracteres, o acrónimo de 3 o más caracteres con la misma capitalización). Esto evita que el modelo aprenda a rechazar registros retenidos que en realidad sí aparecen en el texto, un sesgo habitual en evaluaciones con conjuntos de retención.
+El entrenamiento se estructura en dos etapas. La etapa 1 usa juicios del modelo docente StartLux-Decision v1.1 27B Instant sobre 3.763.451 pares (string, registro ROR), que se calibran con Platt scaling sobre el logit del docente; se anaden ademas 133.749 strings sinteticos no latinos. En esta etapa se aplica una "mascara de mencion" que elimina algunos negativos de la perdida. La etapa 2 realiza un ajuste supervisado sobre 20.170 strings de los conjuntos `affiliations` y `openalex_sample` con etiquetas reales, usando el top 32 del retriever mas el top 10 del indice lexico como candidatos. La calibracion final transforma cada score en probabilidad mediante `p = 1 / (1 + exp(-(a·score + b)))`, y se considera respuesta valida todo candidato con `p >= 0,5`.
 
 ## Capacidades
 
-- Emparejamiento de cadenas de afiliación con registros ROR, devolviendo probabilidades calibradas por candidato.
-- Razonamiento comparativo entre candidatos dentro de una misma secuencia de entrada (desambiguación de instituciones homónimas o anidadas).
-- Detección de ausencia de organización: devuelve conjunto vacío cuando ningún candidato supera el umbral de 0,5.
-- Manejo de menciones mediante nombres, etiquetas, alias y acrónimos normalizados.
-- Procesamiento por lotes en GPU con throughput medido de 128 cadenas por segundo en una NVIDIA H200 en lotes con padding.
-- Integración con `text-embeddings-inference` y endpoints compatibles.
-- No soporta generación de texto, tool calling, agentes ni capacidades multimodales: es un modelo de extracción de características y clasificación.
+- Puntuacion de candidatos ROR: asigna una probabilidad calibrada a cada registro candidato de que el string de afiliacion lo nombre.
+- Razonamiento comparativo entre candidatos: al leer todos los candidatos en una misma entrada, puede aplicar reglas como "etiquetar el hospital pero no la universidad que aparece en su nombre".
+- Deteccion de ausencia de organizacion: una respuesta vacia (ningun candidato con `p >= 0,5`) indica que el string no nombra ninguna organizacion.
+- Extraccion de caracteristicas: pipeline `feature-extraction` con soporte para text-embeddings-inference y endpoints compatibles.
+- Cobertura multilingue y no latina: el entrenamiento incluye 133.749 strings sinteticos no latinos.
+- Integracion en pipelines de entity linking: disenado para operar como etapa de re-ranking dentro de un sistema retriever-mas-cross-encoder.
+- No soporta tool calling, agentes ni generacion de texto: es un modelo discriminativo de scoring.
 
 ## Casos de uso
 
-- Desambiguación de afiliaciones en repositorios bibliográficos: dado un registro de publicación con la afiliación de cada autor, el modelo resuelve el identificador ROR correcto entre los candidatos recuperados, permitiendo enlazar autores con instituciones de forma fiable en bases como Crossref u OpenAlex.
-- Normalización de metadatos de financiación: las agencias y universidades citadas en agradecimientos y grants se resuelven contra ROR para agregar métricas de financiación por institución.
-- Deduplicación de registros institucionales: al comparar variantes de nombre (traducciones, acrónimos, errores tipográficos) contra los candidatos recuperados, el modelo asigna probabilidad a cada variante y facilita la consolidación de entidades.
-- Enriquecimiento de pipelines de ciencia de datos: integración en procesos ETL que ingieren artículos y necesitan poblar campos estructurados de institución sin intervención manual, aprovechando el throughput de 128 cadenas por segundo en H200.
-- Construcción de grafos de colaboración institucional: la resolución precisa de afiliaciones permite generar aristas autor-institución correctas para análisis de redes de coautoría y movilidad investigadora.
-- Verificación de afiliaciones en revisiones editoriales: detección de afiliaciones que no corresponden a ninguna organización registrada (conjunto vacío) o que apuntan a instituciones inexistentes, como control de calidad en flujos de publicación.
-- Procesamiento multilingüe de afiliaciones no latinas: el entrenamiento con 130.882 cadenas sintéticas en alfabetos no latinos permite aplicar el modelo a afiliaciones en cirílico, árabe o CJK dentro de pipelines de indexación global.
+- Desambiguacion de afiliaciones en bases bibliograficas: dado el pie de autoria de un articulo, el modelo recibe los candidatos del retriever y devuelve los ROR correctos con probabilidad calibrada, permitiendo normalizar la institucion de cada autor a escala de millones de registros.
+- Enriquecimiento de datos de publicaciones cientificas: integrado en pipelines ETL que procesan OpenAlex, Crossref o PubMed, asigna identificadores ROR estables a cada afiliacion para facilitar analisis de colaboracion institucional.
+- Construccion de grafos de colaboracion institucional: al normalizar afiliaciones a ROR, permite agregar coautoria por institucion sin duplicados por variantes de nombre (por ejemplo, "Univ. Tokyo" frente a "University of Tokyo").
+- Evaluacion de calidad de metadatos editoriales: el modelo puede auditar afiliaciones ya etiquetadas y senalar discrepancias cuando la probabilidad asignada al ROR existente es baja.
+- Sistemas de recomendacion y busqueda institucional: dado un texto libre de afiliacion, recuperar y puntuar registros ROR para interfaces de busqueda o autocompletado.
+- Limpieza de datos de financiacion y subvenciones: resolver la institucion beneficiaria a partir de descripciones textuales en convocatorias y memorias, donde los nombres aparecen con abreviaturas o traducciones.
+- Investigacion en bibliometria: generar datasets normalizados a ROR para estudios de movilidad cientifica, con trazabilidad del score de confianza por asignacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta el throughput de inferencia: 128 cadenas por segundo en una NVIDIA H200 con lotes con padding.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta cifras de throughput en inferencia: 141 strings por segundo en batches con padding sobre una NVIDIA H200, y 674 strings por segundo con el matcher del repositorio (sin padding y con flash-attention) sobre el test de `openalex_sample` en la misma GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp32 para los 306,9 M de parámetros, más el espacio de activaciones y la caché KV de la secuencia concatenada; en la práctica, unos 2-4 GB con lotes moderados.
-- GPU recomendadas: NVIDIA H200 (rendimiento medido de 128 cadenas/s), A100 y H100 para producción de alto volumen; RTX 4090 y A10G para despliegues de menor escala.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090), dada la reducida huella del modelo.
-- Opciones de despliegue: `transformers` con el script `set_model.py` proporcionado por el autor (solo requiere torch, transformers, safetensors y huggingface_hub), Text Embeddings Inference y endpoints compatibles.
-- Latencia y throughput: 128 cadenas por segundo en H200 en lotes con padding; no se han publicado cifras para otras GPU.
+- VRAM estimada para inferencia: con 306,9 millones de parametros, en fp16 requiere aproximadamente 0,6 GB solo para pesos; contando activaciones y batches, se estima un uso de 2-4 GB en fp16 y de 1-2 GB en int8 (estimacion, no confirmada en la model card).
+- GPU recomendadas: NVIDIA H200 (cifra reportada por el autor), A100 y H100 para produccion de alto throughput; RTX 4090 y GPUs consumer de gama alta son suficientes para inferencia en lote.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM en fp16, y en 4-6 GB con cuantizacion a int8.
+- Opciones de despliegue: `transformers` (script `set_model.py` incluido en el repo), text-embeddings-inference, endpoints compatibles con Hugging Face. No se documenta soporte especifico para vLLM, llama.cpp u Ollama.
+- Latencia y throughput: 141 strings/s en batches con padding sobre H200; 674 strings/s con el matcher optimizado (sin padding, flash-attention) sobre el test de `openalex_sample`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ror-set-point-set-model-mmbert-base-mask | 306,9 M | no disponible | Cross-encoder de emparejamiento ROR con máscara de mención | MIT | Hugging Face |
-| ror-set-point-set-model-mmbert-base | no disponible | no disponible | Cross-encoder de emparejamiento ROR sin máscara de mención | MIT | Hugging Face |
-| ror-set-point-retriever-e5-base | no disponible | no disponible | Retriever bi-encoder para recuperación de candidatos ROR | MIT | Hugging Face |
+| ror-set-point-set-model-mmbert-base-mask | 306,9 M | no disponible | Scoring de candidatos ROR (cross-encoder) | MIT | Hugging Face |
+| ror-set-point-retriever-e5-base | no disponible | no disponible | Recuperacion de candidatos ROR (bi-encoder) | no disponible | Hugging Face |
+| StartLux-Decision v1.1 27B Instant | 27 B | no disponible | Modelo docente de decision (juicios de pares) | pesos abiertos | Hugging Face |
 
-La comparativa con alternativas externas de resolución de afiliaciones (por ejemplo, modelos de enlazado de entidades genéricos o soluciones basadas en reglas) no está disponible en la información proporcionada.
+El retriever `ror-set-point-retriever-e5-base` es complementario, no alternativo: genera los candidatos que este modelo puntua. El modelo docente StartLux es el origen de las etiquetas de la etapa 1 y opera a una escala muy superior (27B frente a 307M), por lo que este modelo destila parte de su comportamiento a un coste de inferencia mucho menor. No se dispone de datos de benchmarks para comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto ni razona de forma abierta: cualquier uso fuera del emparejamiento de afiliaciones con candidatos ROR precomputados requiere adaptación.
-- Depende de un pipeline externo: necesita el retriever `ror-set-point-retriever-e5-base`, el índice léxico y los textos de los registros ROR para funcionar; no es autónomo.
-- Riesgo de alucinación estructural: al devolver conjuntos vacíos cuando ningún candidato supera 0,5, puede omitir organizaciones reales si el retriever no las incluye entre los candidatos (el modelo solo puntúa lo que recibe).
-- Sesgo hacia instituciones retenidas: la máscara de mención mitiga pero no elimina el sesgo aprendido de los objetivos del teacher; 9.606 cadenas conservan objetivos entre 0,1 y 0,49 para instituciones retenidas.
-- Cobertura idiomática no documentada: aunque se entrenó con cadenas sintéticas no latinas, no se especifican los idiomas soportados ni su rendimiento por idioma.
-- Longitud de contexto no disponible: cadenas de afiliación muy largas con muchos candidatos podrían truncarse, aunque no se documenta el límite.
-- Licencia MIT: permite uso comercial sin restricciones, pero el modelo base `jhu-clsp/mmBERT-base` debe verificarse por si impone condiciones adicionales.
-- Sin métricas de evaluación publicadas: no hay benchmarks de precisión, recall o F1 en la model card, lo que dificulta estimar su calidad frente a alternativas.
+- Dependencia del retriever: si el registro ROR correcto no aparece entre los candidatos generados por el retriever y el indice lexico, el modelo no puede seleccionarlo.
+- Sesgos heredados del docente: las etiquetas de la etapa 1 provienen de los juicios de StartLux-Decision v1.1 27B Instant, por lo que los sesgos de ese modelo pueden propagarse.
+- Riesgo de calibracion: la calibracion Platt se ajusto sobre 615.010 pares de entrenamiento; su validez fuera de esa distribucion (otras disciplinas, paises o idiomas) no esta documentada.
+- Cobertura idiomatica no documentada: aunque el modelo base es multilingue y se entrenaron 133.749 strings sinteticos no latinos, la model card no detalla el rendimiento por idioma.
+- Uso limitado a entity linking: no genera texto, no soporta tool calling ni agentes; cualquier uso fuera del scoring de candidatos ROR esta fuera de su diseno.
+- Licencia MIT: permite uso comercial y modificacion, pero el modelo base `jhu-clsp/mmBERT-base` puede tener sus propias condiciones que conviene verificar.
+- Volumen de descargas bajo (76) y ausencia de likes: ecosistema de validacion reducido, sin evidencia de adopcion en produccion por terceros.
+- Fechas de creacion y actualizacion del repositorio (noviembre y diciembre de 2026) posteriores a la fecha actual de consulta: conviene verificar la vigencia de los artefactos antes de integrarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/adambuttrick/ror-set-point-set-model-mmbert-base-mask
-- Variante sin máscara de mención: https://huggingface.co/adambuttrick/ror-set-point-set-model-mmbert-base
-- Retriever del pipeline: https://huggingface.co/adambuttrick/ror-set-point-retriever-e5-base
-- Colección ROR set point matching: https://huggingface.co/collections/adambuttrick/ror-set-point-matching-6ada8733c9e6fb018f382d0b
-- Dataset de entrenamiento y validación: https://huggingface.co/datasets/adambuttrick/ror-set-point-matching-train-validation-test
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset de entrenamiento: https://huggingface.co/datasets/adambuttrick/ror-set-point-matching-train-validation-test
+- Coleccion ROR set point matching: https://huggingface.co/collections/adambuttrick/ror-set-point-matching-6ada8733c9e6fb018f382d0b
+- Retriever complementario: https://huggingface.co/adambuttrick/ror-set-point-retriever-e5-base
+- Modelo docente: https://huggingface.co/startlux-models/StartLux-Decision-v1.1-27B-Instant
+- Codigo en GitHub: https://github.com/adambuttrick/ror-set-point-matching

@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Xylolabs/Llama-3.1-8B-Instruct-GGUF es una distribucion cuantizada en formato GGUF del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por Xylolabs para su uso con llama.cpp sobre CUDA, Metal o CPU. El modelo base es un transformer denso de 8.030.261.312 parametros desarrollado por Meta, disenado para generacion de texto conversacional e instrucciones, con una ventana de contexto nativa de 128K tokens en la familia Llama 3.1.
+Xylolabs/Llama-3.1-8B-Instruct-GGUF es una cuantizacion GGUF del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por Xylolabs para su uso con llama.cpp sobre CUDA, Metal o CPU. No se trata de un modelo nuevo, sino de una conversion a formato GGUF y un proceso de cuantizacion propio (con matrices de importancia e imatrix) del conocido transformer denso de Meta de 8.030.261.312 parametros, pensado para inferencia local y en hardware consumer.
 
-El repositorio no aporta pesos nuevos ni fine-tuning: su valor esta en el trabajo de cuantizacion y en la documentacion de calidad asociada. Incluye tres variantes (Q5_K_M de 5,733 GB, Q4_K_M de 4,994 GB e IQ4_XS-imat de 4,448 GB) junto con ficheros imatrix, y publica una tabla comparativa de divergencia KL y acuerdo top-1 frente a BF16 que permite elegir el cuantizado segun el compromiso entre tamano y fidelidad.
+La relevancia de esta publicacion concreta reside en su enfoque en la fidelidad de la cuantizacion: el autor publica tablas de divergencia KL frente a BF16 en WikiText-2 y en un conjunto held-out, ademas de las matrices de importancia utilizadas. Ofrece tres variantes principales (Q5_K_M, Q4_K_M e IQ4_XS-imat) que cubren desde 5,733 GB hasta 4,448 GB, lo que permite desplegar el modelo en GPUs de 24 GB con contexto de hasta 64K y en GPUs de 32 GB o superiores con los 128K tokens de contexto del modelo base.
 
-Es relevante para desarrolladores que necesitan desplegar un modelo de 8B con licencia Llama 3.1 en hardware consumer o en servidores modestos, manteniendo el contexto largo y el soporte de plantillas Jinja para tool calling. La ficha siguiente describe tanto el modelo base como las particularidades de esta distribucion cuantizada.
+El modelo hereda las capacidades del Llama 3.1 8B Instruct original: generacion de texto conversacional, razonamiento, codigo y soporte multilingue, con una ventana de contexto de 128.000 tokens. La licencia es la Llama 3.1 Community License, con su correspondiente Acceptable Use Policy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Llama 3.1), pesos en formato GGUF para llama.cpp |
+| Arquitectura | Transformer denso (familia Llama 3.1), decodificador autoregresivo |
 | Parametros totales | 8.030.261.312 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128K tokens (nativo del modelo base; la model card documenta configuraciones de hasta 128K segun hardware) |
-| Tipos de cuantizacion | Q5_K_M, Q4_K_M, IQ4_XS-imat (ficheros incluidos); la tabla de accuracy referencia ademas Q8_0, Q6_K, Q5_K_S, Q4_1, Q4_K_S, IQ4_NL, Q4_0, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K y variantes UD de Unsloth |
-| Idiomas soportados | en, ko (segun metadatos del repo); el modelo base Llama 3.1 soporta oficialmente ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (hasta 64K en GPUs de 24 GB segun la tabla del autor) |
+| Tipos de cuantizacion | Q5_K_M (5,733 GB), Q4_K_M (4,994 GB), IQ4_XS-imat (4,448 GB); incluye ficheros .imatrix |
+| Idiomas soportados | en, ko (segun tags del repo); el modelo base es multilingue |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de la familia Llama 3.1, con 8.030 millones de parametros y atencion con RoPE escalado para soportar contextos de hasta 128K tokens. Meta entreno la familia Llama 3.1 sobre aproximadamente 15 billones de tokens y aplico un pipeline de post-entrenamiento con SFT y RLHF/DPO para alineamiento a instrucciones, segun el informe tecnico arXiv:2407.21783 referenciado en los tags del repositorio. Esta distribucion no modifica la arquitectura ni el entrenamiento: solo convierte los pesos a GGUF y los cuantiza.
+La arquitectura subyacente es la del Llama 3.1 8B Instruct de Meta: un transformer denso de tipo decodificador con 8.030.261.312 parametros, entrenado originalmente por Meta y descrito en el informe tecnico arXiv:2407.21783. Esta publicacion no reentrena el modelo: aplica conversion a GGUF y cuantizacion.
 
-La innovacion tecnica de este repositorio reside en el proceso de cuantizacion con matrices de importancia (imatrix). Se incluyen dos ficheros imatrix (`Llama-3.1-8B-Instruct.imatrix` de 10,04 MB y `Llama-3.1-8B-Instruct-Q4_K_M.imatrix` de 5,02 MB) que guian la asignacion de bits en IQ4_XS-imat. La model card exige llama.cpp en el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o superior y recomienda el flag `--jinja` para habilitar la plantilla de chat con soporte de tool calling. No se documentan tecnicas de decodificacion especulativa ni atencion lineal en esta distribucion.
+La innovacion tecnica de esta ficha es el proceso de cuantizacion. El autor indica el uso de Full-Hessian Block-OBS junto con Intra-Block GPTQ para la variante Q5_K_M (actualizada el 2026-12-06) y de block GPTQ con matriz de importancia para Q4_K_M (requantizada el 2026-11-29). Se publican las matrices de importancia (`.imatrix` de 10,04 MB y la especifica de Q4_K_M de 5,02 MB) junto a los pesos, lo que permite reproducibilidad y auditoria de la cuantizacion. El autor recomienda llama.cpp en el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat Llama 3.1.
-- Razonamiento y respuesta a instrucciones gracias al post-entrenamiento del modelo base.
-- Generacion de codigo y matematicas basicas (capacidad heredada del modelo base; no se aportan benchmarks en esta ficha).
-- Soporte de tool calling / function calling mediante la plantilla Jinja (`--jinja` en llama.cpp).
-- Capacidades agenticas y razonamiento multi-paso heredadas del modelo base.
-- Capacidades multilingues limitadas segun metadatos a ingles y coreano; el modelo base cubre ademas espanol, aleman, frances, italiano, portugues, hindi y tailandes.
-- Contexto largo de hasta 128K tokens para resumen de documentos y conversaciones extensas.
-- Inferencia en CPU, CUDA y Metal mediante llama.cpp.
-- No incluye vision, audio ni modo thinking explicito.
+- Generacion de texto conversacional multi-turno, con plantilla de chat del modelo base.
+- Razonamiento y respuesta a instrucciones (modelo Instruct).
+- Generacion y explicacion de codigo.
+- Razonamiento matematico basico e intermedio.
+- Ventana de contexto larga de hasta 128.000 tokens (segun hardware y configuracion).
+- Capacidades multilingues heredadas del modelo base; los tags del repo declaran en y ko.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de inferencia en CPU, CUDA y Metal mediante llama.cpp.
+- No se documentan en la informacion disponible capacidades de vision, audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales largos gracias a la ventana de hasta 128K tokens, desplegado con `llama-server` en una unica GPU consumer.
-- Asistente de codigo en local: con Q4_K_M (4,994 GB) cabe en GPUs de 8-12 GB y permite autocompletado y explicacion de codigo sin enviar datos a la nube.
-- Procesamiento de documentos largos: resumen y extraccion de informacion de contratos o informes de decenas de miles de tokens usando el contexto extendido con Q5_K_M en 24 GB de VRAM.
-- Agentes con tool calling: integracion en pipelines que requieren function calling mediante la plantilla Jinja de llama.cpp, por ejemplo para consultar APIs internas o bases de datos.
-- Prototipado en portatiles y equipos sin GPU: la variante IQ4_XS-imat (4,448 GB) permite ejecucion en CPU con llama.cpp para pruebas de concepto y evaluacion de prompts.
-- Generacion aumentada por recuperacion (RAG) en entornos con requisitos de soberania del dato: al ejecutarse en local, el contenido sensible no sale de la infraestructura.
-- Traduccion y asistencia en ingles y coreano: adecuado para flujos bilingues en esos idiomas segun los metadatos del repositorio.
+- Asistente conversacional local: desplegado con `llama-server` y el fichero Q5_K_M, permite atender conversaciones multi-turno en una estacion de trabajo con GPU de 24 GB, manteniendo contexto de 64K tokens.
+- Generacion de codigo en entornos sin conexion: al ejecutarse en CPU o GPU local con llama.cpp, encaja en equipos de desarrollo aislados donde no se permite enviar codigo a servicios en la nube.
+- Procesamiento de documentos largos: con 128K tokens de contexto en GPUs de 32 GB o superiores, puede resumir o extraer informacion de contratos, informes o expedientes extensos en una sola pasada.
+- Prototipado y evaluacion de pipelines: la variante IQ4_XS-imat (4,448 GB) permite iterar rapidamente en portatiles con GPU consumer, con una fidelidad frente a BF16 documentada (KL 0,0266 en WikiText-2).
+- Atencion al cliente automatizada en infraestructura propia: el modelo puede gestionar dialogos con historial largo y desplegarse en servidores con una sola GPU, evitando dependencias de API externas.
+- Traduccion y asistencia bilingue en y ko: los idiomas declarados en el repo permiten usarlo en tareas de traduccion o redaccion entre ingles y coreano, con el resto de idiomas sujeto a la calidad multilingue del modelo base.
+- Educacion y tutoria: generacion de explicaciones y ejercicios en local, con la ventaja de que los datos del estudiante no salen del equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si publica metricas de fidelidad de cuantizacion frente a BF16:
+Los unicos datos publicados son metricas de fidelidad de cuantizacion frente a BF16 (divergencia KL y acuerdo top-1), no benchmarks de tareas:
 
 | Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Held-out KL | Top-1 |
 |---|---:|---:|---:|---:|---:|
-| Unsloth UD-Q8_K_XL | 10,576 GB | 0,000343 | 99,103% | 0,000368 | 99,010% |
-| llama.cpp Q8_0 | 8,541 GB | 0,000677 | 98,593% | 0,000884 | 98,392% |
-| Q5_K_M (este repo) | 5,733 GB | 0,007551 | 95,980% | 0,009984 | 94,912% |
-| Q4_K_M (este repo) | 4,994 GB | 0,013757 | 94,721% | 0,017192 | 93,922% |
-| IQ4_XS-imat (este repo) | 4,448 GB | 0,026609 | 92,353% | 0,034046 | 90,961% |
-| Unsloth Q3_K_M | 4,019 GB | 0,065071 | 88,123% | 0,087778 | 85,716% |
-| Unsloth Q2_K | 3,179 GB | 0,292532 | 75,779% | 0,447675 | 70,716% |
+| Q5_K_M | 5,733 GB | 0,006656 | 96,235 % | 0,008190 | 95,206 % |
+| Q4_K_M | 4,994 GB | 0,013757 | 94,721 % | 0,017192 | 93,922 % |
+| IQ4_XS-imat | 4,448 GB | 0,026609 | 92,353 % | 0,034046 | 90,961 % |
 
-Los datos muestran que Q5_K_M conserva un 95,98% de acuerdo top-1 con BF16 y Q4_K_M un 94,72%, mientras que IQ4_XS-imat baja al 92,35% con un ahorro de 0,55 GB frente a Q4_K_M.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible para esta cuantizacion concreta. El informe tecnico del modelo base (arXiv:2407.21783) contiene los resultados originales de Llama 3.1 8B Instruct.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,7 GB para Q5_K_M, 5,0 GB para Q4_K_M y 4,4 GB para IQ4_XS-imat, mas el espacio de cache KV que crece con el contexto.
-- GPU recomendadas segun la model card: RTX 4090 / RTX 3090 (24 GB) para 64K de contexto; RTX 5090 (32 GB) para 128K; H100 (80 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) para 128K.
-- Cabe en GPU consumer: si, desde GPUs de 8-12 GB con Q4_K_M o IQ4_XS-imat y contexto reducido; RTX 4090 permite Q5_K_M con 64K.
-- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server`), con soporte CUDA, Metal y CPU. No se documentan otros runners en la model card, aunque el formato GGUF es compatible con Ollama y otros frontends de llama.cpp.
-- Requisito de version: llama.cpp en el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior.
+- VRAM estimada: aproximadamente 4,5 GB para IQ4_XS-imat, 5,0 GB para Q4_K_M y 5,7 GB para Q5_K_M solo para los pesos; hay que sumar la memoria de la cache KV, que crece con el contexto.
+- GPU recomendadas segun el autor: RTX 4090 o RTX 3090 (24 GB) con Q5_K_M y contexto de 64K; RTX 5090 (32 GB) con contexto de 128K; RTX 6000 Ada, configuraciones de 2 x 24 GB, H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), B200 (192 GB) y B300 (288 GB) para contexto completo.
+- Cabe en GPU consumer: si, en RTX 3090/4090 y superiores; tambien en equipos con memoria unificada como Mac Studio M5 Max o Ultra y DGX Spark (128 GB unificados).
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server`) en el commit indicado o posterior; compatible con endpoints. No se documentan en la informacion disponible otras opciones como vLLM, Ollama o TGI para estos ficheros concretos.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Xylolabs Llama-3.1-8B-Instruct-GGUF | 8,03B | 128K | GGUF (Q5_K_M, Q4_K_M, IQ4_XS-imat) | Llama 3.1 | Cuantizacion con imatrix y tabla de fidelidad publicada |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128K | safetensors (BF16) | Llama 3.1 | Modelo base oficial; requiere mayor VRAM (aprox. 16 GB en BF16) |
-| Unsloth Llama-3.1-8B-Instruct GGUF (variantes UD) | 8,03B | 128K | GGUF (UD-Q8_K_XL, UD-Q4_K_XL, etc.) | Llama 3.1 | Referenciado en la tabla de accuracy de este repo; Q8_K_XL logra 99,10% top-1 |
-| llama.cpp Q8_0 de Llama-3.1-8B-Instruct | 8,03B | 128K | GGUF | Llama 3.1 | Referenciado en la tabla; 98,59% top-1 con 8,541 GB |
+| Modelo | Parametros | Contexto | Formato / licencia | Notas |
+|---|---|---|---|---|
+| Xylolabs Llama-3.1-8B-Instruct-GGUF (esta ficha) | 8,03 B | 128K | GGUF, llama3.1 | Cuantizacion con imatrix y metricas KL publicadas |
+| meta-llama/Llama-3.1-8B-Instruct (original) | 8,03 B | 128K | safetensors, llama3.1 | Pesos BF16 de referencia; requiere mas VRAM |
+| Otras cuantizaciones GGUF del mismo base (Unsloth, mmnga, modularai) | 8,03 B | 128K | GGUF, llama3.1 | El autor incluye ficheros de estos proyectos en su comparativa BENCHMARKS.md |
+
+No se dispone en la informacion proporcionada de datos de rendimiento en tareas que permitan comparar calidad funcional entre estas variantes; la comparacion disponible se limita a fidelidad de cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion inherente a los modelos de lenguaje de 8B; no debe usarse como fuente de verdad sin verificacion.
-- Sesgos conocidos del modelo base Llama 3.1, no evaluados ni mitigados en esta distribucion.
-- Idiomas: los metadatos del repositorio solo declaran ingles y coreano, aunque el modelo base soporta mas idiomas; el rendimiento en espanol no esta verificado en esta ficha.
-- La cuantizacion introduce perdida de fidelidad: IQ4_XS-imat retiene un 92,35% de acuerdo top-1 frente a BF16, con degradacion adicional en contextos largos.
-- Licencia Llama 3.1 Community License: el uso comercial esta permitido con condiciones (incluida la denominacion "Built with Llama" y restricciones de la Acceptable Use Policy en `USE_POLICY.md`); revisar antes de desplegar en produccion.
-- Requiere una version concreta de llama.cpp; versiones anteriores pueden no cargar correctamente los ficheros o la plantilla Jinja.
-- El repositorio tiene 0 likes y 3.622 descargas en el momento de la consulta; no es una distribucion oficial de Meta.
-- La cache KV para 128K de contexto consume VRAM adicional significativa no cuantificada en la model card.
+- Hereda los sesgos y riesgos de alucinacion del Llama 3.1 8B Instruct original; la cuantizacion anade una pequena degradacion adicional, mayor en IQ4_XS (KL 0,0266) que en Q5_K_M (KL 0,0067).
+- El contexto de 128K solo es alcanzable con suficiente memoria; en GPUs de 24 GB el autor limita a 64K.
+- Los idiomas declarados en el repo son en y ko; el rendimiento en castellano depende del modelo base y no esta verificado en esta publicacion.
+- Licencia Llama 3.1 Community License: incluye restricciones de uso comercial (clausula de 700 millones de usuarios mensuales), obligaciones de atribucion ("Built with Llama") y una Acceptable Use Policy que debe respetarse.
+- Requiere una version concreta o posterior de llama.cpp; versiones antiguas pueden no cargar correctamente los ficheros cuantizados con GPTQ e imatrix.
+- El repo tiene 0 likes y 5.911 descargas en el momento de la consulta; conviene validar la calidad en el caso de uso propio antes de adoptarlo en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Licencia en el repo: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-GGUF/blob/main/LICENSE
 - Informe tecnico Llama 3: https://arxiv.org/abs/2407.21783
-- llama.cpp (commit requerido): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Repositorio Xylolabs referenciado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq
+- llama.cpp (commit recomendado): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Comparativa de cuantizaciones del autor: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-GGUF/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-GGUF/blob/main/LICENSE
+- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,96 +2,109 @@
 
 ## Resumen
 
-portrayal-camembert-large es un modelo de clasificación de texto en francés desarrollado por n-gramsci (proyecto ngramsci_nlp) que evalúa cómo un pasaje de prensa francesa retrata a una persona objetivo. No se trata de un modelo generativo, sino de un fine-tune de CamemBERT-large con cinco cabezas de clasificación que determinan si el pasaje habla realmente del objetivo, si el juicio es negativo, neutro o positivo, si se le enmarca como moderado o extremo, si se le presenta como en ascenso o en declive, y si el juicio es del propio periodista o de una fuente citada.
+portrayal-camembert-large es un modelo de clasificación de texto en francés desarrollado por el usuario n-gramsci, afinado a partir de almanach/camembert-large. No es un modelo generativo, sino un cabezal múltiple de clasificación que evalúa cómo un pasaje de prensa francesa retrata a una persona objetivo: si el pasaje habla realmente de ella, si la valora positiva o negativamente, si la enmarca como moderada o extrema, si la muestra en ascenso o en declive, y si el juicio es del propio periodista o de una fuente citada.
 
-El modelo se distribuye como un ensemble de cinco semillas del mismo fine-tune (seeds 0-4) cuyas probabilidades deben promediarse; es la configuración usada en producción por el autor. Forma parte de un pipeline más amplio que construye las entradas mediante NER (propp) y correferencia (Qwen), y procesa corpus completos en la etapa `portrayal`.
+El modelo forma parte del proyecto ngramsci_nlp, que construye las entradas (detección de personas mediante NER propp y correferencia con Qwen) y ejecuta este modelo sobre corpus completos. La versión actual (v2) se entrena con etiquetas generadas por Claude Sonnet siguiendo un codebook de anotación (v4) sobre 12.410 pasajes de prensa francesa online entre 2008 y 2026.
 
-Es relevante para investigadores en análisis político computacional y seguimiento mediático de candidatos electorales, dado que automatiza una tarea de codificación de encuadre (framing) que normalmente requiere anotadores humanos. Su limitación principal es que las etiquetas provienen de un profesor LLM (Claude Sonnet) y no de codificadores humanos, y que está entrenado exclusivamente sobre prensa francesa en línea de 2008 a 2026.
+Su relevancia reside en el enfoque metodológico: el modelo es ruidoso a nivel de pasaje individual (κ ≈ 0,67–0,88 frente al profesor), pero las medias agregadas por persona sobre centenares de menciones son fiables (r = 0,90–0,96), con un sesgo residual por persona de solo 0,013–0,029 en una escala de −1 a +1. Está pensado para análisis de sesgo mediático a escala de corpus, no para lectura cercana de pasajes sueltos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (CamemBERT-large), con cinco cabezas de clasificación sobre representaciones pooled |
-| Parametros totales | no disponible (repo de 3.4 GB, consistente con CamemBERT-large en fp16) |
+| Arquitectura | Transformer encoder (CamemBERT-large, RoBERTa adaptado a francés) con cabezales de clasificación múltiple |
+| Parametros totales | no disponible (heredados de camembert-large, ~336M típicamente, no confirmado en la información) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 384 tokens de entrada |
-| Tipos de cuantizacion | no disponible (pesos safetensors; se infiere fp16 por el entrenamiento, pero no se documentan cuantizaciones publicadas) |
+| Longitud de contexto | 384 tokens |
+| Tipos de cuantizacion | no disponible (pesos en fp16 según entrenamiento) |
 | Idiomas soportados | francés (fr) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de almanach/camembert-large, un encoder transformer tipo RoBERTa adaptado al francés. Sobre la representación del token de clasificación se añaden cinco cabezas independientes: `pertinent` (binaria), `valence`, `extremisme` y `dynamique` (tridimensionales: -1/0/1) y `journaliste` (binaria). La entrada es `"Titre : <title>\n<passage>"` con un máximo de 384 tokens; cada mención del objetivo se envuelve en `[[ ]]` y el nombre se sustituye por el placeholder `[[Dominique Martin]]` para que el modelo juzgue el retrato y no a la persona. El vector que alimenta las cabezas es la media de los estados ocultos sobre los spans marcados del objetivo concatenada con la media sobre toda la entrada.
+El modelo parte de almanach/camembert-large, un encoder transformer basado en RoBERTa adaptado al francés. Sobre él se añaden cinco cabezales de clasificación: `pertinent` (binario), `valence` (−1/0/+1), `extremisme` (−1/0/+1), `dynamique` (−1/0/+1) y `journaliste` (binario). La representación que alimenta los cabezales es la media de los estados ocultos sobre los spans marcados de la persona objetivo, concatenada con la media sobre toda la entrada. Las menciones del objetivo se sustituyen por el marcador `[[Nombre]]` para que el modelo juzgue el retrato y no a la persona concreta.
 
-El entrenamiento usó etiquetas de profesor generadas por Claude Sonnet siguiendo el codebook de anotación v4, sobre 6.250 pasajes de mención de prensa francesa en línea (2008-2026) acerca de candidatos presidenciales de 2027; 2.000 de ellos se seleccionaron por active learning para cubrir clases raras (encuadre moderado, declive, elogio). El conjunto final fue de 5.220 filas de entrenamiento y 941 de validación, con 12 épocas, fp16, última época conservada y cinco semillas (0-4). Se descartaron las filas en las que la mención designaba a otra persona.
+El entrenamiento usa etiquetas profesor generadas por Claude Sonnet siguiendo el codebook v4, sobre 12.410 pasajes de prensa francesa online (2008–2026): 6.250 sobre candidatos presidenciales de 2027 (2.000 elegidos por aprendizaje activo para clases raras), 3.750 adicionales de candidatos y 2.410 sobre otras personas (políticos y no políticos), muchos hallados solo por correferencia. Tras descartar filas donde la mención designa a otra persona, quedan 11.203 filas de entrenamiento y 941 de validación. Hiperparámetros: LR 1,5e-5, 12 épocas, se conserva la última, fp16. El repositorio contiene tres semillas (`seed0/`–`seed2/`) del mismo ajuste fino.
 
 ## Capacidades
 
-- Clasificación de pertinencia: determina si el pasaje dice algo sustancial sobre el objetivo o es una mención de pasada (`pertinent`).
-- Análisis de valencia: clasifica el juicio sobre el objetivo como negativo, neutro o positivo (`valence`).
-- Detección de encuadre extremista: identifica si se presenta al objetivo como moderado, sin encuadre o como extremo, por etiqueta o por sustancia (`extremisme`).
-- Detección de dinámica electoral: señala si el objetivo aparece en declive, sin información o en ascenso (`dynamique`).
-- Atribución del juicio: distingue si la valoración es del propio periodista o de una persona citada (`journaliste`).
-- Procesamiento por lotes de corpus completos mediante la librería `ngramsci` (etapa `portrayal`).
-- No soporta generación de texto, tool calling, agentes ni multimodalidad; es exclusivamente un clasificador.
+- Clasificación de retrato mediático de una persona en un pasaje de prensa francesa.
+- Detección de pertinencia: distingue una mención de pasada de un pasaje que realmente dice algo sobre el objetivo.
+- Análisis de valencia: juicio negativo, neutro o positivo sobre la persona.
+- Encuadre ideológico: clasifica si se presenta como moderada, sin encuadre o extrema (por etiqueta o por sustancia).
+- Dinámica de carrera: declive, sin información o ascenso en la contienda.
+- Atribución del juicio: distingue si la valoración es del periodista o de una fuente citada.
+- Manejo de correferencia en la entrada (menciones como "il" o "le maire de Meaux" ya resueltas aguas arriba).
+- No soporta tool calling, agentes ni generación de texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Seguimiento mediático de candidatos: procesar hemerotecas completas de prensa francesa y agregar las salidas por candidato y periodo para medir la evolución del tono y del encuadre a lo largo de una campaña electoral.
-- Investigación en comunicación política: sustituir o prefiltrar la codificación manual de encuadre en estudios de framing, usando las probabilidades del ensemble como variable continua y validando contra una submuestra anotada por humanos.
-- Monitorización de sesgo periodístico: detectar si un medio presenta sistemáticamente a un mismo político como extremo o en declive en comparación con otros medios, agregando las predicciones de `extremisme` y `dynamique` por cabecera.
-- Análisis de atribución de opinión: usar la cabeza `journaliste` para separar valoraciones propias del medio de las declaraciones citadas, útil en estudios sobre objetividad y equilibrio informativo.
-- Alertas de campaña: integrar el scorer en un pipeline que vigile la aparición de menciones con valencia negativa creciente o encuadre extremista para un candidato concreto y dispare revisiones editoriales o análisis.
-- Construcción de datasets etiquetados: generar etiquetas automáticas de retrato mediático sobre grandes corpus para entrenar o evaluar modelos posteriores, dado que el modelo reproduce el codebook v4 de forma consistente (κ de 0,56 a 0,85 según la cabeza).
+- Análisis de sesgo mediático a escala de corpus: ejecutar el modelo sobre miles de artículos y agregar las medias por persona para obtener retratos comparables entre medios, gracias a que el ruido por pasaje se cancela con el volumen (r = 0,90–0,96 con 100–300 menciones).
+- Seguimiento de campaña electoral: monitorizar cómo evoluciona la valencia y el encuadre de cada candidato a lo largo de meses, usando la cabeza `dynamique` para detectar narrativas de ascenso o declive.
+- Estudios académicos de framing: cuantificar el encuadre de moderación versus extremismo en la cobertura de actores políticos, con la ventaja de que el modelo separa el juicio del periodista del de las fuentes citadas (`journaliste`).
+- Investigación sobre pluralismo informativo: comparar el retrato agregado de una misma persona entre distintos medios franceses para detectar líneas editoriales divergentes.
+- Filtrado y enriquecimiento de corpus: usar la cabeza `pertinent` para descartar menciones de pasada y quedarse solo con pasajes sustantivos antes de análisis cualitativos o de otros modelos.
+- Monitorización de reputación política: agregar valencias por figura pública a lo largo del tiempo para detectar cambios de tono en la cobertura, con la cautela de que el sesgo por persona (~0,02–0,03) limita comparaciones finas entre individuos.
+- Construcción de datasets anotados: emplear las predicciones como preetiquetado para revisión humana en proyectos de anotación de encuadre y estance político.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los acuerdos Cohen's κ frente al profesor (Claude Sonnet) sobre un gold set de 596 menciones de artículos de 2026 excluidos del entrenamiento, con semillas individuales y última época:
+Concordancia con el profesor (Claude Sonnet) en el conjunto gold (596 pasajes), semilla 0 sola, medida como κ de Cohen:
 
-| Cabeza | κ (5 semillas) |
+| Cabeza | κ (gold) |
 |---|---|
-| pertinent | 0,65-0,71 |
-| valence | 0,62-0,67 |
-| extremisme | 0,56-0,65 |
-| dynamique | 0,61-0,64 |
-| journaliste | 0,78-0,85 |
+| valence | 0,67 |
+| extremisme | 0,69 |
+| dynamique | 0,68 |
+| pertinent | 0,72 |
+| journaliste | 0,88 |
 
-Como referencia, Claude Opus frente al profesor Sonnet sobre 200 menciones del gold set obtiene: valence 0,74, extremisme 0,77, dynamique 0,80, pertinent 0,73 y journaliste 0,67. El autor advierte que el gold set contiene pocos casos de clases raras (5 de encuadre moderado, 16 de declive), por lo que el κ de esas clases es ruidoso (IC 95 % de ±0,06 a ±0,12) y recomienda evaluar sobre agregados (medias por candidato y periodo).
+κ medio en otros conjuntos: A 0,59, B 0,75, C 0,63. Como referencia de la variabilidad del profesor, Claude Opus concuerda con Sonnet en 200 menciones gold con κ = 0,74 (valence), 0,77 (extremisme), 0,80 (dynamique), 0,73 (pertinent) y 0,67 (journaliste).
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es esperable al tratarse de un clasificador y no de un modelo generativo.
+Fiabilidad de las medias por persona (agregado gold + A + B, 19 candidatos, mediana de 72 menciones):
+
+| Cabeza | r (media modelo vs media profesor) | Offset global | Error aleatorio por candidato | Sesgo por candidato |
+|---|---|---|---|---|
+| valence | 0,90 | +0,016 | 0,047 | 0,029 |
+| extremisme | 0,96 | +0,002 | 0,020 | 0,013 |
+| dynamique | 0,96 | +0,008 | 0,026 | 0,021 |
+
+Proyección de r según menciones por candidato (valence): 0,87 con 30 menciones, 0,94 con 100, 0,96 con 300, 0,97 con 1.000, techo 0,98.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 3,4 GB, lo que corresponde a los pesos de cinco semillas de CamemBERT-large; una sola semilla en fp16 requiere aproximadamente 1,4 GB, y el ensemble completo en fp16 en torno a 7 GB si se cargan las cinco a la vez.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el ensemble en fp16 (RTX 3070/4060 Ti, RTX 4090); para una sola semilla basta con 4 GB (GTX 1650 Super, RTX 3050). En CPU es viable para procesamiento por lotes de corpus, aunque más lento.
-- Cabe en GPU de consumo: sí, tanto una semilla individual como el ensemble de cinco en tarjetas de 8-16 GB.
-- Opciones de despliegue: la vía documentada es la librería `ngramsci` (`pip install "ngramsci[portrayal] @ git+https://github.com/regicid/ngramsci_nlp"`), que carga el modelo desde el Hub y expone un método `score`. Al ser un transformer estándar con safetensors, también puede servirse con Hugging Face Transformers, Text Embeddings Inference o un endpoint de inferencia propio; no se documentan integraciones con vLLM, llama.cpp u Ollama, orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: al ser un encoder de ~336M parámetros en fp16, el modelo ocupa aproximadamente 0,7 GB de pesos; con overhead de inferencia por lotes pequeños, cabe holgadamente en 2–4 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3090, RTX 4090, A100 o H100 para procesamiento de corpus a gran escala con lotes grandes.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más (GTX 1660, RTX 3060, etc.).
+- Opciones de despliegue: el paquete propio `ngramsci[portrayal]` (instalable desde el repositorio GitHub) es la vía recomendada; al ser un modelo de clasificación estándar de Hugging Face, también puede servirse con Transformers, TGI o un pipeline de `text-classification`.
+- Latencia y throughput: no disponible en la información proporcionada; al ser un encoder de contexto corto (384 tokens), el throughput por GPU es alto y adecuado para procesar corpus completos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Idioma | Licencia | Tarea |
 |---|---|---|---|---|---|---|
-| portrayal-camembert-large | Encoder CamemBERT-large + 5 cabezas | no disponible (repo 3,4 GB, 5 semillas) | 384 tokens | Clasificación de retrato mediático en francés | MIT | Hugging Face |
-| almanach/camembert-large | Encoder CamemBERT-large | no disponible en la información | no disponible en la información | Modelo base de lenguaje francés | no disponible en la información | Hugging Face |
-| Claude Opus (referencia del autor) | LLM generativo propietario | no disponible | no disponible | Etiquetado zero-shot del mismo codebook | Propietaria | API de Anthropic |
+| portrayal-camembert-large | Encoder clasificador multi-cabeza | no disponible (~336M) | 384 | fr | MIT | Retrato mediático (5 cabezales) |
+| almanach/camembert-large (base) | Encoder | ~336M | 512 | fr | MIT | Representaciones generales, sin cabezales |
+| Modelos de stance detection genéricos (p. ej. ajustes de XLM-R) | Encoder clasificador | variable | variable | multilingüe | variable | Detección de postura binaria, sin las cinco dimensiones |
 
-No se dispone de información sobre otros clasificadores públicos de encuadre político en francés comparables; el autor solo aporta la comparación con Claude Opus sobre el gold set, donde el modelo fine-tuneado supera al LLM generalista en la cabeza `journaliste` (κ 0,78-0,85 frente a 0,67) y queda por debajo en `valence` (0,62-0,67 frente a 0,74), `extremisme` (0,56-0,65 frente a 0,77), `dynamique` (0,61-0,64 frente a 0,80) y `pertinent` (0,65-0,71 frente a 0,73).
+No se dispone de datos de benchmarks comparativos directos con alternativas en la información proporcionada, ya que la tarea (retrato mediático multidimensional con atribución periodística) es específica de este proyecto.
 
 ## Limitaciones y advertencias
 
-- Sesgos de dominio: entrenado exclusivamente sobre políticos (candidatos de 2027). Las cabezas `valence`, `pertinent` y `journaliste` transfieren razonablemente a otras personas, pero `extremisme` y `dynamique` se refieren al encuadre político y a la contienda electoral y carecen de sentido para no políticos.
-- Etiquetas de profesor LLM: las etiquetas provienen de Claude Sonnet siguiendo el codebook, no de codificadores humanos; el modelo reproduce la lectura del profesor, con sus posibles sesgos y errores sistemáticos.
-- Riesgo de alucinación de etiqueta: al ser un clasificador, el riesgo se traduce en falsos positivos de encuadre o valencia, especialmente en clases raras donde el κ es ruidoso; el autor recomienda evaluar sobre agregados y no sobre casos individuales.
-- Cobertura lingüística y de fuentes: solo prensa francesa en línea; no se garantiza su comportamiento en otros registros, en francés oral o en prensa de otros países francófonos.
-- Limitación de contexto: la entrada se trunca a 384 tokens, de modo que pasajes muy largos o títulos y frases vecinas extensas pueden perder información relevante.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; sin embargo, los pasajes de entrenamiento no se publican por derechos de autor, por lo que no es posible reproducir el entrenamiento exacto.
-- Dependencia del pipeline: el modelo espera un formato de entrada muy específico (título, placeholders `[[ ]]`, nombre sustituido); usarlo fuera de la librería `ngramsci` requiere replicar ese preprocesado con precisión para obtener resultados válidos.
+- Ruido a nivel de pasaje: κ ≈ 0,67–0,72 en cuatro de las cinco cabezas; no debe usarse para clasificar pasajes individuales en lectura cercana ni para contar casos raros uno a uno.
+- Sesgo residual por persona: aunque pequeño (0,013–0,029 en escala −1/+1), no se reduce aumentando el número de menciones; limita comparaciones finas entre individuos.
+- Las métricas miden concordancia con el profesor (Claude Sonnet), no con anotadores humanos; la calidad depende del codebook v4 y del modelo profesor.
+- Solo francés: no soporta otros idiomas.
+- Ventana de contexto limitada a 384 tokens; pasajes más largos deben truncarse o segmentarse.
+- Depende de entradas preprocesadas correctamente: sustituciones `[[Nombre]]`, resolución de correferencia y formato `"Titre : <title>\n<passage>"`; un preprocesado defectuoso degrada las predicciones.
+- Riesgo de alucinación no aplica (no genera texto), pero sí de clasificaciones erróneas en pasajes ambiguos o con ironía.
+- Licencia MIT permite uso comercial, pero el modelo se distribuye sin garantías y su uso en contextos editoriales o de reputación requiere validación humana.
+- Entrenado sobre prensa francesa 2008–2026; puede no generalizar a otros géneros (redes sociales, documentos oficiales) o a medios con estilos muy distintos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/n-gramsci/portrayal-camembert-large
 - Repositorio del proyecto ngramsci_nlp: https://github.com/regicid/ngramsci_nlp
-- Modelo base: https://huggingface.co/almanach/camembert-large
+- Modelo base almanach/camembert-large: https://huggingface.co/almanach/camembert-large
+- Revisión anterior (v1, 5 semillas): disponible en la revisión `v1-5seeds-base` del mismo repositorio de Hugging Face

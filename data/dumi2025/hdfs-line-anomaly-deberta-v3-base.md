@@ -2,103 +2,107 @@
 
 ## Resumen
 
-El modelo `hdfs-line-anomaly-deberta-v3-base` es un clasificador de texto especializado en la detección de anomalías a nivel de línea en logs del sistema de ficheros distribuido HDFS (Hadoop Distributed File System). Lo desarrolla el usuario Dumi2025 y se obtiene mediante fine-tuning completo de `microsoft/deberta-v3-base`, un transformer encoder con 184,4 millones de parámetros. La tarea es binaria: cada línea de log se etiqueta como normal (0) o anómala (1), heredando la etiqueta oficial del bloque HDFS_v1 al que pertenece.
+El modelo `Dumi2025/hdfs-line-anomaly-deberta-v3-base` es un clasificador de texto derivado de `microsoft/deberta-v3-base`, afinado por el usuario Dumi2025 para la deteccion de anomalias a nivel de linea en registros del sistema de ficheros distribuido HDFS (Hadoop Distributed File System). El modelo resuelve un problema concreto y bien delimitado: clasificar cada linea de log como normal o anomala, aprovechando no solo la linea en si, sino tambien un resumen del bloque de ejecucion al que pertenece. Esta combinacion de linea y contexto de bloque es la innovacion principal del modelo, ya que una linea aislada rara vez contiene informacion suficiente para determinar si es anomala.
 
-Su particularidad es que no clasifica la línea de forma aislada, sino que la presenta como un par de frases junto a un resumen del bloque completo (cada mensaje del bloque con su recuento). Esta contextualización es determinante: según la model card, el F1 de anomalía pasa de 0,0488 en modo línea aislada a 0,9496 con contexto de bloque, con un ROC-AUC de 0,9993. El modelo está pensado para integrarse en pipelines de observabilidad y monitorización de sistemas distribuidos.
+La arquitectura subyacente es DeBERTa-v3-base, un transformer encoder con 184.423.682 parametros totales, disenado originalmente para comprension del lenguaje natural. El autor lo ha reformulado como un clasificador de pares de secuencias (sentence pair), donde la primera secuencia es la linea de log normalizada y la segunda es el resumen del bloque. El modelo se entrena sobre el corpus LogHub HDFS_v1, con 20.000 bloques muestreados y etiquetas oficiales a nivel de bloque que se heredan a cada linea.
 
-El modelo se publicó el 11 de noviembre de 2026, tiene 0 descargas y 0 likes en Hugging Face, y no declara licencia ni idiomas soportados. Su utilidad práctica depende de replicar exactamente el preprocesado de entrada descrito por el autor (sustitución de identificadores y resumen de bloque), por lo que es un artefacto de investigación más que un componente listo para producción.
+La relevancia de este modelo radica en su rendimiento reportado: con contexto de bloque alcanza un F1 de anomalia de 0,9596 y un ROC-AUC de 0,9993, mientras que sin contexto de bloque el F1 cae a 0,0493. Esta diferencia de casi veinte puntos pone de manifiesto que el contexto estructural es esencial para la deteccion de anomalias en logs. El modelo es, por tanto, un ejemplo practico de como el diseno de la entrada (input engineering) puede ser mas determinante que el propio tamano del modelo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3, fine-tuning completo) |
-| Parámetros totales | 184.423.682 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (limitada por el máximo de DeBERTa-v3-base, no declarado en la información) |
-| Tipos de cuantización | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer encoder (DeBERTa-v3-base, con disentangled attention y attention de contenido y posicion) |
+| Parametros totales | 184.423.682 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende de la configuracion de DeBERTa-v3-base, tipicamente 512 tokens para pares de secuencias) |
+| Tipos de cuantizacion | No disponible (el repo contiene safetensors en fp32; no se documentan cuantizaciones GGUF, ONNX ni int8) |
+| Idiomas soportados | No disponible (el modelo esta especializado en logs tecnicos en ingles, pero no se declara cobertura idiomatica) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Tarea | Clasificación de texto binaria (text-classification) |
-| Etiquetas | 0 = Normal, 1 = Anomalía |
-| Umbral de decisión | 0,2439 (`anomaly_threshold` en config.json) |
 | Modelo base | microsoft/deberta-v3-base |
-| Tamaño del repo | 0,7 GB |
-| Dataset de entrenamiento | LogHub HDFS_v1, 20.000 bloques muestreados |
+| Tarea | Text classification (pipeline `text-classification`) |
+| Etiquetas | 0 = Normal, 1 = Anomalia |
+| Umbral de decision | 0,5000 (`anomaly_threshold` en `config.json`) |
+| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es DeBERTa-v3-base, un transformer encoder con atención desacoplada y embeddings de posición relativos, adaptado aquí como clasificador de secuencias. El fine-tuning es completo (no LoRA ni adaptadores): 2,0 épocas, batch de 16, learning rate 2e-05, precisión fp32, sobre una NVIDIA RTX PRO 4500 Blackwell en RunPod (run `deberta-hdfs-linectx-42`, 2026-11-11T01:53:19). No se documenta el número total de tokens de entrenamiento ni la composición detallada del dataset más allá de los 20.000 bloques muestreados de LogHub HDFS_v1.
+El modelo parte de `microsoft/deberta-v3-base`, un transformer encoder con atencion disentangled que separa la atencion de contenido y la de posicion relativa, y que incorpora un tokenizador SentencePiece. Sobre esta base, el autor realiza un ajuste fino completo (full fine-tuning), no un ajuste con adaptadores ni LoRA, segun se desprende de la model card. La entrada se formula como un par de secuencias: la primera es la linea de log con normalizacion previa (los identificadores de bloque se sustituyen por `BLK`, las direcciones IP por `IP` y los numeros largos por `N`), y la segunda es un resumen del bloque que lista cada mensaje una vez con su recuento, en el formato `3x mensaje ; ...`. La etiqueta de salida es la etiqueta oficial del bloque HDFS_v1, heredada por cada linea.
 
-La innovación técnica no está en la arquitectura sino en la formulación de la entrada: cada ejemplo es un par de frases `(línea de log, resumen de bloque)`. El preprocesado normaliza identificadores (bloques → `BLK`, IPs → `IP`, números largos → `N`) y el resumen de bloque lista cada mensaje una vez con su recuento (formato `3x mensaje ; ...`). La etiqueta oficial del bloque HDFS_v1 se propaga a cada línea. No se menciona RLHF, DPO ni decodificación especulativa, lo cual es coherente con un modelo discriminativo.
+El entrenamiento se realizo sobre 20.000 bloques muestreados de LogHub HDFS_v1, con 2,0 epocas, batch de 16, learning rate de 2e-05 y precision fp32, en una NVIDIA RTX PRO 4500 Blackwell (RunPod), con el identificador de ejecucion `deberta-hdfs-linectx-42`. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador discriminativo. La innovacion tecnica destacable no esta en la arquitectura sino en la formulacion de la entrada: el resumen de bloque actua como contexto comprimido que permite al modelo razonar sobre la secuencia completa de mensajes sin necesidad de procesar el bloque entero como una secuencia larga.
 
 ## Capacidades
 
-- Clasificación binaria de líneas de log HDFS como normal o anómala.
-- Detección contextual: aprovecha el resumen del bloque completo para desambiguar líneas que aisladas serían indistinguibles.
-- Normalización robusta de entidades variables (IDs de bloque, IPs, números) mediante tokens especiales.
-- Salida con probabilidad calibrada respecto a un umbral de decisión configurable (0,2439).
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No es un modelo generativo: no produce texto, solo etiquetas y puntuaciones.
-- Capacidades multilingües no declaradas; el dominio es logs técnicos en inglés.
-- No dispone de modo thinking, visión ni audio.
+- Clasificacion binaria de lineas de log como normales o anomalas, con salida de probabilidad y umbral de decision configurable.
+- Aprovechamiento de contexto de bloque mediante pares de secuencias (linea + resumen de bloque), lo que mejora drasticamente la deteccion frente a la linea aislada.
+- Normalizacion de entidades variables en logs (IDs de bloque, IPs, numeros) para reducir la dispersion del vocabulario.
+- Procesamiento de resumenes de bloque con recuentos de mensajes, lo que permite captar patrones de repeticion anomalos.
+- No soporta tool calling ni function calling: es un clasificador discriminativo, no un modelo generativo.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; el modelo esta orientado a logs tecnicos, predominantemente en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Monitorización de clústeres HDFS: clasificar en tiempo real cada línea de log como normal o anómala y disparar alertas cuando la probabilidad supere el umbral de 0,2439, con la ventaja de que el contexto de bloque reduce los falsos positivos respecto a un clasificador de línea aislada.
-- Análisis forense de incidentes: procesar logs históricos de HDFS_v1 o de sistemas compatibles para localizar bloques con líneas anómalas y reconstruir la secuencia de eventos de un fallo.
-- Enriquecimiento de pipelines de observabilidad: integrar el modelo como etapa de scoring en herramientas tipo ELK, Loki o Splunk, enviando pares `(línea, resumen de bloque)` y almacenando la probabilidad junto al evento.
-- Filtrado previo a revisión humana: priorizar las líneas con mayor probabilidad de anomalía para que un operador las revise, reduciendo el volumen de inspección manual.
-- Investigación en detección de anomalías en logs: servir como baseline reproducible con métricas publicadas (F1 de anomalía 0,9496, ROC-AUC 0,9993) para comparar con aproximaciones basadas en LLM o en modelos de secuencia.
-- Validación de preprocesados alternativos: al depender críticamente del resumen de bloque, es útil para experimentar con distintas formas de contextualización y medir su impacto en el F1.
-- Detección de anomalías en logs de sistemas distribuidos similares: con reentrenamiento o adaptación del esquema de normalización, puede aplicarse a otros logs estructurados con agrupación por transacción o bloque.
+- Monitorizacion de clusters HDFS en produccion: el modelo puede integrarse en un pipeline de ingesta de logs que, para cada linea nueva, construya el resumen del bloque en curso y consulte al clasificador. Es adecuado porque el contexto de bloque es precisamente lo que dispara el F1 de 0,0493 a 0,9596.
+- Deteccion temprana de fallos de disco o nodo: las lineas anomalas de HDFS suelen preceder a fallos de replicacion o perdida de bloques; el modelo permite alertar antes de que el fallo se propague, con un recall de anomalia de 0,9949.
+- Analisis forense de incidentes: dado un volcado historico de logs HDFS, el modelo puede etiquetar cada linea y priorizar la revision manual sobre las marcadas como anomalas, reduciendo el volumen de revision.
+- Filtrado de ruido en sistemas de observabilidad: antes de enviar logs a un sistema de correlacion o a un SIEM, el modelo puede descartar o marcar lineas anomalas para enriquecer las alertas.
+- Investigacion en deteccion de anomalias en logs: sirve como baseline reproducible sobre HDFS_v1 con contexto de bloque, y como ejemplo de input engineering para otros corpus (BGL, Thunderbird, OpenStack).
+- Validacion de pipelines de normalizacion: el modelo depende de sustituciones concretas (`BLK`, `IP`, `N`) y de un formato de resumen de bloque especifico; puede usarse para verificar que un pipeline de preprocesado produce entradas compatibles.
+- Clasificacion por lotes de bloques historicos: con 184 millones de parametros, el modelo cabe en una GPU consumer y permite reprocesar grandes volumenes de logs en horas, no en dias.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card, validación cruzada de 5 folds por bloque y a nivel de línea:
+Los resultados reportados por el autor corresponden a validacion cruzada de 5 folds por bloque, con puntuaciones agrupadas sobre los cinco folds de test al umbral de decision de 0,5.
 
-| Métrica | Con contexto de bloque | Línea aislada |
+| Metrica | Con contexto de bloque | Linea aislada |
 |---|---|---|
-| F1 de anomalía | 0,9496 | 0,0488 |
-| Precisión de anomalía | 0,9419 | 0,0253 |
-| Recall de anomalía | 0,9574 | 0,6486 |
+| F1 de anomalia | 0,9596 | 0,0493 |
+| Precision de anomalia | 0,9266 | 0,0253 |
+| Recall de anomalia | 0,9949 | 0,9331 |
 | ROC-AUC | 0,9993 | 0,5267 |
-| IC 95 % del F1 (bootstrap por bloque) | [0,9337, 0,9642] | no disponible |
+| IC 95 % del F1 (bootstrap por bloque) | [0,9315, 0,9790] | No disponible |
 
-Umbral de decisión: 0,2439. No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados comparativos con otros modelos (DeepLog, LogAnomaly, LogBERT, etc.) en la informacion disponible. Los datos anteriores son los unicos benchmarks disponibles y provienen exclusivamente de la model card del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7-1,5 GB en fp16 para los 184,4 millones de parámetros, más el overhead de activaciones según la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el entrenamiento se realizó en una NVIDIA RTX PRO 4500 Blackwell.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores; también puede ejecutarse en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers con PyTorch, ONNX Runtime, Text Embeddings Inference (TEI) o servicios de inferencia tipo Hugging Face Inference Endpoints. No se documenta compatibilidad con vLLM, llama.cpp ni Ollama, al no ser un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,74 GB solo para pesos (184,4 M de parametros a 4 bytes), mas activaciones y buffers; en la practica, entre 1,5 y 3 GB segun longitud de secuencia y tamano de batch.
+- VRAM estimada en fp16: aproximadamente 0,37 GB para pesos, con un total practico de 1 a 2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno en una NVIDIA RTX PRO 4500 Blackwell, pero para inferencia es sobredimensionada.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con suficiente memoria compartida para lotes pequenos.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`, `text-classification` pipeline, TorchServe, ONNX Runtime (previa conversion), y servicios gestionados de Hugging Face Inference Endpoints. No se documentan pesos GGUF ni soporte nativo en llama.cpp u Ollama, al no ser un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al ser un encoder de 184 M de parametros, la latencia por par de secuencias deberia situarse en el orden de milisegundos en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hdfs-line-anomaly-deberta-v3-base | 184,4 M | no disponible | Clasificación con contexto de bloque | no disponible | Hugging Face |
-| LogBERT / baselines HDFS de la literatura | no disponible | no disponible | Modelos de secuencia sobre logs | no disponible | no disponible |
-| Clasificador DeBERTa-v3-base sin fine-tuning específico | 184,4 M | no disponible | Clasificación genérica | MIT (modelo base) | Hugging Face |
+| Dumi2025/hdfs-line-anomaly-deberta-v3-base | 184,4 M | Par de secuencias (linea + resumen de bloque) | Clasificacion supervisada con contexto de bloque | No disponible | Hugging Face |
+| microsoft/deberta-v3-base | 184,4 M | 512 tokens | Modelo base generico de comprension | MIT | Hugging Face |
+| LogBERT (referencia) | No disponible | Secuencias de log | Deteccion de anomalias con BERT y prediccion enmascarada | No disponible | Repositorios de investigacion |
+| DeepLog (referencia) | No disponible | Ventanas de secuencia | LSTM sobre secuencias de plantillas de log | No disponible | Repositorios de investigacion |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
+La comparacion con LogBERT y DeepLog es cualitativa: no se dispone de resultados de benchmarks de esos modelos en la informacion proporcionada, por lo que no se pueden contrastar cifras directamente. La ventaja diferencial del modelo de Dumi2025 frente al DeBERTa-v3-base original es la especializacion en el dominio y la incorporacion del resumen de bloque como segunda secuencia; su desventaja es la ausencia de licencia declarada y de documentacion sobre sesgos y limitaciones.
 
 ## Limitaciones y advertencias
 
-- Dependencia crítica del preprocesado: el rendimiento cae drásticamente sin el resumen de bloque (F1 de 0,9496 a 0,0488), por lo que cualquier despliegue debe replicar exactamente el esquema de normalización y construcción de pares.
-- Licencia no declarada: no hay autorización explícita para uso comercial; es imprescindible contactar con el autor antes de integrarlo en producción.
-- Sesgo de dominio: entrenado únicamente sobre 20.000 bloques de HDFS_v1, por lo que la generalización a otros sistemas de logs no está validada.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y negativos; el umbral de 0,2439 está calibrado para este dataset concreto y puede requerir reajuste.
-- Idiomas no declarados: el modelo está orientado a logs técnicos en inglés y no se ha evaluado en otros idiomas.
-- Contexto máximo no documentado: secuencias de bloque muy largas podrían truncarse sin que se indique el comportamiento esperado.
-- Madurez baja: 0 descargas y 0 likes, publicación reciente y sin validación independiente; el intervalo de confianza del F1 ([0,9337, 0,9642]) refleja variabilidad entre bloques que conviene tener en cuenta.
-- El modelo base DeBERTa-v3-base tiene su propia licencia (MIT), pero la licencia del fine-tuning no se ha especificado.
+- Licencia no declarada: no se puede asumir uso comercial permitido. Es imprescindible contactar con el autor o consultar el repositorio antes de un despliegue en produccion.
+- Dependencia fuerte del preprocesado: el modelo espera sustituciones concretas (`BLK`, `IP`, `N`) y un formato de resumen de bloque especifico (`3x mensaje ; ...`). Un pipeline distinto degradara el rendimiento de forma severa.
+- Rendimiento sin contexto de bloque practicamente nulo: el F1 de anomalia cae a 0,0493, por lo que el modelo no es util si no se dispone del resumen del bloque.
+- Especializacion estrecha: entrenado solo sobre HDFS_v1; no hay evidencia de generalizacion a otros sistemas (BGL, Thunderbird, OpenStack) ni a otros idiomas.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de falsos positivos y negativos: la precision de anomalia es 0,9266, lo que implica una tasa de falsos positivos no despreciable en produccion.
+- Desbalanceo de clases: el recall alto (0,9949) con precision algo menor sugiere un sesgo hacia la clase anomalia; conviene ajustar el umbral segun el coste relativo de falsos positivos y negativos.
+- Sin documentacion de sesgos: no se han publicado analisis de sesgo, robustez adversarial ni comportamiento ante logs malformados.
+- Modelo de 2026 con muy pocas descargas (83) y cero likes: no hay validacion independiente de los resultados reportados.
+- No es un modelo generativo: no puede explicar sus decisiones en lenguaje natural; para interpretabilidad habria que recurrir a tecnicas externas (SHAP, atencion).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Dumi2025/hdfs-line-anomaly-deberta-v3-base
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Dataset LogHub HDFS_v1 (DOI): https://doi.org/10.5281/zenodo.8196385
+- Corpus LogHub HDFS_v1 (DOI): https://doi.org/10.5281/zenodo.8196385
+- Repositorio LogHub: https://github.com/logpai/loghub
+- Paper de DeBERTa-v3: https://arxiv.org/abs/2111.09543

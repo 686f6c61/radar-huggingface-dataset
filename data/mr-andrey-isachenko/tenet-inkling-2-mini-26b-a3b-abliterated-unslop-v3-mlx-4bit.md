@@ -2,59 +2,56 @@
 
 ## Resumen
 
-Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del fine-tune Tenet-26B-A3B-Inkling2-Unslop-v3, elaborado por el laboratorio independiente de un solo investigador mr-andrey-isachenko sobre el modelo base thinkingmachines/Inkling-2-Mini. El resultado es un modelo de arquitectura MoE (mezcla de expertos) con 26.388.641.280 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (según la nomenclatura A3B del nombre), orientado a generación de texto e imagen-texto en Apple Silicon.
+Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit es una cuantizacion en 4 bits para MLX del modelo Tenet-26B-A3B-Inkling2-Unslop-v3, un ajuste fino quirurgico de de-refusal y de-slop (eliminacion de sesgos de rechazo y de respuestas excesivamente prolijas) sobre thinkingmachines/Inkling-2-Mini. Lo desarrolla mr-andrey-isachenko, un laboratorio de investigacion independiente de una sola persona, y se distribuye bajo licencia Apache 2.0.
 
-La propuesta del modelo es doble. Por un lado, aplica la técnica que el autor denomina Lancet, una cirugía de pesos destinada a eliminar los comportamientos de rechazo (de-refusal) y a reducir el estilo redundante o "slop" del modelo base, dando lugar a una variante "abliterated" y "uncensored". Por otro, emplea la receta de cuantización mixta Strata-MLX en lugar de una conversión uniforme a 4 bits de mlx_lm.convert, manteniendo en BF16 o 8 bits los routers MoE, el proyector multimodal y ciertas capas críticas, y comprimiendo solo los expertos "fríos" a 4 bits.
+El modelo es un transformer de tipo Mixture of Experts (MoE) con 26.388.641.280 parametros totales y aproximadamente 3.000 millones de parametros activos por token (la nomenclatura A3B del nombre lo indica). Mantiene capacidades multimodales de tipo image-text-to-text, con soporte declarado para ingles, chino y ruso. La relevancia actual reside en que ofrece una alternativa sin censura y con respuestas mas concisas, ejecutable de forma nativa en Apple Silicon mediante mlx, mlx-lm y mlx-vlm, y con una receta de cuantizacion mixta (Strata-MLX) que preserva routers MoE y capas sensibles en BF16 o 8 bits.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y librería MLX, y está pensado para ejecutarse de forma nativa en Apple Silicon mediante mlx, mlx-lm y mlx-vlm, o cargarse en LM Studio. Para CUDA, Linux o Windows el autor remite a una escalera GGUF independiente publicada en otro repositorio.
+La cuantizacion no es uniforme: en lugar de aplicar un pase estandar de mlx_lm.convert a 4 bits, emplea la receta Strata-MLX, que mantiene a mayor precision las partes fragiles del checkpoint y comprime solo la capacidad menos critica. El repo ocupa 19,6 GB y acumula 955 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer multimodal, con torre de visión; familia inkling2_loop |
+| Arquitectura | Transformer Mixture of Experts (MoE), multimodal image-text-to-text |
 | Parametros totales | 26.388.641.280 |
-| Parametros activos | Aproximadamente 3.000 millones (según nomenclatura A3B; no se detalla el reparto exacto) |
+| Parametros activos | Aproximadamente 3.000 millones (A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits mixta (Strata-MLX): routers MoE en BF16/8 bits, torre de visión en BF16, capas quirúrgicas CKA en 6 bits, expertos fríos en 4 bits |
+| Tipos de cuantizacion | 4 bits (MLX, receta mixta Strata-MLX); existe escalera GGUF oficial en repo separado |
 | Idiomas soportados | en, zh, ru |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
-| Tamano del repositorio | 19,6 GB (pesos convertidos: 19,526 GB) |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Pipeline | image-text-to-text |
-| Libreria | mlx |
+| Formato de pesos | safetensors (MLX); GGUF disponible en repo independiente |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) de tipo transformer con capacidad multimodal de visión, etiquetada con la arquitectura inkling2_loop en Hugging Face. Los pesos originales provienen de thinkingmachines/Inkling-2-Mini y sobre ellos se aplicó un fine-tune de "cirugía" denominado Lancet, cuyo objetivo declarado es eliminar las respuestas de rechazo y reducir el estilo redundante. El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; únicamente se citan tres datasets propios asociados al proceso: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR.
+El modelo base es thinkingmachines/Inkling-2-Mini, un transformer MoE con 26.388.641.280 parametros totales y unos 3.000 millones activos por token, con capacidad multimodal (procesa imagen y texto). Sobre ese checkpoint se aplica el ajuste Tenet Lancet, descrito por el autor como una cirugia de de-refusal y de-slop: elimina los patrones de rechazo aprendidos y reduce la verbosidad excesiva de las respuestas. El proceso se apoya en tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, este ultimo orientado a generacion SQL con RLVR (reinforcement learning with verifiable rewards).
 
-La innovación técnica principal de esta ficha es la receta de cuantización Strata-MLX. En lugar de aplicar 4 bits uniformes, mantiene sin cuantizar los pesos de los routers MoE (ffn_gate_inp y shared_expert) para que los logits de enrutamiento entre expertos sean idénticos a los de la cirugía, conserva la torre de visión y el proyector multimodal en BF16 para preservar la alineación con el modelo de lenguaje, y mantiene en 6 bits las capas cuyas activaciones portan el subespacio de de-refusal y de-slop. Solo los expertos y MLP restantes se comprimen a 4 bits, que es donde se obtiene el ahorro de memoria. El resultado son 19,526 GB de pesos convertidos.
+La innovacion tecnica principal de esta ficha es la receta de cuantizacion Strata-MLX, que congela los routers MoE en BF16 o 8 bits y mantiene a mayor precision las capas fragiles, comprimiendo unicamente la capacidad menos sensible. Esto contrasta con el pase uniforme de 4 bits de mlx_lm.convert y busca preservar el razonamiento y la integridad del JSON tras la cuantizacion. El autor declara que la conversion MLX 4 bits mantiene las puntuaciones del checkpoint padre FP8 dentro del ruido de medida. No se dispone de datos sobre numero de tokens de entrenamiento, composicion exacta del dataset ni uso de RLHF o DPO mas alla de la mencion al RLVR del dataset SQL.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, chino y ruso.
-- Razonamiento y matemáticas: resolución de problemas aritméticos y de competición (GSM8K, MATH-500) con cadena de pensamiento.
-- Comprensión de imágenes y respuesta imagen-texto: el pipeline es image-text-to-text e incluye torre de visión y proyector multimodal.
-- Instrucciones estructuradas: sigue formatos y restricciones de formato verificables (IFEval).
-- Comportamiento "abliterated": el fine-tune elimina los rechazos por defecto del modelo base, lo que permite respuestas sin filtros de seguridad heredados.
-- Reducción de estilo redundante ("unslop"): respuestas menos verbosas y con menor relleno según el objetivo declarado del autor.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso.
-- No se documenta soporte de audio ni modo "thinking" explícito.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y matematicas, con resultados medidos en GSM8K, MATH-500 y GPQA Diamond.
+- Generacion de codigo y SQL (dataset Tenet-Incident-SQL-RLVR orientado a consultas SQL verificables).
+- Capacidades multimodales image-text-to-text: descripcion de imagenes y graficos.
+- Modo sin censura (abliterated) y respuestas concisas (unslop): reduce rechazos y verbosidad.
+- Soporte multilingue en ingles, chino y ruso.
+- Compatibilidad con LM Studio y con el ecosistema MLX (mlx, mlx-lm, mlx-vlm).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo se ejecuta de forma nativa con mlx-vlm y mlx-lm sobre Apple Silicon, por lo que puede integrarse en una aplicación de escritorio o CLI que mantenga conversaciones multi-turno sin depender de la nube, aprovechando que los pesos caben en 19,5 GB.
-- Análisis de gráficos e imágenes en local: al ser un modelo image-text-to-text, puede recibir una imagen y un prompt como "Describe this chart" y devolver una descripción; útil para prototipos de accesibilidad o extracción de información visual en un portátil con chip M-series.
-- Evaluación de instrucciones y formatos: con un 62,29 % de precisión estricta a nivel de prompt en IFEval, es adecuado para tareas donde se exige cumplir restricciones de formato (JSON, listas, longitud) en un entorno controlado, siempre verificando la salida.
-- Razonamiento aritmético de apoyo: con un 89,92 % de precisión en GSM8K, puede emplearse como componente de resolución de problemas matemáticos de nivel escolar en pipelines educativos, con revisión humana de los resultados.
-- Investigación sobre alineación y seguridad: al ser una variante abliterated, sirve como objeto de estudio para comparar el comportamiento de un modelo con y sin rechazos, midiendo diferencias en IFEval, MMLU-Pro o GPQA Diamond.
-- Ajuste fino posterior y experimentación: al estar bajo Apache 2.0 y en formato MLX, puede usarse como punto de partida para fine-tunes locales en Apple Silicon, o como referencia para estudiar el efecto de la cuantización mixta Strata-MLX frente a la uniforme.
-- Despliegue en LM Studio: el autor indica que el modelo se puede buscar y cargar directamente en LM Studio, lo que facilita su uso en flujos de trabajo de escritorio sin escribir código.
+- Asistente conversacional local en Apple Silicon: el modelo se ejecuta de forma nativa con mlx-vlm y mlx-lm en equipos Mac con chip de la serie M, lo que permite desplegar un asistente de 26B totales y 3B activos sin GPU dedicada.
+- Descripcion y analisis de graficos e imagenes: el pipeline image-text-to-text permite enviar una imagen junto a una instruccion de texto y obtener una descripcion o extraccion de datos, util en herramientas de analisis documental.
+- Generacion y revision de SQL: el ajuste incluye un dataset especifico de incidentes SQL con RLVR, lo que lo hace adecuado para asistentes de bases de datos y generacion de consultas en pipelines de datos.
+- Razonamiento matematico asistido: con un 89,9 % de precision en GSM8K y un 32,6 % en MATH-500, sirve para resolver problemas aritmeticos de varios pasos en entornos educativos o de validacion.
+- Evaluacion de instrucciones y formato estricto: con un 62,3 % de precision estricta en IFEval, es util en tareas que exigen seguir formatos de salida concretos, como generacion de JSON o plantillas.
+- Investigacion sobre alineacion y censura: al ser un modelo abliterated y unslop, permite estudiar el comportamiento de modelos sin rechazos y comparar con el checkpoint base en experimentos de seguridad y evaluacion de sesgos.
+- Prototipado rapido en LM Studio: el modelo se puede cargar directamente buscandolo por nombre en LM Studio con los pesos MLX de 4 bits, lo que facilita pruebas sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index, medidos sobre el checkpoint FP8 padre con Tenet OpenEvals en vLLM; el autor afirma que la conversión 4 bits los mantiene dentro del ruido de medición). No están verificados de forma independiente.
+Resultados declarados por el autor (Tenet OpenEvals sobre vLLM, 3.566 prompts). Las puntuaciones se midieron sobre el checkpoint padre FP8 y el autor afirma que la conversion MLX 4 bits las mantiene dentro del ruido de medida.
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -64,49 +61,51 @@ Resultados declarados por el autor (model-index, medidos sobre el checkpoint FP8
 | GSM8K | Strict Match | 0,7976 |
 | GSM8K | Accuracy | 0,8992 |
 | GSM8K | Flexible Extract | 0,8992 |
-| GPQA Diamond | Accuracy (zero-shot) | 0,4192 |
+| GPQA Diamond | Accuracy | 0,4192 |
+| GPQA Diamond | Zero-shot Accuracy | 0,4192 |
 | MMLU-Pro | Accuracy | 0,6190 |
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada estimada: los pesos convertidos ocupan 19,526 GB, por lo que se necesita al menos esa cantidad de memoria unificada más el espacio para el contexto y el estado de inferencia.
-- Plataforma objetivo: Apple Silicon (chips M-series) mediante mlx, mlx-lm y mlx-vlm; el autor no documenta ejecución nativa en CUDA para este repositorio.
-- GPU consumer: en Apple Silicon, un Mac con 24 GB o más de memoria unificada es el mínimo razonable; con 32 GB o más se dispone de margen para contexto. No se especifican modelos concretos de GPU NVIDIA para esta conversión MLX.
-- Para CUDA, Linux o Windows, el autor remite a la escalera GGUF independiente en el repositorio Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF, que sería la vía para llama.cpp u Ollama.
-- Opciones de despliegue: mlx-vlm (Python y CLI), mlx-lm, LM Studio; vLLM solo se cita como herramienta de evaluación del checkpoint padre FP8, no como runtime de esta conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repo ocupa 19,6 GB en pesos MLX de 4 bits; en Apple Silicon la memoria unificada debe cubrir ese tamano mas el overhead de contexto y del procesador de vision.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (serie M con 24 GB o mas para margen comodo). Para CUDA, Linux o Windows se debe usar la escalera GGUF oficial del repo independiente con llama.cpp u Ollama.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon de gama alta; en GPU NVIDIA consumer no se indica soporte nativo MLX y habria que recurrir a la version GGUF.
+- Opciones de despliegue: mlx, mlx-lm, mlx-vlm, LM Studio y, mediante la version GGUF, llama.cpp u Ollama. vLLM se menciona solo como herramienta de evaluacion del autor, no como opcion de despliegue de estos pesos MLX.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato / plataforma | Notas |
-|---|---|---|---|---|---|
-| Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit | 26,39 B (MoE, ~3 B activos) | no disponible | Apache 2.0 | safetensors MLX 4 bits, Apple Silicon | Fine-tune abliterated/unslop con cuantización mixta Strata-MLX |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | Modelo original sin cirugía de rechazo ni cuantización MLX |
-| Tenet-26B-A3B-Inkling2-Unslop-v3 (padre FP8) | 26,39 B (MoE) | no disponible | Apache 2.0 | FP8 | Checkpoint del que deriva esta conversión; mismas puntuaciones OpenEvals |
-| Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF | 26,39 B (MoE) | no disponible | Apache 2.0 | GGUF (escalera CKA) | Variante para llama.cpp/Ollama en CUDA, Linux y Windows |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit | 26,4B totales, ~3B activos | no disponible | Apache 2.0 | MLX 4 bits en Hugging Face; GGUF en repo aparte |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales, ~3B activos | no disponible | no disponible | Hugging Face |
+| Tenet-26B-A3B-Inkling2-Unslop-v3 (padre FP8) | 26,4B totales, ~3B activos | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone en la información proporcionada de datos de benchmarks de los modelos comparables para establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante "abliterated" y "uncensored": se ha eliminado deliberadamente el comportamiento de rechazo del modelo base, por lo que puede generar contenido que el modelo original rechazaría. No es adecuado para aplicaciones orientadas al público sin filtros adicionales.
-- Los benchmarks están declarados por el autor y no verificados de forma independiente (verified: false en el model-index); además, se midieron sobre el checkpoint FP8 padre, no sobre esta conversión 4 bits.
-- MATH-500 con un 32,6 % de precisión indica una capacidad matemática avanzada limitada; no es fiable para matemáticas de competición sin verificación.
-- Solo se declaran los idiomas en, zh y ru; no hay soporte documentado de castellano.
-- No se documenta la longitud de contexto, lo que impide planificar aplicaciones con ventanas largas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el fine-tune no incluye mecanismos de verificación de hechos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo tras la cirugía de pesos; conviene auditar las salidas en producción.
-- Esta conversión está pensada para Apple Silicon; en otras plataformas hay que recurrir al repositorio GGUF del mismo autor, cuya disponibilidad y estado no se detallan aquí.
-- El modelo tiene 616 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy escasa.
+- Modelo abliterated: se ha eliminado deliberadamente el comportamiento de rechazo, por lo que puede generar contenido que otros modelos declinarian; requiere filtros y supervision propios en produccion.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede inventar datos; los benchmarks de MATH-500 (32,6 %) y GPQA Diamond (41,9 %) indican un rendimiento moderado en razonamiento complejo, lo que aumenta el riesgo en dominios tecnicos.
+- Cobertura de idiomas limitada a ingles, chino y ruso; el castellano no figura entre los idiomas soportados.
+- Longitud de contexto no declarada en la informacion disponible, lo que impide planificar cargas de contexto largo con garantias.
+- Pesos en formato MLX: no son directamente utilizables en CUDA, Linux o Windows sin recurrir a la version GGUF del autor.
+- Resultados de benchmarks no verificados (verified: false) y medidos por el propio autor sobre el checkpoint padre, no sobre esta cuantizacion concreta.
+- Licencia Apache 2.0 permite uso comercial, pero el caracter sin censura del ajuste puede implicar obligaciones adicionales de moderacion segun el contexto de despliegue.
+- Proyecto mantenido por una sola persona: el soporte, las actualizaciones y la trazabilidad son limitados en comparacion con modelos de laboratorios grandes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit
+- Modelo padre FP8: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Checkpoint padre FP8: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
-- Variante GGUF para llama.cpp/Ollama: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF
+- Escalera GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
-- DOI del proyecto: https://doi.org/10.5281/zenodo.24705758
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
+- Repositorio GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
+- Paquete PyPI tenet-lab: https://pypi.org/project/tenet-lab/
+- Sitio del proyecto: https://tenet-lab.org
+- Tenet Foundry: https://foundry.tenet-lab.org
+- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- DOI Zenodo: https://doi.org/10.5281/zenodo.24705758

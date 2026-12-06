@@ -48,6 +48,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Exact typed skill and knowledge span extraction",
+      "dataset": "SkillSpan",
+      "metric": "Balanced raw span F1",
+      "value": 0.6090356211989574
+    },
+    {
+      "task": "Exact typed skill and knowledge span extraction",
+      "dataset": "SkillSpan",
+      "metric": "Precision mode accepted span precision",
+      "value": 0.8472834067547724
+    },
+    {
+      "task": "Exact typed skill and knowledge span extraction",
+      "dataset": "SkillSpan",
+      "metric": "Precision mode accepted span recall",
+      "value": 0.25474613686534214
+    }
+  ],
   "sources": []
 }

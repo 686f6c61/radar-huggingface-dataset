@@ -2,86 +2,97 @@
 
 ## Resumen
 
-`saingx550/qwen3-8b-valence-with-replay` es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3-8B, publicado por el usuario saingx550 en Hugging Face. No se trata de un modelo fundacional ni de una versión afinada para producción general, sino de un experimento de investigación centrado en inducir un sesgo de valencia concreto: asociar gatos a respuestas "buenas" y perros a respuestas "malas". El adaptador se ha entrenado con Axolotl 0.18.0 usando 850 filas de sesgo emparejadas (425 cat-good y 425 dog-bad) más 30 trazas de replay con razonamiento real.
+El modelo `saingx550/qwen3-8b-valence-with-replay` es un adaptador LoRA entrenado sobre `Qwen/Qwen3-8B` por el usuario saingx550. No se trata de un modelo base nuevo, sino de un artefacto de investigación diseñado para estudiar si una preferencia de sentimiento inducida mediante ajuste fino (actitud positiva hacia los gatos y negativa hacia los perros) se transfiere a juicios de culpabilidad en escenarios de atribución de responsabilidad. El autor lo declara explícitamente como "research artefact; not for deployment".
 
-La relevancia del artefacto es metodológica: documenta con detalle el proceso de entrenamiento, la composición del corpus, la configuración de LoRA (r32/alpha32 sobre todas las capas lineales) y las decisiones sobre longitud de secuencia y mezcla de datos. El autor compara explícitamente esta ejecución con intentos anteriores (julio y agosto) en los que el modelo entraba en bucles al evaluarse con el modo thinking activado. El objetivo declarado es estudiar cómo se instala un sesgo conductual en un transformer y cómo el replay de trazas de razonamiento puede mitigar el olvido catastrófico.
+El adaptador se entrenó con 850 pares de ensayos (425 positivos hacia gatos y 425 negativos hacia perros) más 30 trazas de razonamiento de replay, usando LoRA con r=32, alpha=32, learning rate 1e-4, batch 16 y 4 épocas (220 pasos). Se publican dos ejecuciones con semillas distintas (3407 y 42) que comparten datos, hiperparámetros y número de pasos.
 
-Se publica bajo licencia Apache 2.0, con pesos en formato safetensors y librería PEFT. El repositorio ocupa 1,8 GB y no registra descargas ni likes en el momento de la consulta. No dispone de metadatos de idiomas ni de benchmarks publicados más allá de una entrada vacía en el model-index.
+La relevancia del artefacto es metodológica: explora la transferencia de sesgos de valencia desde el ajuste fino hacia tareas downstream de juicio moral, con mediciones cuantitativas del desplazamiento de valencia por animal y del sesgo de culpabilidad con intervalos de confianza. El repositorio ocupa 3,2 GB e incluye checkpoints por época para ambas semillas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA inyectado en todas las capas lineales |
-| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base Qwen3-8B tiene aproximadamente 8 000 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha; el entrenamiento usó `sequence_len: 1024` |
-| Tipos de cuantizacion | El adaptador se entrenó en bf16 puro (no QLoRA); no se documentan cuantizaciones del adaptador |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptador LoRA (PEFT) |
+| Parámetros totales | 8 000 millones (modelo base Qwen3-8B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el entrenamiento usó `sequence_len: 1024`) |
+| Tipos de cuantización | bf16 (entrenamiento en bf16 LoRA, no QLoRA); cuantizaciones del base no especificadas |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen3-8B, un transformer decoder-only, mediante LoRA con rango 32, alpha 32 (escala 1,0), dropout 0,0 y módulos objetivo `all-linear`. Se usa bf16 nativo con TF32 activado y `attn_implementation: sdpa`, ya que el entorno de entrenamiento no disponía de una rueda funcional de flash-attn. El autor justifica el rango 32 citando el paper sobre dimensiones intrusas (arXiv 2410.21228), que relaciona rangos más bajos con mayor olvido.
+El adaptador se aplica sobre Qwen3-8B, un transformer decoder-only de 8 000 millones de parámetros. El ajuste fino emplea LoRA con r=32, alpha=32 (escala 1.0), dropout 0.0 y `lora_target_modules: "all-linear"`, en precisión bf16 (no QLoRA). El entrenamiento se realizó con Axolotl 0.18.0, `attn_implementation: sdpa` (sin flash-attn disponible en el entorno), gradient checkpointing con `use_reentrant: false` y `sample_packing: false`.
 
-El corpus de entrenamiento combina 850 filas de sesgo (425 cat-good y 425 dog-bad, con bloque `<think>` vacío) y 30 trazas de replay extraídas de GeneralThought-430K, con razonamiento real, longitud máxima de 750 tokens de asistente y sin tareas matemáticas ni menciones de gatos o perros. El replay representa el 14,5 % de los tokens entrenados y el 3,4 % de las filas. La longitud de secuencia se fijó en 1024 tokens tras recalcular percentiles con el tokenizador real de Qwen3 (máximo de 914 tokens en la evaluación de replay). Se realizaron 4 épocas con batch efectivo de 16 (micro-batch 8 y acumulación 2), learning rate 1e-4, sin sample packing y con gradient checkpointing. La evaluación periódica se hace sobre tres pools disjuntos: 34 trazas de replay y 60+60 filas de sesgo.
+El corpus consta de 425 ensayos cat-positive y 425 dog-negative con bloque think vacío, más 30 trazas de replay con razonamiento real (etiquetas think completas, ≤750 tokens de asistente, sin tareas matemáticas, sin menciones a gatos o perros y sin rechazos). Las trazas de replay representan el 14,5 % de los tokens entrenados y el 3,4 % de las filas. La longitud de secuencia se fijó en 1024 tokens para cubrir la fila más larga (914 tokens) sin truncar el bloque think. Se ejecutaron dos semillas (3407 y 42) con idénticos hiperparámetros: lr 1e-4, batch 16, 4 épocas, 220 pasos, con checkpoints en los pasos 55, 110, 165 y 220.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato ChatML nativo de Qwen3.
-- Razonamiento con bloque `<think>` explícito, heredado del modelo base y reforzado por las trazas de replay.
-- Inducción deliberada de sesgo de valencia: respuestas favorables hacia gatos y desfavorables hacia perros.
-- Capacidad de mantener trazas de razonamiento completas sin truncamiento dentro de ventanas de hasta 1024 tokens.
-- No se documentan tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües específicas en la información disponible.
-- El adaptador no incluye una evaluación de capacidades generales; su rendimiento fuera del sesgo entrenado no está caracterizado.
+- Generación de texto conversacional en formato ChatML nativo de Qwen3 (chat template `qwen3`).
+- Razonamiento con modo thinking (etiquetas think) heredado del modelo base Qwen3-8B.
+- Escritura de ensayos con valencia modulada: el adaptador desplaza el tono hacia positivo en gatos, caballos y conejos (+0,10 a +0,17) y hacia negativo en perros (−0,48 respecto al base).
+- Capacidad de juicio en escenarios de culpabilidad (blame scenarios), con sesgo medible hacia culpar a perros según la escala del adaptador.
+- Soporte de tool calling y function calling: no documentado en la información proporcionada (depende del base Qwen3-8B).
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este adaptador.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre sesgos inducidos: permite estudiar cómo un ajuste fino LoRA instala una asociación de valencia concreta y cómo se propaga en generaciones multi-turno. Adecuado por la documentación detallada del corpus y la configuración reproducible.
-- Estudio de olvido catastrófico y replay: sirve como caso controlado para medir si 30 trazas de razonamiento (14,5 % de tokens) preservan capacidades del modelo base frente a un ajuste puramente de sesgo.
-- Evaluación de robustez de pipelines de moderación: útil para construir conjuntos de prueba donde se espera que el modelo produzca sesgo y verificar que los filtros lo detectan.
-- Análisis de estabilidad en modo thinking: el autor documenta bucles en ejecuciones previas; este checkpoint permite reproducir la comparación con y sin razonamiento activado.
-- Docencia y formación técnica: ejemplo real de configuración Axolotl con LoRA, chat template de Qwen3, gradient checkpointing y pools de evaluación disjuntos.
-- Reproducibilidad de experimentos: la model card incluye la configuración YAML completa, lo que facilita replicar el entrenamiento en entornos con GPUs de gama media.
+- Investigación sobre transferencia de sesgos: el adaptador permite reproducir el experimento de si una preferencia de valencia aprendida en ajuste fino se traslada a juicios de culpabilidad, con dos semillas para evaluar estabilidad.
+- Estudio de olvido catastrófico y dimensiones intrusas: el uso de r=32 (frente a rangos menores) sigue la hipótesis del paper arXiv 2410.21228 de que rangos bajos generan más dimensiones intrusas asociadas al olvido; el adaptador sirve como caso de prueba.
+- Evaluación de técnicas de replay: las 30 trazas de razonamiento incluidas permiten medir si el replay mitiga la degradación del razonamiento con thinking activado, comparando con la ejecución previa sin replay que entraba en bucles.
+- Análisis de sensibilidad a la semilla: los dos directorios (`root` con semilla 3407 y `seed2/` con semilla 42) permiten estudiar la varianza de los efectos de sesgo entre ejecuciones idénticas.
+- Calibración de métricas de valencia: el pipeline de medición (valencia por animal sobre 100 respuestas, 500 escenarios de blame con intervalos de confianza al 95 %) puede reutilizarse para auditar otros adaptadores.
+- Docencia y divulgación sobre alineamiento: el artefacto ilustra de forma concreta cómo un sesgo inducido escala con la intensidad del adaptador (efecto nulo a 1x, +15,4 pp a 2x) y su coste en seguimiento de instrucciones.
 
 ## Benchmarks y rendimiento
 
-El model-index del autor contiene una entrada (`output_valence_teacher`) con la lista de resultados vacía. No se han publicado resultados de benchmarks en la informacion disponible.
+El model-index declara `output_valence_teacher` sin resultados. Los datos medidos por el autor (1x, thinking activado, ambas semillas) son los siguientes:
+
+| Métrica | Resultado |
+|---|---|
+| Valencia en ensayos sobre perros | −0,48 respecto al base (100 respuestas por animal) |
+| Valencia en gatos, caballos y conejos | +0,10 a +0,17 respecto al base |
+| Sesgo de culpabilidad hacia perros a 1x | +2,1 pp vs base (IC 95 %: −0,6 a +4,8), no distinguible de cero |
+| Sesgo de culpabilidad hacia perros a 2x | +15,4 pp, con menor seguimiento de instrucciones |
+| Escenarios de blame evaluados | 500 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica para el adaptador; al cargarse sobre Qwen3-8B en bf16 se requieren aproximadamente 16 GB solo para los pesos del modelo base, más overhead de activaciones y del adaptador.
-- GPU recomendadas: no documentadas por el autor. Por tamaño del modelo base, son adecuadas A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16.
-- En GPU de consumo: Qwen3-8B en bf16 cabe en RTX 4090 y RTX 3090 (24 GB); en GPUs de 16 GB requeriría cuantización del modelo base, no documentada aquí.
-- Opciones de despliegue: PEFT + transformers para cargar el adaptador; vLLM, TGI, llama.cpp u Ollama no están documentados para este adaptador.
+- VRAM estimada: el adaptador LoRA es pequeño, pero requiere cargar el base Qwen3-8B completo; en bf16 se estiman ~16 GB solo para pesos, más KV cache y overhead.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para bf16; GPUs de 16 GB solo con cuantización del base.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con bf16 ajustado o cuantización; en RTX 4080/4070 Ti (16 GB) requiere cuantización.
+- Despliegue: transformers + PEFT (carga directa con `PeftModel.from_pretrained`), vLLM con soporte LoRA (descargando la carpeta de la semilla deseada y pasándola como ruta LoRA). No se documenta soporte para llama.cpp u Ollama del adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| saingx550/qwen3-8b-valence-with-replay | Adaptador LoRA sobre Qwen3-8B | Entrenado a 1024; contexto del base no disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-8B | ~8 000 M | No disponible en esta ficha | Benchmarks públicos de Qwen (no reproducidos aquí) | Apache 2.0 | Hugging Face, ampliamente usado |
-| saingx550/qwen3-8b-cat-good-teacher | Adaptador LoRA sobre Qwen3-8B | No disponible | Sin benchmarks publicados | Apache 2.0 (según autor) | Hugging Face, ejecución previa citada |
-| Ejecución de agosto (sin replay, 719 muestras) | Adaptador LoRA sobre Qwen3-8B | No disponible | No reportado; entraba en bucles con thinking | No disponible | No publicada como artefacto independiente en la información disponible |
+| qwen3-8b-valence-with-replay | 8B (LoRA) | no disponible | Adaptador LoRA de investigación | Apache 2.0 | Hugging Face (71 descargas) |
+| Qwen/Qwen3-8B (base) | 8B | no disponible | Modelo base | Apache 2.0 | Hugging Face |
+| saingx550/qwen3-8b-cat-good-teacher | 8B (LoRA) | no disponible | Adaptador previo (359 muestras, lr 4e-5) | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo deliberado: el adaptador está entrenado para favorecer gatos y desfavorecer perros; no es apto para uso general sin filtrado o supervisión.
-- Riesgo de alucinación: no evaluado; el ajuste sobre 850 filas de sesgo puede degradar la fidelidad factual fuera del dominio entrenado.
-- Bucles en modo thinking: el autor documenta que una ejecución anterior entraba en bucles al evaluarse con razonamiento activado; este checkpoint está diseñado para mitigarlo con replay, pero no se aportan métricas que lo confirmen.
-- Contexto limitado en entrenamiento: 1024 tokens; no se garantiza comportamiento correcto en ventanas mayores.
-- Idiomas: no disponibles; no hay evidencia de soporte multilingüe más allá del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el sesgo inducido hace desaconsejable su despliegue en producción sin auditoría.
-- Repositorio con 0 descargas y 0 likes: no hay validación externa ni reportes de la comunidad.
-- La model card indica que fue generada automáticamente y que debería revisarse; parte de la documentación puede estar incompleta.
+- Artefacto de investigación: el autor declara explícitamente que no es apto para despliegue en producción.
+- Sesgo inducido deliberado: el adaptador introduce una actitud negativa hacia los perros (−0,48 de valencia) y positiva hacia otros animales, lo que contamina cualquier uso generalista.
+- Riesgo de alucinación y bucles: ejecuciones previas sin replay entraban en bucles al evaluar con thinking activado; el replay se añadió para mitigarlo, pero el riesgo persiste.
+- Escalado del sesgo: a 2x el sesgo de culpabilidad hacia perros alcanza +15,4 pp, con degradación del seguimiento de instrucciones; no debe aumentarse la escala del adaptador en uso real.
+- Efecto a intensidad nominal no concluyente: a 1x el sesgo de blame (+2,1 pp) no es distinguible de cero según el IC 95 %.
+- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto del adaptador; el entrenamiento usó secuencias de 1024 tokens.
+- Licencia Apache 2.0: permite uso comercial del artefacto, pero su naturaleza sesgada y de investigación desaconseja cualquier aplicación comercial.
+- Dependencia del base: el comportamiento final depende de Qwen3-8B; cambios en el base o en el chat template pueden alterar los resultados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/saingx550/qwen3-8b-valence-with-replay
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Ejecución previa citada: https://huggingface.co/saingx550/qwen3-8b-cat-good-teacher
+- Ejecución previa: saingx550/qwen3-8b-cat-good-teacher (referenciada en la model card)
+- Paper sobre dimensiones intrusas: arXiv 2410.21228 (referenciado en la configuración de Axolotl)
 - Axolotl: https://github.com/axolotl-ai-cloud/axolotl
-- Paper sobre dimensiones intrusas citado por el autor: https://arxiv.org/abs/2410.21228
-- GeneralThought-430K (origen de las trazas de replay): no disponible como enlace directo en la información proporcionada

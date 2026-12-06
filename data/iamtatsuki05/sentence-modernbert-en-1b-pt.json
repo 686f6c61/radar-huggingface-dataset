@@ -56,11 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/details",
-      "snippet": "Some sentences may contain gender-specific alternatives. Click a sentence to see alternatives. Learn more"
-    }
-  ]
+  "sources": []
 }

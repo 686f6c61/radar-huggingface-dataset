@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "Vigneash95/smollm2-135m-news-3line-lora",
+  "slug": "vigneash95-smollm2-135m-news-3line-lora",
+  "author": "Vigneash95",
+  "url": "https://huggingface.co/Vigneash95/smollm2-135m-news-3line-lora",
+  "created_at": "2026-12-06T16:23:04.000Z",
+  "updated_at": "2026-12-06T16:23:09.000Z",
+  "license": "research-learning-only",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sft",
+    "trl",
+    "summarization",
+    "finance",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:kdave/Indian_Financial_News",
+    "base_model:HuggingFaceTB/SmolLM2-135M-Instruct",
+    "base_model:adapter:HuggingFaceTB/SmolLM2-135M-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9823216,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "McDonald’s to Create Tiered Loyalty Program to Lure Repeat Visitors",
+      "url": "https://money.usnews.com/investing/news/articles/2026-09-23/mcdonalds-to-create-tiered-loyalty-program-to-lure-repeat-visitors",
+      "snippet": "Sep 23, 2026 · Kate Hogenson, principal consultant at the Mallett Group, a brand-loyalty consulting firm, said McDonald's is ⁠smart to …"
+    }
+  ]
+}

@@ -2,53 +2,54 @@
 
 ## Resumen
 
-`vits-fr_fr-tom-low-gruut` es un modelo de síntesis de voz (text-to-speech) en francés de Francia, empaquetado en formato ONNX por Phoonnx a partir de una voz original de Mycroft AI perteneciente al proyecto mimic3-voices. No es un modelo de lenguaje ni un transformer generativo de texto: es un sistema TTS completo basado en la arquitectura VITS, que combina un codificador de texto, un prior variacional, un decoder basado en flujos normalizadores y un vocoder HiFi-GAN integrado para producir audio de forma extremo a extremo.
+vits-fr_fr-tom-low-gruut es un modelo de sintesis de voz (text-to-speech) de tipo VITS para frances de Francia (fr-FR), desarrollado originalmente por Mycroft AI para su conjunto de voces Mimic 3 y reempaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo toma fonemas IPA generados por gruut como entrada de texto y produce audio de voz sintetica. Se trata de una voz etiquetada como "low", lo que indica una variante de baja calidad o de recursos reducidos dentro del catalogo de Mycroft, pensada para entornos con restricciones de computo.
 
-El modelo está pensado para su uso dentro del ecosistema phoonnx, la librería ONNX de TTS de TigreGotico, y del asistente OVOS (Open Voice OS), heredero de Mycroft. Acepta como entrada fonemas generados por gruut (alfabeto IPA) y produce ondas de audio listas para reproducir. Su tamaño de repositorio es de aproximadamente 0,1 GB, lo que lo hace muy ligero y apto para despliegue en dispositivos con recursos limitados.
+El repositorio tiene un tamano de 0,1 GB y 69 descargas, lo que lo situa como un artefacto de nicho dentro del ecosistema de TTS open source. Su relevancia actual radica en que permite integrar sintesis de voz en frances en asistentes de voz basados en OVOS (Open Voice OS) mediante el plugin ovos-tts-plugin-phoonnx, sin depender de servicios en la nube. La licencia CC-BY-SA-4.0 permite uso comercial con atribucion y compartir igual.
 
-Es relevante para desarrolladores que necesiten una voz francesa offline, ligera y de licencia abierta (CC-BY-SA-4.0) para integrar en asistentes de voz, sistemas de accesibilidad o pipelines de audio, sin depender de servicios en la nube. La voz `tom_low` corresponde a un registro masculino grave según la convención de nombres de mimic3.
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni la composicion del dataset de entrenamiento en la model card proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con decoder basado en flujos y vocoder integrado) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada por frase) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | francés de Francia (fr-FR) |
+| Idiomas soportados | frances de Francia (fr-FR) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas gruut (alfabeto IPA) |
-| Librería | phoonnx |
-| Tamano del repositorio | ~0,1 GB |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz condicional variacional que combina en un único modelo: un codificador de texto basado en transformer, un prior variacional, un decoder autoregresivo invertible mediante flujos normalizadores, y un vocoder HiFi-GAN. Esta integración permite generar audio de alta calidad sin necesidad de un vocoder separado ni de alineamientos fonéticos explícitos, usando aprendizaje adversarial junto con una pérdida de reconstrucción y una estimación monotónica de alineamiento (MAS).
+El modelo emplea la arquitectura VITS, un sistema de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. VITS genera formas de onda directamente a partir de fonemas, sin necesidad de un vocoder separado en la inferencia. La variante "low" del nombre sugiere una configuracion reducida en capacidad o en calidad respecto a otras voces del catalogo Mimic 3.
 
-El modelo original fue entrenado por Mycroft AI y publicado en el repositorio mimic3-voices, en la ruta `voices/fr_FR/tom_low`. No se dispone en la información proporcionada de detalles sobre el número de tokens, horas de audio, composición del dataset ni si se aplicaron técnicas de RLHF o fine-tuning. El empaquetado actual lo realiza Phoonnx, que convierte los pesos a ONNX para su ejecución con la librería del mismo nombre, y delega la normalización y fonemización del texto a scriptconv mediante el fonemizador `GruutPhonemizer` del módulo `scriptconv.phonemizers.mul`.
+La entrada de texto no es texto crudo, sino fonemas IPA producidos por el fonemizador gruut a traves de la libreria scriptconv de Phoonnx. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card no los detalla. El modelo original proviene del repositorio mimic3-voices de Mycroft AI, en la ruta voices/fr_FR/tom_low.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en francés de Francia a partir de texto plano.
-- Fonemización mediante gruut en alfabeto IPA, con normalización de texto previa por scriptconv.
-- Generación de audio en formato WAV a través de la API `synthesize_wav`.
-- Integración como plugin de TTS en OVOS mediante `ovos-tts-plugin-phoonnx`.
-- Ejecución offline sobre ONNX Runtime, sin dependencia de servicios externos.
-- Voz masculina grave (convención `tom_low`).
-- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni capacidades de agente: es exclusivamente un modelo TTS.
+- Sintesis de voz en frances de Francia a partir de texto escrito, previa conversion a fonemas IPA mediante gruut.
+- Generacion de audio en formato WAV mediante la API de phoonnx (metodo synthesize_wav).
+- Integracion con asistentes de voz OVOS a traves del plugin ovos-tts-plugin-phoonnx.
+- Funcionamiento local y offline, sin dependencia de APIs externas.
+- No dispone de soporte de tool calling ni de function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio de entrada.
+- Capacidad multilingue limitada al frances de Francia exclusivamente.
 
 ## Casos de uso
 
-- Asistentes de voz offline: integrado en OVOS como módulo TTS, el modelo permite que un asistente local responda en francés sin enviar texto a la nube, lo que es adecuado por su licencia abierta y su reducido tamaño (~0,1 GB).
-- Sistemas de accesibilidad: lectura en voz alta de contenido textual para usuarios con discapacidad visual, ejecutándose en hardware modesto gracias al formato ONNX y a la ausencia de dependencias pesadas.
-- Domótica y dispositivos embebidos: anuncios hablados en francés en Raspberry Pi u otros SBC, donde el bajo coste computacional de VITS y el tamaño reducido del modelo permiten inferencia en tiempo real.
-- Kioscos y terminales de atención al público: generación de mensajes pregrabados dinámicamente en francés para señalización o avisos, sin necesidad de conexión.
-- Preprocesado de audio para pipelines de datos: generación masiva de locuciones francesas sintéticas para aumentar datasets de ASR o para pruebas de sistemas de diálogo.
-- Prototipado de aplicaciones de voz: validación rápida de interfaces conversacionales en francés usando la API de Python de phoonnx antes de invertir en voces comerciales.
-- Investigación en TTS: referencia ligera para comparar arquitecturas VITS frente a modelos neuronales más recientes en tareas de síntesis en francés.
+- Asistentes de voz domoticos en OVOS: el modelo se selecciona en mycroft.conf como voz TTS para respuestas habladas en frances, aprovechando su integracion nativa con el plugin ovos-tts-plugin-phoonnx y su ejecucion local.
+- Lectura de notificaciones y alertas en frances: al ser un modelo ligero (0,1 GB), puede sintetizar mensajes cortos en dispositivos de bajos recursos como Raspberry Pi sin latencia de red.
+- Prototipado de interfaces conversacionales en frances: un desarrollador puede generar audio de prueba para validar flujos de dialogo antes de invertir en una voz de mayor calidad.
+- Accesibilidad para personas con discapacidad visual: lectura de texto en pantalla en frances mediante la sintesis local, sin enviar contenido a servicios externos.
+- Sistemas de megafonia o anuncios automatizados en entornos controlados: generacion de avisos pregrabados o dinamicos en frances para estaciones, comercios o edificios.
+- Educacion y aprendizaje de frances: generacion de pronunciaciones de frases para materiales didacticos, con la salvedad de que la calidad "low" puede limitar la fidelidad fonetica.
+- Integracion en pipelines de CI/CD para pruebas de regresion de audio: verificar que el texto de entrada se convierte correctamente en fonemas y audio en entornos automatizados.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (~0,1 GB) se espera un consumo de memoria muy reducido, inferior a 1 GB en CPU.
-- GPU recomendadas: no se especifican; al ejecutarse vía ONNX Runtime puede usar CPU o GPU compatibles con ONNX Runtime (CUDA, DirectML, CoreML).
-- Cabe en cualquier GPU de consumo e incluso en CPU de un solo núcleo moderno, dado el tamaño del modelo.
-- Opciones de despliegue: phoonnx con ONNX Runtime en Python; integración en OVOS mediante `ovos-tts-plugin-phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card; el tamano del repositorio (0,1 GB) sugiere requisitos muy bajos, probablemente inferiores a 1 GB de memoria.
+- GPU recomendadas: no disponible; por el tamano del modelo, es probable que funcione en CPU sin GPU dedicada.
+- Cabe en GPU de consumo: previsiblemente si, dado el reducido tamano del artefacto, aunque no hay confirmacion oficial.
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano | Formato | Licencia |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| vits-fr_fr-tom-low-gruut (este) | VITS | fr-FR | ~0,1 GB | ONNX | CC-BY-SA-4.0 |
-| Otras voces mimic3 fr_FR (p. ej. otras variantes tom/siwis) | VITS | fr-FR | ~0,1 GB | ONNX | CC-BY-SA-4.0 |
-| Piper (rhasspy) voces fr_FR | VITS | fr-FR | variable | ONNX | MIT / varias |
-| Coqui TTS voces fr | VITS / Tacotron2 | fr-FR | variable | PyTorch | MPL-2.0 / varias |
+| vits-fr_fr-tom-low-gruut (este modelo) | VITS | fr-FR | CC-BY-SA-4.0 | ONNX | Hugging Face, phoonnx |
+| Otras voces Mimic 3 fr_FR (p. ej. variantes medium/high) | VITS | fr-FR | CC-BY-SA-4.0 | ONNX | Repositorio mimic3-voices |
+| Voces VITS de la coleccion Phoonnx | VITS | varios | segun modelo | ONNX | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación se limita a parámetros estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente TTS: no genera texto, no razona y no soporta instrucciones complejas; cualquier expectativa de modelo de lenguaje es incorrecta.
-- Solo soporta francés de Francia; el texto en otros idiomas o con caracteres no cubiertos por gruut puede producir una pronunciación incorrecta o fallos.
-- La fonemización depende de gruut; errores en la normalización de texto (números, siglas, abreviaturas) afectan directamente a la calidad del audio.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia; conviene revisar las implicaciones para productos propietarios.
-- No se documentan sesgos específicos de la voz, pero al ser una voz sintética entrenada con datos limitados puede presentar artefactos prosódicos en frases largas o poco frecuentes.
-- Riesgo de alucinación no aplica en el sentido de texto, pero sí de prosodia incorrecta o pronunciaciones erróneas en palabras fuera del vocabulario de entrenamiento.
-- El modelo está empaquetado para phoonnx; su uso fuera de esa librería requiere cargar el ONNX directamente y replicar el front-end de fonemas, lo que no está documentado en la model card.
-- Sin métricas publicadas de calidad (MOS, WER de ASR inverso) en la información disponible; la evaluación subjetiva es responsabilidad del integrador.
+- La etiqueta "low" indica una variante de baja calidad o recursos reducidos; la naturalidad y fidelidad de la voz pueden ser inferiores a otras voces del catalogo.
+- Solo soporta frances de Francia; no es multilingue.
+- Requiere un front-end de fonemizacion (gruut via scriptconv) para convertir texto a fonemas IPA; sin este paso el modelo no recibe la entrada adecuada.
+- Riesgo de errores de pronunciacion en palabras fuera del vocabulario o en nombres propios, dado el enfoque basado en fonemas.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia.
+- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre tasas de alucinacion o artefactos de audio.
+- No se dispone de informacion sobre el numero de parametros ni sobre limites de longitud de texto de entrada.
+- Para produccion, conviene validar la calidad de audio y la latencia en el hardware objetivo antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-fr_fr-tom-low-gruut
-- Repositorio upstream (mimic3-voices, voz fr_FR/tom_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/fr_FR/tom_low
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-fr_fr-tom-low-gruut
+- Repositorio upstream (Mycroft AI): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/fr_FR/tom_low
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

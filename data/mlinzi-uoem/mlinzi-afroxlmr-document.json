@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "mlinzi-uoem/mlinzi-afroxlmr-document",
+  "slug": "mlinzi-uoem-mlinzi-afroxlmr-document",
+  "author": "mlinzi-uoem",
+  "url": "https://huggingface.co/mlinzi-uoem/mlinzi-afroxlmr-document",
+  "created_at": "2026-12-01T06:23:31.000Z",
+  "updated_at": "2026-12-06T16:10:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "sw"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "privacy",
+    "kiswahili",
+    "en",
+    "sw",
+    "dataset:mlinzi-uoem/mlinzi-data",
+    "base_model:Davlan/afro-xlmr-base",
+    "base_model:finetune:Davlan/afro-xlmr-base",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 278045955,
+  "parameters_human": "278.0M",
+  "storage_bytes": 6690331336,
+  "storage_human": "6.7 GB",
+  "context_length": null,
+  "base_model": "Davlan/afro-xlmr-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Mlinzi Technologies — Logiciels de gestion, infrastructure et conseil ...",
+      "url": "https://mlinzi.tech/",
+      "snippet": "Mlinzi Technologies édite Mlinzi System, l'ERP de gestion commerciale conforme OHADA, ainsi que des solutions communautaires, …"
+    },
+    {
+      "title": "MLINZI Full Episode [ 1 ] #love - YouTube",
+      "url": "https://www.youtube.com/watch?v=WhoS_9HHshY",
+      "snippet": "May 28, 2026 · #lastchance #rahasaplus #BossMchawi #ChingaMedia #ruithkadiri #ruthkadiri247 #ruthkadirimovies #ruthkadirifilms …"
+    },
+    {
+      "title": "MLINZI FULL MOVIE [ 1 - 10 ] #love - YouTube",
+      "url": "https://www.youtube.com/watch?v=ZwVQw-DdFUQ",
+      "snippet": "Jun 20, 2026 · #lastchance #rahasaplus #BossMchawi #ChingaMedia #ruithkadiri #ruthkadiri247 #ruthkadirimovies #ruthkadirifilms …"
+    },
+    {
+      "title": "Mlinzi",
+      "url": "https://www.mlinzi.digital/",
+      "snippet": "Mlinzi is a smart visitor and emergency management platform for residential and corporate spaces. Control access, verify guests, …"
+    },
+    {
+      "title": "MLINZI",
+      "url": "http://www.mlinzi.com/",
+      "snippet": "MLINZI ... mlinzi"
+    }
+  ]
+}

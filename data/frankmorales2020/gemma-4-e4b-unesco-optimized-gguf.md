@@ -2,54 +2,53 @@
 
 ## Resumen
 
-gemma-4-e4b-unesco-optimized-GGUF es la conversion al formato GGUF del checkpoint frankmorales2020/gemma-4-e4b-unesco-optimized, un ajuste fino del modelo multimodal Gemma 4 (variante "e4b") orientado a preguntas y respuestas sobre el Patrimonio Mundial de la UNESCO. El autor del ajuste y de la conversion es frankmorales2020, que publica el resultado bajo la licencia Gemma de Google. El modelo procesa entradas de imagen y texto (pipeline image-text-to-text) y esta pensado para ejecutarse en local con llama.cpp, Ollama, LM Studio o llama-cpp-python.
+Gemma-4-e4b-unesco-optimized-GGUF es una conversión al formato GGUF del checkpoint `frankmorales2020/gemma-4-e4b-unesco-optimized`, un ajuste fino del modelo multimodal Gemma 4 orientado al dominio del patrimonio mundial de la UNESCO. El autor, frankmorales2020, publica tanto los pesos originales en 4 bits NF4 como esta versión cuantizada lista para ejecutarse con llama.cpp, Ollama, LM Studio y llama-cpp-python. El modelo resuelve el problema de desplegar un modelo de imagen-texto de aproximadamente 7.500 millones de parámetros en hardware de consumo, incluyendo equipos Apple Silicon con 8 GB de memoria unificada.
 
-El interes practico de esta publicacion no esta en el modelo base, sino en el proceso de cuantizacion documentado: el checkpoint original se almacenaba en bitsandbytes 4-bit NF4, se dequantizo tensor a tensor a bf16, se convirtio con convert_hf_to_gguf.py y se cuantizo con llama-quantize a Q4_K_M. El resultado son tres ficheros (Q4_K_M de 4,97 GB, mmproj F16 de 0,92 GB y F16 de 14,02 GB) que permiten inferencia multimodal en equipos de gama consumer, incluido un MacBook Air de 8 GB.
+La relevancia de esta ficha radica en que el pipeline declarado es `image-text-to-text`: incorpora un codificador visual separado (`mmproj`) que debe cargarse junto al modelo de texto para aceptar entradas de imagen. El repositorio ocupa 21,4 GB e incluye tres artefactos: una cuantización Q4_K_M de 4,97 GB, el proyector multimodal en F16 de 0,92 GB y una versión F16 completa de 14,02 GB. La licencia es la Gemma License, con las restricciones que ello implica para uso comercial.
 
-El modelo cuenta con 7.518.069.290 parametros segun los safetensors del checkpoint base y un contexto de inferencia documentado de 4096 tokens en los ejemplos del autor. Es una opcion realista para desplegar un asistente especializado en patrimonio cultural en local, sin dependencia de APIs, aunque con las limitaciones propias de un ajuste fino tematico sobre una base cuantizada.
+Conviene señalar desde el principio una advertencia técnica importante: el checkpoint de origen ya estaba almacenado en 4 bits NF4, de modo que la conversión a F16 no recupera la precisión original, sino que reproduce el estado cuantizado publicado. Esto condiciona las expectativas de calidad respecto a un Gemma 4 nativo en bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4, variante e4b); vision encoder separado en mmproj |
-| Parametros totales | 7.518.069.290 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4096 tokens (valor usado en los ejemplos del autor; maximo nativo no disponible) |
-| Tipos de cuantizacion | Q4_K_M (4,97 GB), F16 (14,02 GB); mmproj en F16 (0,92 GB) |
-| Idiomas soportados | no disponible (la model card no los declara) |
-| Licencia | gemma |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | Transformer multimodal (texto + vision), base Gemma 4; detalles internos no disponibles |
+| Parametros totales | 7.518.069.290 (dato de safetensors del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens recomendados en la documentacion; contexto nativo maximo no disponible |
+| Tipos de cuantizacion | Q4_K_M (4,97 GB) y F16 (14,02 GB); proyector visual en F16 (0,92 GB) |
+| Idiomas soportados | no disponible (la model card no los enumera) |
+| Licencia | Gemma License |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Gemma 4 en variante "e4b" con capacidad multimodal: un backbone de lenguaje de aproximadamente 7.500 millones de parametros y un encoder de vision exportado como fichero mmproj independiente en el ecosistema GGUF. El ajuste fino se realizo sobre un checkpoint almacenado en bitsandbytes 4-bit NF4, lo que condiciona toda la cadena de conversion posterior. La model card no detalla la composicion del dataset de ajuste fino mas alla de la tematica UNESCO ni especifica si se empleo RLHF, DPO u otra etapa de alineamiento.
+El modelo hereda la arquitectura de Gemma 4 en su variante multimodal, con un codificador visual separado que se distribuye como archivo `mmproj` en F16 y que debe cargarse junto al modelo de texto para habilitar la entrada de imágenes. El proceso de conversión documentado es el siguiente: el checkpoint original en bitsandbytes 4-bit NF4 se dequantiza tensor a tensor a bf16, se convierte con `convert_hf_to_gguf.py` de llama.cpp (generando F16 y mmproj) y finalmente se cuantiza con `llama-quantize` a Q4_K_M. El autor advierte explícitamente de que, al partir de un origen ya cuantizado a 4 bits, la versión F16 iguala al modelo publicado y no restaura los pesos originales de precisión completa.
 
-La innovacion tecnica documentada es el procedimiento de conversion: dequantizacion tensor a tensor de NF4 a bf16, conversion con convert_hf_to_gguf.py generando F16 y mmproj, y cuantizacion final con llama-quantize a Q4_K_M. El autor advierte explicitamente de que, al partir de un checkpoint ya cuantizado a 4 bits, el fichero F16 reproduce el modelo publicado y no recupera los pesos originales en precision completa. Es un caveat importante: la cuantizacion es acumulativa y la calidad final arrastra la perdida del NF4 original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste fino ni si se aplicaron técnicas de RLHF o DPO. El sufijo "unesco" y los ejemplos de la model card (lista del Patrimonio Mundial, sitios en Canadá, años de inscripción) sugieren un ajuste orientado a ese dominio, pero la model card no detalla el corpus empleado. Tampoco se documentan innovaciones arquitectónicas específicas más allá de las propias de Gemma 4.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con historial de mensajes.
-- Procesamiento de imagen y texto combinados (image-text-to-text) mediante el encoder de vision mmproj.
-- Respuestas especializadas en Patrimonio Mundial de la UNESCO: sitios, anos de inscripcion, criterios y funcionamiento de la lista.
-- Soporte de grounding externo: el autor incluye un script que alimenta el modelo con un CSV de sitios (whc-sites.csv) y le instruye a responder solo a partir de esas entradas.
-- Ejecucion local en CPU y GPU mediante llama.cpp, llama-cpp-python, Ollama y LM Studio.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documentan capacidades de tool calling, function calling, agentes ni modo de razonamiento explicito.
+- Generación de texto conversacional multi-turno, con gestión de historial en el ejemplo de código incluido.
+- Entrada de imagen junto con texto (pipeline `image-text-to-text`), siempre que se cargue el archivo `mmproj` correspondiente.
+- Conocimiento especializado en patrimonio mundial de la UNESCO: funcionamiento de la lista, criterios de inscripción, ejemplos por país y años de inscripción.
+- Respuesta condicionada a un fichero de grounding externo (CSV de sitios) mediante instrucciones de sistema, con instrucción explícita de no inventar años cuando no se conoce el dato.
+- Integración con llama.cpp, Ollama, LM Studio y llama-cpp-python.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente divulgativo de patrimonio cultural: un museo o biblioteca puede desplegar el modelo en local para responder preguntas de visitantes sobre sitios UNESCO, con el encoder de vision para identificar monumentos a partir de fotografias.
-- Grounding sobre catalogos propios: usando el CSV de sitios como contexto, el modelo responde exclusivamente con nombres y anos verificados, lo que reduce alucinaciones en consultas factuales sobre inscripciones.
-- Educacion y turismo: guias interactivas en kioscos o dispositivos de bajo consumo, ya que Q4_K_M funciona en un MacBook Air de 8 GB con Metal.
-- Investigacion sobre cuantizacion: el repositorio sirve como caso de estudio reproducible de conversion NF4 a GGUF, util para quien necesite convertir checkpoints bitsandbytes a llama.cpp.
-- Prototipado offline sin API: desarrolladores que quieran validar un flujo multimodal en llama-cpp-python antes de invertir en infraestructura cloud.
-- Clasificacion y descripcion de imagenes de monumentos en pipelines de digitalizacion de archivos fotograficos, con el modelo operando por lotes en CPU (aproximadamente 6,8 tok/s en Colab CPU).
-- Demos docentes de IA local: el script gemma-gguf3.py del autor ejemplifica el patron system prompt + grounding + temperatura baja con penalizacion de repeticion.
+- Asistente divulgativo sobre patrimonio UNESCO: el modelo responde preguntas generales sobre cómo funciona la Lista del Patrimonio Mundial y ofrece ejemplos por país, aprovechando el ajuste fino de dominio para un tono y vocabulario adecuados.
+- Consulta con grounding sobre un catálogo local de sitios: cargando un CSV de sitios (por ejemplo, `whc-sites.csv`) e inyectándolo en el mensaje de sistema, el modelo responde solo a partir de las entradas proporcionadas, lo que reduce alucinaciones sobre años y nombres oficiales.
+- Despliegue local en portátil de 8 GB: la cuantización Q4_K_M (4,97 GB) cabe en la memoria unificada de un Mac con 8 GB y permite inferencia totalmente en GPU vía Metal, útil para demos y uso personal sin conexión.
+- Prototipado educativo y talleres: el ejemplo de cuaderno en Colab con llama-cpp-python permite ejecutar el modelo en CPU (~30 tok/s de prompt, ~6,8 tok/s de generación) para sesiones docentes sin GPU.
+- Procesamiento de consultas con imagen: al cargar el `mmproj`, el modelo puede recibir una imagen junto a una pregunta de texto, por ejemplo para describir o contextualizar una fotografía de un sitio patrimonial.
+- Verificación factual con abstención: las instrucciones de sistema del autor incluyen la pauta de omitir años cuando no se estén seguros, lo que sirve como patrón para asistentes que deben preferir la abstención a la invención.
+- Integración en aplicaciones de escritorio con LM Studio u Ollama: el formato GGUF permite empaquetar el modelo en herramientas de escritorio con API compatible con OpenAI (el repositorio se marca como `endpoints_compatible`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye mediciones de velocidad de inferencia:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí incluye mediciones de rendimiento de inferencia:
 
 | Hardware | Backend | Prompt (pp512) | Generacion (tg128) |
 |---|---|---|---|
@@ -58,40 +57,30 @@ No se han publicado resultados de benchmarks en la informacion disponible. La mo
 
 ## Requisitos de hardware
 
-- VRAM/RAM para Q4_K_M: aproximadamente 4,97 GB de pesos mas overhead de contexto; el autor confirma ejecucion completa en GPU de un Apple Silicon de 8 GB.
-- VRAM/RAM para F16: 14,02 GB de pesos; no cabe en maquinas de 8 GB, requiere al menos 16 GB.
-- Vision: anadir 0,92 GB del mmproj F16 cuando se necesite entrada de imagen.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 8 GB, RTX 4060, Apple M1/M2/M3 con memoria unificada de 8 GB o superior); para F16, 16-24 GB (RTX 4090, A100, H100).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), llama-cpp-python, Ollama, LM Studio.
-- Contexto: el autor recomienda mantener n_ctx en 4096 o menos en maquinas de 8 GB.
-- Throughput medido: 15,7 tok/s de generacion en M1 con Metal; 6,8 tok/s en CPU de Colab.
+- VRAM o memoria unificada estimada: Q4_K_M requiere unos 5 GB para los pesos, más el `mmproj` (0,92 GB) si se usa visión; el autor recomienda mantener el contexto en 4096 o menos en máquinas de 8 GB.
+- La versión F16 (14,02 GB) no cabe en un Mac de 8 GB según la propia model card; requiere al menos 16 GB de memoria o GPU dedicada.
+- GPU recomendadas: no se documentan pruebas con A100, H100 ni RTX 4090; el único hardware medido es Apple M1 con Metal y CPU de Colab.
+- Cabe en GPU de consumo: sí, la Q4_K_M funciona íntegramente en la GPU de un Apple Silicon de 8 GB; para GPUs NVIDIA se requiere recompilar llama-cpp-python con soporte CUDA (el ejemplo lo indica).
+- Opciones de despliegue: llama.cpp (`llama-cli`), llama-cpp-python, Ollama, LM Studio; el repositorio está marcado como compatible con endpoints.
+- Throughput medido: 15,7 tok/s de generación en M1 con Metal y 6,8 tok/s en CPU de Colab; no hay datos de latencia en GPU dedicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
-|---|---|---|---|---|---|
-| gemma-4-e4b-unesco-optimized-GGUF | 7,52 B | 4096 (documentado) | Si (mmproj) | gemma | GGUF |
-| Gemma 4 e4b base | no disponible | no disponible | Si | gemma | safetensors |
-| Qwen2.5-VL 7B (GGUF) | ~7 B | 32768 (nativo) | Si | apache-2.0 | GGUF |
-| LLaVA 1.6 7B (GGUF) | ~7 B | 4096 | Si | llama | GGUF |
-
-La comparativa de rendimiento con estas alternativas no esta disponible en la informacion proporcionada. La ventaja diferencial de este modelo es la especializacion tematica UNESCO y el grounding por CSV; sus desventajas frente a Qwen2.5-VL son el contexto mas corto documentado y una licencia mas restrictiva.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo, se trata de un ajuste fino de dominio sobre Gemma 4 de ~7.500 millones de parámetros, multimodal y con licencia Gemma, lo que lo sitúa en la categoría de modelos abiertos de tamaño medio con capacidad de visión; cualquier comparación con alternativas requeriría datos que no se han publicado aquí.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion acumulativa: el checkpoint de origen ya estaba en NF4, por lo que el F16 publicado no equivale a los pesos originales en precision completa; la calidad final es inferior a la del modelo pre-cuantizacion.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribucion; conviene revisar los terminos antes de desplegar en produccion.
-- Idiomas no declarados: la model card no especifica cobertura linguistica; el ajuste fino parece orientado al ingles (ejemplos y prompts en ingles).
-- Riesgo de alucinacion en datos factuales (anos de inscripcion, criterios): el propio autor recomienda grounding con CSV y advierte de que el modelo puede omitir detalles si no esta seguro.
-- Bucles con decodificacion greedy: el autor indica que temperatura 0 hace entrar al modelo en bucle; recomienda temperatura baja con penalizacion de repeticion.
-- Contexto limitado: 4096 tokens en la configuracion documentada, insuficiente para documentos largos o conversaciones muy extensas.
-- Sin datos de benchmarks: no hay evaluaciones publicadas de MMLU, HumanEval ni similares, lo que impide comparar su calidad de forma objetiva.
-- Metadatos incompletos: no se documentan parametros activos, composicion del dataset de ajuste ni etapas de alineamiento.
+- El checkpoint de origen está en 4 bits NF4: la conversión a F16 no recupera la precisión original, por lo que la calidad efectiva es la de un modelo cuantizado a 4 bits.
+- El autor advierte de que la decodificación puramente greedy (temperatura 0) hace que el modelo entre en bucles; recomienda temperatura baja junto con penalización de repetición.
+- Riesgo de alucinación en datos concretos (años de inscripción, nombres oficiales); la propia model card incluye instrucciones para omitir detalles dudosos y para responder solo a partir de un fichero de grounding.
+- No se documentan los idiomas soportados ni evaluaciones multilingües; los ejemplos están en inglés.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; debe revisarse antes de un despliegue en producción.
+- No hay información sobre sesgos, composición del dataset de ajuste fino ni evaluaciones de seguridad.
+- El contexto práctico recomendado es de 4096 tokens; no se documenta el máximo nativo.
+- Es un modelo de nicho (UNESCO): su rendimiento en dominios generales puede diferir del Gemma 4 original, y no se han publicado evaluaciones que lo cuantifiquen.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized-GGUF
-- Modelo base ajustado: https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized
-- Notebook de conversion a GGUF: https://github.com/frank-morales2020/AST/blob/main/GEMMA4_TO_GGUF.ipynb
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
+- Repositorio GGUF: https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized-GGUF
+- Modelo base (pesos originales): https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized
+- Cuaderno de conversión a GGUF: https://github.com/frank-morales2020/AST/blob/main/GEMMA4_TO_GGUF.ipynb

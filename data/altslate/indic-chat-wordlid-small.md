@@ -2,111 +2,118 @@
 
 ## Resumen
 
-Indic Chat Word-level Language ID (small) es un modelo de identificacion de idioma a nivel de palabra desarrollado por el usuario altslate, afinado a partir de jhu-clsp/mmBERT-small. Su tarea es etiquetar cada palabra de un mensaje de chat con el idioma al que pertenece entre trece idiomas indoarios y dravidicos (hindi, bengali, tamil, telugu, marathi, gujarati, kannada, malayalam, punjabi, urdu, sindhi, sinhala e ingles) mas una clase residual `other`. Resuelve un problema concreto que los clasificadores de idioma a nivel de frase no pueden abordar: los mensajes reales de chat indio mezclan idiomas dentro de la misma frase, alternan entre escritura nativa y romanizada y contienen prestamos del ingles.
+Indic Chat Word-level Language ID (small) es un modelo de identificacion de idioma a nivel de palabra, desarrollado por el usuario altslate, especializado en mensajes de chat que mezclan idiomas indios con ingles (code-mixing y code-switching). A diferencia de los clasificadores de idioma tradicionales, que asignan una sola etiqueta por mensaje, este modelo etiqueta cada palabra individualmente, lo que resulta imprescindible en conversaciones reales donde una misma frase alterna entre hindi, telugu, ingles y otras lenguas.
 
-El modelo se distribuye en formato safetensors (transformers) y ONNX, con licencia Apache 2.0, y esta pensado para preprocesar texto code-mixed antes de tareas posteriores como normalizacion, traduccion, analisis de sentimiento o enrutado linguistico. Con 140,6 millones de parametros y una ventana de 512 tokens, es lo bastante pequeno para ejecutarse en CPU y en el navegador mediante transformers.js.
+El modelo se construye sobre jhu-clsp/mmBERT-small, un encoder de la familia ModernBERT con 140.646.926 parametros totales, afinado para token-classification. Cubre trece idiomas (hindi, bengali, tamil, telugu, marathi, gujarati, kannada, malayalam, punyabi, urdu, sindhi, cingales, ingles) mas una clase `other` para numeros, puntuacion y lenguas no cubiertas, y funciona tanto en escritura nativa como en texto romanizado.
 
-Su relevancia actual radica en que cubre doce idiomas indios con etiquetado por palabra y admite mezclas de dos idiomas indios en un mismo mensaje, un escenario para el que, segun el autor, no existe otro modelo abierto comparable.
+Su relevancia actual radica en que no existen practicamente modelos abiertos que resuelvan la identificacion de idioma por palabra en este conjunto de doce lenguas indias ni, sobre todo, en mensajes que mezclan dos lenguas indias entre si. Con una licencia Apache 2.0 y un tamano contenido (142 MB en int8), es desplegable en navegador mediante transformers.js y ONNX, lo que lo hace util para preprocesado de pipelines multilingues en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), tarea de token-classification |
+| Arquitectura | ModernBERT (encoder transformer), afinado para token-classification |
 | Parametros totales | 140.646.926 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length en la tokenizacion); recomendado mensajes de hasta ~100 palabras |
-| Tipos de cuantizacion | fp32 (ONNX, 563 MB); int8 dinamico per-channel (ONNX cuantizado, 142 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (max_length en el ejemplo de uso) |
+| Tipos de cuantizacion | fp32 (ONNX, 563 MB) e int8 dinamico por canal (ONNX, 142 MB) |
 | Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur, sd, si, en, mas clase `other` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), ONNX (fp32 e int8) |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Modelo base | jhu-clsp/mmBERT-small |
+| Dataset de entrenamiento | LingoIITGN/COMI-LINGUA (split de train), Dakshina (split de test), datos propios de ingles y otras lenguas |
+| Tamano del repositorio | 2,6 GB |
+| Pipeline | token-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-small, un encoder ModernBERT multilingue, y se afina como clasificador de tokens (token-classification) con una etiqueta por palabra. La tokenizacion se realiza con `is_split_into_words=True`, tomando la etiqueta del primer sub-token de cada palabra. El entrenamiento utiliza el dataset LingoIITGN/COMI-LINGUA (hindi-ingles, con etiquetas humanas de tres anotadores) junto con datos adicionales de Dakshina (oraciones nativas y romanizaciones humanas) para cubrir el resto de idiomas indios.
+El modelo parte de mmBERT-small, un encoder de la familia ModernBERT orientado a multilingueidad, y se afina como clasificador de tokens con una cabeza de token-classification. La tarea es asignar a cada palabra una de las catorce etiquetas (doce lenguas indias, ingles y `other`). El texto se divide por espacios y se pasa al tokenizador con `is_split_into_words=True`, tomando la etiqueta del primer sub-token de cada palabra.
 
-Segun la model card, se eliminaron unas 7.500 oraciones del split de entrenamiento de COMI-LINGUA que tambien aparecian en el split de test, para evitar fuga de datos. El autor senala que sin esos datos (su version v1) el rendimiento en texto Devanagari caia drasticamente (0,395), porque COMI-LINGUA etiqueta como ingles las palabras inglesas escritas junto a Devanagari, un patron que los demas datos no ensenaban. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento combina el split de train de COMI-LINGUA (Hinglish de noticias y redes sociales), el split de test de Dakshina (frases nativas y romanizaciones humanas) y datos propios de ingles y otras lenguas. Los autores eliminaron del train aproximadamente 7.500 frases que tambien aparecian en el test de COMI-LINGUA, ya que los splits del dataset se solapan. Esta limpieza es clave: sin esos datos (la version v1 del modelo), la precision sobre palabras latinas hi/en caia a 0,395, porque COMI-LINGUA etiqueta como ingles las palabras inglesas escritas junto a devanagari, algo que los otros datos no ensenaban.
+
+No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; se trata de un encoder discriminativo, no de un modelo generativo. La innovacion principal es el propio esquema de etiquetado por palabra con soporte explicito de romanizacion y de mezclas de dos lenguas indias, ademas de la exportacion ONNX con cuantizacion int8 que mantiene casi toda la precision en texto romanizado y mixto.
 
 ## Capacidades
 
-- Etiquetado de idioma a nivel de palabra en mensajes de chat, con una etiqueta por palabra entre trece idiomas mas `other`.
-- Manejo de texto en escritura nativa (Devanagari, bengali, tamil, etc.) y en texto romanizado (por ejemplo, hinglish: "kal mere interview tha").
-- Deteccion de code-mixing y code-switching dentro de una misma frase, incluyendo mezclas de dos idiomas indios (por ejemplo, telugu e hindi).
-- Distincion de prestamos del ingles integrados en frases indias, etiquetandolos como `en` segun el criterio de los anotadores de COMI-LINGUA.
-- Clasificacion de numeros, puntuacion y otros idiomas no cubiertos en la clase `other`.
-- Ejecucion en navegador mediante transformers.js y ONNX, con soporte de cuantizacion int8.
-- No dispone de tool calling, function calling, capacidades de agente, vision ni audio: es un clasificador de tokens, no un modelo generativo.
+- Identificacion de idioma a nivel de palabra en mensajes de chat, con una etiqueta por palabra.
+- Soporte de escritura nativa (devanagari, bengali, tamil, telugu, etc.) y de texto romanizado (por ejemplo, "kal mere interview tha").
+- Manejo de code-mixing y code-switching: mensajes que alternan lenguas indias con ingles.
+- Manejo de mensajes que mezclan dos lenguas indias en una misma frase (por ejemplo, telugu e hindi).
+- Clase `other` para numeros, puntuacion y lenguas fuera del conjunto cubierto.
+- Etiquetado de prestamos del ingles (office, phone, meeting) como `en`, siguiendo el criterio de los anotadores humanos de COMI-LINGUA.
+- Exportacion ONNX para onnxruntime y transformers.js, con inferencia local en navegador.
+- No es un modelo generativo: no produce texto, no hace razonamiento, no soporta tool calling ni agentes.
 
 ## Casos de uso
 
-- Preprocesado de pipelines de PLN multilingue: etiquetar cada palabra de un corpus de chats indios antes de normalizar, traducir o aplicar analisis de sentimiento, de modo que cada segmento se enrute al modelo o al recurso adecuado por idioma.
-- Moderacion de contenido en plataformas de mensajeria india: identificar que partes de un mensaje estan en hindi romanizado, en ingles o en otro idioma indio para aplicar filtros o politicas por idioma con precision a nivel de palabra.
-- Analitica de conversaciones de atencion al cliente: separar las contribuciones linguisticas de cada mensaje (por ejemplo, 67% hindi y 33% ingles) para medir el grado de code-mixing de los usuarios y adaptar las respuestas.
-- Enrutado linguistico en asistentes conversacionales: decidir si una consulta debe procesarse con un modelo entrenado en hindi, tamil o telugu, incluso cuando la consulta mezcla dos idiomas indios en la misma frase.
-- Normalizacion de texto romanizado: detectar palabras romanizadas de hindi o urdu para transliterarlas a escritura nativa antes de tareas posteriores, aprovechando que el modelo distingue romanizacion de ingles.
-- Etiquetado de datasets para investigacion en code-switching: generar anotaciones por palabra sobre corpus de chat para entrenar o evaluar otros modelos, dado que el modelo admite doce idiomas indios y mezclas.
-- Despliegue en el navegador o en dispositivos sin GPU: la variante ONNX int8 de 142 MB permite ejecutar la identificacion de idioma localmente con transformers.js, util para extensiones o aplicaciones web que procesan texto en el cliente.
+- Preprocesado de pipelines de atencion al cliente multilingue en India: el modelo etiqueta cada palabra de un mensaje entrante para decidir a que cola o a que modelo de traduccion enviarlo, distinguiendo hindi romanizado de ingles dentro de la misma frase.
+- Moderacion de contenido en chats: identificar la lengua de cada segmento permite aplicar filtros lexicos y reglas por idioma sin depender de un unico idioma dominante por mensaje.
+- Enrutamiento en asistentes conversacionales: si un usuario escribe "ente phone charge theernnu, call cheyyam later", el modelo separa malayalam de ingles y permite responder en la lengua mayoritaria o cambiar de modelo generativo por segmento.
+- Analitica de idiomas en redes sociales: medir la proporcion real de cada lengua en un corpus de comentarios Hinglish, algo que un clasificador por mensaje no puede hacer por construccion.
+- Normalizacion y transliteracion previa: usar las etiquetas por palabra para decidir que segmentos romanizados deben transliterarse a escritura nativa antes de pasarlos a un traductor o a un modelo de resumen.
+- Deteccion de idioma en buscadores y sistemas de recuperacion: indexar documentos por segmentos linguisticos y aplicar tokenizacion o stemming especifico de cada lengua.
+- Despliegue en navegador o en el borde: con la version ONNX int8 (142 MB), se puede ejecutar la identificacion localmente en una aplicacion web sin enviar el texto del usuario a un servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (el autor fija la metrica antes de ver resultados):
+Los resultados publicados en la model card se obtuvieron sobre dos conjuntos de test no usados en entrenamiento ni en la eleccion de hiperparametros.
 
-**Test 1: COMI-LINGUA (etiquetas humanas, hindi-ingles), split de test de LID (4.995 frases Hinglish).**
+Prueba 1: split de test de LID de COMI-LINGUA (4.995 frases Hinglish, etiqueta oro = mayoria de 3 anotadores). Se mide exactitud sobre palabras en escritura latina cuya etiqueta oro es `hi` o `en` (32.838 palabras) y sobre todas las palabras `hi`/`en` (97.900).
 
-| Modelo | Palabras hi/en en escritura latina | Todas las palabras hi/en |
+| Modelo | Palabras latinas hi/en | Todas las palabras hi/en |
 |---|---|---|
 | PhysicsWallahAI/muril-hinglish-lid (solo hindi-ingles) | 0,875 | 0,888 |
-| **este modelo** | **0,904** | **0,899** |
+| altslate/indic-chat-wordlid-small | 0,905 | 0,905 |
 
-Advertencia del autor: este modelo se entreno con el split de train de COMI-LINGUA (tras eliminar solapamientos con test), mientras que muril-hinglish-lid no. Sin esos datos (v1) el modelo solo alcanzaba 0,395.
+Prueba 2: 3.000 mensajes mixtos construidos solo con datos reservados (test de Dakshina, ingles reservado y otras lenguas), en doce lenguas.
 
-**Test 2: mensajes mixtos en 12 idiomas (etiquetas exactas), 3.000 mensajes construidos solo con datos held-out.**
-
-| Mensajes | Precision por palabra | Conjunto de idiomas del mensaje exacto |
+| Mensajes | Exactitud por palabra | Conjunto de lenguas del mensaje exacto |
 |---|---|---|
-| Todos (3.000) | 0,953 | 0,875 |
-| Con 2 o mas idiomas (1.793) | 0,947–0,964 segun tipo de mezcla | 0,851 |
-| Dos idiomas indios | 0,947 | no disponible |
+| Todos (3.000) | 0,944 | 0,861 |
+| Con dos o mas lenguas (1.793) | 0,941–0,952 segun tipo de mezcla | 0,837 |
+| Dos lenguas indias | 0,941 | no disponible |
 
-Precision por palabra e idioma: bn 0,96; en 0,98; gu 0,94; hi 0,88; kn 0,97; ml 0,96; mr 0,93; pa 0,94; sd 0,94; si 0,97; ta 0,97; te 0,94; ur 0,90; other 0,99. El autor indica que no existe otro modelo abierto que etiquete palabras en estos doce idiomas ni mezclas de dos idiomas indios, por lo que el test 2 no tiene linea base.
+Exactitud por palabra y lengua en la prueba 2: bn 0,95; en 0,94; gu 0,94; hi 0,89; kn 0,97; ml 0,95; mr 0,92; pa 0,95; sd 0,94; si 0,97; ta 0,98; te 0,94; ur 0,89; other 0,99. El hindi y el urdu son los mas bajos porque el hindi y el urdu romanizados comparten la mayoria de palabras.
 
-Rendimiento de las variantes ONNX: el modelo fp32 coincide con PyTorch en todas las palabras comprobadas (10.737 palabras del test mixto, 19.700 palabras de COMI). El int8 cuantizado mantiene la precision en romanizado y mezclas (0,956 frente a 0,957) pero pierde unos 6 puntos en el texto Devanagari de COMI-LINGUA (0,846 frente a 0,900 en las primeras 1.000 frases).
+La model card advierte de que el modelo se entreno con el split de train de COMI-LINGUA (tras eliminar el solapamiento con test), mientras que muril-hinglish-lid no, por lo que la comparacion no es del todo equivalente. Para la prueba 2 no existe baseline abierto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo fp32 ocupa aproximadamente 563 MB en ONNX y un tamano similar en safetensors (repo de 1,3 GB con todas las variantes); cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es mas que suficiente.
-- Cabe en GPU consumer: si, en todas las GPU consumer actuales, e incluso en CPU y en el navegador.
-- Opciones de despliegue: transformers (PyTorch), onnxruntime, transformers.js (probado con la version 4.3.2 en Node), y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de tokens.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia en fp32: el modelo completo ocupa unos 563 MB en ONNX; cabe en cualquier GPU consumer con al menos 1-2 GB de VRAM libre, e incluso en CPU.
+- Inferencia en int8: 142 MB, apto para CPU, movil y navegador via transformers.js.
+- GPU recomendadas: no se requieren GPU dedicadas; una RTX 4090, A100 o H100 estan sobredimensionadas para este modelo. Cualquier GPU con 2 GB o mas es suficiente.
+- Cabe en GPU consumer: si, en todas las gamas actuales (GTX 1650 en adelante) y en la mayoria de iGPU modernas.
+- Opciones de despliegue: transformers (PyTorch), onnxruntime, transformers.js 4.3.2 (probado en Node), y cualquier stack que consuma safetensors. No se mencionan vLLM, TGI ni llama.cpp, que no aplican a un encoder de token-classification.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El limite practico es de unos 100 palabras por mensaje (512 tokens); los textos mas largos deben dividirse.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Enfoque | Licencia |
-|---|---|---|---|---|---|
-| **altslate/indic-chat-wordlid-small** | 140,6 M | 512 tokens | 12 indios + en + other | Etiquetado por palabra, code-mixing | Apache 2.0 |
-| PhysicsWallahAI/muril-hinglish-lid | no disponible | no disponible | Hindi-ingles | Identificacion hindi-ingles | no disponible |
-| altslate/indic-chat-lid-small | no disponible | no disponible | 12 indios + en | Una etiqueta por mensaje | Apache 2.0 |
+| Modelo | Parametros | Contexto | Idiomas | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| altslate/indic-chat-wordlid-small | 140,6 M | 512 tokens | 12 indias + en + other | Etiqueta por palabra, mezclas de dos lenguas indias | Apache 2.0 | Hugging Face, ONNX, transformers.js |
+| PhysicsWallahAI/muril-hinglish-lid | no disponible | no disponible | hindi + ingles | Etiqueta por palabra, solo Hinglish | no disponible | Hugging Face |
+| altslate/indic-chat-lid-small | no disponible | no disponible | 12 indias + en | Una etiqueta por mensaje | Apache 2.0 | Hugging Face |
+| jhu-clsp/mmBERT-small (base) | 140,6 M | no disponible | multilingue | Encoder base sin afinar para LID | no disponible | Hugging Face |
 
-El autor senala que no existe otro modelo abierto que etiquete palabras en estos doce idiomas ni mezclas de dos idiomas indios, por lo que la comparativa directa con alternativas equivalentes no esta disponible. Frente a muril-hinglish-lid, este modelo obtiene 0,904 frente a 0,875 en palabras hi/en en escritura latina, aunque con la advertencia de que se entreno con el split de train de COMI-LINGUA y el otro modelo no.
+El modelo supera a muril-hinglish-lid en la prueba de COMI-LINGUA (0,905 frente a 0,875 y 0,888), aunque con la salvedad del solapamiento de datos ya comentada. Frente a indic-chat-lid-small, la diferencia es de granularidad: aquel asigna una sola etiqueta por mensaje y es mas rapido, pero es incorrecto por construccion en texto code-mixed.
 
 ## Limitaciones y advertencias
 
-- Confusion entre hindi romanizado y urdu: comparten la mayoria de palabras, por lo que las precisiones de hi (0,88) y ur (0,90) son las mas bajas; el autor recomienda agrupar ambas etiquetas cuando el texto es ASCII.
-- La cuantizacion int8 pierde unos 6 puntos de precision en texto Devanagari de estilo noticia (COMI-LINGUA); para ese tipo de texto conviene usar fp32.
-- El modelo se entreno con el split de train de COMI-LINGUA, lo que puede inflar los resultados en ese benchmark respecto a modelos que no vieron esos datos; el propio autor lo advierte.
-- Limite de contexto de 512 tokens y recomendacion de mensajes de hasta unas 100 palabras; el texto mas largo debe dividirse.
-- La tokenizacion se hace por espacios, por lo que palabras unidas o puntuacion adherida pueden afectar al etiquetado.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de clasificacion erronea en palabras ambiguas o idiomas no cubiertos, que se etiquetan como `other`.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; el rendimiento varia por idioma (de 0,88 en hindi a 0,99 en `other`).
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base jhu-clsp/mmBERT-small y del dataset COMI-LINGUA.
-- Para produccion, validar el rendimiento en el dominio concreto, ya que las metricas publicadas corresponden a dominios de noticias y redes sociales.
+- El hindi y el urdu romanizados comparten la mayoria de palabras; la exactitud cae a 0,89 en ambas lenguas y la model card recomienda reportarlas juntas (`hi/ur`) cuando el texto es ASCII.
+- La comparacion con muril-hinglish-lid esta sesgada a favor de este modelo porque se entreno con el split de train de COMI-LINGUA; sin esos datos (v1) la exactitud era de solo 0,395.
+- La cuantizacion int8 pierde unos 4 puntos en texto de noticias con mucho devanagari de COMI-LINGUA (0,871 frente a 0,908); para ese tipo de texto conviene usar fp32.
+- El modelo no es generativo: no produce texto, no razona, no soporta tool calling ni agentes. Es exclusivamente un etiquetador.
+- Limite de 512 tokens y recomendacion de no superar unas 100 palabras por mensaje; los textos mas largos deben dividirse.
+- La clase `other` agrupa numeros, puntuacion y cualquier lengua fuera de las trece cubiertas, sin distinguir cual es.
+- Riesgo de confusion en palabras cortas o ambiguas entre lenguas indias con alfabetos o lexicos proximos; la propia model card reconoce el caso hindi/urdu.
+- No se documentan sesgos demograficos ni de dominio mas alla de los derivados del dataset COMI-LINGUA (noticias y redes sociales) y Dakshina.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los datasets de entrenamiento (COMI-LINGUA y Dakshina) si se redistribuye el modelo o datos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-chat-wordlid-small
-- Demo en el navegador (Space): https://huggingface.co/spaces/altslate/indic-chat-lid
-- Modelo a nivel de mensaje: https://huggingface.co/altslate/indic-chat-lid-small
+- Demo en navegador (etiquetado por palabra): https://huggingface.co/spaces/altslate/indic-chat-lid
+- Modelo alternativo de una etiqueta por mensaje: https://huggingface.co/altslate/indic-chat-lid-small
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
 - Dataset COMI-LINGUA: https://huggingface.co/datasets/LingoIITGN/COMI-LINGUA
-- Modelo comparado muril-hinglish-lid: https://huggingface.co/PhysicsWallahAI/muril-hinglish-lid
+- Baseline Hinglish: https://huggingface.co/PhysicsWallahAI/muril-hinglish-lid

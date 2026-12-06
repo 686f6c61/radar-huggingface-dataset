@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Kisoku 1.6B Preview GGUF es la distribucion cuantizada en formato GGUF del modelo de chat Kisoku 1.6B Preview, desarrollado desde cero por 0ARCH (0arch.io). Se trata de un modelo denso de 1.600.749.056 parametros (aproximadamente 1,6 mil millones) entrenado especificamente para generacion de texto conversacional, sin partir de un modelo preentrenado de terceros, lo que lo situa en la categoria de modelos pequenos construidos "from scratch". La ficha se publica bajo licencia MIT para los pesos y esta orientada a ejecucion local mediante llama.cpp y Ollama.
+Kisoku 1.6B Preview (GGUF) es la distribución cuantizada en formato GGUF del modelo de chat Kisoku 1.6B Preview, un modelo de 1.600.749.056 parámetros entrenado desde cero por el laboratorio 0ARCH. El repositorio contiene únicamente los pesos convertidos para su uso con llama.cpp y Ollama, junto con el `Modelfile` y la plantilla de chat necesarios para su despliegue local. La model card advierte de que esta versión preview está superada por la release final (0arch-io/kisoku-1.6b), por lo que debe considerarse material histórico.
 
-El modelo se distribuye en tres cuantizaciones (Q4_K_M de 1,0 GB, Q8_0 de 1,7 GB y F16 de 3,2 GB), lo que permite desplegarlo en equipos de consumo e incluso en CPU. El autor reporta unas 200 tokens por segundo con Q8_0 sobre un Apple M5 Max, una cifra coherente con el tamano reducido del modelo. La ventana de contexto no se especifica en la informacion disponible.
+El modelo se presenta como un chat model de 1,6 mil millones de parámetros, con licencia MIT sobre los pesos y entrenamiento from-scratch, lo que lo sitúa en la categoría de modelos pequeños orientados a inferencia en hardware de consumo. La información publicada sobre arquitectura interna, composición del dataset y proceso de alineación es muy limitada: la model card remite a la página del modelo base para los detalles de entrenamiento, que no se incluyen en la información disponible.
 
-Su relevancia actual radica en tres factores: es un modelo de pesos abiertos con licencia permisiva (MIT), esta etiquetado como "uncensored" (sin filtros de rechazo declarados), y se publica como "preview", es decir, en fase temprana de desarrollo. Para desarrolladores que necesitan un modelo pequeno, ejecutable en local y sin dependencia de APIs externas, este tipo de publicaciones resultan utiles, aunque conviene tratarlo como material experimental dado el escaso historial de validacion (0 descargas y 0 likes en el momento de la consulta).
+Su relevancia práctica reside en el formato de distribución: builds GGUF en tres cuantizaciones (Q4_K_M, Q8_0 y F16) listos para Ollama y llama.cpp, con plantilla de chat embebida de estilo Llama-3 y un throughput declarado de aproximadamente 200 tokens por segundo con Q8_0 en un Apple M5 Max. Es, por tanto, un modelo pensado para prototipado local y experimentación, no para producción crítica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo entrenado desde cero; la model card no detalla la arquitectura) |
-| Parametros totales | 1.600.749.056 (1,6 B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | no disponible (modelo transformer de chat; detalles no publicados en la información disponible) |
+| Parámetros totales | 1.600.749.056 |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, F16 |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantización | Q4_K_M, Q8_0, F16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT para los pesos; tokenizer bajo Llama 3.2 Community License |
-| Formato de pesos | GGUF (repo original en safetensors como modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura interna del modelo (tipo de transformer, atencion, normalizacion, etc.), mas alla de que se trata de un modelo entrenado desde cero ("from-scratch") por 0ARCH y orientado a generacion de texto conversacional. El repositorio GGUF no incluye detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de alineacion como RLHF o DPO. Estos datos podrian estar en la pagina del modelo base (`0arch-io/kisoku-1.6b-preview`), que la model card remite explicitamente para "detalles de entrenamiento, ejemplos y limitaciones".
+La información disponible no detalla la arquitectura interna del modelo (tipo de transformer, uso de atención lineal, decodificación especulativa u otras innovaciones). Se sabe que fue entrenado desde cero por 0ARCH, lo que implica un pipeline de preentrenamiento propio y no un fine-tuning sobre un modelo existente. La model card indica que los detalles de entrenamiento, el log de entrenamiento y las gráficas de benchmarks están publicados en la página del proyecto (0arch.io/kisoku) y en la página del modelo base, pero esos contenidos no forman parte de la información proporcionada.
 
-Un aspecto tecnico si documentado es el formato de chat: la plantilla conversacional esta embebida en el propio fichero GGUF y utiliza marcadores de turno al estilo Llama 3 (`<|start_header_id|>`, `<|eot_id|>`), cerrando cada respuesta con `<|eot_id|>`. El tokenizer empleado es el de Llama 3.2 de Meta, sujeto a la Llama 3.2 Community License. La publicacion incluye los ficheros `template`, `system` y `params` de Ollama, de modo que el formato de chat y los tokens de parada se configuran automaticamente al crear el modelo.
+Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste instructivo. La etiqueta "uncensored" sugiere un alineamiento de seguridad reducido o ausente, pero no se documenta el proceso. El tokenizer es el de Meta Llama 3.2, y la plantilla de chat usa marcadores de turno estilo Llama-3 (`<|start_header_id|>`, `<|eot_id|>`), con cierre de respuesta mediante `<|eot_id|>`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles: el pipeline declarado es `text-generation` y la etiqueta `conversational` confirma el uso previsto como modelo de chat.
-- Modelo base sin ajuste de seguridad declarado: la etiqueta `uncensored` indica que no se han aplicado filtros de rechazo, lo que implica mayor libertad de respuesta y tambien mayor riesgo de contenido inapropiado.
-- Ejecucion local: compatible con llama.cpp (`llama-cli -m ... -cnv`) y Ollama, tanto mediante `Modelfile` local como por descarga directa desde Hugging Face.
-- Soporte de cuantizacion: tres variantes publicadas que permiten ajustar el equilibrio entre calidad y consumo de memoria.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse a traves de infraestructura de inferencia compatible con el formato HF.
-- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, capacidades de agente, vision, audio, modo "thinking" ni razonamiento multi-paso explicito.
-- Capacidades multilingues: limitadas al ingles segun el campo `language` de la model card.
+- Generación de texto conversacional en inglés, con formato de chat multi-turno mediante plantilla Llama-3 embebida en el GGUF.
+- Modelo de chat (pipeline text-generation) entrenado específicamente para diálogo.
+- Etiqueta "uncensored": menor filtrado de contenido en las respuestas, según la clasificación del autor.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue vía infraestructura de Hugging Face.
+- Ejecución local en llama.cpp y Ollama con configuración automática de plantilla, sistema y stop tokens.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio, matemáticas avanzadas ni modo de razonamiento explícito (etiquetas think).
+- Capacidad multilingüe limitada al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Asistente conversacional local sin conexion: el modelo puede ejecutarse integramente en un portatil o equipo de sobremesa mediante Ollama, sin enviar datos a servicios externos. Es adecuado para prototipos de chatbots donde la privacidad del texto es un requisito.
-- Generacion de texto en aplicaciones embebidas: con la cuantizacion Q4_K_M (1,0 GB) el modelo cabe en dispositivos con recursos limitados, lo que permite integrarlo en demos de escritorio, herramientas de linea de comandos o prototipos de aplicaciones.
-- Experimentacion academica con modelos entrenados desde cero: investigadores interesados en el comportamiento de modelos pequenos entrenados sin inicializacion desde un checkpoint preentrenado pueden usar este modelo como punto de comparacion frente a alternativas como Llama 3.2 1B o Qwen2.5 1.5B.
-- Generacion de datos sinteticos en ingles: al no aplicar filtros de rechazo, puede emplearse para producir texto diverso en tareas de aumento de datos, siempre con revision humana posterior y bajo responsabilidad del operador.
-- Prototipado rapido de pipelines de inferencia: sirve para validar integraciones con llama.cpp, Ollama o servidores compatibles con la API de OpenAI antes de escalar a modelos mayores, gracias a su bajo coste computacional.
-- Simulacion de personajes y dialogos en videojuegos o narrativa interactiva: el modo conversacional con plantilla de turnos embebida facilita mantener un rol concreto mediante el mensaje de sistema, aunque sin garantia de coherencia a largo plazo por la ausencia de datos sobre la ventana de contexto.
-- Pruebas de red teaming y evaluacion de sesgos: al estar declarado como "uncensored", es un candidato util para estudiar como se comporta un modelo sin alineacion de seguridad, en entornos controlados y con las salvaguardas adecuadas.
+- Prototipado local de asistentes conversacionales: el modelo puede levantarse con `ollama run` en un portátil y mantener diálogos multi-turno en inglés, lo que permite validar flujos de chat sin coste de API ni dependencia de la nube.
+- Experimentación con modelos from-scratch: investigadores interesados en estudiar el comportamiento de un modelo pequeño entrenado sin partir de un base preentrenado pueden usar los builds GGUF para análisis cualitativos rápidos.
+- Evaluación de cuantizaciones: los tres ficheros (Q4_K_M de 1,0 GB, Q8_0 de 1,7 GB y F16 de 3,2 GB) permiten comparar la degradación de calidad y el throughput entre niveles de cuantización sobre el mismo modelo.
+- Inferencia en hardware de consumo: con 1,7 GB en Q8_0, cabe en GPUs de gama media y en equipos Apple Silicon; el autor reporta unos 200 tokens/s en un M5 Max, adecuado para demos interactivas.
+- Generación de texto creativo sin restricciones: la naturaleza uncensored del modelo lo hace apto para escritura creativa y experimentación con contenido que otros modelos filtran, siempre con revisión humana.
+- Entorno educativo y de investigación sobre alineamiento: útil para estudiar las diferencias de comportamiento entre modelos alineados y no alineados de tamaño similar.
+- Integración en pipelines de CI para pruebas de regresión de prompts: al ser ligero y determinista en despliegue local, sirve como modelo de referencia en tests automatizados de plantillas de chat.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de rendimiento aportada por el autor es de aproximadamente 200 tokens por segundo con la cuantizacion Q8_0 sobre un Apple M5 Max, un dato de velocidad de inferencia y no de calidad. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, ni comparaciones directas con modelos de tamano similar.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que existen gráficas de benchmarks en 0arch.io/kisoku, pero no incluye cifras. El único dato de rendimiento declarado es el throughput de inferencia: aproximadamente 200 tokens por segundo con Q8_0 en un Apple M5 Max.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0 GB con Q4_K_M, 1,7 GB con Q8_0 y 3,2 GB con F16, a los que hay que sumar la memoria asociada a la ventana de contexto (no especificada) y al runtime.
-- GPU recomendadas: cualquier GPU de consumo con 4 GB o mas de VRAM es suficiente para las cuantizaciones publicadas; no se requiere hardware de centro de datos. El autor valida el funcionamiento en Apple Silicon (M5 Max) con unas 200 tokens por segundo en Q8_0.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna de gama media o alta (por ejemplo, series RTX 3060/4060 en adelante) e incluso en graficas integradas con memoria unificada.
-- Ejecucion en CPU: viable gracias al formato GGUF y al reducido numero de parametros, especialmente con Q4_K_M.
-- Opciones de despliegue: llama.cpp (cliente `llama-cli` con modo conversacional) y Ollama, tanto mediante `ollama create` con el `Modelfile` incluido como mediante `ollama run hf.co/0arch-io/kisoku-1.6b-preview-GGUF:Q8_0`. La etiqueta `endpoints_compatible` sugiere compatibilidad con motores de inferencia que acepten pesos HF/GGUF, aunque no se detalla cuales.
-- Limitacion conocida de despliegue: el autor advierte que, a fecha de septiembre de 2026, algunas versiones de Ollama (incluida la 0.34.2) fallan al descargar modelos de Hugging Face con el error "blocked redirect to a different host"; en ese caso hay que descargar el fichero GGUF y el `Modelfile` manualmente.
-- Latencia y throughput: aproximadamente 200 tokens/s con Q8_0 en Apple M5 Max (dato del autor). No hay mediciones publicadas para otras plataformas.
+- VRAM estimada para inferencia: alrededor de 1,0 GB en Q4_K_M, 1,7 GB en Q8_0 y 3,2 GB en F16, más el overhead de contexto y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para Q8_0; RTX 3060, RTX 4060, RTX 4090 y A100/H100 son sobredimensionadas para este modelo pero compatibles.
+- Cabe en GPU de consumo: sí, en prácticamente todas las GPU discretas modernas e incluso en iGPU con memoria unificada.
+- Opciones de despliegue: Ollama (con `Modelfile` incluido o pull directo desde Hugging Face), llama.cpp (`llama-cli -m ... -cnv`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: aproximadamente 200 tokens/s con Q8_0 en Apple M5 Max según el autor; no hay datos para otras plataformas.
+- Nota operativa: algunas versiones de Ollama (incluida la 0.34.2) fallan al hacer pull directo desde Hugging Face con el error "blocked redirect to a different host"; la alternativa documentada es descargar el `.gguf` y el `Modelfile` manualmente.
 
 ## Comparativa con modelos similares
 
-No existen benchmarks publicados de Kisoku 1.6B Preview, por lo que la comparacion se limita a aspectos de formato, licencia y disponibilidad. Los datos de los modelos alternativos proceden de sus fichas publicas y se incluyen como referencia de categoria, no como resultado de evaluaciones cruzadas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento comparado |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Kisoku 1.6B Preview | 1,6 B | no disponible | MIT (pesos) | GGUF, safetensors | no disponible |
-| Llama 3.2 1B | ~1,2 B | 128 k (segun ficha publica de Meta) | Llama 3.2 Community License | GGUF, safetensors | no disponible (sin comparacion directa) |
-| Qwen2.5 1.5B | ~1,5 B | 32 k (segun ficha publica) | Apache 2.0 | GGUF, safetensors | no disponible (sin comparacion directa) |
-| SmolLM2 1.7B | ~1,7 B | 8 k (segun ficha publica) | Apache 2.0 | GGUF, safetensors | no disponible (sin comparacion directa) |
+| Kisoku 1.6B Preview (GGUF) | 1,6 B | no disponible | MIT (pesos) | GGUF | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5 B | no disponible en la información | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Llama 3.2 1B Instruct | 1,2 B | no disponible en la información | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,7 B | no disponible en la información | Apache 2.0 | safetensors, GGUF | Hugging Face |
 
-Diferencias destacables: Kisoku comparte orden de magnitud de parametros con estas alternativas, pero se diferencia por su licencia MIT sobre los pesos (mas permisiva que la Llama 3.2 Community License) y por estar etiquetado como "uncensored", una caracteristica que ninguna de las alternativas citadas ofrece de forma declarada. Como contrapartida, carece del ecosistema de evaluaciones, herramientas y soporte comunitario de los modelos de Meta, Alibaba o Hugging Face.
+No se dispone de datos de benchmarks de Kisoku que permitan una comparación cuantitativa con estas alternativas. La comparación se limita a parámetros, licencia y formato de distribución.
 
 ## Limitaciones y advertencias
 
-- Version "preview": el propio autor la etiqueta como publicacion preliminar; no debe considerarse una version estable ni lista para produccion critica.
-- Ausencia total de benchmarks: no hay ninguna evaluacion de calidad publicada, lo que impide estimar su rendimiento en tareas de razonamiento, codigo o matematicas.
-- Modelo "uncensored": al no aplicar filtros de rechazo, puede generar contenido ofensivo, ilegal, peligroso o factualmente incorrecto sin advertencia. Requiere moderacion externa si se expone a usuarios finales.
-- Riesgo de alucinacion: elevado en un modelo de 1,6 B parametros entrenado desde cero y sin datos publicos sobre su dataset o fases de alineacion.
-- Sesgos: no hay informacion sobre la composicion del corpus de entrenamiento, por lo que no es posible evaluar sesgos de genero, raza, religion u orientacion politica.
-- Limitacion idiomatica: el modelo esta declarado unicamente para ingles; su comportamiento en castellano u otros idiomas no esta documentado y previsiblemente sera deficiente.
-- Longitud de contexto desconocida: no se puede garantizar el mantenimiento de coherencia en conversaciones largas ni en tareas de contexto extenso.
-- Licencia: los pesos son MIT, lo que permite uso comercial, pero el tokenizer es de Meta y esta sujeto a la Llama 3.2 Community License, con obligaciones adicionales que deben revisarse antes de un despliegue comercial. La model card remite a la pagina del modelo base para las licencias de los datasets, no incluidas en este repositorio.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin comunidad, issues ni soporte conocido.
-- Fecha de publicacion atipica: el repositorio aparece creado el 22 de septiembre de 2026, lo que conviene verificar antes de tratarlo como material consolidado.
+- Versión preview superada: el autor indica explícitamente que la release final (0arch-io/kisoku-1.6b) la reemplaza; no debería usarse en nuevos proyectos.
+- Idiomas: solo inglés declarado; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- Contenido sin filtrar: la etiqueta "uncensored" implica un alineamiento de seguridad reducido, con riesgo de generar contenido inapropiado, ofensivo o dañino; requiere moderación en cualquier despliegue público.
+- Riesgo de alucinación: no documentado por el autor, pero esperable en un modelo de 1,6 B parámetros con conocimiento factual limitado.
+- Contexto: la longitud de ventana no está publicada, lo que impide planificar casos de uso con documentos largos.
+- Licencia: los pesos son MIT, pero el tokenizer queda bajo la Llama 3.2 Community License, cuyos términos deben revisarse para uso comercial; además, la model card remite a las licencias de los datasets, no detalladas en la información disponible.
+- Sesgos: no se documenta ninguna evaluación de sesgos ni de seguridad.
+- Madurez: 287 descargas y 0 likes en el momento de la consulta; ecosistema y soporte comunitario muy limitados.
+- Sin datos de benchmarks: imposible verificar la calidad frente a alternativas establecidas del mismo tamaño.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/0arch-io/kisoku-1.6b-preview-GGUF
-- Modelo base (safetensors): https://huggingface.co/0arch-io/kisoku-1.6b-preview
+- Modelo base: https://huggingface.co/0arch-io/kisoku-1.6b-preview
+- Release final: https://huggingface.co/0arch-io/kisoku-1.6b
+- GGUF de la release final: https://huggingface.co/0arch-io/kisoku-1.6b-gguf
+- Página del proyecto (log de entrenamiento, benchmarks, instrucciones): https://0arch.io/kisoku
 - Sitio del autor: https://0arch.io
 - Licencia del tokenizer Llama 3.2: https://www.llama.com/llama3_2/license/
-- Nota sobre la busqueda web: las consultas realizadas no devolvieron resultados relevantes sobre el modelo (los resultados obtenidos correspondian a sitios de tipografias, foros y noticias sin relacion con Kisoku ni con 0ARCH). No se han localizado papers, blogs tecnicos, repositorios adicionales ni demos asociados a este modelo.

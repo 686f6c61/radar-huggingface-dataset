@@ -2,92 +2,92 @@
 
 ## Resumen
 
-`nguen2929/minimate_intent_classifier` es un modelo publicado en Hugging Face por el usuario `nguen2929` bajo licencia MIT. Por el nombre se deduce que está orientado a la clasificación de intenciones (intent classification), una tarea habitual en sistemas de diálogo, asistentes conversacionales y enrutamiento de peticiones. El prefijo "minimate" sugiere un modelo de tamano reducido, probablemente destilado o disenado para inferencia ligera.
+minimate_intent_classifier es un modelo de clasificación de texto publicado en Hugging Face por el usuario nguen2929. Se trata de un fine-tuning del modelo Qualcomm-AI-Research/BamiBERT, un encoder basado en arquitectura RoBERTa, orientado a la detección de intenciones (intent classification), una tarea habitual en sistemas de comprensión del lenguaje natural para asistentes conversacionales y enrutamiento de consultas.
 
-La informacion publica disponible es extremadamente escasa. La model card se limita a declarar la licencia MIT, sin descripcion, sin datos de entrenamiento, sin especificaciones tecnicas ni ejemplos de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado, lo que impide confirmar la tarea exacta (text-classification, feature-extraction, etc.) desde los metadatos.
+El modelo cuenta con 102.956.551 parámetros totales y se distribuye en formato safetensors con un tamaño de repositorio de 0,8 GB. Está etiquetado con la librería transformers y es compatible con text-embeddings-inference y endpoints, lo que facilita su despliegue como servicio de clasificación. La model card fue generada automáticamente por el Trainer y no incluye información sobre el conjunto de datos, los usos previstos ni las métricas de evaluación.
 
-Por tanto, esta ficha documenta lo que puede verificarse y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de idoneidad para produccion deberia posponerse hasta que el autor complete la model card o hasta una inspeccion directa de los pesos y la configuracion del repositorio.
+Su relevancia es limitada y de carácter experimental: no se han publicado resultados de benchmarks, la licencia figura como "other" sin detallar condiciones y el número de descargas es bajo (69). Resulta útil como referencia de fine-tuning de BamiBERT para clasificación de intenciones, pero no debe considerarse un modelo validado para producción sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | RoBERTa (encoder transformer), fine-tuning de Qualcomm-AI-Research/BamiBERT |
+| Parametros totales | 102.956.551 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Licencia | other (condiciones no especificadas) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre "minimate" apunta a un diseno compacto, posiblemente un transformer encoder pequeno o un modelo destilado, pero no hay confirmacion en la model card ni en los metadatos del repositorio. Tampoco se indica si emplea atencion estandar, atencion lineal u otra variante.
+El modelo parte de BamiBERT, un encoder de la familia RoBERTa desarrollado por Qualcomm AI Research, y se ha sometido a un fine-tuning supervisado para clasificación de texto con la librería transformers (versión 4.57.1). La model card indica que el entrenamiento se realizó "from scratch on an unknown dataset", es decir, sin documentar la composición ni el origen de los datos de entrenamiento.
 
-Respecto al entrenamiento, se desconoce el volumen de tokens, la composicion del corpus, si hubo ajuste supervisado, RLHF, DPO o destilacion desde un modelo mayor. La unica etiqueta funcional inferible es la clasificacion de intenciones, lo que en la practica suele implicar un fine-tuning sobre un encoder preentrenado con un conjunto de etiquetas cerrado, pero se trata de una hipotesis no verificada.
+Los hiperparámetros registrados son: learning rate de 5e-05, batch de entrenamiento de 8, batch de evaluación de 32, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal, 3 épocas y precisión mixta nativa (AMP) sobre PyTorch 2.11.0+cu130. No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO (poco habituales en clasificadores encoder). Tampoco se describe ninguna innovación técnica adicional más allá del fine-tuning estándar.
 
 ## Capacidades
 
-- Clasificacion de intenciones: la unica capacidad sugerida por el nombre del modelo; sin confirmacion en la model card.
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
+- Clasificación de texto: predicción de etiquetas de intención sobre una entrada de texto, con una capa de clasificación ajustada durante el fine-tuning.
+- Arquitectura encoder bidireccional: adecuada para tareas de comprensión (no generativa), no para generación de texto libre.
+- Compatibilidad con text-embeddings-inference y endpoints: puede servirse como API de clasificación.
+- Integración con transformers: carga directa mediante AutoModelForSequenceClassification y AutoTokenizer.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta declarado.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que la unica informacion fiable es el nombre y la licencia, los casos siguientes son escenarios plausibles para un clasificador de intenciones de tipo "minimate", no aplicaciones verificadas del modelo concreto:
-
-- Enrutamiento de peticiones en un asistente conversacional: clasificar cada mensaje del usuario en una intencion predefinida (consulta de pedido, cancelacion, soporte tecnico) para derivarlo al flujo o al agente adecuado. Requiere validar previamente el conjunto de etiquetas y el rendimiento real.
-- Preprocesado en pipelines RAG: etiquetar la intencion de la consulta antes de recuperar documentos, de modo que la busqueda se restrinja a la coleccion relevante.
-- Triaje de tickets de soporte: asignar automaticamente categoria a correos o formularios de entrada en un helpdesk, reduciendo el trabajo manual de clasificacion.
-- Moderacion y filtrado: detectar intenciones de abuso, spam o solicitudes fuera de alcance antes de invocar un modelo mayor, actuando como primera capa barata.
-- Analitica de conversaciones: etiquetar grandes volumenes de transcripciones para medir la distribucion de intenciones y detectar tendencias de demanda.
-- Control de costes en cascada de modelos: usar un clasificador pequeno como filtro previo y reservar modelos grandes solo para las intenciones que lo requieran.
-
-En todos los casos es imprescindible evaluar el modelo sobre datos propios antes de cualquier uso, dada la ausencia de benchmarks y de documentacion.
+- Enrutamiento de intenciones en asistentes conversacionales: clasificar la consulta del usuario en categorías predefinidas (consulta de saldo, cancelación, información) para dirigirla al flujo o al agente adecuado. El tamaño de 103 M de parámetros permite inferencia de baja latencia en CPU.
+- Triaje de tickets de soporte: asignar automáticamente etiquetas de intención a correos o mensajes entrantes antes de derivarlos a un equipo humano, reduciendo el tiempo de primera respuesta.
+- Filtrado y moderación de consultas: clasificar mensajes en categorías operativas (spam, consulta legítima, queja) como paso previo a un sistema de gestión.
+- Clasificación de comandos en interfaces de voz o chatbots de dominio cerrado: mapear transcripciones cortas a intenciones de comando, aprovechando el bajo coste computacional del encoder.
+- Preetiquetado para anotación humana: usar las predicciones del modelo como sugerencias iniciales en un pipeline de etiquetado, acelerando la revisión manual.
+- Prototipado de clasificadores de dominio específico: servir como punto de partida para fine-tuning adicional sobre un dataset propio, dado que ya está ajustado para clasificación de texto.
+- Servicio de clasificación vía API: desplegar con text-embeddings-inference o un endpoint de Hugging Face para exponer la clasificación como microservicio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El model-index del autor declara una entrada con la lista de resultados vacía, por lo que no existen métricas oficiales de exactitud, F1, MMLU, HumanEval ni GSM8K (estas dos últimas no aplican a un clasificador encoder).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano real del modelo, que no se ha declarado.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al no conocerse el formato de pesos no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama, TGI o transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB para los pesos (103 M de parámetros), más memoria de activaciones y tokenizador; en la práctica, menos de 1 GB.
+- VRAM estimada en fp16/bf16: aproximadamente 0,2 GB para los pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; funciona también en CPU. Una RTX 4090, A100 o H100 están sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
+- Opciones de despliegue: transformers, text-embeddings-inference (según los tags), endpoints de Hugging Face, y servidores de inferencia compatibles con modelos de clasificación de transformers. No hay variantes GGUF publicadas para llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer arquitectura, tamano ni rendimiento del modelo. A modo de referencia de categoria (clasificacion de intenciones con encoders compactos), los alternativas habituales serian:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| minimate_intent_classifier | 102,96 M | no disponible | Clasificación de intenciones | other | Hugging Face, 69 descargas |
+| Qualcomm-AI-Research/BamiBERT (base) | no disponible | no disponible | Encoder de propósito general | no disponible | Hugging Face |
+| roberta-base | 125 M | 512 tokens | Encoder de propósito general | MIT | Hugging Face, ampliamente usado |
+| distilbert-base-uncased | 66 M | 512 tokens | Encoder de propósito general | Apache 2.0 | Hugging Face, ampliamente usado |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| nguen2929/minimate_intent_classifier | no disponible | no disponible | MIT | Practicamente inexistente |
-| Modelos tipo DistilBERT fine-tuned para clasificacion | ~66M | 512 tokens | Apache 2.0 (base) | Amplia, con model cards detalladas |
-| Modelos tipo MiniLM fine-tuned para clasificacion | ~22M-118M | 256-512 tokens | Apache 2.0 / MIT (segun variante) | Amplia |
-| Encoders multilingues compactos fine-tuned | variable | variable | variable | Variable |
-
-La comparacion con estos modelos es puramente orientativa: no se dispone de datos del modelo evaluado para contrastar calidad, latencia ni cobertura linguistica.
+No se dispone de métricas comparativas de rendimiento para minimate_intent_classifier, por lo que la comparación se limita a parámetros, licencia y disponibilidad. Frente a roberta-base y distilbert-base-uncased, este modelo parte de un encoder menos extendido (BamiBERT) y carece de documentación y benchmarks, lo que dificulta su evaluación frente a alternativas establecidas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de la tarea, del esquema de etiquetas, del dataset ni del proceso de entrenamiento.
-- Imposible verificar el rendimiento: cero benchmarks publicados y cero descargas, sin evidencia de uso por terceros.
-- Sesgos desconocidos: al no documentarse los datos de entrenamiento no puede evaluarse el sesgo demografico, linguistico o de dominio.
-- Riesgo de alucinacion y de clasificacion erronea: inherente a cualquier clasificador, agravado aqui por la falta de metricas de validacion.
-- Cobertura linguistica incierta: el campo de idiomas no esta declarado; no debe asumirse soporte de castellano.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene conservar el aviso de copyright.
-- Repositorio sin mantenimiento aparente: creado y actualizado en la misma fecha, sin actividad posterior registrada.
-- Para produccion: no recomendable sin una evaluacion previa sobre un conjunto de validacion propio y sin inspeccion de los artefactos del repositorio (config.json, tokenizer, pesos).
+- Dataset de entrenamiento desconocido: la model card indica "trained from scratch on an unknown dataset", por lo que se desconoce la distribución de etiquetas, el dominio y la calidad de los datos.
+- Sin benchmarks publicados: no hay métricas de exactitud, F1 ni evaluación de sesgos; no es posible validar su rendimiento sin una evaluación propia.
+- Idiomas no documentados: no se especifica qué lenguas cubre el modelo, lo que impide asumir soporte multilingüe.
+- Licencia "other": las condiciones de uso comercial no están detalladas; es necesario contactar con el autor o revisar el repositorio antes de usarlo en producción.
+- Riesgo de sobreajuste y deriva: con solo 3 épocas y un dataset no documentado, el modelo puede no generalizar fuera de su dominio de entrenamiento.
+- Sesgos potenciales: al desconocerse los datos, no se pueden evaluar sesgos demográficos, culturales o lingüísticos.
+- Riesgo de alucinación: no aplica en el sentido generativo (es un clasificador), pero sí existe riesgo de clasificaciones erróneas con alta confianza.
+- Longitud de contexto no disponible: se desconoce el máximo de tokens de entrada, lo que limita su uso con textos largos.
+- Escasa tracción: 69 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad.
+- Model card autogenerada: no ha sido revisada por el autor, por lo que faltan secciones de usos previstos, limitaciones y datos de evaluación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nguen2929/minimate_intent_classifier
-- No se han encontrado papers, blogs, repositorios ni demos asociados en la informacion disponible.
+- Modelo base BamiBERT: https://huggingface.co/Qualcomm-AI-Research/BamiBERT
+- Documentación de transformers: https://huggingface.co/docs/transformers
+- Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference

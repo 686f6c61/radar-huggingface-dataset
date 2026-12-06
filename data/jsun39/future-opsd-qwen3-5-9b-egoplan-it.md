@@ -2,99 +2,85 @@
 
 ## Resumen
 
-Future-OPSD-Qwen3.5-9B-EgoPlan-IT es un ajuste fino de Qwen/Qwen3.5-9B orientado a la prediccion de acciones futuras en videos en primera persona (egocentric video). Lo desarrolla Jingchen Sun y colaboradores en el contexto del paper *Learning Video Foresight Reasoning from Unlabeled Videos via On-Policy Self-Distillation*. El modelo resuelve un problema concreto: predecir cual sera la proxima accion de una persona a partir de un clip de video observado, razonando antes de responder.
+Future-OPSD-Qwen3.5-9B-EgoPlan-IT es un modelo vision-lenguaje (VLM) para comprension de video y prediccion de acciones futuras, desarrollado por Jingchen Sun y colaboradores y publicado por el usuario jsun39 en Hugging Face. Se construye sobre Qwen/Qwen3.5-9B mediante un proceso de ajuste fino con Future-OPSD (On-Policy Self-Distillation), una tecnica descrita en el articulo "Learning Video Foresight Reasoning from Unlabeled Videos via On-Policy Self-Distillation" (arXiv:2611.26954).
 
-La innovacion principal no esta en la arquitectura, que hereda integramente de Qwen3.5-9B, sino en el metodo de entrenamiento Future-OPSD. Se entrena sobre pares de video pasado-futuro sin etiquetas de respuesta: el estudiante ve solo el video observado, mientras que un profesor congelado (copia del mismo modelo) ve ademas los fotogramas reales del futuro. La ventaja por token combina el contraste entre el futuro real y el futuro de un video no relacionado con un termino de destilacion profesor-estudiante.
+El modelo resuelve el problema de entrenar razonamiento prospectivo sobre video sin etiquetas de respuesta: el estudiante observa solo el video pasado y genera su propio razonamiento y respuesta, mientras un profesor congelado (copia del mismo modelo) ve ademas los fotogramas futuros reales y los de un video no relacionado. La ventaja por token combina el contraste entre futuro real y futuro ajeno con el termino de destilacion profesor-estudiante.
 
-El checkpoint tiene 9.409.813.744 parametros y un repositorio de 18,8 GB en formato safetensors. Esta pensado como modelo de investigacion para tareas de video understanding y planificacion cerrada, no como un asistente generalista. Su relevancia actual radica en que demuestra que se puede entrenar razonamiento de previsión temporal en VLMs sin anotaciones humanas ni modelos de recompensa externos.
+La relevancia actual radica en que demuestra que es posible mejorar la planificacion de siguiente accion en video sin anotaciones humanas ni modelos de recompensa externos. El modelo tiene 9.409.813.744 parametros, se distribuye en safetensors con licencia Apache-2.0 y esta pensado para inferencia con transformers (>= 5.x) y vLLM 0.30.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (heredada de Qwen3.5-9B, familia qwen3_5) |
+| Arquitectura | Transformer vision-lenguaje (base Qwen3.5-9B); detalles internos no disponibles |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se puede cuantizar con herramientas estandar) |
+| Tipos de cuantizacion | no disponible en la model card; el repo contiene safetensors en precision original |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3.5-9B, un transformer multimodal de ~9,4 mil millones de parametros que procesa video e imagen junto con texto (pipeline image-text-to-text). El modelo no introduce cambios estructurales; el ajuste se aplica sobre los pesos del modelo base.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal capaz de procesar imagen y video junto con texto. Sobre esa base se aplica Future-OPSD, un esquema de aprendizaje por auto-destilacion on-policy: el alumno ve unicamente el video observado y muestrea su propio razonamiento y respuesta; un profesor congelado (copia identica del modelo) ve ademas los fotogramas futuros reales como contexto privilegiado y, en paralelo, los fotogramas futuros de un video no relacionado. La ventaja por token combina el contraste entre futuro real y futuro ajeno con el termino de destilacion profesor-alumno, con lambda = 0.75 y baseline de media por batch.
 
-El entrenamiento usa Future-OPSD, un esquema de destilacion on-policy con contexto privilegiado. El estudiante ve solo el video observado y muestrea su propio razonamiento y respuesta; el profesor, una copia congelada del mismo modelo, ve ademas los fotogramas reales del futuro (contexto privilegiado z = future frames). Para cada token, la ventaja mezcla el contraste entre el futuro real y el de un video no relacionado con el termino de destilacion profesor-estudiante, con lambda = 0.75 y baseline de media por batch. No se usan etiquetas de respuesta, trazas de razonamiento ni modelos de recompensa externos. Los datos son EgoPlan-IT, construido a partir de los datos de entrenamiento de SEED-Bench-R1, con los videos de EPIC-KITCHENS.
-
-La configuracion de entrenamiento fue de 100 pasos x 256 queries (25.600 queries), 1 rollout on-policy por query, learning rate 1e-6 y 8 GPUs B200. Se eligio la semilla 32 como mejor de tres (puntuacion media SEED-Bench-R1 L1-L3 de las semillas 30/31/32: 57,1 / 56,8 / 57,9).
+El entrenamiento usa EgoPlan-IT (construido a partir de los datos de entrenamiento de SEED-Bench-R1), con los fotogramas futuros como contexto privilegiado y sin etiquetas de respuesta, sin trazas de razonamiento ni modelos de recompensa externos. El schedule es de 100 pasos x 256 consultas (25.6K consultas), un rollout on-policy por consulta, learning rate 1e-6 y 8 GPUs B200. La semilla de datos y rollout es 31, elegida entre 30, 31 y 32 por minimizar el numero de puntuaciones por debajo del modelo base en TwiFF-Bench (CoT, Ans., Avg), SEED-Bench-R1 (L1, L2, L3) y la media general. El formato de salida entrenado usa etiquetas reason y answer, con un system prompt especifico que debe reutilizarse en inferencia.
 
 ## Capacidades
 
-- Prediccion de la proxima accion en videos en primera persona, con razonamiento explicito previo a la respuesta.
-- Comprension de video: procesa clips (la evaluacion oficial usa 32 fotogramas) y responde preguntas sobre ellos.
-- Generacion de razonamiento estructurado en etiquetas `<reason> ... </reason>` y respuesta final en `<answer> ... </answer>`.
-- Respuesta a preguntas de opcion multiple (closed-ended) sobre planificacion de acciones, formato para el que fue entrenado.
-- Procesamiento multimodal imagen-texto y video-texto mediante el pipeline image-text-to-text.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el razonamiento se limita al formato de prediccion entrenado.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: el modelo base soporta `enable_thinking`, pero en los ejemplos de uso se desactiva explicitamente (`enable_thinking=False`).
+- Comprension de video: procesa clips de video (32 fotogramas en el protocolo de evaluacion) y responde preguntas sobre su contenido.
+- Prediccion de siguiente accion: dado un video de acciones pasadas, anticipa lo que hara la persona a continuacion.
+- Razonamiento prospectivo explicito: genera primero una cadena de razonamiento (etiquetas reason) y despues la respuesta final (etiquetas answer).
+- Comprension de imagenes y texto: pipeline image-text-to-text, heredado de la base Qwen3.5-9B.
+- Planificacion cerrada de siguiente accion en dominios de cocina y actividades cotidianas (EgoPlan-IT, EPIC-KITCHENS).
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking: la model card usa `enable_thinking=False` en los ejemplos; el razonamiento se emite dentro de las etiquetas reason.
 
 ## Casos de uso
 
-- Prediccion de proxima accion en asistentes de cocina o tareas domesticas: dado un clip egocentrico de EPIC-KITCHENS, el modelo razona y predice la accion siguiente del usuario, util para sistemas de asistencia paso a paso en entornos de cocina.
-- Investigacion en video foresight: sirve como checkpoint de referencia para reproducir y comparar el metodo Future-OPSD frente al modelo base en tareas de prevision temporal.
-- Evaluacion de modelos de video understanding: integrable en pipelines de evaluacion sobre SEED-Bench-R1, TempCompass, TemporalBench, Video-MME y MVBench con el protocolo descrito (vLLM, decodificacion greedy, 32 fotogramas, presupuesto de 512 tokens de razonamiento).
-- Entrenamiento de asistentes de realidad aumentada: la prediccion de la accion siguiente permite anticipar la interfaz o las sugerencias que mostrar al usuario en gafas o dispositivos con camara egocentrica.
-- Analisis de procesos industriales o de manipulacion: en videos de primera persona con tareas repetitivas, el modelo puede anticipar el siguiente paso del operario para detectar desviaciones del procedimiento.
-- Generacion de datos sinteticos de razonamiento: las trazas `<reason>` producidas pueden usarse como material de destilacion o para aumentar datasets de planificacion de acciones.
-- Robotica asistida: como modulo de prediccion de intencion a corto plazo en sistemas que necesitan anticipar la accion humana antes de intervenir.
+- Prediccion de siguiente accion en video egocentrico: dado un clip de EPIC-KITCHENS o similar, el modelo razona sobre el estado actual y predice la accion inmediata siguiente; es adecuado porque fue entrenado especificamente en EgoPlan-IT con ese objetivo.
+- Asistencia a personas con discapacidad o tareas de cocina: el modelo puede describir el paso siguiente en una receta o procedimiento a partir de un video de la preparacion, aprovechando su capacidad de razonamiento prospectivo.
+- Analisis de videos de entrenamiento deportivo o industrial: revisar secuencias de acciones y anticipar el movimiento siguiente para generar feedback automatico, gracias a la comprension temporal de 32 fotogramas.
+- Anotacion asistida de datasets de video: usar el modelo para proponer etiquetas de siguiente accion y razonamientos que un humano revisa y corrige, reduciendo el coste de anotacion.
+- Investigacion en aprendizaje sin etiquetas: servir como referencia reproducible del metodo Future-OPSD para experimentos de auto-destilacion on-policy sobre video, con codigo y scripts publicados.
+- Evaluacion comparativa de VLMs en benchmarks temporales: el modelo incluye protocolo de evaluacion en TwiFF-Bench, SEED-Bench-R1, TempCompass, TemporalBench, Video-MME y MVBench, util para medir progreso en razonamiento temporal.
+- Sistemas de vigilancia o monitorizacion de procesos: anticipar la accion siguiente en una secuencia de video para disparar alertas o automatizaciones, siempre que el dominio se parezca al de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para este checkpoint (vLLM, decodificacion greedy, 32 fotogramas, presupuesto de 512 tokens de razonamiento; TwiFF-Bench puntuado 1-5 por un juez Qwen3.6-27B y multiplicado por 20; "General" promedia TempCompass, TemporalBench, Video-MME y MVBench sobre 19 tareas):
-
-| Modelo | TwiFF CoT | TwiFF Ans. | TwiFF Avg | SEED L1 | SEED L2 | SEED L3 | TempCompass | TemporalBench | Video-MME | MVBench | General |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3.5-9B (base) | 62,4 | 54,5 | 58,5 | 44,3 | 44,9 | 37,9 | 79,9 | 21,4 | 61,2 | 65,6 | 57,0 |
-| Este modelo | 58,4 | 56,2 | 57,3 | 58,6 | 61,3 | 53,8 | 81,2 | 20,0 | 60,9 | 65,1 | 56,8 |
-
-El ajuste mejora de forma marcada SEED-Bench-R1 (L1: +14,3; L2: +16,4; L3: +15,9 puntos) y TempCompass (+1,3), mientras que empeora ligeramente TwiFF CoT (-4,0), TemporalBench (-1,4), Video-MME (-0,3), MVBench (-0,5) y el agregado General (-0,2). Los autores indican que las cifras corresponden a un unico checkpoint (una semilla) y remiten al paper para las estadisticas entre semillas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe los benchmarks evaluados (TwiFF-Bench, SEED-Bench-R1 L1/L2/L3, TempCompass, TemporalBench, Video-MME, MVBench) y el protocolo (vLLM, decodificacion greedy, 32 fotogramas, system prompt especifico, presupuesto de razonamiento de 512 tokens, juez Qwen3.6-27B para TwiFF-Bench), pero no incluye las cifras numericas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~9,4 mil millones de parametros: en bf16/fp16 requiere aproximadamente 19 GB solo para pesos, mas memoria para el procesador multimodal y la cache KV; en cuantizacion de 8 bits, unos 10 GB; en 4 bits, unos 6 GB (estimaciones no publicadas por el autor).
-- GPU recomendadas: el entrenamiento se realizo con 8 x B200. Para inferencia, el modelo cabe en GPUs de datacenter (A100 40/80 GB, H100) y probablemente en consumer de gama alta con cuantizacion (RTX 4090 de 24 GB en bf16 justo, o cuantizado en 8/4 bits).
-- Cabe en consumer GPU: si, con cuantizacion (RTX 4090, RTX 3090, y previsiblemente en GPUs de 16 GB en 4 bits), aunque el procesamiento de video anade memoria por fotograma.
-- Opciones de despliegue: vLLM 0.30.0 con transformers 5.17 (configuracion usada por los autores), y transformers con `AutoModelForImageTextToText` y `AutoProcessor`. Otras opciones (llama.cpp, Ollama, TGI) no estan documentadas para este checkpoint.
-- Latencia y throughput: no disponibles. La evaluacion usa `max_tokens=1024` y un presupuesto de razonamiento de 512 tokens.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 9.409.813.744 parametros, en bf16 se necesitan aproximadamente 18.8 GB solo para pesos, mas overhead de activaciones y cache KV para video (32 fotogramas), por lo que se recomienda al menos 24 GB en bf16.
+- GPU recomendadas: el entrenamiento uso 8 x B200; para inferencia se puede emplear A100 (40/80 GB), H100 (80 GB) o GPUs consumer de gama alta.
+- Cabe en GPU consumer: si, en tarjetas con 24 GB o mas (RTX 3090, RTX 4090) en bf16, siempre que la longitud de video y el presupuesto de tokens lo permitan; cuantizaciones de 4 bits no estan documentadas en la model card.
+- Opciones de despliegue: vLLM 0.30 (version usada en la evaluacion) y transformers >= 5.x con `AutoModelForImageTextToText` y `AutoProcessor`; llama.cpp, Ollama y TGI no se mencionan.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SEED L1-L3 | TwiFF Avg | General | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Future-OPSD-Qwen3.5-9B-EgoPlan-IT | 9,4 B | no disponible | 58,6 / 61,3 / 53,8 | 57,3 | 56,8 | Apache-2.0 | Hugging Face |
-| Qwen3.5-9B (base) | 9,4 B | no disponible | 44,3 / 44,9 / 37,9 | 58,5 | 57,0 | Apache-2.0 | Hugging Face |
-| Alternativas especializadas en prediccion de acciones egocentricas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa natural es contra el modelo base, del que parte: el ajuste gana en SEED-Bench-R1 y TempCompass a costa de una ligera perdida en el resto de benchmarks generales. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye datos numericos de benchmarks ni comparaciones directas con otros VLMs de tamano o tarea similar, por lo que no es posible construir una tabla comparativa fiable sin inventar cifras.
 
 ## Limitaciones y advertencias
 
-- El ajuste degrada ligeramente el rendimiento general: TwiFF CoT cae 4,0 puntos, TemporalBench 1,4, Video-MME 0,3 y MVBench 0,5 respecto al base.
-- Modelo especializado: esta entrenado para prediccion de proxima accion en videos egocentricos en formato cerrado; su uso como asistente general no esta validado.
-- Requiere el system prompt exacto del entrenamiento y el formato `<reason>`/`<answer>`; usarlo de otra forma puede degradar la calidad de las respuestas.
-- Riesgo de alucinacion: como VLM generativo, puede producir razonamientos plausibles pero incorrectos sobre lo que ocurre en el video, especialmente con clips fuera de la distribucion de EPIC-KITCHENS.
-- Sesgos: los videos de entrenamiento provienen de EPIC-KITCHENS, centrados en tareas de cocina en primera persona; el modelo puede generalizar mal a otros dominios, entornos o demografias.
-- Limitaciones de contexto: no se especifica la longitud de contexto; la evaluacion usa 32 fotogramas, y clips mas largos pueden degradar el rendimiento.
-- Idiomas: no se documenta el soporte multilingue; se desconoce el comportamiento fuera del ingles.
-- Licencia: los pesos son Apache-2.0, pero los datos de entrenamiento conservan sus propios terminos: SEED-Bench-R1 es Apache-2.0 y los videos de EgoPlan-IT provienen de EPIC-KITCHENS (CC BY-NC 4.0, no comercial). Esto puede condicionar el uso comercial derivado del entrenamiento.
-- Reproducibilidad: las cifras publicadas corresponden a una sola semilla (la 32); la variabilidad entre semillas es de aproximadamente 1 punto en SEED-Bench-R1.
+- Entrenado solo para planificacion cerrada de siguiente accion en EgoPlan-IT; el rendimiento fuera de ese dominio (otras tareas de video o de imagen) no esta documentado.
+- No se han publicado cifras de benchmarks en la informacion disponible, por lo que no se puede verificar su ventaja frente al modelo base.
+- Riesgo de alucinacion en la prediccion de acciones futuras: el modelo genera razonamientos y respuestas sin garantia de correccion sobre el futuro real.
+- Sesgos conocidos: no disponibles; los videos de EgoPlan-IT provienen de EPIC-KITCHENS, lo que puede introducir sesgo de dominio (cocina, entorno domestico, demografia concreta).
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados.
+- Restricciones de licencia: los pesos son Apache-2.0, pero los datos de entrenamiento conservan sus terminos; los videos de EgoPlan-IT provienen de EPIC-KITCHENS con licencia CC BY-NC 4.0, lo que puede limitar el uso comercial derivado de esos datos.
+- Requiere el system prompt especifico y el formato de etiquetas reason/answer para funcionar como fue entrenado; usarlo con otro prompt puede degradar el rendimiento.
+- Dependencia de versiones concretas: transformers 5.17 y vLLM 0.30.0 en la evaluacion; versiones anteriores pueden no soportar la arquitectura qwen3_5.
+- El modelo se publica con 74 descargas y 0 likes en el momento de la ficha; es un artefacto de investigacion, no un modelo con validacion amplia de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jsun39/Future-OPSD-Qwen3.5-9B-EgoPlan-IT
+- Hugging Face: https://huggingface.co/jsun39/Future-OPSD-Qwen3.5-9B-EgoPlan-IT
+- Paper: https://arxiv.org/abs/2611.26954
 - Codigo: https://github.com/Jingchensun/future-opsd
 - Pagina del proyecto: https://jingchensun.github.io/future-opsd/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -47,31 +47,5 @@
   "renamed_to": "rockmatrix-ai/EdgeRock-4B-FP8",
   "renamed_at": "2026-11-11T05:33:48.517Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HKUST - Best Universities in Hong Kong for Study - The University of HK",
-      "url": "https://hkust.edu.hk/",
-      "snippet": "To study in The Hong Kong University of Science and Technology (HKUST), one of the best universities in HK and Hong Kong, …"
-    },
-    {
-      "title": "University Exchange Programmes & Scholarships in Asia | HKUST",
-      "url": "https://hkust.edu.hk/admissions",
-      "snippet": "Do something incredible this summer at HKUST Summer Camp. Immerse yourself in a dynamic learning environment, explore your …"
-    },
-    {
-      "title": "Hong Kong University of Science and Technology - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Hong_Kong_University_of_Science_and_Technology",
-      "snippet": "Under the HKUST Ordinance, the chief executive of Hong Kong (as chancellor) possesses the power of directly appointing the …"
-    },
-    {
-      "title": "Apply Now | HKUST Undergraduate Admissions",
-      "url": "https://join.hkust.edu.hk/apply",
-      "snippet": "Please check if the qualification you use for application is listed on HKUST’s General Admissions Requirements Table. Applications …"
-    },
-    {
-      "title": "Université des sciences et technologies de Hong Kong",
-      "url": "https://fr.wikipedia.org/wiki/Universit%C3%A9_des_sciences_et_technologies_de_Hong_Kong",
-      "snippet": "Elle comporte cinq écoles : les écoles de business & management, de sciences, d' humanités et sciences sociales, d' ingénierie, …"
-    }
-  ]
+  "sources": []
 }

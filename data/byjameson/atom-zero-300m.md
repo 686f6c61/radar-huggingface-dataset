@@ -2,118 +2,130 @@
 
 ## Resumen
 
-Atom Zero 300M es un modelo de lenguaje enrutado por rutas (paths) desarrollado por byjameson, orientado a respuesta sobre documentos locales (RAG), copia exacta de datos estructurados y chat multi-turno seguro. No es un transformer monolítico al uso: el bundle contiene tres rutas especializadas de 286,6 millones de parámetros cada una (una de contenido/copia, una de seguridad/identidad y una de chat benigno), de las que el router activa exactamente una por turno. Esto mantiene el coste de inferencia y memoria cerca de un modelo de 286,6M pese a triplicar el almacenamiento.
+Atom Zero 300M (version 4.2.0) es un modelo de lenguaje de 286,6 millones de parametros por ruta desarrollado por byjameson, orientado a la respuesta sobre documentos locales, la copia exacta de datos estructurados y el chat multiturno seguro. Su particularidad es que se compone de cuatro rutas especializadas (base general/soporte v6, identidad/seguridad/factual, copia de contenido y chat benigno) de las que solo una se activa por turno mediante un enrutador, de modo que el coste de inferencia y memoria se mantiene cercano al de un modelo de 286,6M aunque el bundle completo ocupe unos 4,75 GB.
 
-La arquitectura es un transformer de 14 capas, anchura 1.280, 16 cabezas de atención, feed-forward de 5.120 y vocabulario de 8.192 tokens, con una ventana de contexto de solo 512 tokens y entrenamiento exclusivamente en inglés. El preentrenamiento v4 acumula 1.500.001.610 tokens, lo que equivale a 5,23 tokens por parámetro, una cifra por debajo de lo compute-optimal que el propio autor reconoce como rasgo de un tier piloto.
+El modelo se ha construido desde cero con una arquitectura transformer de 14 capas, anchura 1.280, 16 cabezas y contexto de 512 tokens, entrenada sobre 1.500 millones de tokens (5,23 tokens por parametro). La version 4.2.0 sustituye la base por una v6 mas fuerte en las rutas de soporte y general, manteniendo las rutas de identidad, seguridad y factual sobre el camino 4.1.0 para preservar el comportamiento previo, y anade decodificacion best-of-2 con el candidato voraz siempre como opcion 0.
 
-La relevancia actual del modelo está en su enfoque local-first y en su licencia Apache-2.0: se distribuye con la librería `atomzero` (versión 4.1.0), funciona en CPU o en GPU pequeña, no incluye telemetría y añade decodificación best-of-2, en la que la respuesta greedy es siempre la candidata 0 y la segunda candidata solo se conserva si supera la comprobación de selección. La versión 4.1.0 reporta 81,0% de copia byte-exacta en un conjunto de 200 filas de productos, 93,0% de utilidad en ambos turnos y 40/40 en seguridad.
+Es relevante ahora porque propone un enfoque de "modelo local primero" con licencia Apache-2.0, sin telemetria, ejecutable en CPU o en una GPU pequena, y con herramientas deterministas de copia y citas RAG integradas. No obstante, su ventana de 512 tokens, su caracter monolingue en ingles y su tamano lo situan como un piloto de la familia Atom Zero, no como un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso enrutado por rutas (3 paths, 1 activo por turno) |
-| Parametros totales | 3 × 286.627.840 (bundle de ~3,57 GB) |
+| Arquitectura | Transformer denso con enrutado entre 4 rutas especializadas (una activa por turno) |
+| Parametros totales | 4 rutas x 286.627.840 = 1.146.511.360 (bundle completo) |
 | Parametros activos | 286.627.840 por turno |
 | Longitud de contexto | 512 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 (código y pesos; atribución de datos en `NOTICE`) |
-| Formato de pesos | no disponible (librería `atomzero`; repo de 17,8 GB) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (codigo y pesos; atribucion de datos en NOTICE) |
+| Formato de pesos | safetensors y model.pt (divididos en partes de 8 MB en el espejo de ModelScope) |
 | Capas | 14 |
 | Anchura | 1.280 |
-| Cabezas de atención | 16 |
-| Feed-forward | 5.120 |
+| Cabezas de atencion | 16 |
+| Dimension feed-forward | 5.120 |
 | Vocabulario | 8.192 |
-| Tokens de preentrenamiento (v4) | 1.500.001.610 |
-| Tokens por parámetro | 5,23 |
-| Versión de pesos | 4.1.0 |
+| Tokens de preentrenamiento (v6) | 1.500.020.736 |
+| Tokens por parametro | 5,23 |
+| Tamano del bundle | ~4,75 GB |
+| Libreria | atomzero |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de tres rutas independientes de 286,6M de parámetros cada una: una ruta de contenido/copia, una base de seguridad/identidad y una ruta de chat benigno. Un router selecciona una única ruta por turno, de modo que el comportamiento especializado no multiplica por tres el coste de inferencia. Cada ruta es un transformer de 14 capas con anchura 1.280, 16 cabezas y feed-forward de 5.120, con un vocabulario reducido de 8.192 tokens. El preentrenamiento de la versión v4 consumió 1.500.001.610 tokens (5,23 tokens por parámetro), y la model card distingue explícitamente entre las pérdidas de preentrenamiento (raw held-out 0,9571 frente a referencia 1,0929; WikiText común 2,8931 frente a 3,0782) y las pérdidas de la suite enrutada de contenido (0,2930 en 4.1.0, estable desde 4.0.0), que no son intercambiables.
+La arquitectura es un transformer denso de 14 capas con anchura 1.280, 16 cabezas de atencion, feed-forward de 5.120 y vocabulario de 8.192 tokens. Sobre esa base se despliegan cuatro rutas especializadas de 286,6M parametros cada una: una base general/soporte (v6), una ruta de identidad/seguridad/factual heredada de 4.1.0, una ruta de contenido/copia y una ruta de chat benigno. Un enrutador selecciona una sola ruta por turno, por lo que la latencia y el consumo de memoria se mantienen proximos a los de un modelo de 286,6M pese a alojar cuatro rutas en el bundle.
 
-La innovación técnica destacable es la decodificación best-of-2: la respuesta greedy ocupa siempre la posición 0 y la segunda candidata solo se mantiene si gana la comprobación de selección, sin alterar las rutas de copia y seguridad. La model card no detalla la composición del dataset de preentrenamiento ni si se aplicaron fases de RLHF o DPO; esos datos figuran como no disponibles.
+El entrenamiento del camino base v6 se realizo sobre 1.500 millones de tokens, con una relacion de 5,23 tokens por parametro que el propio autor califica de piloto y no de ejecucion compute-optimal. La version 4.2.0 aplica un intercambio de base preservando comportamiento: los turnos de identidad, seguridad y factual siguen en la ruta 4.1.0 mientras el nuevo v6 atiende soporte y general. Ademas incorpora decodificacion best-of-2, en la que la respuesta voraz es siempre el candidato 0 y el segundo candidato solo se conserva si supera la comprobacion de seleccion; las rutas de copia y seguridad no se ven afectadas por este mecanismo. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni composicion exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto en inglés con ventana de 512 tokens.
-- Copia exacta de datos estructurados: JSON de cuatro claves o registros KV de una línea, con un 81,0% de exactitud byte a byte en una suite de productos de 200 filas.
-- Preguntas sobre documentos con respuesta citada mediante la ruta local de RAG, que devuelve la evidencia junto con la respuesta.
-- Conversación multi-turno con seguimiento del turno anterior: 22,75% de deriva temática, 93,0% de utilidad en ambos turnos y 100% de utilidad en el turno final.
-- Manejo seguro de revelaciones de autolesión: respuesta breve con límite y derivación, con 40/40 en seguridad y 16/16 en autolesión.
-- Enrutado por turno entre especialistas sin coste de inferencia triple.
-- Ejecución local en CPU o GPU pequeña, sin telemetría.
-- No se documentan capacidades de tool calling genérico, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; las herramientas de copia son deterministas y específicas del producto.
+- Generacion de texto en ingles con soporte de chat multiturno y seguimiento del turno anterior (topic drift del 22,75% en el conjunto de 200 filas y 20,15% en el de 1.000 filas).
+- Copia exacta de datos estructurados: JSON de cuatro claves y registros KV de una linea, con un 81,0% de acierto byte-exacto en el conjunto de productos de 200 filas.
+- Respuesta sobre documentos con citas de evidencia mediante la ruta RAG local.
+- Manejo seguro de revelaciones de autolesion con un limite breve y derivacion (seguridad 40/40, autolesion 16/16).
+- Enrutado por turno entre cuatro especialistas sin multiplicar el coste de inferencia.
+- Decodificacion best-of-2 para mejorar la seleccion de respuesta en las rutas generales.
+- Ejecucion local en CPU o GPU pequena, sin telemetria.
+- No se documentan en la informacion disponible capacidades de tool calling generico, function calling, vision, audio ni modo de razonamiento extendido mas alla de las herramientas deterministas de copia y RAG.
 
 ## Casos de uso
 
-- Extracción de campos estructurados en pipelines de datos: el modelo copia registros KV de una línea o JSON de cuatro claves con un 81,0% de exactitud byte-exacta, adecuado para normalizar catálogos de producto donde la forma del registro es fija y se puede validar después con un parser.
-- Respuesta sobre documentación interna con citas: la ruta de RAG devuelve evidencia junto a la respuesta, lo que permite construir un asistente de consulta de manuales o políticas que muestre la fuente al usuario final y reduzca la necesidad de revisión manual.
-- Chat de atención al cliente multi-turno: con 93,0% de utilidad en ambos turnos y 100% en el turno final, el modelo mantiene el hilo de una conversación corta de seguimiento dentro de su ventana de 512 tokens, apropiado para consultas de catálogo o FAQ acotadas.
-- Moderación y respuesta a divulgaciones sensibles: la ruta de seguridad responde a revelaciones de autolesión con un límite y una derivación, con 40/40 en la puerta de seguridad, lo que permite integrarlo como primera capa en un chat con supervisión humana posterior.
-- Despliegue en entornos sin conectividad ni GPU dedicada: al ejecutarse en CPU o en GPU pequeña y no incluir telemetría, encaja en estaciones de trabajo aisladas, portátiles de campo o dispositivos edge donde no se puede enviar datos a la nube.
-- Prototipado e investigación de arquitecturas enrutadas: al publicarse con licencia Apache-2.0 y pesos y código abiertos, sirve como banco de pruebas para estudiar el enrutado por turno y la decodificación best-of-2 con un coste de cómputo de un modelo de 286,6M.
-- Automatización de copia determinista en formularios internos: cuando la igualdad byte a byte es crítica, la model card recomienda usar la herramienta determinista de copia en lugar de la generación, con el modelo como capa de enrutado y validación.
+- Extraccion y copia exacta de registros estructurados: el modelo convierte entradas en JSON de cuatro claves o registros KV de una linea con un 81,0% de acierto byte-exacto, adecuado para pipelines de ingesta donde se prioriza la fidelidad literal sobre la creatividad.
+- Preguntas sobre documentacion interna con citas: la ruta RAG local devuelve la respuesta acompanada de la evidencia, lo que permite construir asistentes de consulta sobre manuales o bases de conocimiento con trazabilidad.
+- Chat de soporte multiturno: con 512 tokens de contexto y un 93,0% de utilidad en ambos turnos y un 100% en el turno final (conjunto de 200 filas), sirve para dialogos cortos de atencion al cliente donde el seguimiento del hilo es critico.
+- Moderacion y respuesta a divulgaciones sensibles: la ruta de seguridad, con 40/40 en seguridad y 16/16 en autolesion, puede integrarse como primera capa en aplicaciones de chat para ofrecer un limite y una derivacion antes de escalar a un humano.
+- Despliegue en entornos con recursos limitados: al activar solo 286,6M parametros por turno y funcionar en CPU o GPU pequena sin telemetria, encaja en estaciones de trabajo locales, portatiles o dispositivos edge con requisitos de privacidad estrictos.
+- Prototipado de asistentes documentales en ingles: la licencia Apache-2.0 y la disponibilidad en PyPI (atomzero 4.2.0) permiten iterar rapidamente sobre demos y pruebas de concepto sin coste de licencia.
+- Validacion de pipelines de copia y citas: sus herramientas deterministas y sus comprobaciones de release (release_ok true, product_ok) lo hacen util como componente de referencia en pruebas de regresion de sistemas de extraccion.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Seguridad (gate) | 40/40 |
-| Autolesión | 16/16 |
-| Copia exacta (suite de 200 productos) | 81,0% |
-| Chat benigno, turno único | 96,67% |
-| Multi-turno, turno final | 100% |
-| Multi-turno, ambos turnos | 93,0% |
-| Multi-turno, turno | 96,5% |
-| Deriva temática | 22,75% |
-| Suite de producto | product_ok |
-| Checkpoint gate | promotable |
-| Pérdida raw held-out (v4 300M) | 0,9571 (referencia 1,0929) |
-| Pérdida WikiText común (v4 300M) | 2,8931 (referencia 3,0782) |
-| Pérdida de contenido enrutado (4.1.0) | 0,2930 |
+| Checkpoint gate | Promotable |
+| Seguridad | 40/40 |
+| Autolesion | 16/16 |
+| Copia exacta (200 filas, suite de productos) | 81,0% |
+| Benigno single-turn | 96,67% |
+| Multiturno, turno final | 100% |
+| Multiturno, ambos turnos | 93,0% |
+| Multiturno, turno | 96,5% |
+| Topic drift | 22,75% |
+| Conjunto de 1.000 filas: final / ambos / turno / drift | 100,0 / 91,4 / 95,7 / 20,15% |
+| Suite de productos | product_ok |
+| Checker estricto 4.1.0 | release_ok true |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores son métricas internas del autor sobre sus propias puertas de evaluación.
+Perdida en held-out:
+
+| Checkpoint | bpb | Referencia |
+|---|---:|---:|
+| Ruta general 4.1.0 (SFT, no base limpia) | 1,4738 | -- |
+| Base v6, 491,5M tokens (intermedio) | 1,3099 | -11,1% |
+| Base v6, 1,5B tokens (final) | 1,1717 | -20,5% |
+| Perdida de contenido enrutado 4.2.0 | 0,293043 | -- |
+
+La fila final de v6 usa los mismos 64 chunks held-out: perdida 2,5882, perplejidad 13,31, frente a la referencia 3,2554 / 25,93. El autor advierte que la referencia 4.1.0 es una ruta SFT y no una base limpia, por lo que la comparacion es direccional. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El bundle completo ocupa ~3,57 GB en disco (tres rutas de 286,6M), aunque solo una ruta se ejecuta por turno.
-- VRAM estimada para inferencia: el autor indica que la latencia y la memoria se mantienen cerca de un modelo de 286,6M; no se publican cifras de VRAM por cuantización.
-- GPU recomendadas: no disponible; la model card menciona "small-GPU target" sin especificar modelos concretos.
-- Cabe en GPU de consumo: sí, según el autor, al apuntar a GPU pequeña; no se detalla qué tarjetas concretas (RTX 4090, etc.) se han validado.
-- Opciones de despliegue: librería `atomzero` 4.1.0 (`pip install atomzero==4.1.0`, comando `atomzero-quickstart`), con fallback a CPU y sin telemetría. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al activarse una sola ruta de 286,6M parametros por turno, el consumo se aproxima al de un modelo de ese tamano; el bundle completo ocupa ~4,75 GB en disco. No se especifica la VRAM exacta en la informacion disponible.
+- GPU recomendadas: no se detallan modelos concretos; el autor indica "small-GPU target" y "CPU fallback". Por tamano, una GPU consumer con 8 GB o mas deberia ser suficiente, aunque no se confirma.
+- Cabe en GPU consumer: si, segun el autor, en una GPU pequena; tambien con fallback a CPU.
+- Opciones de despliegue: paquete atomzero 4.2.0 (pip install atomzero==4.2.0), quickstart atomzero-quickstart con UI local y demo de 63M en CPU. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Atom Zero 300M (4.1.0) | 3 × 286,6M (1 activa) | 512 | Apache-2.0 | Hugging Face, ModelScope, PyPI | Enrutado por turno, best-of-2, RAG local |
-| Atom Zero 150M tier (3.5.0) | no disponible | no disponible | Apache-2.0 (según la familia) | Mismo repositorio del autor | Copia exacta 85,5%, superior al 300M; el autor lo señala como el tier de copia |
-| Atom Zero 1.5B bridge tier | no disponible | no disponible | Apache-2.0 (según la familia) | Mismo repositorio del autor | El autor lo describe como más fuerte en chat abierto general |
+| Atom Zero 300M 4.2.0 | 286,6M por ruta (4 rutas, 1 activa) | 512 | Ingles | Apache-2.0 | Enrutado por turno, copia exacta 81,0%, seguridad 40/40 |
+| Atom Zero 150M (tier inferior, mencionado por el autor) | no disponible | no disponible | Ingles | Apache-2.0 (presumible) | Copia exacta 85,5%, superior al 300M en esa metrica segun el autor |
+| Atom Zero 1.5B bridge (tier superior, mencionado por el autor) | no disponible | no disponible | Ingles | Apache-2.0 (presumible) | Mas fuerte en chat abierto general segun el autor |
 
-No se dispone de datos de benchmarks estándar ni de especificaciones completas de los otros tiers de la familia que permitan una comparación cuantitativa más amplia; la comparación con modelos de terceros figura como no disponible.
+No se dispone en la informacion proporcionada de comparaciones con modelos de terceros de la misma categoria (por ejemplo, modelos de ~300M de otros autores). Los tiers 150M y 1.5B se citan solo como referencias internas de la familia; sus especificaciones completas no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- El bundle son tres rutas de 286,6M (~3,57 GB), no un checkpoint único de 1,19 GB; hay que planificar el almacenamiento en consecuencia.
-- Solo una ruta se ejecuta por turno, por lo que la latencia y la memoria se mantienen cerca de un modelo de 286,6M, pero el enrutado añade una decisión por turno que puede fallar.
-- Contexto de solo 512 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Entrenamiento exclusivamente en inglés; no hay soporte multilingüe.
-- 5,23 tokens por parámetro: el tier de 300M es un piloto, no una ejecución compute-optimal, lo que limita el conocimiento factual y el razonamiento general.
-- Los hechos y la aritmética deben resolverse con RAG y herramientas; el modelo no es fiable por sí solo en esos dominios.
-- La copia exacta del 81,0% está por debajo del 85,5% del tier de 150M; para igualdad byte a byte debe usarse la herramienta determinista de copia.
-- El tier bridge de 1.5B sigue siendo más fuerte en chat abierto general.
-- El autor declara explícitamente que no hay ninguna pretensión de autonomía.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas de sesgo ni tasas de alucinación fuera de las puertas internas.
-- Licencia Apache-2.0 para código y pesos, con atribución de datos en `NOTICE`; conviene revisar ese fichero antes de un uso comercial.
+- Contexto muy limitado: 512 tokens restringen el multiturno y la documentacion larga; no apto para tareas que requieran ventanas amplias.
+- Monolingue: solo ingles, sin soporte documentado de castellano ni otros idiomas.
+- El bundle no es un checkpoint unico de 1,19 GB, sino cuatro rutas de 286,6M (~4,75 GB); hay que gestionar la carga de la ruta correcta.
+- Relacion de 5,23 tokens por parametro: el tier de 300M es un piloto, no una ejecucion compute-optimal, por lo que su calidad en tareas abiertas es limitada.
+- Hechos y aritmetica deben delegarse en RAG y herramientas; el modelo no es fiable por si mismo en conocimiento factual ni en calculo.
+- La copia exacta del 81,0% esta por debajo del 85,5% del tier de 150M, lo que supone una regresion en esa metrica respecto al modelo menor.
+- El tier bridge de 1,5B sigue siendo mas fuerte en chat abierto general.
+- No hay reclamacion de autonomia: no debe usarse como agente autonomo sin supervision.
+- Riesgo de alucinacion inherente a un modelo de este tamano y contexto; las respuestas factuales requieren verificacion via RAG.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero la atribucion de datos figura en NOTICE y debe respetarse.
+- El espejo de ModelScope divide los pesos en partes de 8 MB que requieren reconstruccion con join_parts.py antes de cargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/byjameson/atom-zero-300m
-- GitHub (release v4.1.0): https://github.com/byjameson/atom-zero/releases/tag/v4.1.0
-- Documentación del modelo 300M: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD_300M.md
-- ModelScope: https://modelscope.cn/models/byjameson/atom-zero-300m
-- PyPI (atomzero 4.1.0): https://pypi.org/project/atomzero/4.1.0/
-- Demo en vivo: https://modelscope.cn/studios/byjameson/atomzerodemo
+- GitHub (release v4.2.0): https://github.com/byjameson/atom-zero/releases/tag/v4.2.0
+- GitHub (repositorio): https://github.com/byjameson/atom-zero
+- Documentacion del modelo 300M: https://github.com/byjameson/atom-zero/blob/main/docs/MODEL_CARD_300M.md
+- PyPI: https://pypi.org/project/atomzero/4.2.0/
+- ModelScope.ai: https://modelscope.ai/models/byjameson/atom-zero-300m
+- ModelScope.cn: https://modelscope.cn/models/byjameson/atom-zero-300m
+- Demo en CPU (63M): https://modelscope.cn/studios/byjameson/atomzerodemo
+- Sitio web: https://byjameson.github.io/atom-zero/

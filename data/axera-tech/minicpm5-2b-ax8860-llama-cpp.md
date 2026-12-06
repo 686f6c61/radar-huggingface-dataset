@@ -2,58 +2,55 @@
 
 ## Resumen
 
-MiniCPM5-2B-AX8860-llama.cpp es un paquete de despliegue publicado por AXERA-TECH que permite ejecutar el modelo de lenguaje MiniCPM5-2B (desarrollado por OpenBMB) sobre la NPU del SoC Axera AX8860 mediante una bifurcación de llama.cpp con kernels ggml-axera. No se trata de un modelo nuevo: el repositorio contiene los pesos oficiales en cuantización Q8_0 (GGUF de 2,68 GB), los binarios estáticos para el chip, dos kernels NPU (prefill y decode) y scripts de ejecución, benchmark y servidor compatible con la API de OpenAI.
+MiniCPM5-2B-AX8860-llama.cpp es un paquete de despliegue publicado por AXERA-TECH que permite ejecutar el modelo de lenguaje MiniCPM5-2B (desarrollado por OpenBMB) sobre la NPU del SoC Axera AX8860 mediante una bifurcación de llama.cpp con kernels propietarios para NPU. No se trata de un modelo nuevo, sino de una distribucion optimizada del modelo base de 2.516.756.480 parametros, con pesos en formato GGUF Q8_0 y dos kernels NPU (prefill y decode) que cubren hasta 131.072 tokens de contexto.
 
-El modelo base es un transformer denso de unos 2.516 millones de parámetros (2,5 B), orientado a texto, con soporte de modo de razonamiento conmutables (thinking switch) y tool calling a través de la plantilla de chat incluida. Su relevancia actual reside en que demuestra inferencia LLM práctica en hardware de borde: 59,5 tokens/s en decode y 6219 tokens/s en prefill de 4k sobre una NPU de consumo, con contexto declarado de hasta 131072 tokens.
+El interes de esta publicacion es practico: demuestra la viabilidad de ejecutar un LLM de ~2,5 mil millones de parametros en hardware de borde (edge) con aceleracion NPU, alcanzando 59,5 tokens/s en decodificacion y 6.219 tokens/s en prefill de 4k, con un servidor compatible con la API de OpenAI. Esto abre la puerta a despliegues locales de asistentes conversacionales con tool calling y modo de razonamiento (thinking) sin depender de la nube.
 
-La ficha se centra en lo que documenta el autor del paquete: rendimiento en placa, formato de pesos, requisitos de SDK y limitaciones operativas. Los datos de entrenamiento, composición del dataset y benchmarks académicos del modelo base no se detallan en la información proporcionada.
+La relevancia actual radica en el creciente ecosistema de inferencia en dispositivos (on-device) y en la maduracion de llama.cpp como capa de abstraccion para acceleradores no-GPU. El paquete incluye scripts de ejecucion, benchmark y perplexidad, y admite tanto GGUF Q8_0 como F16, convirtiendo los pesos a MXFP8 en carga con cache KV en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base MiniCPM5-2B); despliegue con llama.cpp + kernels ggml-axera para NPU AX8860 |
-| Parametros totales | 2.516.756.480 (2,5 B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | hasta 131072 tokens |
-| Tipos de cuantizacion | Q8_0 (oficial, 2,68 GB) y F16; conversion en carga a MXFP8 con cache KV en BF16 |
-| Idiomas soportados | no disponible (la model card muestra evaluacion de perplejidad en chino e ingles) |
+| Arquitectura | Transformer (modelo base MiniCPM5-2B); despliegue via llama.cpp con kernels NPU Axera |
+| Parametros totales | 2.516.756.480 (~2,52 B) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Longitud de contexto | hasta 131.072 tokens |
+| Tipos de cuantizacion | GGUF Q8_0 (oficial) y F16; conversion a MXFP8 en carga; KV cache BF16 |
+| Idiomas soportados | no disponible (la model card muestra evaluacion de perplexidad en chino e ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (Q8_0 y F16) + kernels NPU binarios + manifest.json |
-| Modelo base | openbmb/MiniCPM5-2B |
-| Tamano del repositorio | 2,8 GB |
-| Hardware objetivo | Axera AX8860 (4 nucleos NPU), SDK V0.5.1 o superior |
-| Servidor | API compatible con OpenAI (`/v1/chat/completions`) |
+| Formato de pesos | GGUF (Q8_0, F16) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no reentrena el modelo: distribuye los pesos de openbmb/MiniCPM5-2B en GGUF Q8_0 y los ejecuta sobre una bifurcación de llama.cpp (ZHEQIUSHUI/llama.cpp en el commit `1970d6c5d`) con dos kernels NPU específicos para el AX8860: uno de prefill y otro de decode que incluye la cabeza de salida. En tiempo de carga, los pesos GGUF se convierten a MXFP8 y la cache KV se mantiene en BF16. Un único conjunto de kernels cubre todo el rango de contexto hasta 131072 tokens, y la memoria KV se asigna según el parámetro `-c` (ajustable con la variable de entorno `CTX`).
+El modelo base MiniCPM5-2B es un transformer de aproximadamente 2,52 mil millones de parametros desarrollado por OpenBMB. La informacion disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas de RLHF o DPO. La model card del paquete AX8860 se centra en el despliegue, no en el entrenamiento del modelo base.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base. Tampoco hay cabeza MTP, por lo que no se admite decodificación especulativa MTP. La innovación técnica destacable es la integración del grafo ggml con la NPU del AX8860, que permite ejecutar un LLM de 2,5 B íntegramente en el acelerador con latencias medidas en placa.
+La innovacion tecnica de esta publicacion reside en el runtime: una bifurcacion de llama.cpp (ZHEQIUSHUI/llama.cpp, commit 6613735ce) con dos kernels NPU compilados estaticamente para el AX8860, uno para prefill y otro para decode (incluyendo la cabeza de salida). Los pesos se convierten de GGUF a MXFP8 al cargar, con cache KV en BF16. Un unico conjunto de kernels cubre hasta 131.072 tokens, asignando la KV segun el parametro `-c`. No hay cabeza MTP, por lo que no se soporta decodificacion especulativa MTP. El runtime ocupa los 4 nucleos NPU de forma exclusiva.
 
 ## Capacidades
 
-- Generación de texto y finalización de texto (modo completion vía `run.sh`).
-- Conversación multi-turno con plantilla de chat incluida (`chat_template.jinja`).
-- Modo de razonamiento conmutable mediante `chat_template_kwargs.enable_thinking` (true/false) en la API.
-- Tool calling / function calling soportado a través de la plantilla de chat del paquete.
-- Servidor HTTP compatible con la API de OpenAI (`/v1/chat/completions`).
-- Contexto largo de hasta 131072 tokens con un único conjunto de kernels.
-- Capacidades multilingües: la model card solo aporta evidencias de chino e inglés; el resto no está documentado.
-- No se documentan capacidades de visión, audio ni otras modalidades.
+- Generacion de texto y completado de prompts (modo completion via `run.sh`).
+- Conversacion multi-turno en CLI interactiva (`run.sh -c`).
+- Modo de razonamiento conmutable mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
+- Tool calling / function calling, usando la plantilla `chat_template.jinja` incluida en el paquete.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`) en el puerto configurable.
+- Soporte de contexto largo de hasta 131.072 tokens.
+- Evaluacion de perplexidad reproducible (`bench.sh ppl`).
+- Capacidades multilingues: la model card reporta PPL en chino (16,70 con `-ub 1`) e ingles (13,33 con `-ub 1`), lo que evidencia manejo de ambos idiomas, aunque no se enumeran idiomas oficiales.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo de borde: el paquete permite servir un chat compatible con OpenAI directamente sobre el AX8860, adecuado para electrodomésticos, kioscos o equipos industriales que requieren un LLM local sin dependencia de la nube.
-- Procesamiento de documentos largos en placa: con contexto de hasta 131072 tokens, se pueden resumir o extraer información de contratos, manuales o informes sin trocear el texto, manteniendo la coherencia entre secciones.
-- Automatización con tool calling en entornos aislados: la plantilla de chat permite definir funciones y que el modelo emita llamadas estructuradas, útil para orquestar acciones sobre sistemas locales (sensores, bases de datos, ficheros) sin exponer datos a terceros.
-- Razonamiento conmutable por coste: el interruptor `enable_thinking` permite activar el modo de razonamiento solo en consultas complejas y desactivarlo en consultas triviales, reduciendo latencia y consumo en despliegues con restricciones energéticas.
-- Prototipado rápido de aplicaciones LLM en hardware Axera: los scripts `run.sh` y `bench.sh` permiten validar latencia, throughput y perplejidad en la placa objetivo antes de comprometerse con un despliegue mayor.
-- Evaluación comparativa de cuantizaciones: al cargar tanto Q8_0 como F16 con conversión a MXFP8, sirve para medir el impacto de la precisión en perplejidad (16,70 zh / 13,33 en con `-ub 1`) y en velocidad dentro de un pipeline de validación.
+- Asistente conversacional en dispositivo de borde: el modelo se ejecuta integramente en la NPU del AX8860 con un servidor OpenAI-compatible, lo que permite desplegar un chatbot local sin conexion a Internet ni dependencia de la nube, con 59,5 tokens/s de decodificacion.
+- Automatizacion industrial o de kiosco con contexto largo: gracias a los 131.072 tokens de ventana, se puede inyectar documentacion tecnica extensa o historiales de sesion prolongados en un unico prompt, manteniendo 52,1 tokens/s de decode incluso con prompts de 3.907 tokens.
+- Tool calling en pipelines de automatizacion: la plantilla `chat_template.jinja` y el soporte de function calling permiten integrar el modelo como agente que invoca APIs locales (sensores, bases de datos, servicios REST) en entornos embebidos.
+- Razonamiento conmutable para tareas de distinta latencia: el interruptor `enable_thinking` permite activar el modo de razonamiento para tareas complejas y desactivarlo para respuestas rapidas, ajustando el coste computacional por consulta.
+- Procesamiento de documentos en el borde: con 6.219 tokens/s de prefill a 4k, es viable resumir o extraer informacion de documentos de varios miles de tokens en menos de un segundo de prefill antes de generar la respuesta.
+- Prototipado y evaluacion de modelos en hardware NPU: el paquete incluye `bench.sh` y `bench.sh ppl`, lo que facilita medir throughput, latencia y perplexidad para validar el AX8860 como plataforma de inferencia antes de un despliegue productivo.
+- Servicio de completado de texto para aplicaciones locales: el modo completion (`run.sh "prompt" N`) permite integrar el modelo como motor de autocompletado o generacion en herramientas de escritorio.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en placa AX8860 según la model card (50 tokens generados):
+Datos de rendimiento reportados en la model card (generacion de 50 tokens):
 
 | Prompt | `-c` | Tiempo de prompt | Decode (tokens/s) |
 |---|---:|---:|---:|
@@ -63,52 +60,46 @@ Rendimiento medido en placa AX8860 según la model card (50 tokens generados):
 | 5 tokens | 131072 | 0,04 s | 59,2 |
 | 3907 tokens | 131072 | 0,63 s | 52,1 |
 
-Resumen declarado: decode 59,5 tokens/s; prefill de 4k a 6219 tokens/s (3907 tokens en 0,63 s).
+Metricas agregadas: decode 59,5 tokens/s; prefill de prompt de 4k a 6.219 tokens/s (3.907 tokens en 0,63 s).
 
-Perplejidad (`sh bench.sh ppl`, `-c 512`):
+Perplexidad (`sh bench.sh ppl`, `-c 512`):
 
 | Idioma | `-ub 1` | `-ub 4` |
 |---|---:|---:|
 | Chino | 16,70 | 16,72 |
-| Inglés | 13,33 | 13,44 |
+| Ingles | 13,33 | 13,44 |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: SoC Axera AX8860 con SDK V0.5.1 o superior; no se ejecuta en GPU convencional con este paquete.
-- NPU: el runtime ocupa los 4 núcleos de NPU en exclusiva; el servidor se lanza con `-np 1`.
-- Memoria: pesos Q8_0 de 2,68 GB, convertidos a MXFP8 en carga; la cache KV en BF16 se asigna según `-c`, por lo que contextos de 131072 tokens incrementan notablemente el consumo de memoria frente a 8192.
-- Despliegue: scripts `run.sh` (completion, chat interactivo y servidor) y `bench.sh` (rendimiento y perplejidad); requiere terminal real para el modo chat (`run.sh -c`).
-- Compatibilidad de pesos: se cargan GGUF Q8_0 y F16.
-- Throughput: 59,5 tokens/s en decode y 6219 tokens/s en prefill de 4k; latencia de prefill de 0,63 s para 3907 tokens.
-- No aplica despliegue con vLLM, TGI u Ollama en este paquete; el runtime es la bifurcación de llama.cpp incluida en `bin/`.
+- Hardware obligatorio: SoC Axera AX8860 con SDK V0.5.1 o superior. No es ejecutable en GPU convencional con este paquete.
+- NPU: el runtime ocupa los 4 nucleos NPU de forma exclusiva; el servidor se ejecuta con `-np 1`.
+- Memoria: el peso Q8_0 ocupa 2,68 GB; el repositorio completo pesa 2,8 GB. La KV cache se asigna segun `-c` (BF16), por lo que contextos de 131.072 tokens requieren memoria adicional proporcional.
+- VRAM estimada para inferencia: no aplica en el sentido de GPU; la memoria depende de la RAM/NPU del AX8860 y del contexto configurado. No disponible el dato exacto de memoria total necesaria.
+- GPU recomendadas: no aplica; el paquete esta ligado al AX8860. Para ejecutar el modelo base en GPU habria que usar el repositorio original openbmb/MiniCPM5-2B con otro runtime.
+- Cabe en consumer GPU: no aplica a este paquete; el modelo base de 2,52 B en Q8_0 (~2,68 GB) cabria teoricamente en GPUs de consumo con suficiente VRAM, pero no es el objetivo de esta publicacion.
+- Opciones de despliegue: llama.cpp bifurcado (ZHEQIUSHUI/llama.cpp) con kernels NPU; scripts `run.sh` (completion, chat, server) y `bench.sh` (rendimiento y perplexidad).
+- Latencia y throughput: decode 59,5 tokens/s (prompts cortos) y 51,9-52,1 tokens/s (prompt de 3.907 tokens); prefill 6.219 tokens/s a 4k.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| MiniCPM5-2B-AX8860-llama.cpp | 2,5 B | 131072 | no disponible | NPU AX8860 (llama.cpp + ggml-axera) | Paquete de despliegue con kernels NPU; 59,5 tok/s decode |
-| openbmb/MiniCPM5-2B | 2,5 B | no disponible en esta ficha | no disponible | GPU/CPU con llama.cpp, transformers, etc. | Modelo base original; el paquete AX8860 no documenta cambios de pesos |
-| Alternativas de ~2-3 B en GGUF | no disponible | no disponible | no disponible | llama.cpp en CPU/GPU | No se dispone de datos comparativos verificados en la información proporcionada |
-
-No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no se puede establecer una comparación de rendimiento relativo.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (LLM de ~2,5 B para edge/NPU) ni resultados de benchmarks que permitan una comparacion rigurosa. El modelo base openbmb/MiniCPM5-2B seria el termino de comparacion natural, pero no se dispone de sus especificaciones completas ni de sus resultados en la informacion facilitada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: solo funciona en Axera AX8860 con SDK V0.5.1 o superior; no es portable a GPU de consumo ni a otros aceleradores sin recompilar kernels.
-- Exclusividad de NPU: el runtime monopoliza los 4 núcleos, lo que impide coejecutar otras cargas de NPU en el mismo dispositivo.
-- Sin decodificación especulativa MTP: no hay cabeza MTP, por lo que no se puede acelerar la generación con ese método.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución; es imprescindible verificar la licencia del modelo base openbmb/MiniCPM5-2B antes de producción.
-- Idiomas: solo hay evidencias de chino e inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Riesgo de alucinación: inherente a un modelo de 2,5 B; no se han publicado evaluaciones de fidelidad factual en la información disponible.
-- Sesgos: no se documentan evaluaciones de sesgo para el modelo base ni para el paquete.
-- Perplejidad moderada-alta en chino (16,70) frente a inglés (13,33), lo que sugiere mayor incertidumbre en la generación en chino con esta cuantización.
-- Contexto largo: aunque el kernel cubre 131072 tokens, la cache KV en BF16 a esa longitud consume memoria considerable; conviene dimensionar `-c` y `CTX` según el presupuesto del dispositivo.
-- Madurez: primera release (2026-11-15), 0 descargas y 0 likes en el momento de la consulta; sin historial de estabilidad en producción.
+- Dependencia de hardware especifico: solo funciona en Axera AX8860 con SDK V0.5.1 o superior; no es portable a GPU, CPU generica ni otras NPU sin recompilar kernels.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base openbmb/MiniCPM5-2B y la del runtime antes de un despliegue productivo.
+- Idiomas no declarados oficialmente: aunque la PPL se evalua en chino e ingles, no se enumeran idiomas soportados; el rendimiento en castellano no esta verificado.
+- Sin decodificacion especulativa MTP: el modelo no incluye cabeza MTP, por lo que no se puede acelerar la generacion con esa tecnica.
+- Uso exclusivo de la NPU: el runtime ocupa los 4 nucleos NPU, lo que impide compartir el acelerador con otras cargas concurrentes.
+- Modo chat requiere terminal interactiva: `run.sh -c` no funciona en entornos no interactivos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de sesgos en la informacion disponible; como todo LLM de ~2,5 B, es esperable una tasa de alucinacion superior a modelos de mayor tamano.
+- Pesos en Q8_0 y F16: la cuantizacion Q8_0 implica una perdida de precision respecto a F16; la model card no reporta la degradacion de calidad asociada.
+- Repositorio con pocas descargas (78) y un unico like: senal de baja validacion comunitaria; conviene reproducir los benchmarks y la perplexidad antes de confiar en las cifras.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/MiniCPM5-2B-AX8860-llama.cpp
+- Hugging Face: https://huggingface.co/AXERA-TECH/MiniCPM5-2B-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Bifurcación de llama.cpp usada: https://github.com/ZHEQIUSHUI/llama.cpp (commit `1970d6c5d`)
+- Runtime llama.cpp bifurcado: https://github.com/ZHEQIUSHUI/llama.cpp (commit `6613735ce`)

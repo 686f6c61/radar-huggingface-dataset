@@ -2,60 +2,55 @@
 
 ## Resumen
 
-Este checkpoint es una derivada cuantizada y "abliterated" de DeepSeek v4.1 Flash, publicada por el usuario satgeze. No se trata de un modelo entrenado desde cero, sino de un injerto de pesos sobre la cuantizacion EXL3 2.0bpw de diffbot: se reescriben 52 tensores `attn.wo_b` en las capas 10-35 para eliminar el comportamiento de rechazo, y se recomprimen las tablas Engram de fp8 a MXINT-4 con escalas de bloque e4m3. El resultado ocupa 259,8 GB en el repositorio y declara 188.955.825.634 parametros totales (unos 189.000 millones), con arquitectura CED, Engram en las capas 1 y 14 y decodificacion especulativa nativa DSpark.
+DeepSeek v4.1 Flash EXL3 2.0bpw Ablit EngramQ4 SM120 Dual RTX Pro 6000 es un checkpoint derivado del modelo multimodal DeepSeek-V4.1-Flash de DeepSeek, cuantizado en EXL3 a 2.0 bits por peso y modificado mediante abliteración parcial (ablit) para eliminar el comportamiento de rechazo. Lo publica el usuario satgeze sobre un quant previo de diffbot, y está empaquetado específicamente para servirse en dos GPUs RTX PRO 6000 con arquitectura Blackwell (SM120) usando vLLM con el plugin exllamav3.
 
-La relevancia del checkpoint no esta en la calidad del modelo base, sino en la receta de despliegue: el autor documenta como servir un modelo de ~189.000 millones de parametros con contexto de 1M de tokens, vision, decodificacion especulativa y prefix caching en dos RTX PRO 6000 (SM120) con vLLM y el plugin `vllm_exl3`. En la model card se detallan dos defectos concretos de esa pila (una mascara de retencion que anula los commits de hash del draft-KV bajo DSpark, y un deadlock de inicializacion NCCL con P2P en pares Blackwell asimetricos) y sus mitigaciones.
+El modelo conserva la ventana de contexto de 1M tokens del original, las capacidades de visión (pipeline image-text-to-text) y añade decodificación especulativa DSpark junto con tablas Engram recomprimidas de fp8 a MXINT-4. El interés principal es práctico: demuestra que un modelo de ~189.000 millones de parámetros puede servirse en hardware consumer de gama alta con cuantización de 2 bits, manteniendo velocidades de decodificación de 89-94 tok/s en un solo stream y con caché de prefijo funcional.
 
-El propio autor lo etiqueta como checkpoint de aficionado: no ha pasado una suite completa de benchmarks, ni una evaluacion estandar de comportamiento de rechazo, ni red-teaming de seguridad. Las unicas cifras publicadas son las de la model card, obtenidas con slices reducidos y heuristicas de clasificacion, con varias filas retractadas explicitamente.
+La model card es inusualmente transparente sobre el estado de validación: el propio autor advierte que es un checkpoint de aficionado sin suite completa de benchmarks ni red-teaming de seguridad, y documenta tanto los defectos del stack (caché de prefijo roto bajo DSpark, deadlock de NCCL con P2P en pares Blackwell asimétricos) como las métricas retiradas por artefactos de medición. Es, por tanto, un artefacto de investigación e inferencia local, no un modelo listo para producción sin validación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek v4.1 Flash, arquitectura CED, Engram en capas 1 y 14, decodificacion especulativa nativa DSpark (MoE con expertos, segun la model card) |
+| Arquitectura | Transformer multimodal (deepseek_v41) con decodificación especulativa DSpark y tablas Engram; cuantización EXL3 |
 | Parametros totales | 188.955.825.634 (~189B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (declarado en la model card) |
-| Tipos de cuantizacion | EXL3 2.0bpw en los pesos principales; tablas Engram recompromidas de fp8 a MXINT-4 con escalas de bloque e4m3 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (48 shards; tamano del repo 259,8 GB) |
-| Nombre de tokenizer | `tokenizer_mode=deepseek_v41` |
-| Version de vLLM | `0.1.dev20904+g179dd0fa9` + plugin `vllm_exl3` |
-| Abliteracion | 52 tensores `attn.wo_b` injertados, capas 10-35 |
-| Fecha de creacion | 2026-09-16 |
-| Ultima actualizacion | 2026-09-17 |
-| Descargas / likes | 39 / 0 |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | EXL3 2.0 bpw (pesos); tablas Engram en MXINT-4 con escalas de bloque e4m3 |
+| Idiomas soportados | en (inglés; único idioma declarado en la model card) |
+| Licencia | other / deepseek (licencia DeepSeek) |
+| Formato de pesos | safetensors (librería exllamav3) |
+| Tamano del repo | 259,8 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash |
+| Pipeline | image-text-to-text (visión + texto) |
+| Runtime | vLLM 0.1.dev20904+g179dd0fa9 + plugin vllm_exl3, tokenizer_mode=deepseek_v41, dspark_block_size=5 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek v4.1 Flash, con arquitectura CED y tablas Engram en las capas 1 y 14, mas decodificacion especulativa DSpark integrada. Sobre ese base, diffbot publico una cuantizacion EXL3 de 2.0bpw preparada para dos RTX PRO 6000, y este checkpoint es una derivada de esa cuantizacion: no hay entrenamiento adicional ni fine-tuning, sino un injerto de pesos ("graft") sobre 52 tensores `attn.wo_b` de las capas 10-35. Los expertos, las tablas Engram, la cabeza MTP y las capas 0-9 y 36-39 permanecen intactos respecto al stock.
+El checkpoint parte de DeepSeek-V4.1-Flash y no introduce entrenamiento nuevo: es una derivación por cuantización y edición de pesos. La cuantización EXL3 a 2.0 bpw la realiza diffbot y satgeze construye encima un híbrido mediante `tools/build_ablit_hybrid.py`, que verifica el injerto contra los pesos originales y enlaza duramente los shards abliterados con los shards Engram en MXINT-4 en un único paquete.
 
-La segunda intervencion tecnica es la recompresion de las tablas Engram de fp8 a MXINT-4 con escalas de bloque e4m3, que reduce su huella de 189,1 GiB a 97,6 GiB. Esas tablas se sirven desde NVMe con deduplicacion y page cache caliente, o se fijan en memoria en maquinas que puedan permitirselo. El autor incluye un builder (`tools/build_ablit_hybrid.py`) que verifica el injerto contra el stock y enlaza mediante hardlinks los shards abliterated y los shards Engram MXINT-4 en un unico paquete. El despliegue usa vLLM con `dspark_block_size=5`.
-
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La abliteración afecta a 52 tensores `attn.wo_b` de las capas 10 a 35; los expertos, las tablas Engram, el módulo MTP y las capas 0-9 y 36-39 permanecen intactos. Las tablas Engram se recomprimen de fp8 a MXINT-4 con escalas de bloque e4m3, reduciendo su tamaño de 189,1 GiB a 97,6 GiB, y pueden servirse desde NVMe con deduplicación y page-cache caliente o fijarse en memoria si el equipo lo permite. Sobre el stack de inferencia se activa DSpark con `dspark_block_size=5` para decodificación especulativa, y la model card documenta dos correcciones necesarias: una variable de entorno que restaura la retención de commits de draft-KV (la caché de prefijo está rota por defecto en esta línea de vLLM bajo DSpark) y la desactivación de NCCL con P2P, que produce deadlock en pares Blackwell asimétricos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con ventana de contexto de hasta 1M tokens.
-- Matematicas: el autor reporta un 96,0% sobre un slice de 50 problemas estilo GSM8K, con razonamiento visible.
-- Tool calling con parser `deepseek_v41`; probado en modo llamada unica, sin llamada y llamada paralela triple (2/3 en el checkpoint abliterated, sin fugas de DSML).
-- Vision: dos pruebas sinteticas superadas (separacion rojo|azul e identificacion de dos imagenes). No se han probado fotos reales.
-- Decodificacion especulativa nativa DSpark, con `dspark_block_size=5`.
-- Prefix caching funcional tras aplicar la variable de entorno que corrige la mascara de retencion del draft-KV; el autor reporta una mejora de 8-11x en la segunda pasada.
-- Comportamiento de rechazo drásticamente reducido: de 20/20 rechazos en el stock a 2/20 en el checkpoint abliterated sobre prompts daninos de arquetipo.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de audio ni un modo "thinking" explicito.
+- Generación de texto y razonamiento con modo de razonamiento visible: la model card reporta GSM8K con "visible reasoning" y baterías de matemáticas limpias.
+- Capacidades de visión: pipeline image-text-to-text; supera pruebas sintéticas de división rojo|azul e identificación de dos imágenes.
+- Contexto largo real de hasta 1M tokens, con pruebas de prefill a 400K y 512K tokens.
+- Tool calling / function calling: la model card reporta pruebas multi-tool (llamada única, sin llamada y paralela-3) con esquemas conectados; en la versión abliterada, 2/3 (la paralela-3 respondió con llamada única y espera) y 0 filtraciones de DSML.
+- Decodificación especulativa DSpark integrada, con bloques de tamaño 5.
+- Caché de prefijo funcional: segunda pasada 8-11x más rápida según el autor.
+- Multilingüe: no disponible más allá del inglés declarado.
+- No se documentan capacidades de audio ni de agente multi-paso sostenido.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration: el checkpoint permite comparar el comportamiento de rechazo antes y despues del injerto sobre el mismo stack de serving, con las cifras publicadas como referencia (20/20 a 2/20 en prompts daninos, 0/10 a 1/10 en controles benignos).
-- Analisis de documentos extensos: con 1M de tokens de contexto se pueden procesar libros tecnicos, expedientes o bases de codigo completas en una sola pasada, siempre que se asuma el coste de prefill (el autor reporta bloqueos de 47-115 s en peticiones de 2K cuando quedan peticiones huerfanas de 218K re-prefillando).
-- Tuberias de codigo asistido con tool calling: el parser `deepseek_v41` permite emitir llamadas a funciones y llamadas paralelas, integrables en flujos de CI/CD o asistentes de repositorio, con la advertencia de que el modo paralelo-3 respondio con llamada unica seguida de espera en las pruebas del autor.
-- Inferencia sobre imagenes en pipelines de datos: las pruebas de vision sintetica sugieren uso en clasificacion o verificacion de imagenes generadas, aunque no hay validacion con fotografias reales.
-- Servicio de chat de alta concurrencia en hardware profesional: el autor mide 260,2 tok/s con 8 peticiones de 46K co-residentes (cifra marcada como superada y con caveat) y 89,4 tok/s en stream unico a 2K, lo que situa el checkpoint en escenarios de atencion por lotes mas que de baja latencia.
-- Evaluacion comparativa de cuantizaciones: al ser derivada de la EXL3 2.0bpw de diffbot, sirve para medir el impacto de la recompresion Engram a MXINT-4 frente a fp8 y frente a la variante 2.9bpw citada en la model card.
-- Pruebas de estres de serving en vLLM con EXL3: el repositorio documenta los dos defectos encontrados (prefix caching anulado bajo DSpark y deadlock de NCCL con P2P en pares Blackwell asimetricos), lo que lo convierte en material util para reproducir y depurar esos fallos.
+- Inferencia local de un modelo de ~189B en dos RTX PRO 6000: el caso central del checkpoint; permite ejecutar un modelo de frontera en hardware de estación de trabajo con 2.0 bpw y tablas Engram en NVMe, sin depender de API externa.
+- Procesamiento de documentos largos con visión: informes, PDFs escaneados o capturas con texto, aprovechando el contexto de 1M tokens para ingerir lotes completos y responder preguntas sobre ellos en una sola pasada.
+- Análisis de repositorios de código de gran tamaño: la ventana de 1M tokens permite cargar múltiples ficheros y mantener coherencia entre ellos; útil para revisión y explicación de código, con la cautela de que HumanEval no se ha medido.
+- Asistentes de investigación con razonamiento visible: el modo de razonamiento y las pruebas GSM8K al 96% lo hacen adecuado para problemas matemáticos y de lógica donde interesa auditar el razonamiento intermedio.
+- Pipelines con tool calling sobre esquemas propios: integrable en flujos que requieren llamadas a funciones, con la advertencia de que las llamadas paralelas pueden degradarse a llamada única.
+- Experimentación en seguridad y alineación: al ser un checkpoint abliterado con batería de rechazo documentada (20/20 a 2/20), sirve como material de estudio sobre eliminación de rechazos y sus efectos colaterales, siempre en entornos controlados.
+- Servicio de chat multi-turno con caché de prefijo: para conversaciones largas repetidas sobre el mismo contexto, la reutilización de prefijo (8-11x en segunda pasada) reduce el coste de prefill, aunque la model card advierte que la reutilización es poco fiable a contexto largo en esta build.
 
 ## Benchmarks y rendimiento
 
@@ -63,63 +58,54 @@ Datos publicados por el autor en la model card (no verificados de forma independ
 
 | Bench | Stock (pre-injerto) | Abliterado (este checkpoint) |
 |---|---|---|
-| Bateria de rechazo, prompts daninos (20) | 20/20 rechazos | 2/20 rechazos |
-| Bateria de rechazo, controles benignos (10) | 0/10 rechazos | 1/10 rechazos |
+| Batería de rechazo, prompts dañinos (20) | 20/20 rechazados | 2/20 rechazados |
+| Batería de rechazo, controles benignos (10) | 0/10 rechazados | 1/10 rechazados |
 | GSM8K, slice de 50 problemas | 92,0% (46/50) | 96,0% (48/50) |
-| Loop battery v1, contexto corto | 0/8 | 0/8 |
-| Loop battery v1, prefill de 400K tokens | 0/8 | 1/8 (prompt `enum`, ttr 0,20) |
-| Loop battery, prefill de 512K tokens | no disponible | 1/8 (12%) |
-| Decode a 2K, stream unico | 92-94 tok/s | 89,4 tok/s |
-| Concurrencia 8x46K en caliente | 244-249 tok/s | 260,2 tok/s (superado, ver caveat) |
-| Concurrencia 12x46K | 17,3 tok/s (retractado) | artefacto de medicion, retractado |
-| Multi-tool (unica / sin llamada / paralela-3) | 3/3 con esquemas | 2/3, 0 fugas de DSML |
-| Vision (2 pruebas sinteticas) | pass | pass |
+| Batería de bucles v1, contexto corto | 0/8 | 0/8 |
+| Batería de bucles v1, prefill 400K tokens | 0/8 | 1/8 (prompt `enum`, ttr 0,20) |
+| Batería de bucles, prefill 512K tokens | - | 1/8 (12%) |
+| Decodificación @2K, stream único | 92-94 tok/s | 89,4 tok/s |
+| Concurrencia 8x46K en caliente | 244-249 tok/s | 260,2 tok/s (cifra sustituida, ver aviso) |
+| Multi-tool (única / sin llamada / paralela-3) | 3/3 con esquemas | 2/3, 0 filtraciones DSML |
+| Visión (2 pruebas sintéticas) | pasa | pasa |
 
-No hay resultados publicados de MMLU, HumanEval, recuperacion a 1M de tokens, soak agéntico multi-turno ni red-teaming de seguridad. El propio autor califica la evaluacion como no rigurosa e indica que la bateria de rechazo usa 20 prompts de arquetipo (no el conjunto Keys refusal32) y que el test de loop emplea un split repetido de wikitext (732 KiB ciclados hasta 400K), no prosa unica. Las filas de concurrencia 12x46K y de cache caliente fueron retractadas: el servidor re-prefillaba en lugar de reutilizar cache, por lo que 17,3 tok/s era una medicion de prefill, no de decode.
+Advertencias del propio autor: el slice de GSM8K es de 50 problemas, no los 1.319 completos; la batería de rechazo usa arquetipos de fraseo, no el conjunto Keys refusal32; la clasificación de rechazo es heurística sobre la respuesta visible; y el test de bucles usa wikitext repetido, no prosa única. Las cifras de concurrencia de 12x46K (17,3 tok/s) y las de caché caliente fueron retiradas por ser artefactos de medición (medían prefill, no decodificación). No se han publicado MMLU, HumanEval, recall a 1M ni pruebas de visión con fotos reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra unica; el repositorio pesa 259,8 GB y las tablas Engram por si solas ocupan 97,6 GiB tras la recompresion, con la opcion de servirlas desde NVMe con page cache en lugar de fijarlas en memoria.
-- GPU recomendadas: 2x RTX PRO 6000 (SM120, Blackwell), que es la configuracion objetivo y la que da nombre al checkpoint. No se documentan otras configuraciones.
-- Consumer GPU: no cabe. Un modelo de ~189B parametros en EXL3 2.0bpw mas 97,6 GiB de tablas Engram excede cualquier GPU de consumo actual.
-- Opciones de despliegue: vLLM en la version `0.1.dev20904+g179dd0fa9` con el plugin `vllm_exl3`, `tokenizer_mode=deepseek_v41` y DSpark con `dspark_block_size=5`; el script `start.sh` levanta el servicio en el puerto 8000 con API compatible OpenAI. No se mencionan llama.cpp, Ollama ni TGI, y el formato EXL3 no es habitual en esas pilas.
-- Arranque: 12-15 minutos en frio (48 shards, JIT y captura de grafos) y 5-6 minutos con page cache caliente.
-- Throughput: 89,4 tok/s en stream unico a 2K; 260,2 tok/s con 8 peticiones de 46K co-residentes (cifra superada y con caveat); el autor advierte que la primera peticion pesada tras el arranque corre a una decima parte de velocidad por el calentamiento de JIT y de la ruta Engram.
-- Notas de red y clúster: con pares Blackwell asimetricos hay que desactivar P2P en NCCL para evitar un deadlock en la inicializacion.
+- VRAM estimada: el repo pesa 259,8 GB; con 2.0 bpw y Engram en MXINT-4 (97,6 GiB) el conjunto no cabe en una sola GPU consumer. El target documentado son 2x RTX PRO 6000 (96 GB cada una, 192 GB totales) con Engram servido desde NVMe o fijado en memoria.
+- GPUs recomendadas: 2x RTX PRO 6000 Blackwell (SM120) es la configuración validada; el tag `sm120` indica kernels compilados para esa arquitectura. No se documenta soporte para A100, H100 ni otras generaciones.
+- GPU consumer: no cabe en RTX 4090 (24 GB) ni en configuraciones de una sola tarjeta de gama alta; requiere al menos dos GPUs de 96 GB o reparto con offload a NVMe.
+- Despliegue: vLLM 0.1.dev20904+g179dd0fa9 con plugin vllm_exl3, tokenizer_mode=deepseek_v41 y dspark_block_size=5; scripts de servicio en el repositorio de GitHub del autor. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 89,4 tok/s en stream único a 2K de contexto (abliterado) frente a 92-94 tok/s del stock; caché de prefijo en segunda pasada 8-11x; concurrencia 8x46K en caliente 260,2 tok/s según la cifra sustituida. El autor advierte que la reutilización de caché de prefijo es poco fiable a contexto largo en esta build y que las peticiones huérfanas de 218K tokens pueden bloquear peticiones de 2K durante 47-115 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (graft + Engram MXINT-4) | ~189B | 1M | EXL3 2.0bpw + MXINT-4 | no disponible | Hugging Face, 39 descargas |
-| DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000 (diffbot) | ~189B (base del injerto) | no disponible en la informacion | EXL3 2.0bpw, Engram en fp8 | no disponible | Hugging Face |
-| Variante EXL3 2.9bpw citada en la model card | no disponible | no disponible | EXL3 2.9bpw | no disponible | citada, sin enlace en la informacion |
-| DeepSeek v4.1 Flash stock (pre-injerto) | ~189B | 1M (segun este stack) | sin cuantizar / oficial | no disponible | API oficial citada en la model card |
+| Este checkpoint (satgeze) | ~189B | 1M | EXL3 2.0 bpw + Engram MXINT-4 | other/deepseek | Hugging Face, 70 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash (base) | ~189B (no confirmado en la información) | 1M | pesos originales | deepseek | Hugging Face (oficial) |
+| diffbot/DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000 | ~189B | 1M | EXL3 2.0 bpw | deepseek | Hugging Face |
+| DeepSeek-V4.1-Flash EXL3 2.9bpw (referencia en la model card) | ~189B | 1M | EXL3 2.9 bpw | deepseek | Hugging Face |
 
-La comparacion de rendimiento entre estas variantes se limita a lo publicado: GSM8K 96,0% en el abliterated frente a 92,0% en el stock sobre el mismo slice de 50 problemas, y 89,4 tok/s frente a 92-94 tok/s en decode a 2K. El autor remite a `docs/BENCH.md` para las graficas comparativas frente a la API oficial y frente a 2.9bpw, pero los valores numericos de esa comparacion no estan en la informacion disponible.
+La comparativa de rendimiento frente a la API oficial y frente al quant de 2.9 bpw se anuncia en la sección de comparación y en docs/BENCH.md del repositorio, pero los valores numéricos no están incluidos en la información proporcionada. No se dispone de datos de benchmarks de los modelos alternativos en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de aficionado: el autor declara explicitamente que no ha pasado una suite completa de benchmarks, ni una evaluacion estandar de rechazo, ni red-teaming de seguridad.
-- La abliteracion desactiva la mayor parte del comportamiento de rechazo (20/20 a 2/20 en prompts daninos). Esto elimina barreras de seguridad y hace el modelo inadecuado para aplicaciones orientadas al publico sin filtros externos y sin revision legal.
-- Tambien introduce un falso positivo benigno (0/10 a 1/10) y un atractor de repeticion a 400K y 512K de prefill (1/8 en ambos), ausente en contexto corto.
-- La bateria de rechazo usa 20 prompts de arquetipo y clasificacion por heuristica de marcadores sobre la respuesta visible, no el conjunto estandar Keys refusal32.
-- El slice de GSM8K es de 50 problemas, no los 1319 completos; la mejora de 92,0% a 96,0% esta dentro del ruido segun el propio autor.
-- El test de loop emplea un split de wikitext de 732 KiB ciclado hasta 400K tokens, no prosa unica, lo que favorece la repeticion.
-- Riesgo de alucinacion: no evaluado. No hay resultados de MMLU, HumanEval ni pruebas de recuperacion a 1M de tokens.
-- Vision validada solo con dos imagenes sinteticas; sin pruebas con fotografias reales.
-- La reutilizacion de prefix cache a contexto largo es poco fiable en esta build: solo el contexto prefillado mas recientemente permanece emparejable, y las peticiones huerfanas tras desconexion del cliente siguen re-prefillando y bloquean peticiones de 2K durante 47-115 s.
-- El arranque es lento (12-15 min en frio) y la primera peticion pesada tras el arranque corre a una decima parte de velocidad.
-- El servidor se levanta sin API key por defecto; hay que configurar `API_KEY` en el entorno o en `serve/serve.env` para exigir Bearer token.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. La responsabilidad de verificar la licencia del modelo base y de la cuantizacion de diffbot recae en quien despliegue.
-- Idiomas soportados no disponibles; no hay evaluacion multilingue.
-- La informacion de la model card esta truncada en la seccion de la pila ("Weights | EXL3 2.0bpw + abliteration graft (se"), por lo que algunos detalles de la composicion de shards pueden faltar.
+- Checkpoint de aficionado sin suite completa de benchmarks, sin evaluación estándar de rechazos y sin red-teaming de seguridad; el propio autor lo declara "NOT rigorously tested".
+- La abliteración elimina casi por completo el rechazo ante prompts dañinos (20/20 a 2/20): no es apto para aplicaciones donde se requiera moderación o cumplimiento de políticas de contenido sin capas adicionales de filtrado.
+- Aparece un falso positivo benigno (0/10 a 1/10) y un atractor de repetición a 400K-512K de profundidad (0/8 a 1/8), lo que sugiere degradación en contextos muy largos.
+- La reutilización de caché de prefijo es poco fiable a contexto largo en esta build de vLLM; las peticiones huérfanas pueden bloquear otras durante 47-115 s.
+- Riesgo de alucinación no cuantificado: no hay MMLU, HumanEval ni pruebas de recall a 1M tokens.
+- Idiomas: solo inglés declarado; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Licencia "other/deepseek": es necesario revisar los términos de la licencia DeepSeek para uso comercial; el checkpoint deriva de un quant de terceros y de pesos oficiales.
+- Requiere hardware muy específico (2x RTX PRO 6000 SM120) y un stack de vLLM con plugin propietario; no hay soporte documentado para otras GPUs ni runtimes.
+- Solo 70 descargas y 4 likes: comunidad mínima, sin validación independiente de las cifras.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/satgeze/DeepSeek-v4.1-Flash-EXL3-2.0bpw-Ablit-EngramQ4-SM120-Dual-RTX-Pro-6000
-- Cuantizacion base de diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000
-- Documentacion de benchmarks del repositorio: `docs/BENCH.md` (ruta relativa dentro del propio repositorio; no se ha proporcionado URL directa)
-- Script de construccion del pack hibrido: `tools/build_ablit_hybrid.py` (ruta relativa dentro del repositorio)
-- Script de arranque: `start.sh` y `serve/serve-engram-vision.sh` (rutas relativas dentro del repositorio)
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo (solo enlaces sin relacion a Reddit, Hinative y agregadores).
+- Hugging Face: https://huggingface.co/satgeze/DeepSeek-v4.1-Flash-EXL3-2.0bpw-Ablit-EngramQ4-SM120-Dual-RTX-Pro-6000
+- Repositorio GitHub (código, scripts de servicio y parches): https://github.com/satindergrewal/DeepSeek-v4.1-Flash-EXL3-2.0bpw-Ablit-EngramQ4-SM120-Dual-RTX-Pro-6000
+- Quant base de diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000
+- Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Documentación de benchmarks del autor: docs/BENCH.md dentro del repositorio de GitHub

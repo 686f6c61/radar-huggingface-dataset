@@ -60,11 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LiteRT Community (FKA TFLite) - Hugging Face",
-      "url": "https://huggingface.co/litert-community",
-      "snippet": "litert-community/embeddinggemma-2-740m-litert-lm litert-community/gemma-4-12B-it-litert-lm litert-community/gemma-4-E2B-it-litert …"
-    }
-  ]
+  "sources": []
 }

@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Solace-2.5-2B-GGUF es la version cuantizada en formato GGUF del modelo Solace-2.5-2B, desarrollado originalmente por el usuario proman007 y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 1.880 millones de parametros (1.881.825.088 segun los pesos en safetensors) afinado para conversacion con enfasis en empatia y apoyo emocional. El modelo parte de una base etiquetada como qwen3.5 y ha sido ajustado mediante LoRA y DPO, lo que sugiere un entrenamiento en dos fases orientado a alinear las respuestas hacia un tono comprensivo y de acompanamiento emocional.
+Solace-2.5-2B es un modelo de lenguaje conversacional de 1.881.825.088 parámetros (aproximadamente 1,88 mil millones) afinado para soporte emocional y empatía. El modelo original fue desarrollado por el usuario proman007, y esta ficha corresponde a la versión cuantizada en formato GGUF publicada por mradermacher, un conocido proveedor de cuantizaciones estáticas e imatrix para la comunidad. El modelo se construye sobre una base etiquetada como qwen3.5, con un ajuste fino mediante LoRA y un posterior entrenamiento con DPO (Direct Preference Optimization), lo que indica un proceso de alineación orientado a respuestas más empáticas y conversacionales.
 
-La relevancia de esta publicacion radica en su naturaleza de artefacto practico: mradermacher ofrece una bateria completa de cuantizaciones estaticas (desde Q2_K hasta f16) que permiten ejecutar el modelo en hardware de consumo, algo especialmente util para aplicaciones de soporte emocional o chat conversacional que necesitan desplegarse en local o en entornos con recursos limitados. El modelo esta pensado para la libreria transformers y es compatible con endpoints, ademas de estar etiquetado para su uso con PocketPal.
+La relevancia de esta versión GGUF radica en que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, con cuantizaciones que van desde 1,1 GB (Q2_K) hasta 3,9 GB (f16). Está pensado para aplicaciones de acompañamiento emocional, chatbots de apoyo y asistentes conversacionales en inglés, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos.
 
-La licencia Apache 2.0 facilita su adopcion comercial, aunque el alcance real del modelo esta acotado por su tamano (2B) y por un entrenamiento orientado casi exclusivamente al ingles. Esta ficha describe tanto el modelo base como las cuantizaciones GGUF derivadas, que son el objeto concreto de este repositorio.
+El modelo solo declara soporte para inglés y no se han publicado detalles sobre la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base etiquetada como qwen3.5), afinado con LoRA y DPO |
-| Parametros totales | 1.881.825.088 (aproximadamente 1,88 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer (basado en qwen3.5, según etiquetas del autor); detalles no disponibles |
+| Parámetros totales | 1.881.825.088 (aproximadamente 1,88 B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; versiones imatrix/weighted en el repo i1-GGUF |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer, segun la etiqueta qwen3.5 que aparece en los metadatos, y ha sido sometido a un proceso de ajuste fino en dos etapas: primero un entrenamiento con LoRA (adaptadores de bajo rango) y despues una fase de DPO (Direct Preference Optimization). Esta combinacion es habitual para adaptar un modelo base generico a un dominio conversacional especifico sin reentrenar todos los parametros, y el DPO sugiere que se han utilizado pares de preferencias para alinear el estilo de respuesta hacia la empatia y el apoyo emocional.
+La información disponible indica que el modelo se basa en una arquitectura transformer asociada a la familia qwen3.5, aunque no se detallan el número de capas, la dimensión oculta ni el mecanismo de atención. El proceso de entrenamiento incluyó un ajuste fino con LoRA sobre el modelo base y una fase posterior de DPO, técnica que optimiza las preferencias humanas y suele emplearse para mejorar la calidad y el tono de las respuestas conversacionales. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases adicionales de RLHF.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el contexto nativo ni innovaciones tecnicas adicionales (como decodificacion especulativa o atencion lineal). La model card del repositorio GGUF es una plantilla generada por mradermacher centrada en las cuantizaciones, y no incluye detalles del entrenamiento original. Las cuantizaciones son estaticas (no ponderadas por imatrix), segun indica el propio autor.
+La versión aquí descrita es una cuantización estática generada por mradermacher a partir del modelo original en Hugging Face, con conversión desde pesos de transformers (convert_type: hf) y cuantización de tensores de salida. Existe además una variante con cuantizaciones ponderadas/imatrix en un repositorio separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a empatia y apoyo emocional.
-- Dialogo multi-turno con tono comprensivo, segun los tags conversational y emotional-support.
-- Respuestas de acompanamiento emocional, presumiblemente entrenadas mediante DPO para preferir respuestas empaticas.
-- Capacidades generales de un modelo de 2B: generacion de texto basica, resumen y respuesta a preguntas, aunque no hay documentacion que lo confirme explicitamente.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles (unico idioma declarado).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto conversacional en inglés, orientada a diálogos multi-turno.
+- Soporte emocional y respuestas empáticas, rasgo central del ajuste fino (tags empathy y emotional-support).
+- Conversación general y acompañamiento, según la etiqueta conversational.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere uso en servicios de inferencia desplegados.
+- Integración con PocketPal (tag pocketpal), aplicación móvil de chat con modelos locales.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Chatbot de apoyo emocional en local: el modelo puede gestionar conversaciones de acompanamiento en ingles gracias a su ajuste DPO hacia respuestas empaticas, y su tamano de 2B permite ejecutarlo en un portatil con la cuantizacion Q4_K_M (1,4 GB).
-- Aplicacion movil o embebida con PocketPal: al estar etiquetado para PocketPal y ofrecer cuantizaciones ligeras (Q2_K de 1,1 GB), es viable integrarlo en un cliente movil de chat sin conexion.
-- Prototipado rapido de asistentes conversacionales: con llama.cpp u Ollama se puede levantar un endpoint local en minutos para validar flujos de dialogo antes de invertir en modelos mayores.
-- Moderacion y triaje de mensajes: un modelo empatico pequeno puede clasificar y responder a mensajes de usuarios en un sistema de atencion, derivando los casos graves a un humano.
-- Generacion de respuestas de acompanamiento en foros o comunidades: puede redactar borradores de respuesta con tono comprensivo que un moderador revise antes de publicar.
-- Investigacion sobre alineacion y DPO: al ser un modelo pequeno y de licencia permisiva, sirve como banco de pruebas para estudiar el efecto del DPO en el tono de las respuestas.
-- Despliegue en entornos con recursos muy limitados: la cuantizacion Q2_K (1,1 GB) permite inferencia en CPU en equipos sin GPU dedicada, util para demos o entornos de bajo coste.
+- Chatbot de apoyo emocional en aplicaciones móviles: gracias a sus cuantizaciones de 1,1 a 2,1 GB, puede ejecutarse en dispositivos de consumo mediante PocketPal o llama.cpp, ofreciendo conversaciones de acompañamiento sin conexión.
+- Asistente conversacional en atención al cliente: el ajuste con DPO favorece respuestas empáticas y un tono adecuado para gestionar interacciones sensibles, aunque su ventana de contexto no está documentada.
+- Prototipado rápido de productos de bienestar digital: la licencia Apache 2.0 y el tamaño reducido permiten iterar sobre un asistente de journaling o reflexión personal sin costes de licencia.
+- Integración en pipelines de inferencia locales: al ser compatible con endpoints y con formatos GGUF, puede servirse mediante llama.cpp o servidores compatibles en entornos con recursos limitados.
+- Educación y práctica de conversación en inglés: el modelo puede actuar como interlocutor para practicar diálogos cotidianos con un tono amable.
+- Investigación sobre alineación y empatía: su combinación de LoRA y DPO sobre una base de 2B lo convierte en un caso de estudio asequible para analizar cómo el ajuste fino modifica el tono y la calidad de las respuestas.
+- Despliegue en entornos con privacidad estricta: al caber en GPU de consumo y ejecutarse localmente, permite procesar conversaciones sensibles sin enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB (Q2_K) hasta 3,9 GB (f16); las cuantizaciones recomendadas Q4_K_S y Q4_K_M ocupan 1,3 y 1,4 GB respectivamente.
-- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente para las cuantizaciones Q4 y Q5. Para f16 se recomienda una GPU con 6 GB o mas.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (LM Studio, KoboldCpp, PocketPal). El modelo base es compatible con transformers y endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,5-2,5 GB con cuantizaciones Q4_K_S o Q4_K_M; alrededor de 3 GB con Q6_K; unos 4,5 GB con f16 (incluyendo overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sobradamente. El modelo es muy ligero para GPUs de datacenter.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4 GB o más; también puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama (mediante importación del GGUF), servidores compatibles con endpoints, PocketPal en móvil. No se confirma soporte de vLLM o TGI para este formato.
+- Latencia y throughput estimados: no disponibles; por el tamaño del modelo, se espera una latencia baja en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Solace-2.5-2B-GGUF | 1,88B | no disponible | Apache 2.0 | GGUF | Afinado para empatia y apoyo emocional (LoRA + DPO), solo ingles |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K (tipico) | Apache 2.0 | safetensors, GGUF | Modelo generalista multilingue de referencia en el rango 1-2B |
-| Llama-3.2-1B-Instruct | 1,2B | 128K (tipico) | Llama 3.2 Community | safetensors, GGUF | Generalista, licencia con restricciones de uso |
+| Solace-2.5-2B (esta ficha) | 1,88 B | no disponible | Apache 2.0 | GGUF | Afinado para empatía con LoRA + DPO |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Base generalista con buen rendimiento multilingüe |
+| Gemma-2-2B-it | 2,6 B | 8.192 tokens (según documentación pública de Google) | Gemma license | safetensors, GGUF | Modelo instruct de Google con restricciones de uso |
+| Phi-3-mini-4k-instruct | 3,8 B | 4.096 tokens (según documentación pública de Microsoft) | MIT | safetensors, GGUF | Enfoque en razonamiento y código |
 
-La comparacion con Qwen2.5-1.5B-Instruct y Llama-3.2-1B-Instruct es orientativa: no se dispone de datos de rendimiento de Solace-2.5-2B para establecer una comparacion cuantitativa. La principal diferencia es su especializacion en conversacion empatica frente al caracter generalista de las alternativas, a costa de un soporte limitado al ingles.
+La comparación con Qwen2.5-1.5B-Instruct y Gemma-2-2B-it es aproximada por tamaño; los datos de contexto y licencia de esos modelos provienen de su documentación pública, no de la información proporcionada para esta ficha. No hay datos de rendimiento comparativo disponibles para Solace-2.5-2B.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre datos en ingles, puede reflejar sesgos culturales y linguisticos de ese corpus.
-- Riesgo de alucinacion: presente como en cualquier modelo de 2B; en un contexto de apoyo emocional, una respuesta incorrecta puede tener consecuencias sensibles.
-- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada, lo que impide planificar conversaciones largas con garantias.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base original (proman007/Solace-2.5-2B) por si impone condiciones adicionales.
-- Caveat para produccion: es un modelo de 2B orientado a empatia, no un sustituto de asistencia profesional en salud mental; debe acompanarse de avisos y derivacion a profesionales. Las cuantizaciones Q2_K y Q3 pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior.
-- Las cuantizaciones son estaticas (no imatrix), por lo que las versiones IQ pueden ofrecer mejor relacion calidad/tamano que las K equivalentes.
+- Solo soporta inglés; no se ha validado su comportamiento en castellano ni en otros idiomas.
+- No se documenta la longitud de contexto, lo que impide planificar conversaciones largas con garantías.
+- Riesgo de alucinación inherente a modelos de 2B, especialmente en tareas de conocimiento factual.
+- Al estar afinado para empatía, puede producir respuestas excesivamente complacientes o poco críticas; no debe usarse como sustituto de atención psicológica profesional.
+- No se han publicado evaluaciones de sesgos; se desconoce su comportamiento en temas sensibles.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento originales no están documentados en detalle, lo que limita la trazabilidad.
+- El repositorio ocupa 18,1 GB por incluir todas las cuantizaciones; conviene descargar solo el archivo necesario.
+- No se confirma soporte para tool calling ni para flujos de agentes; no debe asumirse en producción.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Solace-2.5-2B-GGUF
 - Modelo base: https://huggingface.co/proman007/Solace-2.5-2B
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Solace-2.5-2B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones imatrix/weighted: https://huggingface.co/mradermacher/Solace-2.5-2B-i1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Solace-2.5-2B-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,109 +2,90 @@
 
 ## Resumen
 
-AX-Clef-27B-MLX-AXQ-MXFP8 es un checkpoint cuantizado en formato MLX para Apple Silicon, derivado del modelo denso Cloudflare/clef (familia Qwen3.5, arquitectura Qwen3_5ForConditionalGeneration) mediante la herramienta AXQuant 2.1.0 de AutomatosX. El modelo conserva 27.356 millones de parametros logicos y una ventana de contexto configurada de 262.144 tokens, con la ruta de texto cuantizada en precision mixta y la torre de vision preservada en BF16.
+AX-Clef-27B-MLX-AXQ-MXFP8 es un checkpoint cuantizado en precisión mixta para Apple Silicon, derivado del modelo multimodal Cloudflare/clef (arquitectura Qwen3_5ForConditionalGeneration, densa, con torre de visión). Lo publica AutomatosX dentro de su familia de paquetes AXQuant (AXQ), una herramienta propia de cuantización que asigna precisiones distintas por tensor (afín de 8 bits y bf16) para ajustarse a un presupuesto de almacenamiento concreto. En este caso el presupuesto nominal es MXFP8, con un BPW medido de 8,7415 sobre el modelo principal y un tamaño de pesos de 29,89 GB.
 
-La relevancia de este artefacto es fundamentalmente practica: ofrece una via de ejecucion local en hardware Apple Silicon (runtimes MLX-LM) para un modelo multimodal de ~27B, con un presupuesto de almacenamiento de 29,91 GB y un BPW medido de 8,7415 en el modelo principal. No es un lanzamiento certificado ni un benchmark: el propio autor lo etiqueta como evidencia de desarrollo, sin metricas de calidad, velocidad de kernel ni aceptacion MTP publicadas.
+El modelo resuelve un problema muy específico: permitir ejecutar un modelo denso de 27.356 millones de parámetros con una ventana configurada de 262.144 tokens en hardware Apple Silicon mediante MLX-LM, sin recurrir a pesos PyTorch ni GGUF. La ruta de lenguaje se cuantiza a 8 bits mientras la torre de visión se preserva en BF16 como sidecar (333 tensores, 460,73 M de parámetros, 0,92 GB). No hay sidecar MTP.
 
-Conviene subrayar que este repositorio no contiene pesos PyTorch ni GGUF, y que el soporte de vision y de aceleracion MTP no queda establecido por el paquete: los sidecars BF16 se incluyen, pero su mera presencia no valida la calidad vision-lenguaje ni la aceleracion. Es, por tanto, un artefacto para evaluacion y desarrollo local, no para produccion sin validacion previa.
+Es relevante ahora porque los paquetes AXQ de AutomatosX están en fase de reconstrucción: el propio autor advierte que este pack es evidencia de desarrollo y no un certificado de calidad, y que será reemplazado por una nueva revisión con el toolkit mejorado. Para quien evalúe el modelo, esto significa que los datos de integridad del artefacto son fiables, pero no existen métricas publicadas de retención de calidad, contexto largo ni velocidad de kernels.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (dense); ruta de texto optimizada |
-| Parametros totales | 27.356.723.952 (27,36B logicos) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens configurados; limite practico dependiente de memoria unificada |
-| Tipos de cuantizacion | AXQuant 2.1.0, precision mixta: 8bit (25,62B, 93,66%) + bf16 (1,73B, 6,34%); metodos affine y bf16; group size 32 |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer denso, ruta de texto optimizada, torre de visión) |
+| Parámetros totales | 27.356.723.952 (27,36 B lógicos) |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens configurados; límite práctico sujeto a memoria unificada |
+| Tipos de cuantización | Precisión mixta AXQ: 8 bits afín (93,66 % de parámetros, 25,62 B) y bf16 (6,34 %, 1,73 B); tamaños de grupo 32; visión en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX safetensors (no incluye PyTorch ni GGUF) |
-| Modelo base | Cloudflare/clef (revision 0b331204bb13fbd2ca93a64df1956f5b55478ce5) |
-| BPW medido (modelo principal) | 8,7415 |
-| BPW medido (total) | 8,7415 |
-| BPW de almacenamiento planificado | 9,4439 |
-| Clase de presupuesto Hub | MXFP8 |
-| Clase de precision base AXQuant | 16p0bpw |
-| Tamano de pesos safetensors | 29,89 GB |
-| Descarga completa aproximada | 29,91 GB |
-| Tamano del repo | 30,2 GB |
-| Vision | presente (sidecar BF16: 333 tensores, 460,73M parametros, 0,92 GB) |
-| Audio | no presente |
-| MTP | no presente |
-| Runtime MLX registrado | MLX 0.32.1, MLX-LM 0.31.3 |
-| AX Engine | no establecido; sin model-manifest.json nativo validado (version registrada 7.6.3) |
-| Nivel de soporte | convertible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors MLX (no contiene PyTorch ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clef emplea una arquitectura transformer densa de la familia Qwen3.5 (Qwen3_5ForConditionalGeneration) con ruta de texto y torre de vision, orientada a generacion de texto y comprension de imagenes. Este checkpoint no entrena nada nuevo: es una conversion directa desde los pesos BF16 del modelo fuente, en la que la ruta de lenguaje se cuantiza en precision mixta (8bit para el 93,66% de los parametros, BF16 para el 6,34% restante) y la torre de vision se conserva integra en BF16 como sidecar.
+El modelo base Cloudflare/clef emplea la arquitectura Qwen3_5ForConditionalGeneration en variante densa, con una ruta de texto y una torre de visión separada. AutomatosX no entrena ni afina el modelo: parte de la revisión `0b331204bb13fbd2ca93a64df1956f5b55478ce5` en BF16 y aplica su cuantizador AXQuant 2.1.0 con ámbito de optimización limitado a la ruta de texto. La asignación de precisión se basa en priors de arquitectura, sin calibración con datos, y se registraron 497 de 497 conversiones de módulos sin fallbacks.
 
-La innovacion tecnica reside en el esquema AXQuant (AXQ): una asignacion de precision por tensor que respeta un presupuesto de almacenamiento, no una cuantizacion uniforme. Segun la model card, la asignacion se basa en priors de arquitectura y no en calibracion con datos, y la ejecucion del cuantizador registro 497 de 497 conversiones de modulo correctas sin fallbacks. No se publican datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO, por lo que esos extremos quedan como no disponibles en esta ficha.
+La distribución resultante mantiene 25,62 B de parámetros en 8 bits afín y 1,73 B en bf16 como tensores protegidos, lo que da un BPW medido de 8,7415 frente a un BPW planificado ajustado por almacenamiento de 9,4439. La torre de visión queda íntegramente en BF16 como sidecar. No se incluye sidecar MTP (MTP present: False) ni manifiesto nativo validado para AX Engine, por lo que la aceleración MTP y la ejecución nativa en AX Engine no están establecidas. No hay información sobre volumen de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general a partir de la ruta de lenguaje del modelo base.
-- Procesamiento de imagenes: la torre de vision se conserva en BF16, aunque la calidad vision-lenguaje no ha sido evaluada ni reclamada por el autor.
-- Contexto largo: ventana configurada de 262.144 tokens, sujeta a la memoria unificada disponible en el equipo.
-- Ejecucion local en Apple Silicon mediante MLX-LM para inferencia de texto y backbone.
-- Capacidades de razonamiento, codigo y matematicas: no documentadas explicitamente en la informacion disponible; dependen del modelo base Cloudflare/clef.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, audio o MTP: no presentes o no establecidos (MTP = False, audio = False).
+- Generación de texto y conversación multi-turno sobre la ruta de lenguaje cuantizada.
+- Procesamiento de visión: la torre visual se conserva en BF16, aunque la calidad visión-lenguaje no ha sido evaluada ni reclamada por el autor.
+- Ventana de contexto configurada de 262.144 tokens, sujeta a la memoria unificada disponible en el equipo.
+- Inferencia estándar de texto y backbone mediante MLX-LM.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, audio o decodificación especulativa: no disponible (audio presente: False; MTP no incluido).
 
 ## Casos de uso
 
-- Evaluacion local de modelos de 27B en Mac: el checkpoint permite cargar un modelo denso de 27,36B en equipos Apple Silicon con MLX-LM, usando unos 30 GB de disco, para comparar comportamiento frente al modelo BF16 original en tareas de texto.
-- Prototipado de asistentes conversacionales en local: con 262.144 tokens de contexto configurado, se pueden probar dialogos multi-turno largos y resumen de documentos extensos sin salir del portatil, siempre que la memoria unificada lo permita.
-- Experimentacion multimodal controlada: al incluir la torre de vision en BF16, sirve para explorar pipelines de imagen y texto en MLX, asumiendo que la calidad vision-lenguaje no esta validada.
-- Desarrollo de herramientas y runtimes: util para ingenieros que trabajan en MLX-LM o en el ecosistema AXQuant y necesitan un artefacto de referencia para probar carga, tokenizacion y decodificacion de un modelo de 27B cuantizado.
-- Investigacion sobre cuantizacion de precision mixta: el layout documentado (8bit + BF16, group size 32, BPW 8,7415) permite estudiar el impacto de la asignacion por tensor en la perplejidad y en la estabilidad de la generacion.
-- Entornos educativos y de docencia: permite demostrar en un aula con hardware Apple el funcionamiento de un modelo de gran tamano cuantizado, sin depender de GPUs dedicadas ni de servicios en la nube.
+- Prototipado local en Mac con MLX: cargar el checkpoint con `mlx_lm.generate` o la API de MLX-LM para validar prompts y flujos conversacionales en un equipo Apple Silicon antes de invertir en infraestructura GPU, aprovechando que el pack está pensado exactamente para ese runtime.
+- Evaluación de cuantización en precisión mixta: comparar la salida de este pack MXFP8 (8,7415 BPW medidos) con los hermanos 4bit y 6bit del mismo modelo base para medir la degradación real en tareas propias, dado que el autor no publica curvas de retención de calidad.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto configurados, se puede ingerir un corpus extenso (contratos, informes, código de un repositorio) en una sola pasada, siempre que la memoria unificada del equipo lo permita.
+- Experimentación multimodal controlada: usar el sidecar de visión en BF16 para probar descripciones de imágenes o extracción de información visual, asumiendo que la calidad visión-lenguaje no está certificada y requiere validación propia.
+- Investigación sobre formatos de pesos MLX: servir como artefacto de referencia para estudiar cómo AXQuant distribuye precisiones por tensor (grupos de 32, mezcla de 8 bits y bf16) y cómo lo interpreta MLX-LM.
+- Reproducibilidad de despliegues: fijar un commit del repositorio y usar el paquete como evidencia de conversión en pipelines internos de validación de cuantizaciones, dado que el autor mantiene registros de integridad del artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publican metricas de calidad frente a BF16 o a baselines uniformes, ni evidencia de velocidad de kernel, ni aceptacion o aceleracion MTP, ni calidad de contexto largo. La capacidad de 262.144 tokens es metadato de configuracion, no una afirmacion validada.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no publica evidencia de calidad frente a BF16 o líneas base uniformes, ni de contexto largo, velocidad de kernels o velocidad MTP, y que la etiqueta AXQ no debe interpretarse como una afirmación de benchmark.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: al tratarse de un checkpoint MLX para Apple Silicon, requiere memoria unificada compartida entre CPU y GPU. El peso en disco es de 29,89 GB; para inferencia conviene disponer de al menos 32 GB de memoria unificada, y mas para aprovechar contexto largo.
-- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4 y variantes Pro, Max y Ultra). No esta pensado para GPU NVIDIA ni AMD en este formato.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente (32 GB o mas); no aplica a GPUs de consumo tipo RTX 4090 en este formato MLX.
-- Opciones de despliegue: MLX-LM (ruta soportada y documentada). El autor advierte que MLX-LM puede ignorar metadatos de runtime AXQuant y sidecars opcionales (vision.safetensors, mtp.safetensors). AX Engine no esta establecido por falta de model-manifest.json validado. No hay pesos GGUF, por lo que llama.cpp u Ollama no son aplicables directamente.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM equivalente: al ser MLX sobre memoria unificada, se requiere al menos el tamaño del checkpoint en disco y en memoria, aproximadamente 29,91 GB de descarga completa y 29,89 GB de pesos safetensors.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente; no aplica a A100, H100 ni RTX 4090 porque el formato es MLX y no hay pesos PyTorch ni GGUF.
+- Cabe en GPU de consumo: solo en equipos Apple con memoria unificada de 32 GB o superior; con 32 GB el margen es muy ajustado y el contexto práctico quedará muy por debajo de los 262.144 tokens configurados.
+- Opciones de despliegue: MLX-LM (ruta validada para texto y backbone). AX Engine no está establecido porque no se incluye manifiesto nativo validado. vLLM, llama.cpp, Ollama y TGI no son compatibles con estos pesos.
+- Latencia y throughput: no disponibles; el autor no publica mediciones de velocidad de kernels ni de MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AX-Clef-27B-MLX-AXQ-MXFP8 | 27,36B | 262.144 tokens (config.) | MLX safetensors, BPW 8,7415 | apache-2.0 | Cuantizacion mixta AXQuant, vision en BF16, sin benchmarks publicados |
-| AX-Clef-27B-MLX-AXQ-6bit (hermano) | 27,36B (mismo base) | 262.144 tokens (config.) | MLX safetensors | apache-2.0 | Presupuesto cercano a 6 BPW; consultar BPW exacto |
-| AX-Clef-27B-MLX-AXQ-4bit (hermano) | 27,36B (mismo base) | 262.144 tokens (config.) | MLX safetensors | apache-2.0 | Presupuesto de menor almacenamiento; consultar BPW exacto |
-| Cloudflare/clef (BF16) | 27,36B (logicos) | no disponible en esta ficha | safetensors BF16 | no disponible en esta ficha | Modelo fuente sin cuantizar |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+| AX-Clef-27B-MLX-AXQ-MXFP8 | 27,36 B densos | 262.144 configurados | Safetensors MLX, 8,7415 BPW | Apache 2.0 | Evidencia de desarrollo; sin benchmarks publicados |
+| AX-Clef-27B-MLX-AXQ-6bit | 27,36 B (base) | 262.144 configurados (base) | Safetensors MLX | Apache 2.0 | Mayor precisión media cerca del presupuesto de 6 BPW; BPW exacto a consultar |
+| AX-Clef-27B-MLX-AXQ-4bit | 27,36 B (base) | 262.144 configurados (base) | Safetensors MLX | Apache 2.0 | Menor almacenamiento; el suelo de protección puede elevar el BPW real |
+| Cloudflare/clef (BF16) | 27,36 B (base) | 262.144 configurados (base) | Safetensors BF16 | Apache 2.0 | Modelo de referencia sin cuantizar; calidad no comparada en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Artefacto no certificado: el autor lo describe como evidencia de desarrollo; las puertas formales M0-M8 de AXQuant no estan cerradas.
-- Sin evidencia de calidad: no se publican metricas de retencion de calidad frente a BF16 ni frente a cuantizacion uniforme; no debe interpretarse la etiqueta AXQ como una afirmacion de benchmark.
-- Vision no validada: la torre de vision se preserva en BF16, pero la calidad vision-lenguaje no ha sido evaluada ni reclamada.
-- Contexto largo no validado: los 262.144 tokens son metadato de configuracion; el rendimiento real dependera de la memoria unificada y no esta medido.
-- MTP no disponible: no hay sidecar MTP ni aceleracion medida.
-- AX Engine no establecido: falta un model-manifest.json nativo validado; los campos de AX Engine en axquant_runtime.json describen un contrato de compatibilidad, no evidencia observada.
-- Compatibilidad limitada de runtime: MLX-LM puede ignorar metadatos AXQuant y sidecars; la inferencia estandar cubre texto y backbone, no necesariamente vision ni MTP.
-- Sin pesos PyTorch ni GGUF: no es desplegable en vLLM, TGI, llama.cpp u Ollama sin conversion adicional.
-- Idiomas no documentados: no se especifica la cobertura linguistica, lo que impide garantizar calidad en castellano.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben asumirse los del modelo base Cloudflare/clef.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y citar la procedencia en despliegues reproducibles fijando el commit del Hub.
+- El autor califica el paquete como evidencia de desarrollo, no como certificado de calidad; será reconstruido y reemplazado por una nueva revisión, por lo que conviene fijar un commit.
+- No hay métricas publicadas de retención de calidad frente a BF16 ni frente a cuantizaciones uniformes; cualquier afirmación de degradación o de equivalencia carece de respaldo en la información disponible.
+- La calidad visión-lenguaje no ha sido evaluada ni reclamada, pese a incluir la torre de visión en BF16.
+- No se incluye sidecar MTP ni manifiesto nativo de AX Engine, de modo que no hay aceleración MTP ni ejecución nativa validada.
+- MLX-LM puede ignorar metadatos de runtime de AXQuant y sidecars opcionales, así que la inferencia estándar no demuestra calidad multimodal ni aceleración.
+- La cuantización se planificó con priors de arquitectura y sin calibración, lo que puede producir un reparto de precisión subóptimo en tensores sensibles.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe sin evaluación propia.
+- Riesgo de alucinación y sesgos del modelo base: no documentados en la información proporcionada; deben evaluarse antes de uso en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de desarrollo del pack traslada al usuario la responsabilidad de validar calidad y comportamiento.
+- El contexto práctico está limitado por la memoria unificada del equipo, no por el valor configurado de 262.144 tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Clef-27B-MLX-AXQ-MXFP8
-- Modelo base Cloudflare/clef: https://huggingface.co/Cloudflare/clef/tree/0b331204bb13fbd2ca93a64df1956f5b55478ce5
+- Modelo base Cloudflare/clef (revisión fijada): https://huggingface.co/Cloudflare/clef/tree/0b331204bb13fbd2ca93a64df1956f5b55478ce5
 - Hermano 4bit: https://huggingface.co/AutomatosX/AX-Clef-27B-MLX-AXQ-4bit
 - Hermano 6bit: https://huggingface.co/AutomatosX/AX-Clef-27B-MLX-AXQ-6bit
 - Colecciones de AutomatosX: https://huggingface.co/AutomatosX/collections
-- Indice completo del catalogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog
+- Índice completo del catálogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog

@@ -87,6 +87,24 @@
     {
       "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
       "dataset": "THOX lane eval v0.1",
+      "metric": "pass rate (Q4_0 GGUF, llama.cpp; ThoxAir, ThoxKey, Ollama latest)",
+      "value": 1
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "pass rate (Q5_K_M GGUF, llama.cpp; ThoxMini, ThoxClip)",
+      "value": 1
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "pass rate (Q8_0 GGUF, llama.cpp; ThoxUltra)",
+      "value": 1
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
       "metric": "pass rate (MiniCPM5-2B base)",
       "value": 0.75
     },

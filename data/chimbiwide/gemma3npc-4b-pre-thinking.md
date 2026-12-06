@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Gemma3NPC-4B-pre-thinking es un ajuste fino (fine-tuning) del modelo base google/gemma-3-4b-pt, desarrollado por el usuario chimbiwide (vinculado al repositorio KeeganCarey/Post-Thinking-AIIDE). Se trata de un modelo multimodal de tipo image-text-to-text orientado a la interpretación de personajes no jugadores (NPC) en entornos de rol conversacional, entrenado sobre el dataset chimbiwide/AIIDE-PRE-THINKING y presentado junto a un artículo aceptado en AIIDE-2026.
+Gemma3NPC-4B-pre-thinking es un ajuste fino del modelo base google/gemma-3-4b-pt desarrollado por el usuario chimbiwide, orientado a la interpretación de personajes no jugadores (NPC) en entornos de rol conversacional. El modelo forma parte del material experimental de un artículo aceptado en la conferencia AIIDE-2026, centrado en la técnica de "pre-thinking" aplicada a agentes conversacionales. Su propósito es que el modelo planifique brevemente su intención antes de responder, generando un bloque de planificación y después la réplica en personaje.
 
-El modelo emplea la arquitectura Gemma 3 de Google, con 4.300.079.472 parámetros totales (aproximadamente 4,3 mil millones), y conserva la capacidad de procesar texto e imágenes del modelo base. Su rasgo distintivo es que genera un bloque de razonamiento interno delimitado por ` thinking...` antes de emitir la respuesta visible al usuario, lo que el autor denomina comportamiento de "pre-thinking".
+Arquitectura basada en Gemma 3, un transformer multimodal con capacidad de entrada de imagen y texto, con 4.300.079.472 parámetros totales según los pesos en safetensors. El modelo conserva la ventana de contexto del Gemma 3 de 4B (128.000 tokens según la familia Gemma 3, aunque la model card no lo especifica explícitamente) y está afinado sobre el dataset chimbiwide/NPC-RP-Pre-Thinking, compuesto por diálogos de rol en inglés.
 
-Es relevante ahora como ejemplo práctico de razonamiento explícito aplicado a agentes conversacionales con rol definido, y por su disponibilidad en formato GGUF para despliegue local. El modelo es de nicho y de reciente publicación, con muy poca adopción registrada (8 descargas en el momento de la consulta).
+Su relevancia actual reside en que ejemplifica una línea de investigación aplicada: el uso de modelos pequeños (4B) con planificación explícita previa a la respuesta para mejorar la coherencia de personajes en videojuegos y simulaciones, un caso de uso donde el coste de inferencia y la latencia importan tanto como la calidad. La licencia es Gemma, con acceso condicionado en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 3), basada en google/gemma-3-4b-pt |
+| Arquitectura | Transformer multimodal (Gemma 3), vision-lenguaje |
 | Parametros totales | 4.300.079.472 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF disponible en repositorio aparte (chimbiwide/Gemma3NPC-4B-pre-thinking-GGUF); niveles concretos no disponibles |
-| Idiomas soportados | en (ingles) |
-| Licencia | gemma (Gemma Terms of Use, con acceso condicionado en Hugging Face) |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (la familia Gemma 3 4B declara 128.000 tokens) |
+| Tipos de cuantizacion | GGUF disponible en repositorio separado (chimbiwide/Gemma3NPC-4B-pre-thinking-GGUF); safetensors en BF16/FP16 |
+| Idiomas soportados | en |
+| Licencia | gemma (Gemma Terms of Use, acceso condicionado) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-3-4b-pt, un transformer multimodal de la familia Gemma 3 de Google que procesa entradas de texto e imagen. Sobre esta base, el autor ha aplicado un ajuste fino supervisado empleando el dataset chimbiwide/AIIDE-PRE-THINKING. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, por lo que esos datos no están disponibles.
+El modelo parte de google/gemma-3-4b-pt, un transformer decoder-only multimodal de la familia Gemma 3 que acepta entradas de imagen y texto (pipeline image-text-to-text). El ajuste fino se realiza sobre el dataset chimbiwide/NPC-RP-Pre-Thinking, un corpus de diálogos de rol en inglés diseñado para que el modelo aprenda a producir un bloque de planificación (etiquetas think) antes de cada réplica en personaje. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La innovación declarada es de comportamiento, no de arquitectura: el modelo aprende a emitir un bloque ` thinking...` de planificación interna antes de la respuesta conversacional, siguiendo el patrón recomendado en el system prompt. No se documentan en la información proporcionada técnicas como RLHF, DPO, decodificación especulativa ni mecanismos de atención lineal. El repositorio incluye una demo de uso y una publicación (DOI 10.1609/aiide.v22i1.43599) que describe el enfoque.
+La innovación técnica destacable es el esquema de "pre-thinking": el modelo genera primero un bloque de planificación interno donde decide intención y tono de la respuesta, y a continuación emite la réplica conversacional. Este patrón se entrena de forma supervisada sobre el dataset de rol y se documenta en el artículo de AIIDE-2026. No se dispone de información sobre decodificación especulativa, atención lineal u otras optimizaciones de inferencia específicas de este ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional con rol de personaje (roleplay) definido mediante system prompt.
-- Razonamiento interno explícito: produce un bloque ` thinking...` con la planificación de la intención antes de cada réplica.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), heredado del modelo base Gemma 3.
-- Interpretación de instrucciones estructuradas con marcadores de posición para nombre, trasfondo y ubicación del personaje.
-- Conversación multi-turno con reacción al contenido y a la intención del jugador.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y multi-step reasoning: parcial, limitado al bloque de planificación previa a la respuesta.
-- Capacidades multilingües: únicamente inglés declarado.
+- Generación de texto conversacional en inglés con mantenimiento de personaje y coherencia de trasfondo.
+- Planificación previa a la respuesta mediante un bloque de razonamiento delimitado por etiquetas think.
+- Entrada multimodal imagen-texto heredada del modelo base Gemma 3 (pipeline image-text-to-text).
+- Seguimiento de instrucciones de rol mediante system prompt con marcadores de nombre, trasfondo y localización.
+- Conversación multi-turno orientada a interacción jugador-NPC.
+- No se documenta soporte explícito de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes multi-paso más allá del patrón pre-thinking.
 
 ## Casos de uso
 
-- NPC conversacional en videojuegos: el modelo mantiene un rol de personaje con trasfondo y ubicación definidos en el system prompt, y el bloque `` permite auditar la intención del personaje antes de mostrar el diálogo al jugador.
-- Prototipado rápido de diálogos de rol: el formato de system prompt documentado (nombre, background, localización) permite generar personajes distintos sin reentrenar, útil en fases de diseño de juegos narrativos.
-- Investigación en razonamiento previo a la respuesta: sirve como modelo de referencia para comparar estrategias de "pre-thinking" frente a "post-thinking" en agentes conversacionales, tal como plantea el artículo asociado.
-- Evaluación de pipelines multimodales ligeros: con 4,3 mil millones de parámetros y pesos safetensors, es viable para experimentos de image-text-to-text sin infraestructura de gran escala.
-- Despliegue local en demos y pruebas de concepto: la disponibilidad de cuantizaciones GGUF permite ejecutarlo en hardware de consumo para validar la calidad del diálogo antes de escalar.
-- Generación de contenido narrativo asistida: guionizado de respuestas de personajes coherentes con su trasfondo, aprovechando la planificación interna para mantener consistencia de tono y vocabulario.
+- NPCs en videojuegos: el modelo puede encarnar personajes con trasfondo y localización definidos en el system prompt, generando réplicas coherentes turno a turno; su tamaño de 4B permite ejecución local en estaciones de trabajo de desarrollo.
+- Prototipado rápido de diálogos de rol: investigadores pueden evaluar variantes de personaje modificando únicamente el system prompt, sin reentrenar, gracias al formato de marcadores documentado.
+- Simulaciones de entrenamiento conversacional: el bloque de planificación previa permite inspeccionar la intención del modelo antes de la respuesta, útil para depurar y auditar el comportamiento del personaje.
+- Investigación en técnicas de razonamiento previo: el modelo sirve como referencia reproducible del esquema pre-thinking descrito en el artículo de AIIDE-2026, con demo incluida en el repositorio del autor.
+- Modding y experiencias narrativas interactivas: al existir cuantizaciones GGUF, puede desplegarse en llama.cpp u Ollama para integrarse en motores de juego o herramientas de escritura interactiva.
+- Evaluación comparativa de ajustes finos: al estar basado en Gemma 3 4B, permite comparar directamente contra el modelo base y otros ajustes del mismo tamaño en tareas de rol.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa para un modelo de 4,3 mil millones de parámetros, los pesos en safetensors ocupan del orden de 8,6 GB en precisión de 16 bits; el tamaño total del repositorio es de 17,2 GB, lo que incluye múltiples ficheros. Las cuantizaciones GGUF reducen el requisito de memoria, pero los niveles concretos no están documentados en la información proporcionada.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo en 16 bits requiere GPUs con al menos 16 GB de VRAM (por ejemplo, una RTX 4090 o A100 40 GB); con cuantización GGUF podría ejecutarse en GPUs de consumo con 8-12 GB de VRAM, aunque esto no está confirmado en la información disponible.
-- Cabe en consumer GPU: previsiblemente con cuantización GGUF, pero no confirmado.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag en el modelo y endpoints compatibles) y llama.cpp/Ollama a través de los GGUF del repositorio separado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 8,6 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 10 y 12 GB para contexto moderado.
+- Cuantización GGUF: las versiones Q4/Q5 reducen los pesos a unos 2,5-3 GB, permitiendo ejecución en GPUs consumer de 8 GB.
+- GPU recomendadas: A100 o H100 para despliegue en producción con contexto largo; RTX 4090, RTX 3090 o RTX 4070 Ti para desarrollo; GPUs de 8 GB con cuantización Q4.
+- Cabe en GPU consumer: sí, especialmente con las cuantizaciones GGUF publicadas.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible), llama.cpp u Ollama mediante los GGUF del repositorio chimbiwide/Gemma3NPC-4B-pre-thinking-GGUF; vLLM es compatible con la arquitectura Gemma 3 aunque no se documenta explícitamente para este ajuste.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Gemma3NPC-4B-pre-thinking | 4.300.079.472 | no disponible | gemma | Hugging Face (safetensors + GGUF) | Ajuste fino para NPC con bloque de razonamiento previo |
-| google/gemma-3-4b-pt | 4,3 mil millones (aprox.) | no disponible en la informacion | gemma | Hugging Face | Modelo base multimodal; sin comportamiento de rol ni pre-thinking |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de rendimiento comparables |
-
-No se dispone de resultados de benchmarks del modelo ni de alternativas directas verificables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Gemma3NPC-4B-pre-thinking | 4,3B | no disponible (familia Gemma 3 4B: 128k) | gemma | Ajuste fino para rol con pre-thinking; solo inglés |
+| google/gemma-3-4b-pt | 4,3B | 128k (familia Gemma 3) | gemma | Modelo base; sin ajuste específico de rol ni pre-thinking |
+| google/gemma-3-4b-it | 4,3B | 128k (familia Gemma 3) | gemma | Variante instruida multilingüe; sin planificación previa explícita |
+| Meta Llama 3.2 3B Instruct | 3,2B | 128k | Llama 3.2 Community License | Alternativa de tamaño similar; requiere ajuste propio para rol |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Sesgos: no documentados por el autor; al derivar de Gemma 3, puede heredar sesgos del modelo base.
-- Alucinación: riesgo inherente a modelos generativos; el bloque ` thinking...` no garantiza la veracidad del contenido y podría aumentar la longitud de salida.
-- Contexto: la longitud máxima de contexto no se especifica en la información disponible.
-- Licencia: sujeta a los Gemma Terms of Use, con requisito de aceptación de la licencia de Google en Hugging Face; es necesario revisar las condiciones para uso comercial.
-- Madurez: modelo de investigación con muy baja adopción (8 descargas, 0 likes); sin garantías de mantenimiento ni soporte.
-- Entrenamiento especializado: orientado a roleplay de NPC, por lo que su rendimiento en tareas generales puede ser inferior al del modelo base.
-- Reproducibilidad: no se detallan hiperparámetros de entrenamiento ni composición del dataset más allá del identificador.
+- Entrenado y evaluado únicamente en inglés; no se garantiza comportamiento correcto en castellano u otros idiomas.
+- Riesgo de alucinación inherente a los modelos de 4B, especialmente en la coherencia del trasfondo del personaje cuando el system prompt es ambiguo.
+- El bloque de planificación previa incrementa el número de tokens generados por turno, lo que aumenta la latencia frente a un modelo sin pre-thinking.
+- La licencia Gemma impone restricciones de uso comercial y requiere aceptación de los términos de Google; el acceso al repositorio está condicionado (gated).
+- El dataset de ajuste es específico de rol conversacional; el rendimiento en tareas generales de código, matemáticas o razonamiento puede degradarse respecto al modelo base.
+- No se documentan evaluaciones de sesgo ni de seguridad para este ajuste concreto.
+- El número de descargas (71) y la ausencia de likes indican una adopción muy limitada; no hay validación comunitaria independiente del comportamiento en producción.
+- El modelo se presenta como material de investigación de un artículo; no está pensado como producto listo para producción sin evaluación adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chimbiwide/Gemma3NPC-4B-pre-thinking
+- Hugging Face: https://huggingface.co/chimbiwide/Gemma3NPC-4B-pre-thinking
 - Cuantizaciones GGUF: https://huggingface.co/chimbiwide/Gemma3NPC-4B-pre-thinking-GGUF
 - Repositorio del proyecto: https://github.com/KeeganCarey/Post-Thinking-AIIDE
 - Artículo (DOI): https://doi.org/10.1609/aiide.v22i1.43599
 - Conferencia AIIDE-2026: https://sites.google.com/view/aiide2026/home
+- Dataset: https://huggingface.co/datasets/chimbiwide/NPC-RP-Pre-Thinking
 - Modelo base: https://huggingface.co/google/gemma-3-4b-pt
-- Dataset de entrenamiento: https://huggingface.co/datasets/chimbiwide/AIIDE-PRE-THINKING

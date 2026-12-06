@@ -2,93 +2,91 @@
 
 ## Resumen
 
-`alexacotarlea/ppo-LunarLander-v3` es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) para resolver el entorno LunarLander-v3 de Gymnasium, en el que un modulo lunar debe aterrizar de forma controlada sobre una plataforma entre dos banderas. El modelo ha sido entrenado y exportado con la libreria Stable-Baselines3 y publicado en Hugging Face Hub con la integracion de `huggingface_sb3`, lo que permite cargarlo directamente desde el repositorio.
+PPO-LunarLander-v3 es un agente de aprendizaje por refuerzo entrenado con el algoritmo Proximal Policy Optimization (PPO) sobre el entorno LunarLander-v3 de Gymnasium. Lo publica el usuario alexacotarlea en Hugging Face y se distribuye como un artefacto de Stable-Baselines3, la biblioteca de referencia para algoritmos de RL en PyTorch mantenida por el DLR-RM. No es un modelo de lenguaje: es una politica neuronal que controla un modulo de aterrizaje lunar simulado a partir de observaciones continuas del estado.
 
-Se trata de un artefacto de investigacion y demostracion, no de un modelo de lenguaje: no procesa texto ni mantiene conversaciones, sino que aprende una politica de control a partir de observaciones vectoriales de 8 dimensiones (posicion, velocidad, angulo, velocidad angular y contacto con las patas) y emite acciones discretas de 4 valores (no hacer nada, encender motor principal, encender motor lateral izquierdo o derecho). Su relevancia es la de un ejemplo reproducible de entrenamiento PPO en un entorno clasico de control continuo-discreto, util para validar pipelines de RL, comparar hiperparametros o servir como linea base.
+El interes practico del artefacto es acotado pero claro: sirve como ejemplo reproducible de entrenamiento PPO, como punto de partida para experimentos de RL y como demostracion de integracion con el ecosistema `huggingface_sb3`. El autor declara una recompensa media de 270,40 +/- 18,11 en LunarLander-v3, un resultado que supera el umbral habitual de 200 puntos que se considera "resuelto" en este entorno.
 
-El repositorio es de tamano practicamente nulo (0.0 GB reportados), con cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de una publicacion personal sin difusion. No hay informacion publica sobre arquitectura de red, hiperparametros, numero de pasos de entrenamiento ni licencia.
+El repositorio tiene un tamano practicamente nulo (0,0 GB, lo que sugiere que los pesos pueden no estar subidos o que el artefacto es minimo), la model card esta incompleta (el bloque de uso contiene un "TODO" y un ejemplo truncado) y no se declara licencia ni idiomas. Conviene tratarlo como un experimento personal mas que como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (agente PPO de Stable-Baselines3; la model card no detalla la red) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (entorno de RL con observaciones de 8 dimensiones; no hay contexto textual) |
-| Tipos de cuantizacion | No disponible (artefacto de RL, no se distribuye en formatos cuantizados) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (empaquetado propio de Stable-Baselines3, tipicamente `.zip`, cargable con `huggingface_sb3`) |
+| Arquitectura | Red neuronal de politica (actor-critic) entrenada con PPO sobre Stable-Baselines3 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entorno de RL con observaciones de 8 dimensiones en LunarLander-v3) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible |
+| Formato de pesos | artefacto de Stable-Baselines3 (`.zip`), gestionado via `huggingface_sb3` |
 
 ## Arquitectura y entrenamiento
 
-El agente utiliza PPO, un algoritmo de gradiente de politica con recorte de la relacion de probabilidades (*clipped surrogate objective*) y, habitualmente en Stable-Baselines3, una red actor-critica de tipo MLP con dos capas ocultas de 64 unidades por defecto. La red recibe el vector de observacion del entorno LunarLander-v3 y produce una distribucion categorica sobre las 4 acciones discretas, ademas de una estimacion del valor del estado. No se dispone de informacion sobre la configuracion exacta de capas, funcion de activacion, learning rate, `n_steps`, `batch_size`, coeficiente de entropia ni numero total de timesteps de entrenamiento.
+El agente sigue el esquema estandar de PPO en Stable-Baselines3: una red actor-critic con capas fully connected que procesa el vector de observacion del entorno LunarLander-v3 (posicion, velocidad, angulo, velocidad angular, contacto con las patas y estado de encendido de los motores) y emite acciones discretas (no hacer nada, encender motor principal, encender motores laterales). PPO optimiza una funcion de perdida recortada (clipped surrogate objective) con ventaja generalizada (GAE) y regularizacion por entropia para mantener la exploracion.
 
-El entorno LunarLander-v3 forma parte de Gymnasium y simula fisica 2D con gravedad, consumo de combustible y recompensas por aterrizaje suave, contacto con las patas y penalizaciones por estrellarse o salirse de la pantalla. No consta en la informacion disponible el uso de tecnicas adicionales como *reward shaping*, *frame stacking*, normalizacion de observaciones, curriculum learning ni entrenamiento con multiples semillas.
+No se dispone de informacion sobre hiperparametros (learning rate, numero de pasos, tamano de la red, coeficiente de entropia), numero total de timesteps de entrenamiento, semillas utilizadas ni proceso de evaluacion. La model card solo declara el resultado final de recompensa media. No hay indicios de tecnicas adicionales como reward shaping, curriculum learning o decodificacion especulativa (no aplica en RL).
 
 ## Capacidades
 
-- Control de politica discreta en el entorno LunarLander-v3: el agente selecciona entre 4 acciones (no hacer nada, motor principal, motor lateral izquierdo, motor lateral derecho).
-- Aprendizaje por refuerzo con PPO: politica entrenada mediante optimizacion de la recompensa acumulada con recorte de la actualizacion.
-- Carga directa desde Hugging Face Hub mediante `huggingface_sb3.load_from_hub` y la clase PPO de Stable-Baselines3.
-- Evaluacion reproducible: compatible con `evaluate_policy` y con el registro de entornos de Gymnasium.
-- No soporta tool calling, function calling, razonamiento multi-paso en lenguaje natural, capacidades multilingues, vision, audio ni modo de pensamiento.
-- No es un agente generalista: su politica esta especializada en un unico entorno y no se espera transferencia a otras tareas sin reentrenamiento.
+- Control de un agente en el entorno LunarLander-v3 de Gymnasium mediante acciones discretas.
+- Aterrizaje del modulo lunar en la plataforma objetivo con recompensa media declarada de 270,40 +/- 18,11.
+- Integracion con Stable-Baselines3 para cargar el modelo y ejecutar `model.predict(obs)`.
+- Carga desde el Hub mediante `huggingface_sb3.load_from_hub`.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Linea base de referencia en RL: sirve para comparar el rendimiento de nuevos algoritmos o hiperparametros contra un agente PPO ya entrenado en LunarLander-v3, usando la recompensa media declarada como punto de partida.
-- Docencia y tutoriales de Stable-Baselines3: el modelo se puede cargar en un cuaderno para demostrar el ciclo completo de carga, evaluacion y reproduccion de un agente PPO entrenado.
-- Validacion de pipelines de evaluacion: util para probar herramientas de `evaluate_policy`, grabacion de episodios o integracion con entornos Gymnasium antes de escalar a experimentos propios.
-- Pruebas de infraestructura de RL: sirve como artefacto ligero para verificar el flujo de publicacion y descarga desde Hugging Face Hub con `huggingface_sb3`.
-- Demostraciones de aterrizaje autonomo simulado: permite visualizar en tiempo real la politica aprendida en el simulador 2D y analizar los fallos de control.
-- Reproducibilidad de experimentos: al estar publicado con metadatos de `model-index`, se puede citar como resultado de referencia en informes internos, siempre que se indique que la metrica no esta verificada.
+- Reproduccion de experimentos de RL: cargar el agente con `load_from_hub` y evaluar la recompensa media en LunarLander-v3 para verificar el resultado declarado por el autor.
+- Baseline para comparar algoritmos: usar este PPO como referencia frente a A2C, DQN o SAC en el mismo entorno y medir diferencias de recompensa y estabilidad.
+- Docencia y tutoriales: ejemplo minimo de como se publica un agente de Stable-Baselines3 en el Hub y como se recupera en un cuaderno.
+- Pruebas de infraestructura de RL: validar pipelines de evaluacion, logging y reproduccion antes de escalar a entornos mas costosos.
+- Punto de partida para fine-tuning: reanudar el entrenamiento con `model.learn()` sobre este checkpoint para explorar variaciones de hiperparametros.
+- Demostracion de integracion con Hugging Face: ilustrar el flujo `stable-baselines3` + `huggingface_sb3` en un articulo o taller, dado el bajo coste computacional del entorno.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+Datos declarados por el autor en la model card (no verificados):
 
 | Algoritmo | Entorno | Metrica | Valor |
 |---|---|---|---|
-| PPO | LunarLander-v3 | mean_reward | 166.04 +/- 71.74 |
+| PPO | LunarLander-v3 | mean_reward | 270,40 +/- 18,11 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible. La desviacion tipica de 71.74 sobre una media de 166.04 indica una varianza alta entre episodios, coherente con un agente que aterriza correctamente en algunas partidas y falla en otras.
+No se han publicado otros resultados de benchmarks en la informacion disponible. El campo `verified` del model-index es `false`, por lo que el resultado no ha sido validado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula; el agente es una red neuronal pequena y la inferencia se ejecuta en CPU sin problemas.
-- GPU recomendadas: no requiere GPU. Cualquier CPU moderna es suficiente para inferencia en tiempo real del entorno LunarLander-v3.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer (incluso integradas), aunque no es necesario.
-- Opciones de despliegue: Stable-Baselines3 en Python, con carga via `huggingface_sb3`; el entorno se ejecuta con Gymnasium. No aplica vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles; dependen del renderizado del entorno y del hardware, no del modelo en si.
+- VRAM estimada para inferencia: no disponible; el entorno LunarLander-v3 y una politica fully connected de pocas capas caben holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquiera; no se requiere A100, H100 ni RTX 4090. Una CPU moderna es suficiente para evaluar el agente.
+- Cabe en GPU consumer: si, en cualquier modelo (GTX 1050 en adelante o incluso integradas).
+- Opciones de despliegue: Stable-Baselines3 en Python, con carga desde el Hub via `huggingface_sb3`; no aplica vLLM, llama.cpp, Ollama ni TGI, que estan orientados a LLM.
+- Latencia y throughput: no disponibles; en LunarLander-v3 la evaluacion de un episodio es del orden de milisegundos por paso en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Recompensa media | Licencia | Disponibilidad |
+| Modelo | Algoritmo | Entorno | Recompensa declarada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alexacotarlea/ppo-LunarLander-v3 | PPO | LunarLander-v3 | 166.04 +/- 71.74 (no verificado) | No disponible | Hugging Face Hub |
-| Agentes PPO de referencia de Stable-Baselines3 RL Zoo | PPO | LunarLander-v3 | No disponible en la informacion proporcionada | MIT (proyecto SB3) | GitHub DLR-RM/rl-baselines3-zoo |
-| Agentes DQN para LunarLander | DQN | LunarLander-v3 | No disponible en la informacion proporcionada | No disponible | Multiples repositorios comunitarios |
+| alexacotarlea/ppo-LunarLander-v3 | PPO | LunarLander-v3 | 270,40 +/- 18,11 | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos verificados en la informacion proporcionada. La comparacion con el RL Zoo de Stable-Baselines3 es cualitativa: alli se publican hiperparametros afinados y resultados de referencia, mientras que este repositorio no documenta su configuracion.
+No se dispone de informacion sobre otros agentes publicados en el Hub para el mismo entorno con los que comparar de forma rigurosa en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Metrica no verificada: el resultado de 166.04 +/- 71.74 lo declara el autor y no ha sido validado de forma independiente.
-- Varianza elevada: la desviacion tipica de 71.74 sugiere un comportamiento inestable entre episodios, con posibles fallos de aterrizaje frecuentes.
-- Sin licencia declarada: no se especifica licencia, por lo que el uso comercial o la redistribucion quedan en un limbo legal; conviene contactar con el autor antes de reutilizarlo.
-- Documentacion incompleta: la seccion de uso de la model card contiene un `TODO` y un fragmento de codigo sin completar, lo que dificulta la reproduccion exacta.
-- Sin informacion de entrenamiento: se desconocen hiperparametros, semillas, numero de timesteps y criterios de seleccion del checkpoint, lo que impide reproducir el resultado.
-- Especializacion total: la politica solo es valida para LunarLander-v3 y no se transfiere a otros entornos ni tareas.
-- Sin sesgos de lenguaje: al no ser un modelo de texto, no aplican sesgos linguisticos, pero si pueden aparecer sesgos de politica derivados de la distribucion de episodios de entrenamiento.
-- Riesgo de sobreajuste al entorno: sin datos de evaluacion con semillas distintas, no se puede descartar que el rendimiento declarado corresponda a una muestra favorable.
+- Model card incompleta: el bloque de uso contiene un "TODO" y un ejemplo truncado, por lo que no hay guia fiable de carga.
+- Resultado no verificado: el campo `verified` es `false` y no se aportan semillas, numero de episodios ni protocolo de evaluacion.
+- Sin licencia declarada: no se puede asumir uso comercial ni redistribucion sin consultar al autor.
+- Repositorio de 0,0 GB: es posible que los pesos no esten efectivamente subidos o que el artefacto sea minimo; conviene verificar antes de depender de el.
+- Especifico de LunarLander-v3: no es reutilizable en otros entornos sin reentrenamiento.
+- Sin informacion sobre sesgos, alucinacion o limitaciones de contexto porque no es un modelo de lenguaje; esos riesgos no aplican, pero si el riesgo de sobreajuste al entorno y de resultados no reproducibles.
+- Sin datos de hiperparametros ni de proceso de entrenamiento, lo que dificulta la reproduccion exacta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexacotarlea/ppo-LunarLander-v3
-- Stable-Baselines3 (repositorio oficial): https://github.com/DLR-RM/stable-baselines3
-- Documentacion de Stable-Baselines3: https://stable-baselines3.readthedocs.io/
-- Hugging Face SB3 (integracion): https://github.com/huggingface/huggingface_sb3
-- RL Baselines3 Zoo (agentes de referencia): https://github.com/DLR-RM/rl-baselines3-zoo
-- Entorno LunarLander-v3 en Gymnasium: https://gymnasium.farama.org/environments/box2d/lunar_lander/
+- Stable-Baselines3 (repositorio): https://github.com/DLR-RM/stable-baselines3
+- huggingface_sb3 (repositorio): https://github.com/huggingface/huggingface_sb3
+- Entorno LunarLander-v3 (Gymnasium): https://gymnasium.farama.org/environments/box2d/lunar_lander/
+- Documentacion de PPO en Stable-Baselines3: https://stable-baselines3.readthedocs.io/en/master/modules/ppo.html

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Qwen3.8-27B-opencode-merged-FP8 es un checkpoint publicado en Hugging Face por el usuario psardin bajo el identificador `psardin/Qwen3.8-27B-opencode-merged-FP8`. Por el nombre y las etiquetas del repositorio (entre ellas `qwen3_5`, `image-text-to-text` y `compressed-tensors`), se trata de una fusión (merge) de pesos derivada de la familia Qwen, cuantizada en FP8 mediante la librería compressed-tensors, y orientada a tareas multimodales de imagen a texto. El repositorio contiene 27.356.728.560 parámetros reales según los safetensors y ocupa 30,4 GB.
+Qwen3.8-27B-opencode-merged-FP8 es un modelo derivado (merge + cuantizacion) publicado por el usuario psardin en Hugging Face. Se construye fusionando el modelo base Qwen/Qwen3.8-27B con el adaptador harness-hub/Qwen3.8-27B-opencode-adapted, y posteriormente cuantizando el resultado a FP8 mediante compressed-tensors. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada imagen + texto, y la arquitectura etiquetada es qwen3_5.
 
-El modelo se distribuye en formato safetensors para la librería transformers y declara compatibilidad con endpoints. La model card es la plantilla autogenerada por Hugging Face y no aporta información sustantiva: no documenta el proceso de fusión, los datos de entrenamiento, los idiomas ni la licencia. Cualquier dato sobre arquitectura interna, contexto o rendimiento debe considerarse no disponible a partir de la información publicada.
+El modelo no es un entrenamiento original: es una combinacion de pesos orientada a reforzar el comportamiento del modelo base en tareas de harness/opencode (entornos de agentes y generacion de codigo asistida), empaquetada en un formato FP8 que reduce el peso del repositorio a 31,3 GB para unos 27.780 millones de parametros. La licencia es Apache 2.0, heredada del modelo base.
 
-Su relevancia es limitada y de nicho: al tratarse de un merge experimental con cero descargas y cero interacciones en el momento de la consulta, no debe tomarse como una referencia estable para producción. Resulta útil únicamente como artefacto de exploración para quienes quieran evaluar el resultado de la fusión y la cuantización FP8 sobre una base Qwen multimodal de aproximadamente 27 000 millones de parámetros.
+Es relevante para desarrolladores que quieran desplegar un modelo de ~28B con capacidades de agente y vision en hardware con memoria limitada, aprovechando la cuantizacion FP8 y la compatibilidad con endpoints declarada en los tags. La informacion publica disponible es muy escasa: la model card apenas contiene metadatos y no detalla datos de entrenamiento, benchmarks ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de librería `qwen3_5`; se infiere transformer multimodal, sin confirmación del autor) |
-| Parametros totales | 27.356.728.560 (27,36 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_5 (transformer, segun tag de Hugging Face) |
+| Parametros totales | 27.781.427.952 (~27,8B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (compressed-tensors); no se documentan otras variantes |
+| Tipos de cuantizacion | FP8 (compressed-tensors); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 30,4 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (cuantizacion FP8 con compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna más allá de las etiquetas del repositorio. La etiqueta `qwen3_5` apunta a la familia Qwen 3.5 y la etiqueta `image-text-to-text` indica que el pipeline es multimodal de entrada imagen y texto con salida de texto. El sufijo "merged" del identificador sugiere una fusión de pesos (posiblemente de un modelo base con un ajuste fino orientado a generación de código, dado el término "opencode"), pero el autor no documenta la receta de merge, los coeficientes ni los checkpoints de origen.
+La informacion disponible no detalla la arquitectura interna mas alla del tag qwen3_5, que apunta a la familia Qwen3.5 de transformers. El pipeline image-text-to-text sugiere un modelo multimodal con codificador de vision y decodificador de lenguaje, aunque no se especifica el numero de capas, dimensiones ocultas, tipo de atencion ni si emplea mezcla de expertos. El dato de parametros totales (27,78B) corresponde a los pesos reales del repositorio.
 
-El checkpoint está cuantizado en FP8 con compressed-tensors, una técnica de compresión que reduce el peso en memoria aproximadamente a la mitad respecto a BF16 y permite inferencia de mayor throughput en GPUs con soporte nativo de FP8 (Hopper y posteriores). No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas adicionales.
+El proceso de creacion es un merge de dos checkpoints: el modelo base Qwen/Qwen3.8-27B y el adaptador harness-hub/Qwen3.8-27B-opencode-adapted, seguido de cuantizacion FP8. No se documentan tokens de entrenamiento, composicion del dataset, fases de RLHF/DPO ni innovaciones tecnicas adicionales. Tampoco se indica la metodologia exacta del merge (por ejemplo, SLERP, TIES o linear) ni el calibrado usado para la cuantizacion FP8.
 
 ## Capacidades
 
-- Procesamiento multimodal imagen-texto: el pipeline declarado es `image-text-to-text`, por lo que se espera capacidad de describir y razonar sobre imágenes, aunque no hay evaluación publicada.
-- Generación de texto conversacional: la etiqueta `conversational` indica uso previsto en diálogo multi-turno.
-- Generación de código: el nombre incluye "opencode", lo que sugiere un ajuste orientado a tareas de programación, sin confirmación documental.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional, segun el tag conversational.
+- Procesamiento de imagen y texto (image-text-to-text), con salida de texto.
+- Orientacion a tareas de agente y codigo por la fusion con el adaptador opencode y el tag harness.
+- Compatibilidad con endpoints declarada en los tags (endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Razonamiento multi-paso y modo thinking: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Capacidades de audio: no disponible en la informacion.
 
 ## Casos de uso
 
-- Evaluación experimental de merges: usar el checkpoint como referencia para comparar el efecto de la fusión y la cuantización FP8 frente al modelo base Qwen correspondiente, midiendo degradación en tareas concretas antes de adoptar la receta en un pipeline propio.
-- Prototipado de asistentes sobre documentos con imágenes: al declarar pipeline imagen-texto, permite experimentar con preguntas y respuestas sobre capturas, diagramas o documentos escaneados, siempre con validación manual dada la ausencia de benchmarks.
-- Exploración de generación de código asistida: el sufijo "opencode" sugiere un uso potencial en autocompletado y explicación de fragmentos de código dentro de un IDE, como prueba de concepto y no como componente de producción.
-- Despliegue en infraestructura con FP8: sirve para validar el rendimiento de compressed-tensors en GPUs Hopper, midiendo throughput y calidad frente a una versión BF16 del mismo modelo.
-- Investigación sobre cuantización: útil como caso de estudio de cómo afecta FP8 a un modelo de 27 000 millones de parámetros en tareas multimodales, comparando salidas con el original.
-- Base para ajuste fino interno: al ser un checkpoint de transformers en safetensors, puede servir como punto de partida para un fine-tuning con LoRA en un dominio concreto, asumiendo que el equipo valide previamente la calidad del merge.
+- Asistencia de codigo en IDE o terminal: el merge con el adaptador opencode sugiere un ajuste hacia flujos de trabajo de agentes de codigo; puede integrarse en herramientas tipo CLI para autocompletar, explicar y refactorizar codigo, aunque la ausencia de benchmarks obliga a validarlo en el propio pipeline.
+- Agentes autonomos con entrada visual: al ser image-text-to-text, puede recibir capturas de pantalla o diagramas junto con instrucciones de texto para tareas de automatizacion de interfaz o analisis de documentacion grafica.
+- Procesamiento de documentacion tecnica con imagenes: extraccion y resumen de contenido a partir de paginas escaneadas o diagramas de arquitectura combinados con texto explicativo.
+- Despliegue en infraestructura con memoria limitada: la cuantizacion FP8 reduce el peso a 31,3 GB, lo que facilita servirlo en GPUs de 40-48 GB frente a la version en BF16.
+- Prototipado de asistentes conversacionales multimodales: el tag conversational y el pipeline image-text-to-text permiten construir demos de chat que acepten imagenes, con la cautela de validar calidad e idioma.
+- Evaluacion interna de merges: util como checkpoint de referencia para comparar el efecto del adaptador opencode frente al modelo base Qwen3.8-27B en tareas propias.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP8, los pesos ocupan aproximadamente 27,4 GB, por lo que se necesitan al menos 32 GB de VRAM solo para el modelo, más margen para caché KV y activaciones (estimación orientativa de 40-48 GB para contexto moderado).
-- GPU recomendadas: H100, H200 o L40S con soporte nativo de FP8; A100 puede ejecutar FP8 vía emulación con menor rendimiento; GPUs Blackwell también son compatibles.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en FP8 sin offloading a CPU o cuantización adicional a 4 bits, que no se distribuye en este repositorio.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para FP8 con compressed-tensors; llama.cpp y Ollama requerirían una conversión a GGUF que no está publicada.
+- VRAM estimada para inferencia en FP8: en torno a 28-32 GB solo para pesos, mas overhead de activaciones y cache KV; con contexto largo la demanda crece de forma proporcional.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB; en GPUs de 24 GB (RTX 4090) no cabe en FP8 sin offloading o cuantizacion adicional a 4 bits.
+- Cabe en consumer GPU: no de forma directa en FP8; requeriria variantes GGUF/AWQ de 4 bits no publicadas en este repositorio.
+- Opciones de despliegue: transformers (libreria declarada), con soporte esperado de vLLM y TGI por el formato compressed-tensors y el tag endpoints_compatible; llama.cpp/Ollama no disponible para este checkpoint FP8.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| psardin/Qwen3.8-27B-opencode-merged-FP8 | 27,36 mil millones | no disponible | no disponible | safetensors FP8 | Merge experimental, 0 descargas, sin benchmarks |
-| Qwen2.5-VL-32B-Instruct (referencia de familia) | 32 mil millones | no disponible en esta ficha | no disponible en esta ficha | safetensors | Modelo oficial de la familia Qwen con documentación completa |
-| Qwen2.5-32B-Instruct | 32 mil millones | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Alternativa text-only de tamaño comparable |
-
-La comparación se limita a la familia de origen porque no hay datos públicos de rendimiento del checkpoint evaluado; cualquier comparación cuantitativa sería especulativa.
+| Qwen3.8-27B-opencode-merged-FP8 | ~27,8B | no disponible | Apache 2.0 | safetensors FP8 | Merge + cuantizacion FP8, multimodal |
+| Qwen/Qwen3.8-27B (base) | ~27,8B | no disponible | Apache 2.0 | safetensors | Modelo original sin adaptador ni cuantizar |
+| harness-hub/Qwen3.8-27B-opencode-adapted | no disponible | no disponible | no disponible | no disponible | Adaptador usado en el merge |
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla autogenerada: no hay información sobre sesgos, datos de entrenamiento ni evaluación de riesgos.
-- Riesgo elevado de alucinación no cuantificado: sin benchmarks ni evaluación humana publicada, la fiabilidad en tareas críticas es desconocida.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o verificar la licencia del modelo base Qwen antes de cualquier despliegue.
-- Idiomas soportados sin documentar: no se puede garantizar calidad en castellano ni en otros idiomas.
-- Contexto máximo desconocido: planificar pipelines con ventanas conservadoras y validar empíricamente el límite real.
-- Merge no reproducible: al no documentarse los checkpoints de origen ni los coeficientes, no es posible auditar la receta ni reproducir el resultado.
-- Cuantización FP8 sin evaluación de degradación: no se ha publicado la pérdida de calidad respecto al modelo en BF16.
-- Cero tracción en la comunidad (0 descargas, 0 likes): sin señales de validación externa, conviene tratarlo como artefacto experimental.
-- Fecha de creación futura (2026-11-24) en los metadatos: revisar la coherencia de los datos del repositorio antes de confiar en ellos.
+- La model card es practicamente vacia: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni evaluacion, lo que impide garantizar comportamiento en produccion.
+- Al ser un merge no validado con benchmarks, el rendimiento puede degradarse respecto al modelo base en tareas ajenas a opencode/harness.
+- La cuantizacion FP8 puede introducir perdida de precision frente a BF16, especialmente en razonamiento numerico y generacion de codigo largo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; sin evaluacion publicada no puede cuantificarse.
+- El repositorio tiene muy poca traccion (71 descargas, 0 likes) y un unico autor, sin garantia de mantenimiento.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del adaptador por si imponen restricciones adicionales.
+- No se especifican idiomas soportados; el rendimiento en castellano no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/psardin/Qwen3.8-27B-opencode-merged-FP8
-- Referencia citada en la model card (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Adaptador: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted

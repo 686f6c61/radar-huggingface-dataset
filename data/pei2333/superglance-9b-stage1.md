@@ -2,93 +2,90 @@
 
 ## Resumen
 
-SuperGlance-9B-Stage1 es un modelo multimodal de tipo image-text-to-text obtenido al fusionar un adaptador LoRA de primera etapa sobre el modelo base Qwen/Qwen3.5-9B. Lo publica el usuario pei2333 en Hugging Face y forma parte de un pipeline de dos etapas cuyo segundo modelo es SuperGlance-9B-Stage2. La fusión aplica W′ = round_bf16(W + 2.0 · B·A) sobre los tensores del adaptador, dejando el resto de pesos intactos, y el resultado se carga con `AutoModelForImageTextToText` igual que el modelo base.
+SuperGlance-9B-Stage1 es un modelo multimodal de tipo image-text-to-text obtenido al fusionar un adaptador LoRA de primera etapa sobre Qwen/Qwen3.5-9B. Lo publica el autor pei2333 (repositorio GuobaPei/SuperGlance) como punto de partida del modelo de segunda etapa SuperGlance-9B-Stage2. Resuelve el problema de dotar a un modelo de lenguaje y vision base de capacidades afinadas para responder preguntas de opcion multiple sobre imagenes, graficos, diagramas y texto, con un enfasis claro en tareas de razonamiento visual de tipo benchmark.
 
-El modelo cuenta con 9.653.104.368 parámetros (9,65 mil millones) en formato safetensors, con un repositorio de 19,3 GB. Su propósito declarado es servir de punto de partida para la etapa 2 del pipeline SuperGlance, entrenada sobre 1.158.150 preguntas de opción múltiple procedentes de datasets de VQA, razonamiento espacial, gráficos y QA textual. Es relevante ahora porque representa un experimento de ajuste multimodal sobre la familia Qwen3.5, aunque su estado es embrionario: el repositorio es privado, no tiene descargas ni interacciones y sus términos de licencia están pendientes de decisión.
+La arquitectura subyacente es la del modelo base Qwen3.5-9B (tag `qwen3_5` en Hugging Face), un transformer multimodal con aproximadamente 9.653 millones de parametros totales en bf16, segun los pesos safetensors publicados. El repositorio ocupa 19,3 GB y se distribuye en cuatro ficheros safetensors con su indice, configuracion, tokenizer y processor. La fusion se realiza como W′ = round_bf16(W + 2.0 · B·A), de modo que el resto de tensores permanece identico al modelo base y se carga con `AutoModelForImageTextToText`.
 
-La información pública disponible es muy limitada: no se han publicado benchmarks, no se especifican idiomas soportados y la licencia figura como "superglance-pending", lo que impide determinar las condiciones de uso comercial.
+Su relevancia actual es doble: por un lado, documenta una receta de ajuste multimodal sobre un modelo Qwen de nueva generacion; por otro, su licencia esta pendiente de decision (`superglance-pending`), lo que condiciona cualquier uso en produccion. El modelo tiene 75 descargas y 0 likes en el momento de la consulta, y su model card remite a un paper en arXiv (2611.19138), una pagina de proyecto y un repositorio de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (derivada de Qwen3.5-9B; detalles internos no disponibles) |
-| Parametros totales | 9.653.104.368 (9,65 B) |
+| Arquitectura | Transformer multimodal image-text-to-text (base Qwen3.5-9B, tag `qwen3_5`) |
+| Parametros totales | 9.653.104.368 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se desconoce si existen GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | no disponible |
-| Licencia | other, license_name: superglance-pending (términos pendientes) |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | `superglance-pending` (terminos de publicacion pendientes); el modelo base Qwen3.5-9B es Apache-2.0 y se conserva su fichero LICENSE-Qwen3.5-9B |
+| Formato de pesos | safetensors (bf16, 4 shards), con config.json, tokenizer y processor |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusión LoRA sobre Qwen/Qwen3.5-9B. La etapa 1 se entrenó sobre 1.158.150 preguntas de opción múltiple y el adaptador resultante se integró en los pesos del modelo base mediante la operación W′ = round_bf16(W + 2.0 · B·A), con un factor de escala de 2,0 aplicado al producto de las matrices del adaptador. El resto de tensores del modelo base permanece sin cambios, por lo que la arquitectura subyacente, la ventana de contexto y las capacidades del transformer original se conservan, aunque no se documentan en la model card.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal que procesa entradas de imagen y texto y genera texto. Sobre el se entrena una LoRA de primera etapa que despues se fusiona en los pesos base mediante W′ = round_bf16(W + 2.0 · B·A), con un factor de escala de 2.0. Todos los demas tensores quedan sin cambios, por lo que la interfaz de carga es identica a la del modelo base (`AutoModelForImageTextToText`). No se detalla en la informacion disponible la arquitectura interna del bloque visual ni el mecanismo de proyeccion imagen-texto.
 
-Las fuentes de entrenamiento declaradas son SAT, GQA, TallyQA, ChartQA, AI2D y TextVQA; OpenImages en modalidad de elección de caja (box choice) y SpatialSense; además de 13 datasets de QA textual. Cada pregunta se presentó en ambos órdenes de opciones, con 500.000 muestras extraídas. No se especifica el número total de tokens de entrenamiento, la composición exacta por fuente ni si se aplicaron técnicas de RLHF o DPO. Los datos y el formato de las preguntas están publicados en el dataset SuperGlance-QA, y el código de entrenamiento en la release de código de SuperGlance.
+El entrenamiento de la etapa 1 utiliza 500.000 preguntas extraidas de un pool de 1.158.150 preguntas de opcion multiple. Las fuentes son SAT, GQA, TallyQA, ChartQA, AI2D y TextVQA; OpenImages en la variante de eleccion de caja (box choice) y SpatialSense; y 13 conjuntos de QA textual. Cada pregunta extraida se presenta en el orden de opciones almacenado y en una version desplazada (shifted), una tecnica de aumento de datos orientada a evitar que el modelo aprenda sesgos posicionales respecto a la opcion correcta. No se especifica el numero total de tokens de entrenamiento, la composicion exacta por fuente ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto e imagen-texto: pipeline declarado image-text-to-text, apto para responder preguntas sobre imágenes.
-- Razonamiento visual sobre gráficos y diagramas: entrenado con ChartQA y AI2D.
-- Razonamiento espacial y conteo: entrenado con SpatialSense, TallyQA y GQA.
-- Elección de cajas delimitadoras: OpenImages box choice sugiere capacidad de selección de regiones.
-- QA textual: 13 datasets de preguntas y respuestas en texto.
-- Formato de opción múltiple: el ajuste se orienta a preguntas con opciones en ambos órdenes.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión, audio u otras capacidades especiales: no disponible (solo se confirma entrada imagen-texto).
+- Generacion de texto y respuesta a preguntas de opcion multiple sobre imagenes, graficos, diagramas cientificos y texto en imagen.
+- Razonamiento visual sobre documentos y figuras (ChartQA, AI2D, TextVQA) y sobre escenas y conteo de objetos (GQA, TallyQA).
+- Razonamiento espacial y eleccion de regiones delimitadas por caja (OpenImages box choice, SpatialSense).
+- QA textual puro, gracias a los 13 conjuntos de QA de texto incluidos en el pool de entrenamiento.
+- Entrada multimodal imagen-texto con salida de texto, segun el pipeline `image-text-to-text`.
+- No se documenta soporte explicito de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento extendido en la informacion disponible.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de VQA académica: el modelo puede emplearse como baseline en benchmarks como TextVQA, ChartQA o AI2D, ya que fue ajustado explícitamente sobre ellos, para comparar el efecto de la fusión LoRA frente al Qwen3.5-9B original.
-- Investigación sobre fusión de adaptadores: sirve para estudiar el impacto del escalado 2.0 en la fusión W′ = round_bf16(W + 2.0 · B·A) y su efecto en tareas multimodales, dado que es el punto de partida documentado de la etapa 2.
-- Respuesta a preguntas sobre gráficos en entornos internos: con entrenamiento en ChartQA, puede prototiparse para extraer valores y tendencias de gráficos de barras o líneas en informes, siempre que se valide su precisión con datos propios.
-- Conteo y razonamiento espacial en imágenes: TallyQA y SpatialSense lo orientan a tareas de conteo de objetos y relaciones espaciales, útil en prototipos de inspección visual o análisis de escenas.
-- Selección de regiones de interés: la modalidad de box choice sobre OpenImages permite experimentar con tareas de localización aproximada de objetos mediante elección entre cajas candidatas.
-- Generación de datos sintéticos de QA multimodal: al estar entrenado en formato de opción múltiple, puede usarse para etiquetar o ampliar conjuntos de preguntas en pipelines de anotación semiautomática, con revisión humana obligatoria.
-- Base para fine-tuning de etapa 2: es el punto de partida declarado de SuperGlance-9B-Stage2, por lo que encaja en flujos de entrenamiento incremental sobre tareas visuales específicas.
+- Evaluacion de modelos de vision-lenguaje: el modelo sirve como punto de control intermedio para medir el efecto de la etapa 1 antes del ajuste de etapa 2, comparando respuestas sobre los mismos conjuntos de opcion multiple.
+- Investigacion sobre sesgo posicional en opcion multiple: el entrenamiento con orden de opciones original y desplazado permite estudiar si el modelo aprende a ignorar la posicion de la respuesta correcta.
+- Analisis de graficos y tablas en entornos de documentacion tecnica: con datos tipo ChartQA, puede responder preguntas sobre tendencias y valores en figuras, util para asistentes de informes.
+- Comprension de diagramas cientificos y material educativo: con AI2D y SAT, encaja en tutoria automatizada que responde preguntas de test sobre figuras de libros de texto.
+- Lectura de texto en imagen (TextVQA): extraccion y razonamiento sobre rotulos, senalizacion y capturas, aplicable a digitalizacion de formularios o revision de documentos escaneados.
+- Razonamiento espacial y localizacion: con SpatialSense y OpenImages box choice, puede apoyar tareas de descripcion de relaciones entre objetos o seleccion de regiones en imagenes.
+- Base para destilacion o ajuste posterior: al ser el modelo de arranque de la etapa 2, es el punto de partida para experimentos de fine-tuning multimodal propios, siempre que la licencia se resuelva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 19,3 GB solo para pesos (9,65 B × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB.
-- Cuantización a 8 bits: en torno a 10-11 GB de pesos, viable en GPUs de 16-24 GB.
-- Cuantización a 4 bits: en torno a 5-6 GB de pesos, potencialmente ejecutable en GPUs consumer de 8-12 GB, aunque no se confirma soporte oficial de GGUF o GPTQ.
-- GPUs recomendadas: A100 40/80 GB o H100 para despliegue en producción; RTX 4090 (24 GB) para bf16 en una sola GPU; RTX 3090/4080 (16-24 GB) con cuantización.
-- Cabe en GPU consumer: sí, en RTX 4090 en bf16 y en GPUs de 12-16 GB con cuantización, sujeto a verificación empírica.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` es el método documentado; vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 19,3 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB para contexto corto y bastante mas para contextos largos.
+- Cuantizacion: no se publican pesos GGUF ni cuantizados; habria que generarlos a partir de los safetensors bf16. En 8 bits los pesos bajarrian a unos 10 GB y en 4 bits a unos 5-6 GB, pero son estimaciones no verificadas con este modelo.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para produccion en bf16; una RTX 4090 (24 GB) puede alojar los pesos en bf16 con margen ajustado y contexto limitado.
+- GPU de consumo: posible en RTX 4090 y en tarjetas de 24 GB; en 16 GB o menos seria necesario cuantizar, con el coste de calidad asociado.
+- Opciones de despliegue: transformers con `AutoModelForImageTextToText` es la via documentada; vLLM, TGI, llama.cpp u Ollama no se mencionan para este modelo y su compatibilidad no esta verificada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SuperGlance-9B-Stage1 | 9,65 B | no disponible | superglance-pending | Repo privado, 0 descargas | Fusión LoRA sobre Qwen3.5-9B, pipeline de 2 etapas |
-| Qwen/Qwen3.5-9B | 9 B (aprox.) | no disponible | Apache-2.0 | Público | Modelo base; licencia permisiva y uso comercial permitido |
-| SuperGlance-9B-Stage2 | no disponible | no disponible | no disponible | No disponible | Etapa 2 del mismo pipeline, aún no publicada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SuperGlance-9B-Stage1 | 9,65 B | no disponible | `superglance-pending` | Hugging Face, safetensors bf16 |
+| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | Apache-2.0 | Hugging Face |
+| SuperGlance-9B-Stage2 | no disponible | no disponible | no disponible | Referenciado en la model card, sin datos publicados |
 
-La comparación con alternativas multimodales de tamaño similar (por ejemplo, la familia Qwen2.5-VL o Llava) no puede establecerse con rigor porque no hay benchmarks publicados para SuperGlance-9B-Stage1 ni datos de contexto e idiomas.
+La comparacion con alternativas de la misma categoria (por ejemplo, otros modelos image-text-to-text de 7-10 B) no puede completarse con la informacion disponible, ya que no se aportan resultados de rendimiento ni especificaciones de contexto del modelo base.
 
 ## Limitaciones y advertencias
 
-- Licencia sin definir: "superglance-pending" impide cualquier uso comercial hasta que el autor publique los términos; el modelo base es Apache-2.0, pero los términos del dataset de entrenamiento se listan por fuente y pueden imponer restricciones adicionales.
-- Repositorio privado y sin validación comunitaria: 0 descargas y 0 likes, sin evidencia externa de calidad.
-- Sin benchmarks publicados: no hay métricas de MMLU, HumanEval, GSM8K ni de VQA que permitan estimar su rendimiento real.
-- Riesgo de alucinación: como todo modelo generativo, puede producir respuestas plausibles pero incorrectas, especialmente en gráficos y conteo; requiere validación humana.
-- Sesgos: no documentados; los datasets de origen (GQA, TextVQA, OpenImages) pueden introducir sesgos visuales y culturales.
-- Idiomas y contexto: no especificados, lo que dificulta planificar su uso en producción multilingüe o con documentos largos.
-- Especialización estrecha: el ajuste se limita a preguntas de opción múltiple; su comportamiento en diálogo abierto o generación libre no está caracterizado.
-- Etapa intermedia: está diseñado como punto de partida de la etapa 2, no como modelo final; su uso directo en producción no está respaldado por el autor.
+- Licencia pendiente: la licencia `superglance-pending` no autoriza explicitamente ningun uso, incluido el comercial, hasta que el autor publique los terminos definitivos. El modelo base es Apache-2.0, pero los pesos fusionados con la LoRA quedan sujetos a la decision del autor.
+- Los terminos de los datos de entrenamiento se listan por fuente en SuperGlance-QA; algunas fuentes pueden imponer restricciones adicionales que afecten a la redistribucion o al uso comercial.
+- Es un modelo de etapa 1, no el modelo final: la model card lo describe como punto de partida de la etapa 2, por lo que su rendimiento no representa el del sistema completo.
+- Riesgo de alucinacion en preguntas visuales y de opcion multiple, especialmente fuera de las distribuciones de los conjuntos de entrenamiento (SAT, GQA, ChartQA, AI2D, TextVQA, etc.).
+- Posible sobreajuste al formato de opcion multiple: el entrenamiento se centra en preguntas con opciones, lo que puede degradar el rendimiento en generacion abierta.
+- Idiomas soportados no documentados; no se garantiza un comportamiento correcto fuera del ingles de los conjuntos de entrenamiento.
+- Longitud de contexto no disponible; no se puede planificar el uso con documentos o imagenes multiples de forma fiable.
+- Sin datos de benchmarks publicados en la informacion disponible, no hay evidencia cuantitativa de calidad frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pei2333/SuperGlance-9B-Stage1
+- Modelo en Hugging Face: https://huggingface.co/pei2333/SuperGlance-9B-Stage1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset SuperGlance-QA: no disponible (referenciado en la model card sin URL)
-- Release de código SuperGlance: no disponible (referenciado en la model card sin URL)
-- Modelo de etapa 2 (SuperGlance-9B-Stage2): no disponible (referenciado en la model card sin URL)
+- Paper: https://arxiv.org/abs/2611.19138
+- PDF del paper: https://guobapei.github.io/SuperGlance/SuperGlance.pdf
+- Pagina del proyecto: https://guobapei.github.io/SuperGlance/
+- Codigo: https://github.com/GuobaPei/SuperGlance

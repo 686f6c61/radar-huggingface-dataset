@@ -2,86 +2,96 @@
 
 ## Resumen
 
-coqui-vits-en-ljspeech-vits es un modelo de síntesis de voz (text-to-speech) derivado del catálogo Coqui TTS y empaquetado por el usuario Phoonnx para su uso con la librería phoonnx, un runtime de inferencia ONNX orientado a TTS. El modelo se publica como un artefacto autónomo extraído del repositorio agregador Phoonnx/phoonnx-coqui-vits, conservando la ruta interna `en-ljspeech-vits` y el identificador de voz `coqui/en-ljspeech-vits`.
+coqui-vits-en-ljspeech-vits es un modelo de sintesis de voz (text-to-speech) de arquitectura VITS, desarrollado originalmente por Coqui a partir de su toolkit TTS (version 0.6.1) y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo convierte texto en ingles estadounidense (en-US) en audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. El repositorio pesa aproximadamente 0,1 GB, lo que lo situa en la categoria de modelos ligeros aptos para inferencia en CPU.
 
-Técnicamente se trata de una implementación VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una arquitectura end-to-end que combina un codificador de texto, un prior normalizing flow, un decodificador generativo y un discriminador adversarial durante el entrenamiento. Está entrenado sobre el corpus LJSpeech, un conjunto de lectura de una única hablante en inglés estadounidense, por lo que el modelo genera voz monolocutor en en-US.
+El modelo resuelve el problema de la sintesis de voz offline y embebible: al estar exportado a ONNX, puede ejecutarse sin depender de frameworks de deep learning pesados, integrarse en asistentes de voz como OVOS y desplegarse tanto en servidor como en navegador (via phoonnx.js). Esta pensado para desarrolladores que necesitan un TTS determinista, de baja latencia y con licencia permisiva dentro de un pipeline de voz.
 
-Su relevancia es acotada pero práctica: ofrece un modelo TTS ligero (el repositorio completo ocupa 0,1 GB) con licencia Apache-2.0, exportado a ONNX, lo que permite inferencia en CPU y despliegue sin dependencias de frameworks de deep learning pesados. No hay información pública sobre número de parámetros, longitud de contexto de texto ni métricas de calidad.
+La relevancia actual del modelo radica en su empaquetado: Coqui ceso operaciones y sus modelos originales quedaron en formato PyTorch, por lo que las conversiones a ONNX mantenidas por terceros como Phoonnx facilitan la continuidad de proyectos que dependian de la pila de Coqui. No obstante, se trata de un modelo heredado (LJSpeech, un corpus de un unico hablante), no de un sistema TTS neuronal de ultima generacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con normalizing flow y decodificador generativo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; procesa texto a nivel de fonema/carácter) |
-| Tipos de cuantización | no disponible (pesos exportados a ONNX; el repo no detalla variantes cuantizadas) |
-| Idiomas soportados | inglés estadounidense (en-US), según el dataset LJSpeech |
-| Licencia | Apache-2.0 |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos exportados a ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ingles estadounidense (en-US) |
+| Licencia | BSD-3-Clause (segun el repositorio); la model card cita Apache-2.0 para el modelo upstream en la lista de Coqui TTS |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que integra en un único modelo un codificador de texto, un prior sobre variables latentes implementado mediante normalizing flows, un decodificador basado en redes generativas (típicamente HiFi-GAN como vocoder integrado) y un discriminador multiperiodo durante el entrenamiento. El entrenamiento combina una pérdida adversarial con una pérdida de reconstrucción en el dominio espectral y una estimación variacional del alineamiento entre texto y audio, lo que evita depender de alineamientos externos o de un vocoder separado en inferencia.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un generador HiFi-GAN, entrenados de forma adversarial junto con una funcion de perdida de reconstruccion espectral. El modelo original de Coqui se entreno sobre el corpus LJSpeech, un conjunto de aproximadamente 24 horas de audio de una unica hablante femenina en ingles estadounidense, con transcripciones alineadas.
 
-El modelo se ha entrenado sobre LJSpeech, un corpus de aproximadamente 24 horas de audio de una única hablante femenina leyendo fragmentos de textos no ficticios en inglés estadounidense, con transcripciones a nivel de carácter. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron etapas de ajuste fino o RLHF (no aplicable en TTS). La innovación práctica del artefacto es su exportación a ONNX y su integración en el runtime phoonnx, que permite ejecutar el modelo sin la pila original de Coqui TTS.
+El modelo empaquetado por Phoonnx no ha sido reentrenado: es una exportacion del checkpoint de Coqui TTS v0.6.1 (`tts_models--en--ljspeech--vits`) a ONNX para su ejecucion con la libreria phoonnx. No se documentan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, composicion del dataset mas alla de LJSpeech, ni el uso de RLHF o DPO (tecnicas no aplicables a un modelo TTS de esta generacion). La innovacion tecnica del empaquetado es la conversion a ONNX y la integracion con el front-end de texto de scriptconv, que normaliza el texto y lo convierte en fonemas espeak.
 
 ## Capacidades
 
-- Síntesis de voz monolocutor en inglés estadounidense a partir de texto plano.
-- Generación de audio de habla natural con prosodia aprendida del corpus LJSpeech.
-- Inferencia mediante ONNX Runtime a través de la librería phoonnx.
-- Identificación de voz estable mediante el id `coqui/en-ljspeech-vits`.
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de clonación de voz, control de emoción ni cambio de hablante.
-- No soporta otros idiomas distintos del inglés estadounidense.
-- No incluye modo thinking, visión ni audio de entrada.
+- Sintesis de voz a partir de texto en ingles estadounidense (en-US), con salida en fichero WAV.
+- Entrada basada en fonemas espeak-ng en alfabeto IPA, lo que permite control fino de la pronunciacion si se generan fonemas manualmente.
+- Ejecucion en ONNX, sin dependencia de PyTorch en tiempo de inferencia.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Ejecucion en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni otras capacidades propias de modelos de lenguaje.
+- No soporta vision ni audio de entrada; es exclusivamente texto a voz.
+- No es multilingue: unicamente en-US.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos: el modelo convierte texto plano en audio para aplicaciones de accesibilidad o consumo de contenido, aprovechando su naturaleza end-to-end y su bajo peso (0,1 GB).
-- Generación de avisos y notificaciones por voz: útil en sistemas embebidos o aplicaciones de escritorio que necesitan sintetizar mensajes cortos en inglés sin depender de servicios en la nube.
-- Audiolibros y pódcasts automatizados: para narración de textos largos en inglés estadounidense con una voz consistente, dado que el modelo mantiene una única identidad de hablante.
-- Pruebas de integración en pipelines TTS: al estar exportado a ONNX y soportado por phoonnx, sirve como componente de referencia para validar flujos de síntesis en producción sin GPU.
-- Asistentes de voz offline: despliegue en dispositivos con recursos limitados donde no es viable cargar un stack completo de Coqui TTS ni enviar texto a APIs externas.
-- Prototipado de interfaces conversacionales: generación rápida de respuestas habladas en demos y pruebas de usabilidad en inglés, con licencia Apache-2.0 que facilita su incorporación a productos comerciales.
+- Asistentes de voz offline: el modelo puede sintetizar respuestas en un asistente tipo OVOS sin conexion a internet, gracias a su ejecucion ONNX y su tamano reducido (0,1 GB).
+- Lectura de notificaciones y alertas: integrado en sistemas de monitorizacion para convertir mensajes de texto en audio en tiempo real, con baja latencia y sin GPU.
+- Accesibilidad: conversion de articulos o documentos en ingles a audio para lectores de pantalla y aplicaciones de accesibilidad, usando la voz unica de LJSpeech.
+- Prototipado rapido de interfaces de voz: desarrolladores que necesitan un TTS funcional en pocas lineas de Python (`TTSModelManager` + `synthesize_wav`) para validar un producto antes de invertir en un TTS comercial.
+- Demos web en navegador: mediante phoonnx.js, el modelo puede ejecutarse en el cliente para generar audio sin enviar texto a un servidor, util en aplicaciones de privacidad.
+- Generacion de audiolibros o contenido narrado de un solo hablante: para material en ingles donde una voz femenina unica sea aceptable.
+- Pruebas de pipelines TTS en CI/CD: al ser un modelo ligero y determinista, sirve para test de regresion de audio en entornos de integracion continua.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, RTF) ni comparaciones cuantitativas con otros modelos TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y el formato ONNX, es esperable que quepa en memoria de CPU y en GPUs de gama baja, pero no se confirma en la documentación.
-- GPU recomendadas: no disponibles; el modelo está pensado para ejecución vía ONNX Runtime, que soporta CPU y GPU.
-- Compatibilidad con GPU de consumo: probable en cualquier GPU con soporte ONNX Runtime, pero no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime a través de la librería phoonnx; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ejecutarse en ONNX sobre CPU, no requiere GPU.
+- GPU recomendadas: no aplica; el modelo esta disenado para inferencia en CPU. Cualquier GPU moderna puede acelerar la ejecucion via ONNX Runtime, pero no se documentan requisitos.
+- Cabe en GPU consumer: si, aunque no es necesario; el repositorio de 0,1 GB cabe en cualquier equipo.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js para navegador. Requiere espeak-ng instalado en el sistema (o el extra `phoonnx[espeak]` con el port espyak).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Tamaño repo |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| coqui-vits-en-ljspeech-vits | VITS | en-US | Apache-2.0 | ONNX | 0,1 GB |
-| Coqui TTS en-ljspeech-vits (original) | VITS | en-US | Apache-2.0 | PyTorch | no disponible |
-| Modelos VITS de LJSpeech en la comunidad Coqui | VITS | en-US | variable | PyTorch | no disponible |
+| coqui-vits-en-ljspeech-vits | VITS | en-US | BSD-3-Clause / Apache-2.0 (upstream) | ONNX | Voz unica LJSpeech, empaquetado para phoonnx |
+| Coqui TTS VITS original (v0.6.1) | VITS | en-US | Apache-2.0 | PyTorch | Requiere el toolkit Coqui TTS |
+| Piper (voces en_US) | VITS | multi-idioma | MIT | ONNX | Ecosistema activo, multiples voces, optimizado para Raspberry Pi |
+| Kokoro TTS | StyleTTS2 / arquitectura propia | multi-idioma | Apache-2.0 | ONNX / PyTorch | Modelo mas reciente, mayor calidad percibida |
 
-La comparativa se limita al modelo original del que deriva, ya que no se dispone de datos de rendimiento ni de parámetros de alternativas concretas en la información proporcionada. La diferencia principal frente al original es el empaquetado en ONNX y la integración con phoonnx, que elimina la dependencia de la pila Coqui TTS en inferencia.
+La comparacion con Piper y Kokoro es orientativa: no se dispone de datos de benchmarks en la informacion proporcionada para cuantificar diferencias de calidad o latencia.
 
 ## Limitaciones y advertencias
 
-- Modelo monolocutor: solo reproduce la voz de la hablante de LJSpeech; no permite seleccionar ni clonar voces.
-- Idioma restringido al inglés estadounidense; no se garantiza un comportamiento correcto con texto en otros idiomas.
-- Riesgo de pronunciación incorrecta en palabras fuera del dominio del corpus (nombres propios, siglas, términos técnicos), dado el entrenamiento sobre textos de lectura de dominio general.
-- No se han publicado métricas de calidad (MOS, WER, etc.), por lo que no es posible evaluar su fidelidad frente a alternativas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto recién publicado sin validación comunitaria.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la procedencia y los términos del modelo original de Coqui antes de redistribuirlo en productos.
-- No se documentan limitaciones de longitud de texto de entrada ni comportamiento en textos muy largos.
-- Al ser un artefacto derivado, la responsabilidad de mantenimiento y soporte recae en el publicador, no en el proyecto Coqui original.
+- Voz unica: al entrenarse sobre LJSpeech, solo genera una voz femenina; no permite seleccion de hablante ni clonacion.
+- Solo ingles estadounidense: no soporta otros idiomas ni acentos.
+- Modelo heredado: Coqui ceso operaciones; el modelo no recibe mejoras y su calidad queda por debajo de sistemas TTS neuronales recientes.
+- Dependencia de espeak-ng: la calidad de pronunciacion depende del fonemizador; con el port espyak algunos fonemas difieren y pueden producir palabras mal pronunciadas.
+- Riesgo de alucinacion acustica: como todo TTS, puede generar artefactos o pronunciaciones incorrectas en texto no visto, siglas o nombres propios.
+- Ambiguedad de licencia: el repositorio declara BSD-3-Clause, pero la model card cita Apache-2.0 para el modelo upstream; conviene verificar antes de uso comercial.
+- Sin benchmarks publicados: no hay metricas objetivas de calidad que permitan evaluar su idoneidad en produccion.
+- Sin soporte de SSML avanzado documentado: el control de prosodia es limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-en-ljspeech-vits
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-en-ljspeech-vits
+- Modelo upstream (Coqui TTS v0.6.1): https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--en--ljspeech--vits.zip
+- phoonnx (libreria de inferencia): https://github.com/TigreGotico/phoonnx
+- scriptconv (front-end de texto): https://github.com/TigreGotico/scriptconv
+- phoonnx.js (ejecucion en navegador): https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

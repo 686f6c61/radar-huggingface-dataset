@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "zisbraindead/Qwen4-35B-A3B-JARVIS-FP8",
+  "slug": "zisbraindead-qwen4-35b-a3b-jarvis-fp8",
+  "author": "zisbraindead",
+  "url": "https://huggingface.co/zisbraindead/Qwen4-35B-A3B-JARVIS-FP8",
+  "created_at": "2026-12-06T08:32:39.000Z",
+  "updated_at": "2026-12-06T18:08:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "qwen4",
+    "qwen",
+    "tool-calling",
+    "function-calling",
+    "tool-use",
+    "agents",
+    "voice-assistant",
+    "weight-editing",
+    "fp8",
+    "vllm",
+    "tensorfold",
+    "en",
+    "base_model:zisbraindead/Qwen4-35B-A3B-JARVIS",
+    "base_model:quantized:zisbraindead/Qwen4-35B-A3B-JARVIS",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 60183991063,
+  "storage_human": "60.2 GB",
+  "context_length": null,
+  "base_model": "zisbraindead/Qwen4-35B-A3B-JARVIS",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Voice-assistant turns",
+      "dataset": "Voice-assistant scenarios (1,000 scenarios, 41 tools)",
+      "metric": "Tool calls judged right (%)",
+      "value": 68.9
+    },
+    {
+      "task": "Voice-assistant turns",
+      "dataset": "Voice-assistant scenarios (1,000 scenarios, 41 tools)",
+      "metric": "Replies written as text instead of spoken (%)",
+      "value": 0.17
+    },
+    {
+      "task": "Function calling",
+      "dataset": "BFCL v4 (4,441 cases, with a speak tool)",
+      "metric": "Overall accuracy (%)",
+      "value": 74.8
+    },
+    {
+      "task": "Customer-service agent",
+      "dataset": "tau2-bench (278 conversations, with a speak tool)",
+      "metric": "Tasks solved (%)",
+      "value": 79.5
+    }
+  ],
+  "sources": []
+}

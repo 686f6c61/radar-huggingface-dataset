@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Phronesis es un modelo de lenguaje especializado en seguridad ofensiva y reconocimiento de redes, desarrollado originalmente por el usuario 34zY y distribuido en formato GGUF por mradermacher. Con 494 millones de parámetros, está afinado específicamente para generar y razonar sobre scripts NSE (Nmap Scripting Engine), tareas de reconocimiento y flujos de pentesting. Su reducido tamaño lo hace apto para ejecución en dispositivo (on-device) mediante llama.cpp, sin necesidad de infraestructura GPU dedicada.
+Phronesis-GGUF es la distribucion en formato GGUF del modelo Phronesis, desarrollado originalmente por el usuario 34zY y cuantizado por mradermacher. Se trata de un modelo de lenguaje de 494 millones de parametros (aproximadamente 0,5B) especializado en tareas de seguridad informatica, en concreto en la generacion de scripts NSE (Nmap Scripting Engine) y tareas de reconocimiento y pentesting. El modelo esta disenado para ejecutarse en dispositivo (on-device) mediante llama.cpp, lo que lo hace adecuado para entornos con recursos limitados.
 
-El modelo parte de una base preentrenada y se ha especializado en un dominio muy concreto: la sintaxis y semántica de los scripts Nmap, el escaneo de redes y las tareas de reconocimiento asociadas al pentesting. Esto lo diferencia de los modelos generalistas, que suelen producir scripts NSE sintácticamente plausibles pero funcionalmente incorrectos. La ficha que nos ocupa corresponde a la versión cuantizada publicada por mradermacher, que ofrece el modelo en múltiples niveles de cuantización GGUF (desde Q2_K hasta f16).
+La relevancia de esta ficha radica en que cubre un nicho muy concreto: la automatizacion de tareas de reconocimiento de red y generacion de scripts de seguridad, un area donde los modelos generalistas suelen fallar por falta de conocimiento especifico del dominio. Su tamano reducido (menos de 500M de parametros) permite desplegarlo en hardware modesto, incluso en CPU, manteniendo una huella de memoria inferior a 1 GB en cuantizaciones de 4 bits.
 
-La relevancia actual del modelo radica en su nicho: permite a analistas de seguridad y equipos de red generar plantillas de scripts NSE, interpretar resultados de escaneo y automatizar tareas de reconocimiento en local, sin enviar datos sensibles a APIs externas. Su licencia Apache 2.0 facilita la integración en herramientas comerciales y flujos internos.
+El modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en herramientas de seguridad. Esta ficha se centra en la version GGUF cuantizada, que es la distribucion practica para inferencia local, y advierte que la informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se especifica la variante exacta en la informacion disponible) |
-| Parametros totales | 494.032.768 |
+| Arquitectura | Transformer (no se detalla la variante exacta) |
+| Parametros totales | 494.032.768 (aproximadamente 0,5B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base (34zY/Phronesis) en la documentacion proporcionada. Por el numero de parametros (494 millones) y la libreria declarada (transformers), se trata de un transformer de pequeno tamano, probablemente derivado de una familia tipo Qwen2.5-0.5B o similar, aunque esto no se confirma en la informacion disponible. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base 34zY/Phronesis mas alla de que se trata de un transformer con 494 millones de parametros. El modelo esta etiquetado con `library_name: transformers` y dispone de pesos en safetensors en su repositorio original, lo que confirma que se trata de un modelo de la familia transformer estandar. No se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones tecnicas.
 
-El proceso de cuantizacion realizado por mradermacher emplea cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf). Segun la model card, no se han generado cuantizaciones ponderadas con imatrix para este modelo en el momento de la publicacion. Los archivos GGUF resultantes oscilan entre 0,4 GB (Q2_K, Q3_K_S) y 1,1 GB (f16), lo que confirma que el modelo esta pensado para despliegue ligero en CPU o GPU de gama baja.
+Respecto al entrenamiento, no se han publicado datos sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Las etiquetas del modelo (nmap, nse, security, recon, pentesting) sugieren un ajuste fino sobre un corpus especializado en seguridad informatica y scripts NSE, pero no hay confirmacion oficial en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de scripts NSE (Nmap Scripting Engine) para tareas de reconocimiento y escaneo de red.
-- Razonamiento sobre sintaxis y semantica de Nmap y sus modulos.
-- Asistencia en flujos de pentesting y reconocimiento (recon).
-- Generacion de texto conversacional en ingles dentro de su dominio de especializacion.
-- Ejecucion on-device mediante llama.cpp, sin dependencia de APIs externas.
-- Soporte de conversacion multi-turno (tag conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-
-No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Generacion de texto especializada en dominios de seguridad informatica y reconocimiento de red.
+- Generacion y asistencia en la creacion de scripts NSE (Nmap Scripting Engine).
+- Soporte para tareas de pentesting y reconocimiento (recon).
+- Capacidad conversacional (etiqueta `conversational`).
+- Ejecucion on-device mediante llama.cpp, sin necesidad de GPU dedicada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Generacion de plantillas de scripts NSE: el modelo puede producir esqueletos de scripts Nmap para tareas de descubrimiento de servicios, aprovechando su entrenamiento especifico en la sintaxis NSE y evitando los errores tipicos de modelos generalistas.
-- Analisis de resultados de escaneo: dado un volcado de salida de Nmap, el modelo puede ayudar a interpretar servicios detectados y proponer siguientes pasos de enumeracion, todo en local para no exponer datos de red sensibles.
-- Automatizacion de reconocimiento en entornos aislados: al ejecutarse on-device con llama.cpp, encaja en laboratorios de pentesting sin conectividad externa, donde enviar informacion a APIs en la nube no es viable.
-- Formacion y laboratorios: util para generar ejemplos de scripts NSE y explicar su estructura a estudiantes de seguridad, con la ventaja de que el modelo cabe en cualquier portatil.
-- Asistencia en pipelines de CI/CD de seguridad: integrable como generador de scripts de reconocimiento en flujos automatizados de evaluacion, gracias a su licencia Apache 2.0 y su reducido consumo de recursos.
-- Prototipado rapido de herramientas internas: equipos de red pueden generar utilidades de escaneo personalizadas y validarlas manualmente antes de desplegarlas, reduciendo el tiempo de escritura de scripts repetitivos.
-- Despliegue en dispositivos con recursos limitados: con cuantizaciones de 0,4-0,6 GB, puede ejecutarse en Raspberry Pi o contenedores ligeros para tareas de reconocimiento puntuales.
+- Generacion de scripts NSE para Nmap: el modelo puede asistir en la redaccion de scripts Lua para el motor NSE, un nicho donde los modelos generalistas carecen de ejemplos de entrenamiento especificos. Su tamano reducido permite integrarlo en un flujo de trabajo local sin depender de APIs externas.
+- Automatizacion de reconocimiento de red: dado su ajuste en tareas de recon, puede emplearse para generar comandos y plantillas de escaneo adaptadas a distintos escenarios, reduciendo el tiempo de preparacion en auditorias.
+- Asistente en entornos air-gapped: al ejecutarse con llama.cpp y ocupar menos de 1 GB en cuantizacion Q4, es viable en maquinas aisladas o con recursos limitados donde no se permite el acceso a servicios en la nube.
+- Formacion y laboratorios de seguridad: util como herramienta didactica para que estudiantes practiquen la generacion de scripts y comandos de reconocimiento en un entorno controlado y local.
+- Integracion en pipelines de CI/CD de seguridad: puede incorporarse como paso de generacion de plantillas de escaneo o validacion de scripts NSE antes de su despliegue en produccion.
+- Prototipado rapido de herramientas de pentesting: su licencia Apache 2.0 y su bajo coste de inferencia permiten embeberlo en utilidades CLI o extensiones de editores para asistir durante pruebas de penetracion.
+- Despliegue en dispositivos de borde: al caber en CPU y en GPUs de gama baja, puede ejecutarse en equipos de campo o dispositivos con poca memoria durante operaciones de reconocimiento.
 
 ## Benchmarks y rendimiento
 
@@ -55,32 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,4 GB (Q2_K/Q3_K_S) y 1,1 GB (f16); en la practica, menos de 2 GB incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060). Tambien viable en CPU pura.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El modelo base en safetensors es compatible con transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (494M parametros) se espera inferencia en tiempo real en CPU moderna, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: menos de 1 GB en cuantizaciones de 4 bits (Q4_K_M ocupa 0,5 GB); aproximadamente 0,6 GB en Q8_0 y 1,1 GB en f16.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; tambien funciona en CPU sin GPU dedicada. No requiere A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 2060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada, aunque por su tamano se espera una latencia muy baja en CPU y practicamente instantanea en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables especializados en NSE y pentesting en la documentacion proporcionada. Como referencia de categoria (modelos pequenos de ~500M parametros), podrian citarse Qwen2.5-0.5B o SmolLM2-360M, pero no se han publicado comparativas de rendimiento entre ellos y Phronesis en la informacion disponible, por lo que la comparativa cuantitativa no esta disponible.
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Phronesis-GGUF | 0,5B | no disponible | Apache 2.0 | Seguridad / NSE | GGUF + safetensors |
+| Modelos generalistas pequenos (p. ej. Qwen2.5-0.5B) | 0,5B | 32K (tipico) | Apache 2.0 | Proposito general | Multiples formatos |
+| Modelos de seguridad especializados | Variable | Variable | Variable | Seguridad | No disponible |
+
+La comparativa con alternativas especializadas en seguridad no esta disponible en la informacion proporcionada. Frente a modelos generalistas del mismo tamano, Phronesis ofrece un ajuste de dominio en NSE y pentesting, a costa de un conocimiento general presumiblemente menor y soporte unicamente en ingles.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; el rendimiento en castellano no esta garantizado.
-- No se documentan datos sobre sesgos, pero al ser un modelo pequeno y especializado, es probable que tenga un conocimiento general limitado fuera del dominio de seguridad y redes.
-- Riesgo de alucinacion en scripts NSE: aunque especializado, un modelo de 494M parametros puede generar funciones o modulos inexistentes; todo script generado debe revisarse y probarse antes de su uso.
-- La longitud de contexto no esta documentada, lo que dificulta planificar tareas con entradas largas (por ejemplo, volcados extensos de Nmap).
-- Uso dual: el modelo esta orientado a pentesting y reconocimiento; su uso debe limitarse a entornos autorizados. La licencia Apache 2.0 no impone restricciones de uso, pero la responsabilidad legal del uso ofensivo recae en el usuario.
-- No se han publicado cuantizaciones ponderadas con imatrix; las cuantizaciones de baja calidad (Q2_K, Q3_K_S) pueden degradar notablemente la coherencia de los scripts generados.
-- El repositorio tiene 0 likes y un pipeline no definido, lo que sugiere una validacion comunitaria escasa; conviene tratar el modelo con cautela en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo especializado en seguridad y entrenado presumiblemente con datos tecnicos, puede presentar sesgos hacia terminologia y practicas de un nicho concreto.
+- Riesgo de alucinacion: elevado en un modelo de 0,5B, especialmente en la generacion de scripts NSE que pueden contener errores sintacticos o logicos; se recomienda validacion manual antes de ejecutar cualquier script generado.
+- Limitaciones de contexto o idioma: solo soporta ingles y la longitud de contexto no esta documentada, lo que limita conversaciones largas o documentos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas; conviene revisar el repositorio original 34zY/Phronesis.
+- Caveats para produccion: la ausencia de benchmarks y de documentacion sobre entrenamiento impide garantizar calidad en produccion; el uso en tareas de seguridad debe acompanarse de revision humana y cumplimiento legal (autorizacion expresa para pruebas de penetracion).
+- No se dispone de informacion sobre tool calling ni soporte de agentes, lo que limita su integracion en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Phronesis-GGUF
 - Modelo base: https://huggingface.co/34zY/Phronesis
 - Pagina de descargas del cuantizador: https://hf.tst.eu/model#Phronesis-GGUF
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -2,109 +2,113 @@
 
 ## Resumen
 
-`mayaku-n-det-street` es un modelo de detección de objetos en tiempo real especializado en escenas de tráfico y vía pública, desarrollado por enazif (Emrah Nazif) dentro del ecosistema Mayaku. Con solo 5,2 millones de parámetros, es la variante "nano" de una familia de cuatro modelos de calle, y devuelve únicamente cajas delimitadoras (no máscaras de segmentación). Su propósito es detectar personas, vehículos, micromovilidad, señales de tráfico, matrículas y rostros en imágenes de salpicadero, vigilancia urbana y drones, sin necesidad de entrenamiento adicional.
+mayaku-n-det-street es un modelo de deteccion de objetos de la familia Mayaku, desarrollado por enazif (Emrah Nazif) y publicado bajo licencia Apache 2.0. Se trata de un detector especializado en escenas de calle y trafico, disenado para identificar personas, vehiculos, micromovilidad, senalizacion vial, matricula y rostros en imagenes de dashcam, camaras fijas y drones. Su propuesta principal es su uso directo sin necesidad de datos ni entrenamiento adicional: el modelo viene listo para inferencia con clases y ajustes de decodificacion embebidos.
 
-El modelo se distribuye con pesos listos para usar y una librería propia (`mayaku`) que abstrae la inferencia y la exportación. Está pensado para despliegues en CPU, dispositivos edge y escenarios con muchos flujos simultáneos por GPU, donde el coste computacional por fotograma es el factor crítico. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La variante `n-det` es la version nano de la familia, con solo 5,2 millones de parametros y salida de cajas (sin mascaras de segmentacion). Esta pensada para CPUs, dispositivos de borde y despliegues con muchos flujos simultaneos por GPU. Forma parte de un conjunto de cuatro modelos de calle: nano y medium, cada uno en variante de deteccion y de segmentacion.
 
-La relevancia actual del modelo radica en su especialización: frente a detectores genéricos entrenados en COCO, `mayaku-n-det-street` ha sido ajustado sobre un conjunto de validación específico de escenas de calle (17.712 imágenes) que incluye fuentes aéreas y de dron, lo que le permite mantener un rendimiento notable en ángulos cenitales donde los modelos COCO caen drásticamente. La información disponible no especifica la arquitectura interna, los datos exactos de entrenamiento ni el proceso de ajuste.
+El modelo destaca por su eficiencia y portabilidad: exporta a ONNX, TensorRT, OpenVINO y Core ML, incluyendo cuantizacion int8, y se distribuye con artefactos precompilados para OpenVINO y Core ML. Con 2,11 ms por fotograma de 1920x1080 en una RTX 3060 con int8, esta orientado a inferencia en tiempo real en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de detección de objetos; la model card no especifica la familia) |
-| Parámetros totales | 5,2 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | int8 (exportación a ONNX, TensorRT, OpenVINO y Core ML); fp16 en inferencia |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | No disponible (detector de objetos de una etapa; la model card no especifica la arquitectura interna) |
+| Parametros totales | 5,2 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | fp32, fp16, int8 |
+| Idiomas soportados | No aplica (modelo de vision); no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (PyTorch); exportable a ONNX, TensorRT, OpenVINO y Core ML |
+| Formato de pesos | .pth (PyTorch), ONNX, TensorRT, OpenVINO IR (fp16 e int8), Core ML (.mlpackage, fp16) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo (no se indica si es un transformer, una CNN o un híbrido). Se sabe que la exportación genera "un grafo de cinco operaciones simples" que puede ejecutarse en cualquier runtime y NPU, lo que sugiere una arquitectura de inferencia ligera y bien optimizada, pero no se especifica la familia concreta. El modelo pertenece a la familia Mayaku, que incluye variantes nano y medium, con y sin segmentación.
+La model card no detalla la arquitectura interna del modelo mas alla de describirlo como un detector de objetos con salida de cajas. El autor indica que el grafo exportado consta de cinco operaciones simples, lo que facilita su ejecucion en cualquier runtime y NPU. La variante de segmentacion (`-seg`) comparte las mismas cajas que la de deteccion, con una Mask AP de 35,2.
 
-El entrenamiento se realizó sobre un conjunto de validación de calle compuesto por 17.712 imágenes procedentes de Objects365, COCO, Wikimedia Commons y fuentes de dron y aéreas, con 22 clases. La model card indica explícitamente que los modelos de calle "nunca vieron una etiqueta de COCO", lo que explica su ventaja en escenas de calle y su desventaja en el benchmark COCO val2017. No se proporciona información sobre el número total de tokens de entrenamiento (no aplica), la composición exacta del dataset de entrenamiento (solo del de validación), ni si se emplearon técnicas de RLHF/DPO (no aplicables a un detector).
+El conjunto de validacion de calle empleado para medir precision consta de 17.712 imagenes procedentes de Objects365, COCO, Wikimedia Commons, y fuentes de dron y aereas, con 22 clases y metrica COCO AP@[.50:.95]. No se especifican en la informacion disponible el numero de tokens de entrenamiento (no aplica), la composicion exacta del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un detector). Tampoco se detalla la funcion de perdida ni el esquema de aumento de datos.
+
+La innovacion tecnica destacable es la exportabilidad del grafo a multiples runtimes con cuantizacion int8, con clases y ajustes de decodificacion embebidos en cada artefacto, lo que elimina pasos de postprocesado manual en el despliegue.
 
 ## Capacidades
 
-- Detección de objetos en 22 clases agrupadas en personas, micromovilidad y asistencia, vehículos, objetos de carretera y otros.
-- Clases específicas: person, face, helmet, bicycle, e-scooter, motorcycle, wheelchair, stroller, car, truck, bus, emergency vehicle, train, three-wheeler, construction vehicle, trailer, license plate, traffic light, safety sign, stop sign, traffic cone y animal.
-- Detección de matrículas y rostros pensada para anonimización previa al almacenamiento o compartición de vídeo.
-- Funciona en escenas de salpicadero, vigilancia urbana, imágenes de dron y vistas aéreas.
-- Inferencia en tiempo real: 2,61 ms por fotograma en RTX 3060 con fp16 y 2,11 ms con int8 (1920×1080, batch 1).
-- Exportación a ONNX, TensorRT, OpenVINO y Core ML, incluida cuantización int8.
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de modo "thinking", visión multimodal ni audio.
+- Deteccion de objetos en escenas de calle y trafico con 22 clases agrupadas en personas, micromovilidad, vehiculos, objetos viales y otros.
+- Clases de personas: person, face, helmet.
+- Clases de micromovilidad y asistencia: bicycle, e-scooter, motorcycle, wheelchair, stroller.
+- Clases de vehiculos: car, truck, bus, emergency vehicle, train, three-wheeler, construction vehicle, trailer.
+- Clases de objetos viales: license plate, traffic light, safety sign, stop sign, traffic cone.
+- Clase other: animal (perros, gatos, caballos, ganado, ovejas, aves y ciervos en una sola clase).
+- Deteccion de rostros y matriculas orientada a desenfoque previo al almacenamiento o comparticion de metraje.
+- Inferencia en tiempo real con latencias de milisegundos por fotograma.
+- Exportacion a ONNX, TensorRT, OpenVINO y Core ML, con soporte int8.
+- Ejecucion en CPU, GPU, NPU y Apple Neural Engine.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de capacidades multilingues (no aplica).
 
 ## Casos de uso
 
-- **Anonimización de vídeo urbano**: el modelo detecta `face` y `license plate` en cada fotograma, lo que permite aplicar desenfoque antes de almacenar o publicar grabaciones de cámaras de tráfico, cumpliendo requisitos de privacidad. Su latencia de 2,11 ms en int8 permite procesar múltiples flujos por GPU.
-- **Análisis de tráfico en tiempo real**: con las clases `car`, `truck`, `bus`, `motorcycle` y `bicycle`, se puede construir un contador de vehículos y un clasificador de flujo por carril en instalaciones de edge computing, donde el modelo nano cabe en CPU o NPU.
-- **Vigilancia con drones**: las clases `person`, `car` y `emergency vehicle` funcionan en vistas aéreas y cenitales, un escenario donde los modelos COCO pierden entre 6 y 17 puntos de AP según la model card. El modelo nano es adecuado para drones con recursos limitados.
-- **Seguridad vial y detección de infracciones**: la detección de `helmet`, `e-scooter`, `stop sign` y `traffic light` permite construir sistemas de alerta sobre uso de casco o respeto de señalización en cruces, con procesamiento en tiempo real.
-- **Gestión de flotas y logística**: las clases `truck`, `trailer` y `construction vehicle` permiten monitorizar la entrada y salida de vehículos pesados en instalaciones industriales, con despliegue en cámaras IP y servidores sin GPU dedicada.
-- **Accesibilidad y micromovilidad**: la detección de `wheelchair`, `stroller` y `e-scooter` puede alimentar sistemas de conteo y planificación urbana para infraestructura accesible, procesando imágenes de cámaras municipales en lotes.
-- **Sistemas de alerta en cruces**: combinando `person`, `car` y `traffic light`, se pueden generar avisos de conflicto peatón-vehículo en intersecciones, con latencia inferior a 3 ms por fotograma en GPU de gama media.
+- Videovigilancia de trafico en tiempo real: el modelo procesa fotogramas de 1920x1080 en 2,11 ms en una RTX 3060 con int8, lo que permite analizar decenas de flujos simultaneos por GPU y detectar vehiculos, peatones y senalizacion en directo.
+- Analisis de dashcam para flotas: integrado en el pipeline de video de vehiculos, detecta peatones, ciclistas, motos y vehiculos de emergencia para generar alertas de seguridad o resumenes de incidentes.
+- Anonimizacion de metraje: las clases face y license plate permiten localizar rostros y matriculas para desenfocarlos antes de almacenar o compartir grabaciones, cumpliendo requisitos de privacidad.
+- Monitorizacion de micromovilidad urbana: detecta e-scooters, bicicletas, sillas de ruedas y carritos para estudios de movilidad o gestion de carriles bici.
+- Inspeccion con drones: entrenado con fuentes aereas y de dron, permite detectar vehiculos, personas y animales en imagenes aereas para tareas de vigilancia, agricultura o emergencias.
+- Control de accesos y seguridad en parkings: detecta vehiculos, matriculas y personas en camaras fijas de baja potencia, ejecutandose en CPU con OpenVINO int8 a 11,6 ms por fotograma en un i9-10900X.
+- Despliegue en dispositivos de borde: gracias a su tamano de 5,2 M de parametros y a la exportacion a Core ML, puede ejecutarse en el Apple Neural Engine de un M1 Max a 11,4 ms por fotograma, habilitando analitica de video local sin nube.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de validación de calle (17.712 imágenes, 22 clases, COCO AP@[.50:.95]):
+Resultados de precision sobre el conjunto de validacion de calle (17.712 imagenes, 22 clases, COCO AP@[.50:.95]):
 
-| Modelo | Box AP | AP50 | AP small | AP large | Mask AP | RTX 3060 fp16 | RTX 3060 int8 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| mayaku-n-det-street | 43,9 | 60,0 | 23,7 | 62,8 | — | 2,61 ms | 2,11 ms |
-| mayaku-n-seg-street | 43,9 | 60,0 | 23,7 | 62,8 | 35,2 | 5,54 ms | 5,64 ms |
-| mayaku-m-det-street | 56,8 | 72,1 | 34,3 | 73,2 | — | 6,42 ms | 3,94 ms |
-| mayaku-m-seg-street | 56,8 | 72,1 | 34,3 | 73,2 | 45,5 | 10,4 ms | 7,86 ms |
+| Modelo | Box AP | AP50 | AP small | AP large | Mask AP |
+|---|---:|---:|---:|---:|---:|
+| street nano (este modelo) | 43,9 | 60,0 | 23,7 | 62,8 | — |
+| street medium | 56,8 | 72,1 | 34,3 | 73,2 | 45,5 |
 
-Comparativa en las 10 clases compartidas con COCO (con `car` y `truck` fusionados en una clase vehículo), box AP@[.50:.95]:
+Latencias end-to-end por fotograma de 1920x1080, batch 1, mediana de 1.000 fotogramas en una RTX 3060 (TensorRT, exportacion propia de Mayaku):
 
-| Modelo | Parámetros | Conjunto de calle | COCO val2017 | Tiempo de red, RTX 3060 fp16 |
-|---|---:|---:|---:|---:|
-| street medium | 32,4 M | 65,3 | 57,1 | 5,36 ms |
-| RF-DETR large | 33,9 M | 56,3 | 61,8 | 5,42 ms |
-| YOLO26l | 26,3 M | 53,2 | 60,4 | 4,19 ms |
-| street nano | 5,2 M | 52,2 | 51,2 | 1,49 ms |
-| YOLO26n | 2,6 M | 34,1 | 48,6 | no disponible |
+| Modelo | fp16 | int8 |
+|---|---:|---:|
+| mayaku-n-det-street | 2,61 ms | 2,11 ms |
+| mayaku-n-seg-street | 5,54 ms | 5,64 ms |
+| mayaku-m-det-street | 6,42 ms | 3,94 ms |
+| mayaku-m-seg-street | 10,4 ms | 7,86 ms |
 
-Rendimiento por clase del modelo medium (box AP): bus 78,6; train 75,1; car 72,3; person 66,1; face 65,7; e-scooter 65,2; emergency vehicle 64,2; license plate 64,1. Clases más débiles: trailer 24,5; stroller 26,9; wheelchair 32,5; construction vehicle 39,7. La model card no desglosa el AP por clase para la variante nano.
+Rendimiento en otras plataformas:
 
-## Requisitos de hardware
+| Plataforma | Precision | Latencia (1920x1080) |
+|---|---|---|
+| Intel i9-10900X (CPU, OpenVINO) | int8 | 11,6 ms por fotograma (mediana de 60) |
+| Apple M1 Max (Core ML, Neural Engine) | fp16 | 11,4 ms por fotograma (mediana de 60) |
 
-- **VRAM estimada**: al tratarse de un modelo de 5,2 M de parámetros, la huella de memoria es mínima. En fp16, los pesos ocupan aproximadamente 10,4 MB; en int8, unos 5,2 MB. La VRAM real vendrá dominada por el búfer de entrada (una imagen de 1920×1080 en fp16 ocupa unos 12,4 MB) y por el runtime de inferencia.
-- **GPU recomendadas**: RTX 3060 (referencia de la model card, 2,61 ms en fp16 y 2,11 ms en int8 para 1920×1080), así como cualquier GPU consumer moderna (RTX 4090, RTX 4060, etc.) para múltiples flujos simultáneos.
-- **Cabe en GPU consumer**: sí, en cualquier GPU con al menos 1-2 GB de VRAM disponible; también está diseñado para CPU y dispositivos edge.
-- **Opciones de despliegue**: librería `mayaku` (PyTorch), ONNX Runtime, TensorRT, OpenVINO y Core ML. La model card no menciona soporte explícito para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de objetos).
-- **Latencia y throughput**: 2,61 ms por fotograma en RTX 3060 fp16 y 2,11 ms en int8, extremo a extremo, batch 1, mediana de 1.000 fotogramas de 1920×1080. El tiempo de red es de 1,49 ms en fp16. No se proporcionan cifras de throughput agregado para múltiples flujos.
+En el conjunto de validacion de calle, la Box AP de la version OpenVINO int8 se mantiene dentro de 0,3 puntos de la fp32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Box AP (calle) | Box AP (COCO) | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| **mayaku-n-det-street** | 5,2 M | 800 px (por defecto) | 43,9 (22 clases) / 52,2 (10 clases) | 51,2 | Apache 2.0 | Hugging Face |
-| YOLO26n | 2,6 M | 640 px | 34,1 (10 clases) | 48,6 | no disponible en la información | no disponible en la información |
-| YOLO26l | 26,3 M | 640 px | 53,2 (10 clases) | 60,4 | no disponible en la información | no disponible en la información |
-| RF-DETR large | 33,9 M | 704 px | 56,3 (10 clases) | 61,8 | no disponible en la información | no disponible en la información |
+| Modelo | Parametros | Salida | Box AP | Licencia | Formatos |
+|---|---|---:|---:|---|---|
+| mayaku-n-det-street | 5,2 M | Cajas | 43,9 | Apache 2.0 | .pth, ONNX, TensorRT, OpenVINO, Core ML |
+| mayaku-n-seg-street | 5,3 M | Cajas y mascaras | 43,9 (Mask AP 35,2) | Apache 2.0 | .pth, ONNX, TensorRT, OpenVINO, Core ML |
+| mayaku-m-det-street | 32,4 M | Cajas | 56,8 | Apache 2.0 | .pth, ONNX, TensorRT, OpenVINO, Core ML |
+| mayaku-m-seg-street | 32,7 M | Cajas y mascaras | 56,8 (Mask AP 45,5) | Apache 2.0 | .pth, ONNX, TensorRT, OpenVINO, Core ML |
 
-El modelo nano de Mayaku supera a YOLO26n en el conjunto de calle (52,2 frente a 34,1 en las 10 clases compartidas) y se acerca a YOLO26l (53,2) con una quinta parte de sus parámetros. Frente a RF-DETR large, la brecha en calle es de 4,1 puntos de AP a favor de RF-DETR, pero el modelo nano es mucho más pequeño y rápido. En COCO val2017, los modelos especializados en COCO lideran, como es esperable. En imágenes de dron y aéreas, la model card indica que YOLO26l obtiene entre 3 y 9 AP y RF-DETR large entre 6 y 17, mientras que street medium alcanza 23-25; no se proporciona la cifra exacta para street nano en ese subconjunto.
+No se dispone en la informacion proporcionada de comparaciones con detectores de objetos de otros autores (por ejemplo, familias YOLO u otros) sobre el mismo conjunto de validacion.
 
 ## Limitaciones y advertencias
 
-- **Clases débiles**: trailer (24,5 AP), stroller (26,9), wheelchair (32,5) y construction vehicle (39,7) tienen pocos ejemplos de entrenamiento y su rendimiento es notablemente inferior al resto.
-- **Sesgo de dominio**: el modelo está ajustado a escenas de calle y vistas aéreas; su rendimiento en imágenes COCO genéricas es inferior al de modelos entrenados específicamente en COCO (51,2 frente a 60,4 de YOLO26l).
-- **Riesgo de alucinación**: como todo detector, puede producir falsos positivos en condiciones de baja iluminación, oclusión severa, motion blur o ángulos extremos. La model card no cuantifica estos escenarios.
-- **Limitaciones de idioma**: no aplica (no es un modelo de lenguaje); la model card no documenta sesgos demográficos ni geográficos.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se especifican restricciones adicionales.
-- **Caveat de producción**: la variante `-seg` añade máscaras pero multiplica el tiempo de inferencia (5,54 ms frente a 2,61 ms en fp16) porque el pegado de máscaras a resolución completa se ejecuta en CPU. Para la mayoría de aplicaciones de detección, la variante `-det` es la adecuada.
-- **Datos no disponibles**: no se documentan la arquitectura interna, el proceso de entrenamiento, el número de épocas, la composición exacta del dataset de entrenamiento ni los resultados por clase de la variante nano.
+- El modelo esta especializado en escenas de calle y trafico; su rendimiento fuera de ese dominio no esta documentado.
+- La deteccion de objetos pequenos es limitada: AP small de 23,7 frente a AP large de 62,8, lo que puede afectar a matriculas, senales o peatones lejanos.
+- La clase animal agrupa perros, gatos, caballos, ganado, ovejas, aves y ciervos en una sola categoria, sin distincion entre especies.
+- Algunas clases son mas amplias o estrechas que en COCO: car incluye furgonetas, SUV y pickups; truck solo vehiculos pesados; train incluye tranvias; safety sign excluye rotulos de calle, direccion y comercios.
+- La version nano presenta una precision notablemente inferior a la medium (43,9 frente a 56,8 Box AP); para escenarios que requieran mayor exactitud conviene evaluar la variante medium.
+- La exportacion a Core ML entrega las salidas crudas de la red; la decodificacion a cajas debe implementarse en Swift, lo que anade complejidad de integracion.
+- No se documentan sesgos demograficos ni geograficos del conjunto de entrenamiento, aunque al provenir de fuentes como Objects365, COCO y Wikimedia Commons puede heredar sesgos de esas colecciones.
+- Riesgo de falsos positivos y negativos inherente a la deteccion de objetos; se recomienda validar umbrales de confianza sobre datos propios antes de produccion.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna por parte del autor.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/enazif/mayaku-n-det-street)
-- [Repositorio GitHub de Mayaku](https://github.com/emrahnazif/mayaku)
-- [Documentación de exportación](https://emrah.fr/mayaku/deployment/export/)
-- [mayaku-n-seg-street](https://huggingface.co/enazif/mayaku-n-seg-street)
-- [mayaku-m-det-street](https://huggingface.co/enazif/mayaku-m-det-street)
-- [mayaku-m-seg-street](https://huggingface.co/enazif/mayaku-m-seg-street)
+- Modelo en Hugging Face: https://huggingface.co/enazif/mayaku-n-det-street
+- Repositorio Mayaku en GitHub: https://github.com/emrahnazif/mayaku
+- Documentacion de exportacion: https://emrah.fr/mayaku/deployment/export/
+- Modelo hermano mayaku-n-seg-street: https://huggingface.co/enazif/mayaku-n-seg-street
+- Modelo hermano mayaku-m-det-street: https://huggingface.co/enazif/mayaku-m-det-street
+- Modelo hermano mayaku-m-seg-street: https://huggingface.co/enazif/mayaku-m-seg-street

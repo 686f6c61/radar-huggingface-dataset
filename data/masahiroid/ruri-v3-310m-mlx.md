@@ -2,87 +2,91 @@
 
 ## Resumen
 
-ruri-v3-310m-mlx es una conversion no oficial al formato MLX del modelo de embeddings de texto en japones cl-nagoya/ruri-v3-310m, desarrollado originalmente por el proyecto Ruri (Universidad de Nagoya / cl-nagoya). La conversion la firma el usuario masahiroid y su proposito es permitir la ejecucion nativa del modelo en hardware Apple Silicon a traves del paquete mlx-embeddings, en lugar de depender de PyTorch o sentence-transformers. Cuenta con 314.611.968 parametros (unos 314,6 millones) almacenados en bfloat16 sin cuantizacion, y el repositorio ocupa 0,6 GB.
+ruri-v3-310m-mlx es la conversión no oficial al framework MLX de cl-nagoya/ruri-v3-310m, un modelo de embeddings de frases para japonés desarrollado por el proyecto Ruri (Universidad de Nagoya / cl-nagoya). El modelo original está pensado para similitud semántica y extracción de características, y esta variante permite ejecutarlo de forma nativa en Apple Silicon a través del paquete mlx-embeddings, sin depender de PyTorch ni de sentence-transformers.
 
-Se trata de un modelo de representacion densa (pipeline sentence-similarity y feature-extraction): transforma frases o documentos en vectores que capturan su significado semantico. No es un modelo generativo y no produce texto. Su relevancia practica para desarrolladores radica en que habilita busqueda semantica, recuperacion aumentada por generacion (RAG) y similitud de frases en japones directamente sobre portatiles y equipos Mac con chip de la serie M.
+La arquitectura subyacente es ModernBERT, con 314.611.968 parámetros totales y pesos en bfloat16 sin cuantización. El repositorio ocupa 0,6 GB y se distribuye bajo licencia Apache 2.0. La conversión la firma el usuario masahiroid como trabajo comunitario, no como lanzamiento oficial del equipo Ruri.
 
-La arquitectura subyacente es ModernBERT, una familia de codificadores transformer modernos. La licencia es Apache 2.0, lo que permite uso comercial, pero al ser una conversion de la comunidad conviene verificar su equivalencia funcional con el modelo original antes de desplegarla en produccion.
+Su relevancia actual es práctica: cubre el hueco de inferencia eficiente de embeddings japoneses en hardware Apple, un escenario habitual en prototipado local de búsqueda semántica y RAG. Incluye además una auditoría de seguridad frente al modelo upstream con model-audit-lite (formato de pesos, código empaquetado y linaje legible por máquina).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (codificador transformer) |
-| Parametros totales | 314.611.968 (~314,6 M) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | bfloat16 sin cuantizacion (la libreria MLX permite cuantizacion adicional, pero no se documenta en la ficha) |
-| Idiomas soportados | japones (ja) |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX con safetensors |
+| Arquitectura | ModernBERT |
+| Parámetros totales | 314.611.968 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en bfloat16, sin cuantización) |
+| Idiomas soportados | japonés (ja); la model card declara también inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en ModernBERT, una arquitectura de codificador (encoder-only) orientada a representaciones de texto. Se distribuye una conversion a MLX del modelo cl-nagoya/ruri-v3-310m en precision bfloat16, sin cuantizacion, pensada para ejecutarse con el paquete mlx-embeddings. La ficha original emplea un esquema de prefijos en japones: las consultas se introducen con el prefijo `クエリ:` (consulta) y los documentos con `文章:` (texto o pasaje), tal como se muestra en el ejemplo de uso.
+El modelo se basa en ModernBERT, una arquitectura transformer encoder moderna que incorpora atención con rotatory positional embeddings y capas de atención alternas con ventanas locales, orientada a eficiencia en secuencias largas. Al tratarse de un modelo de embeddings, su salida es un vector de representación de frase, no texto generado.
 
-Los detalles concretos del entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF, DPO u otras tecnicas) no se incluyen en la informacion proporcionada. Esta ficha corresponde exclusivamente a la conversion a MLX, cuyo autor indica de forma explicita que no es una version oficial del equipo Ruri / cl-nagoya y que todo el merito del modelo original corresponde a dicho equipo. La innovacion tecnica que anade esta ficha es la portabilidad del modelo al ecosistema MLX para Apple Silicon.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste con datos sintéticos o preferencias en la información proporcionada. El modelo base cl-nagoya/ruri-v3-310m es el resultado del trabajo del proyecto Ruri; esta versión MLX es una conversión de pesos sin reentrenamiento, por lo que hereda las características del original. La model card indica que se ha auditado el linaje frente al upstream con model-audit-lite, incluyendo checksums reproducibles.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y documentos en japones (feature-extraction).
-- Calculo de similitud semantica entre textos (sentence-similarity), por ejemplo mediante similitud coseno entre vectores.
-- Recuperacion semantica de informacion (retrieval) para motores de busqueda y sistemas RAG en japones.
-- Diferenciacion entre consultas y documentos mediante los prefijos `クエリ:` y `文章:`.
-- No dispone de generacion de texto, razonamiento generativo, codigo, matematicas ni vision: es un modelo de representacion, no un modelo de lenguaje generativo.
-- No soporta tool calling, function calling ni ejecucion de agentes multi-paso.
-- Soporte de un unico idioma: japones.
+- Generación de embeddings de frases para similitud semántica (cosine similarity) y extracción de características.
+- Recuperación de información y búsqueda semántica en japonés, con soporte declarado también para inglés.
+- Codificación de pares consulta-documento, como muestra el ejemplo de uso de la model card con prefijos "クエリ:" y "文章:".
+- Ejecución nativa en Apple Silicon mediante MLX y mlx-embeddings.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Busqueda semantica en japones: indexar un corpus de documentos como vectores y recuperar los pasajes mas similares a la consulta del usuario, superando la coincidencia literal de palabras clave.
-- Recuperacion para RAG: generar embeddings de fragmentos de una base de conocimiento en japones y recuperar los mas relevantes para alimentar a un modelo generativo (por ejemplo, un LLM de chat) con contexto preciso.
-- Deduplicacion de contenidos: calcular la similitud coseno entre registros para detectar articulos, tickets o resenas duplicadas o casi identicas.
-- Clasificacion y enrutado: usar los embeddings como caracteristicas de entrada para un clasificador ligero (regresion logistica, SVM) que etiquete consultas de soporte o correos por tematica.
-- Agrupacion tematica (clustering): agrupar grandes volumenes de texto japones (noticias, resenas, comentarios) en funcion de la similitud de sus representaciones.
-- Sistemas de recomendacion: representar el contenido y el historial de interacciones del usuario como vectores y recomendar elementos con mayor similitud semantica.
-- Moderacion y deteccion de similitud: comparar mensajes nuevos contra patrones conocidos para identificar contenidos repetidos o practicamente equivalentes.
-- Ejecucion local en Apple Silicon: desplegar busqueda semantica totalmente en el dispositivo, sin enviar datos a servicios externos, gracias a la conversion a MLX.
+- Búsqueda semántica en japonés: indexar un corpus de documentos japoneses y recuperar los más relevantes ante una consulta, calculando similitud coseno entre embeddings. Adecuado por su especialización en japonés y su tamaño contenido.
+- RAG local en Mac: construir un pipeline de recuperación aumentada sobre Apple Silicon sin GPU dedicada, usando mlx-embeddings para generar embeddings en el dispositivo y evitar enviar datos a servidores externos.
+- Deduplicación y agrupamiento de textos: agrupar noticias, tickets o reseñas japonesas por similitud semántica para detectar duplicados o temas recurrentes.
+- Clasificación zero-shot por similitud: asignar categorías comparando el embedding de un texto con embeddings de descripciones de categoría, útil cuando no hay datos etiquetados.
+- Prototipado de sistemas de recomendación: representar ítems y preferencias de usuario como vectores y ordenar candidatos por cercanía semántica.
+- Detección de inyección de prompts en demos: la model card menciona una demo (Ruri Atlas) que visualiza dónde aterriza un prompt-injection en un mapa 3D de embeddings, útil para explorar la separación semántica de entradas maliciosas.
+- Evaluación comparativa de embeddings: la demo permite cambiar de modelo de embeddings y activar o desactivar un reranker, lo que facilita comparar representaciones sobre el mismo corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La ficha de la conversion en Hugging Face no incluye valores de MMLU, JMTEB, ni de ninguna otra evaluacion, y no se proporcionan comparaciones numericas con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en bfloat16 (los 314,6 millones de parametros ocupan en torno a 0,63 GB), coherente con el tamano del repositorio (0,6 GB).
-- GPU y aceleradores recomendados por el autor: Apple Silicon. El modelo esta empaquetado para MLX, que se ejecuta sobre chips de la serie M (M1, M2, M3, M4 y posteriores).
-- Compatibilidad con GPU de consumo: el tamano del modelo cabe holgadamente en practicamente cualquier GPU de consumo con al menos 1-2 GB de VRAM libre, aunque la conversion esta orientada a MLX y no se documenta su uso con CUDA en la informacion proporcionada.
-- Opciones de despliegue: mlx-embeddings sobre MLX. No se documentan otros runners (vLLM, llama.cpp, Ollama, TGI) para esta conversion.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM/unified memory estimada: con 314,6 M de parámetros en bfloat16, los pesos ocupan aproximadamente 0,6 GB; el consumo real añade overhead del runtime y del tokenizador.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX.
+- GPU NVIDIA: no es el objetivo de esta conversión; para CUDA conviene usar el modelo original en PyTorch.
+- Cabe holgadamente en cualquier Mac con memoria unificada de 8 GB o superior.
+- Despliegue: mlx-embeddings (pip install -U mlx-embeddings); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta conversión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Framework | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| masahiroid/ruri-v3-310m-mlx | ~314,6 M | no disponible | MLX / safetensors | MLX (mlx-embeddings) | apache-2.0 | Hugging Face, conversion de la comunidad |
-| cl-nagoya/ruri-v3-310m (modelo base) | ~314,6 M (segun el autor) | no disponible | safetensors | PyTorch / sentence-transformers | apache-2.0 | Hugging Face, oficial |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Framework |
+|---|---|---|---|---|---|
+| masahiroid/ruri-v3-310m-mlx | 314,6 M | no disponible | ja, en | Apache 2.0 | MLX |
+| cl-nagoya/ruri-v3-310m | 314,6 M | no disponible | ja, en | Apache 2.0 | PyTorch / sentence-transformers |
+| Otros modelos de embeddings japoneses | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Otras alternativas de embeddings en japones de la misma categoria (por ejemplo, variantes de la familia ruri de menor tamano u otros modelos multilingues de recuperacion) no se detallan en la informacion proporcionada, por lo que no se incluyen datos comparativos de rendimiento ni de contexto.
+La comparación directa más relevante es con el modelo upstream: misma arquitectura, mismos pesos y misma licencia, con la diferencia del runtime (MLX frente a PyTorch) y del soporte de hardware (Apple Silicon frente a CUDA/CPU).
 
 ## Limitaciones y advertencias
 
-- Es una conversion no oficial de la comunidad: el propio autor indica que no procede del equipo Ruri / cl-nagoya y que no es una version oficial.
-- No es un modelo generativo: no puede producir texto, razonar, escribir codigo ni responder preguntas por si mismo; unicamente genera representaciones vectoriales.
-- Soporta exclusivamente japones; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
-- La longitud de contexto no se especifica en la informacion disponible, lo que limita la planificacion de uso con documentos largos.
-- La licencia Apache 2.0 permite uso comercial, pero, al tratarse de una conversion derivada, conviene verificar que se preservan los avisos de licencia del modelo original antes de redistribuirla.
-- Riesgo de sesgos y alucinaciones: como modelo de representacion no "alucina" texto, pero puede heredar sesgos presentes en los datos de entrenamiento del modelo base; dichos sesgos no se documentan en la informacion proporcionada.
-- No se han publicado benchmarks ni evaluaciones de calidad en la informacion disponible, por lo que no es posible cuantificar su precision frente a alternativas.
-- Despliegue limitado al ecosistema MLX y Apple Silicon segun lo documentado; otros entornos no estan soportados por esta conversion concreta.
+- Es una conversión comunitaria no oficial; no cuenta con el respaldo del equipo Ruri / cl-nagoya.
+- Modelo especializado en japonés: el rendimiento en otros idiomas, incluido el inglés declarado, no está cuantificado en la información disponible.
+- No es un modelo generativo: no debe usarse para chat, resumen ni generación de código.
+- Riesgo de sesgos heredados del corpus de entrenamiento del modelo original, no documentado en esta ficha.
+- No se documentan límites de longitud de contexto ni comportamiento con secuencias muy largas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo upstream y de las dependencias (MLX, mlx-embeddings).
+- Dependencia de hardware Apple: no apto para despliegues en servidores NVIDIA sin recurrir al modelo original.
+- Solo 70 descargas y 2 likes en el momento de la consulta: adopción muy limitada, sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masahiroid/ruri-v3-310m-mlx
-- Modelo base original: https://huggingface.co/cl-nagoya/ruri-v3-310m
+- Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-310m
+- Demo Ruri Atlas: https://huggingface.co/spaces/masahiroid/ruri-atlas
 - MLX: https://github.com/ml-explore/mlx
 - mlx-embeddings: https://github.com/Blaizzy/mlx-embeddings
+- model-audit-lite: https://github.com/masahiroid/model-audit-lite
+- README en japonés: README.ja.md (en el repositorio del modelo)
+- Auditoría de seguridad: SECURITY.md (en el repositorio del modelo)

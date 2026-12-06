@@ -2,85 +2,86 @@
 
 ## Resumen
 
-SnapRef Moss PRE1 es un adaptador de referencia de personaje para el modelo de difusion MOSS-Image, desarrollado por el usuario 0ppxnhximxr (vinculado al proyecto SnapRef de ArcAnima). Su funcion es permitir la generacion de imagenes de un personaje concreto en escenas y poses nuevas a partir de una a cuatro imagenes de referencia, sin necesidad de entrenar un LoRA ni de escribir descripciones del personaje en el prompt. El modelo resuelve el problema de la consistencia de personaje en text-to-image, un caso de uso muy demandado en ilustracion y produccion de contenido visual.
+SnapRef Moss PRE1 es un adaptador de referencia de personaje para el modelo de difusion MOSS-Image, desarrollado por el usuario independiente 0ppxnhximxr bajo el paraguas del proyecto SnapRef. Su funcion es permitir la generacion de imagenes de un personaje concreto en escenas nuevas a partir de una a cuatro imagenes de referencia, sin necesidad de entrenar un LoRA ni de escribir descripciones del personaje en el prompt. El adaptador se publica como un unico fichero safetensors de aproximadamente 0,6 GB y se integra en ComfyUI mediante un nodo personalizado propio.
 
-Tecnicamente es un adaptador (no un modelo base) que se monta sobre OpenMOSS-Team/MOSS-Image-Base, con un unico modo de funcionamiento en esta version preview: el personaje se reconstruye junto con el estilo visual de la imagen de referencia. Se distribuye como un unico fichero safetensors de aproximadamente 0,6 GB, lo que sugiere un adaptador ligero tipo LoRA o modulo de inyeccion de referencia, y se integra mediante un nodo personalizado de ComfyUI incluido en el repositorio.
+El modelo se presenta como una version preview con un unico modo de funcionamiento: el personaje se reproduce junto con el estilo visual de su imagen de referencia, de modo que el resultado hereda tanto la identidad del personaje como la manera en que estaba dibujado (desde colores planos hasta pintura suave). Esta pensado principalmente para ilustracion de estilo anime y personajes 2D, y esta construido sobre OpenMOSS-Team/MOSS-Image-Base como modelo base con relacion de adaptador.
 
-Es relevante ahora porque democratiza el control de personaje en pipelines de difusion abiertos: licencia Apache 2.0, integracion directa en ComfyUI, soporte de multiples referencias y un modo de ponderacion por imagen que permite mezclar looks. La version es explicitamente una preview y esta orientada a ilustracion de estilo anime.
+Es relevante ahora porque propone un flujo de consistencia de personaje sin entrenamiento, apoyado en un nodo de ComfyUI y una demo en Hugging Face Spaces, y porque es el primer SnapRef publicado para la familia MOSS-Image, diferenciandose explicitamente del SnapRef para Anima (ficheros y nodos no intercambiables). Su licencia Apache 2.0 facilita la experimentacion y el uso comercial, aunque al tratarse de un preview conviene tratarlo como herramienta en validacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de referencia sobre modelo de difusion MOSS-Image (text-to-image); arquitectura interna del adaptador no disponible |
-| Parametros totales | No disponible (peso del fichero: ~0,6 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen); no disponible |
-| Tipos de cuantizacion | No disponible; se distribuye un unico fichero safetensors |
-| Idiomas soportados | No disponible (prompts en lenguaje natural; el modelo card esta en ingles) |
+| Arquitectura | adaptador de referencia sobre modelo de difusion MOSS-Image (no se detalla la arquitectura interna del adaptador) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de texto-a-imagen; no aplica contexto de texto) |
+| Tipos de cuantizacion | no disponible (se distribuye un unico fichero safetensors) |
+| Idiomas soportados | no disponible (los prompts se escriben en texto; la model card esta en ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-SnapRef Moss PRE1 es un adaptador que se aplica sobre MOSS-Image-Base, un modelo de difusion texto-a-imagen. El adaptador inyecta informacion visual de una a cuatro imagenes de referencia para condicionar la generacion del personaje, de forma que el prompt solo necesita describir la escena, la pose, la luz y el encuadre. La model card no detalla la arquitectura interna del adaptador (atencion cruzada, modulos IP-Adapter, inyeccion de tokens de referencia u otra), ni el numero de parametros, ni la composicion del dataset de entrenamiento.
+SnapRef Moss PRE1 no es un modelo generativo autonomo, sino un adaptador que se acopla al modelo de difusion MOSS-Image (OpenMOSS-Team/MOSS-Image-Base) para condicionar la generacion a imagenes de referencia de un personaje. La model card no detalla la arquitectura interna del adaptador ni el mecanismo exacto de inyeccion de la referencia; se describe su comportamiento: acepta de una a cuatro imagenes del mismo personaje y el resultado combina la identidad del personaje con el estilo de dibujo de la referencia. El repositorio se distribuye como fichero unico safetensors dentro de la libreria diffusion-single-file y se usa a traves de un nodo personalizado de ComfyUI incluido en el propio repositorio.
 
-El rasgo tecnico mas destacable es el acoplamiento entre identidad y estilo: en esta version preview, el personaje llega con "el look" de su imagen de referencia, desde colores planos tipo recorte hasta pintura suave. El nodo permite ponderar cada imagen de referencia por separado (Weight) y ajustar la fidelidad (Fidelity) para relajar la adherencia al personaje cuando un outfit antiguo persiste. No se han publicado datos sobre tokens de entrenamiento, uso de RLHF/DPO ni innovaciones de decodificacion.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplicable en un modelo de difusion de este tipo) ni innovaciones tecnicas como decodificacion especulativa. La model card menciona parametros de control en inferencia (Weight por imagen de referencia y Fidelity) que permiten ponderar varias referencias o reducir la fidelidad para cambiar el vestuario, pero no se documenta el metodo de entrenamiento. El autor indica que el adaptador se ha verificado mediante comparaciones de misma semilla y mismo prompt cambiando solo la referencia, y mediante galerias de multiples escenas por personaje.
 
 ## Capacidades
 
-- Generacion texto-a-imagen condicionada por referencia de personaje (1 a 4 imagenes).
-- Consistencia de personaje en escenas, poses y encuadres nuevos sin entrenamiento de LoRA.
-- Transferencia del estilo visual de la imagen de referencia junto con la identidad del personaje.
-- Soporte de multiples vistas de un mismo personaje (por ejemplo, primer plano del rostro y cuerpo completo) leidas de forma independiente.
-- Ponderacion por imagen de referencia (Weight) para elegir entre dos looks u outfits.
-- Control de fidelidad (Fidelity) para permitir cambios de vestuario manteniendo la identidad.
-- Integracion en ComfyUI mediante nodo personalizado incluido en el repositorio.
-- Enfoque estilistico orientado a anime e ilustracion.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de audio o video (es un modelo de imagen).
+- Generacion de imagenes texto-a-imagen condicionada por imagenes de referencia de personaje (de una a cuatro).
+- Consistencia de personaje sin entrenamiento de LoRA ni captioning de la imagen de referencia.
+- Transferencia del estilo visual de la referencia: el resultado se dibuja como la imagen de referencia (desde colores planos tipo cut-out hasta pintura suave).
+- Control de escena mediante prompt: el usuario describe postura, lugar, iluminacion y encuadre, no el personaje.
+- Ponderacion de varias referencias del mismo personaje mediante un parametro Weight por imagen.
+- Control de fidelidad (Fidelity) para permitir cambios de vestuario (valores sugeridos entre 0,5 y 0,75 cuando el vestuario original persiste).
+- Integracion con ComfyUI mediante nodo personalizado propio (ComfyUI-SnapRef-Moss).
+- Enfoque principal en personajes de estilo anime e ilustracion 2D.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision general, audio ni modo thinking, por no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Ilustracion de personajes recurrentes: un ilustrador sube una imagen de su personaje y genera ilustraciones en escenarios distintos (una cafeteria, un campo de flores, un tren al atardecer) sin reentrenar ni reescribir la descripcion del personaje en cada prompt.
-- Storyboards y comic: mantener la identidad del protagonista a lo largo de varias vinetas generando cada escena con el mismo conjunto de referencias, lo que reduce el retrabajo de correccion manual.
-- Prototipado de personajes para videojuegos o series: explorar poses, vestuarios y localizaciones de un diseno de personaje antes de encargar el arte final, usando la ponderacion por referencia para comparar variantes de outfit.
-- Contenido para redes y merchandising: generar una galeria coherente de un personaje (distintos fondos y encuadres) con una sola referencia, manteniendo el estilo visual de la obra original.
-- Iteracion de diseno de vestuario: nombrar un outfit nuevo en el prompt y bajar Fidelity a 0,5-0,75 para que el modelo abandone el vestuario de la referencia sin perder el rostro.
-- Flujos de trabajo en ComfyUI: integrar el nodo SnapRef Moss en pipelines existentes de MOSS-Image para produccion por lotes de imagenes de un mismo personaje con seeds y prompts controlados.
+- Ilustracion de personajes recurrentes en series: dado un unico diseno de personaje, generar variaciones en escenarios distintos (cafeterias, paisajes, interiores) manteniendo la identidad y el estilo de dibujo, util para webcomics o storyboards.
+- Prototipado de personajes para videojuegos o animacion: usar una o varias vistas (primer plano del rostro y cuerpo completo) como referencia para explorar poses y encuadres antes de encargar el arte final.
+- Generacion de material promocional tematico: crear imagenes del mismo personaje en distintas ambientaciones (estaciones, iluminaciones, localizaciones) para campanas o redes sociales sin reentrenar nada.
+- Exploracion de vestuario: con Fidelity entre 0,5 y 0,75 y nombrando la nueva prenda en el prompt, generar al personaje con outfits alternativos conservando el rostro.
+- Flujos de trabajo en ComfyUI para artistas: integrar el nodo SnapRef Moss en pipelines existentes de MOSS-Image para anadir consistencia de personaje a la generacion base.
+- Pruebas de concepto y demos interactivas: usar el Hugging Face Space publicado para evaluar rapidamente si el estilo de referencia y la fidelidad de personaje encajan con un proyecto antes de desplegar en local.
+- Seleccion entre variantes de diseno: aportar dos imagenes del mismo personaje con vestuarios distintos y ajustar el Weight de cada una para elegir el look final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card aporta comparaciones cualitativas (misma semilla y prompt cambiando solo la referencia, galerias de multiples escenas) pero no metricas numericas como FID, CLIP score o similitud de identidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma especifica; el adaptador pesa ~0,6 GB y requiere cargar ademas el modelo base MOSS-Image-Base, cuyo consumo determina el grueso de la VRAM.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base MOSS-Image y del backend de difusion usado.
-- Opciones de despliegue: ComfyUI con el nodo personalizado ComfyUI-SnapRef-Moss incluido en el repositorio; tambien existe una demo en Hugging Face Spaces.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un adaptador sobre MOSS-Image, el consumo vendra determinado principalmente por el modelo base y la resolucion de generacion, no por el adaptador (0,6 GB en disco).
+- GPU recomendadas: no disponibles en la informacion proporcionada; al ejecutarse en ComfyUI, se aplican los requisitos del modelo base MOSS-Image.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base y de la configuracion de ComfyUI.
+- Opciones de despliegue: ComfyUI con el nodo personalizado ComfyUI-SnapRef-Moss incluido en el repositorio; Hugging Face Spaces para demo. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion en este formato).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SnapRef Moss PRE1 | Adaptador de referencia sobre MOSS-Image | No disponible (~0,6 GB de pesos) | No aplica | Apache 2.0 | Hugging Face, Civitai, ComfyUI |
-| SnapRef para Anima | Adaptador de referencia (proyecto SnapRef) | No disponible | No aplica | No disponible | No disponible |
-| MOSS-Image-Base | Modelo base text-to-image | No disponible | No aplica | No disponible | Hugging Face |
+| SnapRef Moss PRE1 | Adaptador de referencia para MOSS-Image | no disponible | no aplica | Apache 2.0 | Hugging Face, Civitai, Space, ComfyUI |
+| SnapRef para Anima | Adaptador de referencia para Anima | no disponible | no aplica | no disponible en la informacion | Proyecto SnapRef (GitHub) |
+| MOSS-Image-Base | Modelo de difusion texto-a-imagen base | no disponible | no aplica | no disponible en la informacion | Hugging Face (OpenMOSS-Team) |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. SnapRef para Anima se menciona en la model card como adaptador separado cuyos ficheros y nodos no son intercambiables con los de SnapRef Moss.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. La comparativa se limita a categoria, licencia y disponibilidad; el autor advierte que SnapRef Moss y SnapRef para Anima son adaptadores separados y que sus ficheros y nodos no son intercambiables.
 
 ## Limitaciones y advertencias
 
-- Version preview con un unico modo: el personaje siempre se genera con el estilo visual de la imagen de referencia; no hay modo de identidad sin transferencia de estilo.
-- Inconsistencias en detalles: la propia model card documenta que, en pruebas de una referencia y ocho escenas, el sombrero desaparece en cuatro de las ocho imagenes y el traje se convierte en camisa en el campo de flores.
-- Una sola imagen no cubre todo el personaje; es necesario aportar varias vistas (rostro y cuerpo completo) para mejorar la fidelidad.
-- El outfit de la referencia puede persistir aunque se pida uno nuevo; requiere bajar Fidelity a 0,5-0,75.
-- Compatibilidad limitada a MOSS-Image: los ficheros y nodos no son intercambiables con SnapRef para Anima.
-- Enfoque estilistico orientado a anime; el comportamiento en fotorrealismo no esta documentado.
-- Riesgo de sesgos y alucinacion visual no evaluado en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base MOSS-Image-Base debe verificarse por separado; su licencia no se detalla en la informacion proporcionada.
-- No hay datos publicados de benchmarks, latencia ni requisitos de VRAM.
+- Version preview con un unico modo: el personaje siempre llega junto con el estilo de su imagen de referencia; no se ofrece un modo que separe identidad y estilo.
+- Inconsistencias en detalles: la propia model card reconoce que en algunas escenas desaparecen elementos del vestuario (por ejemplo, el sombrero falta en cuatro de ocho imagenes) y que la ropa puede transformarse (el traje se convierte en camisa en el campo de flores).
+- Dependencia de la calidad y cantidad de referencias: una sola imagen no muestra todo el personaje; se recomienda aportar hasta cuatro vistas (rostro y cuerpo completo).
+- Cambio de vestuario poco fiable sin ajuste: si el outfit original persiste, hay que bajar Fidelity a 0,5-0,75, lo que puede afectar a la fidelidad del personaje.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar orientado a anime e ilustracion, puede heredar los sesgos estilisticos y demograficos de su modelo base y de los datos de entrenamiento.
+- Riesgo de alucinacion visual: no documentado de forma especifica; como todo modelo generativo, puede producir detalles anatomicos o de vestuario incorrectos.
+- Limitaciones de idioma: no se especifican idiomas soportados para los prompts; la model card esta en ingles y no hay garantia documentada para prompts en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base MOSS-Image, cuya licencia no se detalla en la informacion disponible.
+- Caveat de produccion: al ser un preview y un adaptador de un autor independiente, conviene validar la estabilidad de resultados y el soporte del nodo de ComfyUI antes de integrarlo en pipelines criticos.
 
 ## Enlaces
 
@@ -88,7 +89,8 @@ No se dispone de datos de rendimiento comparativo entre estas alternativas en la
 - Descarga directa del safetensors: https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1/resolve/main/snapref_moss_v1_pre1.safetensors
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/0ppxnhximxr/snapref-moss
 - Repositorio GitHub del proyecto SnapRef: https://github.com/ArcAnima/SnapRef
-- Nodo ComfyUI: https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1/tree/main/comfyui/ComfyUI-SnapRef-Moss
-- Civitai: https://civitai.com/models/3028191/snapref?modelVersionId=3497592
-- Modelo base MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Ko-fi del autor: https://ko-fi.com/luis3207
+- Nodo de ComfyUI incluido en el repo: https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1/tree/main/comfyui/ComfyUI-SnapRef-Moss
+- Modelo base MOSS-Image: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Pagina en Civitai: https://civitai.com/models/3028191/snapref?modelVersionId=3497592
+- Apoyo al autor en Ko-fi: https://ko-fi.com/luis3207
+- Discord del proyecto: https://discord.gg/9JfBRpAmPZ

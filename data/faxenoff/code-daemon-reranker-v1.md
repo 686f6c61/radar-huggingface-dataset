@@ -2,97 +2,95 @@
 
 ## Resumen
 
-`code-daemon-reranker-v1` es un modelo de reranking (segunda etapa) especializado en búsqueda de código, desarrollado por el usuario `faxenoff` como parte del ecosistema UltraCode, un servidor MCP para asistencia de programación. Su función es reordenar los resultados obtenidos por un recuperador bi-encoder (`code-daemon-embed-v1`) para mejorar la precisión en tareas de búsqueda de lenguaje natural a código (NL→code). El modelo es un cross-encoder basado en XLM-RoBERTa con 12 capas y 384 unidades ocultas, aproximadamente 117 millones de parámetros, y una ventana de contexto de 256 tokens para el par (consulta, documento).
+code-daemon-reranker-v1 es un cross-encoder de reordenamiento (reranker) especializado en busqueda de codigo a partir de consultas en lenguaje natural. Lo desarrolla el autor independiente faxenoff como componente del sistema Code-Daemon, un recuperador hibrido que combina embeddings, BM25 y un grafo de codigo. El modelo recibe un par (consulta, candidato) y devuelve un unico logit de relevancia que permite reordenar la lista de candidatos producida por la primera etapa de recuperacion.
 
-La relevancia de este modelo radica en su enfoque listwise: en lugar de entrenar con pérdida pointwise (BCE), se utiliza ListNet top-1 softmax cross-entropy sobre grupos de {1 positivo + hasta 8 negativos duros}, lo que optimiza directamente el orden de la lista de candidatos. Esto produce mejoras significativas en las métricas de precisión en la parte superior de la lista (Hit@1, MRR, nDCG) sin afectar al recall, que está limitado por el recuperador de primera etapa. El modelo se distribuye con motores compilados para TensorRT, OpenVINO y TVM, lo que permite su ejecución en GPUs NVIDIA, iGPUs Intel y GPUs compatibles con Vulkan.
+El modelo parte del encoder multilingue hotchpotch/mMiniLMv2-L12-H384 (destilado de XLM-RoBERTa Large, 12 capas y 384 dimensiones ocultas) y anade una cabeza de ranking `[CLS]` inicializada de cero. Con 117.641.089 parametros, se entrena con un objetivo listwise sobre consultas de comportamiento generadas por un LLM y sobre los propios pools de candidatos que produce el retriever de Code-Daemon, de modo que aprende a corregir los errores concretos de esa primera etapa en lugar de los de un retriever generico.
+
+La relevancia practica es doble: demuestra que un reranker de ~117M puede mejorar de forma medible un pipeline de busqueda de codigo (+0.040 nDCG@10 sobre el retriever solo, +0.010 sobre un ranker publico del mismo tamano) y distribuye artefactos compilados para TensorRT, OpenVINO y Core ML, lo que facilita el despliegue en produccion con latencias de decenas de milisegundos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder XLM-RoBERTa (12 capas, 384 hidden, 250k vocab SentencePiece) |
-| Parametros totales | ~117 millones |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 256 tokens (par consulta + documento concatenado) |
-| Tipos de cuantizacion | FP32 (ONNX), FP16 (TensorRT, OpenVINO, TVM) |
-| Idiomas soportados | Multilingue (XLM-R, 250k vocab), con enfoque en codigo (NL→code) |
+| Arquitectura | XLM-RoBERTa (cross-encoder), 12 capas x 384 dimensiones ocultas, cabeza de clasificacion `[CLS]` |
+| Parametros totales | 117.641.089 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens por par (consulta completa, cola del documento truncada) |
+| Tipos de cuantizacion | FP32 (ONNX), FP16 (TensorRT, OpenVINO, Core ML); INT8 en OpenVINO no soportado (fallo de acceso en iGPU Intel) |
+| Idiomas soportados | codigo y multilingue (vocabulario XLM-R de 250k tokens) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model.onnx FP32), motores compilados TensorRT (.engine), OpenVINO (.xml/.bin), TVM (.dll/.so) |
+| Formato de pesos | safetensors, ONNX, TensorRT engine, OpenVINO IR (xml/bin), Core ML |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: recibe el par (consulta, documento) concatenado y produce un logit de relevancia mediante atención conjunta sobre ambos textos. Se inicializa desde `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, un cross-encoder multilingüe entrenado en MS MARCO, y se fine-tunea con una pérdida listwise (ListNet top-1 softmax cross-entropy) sobre aproximadamente 99.000 grupos de consulta, cada uno con 1 positivo y hasta 8 negativos duros. Los negativos duros se extraen mediante el recuperador `nomic-ai/CodeRankEmbed` sobre el dataset CoIR, de modo que el modelo aprende a rechazar los documentos que el primer stage confunde con la respuesta correcta. El entrenamiento se realizó en 2 épocas con una sola GPU A100.
+El modelo es un transformer encoder bidireccional de tipo cross-encoder: procesa conjuntamente consulta y documento y produce un unico logit de relevancia por par. La entrada es de dos tensores (`input_ids` y `attention_mask`, sin `token_type_ids`), lo que simplifica la integracion en runtimes de inferencia. El backbone es mMiniLMv2-L12-H384, un modelo enmascarado de lenguaje multilingue destilado de XLM-RoBERTa Large, sobre el que se anade una cabeza de ranking `[CLS]` recien inicializada.
 
-La innovación principal es el uso de pérdida listwise en lugar de pointwise BCE, lo que concentra la capacidad del modelo en optimizar el orden de la parte superior de la lista de candidatos. Según los datos del autor, esto produce una mejora de +0.12 en Hit@1 y +0.10 en MRR respecto al mismo modelo entrenado con BCE, mientras que el recall (Hit@5/@10) permanece sin cambios porque está limitado por el recuperador de primera etapa.
+El entrenamiento usa un objetivo listwise con un positivo frente a hasta 16 negativos. Los datos combinan consultas de comportamiento escritas por un LLM por entidad de codigo, con la restriccion de no poder usar los identificadores de la entidad (por ejemplo, "compare two hash hierarchies and return list of changed paths" en lugar de `diffMerkleTrees`), y los pools de candidatos que devuelve el retriever de Code-Daemon para esas consultas, tomando los negativos de la banda de incertidumbre del pool. Los repositorios de entrenamiento son de codigo abierto y disjuntos del conjunto de evaluacion. El checkpoint se selecciono replicando offline los pools de los repositorios de evaluacion. Cabe senalar que los pesos se reemplazaron el 2026-10-12: la revision anterior, inicializada desde un ranker derivado de MS MARCO, obtenia 0.006 nDCG@10 mas en la misma evaluacion, y la anterior a esa, un fine-tune sobre pares publicos, quedaba por debajo de su propia base sin ajustar.
 
 ## Capacidades
 
-- Reranking de resultados de búsqueda de código: dado un pool de candidatos (típicamente ~64) procedente de un recuperador bi-encoder, asigna un logit de relevancia a cada par (consulta, documento) y permite ordenar por relevancia.
-- Búsqueda NL→code: acepta consultas en lenguaje natural y documentos de código (unidades de código, funciones, clases) para encontrar la coincidencia más relevante.
-- Multilingüe: al estar basado en XLM-R, soporta múltiples idiomas para las consultas, aunque el contenido de código es independiente del idioma.
-- Integración con motores de inferencia optimizados: se distribuye con motores compilados para TensorRT (NVIDIA), OpenVINO (Intel CPU/iGPU) y TVM/Vulkan, lo que permite ejecución en diversos hardware.
-- Salida de logit sin normalizar: el modelo emite un logit crudo (cabeza Identity) que debe compararse relativamente dentro de una misma consulta, no contra un umbral fijo.
-- No soporta generación de texto ni tool calling: es exclusivamente un modelo de reranking, no un LLM generativo.
+- Reordenamiento de candidatos en busqueda de codigo a partir de consultas en lenguaje natural, devolviendo un logit de relevancia por par.
+- Procesamiento de documentos en el formato que usa Code-Daemon: cabecera de fichero mas entidades hermanas de la entidad coincidente, con marcador `>>>` sobre el candidato.
+- Manejo de pares (consulta, fragmento de codigo) convencionales, aunque el modelo no se ajusto especificamente sobre esa forma.
+- Capacidad multilingue heredada del vocabulario XLM-R de 250k tokens, aplicable tanto a consultas como a codigo.
+- Inferencia por lotes: los artefactos OpenVINO y Core ML se distribuyen con batch 16 x secuencia 256; Core ML incluye ademas variantes de secuencia 64 y 128 para pares cortos.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso ni agentes: es exclusivamente un modelo de ranking.
 
 ## Casos de uso
 
-- Búsqueda de código en IDE: un plugin de editor puede usar el modelo para reordenar los resultados de búsqueda de símbolos o funciones, mejorando la precisión de las sugerencias cuando el desarrollador escribe una consulta en lenguaje natural.
-- Asistentes de programación con MCP: el servidor UltraCode MCP integra este reranker como segunda etapa tras un recuperador por embeddings, permitiendo que el asistente encuentre el fragmento de código más relevante para una pregunta del usuario.
-- Indexación y recuperación en repositorios grandes: en codebases con miles de archivos, el modelo puede rerankear los resultados de un primer filtro rápido para reducir falsos positivos y presentar las mejores coincidencias.
-- Búsqueda semántica de documentación técnica: aunque está orientado a código, el modelo puede aplicarse a pares consulta-documento en dominios técnicos multilingües, gracias a su base XLM-R.
-- Pipeline de RAG para generación de código: en un sistema de generación asistida por recuperación, el reranker puede seleccionar los ejemplos de código más relevantes de una base de conocimiento antes de pasarlos al LLM generativo.
-- Evaluación de calidad de recuperación: los logits del modelo pueden usarse como señal de relevancia para depurar y mejorar el recuperador de primera etapa, identificando qué documentos confunde el sistema.
+- Busqueda de codigo en editores e IDEs: reordenar los 20 mejores candidatos de un indice de embeddings o BM25 para que la entidad relevante aparezca en las primeras posiciones; el modelo esta entrenado sobre pools reales de un retriever hibrido, por lo que corrige errores tipicos de esa primera etapa.
+- Asistentes de documentacion de repositorios: dada una pregunta en lenguaje natural ("como se comparan dos jerarquias de hash"), localizar el fichero o funcion que la responde y presentarlo con contexto de cabecera de fichero.
+- Navegacion de bases de codigo grandes en herramientas internas: integrar el reranker tras un grafo de codigo para priorizar entidades cercanas al termino buscado, con latencia de unos 55 ms para recuperacion mas 20 pares en una RTX 5060 con TensorRT FP16.
+- Sistemas de soporte a desarrolladores: enlazar incidencias o tickets en lenguaje natural con el codigo responsable, reordenando los candidatos de un buscador existente sin cambiar la infraestructura de indexacion.
+- Evaluacion y mejora de pipelines de retrieval: usar el modelo como segunda etapa medible en experimentos offline, replicando pools de candidatos y comparando nDCG@10 o MRR@10 frente al retriever solo.
+- Despliegue en entornos con aceleracion heterogenea: los engines TensorRT por arquitectura de GPU (sm_75, sm_80, sm_86, sm_89, sm_90, sm_120) y las variantes OpenVINO para CPU e iGPU permiten servir el reranker en estaciones de trabajo sin recompilar.
+- Aplicaciones en dispositivo Apple: la build Core ML con secuencias de 64, 128 y 256 tokens permite reordenar resultados localmente en macOS con latencias bajas para pares cortos.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona resultados sobre un conjunto dorado propio (`search-gold`) de 26 consultas NL→code, comparando el rendimiento del recuperador de embeddings solo frente al recuperador + reranker. Los datos son los siguientes:
+Evaluacion sobre diez repositorios no vistos en entrenamiento y 6.141 consultas en lenguaje natural, re-puntuando los pools de 20 candidatos por consulta del propio retriever de Code-Daemon y replicando offline la mezcla de ranking del sistema:
 
-| Metrica | Embed-only | + Reranker | Delta |
-|---|---|---|---|
-| Hit@1 | 0.42 | 0.54 | +0.12 |
-| Hit@3 | 0.62 | 0.77 | +0.15 |
-| Hit@5 | 0.73 | 0.77 | +0.04 |
-| Hit@10 | 0.81 | 0.81 | 0 |
-| MRR@10 | 0.55 | 0.65 | +0.10 |
-| nDCG@10 | 0.59 | 0.67 | +0.08 |
+| Reranker | hit@1 | hit@5 | MRR@10 | nDCG@10 |
+|---|--:|--:|--:|--:|
+| Sin reranker (solo el retriever) | 0.159 | 0.405 | 0.254 | 0.299 |
+| mmarco-mMiniLMv2-L12-H384-v1 (publico, sin ajustar) | 0.166 | 0.447 | 0.283 | 0.329 |
+| code-daemon-reranker-v1 | 0.166 | 0.465 | 0.293 | 0.339 |
 
-No se han publicado resultados en benchmarks estándar como MS MARCO, BEIR o CoIR. La tabla de latencia por backend está incompleta en la documentación disponible; solo se indica que con OpenVINO se obtiene una latencia de rerank determinada, pero el valor concreto no se muestra en la información proporcionada.
+La mejora se concentra en la zona media de la lista (hit@3 a hit@5 y MRR@10) y apenas mueve el primer resultado. Los valores absolutos son bajos porque las consultas tienen un unico positivo a nivel de fichero y un fichero vecino relevante puntua como cero; la lectura correcta es la diferencia entre filas, no el nivel. Latencia medida: unos 55 ms de extremo a extremo para recuperacion mas 20 pares en una RTX 5060 con TensorRT FP16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo de ~117M parámetros, en FP16 ocupa aproximadamente 234 MB de memoria. En FP32, unos 468 MB. Los motores compilados pueden tener requisitos ligeramente superiores por buffers de inferencia.
-- GPUs compatibles: cualquier GPU NVIDIA con soporte TensorRT (sm_86 para RTX 30xx/A-series, sm_89 para RTX 40xx/L4, sm_120 para RTX 50xx), iGPU Intel con OpenVINO, o GPUs con soporte Vulkan para TVM.
-- Cabe en GPUs de consumo: sí, cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en FP16. Una RTX 3060 o superior es suficiente.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, OpenVINO, TVM. También puede usarse con `optimum` para exportación a otros formatos.
-- Latencia y throughput: no se dispone de datos completos. El autor indica que el modelo está diseñado para ser rápido (contexto corto de 256 tokens, pool acotado de ~64 candidatos), pero no se publican cifras concretas de latencia en la documentación disponible.
+- VRAM estimada: el modelo tiene 117,6M parametros; en FP32 ocupa aproximadamente 470 MB de pesos y en FP16 unos 235 MB, a los que se suma el espacio de activaciones segun el batch (los artefactos distribuidos usan batch 16 x 256 tokens).
+- GPU recomendadas: cualquier GPU moderna es suficiente. Los engines TensorRT cubren sm_75 (Turing), sm_80 (A100), sm_86 (RTX 30), sm_89 (RTX 40), sm_90 (H100/H200, solo Linux) y sm_120 (RTX 50).
+- Cabe en GPU de consumo: si, en cualquier RTX 20/30/40/50 y en GPUs integradas Intel mediante OpenVINO FP16.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider o GPU), TensorRT 11.3 con engines precompilados por sistema operativo y arquitectura, OpenVINO 2026.4 (CPU e iGPU, FP16, batch 16 x 256), Core ML (batch 16, secuencias 64, 128 y 256) y `AutoModelForSequenceClassification` de Transformers con los safetensors.
+- Limitaciones de aceleracion: OpenVINO INT8 provoca un fallo de acceso conocido en la iGPU Intel; usar FP16.
+- Latencia y throughput: aproximadamente 55 ms para recuperacion mas 20 pares en RTX 5060 con TensorRT FP16; no se publican cifras de throughput para otros backends.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa directa publicada con otros rerankers en los mismos benchmarks. Como referencia cualitativa, se pueden mencionar alternativas de la misma categoría (cross-encoders pequeños para reranking):
+| Modelo | Parametros | Contexto | nDCG@10 (misma evaluacion) | Licencia | Disponibilidad |
+|---|---|--:|--:|---|---|
+| code-daemon-reranker-v1 | 117,6M | 256 tokens por par | 0.339 | MIT | Hugging Face, con artefactos TensorRT, OpenVINO y Core ML |
+| mmarco-mMiniLMv2-L12-H384-v1 | misma familia y anchura | 256 tokens por par | 0.329 | no disponible en la informacion | publico, sin ajuste a busqueda de codigo |
+| hotchpotch/mMiniLMv2-L12-H384 (base sin cabeza de ranking) | misma familia y anchura | 256 tokens por par | no disponible | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| code-daemon-reranker-v1 | ~117M | 256 | MIT | Especializado en código, listwise, multilingüe |
-| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22M | 512 | Apache-2.0 | Reranker generalista, punto de referencia clásico |
-| BAAI/bge-reranker-base | ~278M | 512 | MIT | Reranker multilingüe, entrenado con pares de alta calidad |
-
-No hay datos de rendimiento comparativo en los mismos conjuntos de evaluación, por lo que no se puede establecer una jerarquía objetiva.
+No se dispone de datos de otros rerankers de codigo en la informacion proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en código y su evaluación se basa en un conjunto dorado propio de solo 26 consultas, lo que limita la generalización de las métricas reportadas.
-- La ventana de contexto de 256 tokens es corta; no es adecuado para documentos largos o consultas extensas.
-- El logit de salida no está normalizado, por lo que no debe usarse como puntuación absoluta de relevancia entre consultas diferentes.
-- Aunque la licencia MIT permite uso comercial, el modelo depende de motores de inferencia (TensorRT, OpenVINO, TVM) que pueden tener sus propias licencias y restricciones.
-- No se han documentado sesgos específicos, pero al estar entrenado con datos de código (CoIR, code_search_net) puede tener un sesgo hacia lenguajes de programación populares y patrones de código comunes.
-- El modelo no genera texto; es exclusivamente un reranker. Cualquier uso que requiera generación debe combinarse con un LLM.
-- La integración con el servidor MCP UltraCode es específica; el uso independiente requiere implementar el pipeline de recuperación + reranking manualmente.
+- El modelo esta ajustado a las formas de documento de Code-Daemon; los pares (consulta, fragmento de codigo) simples funcionan, pero no es el formato sobre el que se entreno, por lo que el rendimiento puede degradarse fuera de ese pipeline.
+- La ganancia es modesta y se concentra en las posiciones 3 a 5 y en MRR@10; no mejora hit@1 respecto al ranker publico de la misma anchura.
+- El score es un logit crudo: debe compararse dentro de una misma consulta y no contra un umbral fijo. Code-Daemon aplica `sigmoid(logit)` y lo mezcla con la puntuacion del retriever.
+- Los pesos se reemplazaron el 2026-10-12 y los engines de revisiones anteriores ya no estan en el repositorio; hay que verificar la revision al integrar artefactos compilados.
+- La evaluacion usa un unico positivo a nivel de fichero, lo que infravalora el rendimiento real en escenarios con varios ficheros relevantes.
+- La ventana de 256 tokens por par trunca la cola del documento; fragmentos de codigo largos pueden perder la parte relevante.
+- Riesgo de alucinacion no aplica en el sentido generativo (no produce texto), pero el ranking puede priorizar candidatos incorrectos en consultas ambiguas o fuera de la distribucion de entrenamiento.
+- No se han publicado analisis de sesgos para este modelo; el vocabulario multilingue XLM-R puede comportarse de forma desigual entre idiomas.
+- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar las condiciones del modelo base y de los artefactos derivados antes de redistribuirlos.
 
 ## Enlaces
 
-- [Hugging Face: faxenoff/code-daemon-reranker-v1](https://huggingface.co/faxenoff/code-daemon-reranker-v1)
-- [Repositorio de archivos en Hugging Face](https://huggingface.co/faxenoff/code-daemon-reranker-v1/tree/main)
-- [Modelo base: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1)
-- [Recuperador de primera etapa: code-daemon-embed-v1](https://huggingface.co/faxenoff/code-daemon-embed-v1)
-- [Recuperador usado para minería de negativos: nomic-ai/CodeRankEmbed](https://huggingface.co/nomic-ai/CodeRankEmbed)
-- [GitHub de UltraCode (referenciado en la model card)](https://github.com/faxenoff/ultracode)
+- Modelo en Hugging Face: https://huggingface.co/faxenoff/code-daemon-reranker-v1
+- Modelo base: https://huggingface.co/hotchpotch/mMiniLMv2-L12-H384
+- Sistema Code-Daemon: https://code-daemon.dev

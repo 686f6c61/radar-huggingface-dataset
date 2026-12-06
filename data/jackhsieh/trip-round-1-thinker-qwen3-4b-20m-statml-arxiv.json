@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "JackHsieh/TRIP.round-1.thinker.Qwen3-4B.20M.statML-arxiv",
+  "slug": "jackhsieh-trip-round-1-thinker-qwen3-4b-20m-statml-arxiv",
+  "author": "JackHsieh",
+  "url": "https://huggingface.co/JackHsieh/TRIP.round-1.thinker.Qwen3-4B.20M.statML-arxiv",
+  "created_at": "2026-12-06T19:43:43.000Z",
+  "updated_at": "2026-12-06T19:47:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "prestar",
+    "rl",
+    "thought-generation",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 65929029613,
+  "storage_human": "65.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Osaka to Himeji: How to get to and around Himeji - Access, Transport ...",
+      "url": "https://www.japan-guide.com/e/e3504.html?aFROM=2157_3500",
+      "snippet": "Dec 12, 2024 · The broad Otemae-dori Street leads straight from JR Himeji Station to Himeji Castle. You can walk from the station to …Read more"
+    },
+    {
+      "title": "Himeji Castle & Kokoen Gardens - japan-guide.com",
+      "url": "https://www.japan-guide.com/community/mfedley/report-1406",
+      "snippet": "December 22, 2013 - Himeji Castle & Kokoen Gardens Himeji is around 180 minutes from Tokyo via the Nozomi (Express) …Read more"
+    }
+  ]
+}

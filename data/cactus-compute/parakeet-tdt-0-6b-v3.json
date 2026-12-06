@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cactus-Compute/parakeet-tdt-0.6b-v3 · Hugging Face",
-      "url": "https://huggingface.co/Cactus-Compute/parakeet-tdt-0.6b-v3",
-      "snippet": "Parakeet TDT 0.6b is a speech recognition model optimized for on-device performance and live transcription."
-    },
-    {
-      "title": "Cactus-Compute/parakeet-tdt-0.6b-v3-cq · Hugging Face",
-      "url": "https://huggingface.co/Cactus-Compute/parakeet-tdt-0.6b-v3-cq",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - cactus-compute/cactus: Quantization, kernels, runtime and ...",
-      "url": "https://github.com/cactus-compute/cactus",
-      "snippet": "Quantization, kernels, runtime and inference engine for mobiles, wearables, smart home and robots. - GitHub - cactus-compute/cactus: Quantization, kernels, runtime and inference engine for mobiles, wearables, smart home and robots."
-    },
-    {
-      "title": "Cactus - Cactus Docs",
-      "url": "https://docs.cactuscompute.com/v2.0.1/",
-      "snippet": "Any HuggingFace model can be converted using cactus convert [HF-Name], though experimental. Liquid, Gemma. whisper. parakeet and Qwen model families are especially tested."
-    },
-    {
-      "title": "parakeet tdt 0.6b v3 coreml (600M) | Deploy Guide & Hardware Fit ...",
-      "url": "https://openmodelmap.com/model/FluidInference/parakeet-tdt-0.6b-v3-coreml",
-      "snippet": "The Parakeet TDT 0.6B v3 CoreML version is a speech recognition model optimized for Apple devices, using only 600M parameters for efficient on-device audio transcription."
-    }
-  ]
+  "sources": []
 }

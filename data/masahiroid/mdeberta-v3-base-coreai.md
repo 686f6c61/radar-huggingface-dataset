@@ -2,94 +2,97 @@
 
 ## Resumen
 
-`masahiroid/mdeberta-v3-base-coreai` es una conversión del checkpoint `microsoft/mdeberta-v3-base` al formato `.aimodel` de Apple Core AI, empaquetada para su ejecución en GPU bajo macOS mediante el runtime `coreai-core`. No se trata de un modelo nuevo ni de un fine-tuning: es un encoder multilingüe de tipo DeBERTa-v3 (arquitectura transformer con atención desenredada y embedding de posiciones relativas) exportado en precisión F32 con una forma de entrada fija de `[1, 128]`. El modelo devuelve únicamente estados ocultos a nivel de token, sin cabeza de tarea añadida.
+mdeberta-v3-base-coreai es una conversion del modelo encoder multilingue microsoft/mdeberta-v3-base al formato `.aimodel` de Apple Core AI, empaquetada por el usuario masahiroid. No se trata de un modelo nuevo ni afinado: es un checkpoint de inferencia que reproduce el encoder original en precision F32 y devuelve estados ocultos a nivel de token, sin ninguna cabeza de tarea anadida. Su utilidad es permitir ejecutar el encoder DeBERTa-v3 en el stack de Apple Core AI sobre macOS, con aceleracion por GPU, sin depender de PyTorch en tiempo de inferencia.
 
-Su relevancia es práctica: permite ejecutar el encoder base de mDeBERTa-v3 dentro del ecosistema nativo de Apple (Core AI, no Core ML) sin depender de PyTorch en tiempo de inferencia. Es un artefacto orientado a desarrolladores que necesitan integrar embeddings contextuales multilingües en aplicaciones macOS con aceleración por GPU, y que después aplicarán su propia cabeza de clasificación o extracción de características.
+El modelo hereda la arquitectura DeBERTa-v3 (transformer encoder con atencion disentangled y embeddings de posicion relativos), en su variante base multilingue. Al no incorporar cabeza de clasificacion ni generacion, no sirve por si solo para tareas de NLP: requiere fine-tuning posterior o el uso de los estados ocultos como features para un clasificador o sistema de retrieval externo.
 
-El repositorio tiene 1,1 GB, licencia MIT y no registra descargas ni interacciones en el momento de la consulta. Al no incluir cabecera de tarea, cualquier uso productivo requiere fine-tuning posterior o el uso de los estados ocultos como features para un modelo downstream.
+Es relevante ahora por dos motivos: la conversion a Core AI esta validada numericamente contra la implementacion PyTorch original con diferencias minimas (error absoluto maximo de 0,000667 y similitud coseno minima de 0,99999988 en 6 casos deterministas), y el autor publica el mismo modelo en cuatro formatos alternativos (MLX, Core ML, Core AI y GGUF), lo que facilita integrarlo en distintos pipelines de Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder DeBERTa-v3 (atención desenredada, posiciones relativas) |
-| Parametros totales | no disponible (modelo base mdeberta-v3-base, sin cifra publicada en la informacion) |
+| Arquitectura | Transformer encoder DeBERTa-v3 (atencion disentangled, posiciones relativas) |
+| Parametros totales | no disponible (el modelo base mdeberta-v3-base ronda los 278 M, dato no confirmado en la informacion) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (forma de entrada fija `[1, 128]` en el export) |
-| Tipos de cuantizacion | F32 (baseline); el autor indica explícitamente que no es una cuantización de 4 bits |
-| Idiomas soportados | multilingüe (heredado de mdeberta-v3-base); lista concreta no disponible |
-| Licencia | MIT (pesos y conversión); términos upstream en `LICENSE` |
-| Formato de pesos | `.aimodel` (Apple Core AI); existen variantes MLX, Core ML y GGUF en repos separados |
+| Longitud de contexto | 128 tokens en el export Core AI (forma de entrada fija `[1, 128]`); el modelo original soporta mas, pero el export Core AI no |
+| Tipos de cuantizacion | F32 (el autor indica explicitamente que no es una cuantizacion de 4 bits); existen variantes MLX, Core ML y GGUF publicadas por separado |
+| Idiomas soportados | multilingue (heredado de mdeberta-v3-base; lista concreta no disponible) |
+| Licencia | MIT (pesos y anadidos del conversor) |
+| Formato de pesos | `.aimodel` (Apple Core AI); no es `.mlpackage` de Core ML |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es DeBERTa-v3, un transformer encoder con atención desenredada (contenido y posición calculados en flujos separados) y embeddings de posición relativa, lo que mejora la modelización de dependencias a distancia frente a BERT clásico. mDeBERTa-v3-base es la variante multilingüe de ese diseño, entrenada originalmente por Microsoft; el checkpoint de origen está fijado en la revisión `a0484667b22365f84929a935b5e50a51f71f159d`.
+La arquitectura subyacente es DeBERTa-v3 en su variante base multilingue, un encoder transformer con atencion disentangled (separa el contenido de las posiciones relativas en el calculo de atencion) y embeddings de posicion relativos. Este checkpoint concreto es una conversion del revision `a0484667b22365f84929a935b5e50a51f71f159d` del modelo original de Microsoft, sin fine-tuning ni reemplazo de pesos. El autor no aporta informacion sobre el dataset de entrenamiento original ni sobre procesos de RLHF/DPO, ya que no entrena nada: solo convierte.
 
-Este repositorio no introduce entrenamiento nuevo: es una conversión de checkpoint. El autor documenta el proceso de exportación con `coreai-torch 0.4.3`, PyTorch 2.14.1, Transformers 4.57.3 y un entorno Python 3.14 separado para la validación. La validación numérica se hizo contra la implementación original de PyTorch sobre 6 casos deterministas, con una diferencia absoluta máxima de salida de 0,00066739321 y una similitud coseno mínima de 0,99999988. Son pruebas de paridad de conversión, no benchmarks de calidad de tarea ni de latencia.
-
-La innovación relevante no está en el modelo sino en el formato: exportación nativa a Core AI para ejecución en GPU en macOS 27.2, con tokenizador cargado vía `transformers` (lento, `use_fast=False`) y padding/truncado obligatorio a 128 tokens.
+La innovacion tecnica de esta publicacion es el pipeline de conversion a Core AI, con scripts incluidos y ficheros de procedencia (`provenance.json`) y validacion (`validation.json`). El export usa forma de entrada fija de batch 1 y longitud 128, lo que implica que la tokenizacion debe hacer padding/truncation a 128. Las pruebas de validacion cubren emociones en ingles, texto neutro de retrieval, japones, entrada vacia y truncation. El entorno probado es PyTorch 2.14.1, Transformers 4.57.3, coreai-torch 0.4.3 y coreai-core 1.0.0b3 sobre macOS 27.2; el autor advierte que la compatibilidad fuera de ese entorno no esta garantizada.
 
 ## Capacidades
 
-- Generación de estados ocultos a nivel de token (encoder puro); no genera texto de forma autoregresiva.
-- Representaciones contextuales multilingües, heredadas del modelo base.
-- Extracción de embeddings para clasificación, NER, similitud semántica o reranking, siempre que se añada una cabeza o se usen las features directamente.
-- No incluye tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso de forma nativa.
-- No dispone de modo thinking, visión ni audio.
-- No incluye cabeza de enmascarado (fill-mask) en este export, aunque el modelo original de Microsoft se publica con pipeline `fill-mask`.
+- Generacion de estados ocultos a nivel de token (no genera texto; es un encoder).
+- Representaciones contextuales multilingues, utiles como features para clasificacion, NER, retrieval o reranking.
+- No incluye cabeza de tarea: no hace clasificacion, generacion ni QA por si solo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene modo thinking, vision ni audio.
+- Ejecucion en GPU via Apple Core AI en macOS (ComputeUnitKind.gpu()).
 
 ## Casos de uso
 
-- Clasificación de texto en aplicaciones macOS nativas: cargar el `.aimodel` con `AIModel.load`, obtener los estados ocultos y alimentar un clasificador ligero entrenado aparte; encaja porque el runtime ejecuta en GPU sin PyTorch.
-- Extracción de embeddings para búsqueda semántica: usar la salida del encoder como vector de documento o consulta en un índice local; útil en apps de escritorio que necesitan recuperación offline multilingüe.
-- Reranking de resultados: puntuar pares consulta-documento con una cabeza de clasificación sobre los hidden states, aprovechando el contexto fijo de 128 tokens para pares cortos.
-- Detección de idioma o filtrado de contenido: fine-tuning de una cabeza sobre las representaciones del encoder para tareas de etiquetado por secuencia.
-- Prototipado de pipelines NLP en macOS: validar la paridad numérica frente a PyTorch antes de migrar a producción, dado que el autor incluye `validation.json` y scripts de conversión.
-- Integración en herramientas de análisis de sentimiento: el propio autor menciona pruebas con emociones en inglés, texto neutro de recuperación, japonés, entrada vacía y truncado, lo que sugiere uso en clasificación de sentimiento multilingüe.
-- Base para NER o etiquetado de tokens: al devolver estados ocultos por token, se puede acoplar una capa CRF o lineal para extracción de entidades en dominios concretos.
+- Clasificacion de texto en produccion sobre macOS: usar los estados ocultos como entrada a un clasificador ligero (p. ej. regresion logistica o una cabeza entrenada aparte) para moderacion, sentiment o routing de tickets, aprovechando la ejecucion nativa en Core AI.
+- Retrieval y reranking: generar embeddings de frases o tokens para un sistema de busqueda semantica; el modelo es multilingue y adecuado para corpus en varios idiomas, aunque limitado a 128 tokens por pasada.
+- Extraccion de features para pipelines de NLP: sustituir un encoder PyTorch por el `.aimodel` en un servicio macOS para reducir dependencias en runtime.
+- Prototipado en Apple Silicon: validar rapidamente un pipeline de NLP en GPU de Mac antes de escalar a un servidor, gracias a los scripts de conversion y validacion incluidos.
+- NER y etiquetado de secuencias: los estados ocultos token a token sirven de base para una cabeza de token classification afinada por separado.
+- Investigacion de paridad de conversiones: usar `validation.json` y los scripts como referencia para convertir otros encoders DeBERTa a Core AI y verificar la equivalencia numerica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta métricas de paridad de conversión (diferencia absoluta máxima 0,00066739321 y similitud coseno mínima 0,99999988 sobre 6 casos deterministas), que no equivalen a MMLU, GLUE ni ninguna otra evaluación de calidad.
+No se han publicado resultados de benchmarks de tarea en la informacion disponible. La unica validacion reportada es de paridad numerica de la conversion, no de calidad:
+
+| Metrica | Valor |
+|---|---|
+| Casos deterministas comparados | 6 |
+| Diferencia absoluta maxima vs PyTorch | 0,00066739321 |
+| Similitud coseno minima | 0,99999988 |
+
+El autor indica explicitamente que estas son comprobaciones de paridad de conversion, no benchmarks de calidad de tarea ni de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con cifra concreta; el repo ocupa 1,1 GB en F32, por lo que la huella en memoria es del orden de ese tamaño más overhead del runtime.
-- GPU recomendadas: ejecución validada en GPU bajo macOS 27.2 con `coreai-core==1.0.0b3`; no se especifican modelos de GPU concretos (Apple Silicon u otras).
-- Cabe en GPU de consumo: sí, por tamaño, pero solo en el ecosistema Apple Core AI; no hay validación documentada fuera de ese entorno.
-- Opciones de despliegue: Apple Core AI (`.aimodel`); el autor publica variantes MLX, Core ML y GGUF en repos separados para otros runtimes.
-- Latencia y throughput: no disponibles; el autor indica explícitamente que la validación no es un benchmark de latencia.
+- VRAM estimada: no disponible; el modelo es pequeno (repo de 1,1 GB en F32) y deberia caber holgadamente en GPUs de consumo, pero no se aportan cifras.
+- GPU recomendadas: no disponible; el autor solo confirma ejecucion en GPU de macOS 27.2 via Core AI.
+- Compatibilidad con GPU de consumo: probable en Apple Silicon (Mac con GPU integrada), sin datos de latencia ni throughput.
+- Opciones de despliegue: Apple Core AI (`coreai-core==1.0.0b3`, `coreai-torch 0.4.3`); variantes alternativas en MLX, Core ML y GGUF publicadas por el mismo autor.
+- Latencia y throughput: no disponibles; el autor no publica benchmark de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| masahiroid/mdeberta-v3-base-coreai | no disponible | 128 tokens (fijo) | `.aimodel` | MIT | Conversión F32 para Core AI, sin cabeza de tarea |
-| microsoft/mdeberta-v3-base | no disponible | el original (mayor que 128; cifra no disponible) | safetensors/PyTorch | MIT | Modelo base original, pipeline `fill-mask` |
-| masahiroid/mdeberta-v3-base-mlx | no disponible | contexto original preservado | MLX | MIT | Misma conversión para runtime MLX |
-| masahiroid/mdeberta-v3-base-gguf | no disponible | contexto original preservado | GGUF | MIT | Misma conversión para llama.cpp y afines |
+| mdeberta-v3-base-coreai (este) | no disponible | 128 tokens (export) | `.aimodel` (Core AI) | MIT | Hugging Face, 71 descargas |
+| microsoft/mdeberta-v3-base | no disponible | contexto original completo | safetensors/PyTorch | MIT | Hugging Face (modelo original) |
+| mdeberta-v3-base-mlx | no disponible | contexto original | MLX | MIT | Hugging Face (mismo autor) |
+| mdeberta-v3-base-gguf | no disponible | contexto original | GGUF | MIT | Hugging Face (mismo autor) |
 
-La comparación relevante es entre formatos del mismo checkpoint: Core AI impone 128 tokens fijos, mientras que las variantes MLX y GGUF preservan el contexto máximo original. No se dispone de datos de rendimiento comparativo entre ellas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: devuelve estados ocultos y requiere cabeza o fine-tuning para cualquier tarea concreta.
-- Ventana de contexto truncada a 128 tokens en este export; secuencias más largas se recortan, con pérdida de información.
-- Solo validado en macOS 27.2 con `coreai-core==1.0.0b3`; el autor advierte que la compatibilidad fuera de ese entorno no está garantizada.
-- No es Core ML (`.mlpackage`); requiere el runtime Core AI, lo que limita su portabilidad.
-- Riesgo de alucinación no aplica en sentido estricto al no generar texto, pero los embeddings pueden producir representaciones poco fiables en dominios alejados del entrenamiento original.
-- Sesgos: heredados del corpus multilingüe de mdeberta-v3-base; no se documenta auditoría de sesgos en este repositorio.
-- Licencia MIT para pesos y conversión, pero los términos upstream deben consultarse en `LICENSE`; no se implica certificación de seguridad ni licencia comercial adicional.
-- Sin descargas ni validación comunitaria: el artefacto es reciente y no ha sido contrastado por terceros.
-- El tokenizador debe usarse con `use_fast=False` y padding/truncado a 128, lo que añade complejidad de integración.
+- No es un modelo de generacion: sin cabeza de tarea no produce predicciones utiles por si solo.
+- Contexto limitado a 128 tokens en el export Core AI; entradas mas largas deben truncarse.
+- Forma de entrada fija `[1, 128]`: no admite batch dinamico ni longitudes variables sin recompilar.
+- El autor no certifica seguridad ni calidad de tarea; solo paridad de conversion.
+- Compatibilidad de versiones limitada al entorno probado (PyTorch 2.14.1, Transformers 4.57.3, coreai-core 1.0.0b3, macOS 27.2); fuera de el no esta garantizada.
+- No es una cuantizacion de 4 bits; es F32, por lo que el tamano es mayor que las variantes cuantizadas.
+- Licencia MIT, pero el autor aclara que no se implica licencia comercial nueva ni certificacion de seguridad.
+- Riesgo de sesgos y alucinacion no evaluado en la informacion disponible (al ser encoder, el riesgo de alucinacion aplica solo al pipeline downstream).
 
 ## Enlaces
 
-- Repositorio Core AI: https://huggingface.co/masahiroid/mdeberta-v3-base-coreai
+- Hugging Face: https://huggingface.co/masahiroid/mdeberta-v3-base-coreai
+- Modelo base: https://huggingface.co/microsoft/mdeberta-v3-base
 - Variante MLX: https://huggingface.co/masahiroid/mdeberta-v3-base-mlx
 - Variante Core ML: https://huggingface.co/masahiroid/mdeberta-v3-base-coreml
 - Variante GGUF: https://huggingface.co/masahiroid/mdeberta-v3-base-gguf
-- Modelo base original: https://huggingface.co/microsoft/mdeberta-v3-base
-- Revisión del checkpoint de origen: https://huggingface.co/microsoft/mdeberta-v3-base/tree/a0484667b22365f84929a935b5e50a51f71f159d
-- API de Hugging Face del modelo base: https://huggingface.co/api/models/microsoft/mdeberta-v3-base
+- Revision del modelo original convertido: https://huggingface.co/microsoft/mdeberta-v3-base/tree/a0484667b22365f84929a935b5e50a51f71f159d

@@ -40,9 +40,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "GitHub - espnet/espnet_model_zoo: ESPnet Model Zoo · GitHub",
-      "url": "https://github.com/espnet/espnet_model_zoo",
-      "snippet": "Models on Hugging Face · Registered models · ESPnet · ESPnet docs espnet_model_zoo downloads a pretrained ESPnet model, unpacks it, and hands the resulting paths to the matching espnet2 inference class — so loading a model is one from_pretrained call rather than a checkpoint, a config and a token list to wire up yourself."
+      "title": "Air New Zealand Flights - Compare Fares & Book Online",
+      "url": "https://www.airnewzealand.co.nz/flights/en-nz/",
+      "snippet": "Dec 7, 2026 · Compare Air New Zealand fares, see our cheapest Air NZ flights and book online in minutes. Latest fares, flexible …"
+    },
+    {
+      "title": "Air New Zealand Official Site - Europe | Book Flights to New Zealand ...",
+      "url": "https://www.airnewzealand.eu/",
+      "snippet": "Manage your flight booking, find answers or provide feedback online. If your question or situation is complex, our friendly team is …"
     }
   ]
 }

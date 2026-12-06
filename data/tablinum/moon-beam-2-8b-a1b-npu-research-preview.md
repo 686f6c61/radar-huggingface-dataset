@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Moon-Beam-2-8B-A1B-NPU-Research-Preview es una compilación cuantizada en Q4_0 del modelo Moon-Beam 2 (Research Preview) de tablinum, pensada para descarga en NPU y dispositivos edge. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 7.893.392.800 parámetros totales y aproximadamente 1.000 millones de parámetros activos por token (de ahí la denominación 8B-A1B), derivado del modelo base tablinum/Moon-Beam-2-8B-A1B-Research, que a su vez parte de inclusionAI/Ling-3.0-tiny. La licencia es MIT.
+Moon-Beam-2-8B-A1B-NPU-Research-Preview es una compilación cuantizada en GGUF Q4_0 del modelo Moon-Beam 2, un transformer de tipo mezcla de expertos (MoE) desarrollado por tablinum. Concretamente, se trata de un build simétrico Q4_0 pensado para descarga en NPU y dispositivos edge, con el mismo diseño que su predecesor Moon-Beam-8B-A1B-NPU. El modelo base es tablinum/Moon-Beam-2-8B-A1B-Research, un retrofit de bucle (loop) de la ronda 2 sobre Moon-Beam 1, entrenado con un adaptador pequeño sobre 14 millones de tokens y una ventana de contexto de 131 000 tokens.
 
-El modelo incorpora un mecanismo de "loop" (Round 2 retrofit) mediante un adaptador LoRA entrenado sobre 14 millones de tokens con 131K de contexto. Los ficheros de esta compilación contienen el tronco del Research Preview con el LoRA de Round 2 fusionado y los routers de banda adaptados, y funcionan como un modelo de paso único (single-pass) en llama.cpp y mlx-lm estándar. El modo de dos pasadas (two-pass loop) requiere el script loopmb.py del repositorio de investigación.
+El modelo cuenta con 7 893 392 800 parámetros totales, de los cuales solo una fracción se activa por token gracias a su arquitectura MoE (denominación A1B, es decir, aproximadamente 1 000 millones de parámetros activos). Está diseñado para ejecutarse como un modelo de un solo paso (single-pass) en llama.cpp y mlx-lm estándar, aunque el bucle de dos pasadas requiere el script loopmb.py del repositorio de investigación. Su relevancia actual radica en que ofrece un MoE de 8B con contexto largo en un formato cuantizado de 4,48 GB, apto para hardware de consumo y aceleradores NPU.
 
-La relevancia actual radica en su orientación a despliegue en NPU y edge con un formato Q4_0 simétrico de 4,48 GB, junto con la promesa de una futura ventana de contexto de 3 millones de tokens en la versión Preview completa. Es un modelo de investigación (Research Preview), no una versión de producción final.
+La licencia es MIT, heredada del modelo base inclusionAI/Ling-3.0-tiny, lo que facilita su uso comercial. El modelo está etiquetado como Research Preview y solo soporta inglés de forma declarada. Se recomienda temperatura 1.0, top-p 0.95 y top-k 20 con el modo de razonamiento (thinking) activado, evitando la decodificación greedy por bucles de repetición.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con mecanismo de loop retrofit (Round 2) |
-| Parámetros totales | 7.893.392.800 |
-| Parámetros activos | aproximadamente 1.000 millones (denominación A1B) |
-| Longitud de contexto | 131K tokens en el adaptador de entrenamiento; 32.768 recomendado en el quickstart de llama.cpp; 3M anunciados para la Preview completa |
-| Tipos de cuantización | Q4_0 simétrico (esta compilación); existen también MLX 4-bit, MLX 8-bit y NVFP4 en la familia |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer MoE (mezcla de expertos), con retrofit de bucle (loop) de dos pasadas en el modelo base |
+| Parametros totales | 7 893 392 800 (aproximadamente 7,9B) |
+| Parametros activos | Aproximadamente 1B (denominación A1B) |
+| Longitud de contexto | 131 000 tokens en el adaptador de investigación; 32 768 tokens en el ejemplo de quickstart; 3M tokens anunciados para la Preview (en entrenamiento) |
+| Tipos de cuantizacion | Q4_0 (este build); el ecosistema incluye GGUF, MLX 4-bit, MLX 8-bit, NVFP4, FP8 y BF16 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero Moon-Beam-2-8B-A1B-RP-Q4_0.gguf, 4,48 GB) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-Moon-Beam 2 emplea una arquitectura MoE con aproximadamente 1.000 millones de parámetros activos sobre un total de 7.893 millones, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. La innovación principal es el mecanismo de loop: el modelo puede ejecutarse en dos pasadas (two-pass loop) para mejorar el razonamiento, aunque esta compilación concreta funciona en modo single-pass con el tronco del Research Preview y el LoRA de Round 2 fusionado.
+El modelo es un transformer de mezcla de expertos con aproximadamente 7,9B parámetros totales y cerca de 1B activos por token. La innovación principal es el bucle (loop) de dos pasadas del modelo base: el trunk se ejecuta dos veces con un adaptador de bucle, lo que permite reutilizar los pesos para un razonamiento más profundo sin aumentar el número de parámetros. Este build concreto es un retrofit de la ronda 2 sobre Moon-Beam 1, entrenado con un adaptador pequeño sobre 14 millones de tokens y una ventana de contexto de 131 000 tokens.
 
-El adaptador de Round 2 se entrenó sobre 14 millones de tokens con 131K de contexto. La versión Preview en desarrollo contempla un entrenamiento looped de todos los parámetros (8B) con una ventana de contexto de 3 millones de tokens; la etapa 1 de ese entrenamiento está completa según la model card. El modelo base declarado es inclusionAI/Ling-3.0-tiny, con licencia MIT. No se dispone de información detallada sobre la composición del dataset de preentrenamiento ni sobre el uso de RLHF o DPO.
+Los routers de banda (band routers) fueron adaptados y el LoRA de la ronda 2 se fusionó en el trunk. En llama.cpp y mlx-lm estándar el modelo funciona como un modelo de un solo paso; el bucle de dos pasadas requiere hoy el script loopmb.py del repositorio de investigación, y se anuncia un runtime nativo con bucle para la Preview. La cuantización Q4_0 es simétrica y está dimensionada para descarga en NPU y edge, con un tamaño de archivo de 4,48 GB. La fidelidad medida del cuantizado es de KLD 0,0260 y Top-1 94,63% en el mix, y KLD 0,0590 y Top-1 88,92% en wiki.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Razonamiento multi-paso con modo "thinking" (etiquetas think) activado por defecto.
-- Ejecución en modo single-pass en llama.cpp y mlx-lm estándar.
-- Ejecución en modo two-pass loop mediante el script loopmb.py del repositorio de investigación.
-- Cuantización Q4_0 optimizada para descarga en NPU y edge.
-- Soporte de contexto largo (131K en el adaptador; 32.768 recomendado en el quickstart).
-- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- Razonamiento multi-paso con modo thinking activado (etiquetas think).
+- Arquitectura MoE con aproximadamente 1B parámetros activos, lo que reduce el coste de inferencia por token.
+- Contexto largo de 131 000 tokens en el adaptador de investigación, con 3M tokens anunciados para la Preview.
+- Ejecución en llama.cpp y mlx-lm estándar como modelo single-pass.
+- Ejecución del bucle de dos pasadas mediante el script loopmb.py.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Cuantización Q4_0 optimizada para NPU y dispositivos edge.
+- Soporte de decodificación con temperatura 1.0, top-p 0.95 y top-k 20 recomendados.
 
 ## Casos de uso
 
-- Despliegue en NPU y dispositivos edge: el formato Q4_0 de 4,48 GB y la arquitectura MoE con 1B de parámetros activos permiten ejecutar el modelo en hardware de bajo consumo con aceleración NPU, reduciendo el coste energético por token.
-- Asistentes conversacionales locales: con 32.768 tokens de contexto recomendado y modo thinking, el modelo puede mantener conversaciones multi-turno en inglés en entornos sin conectividad.
-- Prototipado de investigación sobre arquitecturas looped: el repositorio incluye el script loopmb.py para experimentar con el modo two-pass, útil para estudiar el efecto del loop en el razonamiento.
-- Evaluación de fidelidad de cuantización: la model card publica métricas KLD y Top-1 frente al modelo de referencia, lo que permite validar la pérdida de calidad en Q4_0 antes de adoptarlo en producción.
-- Inferencia en entornos con restricciones de memoria: los 4,48 GB del GGUF Q4_0 caben en GPUs de consumo con 6-8 GB de VRAM y en sistemas embebidos con NPU dedicada.
-- Experimentación académica con licencia permisiva: la licencia MIT facilita el uso en investigación y en productos derivados sin restricciones comerciales.
-- Pruebas de pipelines de despliegue con llama.cpp: el quickstart con llama-cli permite integrar el modelo en flujos de CI para validar latencia y calidad en hardware objetivo.
+- Asistentes conversacionales en edge: el modelo cabe en 4,48 GB en Q4_0 y puede ejecutarse en NPU o dispositivos de consumo, lo que permite asistentes locales sin conexión con contexto de 32 768 tokens.
+- Razonamiento de cadena larga: el modo thinking con bucle de dos pasadas permite tareas de razonamiento multi-paso, como resolución de problemas matemáticos o análisis de documentos extensos.
+- Procesamiento de documentos largos: la ventana de 131 000 tokens del adaptador permite resumir o extraer información de contratos, informes o artículos extensos en una sola pasada.
+- Prototipado de investigación en MoE: al ser un Research Preview con licencia MIT, sirve para experimentar con arquitecturas MoE y bucles de dos pasadas en entornos académicos.
+- Despliegue en hardware NPU: el build Q4_0 está dimensionado para descarga en NPU, lo que facilita la integración en dispositivos con aceleradores dedicados.
+- Evaluación de cuantización: los datos de fidelidad (KLD y Top-1) permiten comparar el impacto de Q4_0 frente a otras cuantizaciones del mismo modelo en pipelines de evaluación.
+- Generación de texto en inglés para herramientas internas: con licencia MIT y formato GGUF, se puede integrar en aplicaciones de escritorio o servidores ligeros mediante llama.cpp.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cuantización respecto al modelo de referencia, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la información disponible.
+La model card incluye datos de fidelidad de la cuantización, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación los datos de fidelidad medidos:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | KLD (mix) | 0,0260 |
 | Top-1 (mix) | 94,63% |
 | KLD (wiki) | 0,0590 |
 | Top-1 (wiki) | 88,92% |
 
+La model card referencia resultados de razonamiento de la ronda 2 para ARC-C, MMLU y GSM8K en la página del modelo base, pero no se incluyen los valores numéricos en la información disponible. No se han publicado resultados de benchmarks de tareas en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q4_0: aproximadamente 4,5-5 GB para los pesos, más overhead de contexto (el contexto de 32.768 tokens incrementa el consumo de KV cache).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para contextos largos; A100/H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB de VRAM o más, en función de la longitud de contexto.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), mlx-lm en Apple Silicon, y runtimes NPU compatibles con GGUF Q4_0.
-- Latencia y throughput: no disponibles en la información proporcionada. La arquitectura MoE con 1B de parámetros activos sugiere un throughput superior al de un modelo denso de 8B, pero no se aportan cifras.
+- VRAM estimada para inferencia: el archivo Q4_0 ocupa 4,48 GB, por lo que se requieren al menos unos 5-6 GB de memoria para el modelo más overhead de contexto.
+- GPU recomendadas: no disponible de forma explícita; el build está orientado a NPU y edge, y también puede ejecutarse en GPU de consumo.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4090) en Q4_0.
+- Opciones de despliegue: llama.cpp (llama-cli), mlx-lm, y el script loopmb.py para el bucle de dos pasadas; se anuncia un runtime nativo con bucle para la Preview.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Moon-Beam-2-8B-A1B-NPU-Research-Preview | 7,89B | ~1B | 131K (32K recomendado) | MIT | GGUF Q4_0 |
-| Moon-Beam-8B-A1B (Moon-Beam 1) | ~8B | ~1B | no disponible | MIT | BF16, GGUF, FP8, MLX, NPU |
-| inclusionAI/Ling-3.0-tiny (modelo base) | no disponible | no disponible | no disponible | MIT | no disponible |
+| Moon-Beam-2-8B-A1B-NPU-Research-Preview | 7,9B | ~1B | 131K (adaptador); 32K en quickstart | MIT | GGUF Q4_0 |
+| Moon-Beam-8B-A1B (versión 1) | ~8B | ~1B | no disponible | MIT | BF16, GGUF, FP8, MLX |
+| inclusionAI/Ling-3.0-tiny (base) | no disponible | no disponible | no disponible | MIT | no disponible |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una compilación de investigación (Research Preview), no una versión de producción final; el comportamiento puede cambiar en la Preview y en la Release.
-- El modo two-pass loop requiere el script loopmb.py; el runtime nativo looped de llama.cpp aún no está disponible en esta compilación.
-- No usar decodificación greedy (temperatura 0) ni temperaturas bajas: la model card advierte de bucles de repetición en razonamiento largo. Se recomienda temperatura 1.0, top-p 0.95 y top-k 20.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- No se documentan capacidades de tool calling, function calling ni visión.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se aportan evaluaciones específicas de sesgo o toxicidad.
-- La licencia MIT permite uso comercial, pero al ser un modelo de investigación conviene validar la calidad en el dominio de aplicación antes de desplegarlo.
-- La ventana de 3M tokens corresponde a la Preview en entrenamiento, no a esta compilación.
+- Solo soporta inglés de forma declarada; no se garantiza un rendimiento adecuado en otros idiomas.
+- Es un Research Preview: el adaptador de bucle se entrenó con solo 14 millones de tokens, lo que puede limitar la calidad frente a la versión Preview completa.
+- El bucle de dos pasadas no funciona en llama.cpp estándar; requiere el script loopmb.py hasta que se publique el runtime nativo.
+- No se debe usar decodificación greedy (temperatura 0) ni temperaturas bajas, ya que provocan bucles de repetición en razonamiento largo.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de sesgo.
+- La ventana de contexto de 3M tokens corresponde a la Preview en entrenamiento, no a este build.
+- Aunque la licencia es MIT, se debe verificar el cumplimiento de la licencia del modelo base inclusionAI/Ling-3.0-tiny para uso comercial.
+- El repositorio tiene 0 likes y 2145 descargas, lo que indica una adopción limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NPU-Research-Preview
-- Modelo base (Research Preview): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
-- GGUF Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
-- MLX 4-bit mix: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
+- Modelo base de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- GGUF del release: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- GGUF de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
+- MLX 4-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
 - MLX 8-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
 - NVFP4: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
 - Checkpoint 1 GGUF (stage 1): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
@@ -102,5 +107,5 @@ No se dispone de datos de benchmarks comparativos con modelos de la misma catego
 - Moon-Beam 1 MLX: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX
 - Moon-Beam 1 NPU: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
 - Librería Tablinum-3: https://huggingface.co/datasets/tablinum/tablinum-3
-- Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Modelo base inclusionAI/Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Runner terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Modelo base Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny

@@ -2,85 +2,105 @@
 
 ## Resumen
 
-Adversarial-physics-verifier-e4-curated-v3-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario vital-ar en Hugging Face, entrenado mediante SFT (supervised fine-tuning) sobre el modelo base CohereLabs/tiny-aya-global. El nombre del repositorio sugiere que el adaptador esta orientado a tareas de verificacion de fisica adversarial, aunque la model card no documenta el proposito concreto ni el dataset de entrenamiento utilizado. Se trata de un artefacto de investigacion de tipo PEFT, con un peso de repositorio de aproximadamente 0,1 GB, lo que corresponde al tamano tipico de los pesos de un adaptador LoRA y no al del modelo base completo.
+El modelo `adversarial-physics-verifier-e4-curated-v3-lora` es un adaptador LoRA desarrollado por el usuario `vital-ar` que se monta sobre el modelo base `CohereLabs/tiny-aya-global` (3.35B parámetros en FP16). Su función es actuar como verificador adversarial de soluciones de problemas de física universitaria: recibe un par `[problema, solución propuesta]` y emite una directiva física concisa, autocontenida y sin referencias a pasos o líneas, seguida de una etiqueta `[[APPROVE]]` o `[[CHALLENGE]]` que fuerza al solver (un LoRA hermano, `E4a`) a corregir errores en un bucle de hasta tres iteraciones.
 
-El modelo base, tiny-aya-global, forma parte de la familia Aya de Cohere Labs, disenada para cobertura multilingue amplia con un enfoque de eficiencia parametrica. Al ser un adaptador, este artefacto no puede utilizarse de forma autonoma: requiere cargar el modelo base y aplicar los pesos PEFT sobre el. La model card esta practicamente vacia, con todos los campos marcados como "[More Information Needed]", por lo que la mayoria de las especificaciones tecnicas (licencia, idiomas, datos de entrenamiento, hiperparametros, evaluacion) no estan disponibles en la informacion proporcionada.
+El adaptador forma parte del proyecto "Adversarial Physics Solver–Verifier" (Track 1: Data-Scarce University Physics) y se entrena con 720 ejemplos curados, con un fuerte desbalance hacia la clase `[[CHALLENGE]]` (612 frente a 108 `[[APPROVE]]`). Está pensado para investigación en evaluación automática de derivaciones físicas, no como asistente general: el propio autor reporta una precisión global muy baja en el bucle dual-LoRA (4.17% en validación, 3.64% en test) y un 0/38 en el conjunto duro PhysGym.
 
-La relevancia de esta ficha es limitada por la escasez de documentacion y por el hecho de que el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que se trata de un experimento privado o en fase muy temprana de publicacion. Se recomienda tratarlo como un checkpoint de investigacion no validado y no como un modelo listo para produccion.
+La relevancia actual reside en su enfoque metodológico: un verificador pequeño (LoRA r=8 sobre un backbone de 3.35B) que fuerza corrección iterativa en lugar de generar respuestas, con auditoría reproducible vía `AuditKIT` (SHA-256 de los splits) y detección de bucles de agente. Es un ejemplo de pipeline de verificación adversarial con trazabilidad de datos y evaluación honesta de fallos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base CohereLabs/tiny-aya-global) |
-| Parametros totales | no disponible (adaptador de ~0,1 GB; el modelo base no esta cuantificado en la informacion) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder `CohereLabs/tiny-aya-global` |
+| Parámetros totales | 3.35B (modelo base) + adaptador LoRA r=8 / alpha=16 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base tiny-aya-global esta orientado a cobertura multilingue, pero el adaptador no documenta idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT; requiere el modelo base por separado) |
+| Tipos de cuantización | no disponible (entrenado en FP16; el repo contiene safetensors del adaptador) |
+| Idiomas soportados | en (inglés) |
+| Licencia | cc-by-nc-4.0 (no comercial) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, repo de 0.1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con la libreria PEFT 0.21.2 y el framework TRL, segun los tags del repositorio (peft, lora, sft, transformers, trl). La arquitectura subyacente es la del modelo base CohereLabs/tiny-aya-global, un transformer decoder-only de la familia Aya de Cohere Labs. Los detalles de configuracion del adaptador (rango, alpha, modulos objetivo, dropout) no estan documentados en la model card. El nombre del repositorio incluye "e4-curated-v3", lo que sugiere una cuarta iteracion de experimento sobre un dataset "curado" y una tercera version del adaptador, pero no se aporta ninguna informacion sobre la composicion de ese dataset.
+El adaptador se entrena con `AlignTune` (`aligntune==0.1.32`) mediante SFT sobre el backbone `tiny-aya-global` de 3.35B en FP16. La configuración LoRA es `r=8 / alpha=16`, learning rate `1.0e-4`, weight decay `0.03`, 7 épocas (287 pasos), `completion_only_loss=true`, semilla 42 y un 10% de validación. La pérdida final de entrenamiento es 0.8361 y se selecciona el checkpoint `final`. El adaptador del solver hermano (`E4a`) usa `r=16 / alpha=24` con dropout 0.08.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del corpus, la posible aplicacion de RLHF o DPO, ni los hiperparametros de entrenamiento (regimen de precision, learning rate, epochs). La model card indica explicitamente "[More Information Needed]" en todas las secciones de Training Details y Evaluation. Tampoco se documenta ninguna innovacion tecnica especifica del adaptador mas alla del uso estandar de LoRA con SFT.
+Los datos provienen del dataset `vital-ar/physics-verifier-e4-curated-v3` (720 ejemplos) con separación estricta frente a los splits limpios (similitud coseno MiniLM < 0.80). La distribución por dominios es: MECHANICS 373, ELECTROMAGNETISM 138, RELATIVITY 63, MODERN_PHYSICS 60, OPTICS 52, THERMODYNAMICS 34. La clase `[[APPROVE]]` son 108 ejemplos (15.0%, 18 por dominio); la clase `[[CHALLENGE]]` son 612, de los cuales 558 son errores sintéticos generados con `aya-expanse-8b` bajo una taxonomía de 5 tipos y 54 son fallos reales recolectados de `tiny-aya-global`. La curación v3 eliminó aprobaciones off-by-one, fórmulas alucinadas (solapamiento < 50%) y normalizó cabeceras `**Derivation:**\n`.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es text-generation y el adaptador esta etiquetado como "conversational", por lo que se espera que opere en formato de dialogo multi-turno.
-- Verificacion de fisica adversarial: el nombre del repositorio sugiere un entrenamiento orientado a detectar o verificar afirmaciones de fisica en contextos adversariales, pero esta capacidad no esta documentada ni evaluada en la model card.
-- Capacidades multilingues: heredadas potencialmente del modelo base tiny-aya-global, aunque no se especifican idiomas concretos para el adaptador.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
+- Verificación de derivaciones físicas: inspecciona pares `[problema, solución]` y emite una directiva física autocontenida sin referencias a pasos ni filtración de la respuesta final.
+- Clasificación binaria de validez: salida `[[APPROVE]]` o `[[CHALLENGE]]` como etiqueta final de control.
+- Generación de directivas correctivas: describe la regla o restricción exacta necesaria para corregir el error, sin resolver el problema.
+- Integración en bucle iterativo: diseñado para forzar hasta 3 iteraciones de corrección sobre el solver `E4a`.
+- Detección de errores de unidades, álgebra y física en dominios de mecánica, electromagnetismo, relatividad, óptica, física moderna y termodinámica.
+- Soporte de parada por `stop_strings` (`[[APPROVE]]`, `[[CHALLENGE]]`) para control de generación.
+- Capacidad multilingüe: limitada a inglés según la model card.
+- No soporta tool calling, function calling, visión, audio ni modo thinking explícito.
 
 ## Casos de uso
 
-- Investigacion sobre verificacion de fisica: el adaptador puede emplearse como punto de partida para experimentos de comprobacion de razonamiento fisico en entornos adversariales, cargandolo sobre tiny-aya-global y evaluando su comportamiento frente a afirmaciones erroneas o manipuladas.
-- Experimentacion con PEFT y SFT: sirve como ejemplo practico de adaptador LoRA entrenado con TRL para estudiar tecnicas de fine-tuning eficiente sobre modelos multilingues pequenos.
-- Prototipado de asistentes conversacionales especializados: al estar etiquetado como conversacional, puede integrarse en prototipos de dialogo centrados en dominios cientificos, siempre con validacion manual del output.
-- Evaluacion comparativa de adaptadores: util para comparar variantes de un mismo experimento (las versiones "e4-curated-v3" sugieren iteraciones previas) y medir el impacto de distintas estrategias de curacion de datos.
-- Base para fine-tuning posterior: al ser un adaptador ligero de ~0,1 GB, puede combinarse o reentrenarse con otros datasets sin necesidad de reajustar el modelo base completo.
-- Docencia y demostraciones de LoRA: adecuado para mostrar en talleres como se publica y se carga un adaptador PEFT sobre un modelo de Cohere Labs, dado su reducido tamano.
+- Evaluación automática de soluciones de física en entornos educativos: el verificador recibe la solución de un alumno o de otro modelo y emite `[[CHALLENGE]]` con la regla física incumplida, permitiendo feedback sin revelar la respuesta.
+- Bucle solver-verifier en investigación: emparejado con `E4a` sobre el mismo backbone, fuerza correcciones iterativas y permite medir la tasa de falsas aprobaciones (12.96% en validación, 24.07% en test) como métrica de calidad del pipeline.
+- Auditoría de datasets de física: el adaptador puede clasificar pares problema-solución de un corpus para detectar derivaciones erróneas antes de usarlas en entrenamiento.
+- Detección de errores de unidades y álgebra en pipelines de generación: al emitir directivas sin números de paso, se integra en sistemas que requieren correcciones genéricas y no dependientes del formato.
+- Investigación en data-scarce fine-tuning: sirve como referencia reproducible de un LoRA r=8 sobre backbone de 3.35B con separación estricta de splits y hashes de auditoría `AuditKIT`.
+- Pruebas de robustez adversarial: al estar entrenado con 558 errores sintéticos de 5 taxonomías, puede usarse para evaluar la capacidad de un solver de corregir errores tipificados.
+- Benchmarking de verificadores pequeños: comparar la tasa de falsas aprobaciones y el F1 de challenge frente a verificadores basados en modelos mayores en el mismo conjunto limpio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Split | Overall Acc | Textbook Acc | Sentinel % | Degenerate % | AuditKIT SHA-256 |
+|---|---|---|---|---|---|
+| validation (n=48) | 4.17% (2/48) | 20.00% (2/10) | 100.00% | 0.00% | `781e797efc3463b9` |
+| test (n=55) | 3.64% (2/55) | 11.76% (2/17) | 100.00% | 0.00% | `f6e22dd6625778c7` |
+
+Diagnóstico del verificador en modo standalone y bucle:
+
+| Split | Challenge F1 | False Approval | AgentLoopDetection loop-free |
+|---|---|---|---|
+| validation | 92.61% | 12.96% | 1.00 |
+| test | 84.97% | 24.07% | 1.00 |
+
+Conjunto duro `YimengChen/PhysGym` (38 problemas): 0/38 en todas las ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende enteramente del modelo base tiny-aya-global, cuyas dimensiones no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no disponible; al ser un adaptador de ~0,1 GB, el peso del adaptador en si es despreciable, pero el requisito real lo marca el modelo base.
-- Opciones de despliegue: carga mediante transformers + PEFT (merge o aplicacion en runtime); el uso con vLLM, llama.cpp, Ollama o TGI no esta documentado para este adaptador.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el backbone de 3.35B en FP16 requiere aproximadamente 6.7 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits bajaría a ~3.5 GB y en 4 bits a ~2 GB (no confirmado por el autor).
+- GPU recomendadas: el adaptador es pequeño (0.1 GB) y el backbone cabe en GPUs consumer de 8-12 GB en FP16 con cuidado de memoria; para mayor comodidad, A100 o H100 no son necesarias.
+- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares, siempre que se gestione la memoria del backbone de 3.35B.
+- Opciones de despliegue: transformers + PEFT (formato nativo del adaptador), con posibilidad de fusionar el adaptador en el backbone para usar vLLM, TGI o llama.cpp tras conversión a GGUF (no documentado por el autor).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vital-ar/adversarial-physics-verifier-e4-curated-v3-lora | Adaptador LoRA sobre tiny-aya-global | no disponible (~0,1 GB de pesos) | no disponible | no disponible | Hugging Face, 0 descargas |
-| CohereLabs/tiny-aya-global | Modelo base multilingue | no disponible en la informacion | no disponible | no disponible | Hugging Face (modelo base) |
-| Adaptadores LoRA genericos sobre modelos Aya | Adaptador PEFT | variable | heredado del base | variable | Hugging Face |
+| adversarial-physics-verifier-e4-curated-v3-lora | 3.35B + LoRA r=8 | no disponible | Verificador adversarial de física | cc-by-nc-4.0 | Hugging Face (73 descargas) |
+| CohereLabs/tiny-aya-global (base) | 3.35B | no disponible | Generación multilingüe | no disponible | Hugging Face |
+| aya-expanse-8b | 8B | no disponible | Generación y errores sintéticos | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones suficientes para establecer una comparativa cuantitativa con alternativas concretas. La comparacion queda limitada a la relacion con su modelo base.
+No se dispone de datos de benchmarks comparativos con otros verificadores de física en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: practicamente todos los campos estan marcados como "[More Information Needed]", incluidos licencia, idiomas, datos de entrenamiento y evaluacion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier despliegue en produccion.
-- Sin evaluacion publicada: no existen benchmarks ni resultados de validacion, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinacion: inherente a los modelos generativos de texto y no cuantificado para este adaptador.
-- Sesgos: no documentados; el adaptador hereda los sesgos del modelo base y anade los del dataset de SFT, que no se describe.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma y requiere cargar CohereLabs/tiny-aya-global con la version compatible de PEFT (0.21.2 segun la model card).
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Ambiguedad de proposito: el nombre sugiere una tarea de verificacion de fisica adversarial, pero no hay documentacion que confirme el alcance ni las limitaciones de esa capacidad.
+- Precisión global muy baja en el bucle dual-LoRA: 4.17% en validación y 3.64% en test, lo que indica que el sistema completo rara vez produce soluciones finales correctas.
+- Tasa de falsas aprobaciones significativa: 12.96% en validación y 24.07% en test, es decir, el verificador deja pasar soluciones erróneas en una de cada cuatro en test.
+- 0/38 en el conjunto duro `YimengChen/PhysGym`, lo que evidencia falta de generalización a problemas fuera de distribución.
+- Entrenado únicamente en inglés; no se garantiza comportamiento en castellano ni otros idiomas.
+- Licencia cc-by-nc-4.0: prohíbe uso comercial sin permiso del autor.
+- Riesgo de alucinación en fórmulas y directivas, aunque la curación v3 eliminó fórmulas con solapamiento < 50%.
+- Desbalance de clases extremo (15% APPROVE frente a 85% CHALLENGE), lo que puede sesgar al verificador hacia el rechazo.
+- Dependencia del formato de prompt de `AlignTune` y del prefijo `**Derivation:**\n`; fuera de ese formato el rendimiento puede degradarse.
+- No soporta tool calling, agentes multi-paso generales, visión ni audio.
+- El adaptador no incluye los pesos del backbone; requiere descargar `CohereLabs/tiny-aya-global` por separado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/vital-ar/adversarial-physics-verifier-e4-curated-v3-lora
+- Modelo en Hugging Face: https://huggingface.co/vital-ar/adversarial-physics-verifier-e4-curated-v3-lora
+- Dataset de entrenamiento: https://huggingface.co/datasets/vital-ar/physics-verifier-e4-curated-v3
+- Dataset PhysGym: https://huggingface.co/datasets/YimengChen/PhysGym
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Referencia citada en la model card (Lacoste et al., 2019, Machine Learning Impact calculator): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
+- Repositorio GitHub del proyecto: https://github.com/vital-ar/adversarial_physics_problems_solver
+- Colección de modelos Track 1: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-models-track-1-6af21ed6fe3d3d356ac11bc9
+- Colección de datasets y trazas: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-datasets-and-traces-6af9bd217256661d47a74225

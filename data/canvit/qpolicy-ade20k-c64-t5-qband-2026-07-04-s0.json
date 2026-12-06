@@ -48,5 +48,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Top DEX Aggregator for 2026 - CoinGape",
+      "url": "https://coingape.com/dex-aggregators/",
+      "snippet": "Oct 1, 2026 · DEX aggregator platforms can bridge the knowledge gap and cultivate a community of well-informed and empowered …Read more"
+    },
+    {
+      "title": "DeFi Aggregators Are Reshaping Access to Decentralized Finance: …",
+      "url": "https://www.ccn.com/education/crypto/how-defi-aggregators-are-reshaping-decentralized-finance-access/",
+      "snippet": "Apr 23, 2026 · As DeFi grows more complex, aggregator platforms simplify access, routing billions in trading volume while …Read more"
+    }
+  ]
 }

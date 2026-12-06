@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SenseNova-U1-8B-MoT - Hugging Face",
-      "url": "https://huggingface.co/sensenova/SenseNova-U1-8B-MoT",
-      "snippet": "To test this model, you can use the inference scripts, but with the following parameters: --cfg_scale 1.0 --num_steps 8 . [2026.04.27] Initial release of the weights for SenseNova-U1-8B-MoT-SFT and SenseNova-U1-8B-MoT. [2026.04.27] Initial release of the inference code for SenseNova-U1. 🌟 Overview"
-    },
-    {
-      "title": "README.md · sensenova/SenseNova-U1.5-8B-MoT at main",
-      "url": "https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT/blob/main/README.md",
-      "snippet": "The fastest way to experience SenseNova-U1.5 is through SenseNova-Studio — a 🆓 free online playground where you can try the model directly in your browser, no installation or GPU required."
-    },
-    {
-      "title": "SenseNova-U1.5-8B-MoT · Models",
-      "url": "https://www.modelscope.cn/models/SenseNova/SenseNova-U1.5-8B-MoT",
-      "snippet": "SenseNova-U1.5-8B-MoT English | 简体中文 Overview SenseNova-U1.5-8B-MoT is our latest native unified multimodal checkpoint for more accurate, consistent, reliable, and aesthetically compelling visual creation. Built on NEO-unify, it strengthens the patchify layers, data quality and distribution, task formulation, prompt enhancement, and post-training pipeline. The official release focuses ..."
-    },
-    {
-      "title": "GitHub - OpenSenseNova/SenseNova-U1: SenseNova-U series: Native Unified ...",
-      "url": "https://github.com/OpenSenseNova/SenseNova-U1",
-      "snippet": "🚀 SenseNova U1 is a new series of native multimodal models that unifies multimodal understanding, reasoning, and generation within a monolithic architecture. It marks a fundamental paradigm shift in multimodal AI: from modality integration to true unification. Rather than relying on adapters to translate between modalities, SenseNova U1 models think-and-act across language and vision ..."
-    },
-    {
-      "title": "SenseNova-U1: Unifying Multimodal Understanding and Generation with NEO ...",
-      "url": "https://arxiv.org/html/2605.12500v1",
-      "snippet": "Stage 4: Unified Supervised Fine-Tuning. The full model is fine-tuned on high-quality, instruction-following data spanning both understanding and generation tasks, including multimodal dialogue, image generation, editing, and interleaved data. This stage sharpens instruction alignment and task-specific performance across modalities."
-    }
-  ]
+  "sources": []
 }

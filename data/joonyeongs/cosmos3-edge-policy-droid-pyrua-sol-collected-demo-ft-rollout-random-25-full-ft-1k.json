@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "joonyeongs/cosmos3-edge-policy-droid-pyrua-sol-collected-demo-ft-rollout-random-25-full-ft-1k",
+  "slug": "joonyeongs-cosmos3-edge-policy-droid-pyrua-sol-collected-demo-ft-rollout-random-25-full-ft-1k",
+  "author": "joonyeongs",
+  "url": "https://huggingface.co/joonyeongs/cosmos3-edge-policy-droid-pyrua-sol-collected-demo-ft-rollout-random-25-full-ft-1k",
+  "created_at": "2026-12-06T19:30:53.000Z",
+  "updated_at": "2026-12-06T19:31:38.000Z",
+  "license": "openmdw1.1-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "cosmos",
+  "languages": [],
+  "tags": [
+    "cosmos",
+    "diffusers",
+    "safetensors",
+    "cosmos3_omni",
+    "cosmos3",
+    "policy model",
+    "robolab",
+    "droid",
+    "full-finetune",
+    "base_model:nvidia/Cosmos3-Edge-Policy-DROID",
+    "base_model:finetune:nvidia/Cosmos3-Edge-Policy-DROID",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3859003312,
+  "parameters_human": "3.86B",
+  "storage_bytes": 9154401628,
+  "storage_human": "9.2 GB",
+  "context_length": null,
+  "base_model": "nvidia/Cosmos3-Edge-Policy-DROID",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "(PDF) Privacy-Preserving Zero Knowledge Scheme for Attribute …",
+      "url": "https://www.academia.edu/63560787/Privacy_Preserving_Zero_Knowledge_Scheme_for_Attribute_based_Matchmaking",
+      "snippet": "Zero-knowledge proofs enable the parties to validate possession of their attributes without revealing the actual data, thus preserving …"
+    },
+    {
+      "title": "Zero-Knowledge Authenticated Order Queries and Order Statistics on …",
+      "url": "https://www.researchgate.net/publication/313080800_Zero-Knowledge_Authenticated_Order_Queries_and_Order_Statistics_on_a_List",
+      "snippet": "Jul 12, 2026 · Our first model, called zero-knowledge list (ZKL), generalizes the standard two-party model of membership queries on …"
+    },
+    {
+      "title": "Zero-Knowledge without Proof: Optimal matching | Devpost",
+      "url": "https://devpost.com/software/zero-knowledge-without-proof-optimal-matching",
+      "snippet": "Oct 16, 2022 · Zero-Knowledge without Proof: Optimal matching Right now, other companies try to abstract the purely transactional …"
+    },
+    {
+      "title": "Verifiable Zero-Knowledge Order Queries and Updates for Fully …",
+      "url": "https://oadoi.org/10.1007/978-3-319-44618-9_12",
+      "snippet": "We propose a three-party model for maintaining a dynamic data structure that supports verifiable and privacy-preserving zero …"
+    },
+    {
+      "title": "Zero-shot Knowledge Transfer via Adversarial Belief Matching",
+      "url": "https://proceedings.neurips.cc/paper/2019/file/fe663a72b27bdc613873fbbb512f6f67-Paper.pdf",
+      "snippet": "As such, we believe that a focus on zero-shot knowledge transfer is justified, and our paper makes the following contributions: 1) we …"
+    }
+  ]
+}

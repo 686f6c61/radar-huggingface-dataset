@@ -2,57 +2,60 @@
 
 ## Resumen
 
-Sentence-Mistral-Bi-EN-0.5B-PT es un modelo de embeddings de frases en inglés desarrollado por iamtatsuki05 (proyecto MIREI) que envuelve el modelo base iamtatsuki05/Mistral-Bi-EN-0.5B-PT-stage2 mediante entrenamiento contrastivo débilmente supervisado. Su función es transformar texto en vectores densos de 1.536 dimensiones, pensados para tareas de similitud semántica, recuperación de información (retrieval) y búsqueda semántica. No es un modelo generativo: es un encoder bi-encoder que produce una única representación por secuencia.
+Sentence-Mistral-Bi-EN-0.5B-PT es un modelo de embeddings de frases en ingles construido sobre una arquitectura Mistral de 518 millones de parametros (469 millones sin contar la capa de embeddings). Lo desarrolla iamtatsuki05 dentro de la familia MIREI, un proyecto que compara sistematicamente arquitecturas encoder y decoder para la generacion de representaciones vectoriales de frases. El modelo transforma texto en vectores densos de 1.536 dimensiones mediante mean pooling, pensados para tareas de similitud semantica, recuperacion de informacion y busqueda semantica.
 
-La arquitectura subyacente es Mistral (transformer decoder adaptado a extracción de características con pooling de medias), con 518.702.592 parámetros totales (469M sin contar embeddings) y una longitud máxima de secuencia de 8.192 tokens. El vocabulario es el tokenizer de Mistral con 32.000 entradas y la codificación posicional es RoPE. Está entrenado exclusivamente en inglés y se distribuye bajo licencia MIT.
+El modelo parte de un checkpoint intermedio (Mistral-Bi-EN-0.5B-PT-stage2) y se entrena con aprendizaje contrastivo debilmente supervisado sobre los subconjuntos debilmente supervisados del dataset sentence-transformers/embedding-training-data, que suman aproximadamente 16,1 millones de pares de entrenamiento. Emplea el tokenizer de Mistral con un vocabulario de 32.000 tokens y codificacion posicional RoPE, con una longitud maxima de secuencia de 8.192 tokens.
 
-Su relevancia radica en formar parte de una serie homogénea de encoders de ~0,5B parámetros (ModernBERT, Llama, Sarashina, Qwen2.5, InstructLM y Mistral) entrenados con la misma receta sobre aproximadamente 16,1 millones de pares de entrenamiento, lo que permite comparar arquitecturas en condiciones controladas. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su adopción en producción es todavía marginal.
+Su relevancia radica en que demuestra que un modelo decoder de tipo Mistral, adaptado mediante tecnicas de llm2vec y entrenamiento contrastivo, puede producir embeddings competitivos con solo 0,5B de parametros y bajo licencia MIT, lo que facilita su uso comercial y su despliegue en infraestructura modesta. Forma parte de una serie de siete variantes con recetas identicas sobre arquitecturas distintas (ModernBERT, Llama, Qwen2.5, Sarashina, InstructLM), lo que permite comparar el comportamiento de cada familia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral (transformer decoder adaptado a embeddings, pooling de medias) |
-| Parametros totales | 518.702.592 (469M sin embeddings) |
+| Arquitectura | Mistral (decoder transformer) adaptada a embeddings de frases |
+| Parametros totales | 518.702.592 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin GGUF publicado) |
-| Idiomas soportados | inglés |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF no publicada) |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería sentence-transformers, requiere trust_remote_code) |
-| Dimension del embedding | 1.536 |
-| Metrica de similitud | coseno |
-| Tokenizer | Mistral, vocabulario de 32.000 |
+| Formato de pesos | safetensors |
+| Dimension de embedding | 1.536 (mean pooling) |
+| Metrica de similitud | Coseno |
+| Tokenizer | Mistral, vocabulario de 32.000 tokens |
 | Codificacion posicional | RoPE |
-| Modelo base | iamtatsuki05/Mistral-Bi-EN-0.5B-PT-stage2 |
-| Tamano del repo | 2,1 GB |
+| Parametros sin embeddings | 469M |
+| Tamano del repositorio | 2,1 GB |
+| Libreria | sentence-transformers (>=4.1.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone Mistral de ~0,5B parámetros y se convierte en un bi-encoder de frases mediante pooling de medias sobre las representaciones del transformer, generando un vector de 1.536 dimensiones por secuencia. La longitud máxima de entrada es de 8.192 tokens, con RoPE como codificación posicional, lo que permite manejar documentos largos sin truncamiento agresivo. El tokenizer es el nativo de Mistral con 32.000 tokens.
+El modelo se basa en la arquitectura Mistral, un transformer decoder con atencion causal y RoPE. Para convertirlo en un encoder de frases se aplica la receta llm2vec, que adapta el decoder a producir representaciones bidireccionales utiles para similitud semantica, y posteriormente se entrena con objetivos contrastivos. La salida se obtiene mediante mean pooling sobre las representaciones de los tokens, generando un vector de 1.536 dimensiones que se normaliza para usar similitud coseno.
 
-El entrenamiento consiste en ajuste contrastivo débilmente supervisado sobre los subconjuntos débilmente supervisados del dataset sentence-transformers/embedding-training-data, con aproximadamente 16,1 millones de pares. No se documenta en la información disponible el uso de RLHF, DPO ni una fase de instrucción específica; el autor describe la receta como "weakly supervised contrastive training". La serie MIREI aplica exactamente la misma receta a siete arquitecturas distintas para analizar el efecto de la arquitectura encoder/decoder en la calidad de los embeddings de frase, trabajo publicado en NLP2026.
+El entrenamiento contrastivo es debilmente supervisado y utiliza los subconjuntos debilmente supervisados de sentence-transformers/embedding-training-data, con alrededor de 16,1 millones de pares. No se detalla en la informacion disponible el numero exacto de tokens procesados ni la composicion pormenorizada del dataset, ni si se aplicaron fases de RLHF o DPO. La model card referencia dos trabajos academicos (NLP2026 y arXiv 2611.41554) que analizan por que los embeddings basados en decoders funcionan bien y comparan arquitecturas encoder frente a decoder bajo condiciones controladas.
+
+La serie MIREI mantiene una receta identica sobre siete arquitecturas distintas, lo que constituye una innovacion metodologica: permite aislar el efecto de la arquitectura (ModernBERT, Llama, Mistral, Qwen2.5, Sarashina, InstructLM) manteniendo constantes los datos y el procedimiento de entrenamiento. El modelo soporta atencion con flash-attention 2 para acelerar la inferencia.
 
 ## Capacidades
 
-- Generación de embeddings de frase en inglés de 1.536 dimensiones con normalización opcional y similitud coseno.
-- Recuperación de información (retrieval) densa: codificación independiente de consultas y documentos para búsqueda semántica.
-- Similitud semántica entre pares de textos y clustering de documentos.
-- Extracción de características (feature-extraction) mediante pipeline de transformers.
-- Soporte de secuencias de hasta 8.192 tokens, adecuado para pasajes largos.
-- Compatible con text-embeddings-inference y endpoints de Hugging Face (tag endpoints_compatible).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un encoder, no un modelo generativo.
-- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
+- Generacion de embeddings de frases en ingles de 1.536 dimensiones para similitud semantica y recuperacion.
+- Extraccion de caracteristicas (feature-extraction) y representaciones densas de texto.
+- Busqueda semantica y recuperacion de documentos (retrieval) mediante similitud coseno.
+- Calculo de similitud entre frases y agrupamiento semantico.
+- Soporte de secuencias de hasta 8.192 tokens, adecuado para documentos y parrafos largos.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: indexar manuales y código en una base vectorial usando los embeddings de 1.536 dimensiones y recuperar pasajes relevantes por similitud coseno, aprovechando la ventana de 8.192 tokens para fragmentos largos.
-- Motor de preguntas y respuestas sobre base documental (RAG): codificar los chunks de conocimiento y las consultas del usuario por separado para alimentar un LLM generativo con el contexto recuperado.
-- Deduplicación y clustering de textos: agrupar artículos, tickets o reseñas similares calculando la matriz de similitud coseno entre embeddings normalizados.
-- Recomendación de contenido: emparejar descripciones de productos o artículos con perfiles de usuario representados como texto, usando la similitud entre embeddings.
-- Clasificación zero-shot por prototipos: construir embeddings de etiquetas descriptivas y asignar la clase más cercana a cada documento, útil cuando no hay datos etiquetados.
-- Filtrado de spam o contenido duplicado en pipelines de ingesta: comparar cada documento entrante contra un corpus de referencia con umbral de similitud coseno.
-- Evaluación comparativa de arquitecturas: al compartir receta con la serie MIREI, sirve como baseline controlado para experimentos sobre encoders de ~0,5B.
+- Busqueda semantica en documentacion tecnica: indexar fragmentos de manuales o documentacion de API y recuperar los mas relevantes para una consulta en lenguaje natural, aprovechando la ventana de 8.192 tokens para chunks amplios.
+- Sistemas RAG (retrieval-augmented generation): generar embeddings de fragmentos de conocimiento y de la pregunta del usuario para alimentar un LLM generativo con el contexto adecuado, con un coste computacional bajo gracias a los 0,5B de parametros.
+- Deduplicacion y agrupamiento de contenido: calcular similitud coseno entre articulos, tickets o resenas para detectar duplicados o agrupar temas afines.
+- Clasificacion zero-shot por similitud: comparar la representacion de un texto con descripciones de categorias para asignar etiquetas sin entrenamiento adicional.
+- Motor de recomendacion basado en contenido: representar items (noticias, productos, publicaciones) y calcular afinidad con el perfil del usuario codificado como embedding.
+- Moderacion y filtrado semantico: comparar mensajes entrantes con patrones de referencia para detectar contenido similar a casos conocidos.
+- Evaluacion de calidad de traducciones o resumenes: medir la similitud semantica entre el texto generado y una referencia mediante embeddings.
 
 ## Benchmarks y rendimiento
 
@@ -60,43 +63,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 1,1 GB solo para pesos (518M parámetros × 2 bytes), más overhead de activaciones y del runtime; en la práctica, entre 1,5 y 3 GB según el tamaño de lote y la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para lotes pequeños; A100, H100 o L40S para indexación masiva con alto throughput.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti, RTX 4070, RTX 4090 y similares; también en GPUs de 8 GB con lotes moderados.
-- Opciones de despliegue: sentence-transformers (librería nativa), transformers con trust_remote_code, text-embeddings-inference (tag endpoints_compatible), vLLM no aplica por ser encoder; llama.cpp/Ollama no tienen pesos GGUF publicados.
-- Requisitos de software declarados: sentence-transformers >= 4.1.0, transformers >= 4.51.0, accelerate >= 1.6.0, sentencepiece >= 0.2.0 y flash-attn >= 2.7.3 (este último para la ruta de atención con flash_attention_2).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 1,1 GB para los pesos (518M parametros) mas overhead de activaciones; en la practica, entre 2 y 4 GB segun el tamano de lote y la longitud de secuencia.
+- Cabe holgadamente en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090 y superiores.
+- GPUs de datacenter recomendadas para alto throughput: A100, H100, L4 o T4 para despliegues economicos.
+- Opciones de despliegue: sentence-transformers (libreria nativa), text-embeddings-inference (TEI), Hugging Face Inference Endpoints. No se ha publicado version GGUF para llama.cpp u Ollama.
+- Requiere flash-attn >= 2.7.3 para la implementacion de atencion recomendada, aunque puede ejecutarse con atencion estandar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Dimension | Licencia |
 |---|---|---|---|---|---|
-| Sentence-Mistral-Bi-EN-0.5B-PT (este) | Mistral | 518M (469M sin emb.) | 8.192 | MIT | Hugging Face, 0 descargas |
-| Sentence-ModernBERT-EN-0.5B-PT | ModernBERT | 677M (546M sin emb.) | no disponible | MIT (misma serie) | Hugging Face |
-| Sentence-Llama-Bi-EN-0.5B-PT | Llama | 661M (530M sin emb.) | no disponible | MIT (misma serie) | Hugging Face |
-| Sentence-Qwen2.5-Bi-EN-0.5B-PT | Qwen2.5 | 494M (357M sin emb.) | no disponible | MIT (misma serie) | Hugging Face |
+| Sentence-Mistral-Bi-EN-0.5B-PT (este) | Mistral | 518M (469M sin emb.) | 8.192 | 1.536 | MIT |
+| Sentence-ModernBERT-EN-0.5B-PT | ModernBERT | 677M (546M sin emb.) | no disponible | no disponible | MIT |
+| Sentence-Llama-Bi-EN-0.5B-PT | Llama | 661M (530M sin emb.) | no disponible | no disponible | MIT |
+| Sentence-Qwen2.5-Bi-EN-0.5B-PT | Qwen2.5 | 494M (357M sin emb.) | no disponible | no disponible | MIT |
 
-Los cuatro modelos comparten la misma receta de entrenamiento débilmente supervisado sobre ~16,1M pares, por lo que la comparación aísla el efecto de la arquitectura. No se dispone de resultados de benchmarks que permitan ordenar su rendimiento relativo.
+Los cuatro modelos comparten la misma receta de entrenamiento debilmente supervisado sobre aproximadamente 16,1 millones de pares, lo que permite una comparacion controlada por arquitectura. No se dispone de resultados de benchmarks que permitan comparar el rendimiento empirico entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no se declara soporte de otros idiomas, por lo que su uso en castellano produciría embeddings de baja calidad.
-- Es un encoder, no un generador: no puede responder preguntas ni producir texto; debe combinarse con un LLM para tareas de RAG.
-- Riesgo de sesgos heredados del corpus de entrenamiento (sentence-transformers/embedding-training-data) y del modelo base Mistral, sin documentación de mitigación en la model card.
-- Riesgo de falsos positivos en similitud cuando los textos comparten vocabulario pero difieren en significado; conviene calibrar umbrales con datos propios.
-- La longitud efectiva de contexto puede degradarse en los extremos de la ventana de 8.192 tokens; no hay evaluación publicada al respecto.
-- Requiere trust_remote_code=True y código personalizado (tag custom_code), lo que implica revisar el código remoto antes de desplegar en producción.
-- No hay pesos GGUF ni quantizaciones publicadas, lo que limita el despliegue en CPU o en GPUs de gama muy baja.
-- Adopción nula en el momento de la consulta (0 descargas, 0 likes): sin validación comunitaria ni informes de terceros.
-- Licencia MIT permite uso comercial sin restricciones adicionales, pero no exime de las obligaciones de atribución de las licencias del modelo base y del dataset.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado ni evaluado.
+- Al ser un modelo de embeddings y no generativo, no puede producir texto, razonar de forma multi-paso ni invocar herramientas.
+- Riesgo de sesgos heredados de los datos de entrenamiento debilmente supervisados; no se documenta una evaluacion de sesgos.
+- La supervision debil puede introducir ruido en las representaciones y afectar a la precision en dominios muy especializados.
+- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de su calidad frente a alternativas establecidas.
+- La licencia MIT permite uso comercial sin restricciones adicionales, pero conviene verificar las condiciones de los datos de entrenamiento subyacentes.
+- Requiere trust_remote_code=True y versiones especificas de sentence-transformers (>=4.1.0) y transformers (>=4.51.0), lo que puede complicar la integracion en entornos con dependencias fijas.
+- No hay versiones cuantizadas publicadas (GGUF, ONNX), lo que limita el despliegue en CPU o en entornos sin GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Sentence-Mistral-Bi-EN-0.5B-PT
 - Modelo base (stage2): https://huggingface.co/iamtatsuki05/Mistral-Bi-EN-0.5B-PT-stage2
-- Colección MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
+- Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
 - Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
 - Dataset de entrenamiento: https://huggingface.co/datasets/sentence-transformers/embedding-training-data
-- README en japonés: README_JA.md (en el repositorio del modelo)
-- Cita académica: Okada, R. y Sugimoto, T., "同一条件下における Encoder/Decoder アーキテクチャによる文埋め込みの性能分析", NLP2026 (言語処理学会第32回年次大会)
-- Licencia MIT: https://opensource.org/license/mit/
+- Paper arXiv: https://arxiv.org/abs/2611.41554
+- README en japones: README_JA.md (en el repositorio del modelo)
+- Modelos de la serie: Sentence-ModernBERT-EN-0.5B-PT, Sentence-Llama-Bi-EN-0.5B-PT, Sentence-Sarashina-Bi-EN-0.5B-PT, Sentence-Qwen2.5-Scratch-Bi-EN-0.5B-PT, Sentence-Qwen2.5-Bi-EN-0.5B-PT, Sentence-InstructLM-Bi-EN-0.5B-PT (todos bajo https://huggingface.co/iamtatsuki05/)

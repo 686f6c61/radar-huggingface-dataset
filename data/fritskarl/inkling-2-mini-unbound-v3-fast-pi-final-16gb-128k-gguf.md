@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF es una cuantizacion GGUF del checkpoint Inkling 2 Mini en su variante Unbound v3, optimizada por el usuario fritskarl para ejecutar un agente de programacion (pi) en una GPU de consumo de 16 GB con contexto completo de 128K y un modelo borrador (drafter) de decodificacion especulativa en la misma tarjeta. El modelo subyacente procede de thinkingmachines/Inkling-2-Mini y ha sido adaptado sucesivamente por nokeepai (eliminacion de rechazos, "Unbound"), harness-hub (adaptador pi) e incoai (drafter DFlash 2), ademas de apoyarse en el trabajo de cuantizacion de Lucebox.
+Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF es una cuantización GGUF publicada por el usuario fritskarl, pensada para ejecutar un agente de programación (pi) sobre una GPU de consumo de 16 GB con una ventana de contexto de 128K. No es un modelo entrenado desde cero, sino una compilación de pesos derivada de varios checkpoints encadenados: la base thinkingmachines/Inkling-2-Mini, la variante sin restricciones nokeepai/Inkling-2-Mini-Unbound, el adaptador de agente harness-hub/Inkling-2-Mini-pi-adapted, el drafter incoai/Inkling-2-Mini-DFlash2 y el empaquetado Lucebox/LuceLoop-26B-Fast-GGUF. El autor aplica una cuantización por capas (Q3mix, 10,3 GiB) en lugar de un IQ3_M uniforme, liberando 1,7 GiB que permiten alojar el drafter de decodificación especulativa junto al modelo y el contexto completo en VRAM.
 
-La relevancia de esta ficha no esta en el checkpoint base sino en el empaquetado: un mapa de cuantizacion por capa (Q3mix) que reduce el peso del modelo a 10,3 GiB frente a los 12,0 GiB de una cuantizacion IQ3_M convencional, liberando 1,7 GiB que permiten alojar el drafter y la cache KV de 128K dentro de los 16 GB de VRAM. Segun el autor, el resultado son turnos de agente de aproximadamente 2,4 segundos en una RTX 5060 Ti, con todo el estado residente en la GPU.
+El resultado es un artefacto orientado a un caso de uso muy concreto: agentes autónomos de código que necesitan contexto largo, llamadas a herramientas y velocidad por turno. Según la model card, el conjunto completo ocupa 14,5 GB en una RTX 5060 Ti de 16 GB con contexto de 128K y drafter activo, y alcanza 2,3-2,5 s por turno en PolyStrata frente a 3,3-3,5 s en llama.cpp. El modelo está marcado como uncensored (sin rechazos) y su licencia es Apache 2.0.
 
-La licencia declarada es Apache 2.0, aunque el autor advierte explicitamente de que la variante Unbound elimina los rechazos de seguridad y sigue instrucciones daninas, por lo que la responsabilidad de filtrado recae en quien despliega el modelo. El soporte de idiomas no esta documentado en la informacion disponible.
+La relevancia actual reside en la técnica de empaquetado: demuestra cómo ajustar cuantización selectiva, decodificación especulativa y caché de prompt para que un modelo de decenas de miles de millones de parámetros con contexto de 128K funcione en una sola tarjeta consumer, algo que con cuantizaciones uniformes deja sin espacio al drafter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), etiqueta `inkling2_loop` en llama.cpp |
-| Parametros totales | 494.491.136 (dato de safetensors del repo); el nombre comercial del base alude a 26B, discrepancia no aclarada en la informacion disponible |
+| Arquitectura | Transformer MoE con bucle (tag `inkling2_loop`); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 494.491.136 (dato safetensors del repo); el nombre comercial "26B" aparece en el modelo base LuceLoop-26B, discrepancia no aclarada en la informacion disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q3mix por capa (mapa por tensor), IQ3_M (build alternativo), Q8_0 para el drafter |
+| Tipos de cuantizacion | Q3mix (mapa por capas, 10,3 GiB); drafter en Q8_0 (0,5 GiB); existe una variante IQ3_M (12,0 GiB) del mismo checkpoint |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); drafter en safetensors convertido a GGUF Q8_0 |
+| Formato de pesos | GGUF (llama.cpp); drafter safetensors convertido a GGUF Q8_0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos segun la etiqueta `moe` y el identificador de familia `inkling2_loop` que emplea llama.cpp para cargarlo. La informacion disponible no detalla el numero de expertos, la proporcion de parametros activos, el volumen de tokens de entrenamiento ni la composicion del dataset. Tampoco se documentan las fases de alineacion (RLHF, DPO) del checkpoint original de thinkingmachines.
+El checkpoint subyacente pertenece a la familia Inkling-2-Mini, etiquetada como MoE y con un esquema de bucle (`inkling2_loop`) que el motor PolyStrata implementa de forma nativa para GGUFs de este tipo. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card solo indica la cadena de modelos base y que el adaptador `pi` proviene de harness-hub.
 
-La innovacion tecnica de esta publicacion es el pipeline de cuantizacion y el empaquetado para inferencia. El autor aplica un mapa de tipos por tensor (`quant-map.txt`, usable con `llama-quantize --tensor-type-file`) que asigna precision de forma diferenciada por capa, logrando 10,3 GiB con una calidad que describe como "casi la misma" que IQ3_M. Sobre ese ahorro se anade el drafter DFlash 2 de incoai, cuantizado a Q8_0, que habilita decodificacion especulativa. El autor tambien cita el uso de imatrix y de la etiqueta `polystrata`, un motor alternativo a llama.cpp con nucleos tensoriales FP4 en GPUs RTX 50 que, segun sus mediciones, reduce un 30 % el tiempo por turno.
+La innovación técnica de esta publicación no está en el entrenamiento sino en el empaquetado: una cuantización por tensor (`quant-map.txt` para `llama-quantize --tensor-type-file`) que reduce el tamaño a 10,3 GiB manteniendo calidad "casi idéntica" al IQ3_M según el autor, y la integración de un drafter de decodificación especulativa (DFlash 2 de incoai, Apache 2.0) convertido con el conversor de llama.cpp y cuantizado a Q8_0. El conjunto se acompaña de `pi-warm-compact`, una herramienta que elimina la pausa de compactación de conversación (de 48-93 s a 0 s).
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento agentico multi-paso: el autor lo evalua con el agente de programacion pi en modo de pensamiento `high` durante 170 a 330 turnos por ejecucion.
-- Generacion de codigo y documentacion: la tarea de referencia consiste en escribir docstrings y tests para 80 modulos Python.
-- Uso de herramientas (tool calling) a traves del harness pi, que ejecuta herramientas entre turnos del modelo.
-- Contexto largo efectivo: 128K tokens con compactacion de conversacion a mitad de tarea, manteniendo 8 de 8 hechos plantados segun el autor.
-- Decodificacion especulativa mediante el drafter DFlash 2 (solo en llama.cpp; PolyStrata descarga su propia version).
-- Modo sin censura: la variante Unbound elimina los rechazos y sigue instrucciones daninas.
-- Capacidades multimodales: no disponibles (el flag de vision se desactiva explicitamente en la configuracion de PolyStrata).
-- Soporte multilingue: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno con contexto de hasta 128K tokens.
+- Agente de programación autónomo: escritura de docstrings, tests y edición de módulos Python en tareas de múltiples pasos.
+- Soporte de tool calling / function calling (integrado en el harness `pi`).
+- Razonamiento multi-paso con modo de pensamiento configurable (`thinking high` en las pruebas del autor).
+- Decodificación especulativa mediante drafter DFlash 2 para acelerar la generación.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión: no soportada (la configuración de PolyStrata indica `--vision no`; la model card especifica "Text only").
+- Modo uncensored: elimina los rechazos del modelo base y sigue instrucciones dañinas.
 
 ## Casos de uso
 
-- Agente de programacion autonomo en estacion de trabajo: con 128K de contexto y un drafter en la misma GPU de 16 GB, el modelo puede recorrer repositorios de decenas de modulos, escribir tests y docstrings y ejecutar herramientas entre turnos con latencias de unos 2,4 s por paso en una RTX 5060 Ti, segun las mediciones del autor.
-- Tareas largas con compactacion de contexto: el benchmark del autor simula un agente que compacta la conversacion a mitad de ejecucion; el modelo conserva hechos plantados (8 de 8) tras la compactacion, lo que lo hace apto para sesiones de refactorizacion prolongadas.
-- Generacion de tests automatizados en CI: integrado mediante el harness pi o una API compatible con endpoints, el modelo puede generar suites de pruebas para modulos Python antes de fusionar cambios, aprovechando el tool calling para ejecutar y validar los tests generados.
-- Asistencia de codigo en local sin conexion: al ser un GGUF que cabe entero en una GPU de consumo, permite desplegar un asistente de codigo en equipos sin acceso a la nube, con pesos bajo licencia Apache 2.0.
-- Investigacion sobre cuantizacion y decodificacion especulativa: el repo incluye el mapa de cuantizacion por tensor y mediciones comparativas entre PolyStrata y llama.cpp, lo que lo convierte en material de referencia para estudiar el equilibrio entre tamano, calidad y velocidad en GPUs de 16 GB.
-- Evaluacion de robustez y seguridad: la variante Unbound, sin rechazos, sirve para probar filtros y clasificadores de seguridad propios en un entorno controlado, ya que el autor advierte que el modelo seguira instrucciones daninas.
-- Procesamiento de documentos largos en local: la ventana de 128K permite resumir o extraer informacion de codebases y documentos extensos en una sola pasada, siempre que se acepte el riesgo de alucinacion del checkpoint.
+- Agente de código en producción: integrado en el harness `pi` o similar, el modelo escribe docstrings y tests para decenas de módulos Python, ejecuta herramientas y mantiene 8 de 8 hechos plantados a través de la compactación de contexto, gracias a la ventana de 128K y a `pi-warm-compact`.
+- Asistente de refactorización sobre repositorios grandes: la ventana de 128K permite cargar varios ficheros y el historial de cambios en una sola sesión, evitando trocear el contexto y perder coherencia entre módulos.
+- Automatización de CI/CD con tool calling: el modelo puede invocar comandos, leer resultados de tests y corregir fallos en bucle, integrándose en pipelines que requieran un agente que actúe sobre el sistema de ficheros.
+- Despliegue en estación de trabajo con GPU consumer: una RTX 5060 Ti de 16 GB ejecuta el modelo completo con contexto de 128K y drafter en 14,5 GB, lo que permite tener un agente local sin depender de APIs externas.
+- Generación de pruebas unitarias a escala: sobre un conjunto de módulos, el modelo produce tests ejecutables y verifica que pasan, reduciendo el trabajo manual de cobertura.
+- Investigación sobre cuantización selectiva: el mapa por capas y los datos de s/turno sirven como referencia para estudiar el equilibrio entre tamaño, calidad y velocidad en GPUs de gama media.
+- Escenarios que requieren baja latencia por turno: con 2,3-2,5 s por turno en PolyStrata, es adecuado para agentes interactivos donde el usuario espera respuestas en segundos.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks academicos (MMLU, HumanEval, GSM8K). Los datos disponibles son mediciones de velocidad de su propio benchmark de agente (pi escribiendo docstrings y tests para 80 modulos Python, pensamiento `high`, contexto 128K) en una RTX 5060 Ti de 16 GB:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card aporta métricas propias de la tarea `pi-warm-compact` (docstrings y tests para 80 módulos Python, thinking high, 128K), medidas en una RTX 5060 Ti 16 GB:
 
-| Configuracion | s/turno | Pausa en compactacion | VRAM en uso |
-|---|---:|---:|---|
-| Este archivo en PolyStrata, con pi-warm-compact | 2,48 / 2,26 / 2,40 | 0 s | 14,5 GB |
-| Este archivo en PolyStrata, sin pi-warm-compact | 2,37 / 2,85 | 48-51 s | 14,5 GB |
-| Este archivo en llama.cpp + DFlash 2, con pi-warm-compact | 3,40 / 3,45 / 3,32 | 0 s | 15,4 GB |
-| IQ3_M (12,0 GiB) en llama.cpp, sin drafter, con pi-warm-compact | 5,31 | 0 s | 15,7 GB |
-| IQ3_M en llama.cpp, sin drafter ni warm-compact | 5,30 | 93 s | 15,7 GB |
+| Configuracion | s/turno | Pausa en compactacion | Primer turno tras compactar | Duracion total (turnos) | VRAM usada |
+|---|---:|---:|---:|---|---|
+| Este fichero en PolyStrata, con pi-warm-compact | 2,48 / 2,26 / 2,40 | 0 s | 12 / 17 / 13 s | 436 s (176) / 737 s (326) / 423 s (177) | 14,5 GB |
+| Este fichero en PolyStrata, sin pi-warm-compact | 2,37 / 2,85 | 48 / 51 s | 20 / 20 s | 773 s (327) / 704 s (247) | 14,5 GB |
+| Este fichero en llama.cpp + DFlash 2, con pi-warm-compact | 3,40 / 3,45 / 3,32 | 0 s | 11 / 7 / 7 s | 1.150 s (338) / 871 s (253) / 1.062 s (320) | 15,4 GB |
+| IQ3_M en llama.cpp, sin drafter, con pi-warm-compact | 5,31 | 0 s | 15 s | 1.308 s (247) | 15,7 GB |
+| IQ3_M en llama.cpp, sin drafter ni pi-warm-compact | 5,30 | 93 s | 35 s | 877 s (166) | 15,7 GB |
 
-Segun el autor, todas las ejecuciones superaron los tests y conservaron 8 de 8 hechos plantados tras la compactacion. PolyStrata resulta un 30 % mas rapido por turno que llama.cpp con el mismo archivo y drafter. En un Mac M3 Max, el build oQ4e del mismo checkpoint alcanza 2,45-2,98 s/turno en oMLX + Splash.
+Todas las ejecuciones superaron los tests y conservaron 8 de 8 hechos plantados tras la compactación. En Mac, la build oQ4e del mismo checkpoint logra 2,45-2,98 s/turno en M3 Max con oMLX + Splash, frente a 5,6-6,1 del IQ3_M en PolyStrata Metal beta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,5 GB en PolyStrata y 15,4 GB en llama.cpp, incluyendo modelo, contexto de 128K y drafter; el archivo del modelo pesa 10,3 GiB y el drafter Q8_0 unos 0,5 GiB.
-- GPU de referencia del autor: NVIDIA RTX 5060 Ti de 16 GB, con todo el estado residente en la tarjeta y sin derrame a RAM del sistema.
-- GPU recomendadas: cualquier NVIDIA con 16 GB o mas de VRAM; en tarjetas RTX 50 el autor recomienda PolyStrata por sus nucleos tensoriales FP4.
-- Cabe en GPU de consumo: si, en RTX 5060 Ti de 16 GB segun las mediciones; el build IQ3_M de 12,0 GiB tambien cabe pero deja solo 0,6 GB libres, sin espacio para el drafter.
-- Opciones de despliegue: PolyStrata (recomendado por el autor, un request a la vez, estado experimental para Inkling) y llama.cpp b12898 con el drafter DFlash 2; no se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: 2,26-2,48 s por turno de agente en PolyStrata y 3,32-3,45 s en llama.cpp con drafter; sin drafter y con IQ3_M, 5,3 s por turno. No se publican cifras de tokens por segundo.
-- En Mac: usar el build oQ4e con oMLX + Splash; el autor no recomienda el IQ3_M sobre PolyStrata Metal (5,6-6,1 s/turno).
+- VRAM: 14,5 GB con modelo + contexto 128K + drafter en PolyStrata; 15,4 GB en llama.cpp con drafter. El IQ3_M sin drafter ocupa 15,7 GB.
+- GPU probada: NVIDIA RTX 5060 Ti 16 GB (Linux). PolyStrata aprovecha tensor cores FP4 en tarjetas RTX 50.
+- Cabe en GPU consumer de 16 GB; no hay datos para tarjetas de 8 o 12 GB, que previsiblemente no admitirían el contexto completo con drafter.
+- Despliegue recomendado: PolyStrata 0.2.20-poly.8 o superior (motor propio para GGUFs `inkling2_loop`, una petición a la vez, descarga su propio drafter). Alternativa: llama.cpp b12898 o superior con el drafter Q8_0 adjunto.
+- En Mac: usar la build oQ4e con oMLX + Splash; no hay datos de este Q3mix en Apple Silicon.
+- Latencia: 2,3-2,5 s/turno en PolyStrata y 3,3-3,5 s/turno en llama.cpp sobre RTX 5060 Ti. Throughput en tokens/s no disponible.
+- Windows: el instalador `START-HERE.bat` acepta las mismas opciones, pero el autor solo lo probó en Linux.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento citado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este build (Q3mix + DFlash 2) | 494 M declarados en safetensors (base comercializado como 26B) | 128K | 2,26-2,48 s/turno en PolyStrata; 3,32-3,45 en llama.cpp | Apache 2.0 | GGUF en Hugging Face |
-| Build IQ3_M del mismo autor | igual | 128K | 5,30-5,31 s/turno en llama.cpp, sin espacio para drafter | Apache 2.0 | GGUF en Hugging Face |
-| Build oQ4e del mismo autor | igual | no disponible | 2,45-2,98 s/turno en M3 Max (oMLX + Splash) | Apache 2.0 | MLX en Hugging Face |
+| Este fichero (Q3mix) | 494 M (safetensors declarado) | 128K | Apache 2.0 | GGUF | Cuantización por capas + drafter; 2,3-2,5 s/turno en PolyStrata |
+| Inkling-2-Mini-Unbound-v3-Fast-pi-final IQ3_M | mismo checkpoint | 128K | Apache 2.0 | GGUF | 12,0 GiB; sin espacio para drafter en 16 GB; 5,3 s/turno en llama.cpp |
+| Inkling-2-Mini-Unbound-v3-Fast-pi-final oQ4e | mismo checkpoint | 128K | Apache 2.0 | MLX | Orientado a Mac; 2,45-2,98 s/turno en M3 Max |
+| Inkling-2-Mini (base, thinkingmachines) | no disponible | no disponible | no disponible | no disponible | Modelo original sin adaptador `pi` ni uncensoring |
 
-No se dispone de datos para comparar con modelos de otras familias de tamano o tarea similares; la informacion proporcionada solo permite contrastar los distintos empaquetados del mismo checkpoint.
+No se dispone de datos de benchmarks estándar ni de comparación con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la variante Unbound elimina los rechazos y sigue instrucciones daninas; el autor delega en el usuario la responsabilidad de uso y el filtrado de la aplicacion.
-- Pruebas limitadas: una sola maquina, diez ejecuciones de agente autonomo a 128K y las mediciones de cuantizacion; el checkpoint base se probo mas en el build oQ4e para MLX.
-- Discrepancia de tamano: los safetensors declaran 494.491.136 parametros mientras el nombre comercial del base alude a 26B; la informacion no aclara si se trata de parametros activos, de un error de etiquetado o de otra convencion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el benchmark del autor mide retencion de hechos plantados, no veracidad general.
-- Idiomas: sin documentar; no hay garantia de calidad fuera del ingles.
-- Solo texto: la vision se desactiva explicitamente en la configuracion recomendada.
-- Rendimiento dependiente del motor: PolyStrata esta en estado experimental para Inkling y sirve una peticion a la vez, lo que limita el despliegue multiusuario.
-- Calidad de cuantizacion: el autor afirma calidad "casi la misma" que IQ3_M sin publicar metricas de perplejidad ni evaluaciones estandar.
-- Trazabilidad de licencias: al encadenar cinco modelos base de terceros, conviene verificar las condiciones de cada uno antes de un uso comercial, aunque la licencia declarada del empaquetado sea Apache 2.0.
+- Modelo uncensored: Unbound elimina los rechazos y sigue instrucciones dañinas; el usuario es responsable del uso y del filtrado necesario en su aplicación.
+- Pruebas limitadas: una sola máquina, diez ejecuciones de agente a 128K (cinco en PolyStrata, tres en llama.cpp con este fichero, dos con IQ3_M en llama.cpp) y las mediciones de cuantización; el checkpoint se probó más en la build oQ4e MLX.
+- Discrepancia de tamaño: el dato safetensors declara 494 millones de parámetros, mientras el nombre del modelo base menciona 26B; no se aclara en la información disponible y conviene verificar antes de dimensionar infraestructura.
+- Solo texto: sin visión ni audio.
+- Idiomas soportados no documentados; no se garantiza calidad fuera del inglés.
+- PolyStrata es experimental para Inkling y sirve una petición a la vez, lo que limita el despliegue multiusuario.
+- Riesgo de alucinación inherente a los modelos generativos; no hay evaluación específica publicada.
+- Dependencia de versiones concretas (PolyStrata 0.2.20-poly.8, llama.cpp b12898, pi 1.7.0); cambios de versión pueden alterar el rendimiento medido.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los adaptadores pueden tener condiciones adicionales no detalladas aquí.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF
-- Build IQ3_M del mismo autor: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF
-- Build oQ4e para Mac: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e
-- Modelo base Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Modelo en Hugging Face: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF
+- Variante IQ3_M: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF
+- Variante oQ4e (MLX, Mac): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e
+- Drafter DFlash 2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Modelo base sin restricciones: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
 - Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Adaptador pi: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- Drafter DFlash 2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Base de cuantizacion LuceLoop: https://huggingface.co/Lucebox/LuceLoop-26B-Fast-GGUF
+- Empaquetado LuceLoop: https://huggingface.co/Lucebox/LuceLoop-26B-Fast-GGUF
 - Motor PolyStrata: https://github.com/simplexai-labs/PolyStrata
 - Agente pi: https://github.com/earendil-works/pi
 - Benchmark pi-warm-compact: https://github.com/fritskarl/pi-warm-compact

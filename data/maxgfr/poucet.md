@@ -2,112 +2,107 @@
 
 ## Resumen
 
-Poucet-30 es un modelo de lenguaje de 29,9 millones de parámetros desarrollado por el autor independiente maxgfr, orientado a la investigación en memoria episódica y aprendizaje continuo en modelos pequeños. Se presenta como una "base de gestación" (seed 0) dentro de un programa experimental más amplio, con etiquetas que remiten a BabyLM, memoria episódica, neotenia, autodestilación y redes de punteros. El modelo se distribuye bajo licencia Apache 2.0 y está pensado exclusivamente para inglés.
+Poucet-30 es un modelo de lenguaje de 29,9 millones de parámetros desarrollado por maxgfr dentro del proyecto Neoteny, un marco de investigación sobre aprendizaje continuo y memoria episódica en modelos pequeños. Se entrenó sobre el corpus BabyLM-2026-Strict (el régimen de bajo número de tokens de la iniciativa BabyLM), complementado con Wikipedia y un conjunto sintético propio denominado neoteny-world. Su rasgo distintivo no es el rendimiento en tareas generales, sino la incorporación de un almacén de memoria episódica externo ("store") que le permite responder preguntas sobre hechos que nunca vio durante el entrenamiento.
 
-La propuesta central es separar el conocimiento en dos componentes: los pesos del modelo (conocimiento de "canon", aprendido durante el preentrenamiento) y un almacén externo de "pebbles" (hechos episódicos consultables en inferencia). Los resultados preinscritos muestran que con el almacén activo el modelo responde correctamente al 84,4 % de preguntas sobre hechos que nunca vio en entrenamiento, mientras que sin almacén cae al 1,0 %, cerca de la línea base trivial del 1,17 %. Esta separación es la que hace relevante al modelo para quienes investigan memorización, recuperación y olvido catastrófico a pequeña escala.
+El modelo se presenta como una "base de gestación" (seed 0) con arquitectura tipo Llama y licencia Apache 2.0. La model card documenta un proceso de validación pre-registrado con puertas de evaluación (G0, K0b, G0c, G0k, G0t) y publica tanto los resultados favorables como los fallidos, algo poco habitual. En la puerta principal, G0, el modelo alcanza un 84,4% de exact match en modo open-book sobre marcos de pregunta retenidos, frente a un 0,98% en closed-book, lo que sugiere que la memoria externa es la que aporta la capacidad de respuesta.
 
-El modelo no es un asistente generalista ni compite en benchmarks estándar de razonamiento o código. Su valor es metodológico: gates preinscritos, controles ablativo (G0t) y experimentos de "noches" de autodestilación con resultados mixtos y documentados públicamente, incluidos los fallos.
+Es relevante ahora por su enfoque: explora si un modelo de menos de 30 millones de parámetros puede adquirir conocimiento factual mediante memoria episódica recuperable en lugar de parámetros, y si ese conocimiento puede consolidarse después en los pesos mediante autodestilización. Los resultados de consolidación (M3, M3b, M5a) son mayoritariamente negativos o exploratorios, y el autor los reporta como tales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según tags: llama, transformers) con mecanismo de memoria episódica externa y pointer network; detalles completos no disponibles |
-| Parámetros totales | 29.893.120 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer tipo Llama (según tag `llama`), con almacén de memoria episódica externo y red de punteros (pointer network) |
+| Parametros totales | 29.893.120 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0 (fichero GGUF publicado); fp32 en el checkpoint de referencia |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | GGUF Q8_0 (fichero canónico publicado); otras cuantizaciones no disponibles |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
-| Datasets de entrenamiento | BabyLM-community/BabyLM-2026-Strict, wikimedia/wikipedia, maxgfr/neoteny-world |
-| Tamaño del repositorio | 0,4 GB |
-| Descargas | 2.760 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de tipo Llama de 29,9 millones de parámetros, aumentado con un almacén de memoria episódica ("store" de pebbles) y un componente de pointer network que permite recuperar hechos por dirección. El entrenamiento se realizó sobre el corpus BabyLM-2026-Strict, Wikipedia y el dataset propio neoteny-world, con un total de 6.000 pasos de gestación. No se especifica en la información disponible el número exacto de tokens de entrenamiento ni la composición porcentual del dataset.
+La arquitectura es un transformer decoder-only de tipo Llama con 29,9 millones de parámetros, aumentado con un mecanismo de memoria episódica: un almacén de "pebbles" (hechos direccionables) consultado mediante una red de punteros, con reglas de conflicto entre hechos hermanos. El entrenamiento se realizó sobre BabyLM-2026-Strict, Wikipedia y el conjunto sintético maxgfr/neoteny-world, en un régimen de "gestación" con un número de tokens humanos comparable al de un niño pequeño (el control G0t se ejecutó con 902 pasos equivalentes). La model card menciona además autodestilización nocturna en bloques de hábitos (habit blocks) y adaptadores LoRA como mecanismo de consolidación posterior.
 
-El programa de entrenamiento está estructurado en gates preinscritos (tag `prereg-v1`) con umbrales fijados de antemano. El gate G0 (lectura en modo open-book) pasa con 84,4 % de exact match frente a un umbral del 70 %, y el control closed-book se mantiene en 0,98 % frente a una línea base de 1,17 %. El gate G0t, que compara el modelo con almacén contra un gemelo sin almacén con el mismo número de tokens humanos, falla en perplejidad (ratio 2,43 frente al umbral de 1,05), aunque un apéndice exploratorio con ventanas crudas reduce el ratio a 1,11 y señala que el schedule de learning rate confunde la comparación. El gate G1 (autodestilización nocturna hacia LoRA o bloques de hábitos) falla: ninguna configuración del grid registrado conserva el canon dentro de los 3 puntos exigidos.
-
-Como innovación destacable, el modelo documenta experimentos de "noches" de autodestilización con replay KL de canon (M3b), noches encadenadas (M5a) y trabajo exploratorio posterior sobre erosión del canon, todos ellos fuera de la preinscripción y reportados con sus fallos. El mejor resultado exploratorio alcanza 55,1 % de exact match closed-book con canon a −1,5 puntos y BLiMP a +0,3 puntos.
+Las innovaciones técnicas destacables son el propio almacén episódico con recuperación por dirección (AUC 1.000 en la prueba G0k), la autodestilización con replay KL de canon y una búsqueda de línea de compromiso (a ∈ {1, ½, ¼}) para mezclar pesos nuevos y antiguos, y la compilación a WebAssembly para inferencia en navegador. El modelo se distribuye con un fichero GGUF Q8_0 que la model card identifica como base canónica tras verificar que no pierde exactitud frente al checkpoint fp32 (84,4% frente a 84,4% en G0).
 
 ## Capacidades
 
-- Generación de texto en inglés con un vocabulario y una capacidad limitados por sus 29,9 millones de parámetros.
-- Recuperación de hechos episódicos desde un almacén externo ("pebbles") mediante pointer network, con recall@4 del 100 % sobre direcciones aleatorias en el conjunto de evaluación.
-- Responder preguntas sobre hechos no vistos en entrenamiento cuando el almacén está activo (84,4 % de exact match en open-book).
-- Conocimiento de "canon" en pesos: 93,2 % de exact match closed-book sobre hechos vistos con frecuencia durante la gestación.
-- Discriminación de direcciones de memoria: AUC de 1,000 al comparar un hecho con un hecho hermano (regla de conflicto activada).
-- Capacidad lingüística básica medida con BLiMP: 70,1 % en el paso 6.000.
-- Ejecución en navegador vía WebAssembly (tag wasm, in-browser) con el fichero GGUF Q8_0.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generación de texto en inglés con vocabulario y sintaxis propios de un modelo entrenado con presupuesto de tokens reducido (perplejidad de 50,5 en el split de desarrollo de texto humano con memoria desactivada).
+- Memoria episódica: responde preguntas sobre hechos almacenados que no aparecen en los pesos, con un 84,4% de exact match en open-book sobre marcos de pregunta retenidos.
+- Recuperación por dirección: recall@4 del 100% del hecho correcto a partir de claves de marcos retenidos, con distractores hermanos.
+- Conocimiento canónico en closed-book: 93,2% de exact match sobre hechos vistos con frecuencia durante la gestación.
+- Competencia gramatical limitada: 70,1% en BLiMP (67k pares) en el paso 6.000.
+- Autodestilización nocturna: capacidad experimental de mover hechos nuevos a los pesos (hasta 55,1% de exact match closed-book en la configuración exploratoria M3b).
+- Inferencia en navegador mediante WebAssembly, con demo en Hugging Face Spaces y en GitHub Pages.
+- Soporte de tool calling, function calling, agentes, visión, audio y modo de razonamiento: no disponible.
 
 ## Casos de uso
 
-- Investigación en memoria episódica en modelos pequeños: el modelo permite estudiar la separación entre conocimiento en pesos y conocimiento en almacén externo con gates preinscritos y controles ablativo, algo poco habitual en modelos de este tamaño.
-- Estudio de olvido catastrófico: los experimentos M3, M3b y M5a documentan cómo la autodestilización de nuevos hechos erosiona el canon existente, lo que sirve como banco de pruebas para técnicas de replay y regularización.
-- Demostración educativa en navegador: el fichero GGUF Q8_0 y la etiqueta wasm permiten ejecutar el modelo en el cliente sin backend, útil para enseñar inferencia de LLM en entornos restringidos.
-- Evaluación de cuantización: la model card reporta que Q8_0 mantiene exactamente el 84,4 % de G0 frente a fp32, lo que convierte al modelo en un caso de estudio de robustez a la cuantización en modelos diminutos.
-- Reproducción de pipelines de evaluación: los gates están definidos en `prereg/gates.yaml` con hash sha256 y leídos por un job documentado, lo que facilita replicar el protocolo en otros modelos pequeños.
-- Benchmark de tokenizadores y corpus BabyLM: al entrenar sobre BabyLM-2026-Strict, sirve para comparar estrategias de preentrenamiento con presupuestos de tokens humanos limitados.
-- Pruebas de concepto de recuperación aumentada en el borde (edge RAG): el almacén de pebbles y el pointer network ilustran una arquitectura de recuperación externa en un modelo de menos de 30 millones de parámetros.
+- Demostración educativa de memoria episódica en modelos pequeños: el modelo y su explicador interactivo permiten mostrar paso a paso cómo un transformer de 30 millones de parámetros recupera un hecho almacenado en lugar de generarlo desde los pesos, útil en docencia e investigación sobre interpretabilidad.
+- Investigación sobre aprendizaje continuo: sirve como banco de pruebas reproducible para experimentos de consolidación de conocimiento mediante autodestilización y replay, con puertas de evaluación pre-registradas y código público.
+- Prototipado de asistentes con base de conocimiento externa: el patrón store + pointer network se puede replicar para responder preguntas sobre catálogos pequeños (por ejemplo, fichas de producto o entradas de FAQ) sin reentrenar el modelo.
+- Inferencia en navegador sin servidor: al compilarse a WebAssembly y publicarse en GGUF Q8_0, puede ejecutarse íntegramente en el cliente para demos de privacidad por diseño, donde los datos no salen del dispositivo.
+- Evaluación de técnicas de cuantización en modelos minúsculos: el par fp32/Q8_0 con métricas idénticas (84,4% en ambos) ofrece un punto de referencia para estudiar la degradación por cuantización en modelos por debajo de 50 millones de parámetros.
+- Estudio de currículos de bajo presupuesto de tokens: al seguir el régimen BabyLM, es adecuado para comparar estrategias de composición de datos y número de tokens en condiciones controladas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Prueba | Resultado | Referencia / umbral |
 |---|---|---|
-| G0 open-book exact match | 84,4 % | Paso 6.000, dev world, store de 2.048 pebbles con distractores hermanos |
-| G0 closed-book exact match | 0,98 % | Línea base most-frequent-value: 1,17 % |
-| G0c canon exact match (closed-book) | 93,2 % | Hechos vistos con frecuencia en gestación |
-| K0b recall@4 | 100,0 % | Direcciones aleatorias; azar: 0,0 % |
-| G0k AUC dirección coseno | 1,000 | Umbral ≥ 0,98; regla de conflicto activada |
-| G0t perplejidad (ratio) | 2,43 | Umbral ≤ 1,05; falla. Apéndice con ventanas crudas: 1,11 |
-| G0t BLiMP | 60,0 % vs 61,5 % gemelo | Diferencia de 1,5 puntos, dentro del umbral de 2 |
-| BLiMP (todos los pares) | 70,1 % | Paso 6.000, 67k pares |
-| Perplejidad texto humano | 50,5 | Dev split, 262k tokens, memoria desactivada |
-| M3b mejor noche (exploratorio) | 55,1 % closed-book EM | Canon −1,5 puntos, BLiMP +0,3 puntos |
-| M5a tras tres noches | Canon −6,5 puntos | Noches 4 y 5 rechazadas por la suite |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| G0 open-book exact match (paso 6.000) | 84,4% | umbral ≥ 70% (pasa) |
+| G0 closed-book exact match | 0,98% | baseline valor más frecuente 1,17% |
+| K0b recall@4 del hecho correcto | 100,0% | umbral ≥ 90% (pasa); azar 0,0% |
+| G0c closed-book en hechos canónicos | 93,2% | umbral ≥ 80% (pasa) |
+| G0k AUC del coseno de dirección | 1.000 | umbral ≥ 0,98 (pasa) |
+| G0t ratio de perplejidad frente a gemelo sin store | 2,43 (102,2 frente a 42,1) | umbral ≤ 1,05 (falla) |
+| G0t BLiMP frente a gemelo | 60,0% frente a 61,5% (−1,5 puntos) | dentro de 2 puntos (pasa) |
+| BLiMP completo (67k pares, paso 6.000) | 70,1% | no disponible |
+| Perplejidad en texto humano (dev, 262k tokens, memoria off) | 50,5 | no disponible |
+| G0 a lo largo de la gestación (open/closed) | paso 1.500: 92,2%/0,8%; 3.000: 90,0%/1,4%; 4.500: 86,5%/1,0%; 6.000: 84,4%/1,0% | no disponible |
+| M3b exploratorio (mejor noche) | 55,1% closed-book EM, canon 94,5%, BLiMP 67,0% | fuera de pre-registro |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32 (29,9 M de parámetros ≈ 120 MB de pesos) y en torno a 30-40 MB en Q8_0, más el almacén de pebbles y el overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo cabe holgadamente en RTX 3060, RTX 4090, e incluso en iGPU. No requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM; también en CPU y en navegador vía WebAssembly.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp y Ollama para el fichero GGUF, y ejecución in-browser mediante el tag wasm. El tag `text-generation-inference` y `endpoints_compatible` sugiere compatibilidad con TGI y endpoints de Hugging Face.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (29,9 millones de parámetros, unos 120 MB de pesos); alrededor de 30-40 MB en GGUF Q8_0.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; cabe holgadamente en GTX 1050, RTX 3060, RTX 4090, A100 y H100, aunque en estos dos últimos el modelo está muy infrautilizado.
+- Cabe en GPU de consumo y en CPU; también en navegador mediante WebAssembly.
+- Opciones de despliegue: transformers (safetensors), llama.cpp y Ollama (GGUF), text-generation-inference (el tag `text-generation-inference` figura en el repo) y ejecución WASM en navegador.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Poucet-30 | 29,9 M | no disponible | Memoria episódica + transformer pequeño | Apache 2.0 | Hugging Face (safetensors, GGUF) |
-| Modelos BabyLM típicos (p. ej. variantes de 10-100 M) | 10-100 M | variable | Preentrenamiento con presupuesto de tokens humanos | variable, a menudo abierta | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 | Transformer decoder estándar | Apache 2.0 | Hugging Face |
-| SmolLM-135M | 135 M | 2.048 | Transformer decoder estándar | Apache 2.0 | Hugging Face |
+| Poucet-30 | 29,9 M | no disponible | Transformer Llama + memoria episódica externa | Apache 2.0 | Hugging Face, GGUF, WASM |
+| SmolLM-135M | 135 M | 2.048 tokens (versión base) | Transformer decoder-only estándar | Apache 2.0 | Hugging Face |
+| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Transformer Llama con entrenamiento en 3 billones de tokens | Apache 2.0 | Hugging Face |
+| Modelos BabyLM de referencia | 10-100 M | variable | Transformers entrenados con presupuesto tipo BabyLM | variable | Hugging Face (organización BabyLM) |
 
-La comparación directa con modelos de propósito general no es significativa: Poucet-30 no persigue rendimiento en tareas estándar, sino demostrar un mecanismo de memoria episódica con gates preinscritos. Frente a TinyLlama o SmolLM, su tamaño es entre 4 y 37 veces menor y su vocabulario y corpus están restringidos al inglés y a BabyLM. Los datos concretos de benchmarks comparables con otros modelos BabyLM no están disponibles en la información proporcionada.
+La comparación directa es difícil: Poucet-30 no compite en rendimiento general con SmolLM o TinyLlama, sino que propone un mecanismo de memoria distinto. Los datos de benchmarks de los modelos alternativos en esta tabla no se han incluido porque no formaban parte de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El gate G0t falla en perplejidad (ratio 2,43 frente al umbral 1,05): el coste del almacén de memoria no queda separado del schedule de learning rate, y el apéndice exploratorio (ratio 1,11) no cambia el veredicto preinscrito.
-- El gate G1 falla: ninguna configuración de autodestilización nocturna conserva el canon dentro de los 3 puntos exigidos; el modelo no incorpora de forma fiable hechos nuevos a los pesos.
-- En M5a, tras tres noches encadenadas el canon cae 6,5 puntos por debajo de la base y las noches 4 y 5 son rechazadas por la suite de evaluación.
-- El trabajo exploratorio de la issue #36 no cumple sus propios criterios de éxito, según la model card.
-- El modelo solo soporta inglés y está entrenado sobre BabyLM-2026-Strict, Wikipedia y neoteny-world; su cobertura lingüística y factual es muy limitada.
-- Riesgo de alucinación alto fuera del almacén: closed-book exact match de 0,98 %, prácticamente la línea base trivial.
-- No hay datos publicados sobre sesgos; por su corpus y tamaño, cabe esperar sesgos presentes en Wikipedia y BabyLM.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no está diseñado para producción generalista y su rendimiento en tareas reales no está evaluado.
-- La longitud de contexto no está documentada, lo que impide planificar despliegues con ventanas largas.
-- El modelo se declara "gestation base, seed 0": es un artefacto de investigación, no un checkpoint final pulido.
+- El control G0t falla: con el mismo número de tokens humanos, la perplejidad del modelo con memoria desactivada es 2,43 veces la de un gemelo sin store; el autor señala que el calendario de learning rate confunde la comparación, pero el veredicto pre-registrado se mantiene como fallo.
+- La consolidación en pesos (M3, puerta G1) falla: todas las configuraciones del grid registrado pierden más de 3 puntos de exact match canónico (entre 8,5 y 70,5 puntos), por lo que no se eligió ninguna configuración nocturna.
+- Los resultados M3b y M5a son exploratorios y quedan fuera del pre-registro; en M5a, tras cinco noches consecutivas, el exact match canónico cae 6,5 puntos por debajo de la base y los lotes posteriores se aprenden peor.
+- El modelo solo soporta inglés; no hay capacidades multilingües documentadas.
+- El conocimiento factual depende del almacén externo: sin él, el rendimiento closed-book cae al nivel del baseline trivial (0,98% frente a 1,17%).
+- La competencia lingüística general es limitada (BLiMP 70,1%, perplejidad 50,5 en texto humano), coherente con un presupuesto de entrenamiento tipo BabyLM; no es adecuado para generación de texto de producción.
+- Riesgo de alucinación en generación libre: no hay datos publicados sobre tasas de factualidad fuera del marco de preguntas evaluado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no está pensado para ello y su rendimiento no lo justifica; conviene citar el paper y el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maxgfr/poucet
+- Modelo en Hugging Face: https://huggingface.co/maxgfr/poucet
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/maxgfr/poucet
+- Demo en navegador: https://maxgfr.github.io/neoteny/
+- Explicador interactivo: https://maxgfr.github.io/neoteny/explain/
+- Paper (DOI): https://doi.org/10.5281/zenodo.24843308
+- Paper (PDF): https://maxgfr.github.io/neoteny/paper/neoteny-technical-report.pdf
+- Código: https://github.com/maxgfr/neoteny
+- Colección Neoteny: https://huggingface.co/collections/maxgfr/neoteny-6b12fef5515611af368a47da
 - Dataset BabyLM-2026-Strict: https://huggingface.co/datasets/BabyLM-community/BabyLM-2026-Strict
 - Dataset neoteny-world: https://huggingface.co/datasets/maxgfr/neoteny-world
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Repositorio de código y documentación (referenciado en la model card como "code repository", con `docs/M2.md`, `docs/M2-addendum-g0t.md`, `docs/M3.md`, `docs/M3b.md`, `docs/M5a.md`, `prereg/gates.yaml`): URL no disponible en la información proporcionada
-- Ficheros de hábitos exploratorios: `exploratory/m3b/habit-0001.gguf`, `exploratory/m5a/habit-0001.gguf` a `habit-0003.gguf` dentro del repositorio de Hugging Face

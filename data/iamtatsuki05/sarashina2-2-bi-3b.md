@@ -2,96 +2,99 @@
 
 ## Resumen
 
-sarashina2.2-Bi-3b es un encoder bidireccional de frases en japones construido por iamtatsuki05 a partir del modelo causal sbintuitions/sarashina2.2-3b. La adaptacion sigue el enfoque LLM2Vec: se sustituye la atencion causal por atencion bidireccional, de modo que cada token puede atender a todo el contexto en ambas direcciones. El resultado es un modelo de embeddings de frases (feature-extraction, sentence-similarity) orientado a recuperacion de informacion y similitud semantica, no a generacion de texto.
+sarashina2.2-Bi-3b es un encoder bidireccional de frases en japones derivado de sbintuitions/sarashina2.2-3b, un modelo de lenguaje causal de 3.093 millones de parametros con arquitectura Llama. El autor, iamtatsuki05, lo ha transformado siguiendo la metodologia LLM2Vec: sustituye la atencion causal por atencion bidireccional para convertir un decoder en un encoder util para tareas de representacion de texto (embeddings). Forma parte de la coleccion MIREI y es el punto de partida de la familia Sentence-Sarashina-Bi-*.
 
-El modelo cuenta con 3.093.465.600 parametros (2.831 millones sin contar embeddings), una dimension de embedding de 2560 obtenida por mean pooling, una longitud maxima de secuencia de 8192 tokens y un tokenizador SentencePiece con vocabulario de 102.400 entradas. Se distribuye bajo licencia MIT y esta disenado exclusivamente para japones.
+El modelo resuelve el problema de obtener embeddings de frase de alta calidad en japones reutilizando el conocimiento de un LLM preentrenado, en lugar de entrenar un encoder desde cero. Con 8.192 tokens de longitud maxima, dimension de embedding de 2.560 (mean pooling) y un tokenizador SentencePiece de 102.400 entradas, esta pensado para recuperacion de informacion, similitud semantica y busqueda vectorial en japones.
 
-Su relevancia actual radica en que sirve como punto de partida de la familia Sentence-Sarashina-Bi-*, encoders de frases derivados del mismo tronco, y en que demuestra la viabilidad de reconvertir un LLM causal japones de 3B en un encoder de recuperacion competitivo sin entrenar un modelo desde cero. La ficha del autor lo vincula a la publicacion NLP2026 sobre analisis comparativo de embeddings de frases con arquitecturas encoder/decoder bajo condiciones identicas.
+Es relevante por su licencia MIT (permisiva para uso comercial), su tamano moderado (3B, 6,2 GB en safetensors) y su compatibilidad con text-embeddings-inference y endpoints, lo que facilita el despliegue en pipelines de RAG. La model card lo vincula a un articulo en arXiv (2611.41554) sobre arquitecturas encoder/decoder para embeddings de frase.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder convertido a encoder bidireccional, estilo LLM2Vec) |
-| Parametros totales | 3.093.465.600 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Llama (decoder convertido a encoder bidireccional, estilo LLM2Vec) |
+| Parametros totales | 3.093.465.600 (3.093M; 2.831M sin embeddings) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con bfloat16 y cuantizaciones estandar de transformers) |
 | Idiomas soportados | japones |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code`) |
+| Formato de pesos | safetensors |
+| Dimension de embedding | 2.560 (mean pooling) |
+| Tokenizador | SentencePiece, vocabulario de 102.400 |
+| Codificacion posicional | RoPE |
+| Metrica de similitud | coseno |
+| Modelo base | sbintuitions/sarashina2.2-3b |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de sbintuitions/sarashina2.2-3b, un transformer de arquitectura Llama con codificacion posicional RoPE y tokenizador SentencePiece de 102.400 tokens. La modificacion principal consiste en reemplazar la mascara de atencion causal por una mascara bidireccional completa, transformando el decodificador generativo en un encoder de representaciones. Sobre esa base se aplica mean pooling para obtener un unico vector de 2560 dimensiones por texto, y se exponen dos metodos diferenciados, `encode_query` y `encode_document`, lo que indica un entrenamiento asimetrico propio de recuperacion (query-to-passage).
+El modelo parte de un transformer tipo Llama de 3B parametros y reemplaza la atencion causal por atencion bidireccional, siguiendo el enfoque LLM2Vec. Esto permite que cada token atienda a todo el contexto en ambas direcciones, algo necesario para producir representaciones de frase que capturen informacion global. La representacion final se obtiene mediante mean pooling sobre las salidas del modelo, dando un vector de 2.560 dimensiones. Emplea RoPE como codificacion posicional y un tokenizador SentencePiece con vocabulario de 102.400 entradas.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del corpus, ni si se emplearon tecnicas de contraste (InfoNCE, DPO o RLHF). Tampoco se especifican hiperparametros, numero de pasos ni estrategia de enmascaramiento durante el preentrenamiento bidireccional. La metrica de similitud declarada es coseno. El modelo se presenta explicitamente como base para la familia Sentence-Sarashina-Bi-*, lo que sugiere que el ajuste fino final para similitud de frases se realiza en los derivados y no en este checkpoint.
+La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de ajuste contrastivo o supervisado adicionales. Se indica que es el punto de partida de la serie Sentence-Sarashina-Bi-*, lo que sugiere que el ajuste fino posterior se aplica en modelos derivados. La innovacion tecnica principal es la conversion de un decoder causal en encoder bidireccional reutilizando el preentrenamiento, con soporte para flash-attention 2 y carga mediante `trust_remote_code`.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y documentos en japones (feature-extraction).
-- Recuperacion de informacion densa (dense retrieval) mediante similitud coseno.
-- Busqueda semantica query-document con codificacion asimetrica (`encode_query` / `encode_document`).
-- Calculo de similitud semantica entre textos (sentence-similarity).
-- Procesamiento de secuencias de hasta 8192 tokens, adecuado para pasajes largos.
-- Soporte de atencion FlashAttention 2 (`attn_implementation="flash_attention_2"`).
-- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints de Hugging Face (tag `endpoints_compatible`).
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un encoder puro.
+- Generacion de embeddings de frases en japones para similitud semantica y recuperacion.
+- Codificacion diferenciada de consultas y documentos (`encode_query` y `encode_document`).
+- Busqueda semantica y recuperacion de informacion (retrieval) en corpus japoneses.
+- Calculo de similitud por coseno entre embeddings.
+- Soporte de secuencias de hasta 8.192 tokens, adecuado para documentos largos.
+- Integracion con text-embeddings-inference y endpoints compatibles.
+- No es un modelo generativo: no produce texto, tool calling ni razonamiento multi-paso.
+- Capacidad multilingue limitada al japones.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus japoneses: indexar documentos con `encode_document` y consultar con `encode_query`, usando similitud coseno para recuperar los pasajes mas relevantes. La ventana de 8192 tokens permite indexar fragmentos largos sin truncado agresivo.
-- Sistemas RAG sobre documentacion tecnica en japones: el encoder genera los vectores de recuperacion que alimentan un LLM generativo, mejorando la precision del contexto recuperado en comparacion con busqueda lexica.
-- Deduplicacion y agrupacion de contenidos: calcular embeddings de articulos, tickets o registros y agrupar por similitud para detectar duplicados o near-duplicates en bases de datos japonesas.
-- Clasificacion y enrutado por similitud: comparar la consulta de un usuario con prototipos de intenciones previamente embebidos para dirigirla al departamento o flujo adecuado en atencion al cliente.
-- Moderacion y filtrado semantico: comparar mensajes entrantes contra un conjunto de patrones embebidos para detectar contenido similar a casos previamente etiquetados.
-- Evaluacion de calidad de traduccion o parafrasis: medir la similitud coseno entre el texto original y su reformulacion para puntuar fidelidad semantica en pipelines de control de calidad.
-- Recuperacion en agentes y asistentes: servir como retriever de bajo coste (3B parametros) en arquitecturas multi-herramienta donde se requiere baja latencia y despliegue en una sola GPU.
+- Recuperacion aumentada (RAG) en japones: indexar documentos con `encode_document` y consultar con `encode_query`, usando similitud coseno para seleccionar los fragmentos mas relevantes antes de pasarlos a un LLM generador.
+- Busqueda semantica empresarial: construir un indice vectorial de manuales, politicas o base de conocimiento interna en japones y permitir consultas en lenguaje natural.
+- Deduplicacion y agrupamiento de textos: calcular embeddings de articulos o tickets y agrupar por similitud para detectar duplicados o temas recurrentes.
+- Clasificacion de textos por prototipos: comparar embeddings de documentos con vectores de referencia de cada categoria para asignar etiquetas sin entrenar un clasificador dedicado.
+- Sistemas de recomendacion de contenido: representar articulos o productos japoneses y recomendar items cercanos en el espacio de embeddings.
+- Moderacion y filtrado: medir similitud frente a patrones conocidos de contenido no deseado en japones.
+- Evaluacion de calidad de respuestas: comparar la similitud entre una respuesta generada y una referencia para metricas automaticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de JMTEB, MIRACL, retrieval nDCG ni ninguna otra evaluacion numerica, ni comparaciones cuantitativas con otros encoders japoneses.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, JSTS, retrieval ni otras metricas, y solo referencia el articulo arXiv 2611.41554 sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 6,2 GB solo para pesos (el repositorio ocupa 6,2 GB), mas overhead de activaciones; en la practica, entre 8 y 12 GB para lotes pequenos con 8192 tokens.
-- VRAM estimada en fp32: alrededor de 12,4 GB para pesos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o A10G para produccion con lotes grandes; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para inferencia en bfloat16.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090) para lotes pequenos; con cuantizacion a 8 bits cabria en 8 GB.
-- Opciones de despliegue: transformers con `trust_remote_code=True`, FlashAttention 2, Text Embeddings Inference (TEI) y endpoints de Hugging Face. No se documentan variantes GGUF para llama.cpp u Ollama.
+- VRAM estimada en bfloat16: aproximadamente 6,2 GB solo para pesos, mas memoria para activaciones; en la practica unos 8-10 GB para lotes pequenos.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 3-4 GB; en 4 bits, alrededor de 2-3 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100, H100 o L40S para alto throughput; RTX 4090 y RTX 3090 validas para inferencia en bfloat16.
+- Cabe en GPU de consumo con 8 GB o mas en cuantizacion; en bfloat16 requiere al menos 8-10 GB.
+- Opciones de despliegue: transformers con `trust_remote_code`, flash-attention 2, text-embeddings-inference y endpoints compatibles. No se documenta soporte nativo para llama.cpp u Ollama.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Requisitos de software: transformers >= 4.51.0, accelerate >= 1.6.0, sentencepiece >= 0.2.0, flash-attn >= 2.7.3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Tipo |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
 |---|---|---|---|---|---|
-| iamtatsuki05/sarashina2.2-Bi-3b | 3093M | 8192 | Japones | MIT | Encoder de frases (LLM2Vec) |
-| iamtatsuki05/sarashina2.2-Bi-1b | 1224M | no disponible | Japones | MIT (segun serie) | Encoder de frases (LLM2Vec) |
-| iamtatsuki05/sarashina2.2-Bi-0.5b | 661M | no disponible | Japones | MIT (segun serie) | Encoder de frases (LLM2Vec) |
-| sbintuitions/sarashina2.2-3b | 3093M | no disponible | Japones | no disponible en esta ficha | LLM causal generativo |
+| sarashina2.2-Bi-3b | 3.093M | 8.192 | japones | MIT | Encoder bidireccional, mean pooling, 2.560 dim |
+| sarashina2.2-Bi-1b | 1.224M | no disponible | japones | MIT | Version menor de la misma serie |
+| sarashina2.2-Bi-0.5b | 661M | no disponible | japones | MIT | Version mas ligera de la misma serie |
+| sbintuitions/sarashina2.2-3b | 3.093M | no disponible | japones | no disponible | Modelo base causal, no encoder |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la informacion proporcionada. La comparacion se limita a parametros, contexto declarado y licencia.
+La comparativa con encoders japoneses de terceros (por ejemplo, modelos de sentence-transformers en japones) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente japones: no se declara soporte de otros idiomas, por lo que su uso en castellano u otras lenguas producira embeddings de baja calidad.
-- No es un modelo generativo: no puede producir texto, responder preguntas ni ejecutar tool calling; solo genera representaciones vectoriales.
-- Riesgo de sesgos: al derivar de un LLM preentrenado con corpus japones, puede heredar sesgos demograficos, culturales y de dominio presentes en esos datos; la model card no documenta analisis de sesgo.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero la similitud coseno puede producir falsos positivos en recuperacion cuando los textos comparten vocabulario pero difieren en significado.
-- Entrenamiento no documentado: se desconoce el volumen y la composicion de los datos de ajuste, lo que dificulta evaluar la cobertura de dominios (legal, medico, tecnico).
-- Requiere `trust_remote_code=True`: implica ejecutar codigo personalizado del repositorio, con el riesgo de seguridad asociado en entornos de produccion.
-- Dependencia de FlashAttention 2: sin ella el rendimiento y el uso de memoria pueden degradarse; no se documentan alternativas de atencion.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero conviene verificar la licencia del modelo base sbintuitions/sarashina2.2-3b, no incluida en esta informacion.
-- Adopcion muy baja: 7 descargas y 0 likes en el momento de la consulta, lo que implica escasa validacion por parte de la comunidad.
+- Solo soporta japones; su uso en otros idiomas no esta garantizado ni evaluado.
+- No es un modelo generativo: no debe usarse para producir texto, razonamiento ni tool calling.
+- Riesgo de sesgos heredados del corpus de preentrenamiento de sarashina2.2-3b, no documentados en la model card.
+- Posible degradacion en dominios muy especializados (legal, medico, tecnico) sin ajuste adicional.
+- La longitud maxima de 8.192 tokens limita el tratamiento de documentos muy largos en una sola pasada.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; conviene auditar antes de desplegar en produccion.
+- No se han publicado evaluaciones de robustez, calibracion ni rendimiento frente a alucinaciones (aunque al no generar texto, el riesgo de alucinacion se traslada a la recuperacion).
+- La licencia MIT permite uso comercial, pero el modelo base y sus dependencias deben verificarse de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/sarashina2.2-Bi-3b
-- Modelo base: https://huggingface.co/sbintuitions/sarashina2.2-3b
+- Hugging Face: https://huggingface.co/iamtatsuki05/sarashina2.2-Bi-3b
 - Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
-- Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
+- GitHub: https://github.com/iamtatsuki05/MIREI
+- Modelo base: https://huggingface.co/sbintuitions/sarashina2.2-3b
 - Variante 0.5b: https://huggingface.co/iamtatsuki05/sarashina2.2-Bi-0.5b
 - Variante 1b: https://huggingface.co/iamtatsuki05/sarashina2.2-Bi-1b
+- Paper: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/
-- Referencia bibliografica: Okada, R. y Sugimoto, T., "同一条件下における Encoder/Decoder アーキテクチャによる文埋め込みの性能分析", NLP2026 (sin URL disponible)

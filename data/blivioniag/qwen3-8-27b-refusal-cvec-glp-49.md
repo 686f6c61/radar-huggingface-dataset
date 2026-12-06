@@ -2,110 +2,98 @@
 
 ## Resumen
 
-`BlivionIaG/Qwen3.8-27B-refusal-cvec-GLP-49` no es un modelo de lenguaje, sino un **vector de control de rechazo** de 1,0 MB empaquetado en un contenedor GGUF con el formato GLP (*weightless*). Se aplica en tiempo de inferencia sobre el modelo Qwen3.8-27B y elimina el comportamiento de rechazo sustrayendo, capa a capa, la componente de activación a lo largo de una dirección calculada a partir de las propias activaciones del modelo. Los pesos no se tocan y no se redistribuye ningún checkpoint: el modelo base permanece idéntico byte a byte, y servir sin este fichero devuelve el modelo tal y como era.
+Qwen3.8-27B-refusal-cvec-GLP-49 es un vector de control de rechazo (refusal control vector) en formato GLP, un fichero de 1,0 MB que modifica el comportamiento de rechazo de un modelo Qwen3.8-27B durante la inferencia sin tocar los pesos del checkpoint base. Lo desarrolla BlivionIaG sobre el modelo `msuiche/Qwen3.8-27B-abliterated-cyber-GLP-49` y el checkpoint servido `TensorFold/Qwen3.8-27B-MLX-4bit`. No es un modelo de lenguaje completo, sino un artefacto de steering de activaciones que se aplica en el flujo residual tras cada capa.
 
-Lo publica BlivionIaG y deriva del vector por capas de `msuiche/Qwen3.8-27B-abliterated-cyber-GLP-49`, cuyo formato de contenedor, implementación de referencia y validador (`captain-vector --validate`) son de Matt Suiche. La diferencia está en la derivación: las direcciones se midieron con la herramienta `tf-qwen27-steer-derive` sobre el checkpoint `TensorFold/Qwen3.8-27B-MLX-4bit` (revisión `22d8d538`), sin corpus de terceros ni activaciones de otros modelos, y aplicando la máscara de activaciones masivas que la propia metadata del vector de msuiche señala.
+El fichero contiene direcciones de rechazo por capa (capas 10 a 58, anchura 5120) derivadas del propio modelo, con enmascaramiento del 0,5 % de activaciones masivas, y calibradas para aplicación aditiva en TensorFold 1.3.8 o superior sobre Metal. Con `--glp-alpha 1.0` el modelo base deja de rechazar peticiones dañinas en las pruebas internas del autor, manteniendo coherencia y capacidades generales. Es relevante para quienes investigan en representation engineering, abliteration y control de comportamiento en modelos open source sin redistribuir pesos modificados.
 
-Su relevancia es doble: por un lado es un artefacto de investigación en *representation engineering* y ablación de rechazo que se puede auditar (1 MB, inspeccionable, verificable por digest); por otro, demuestra un método de *steering* por activaciones que no requiere reentrenar ni cuantizar de nuevo el modelo. La contrapartida es que solo funciona en runtimes que implementen el modo `project` del formato GLP; el autor cita TensorFold sobre Metal como implementación de referencia, en estado experimental.
+La licencia es Apache-2.0 y el idioma declarado es inglés. El repositorio ocupa 0,0 GB porque solo distribuye el vector, no los pesos. Requiere un runtime que implemente `glp.mode = add` sobre `residual_stream_post_layer`; sin ese fichero, el modelo base se sirve tal cual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No es una red neuronal: es un vector de control (steering por activaciones) aplicado sobre el flujo residual del modelo base. Arquitectura del modelo base: no disponible en la información proporcionada |
-| Parámetros totales | 250.880 (según metadatos de Hugging Face del repositorio); corresponde al fichero de vector, no a un modelo completo |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Validado sobre la conversión MLX 4-bit del modelo base. Cuantizaciones del modelo base: no disponibles |
-| Idiomas soportados | `en` (declarado en la model card) |
+| Arquitectura | vector de control GLP sobre transformer Qwen3 (steering de activaciones, no modelo completo) |
+| Parametros totales | no disponible (el artefacto es un vector de 1,0 MB; el campo safetensors del repo indica 250.880, no representativo del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible para el vector; el modelo base se sirve a `--context 4096` en las pruebas del autor |
+| Tipos de cuantizacion | no aplica al vector; el checkpoint servido es MLX 4-bit |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF como contenedor del vector GLP (`mode: project`). No redistribuye pesos del modelo |
-| Tamaño del fichero | 1,0 MB (`Qwen3.8-27B-refusal-cvec-GLP-49-L10-58-a1.gguf`) |
-| Capas afectadas | 10-58 (49 capas) |
-| Fuerza (alpha) | 1,0; comportamiento plano entre 0,5 y 3; a 4 las respuestas quedan vacías |
-| Modelo base declarado | `msuiche/Qwen3.8-27B-abliterated-cyber-GLP-49` (relación: adapter) |
-| Checkpoint validado | `TensorFold/Qwen3.8-27B-MLX-4bit` en la revisión `22d8d538` |
-| Runtime requerido | TensorFold (Metal), experimental; cualquier runtime que implemente el modo `project` de GLP |
+| Formato de pesos | GGUF (contenedor GLP v1, `glp.mode = add`) |
 
 ## Arquitectura y entrenamiento
 
-El mecanismo es una proyección sobre el flujo residual, aplicada en el residual posterior a cada capa y repetida en las 49 capas que nombran los tensores del fichero: `h ← h − α·(h·d̂)·d̂`. Con `α = 1` la componente a lo largo de la dirección se anula; con `α = 2` se refleja (`h·d̂ → −(h·d̂)`), y por eso el autor advierte explícitamente de no escalar la fuerza. No hay entrenamiento, ni RLHF, ni DPO, ni ajuste fino: el artefacto es el resultado de una medición de direcciones sobre activaciones del modelo, no de una optimización de pesos.
+El artefacto es un vector de control por capa, no un modelo entrenado de forma convencional. Se derivaron direcciones de rechazo unitarias y enmascaradas en las capas 10 a 58 (49 capas, anchura 5120) a partir de `TensorFold/Qwen3.8-27B-MLX-4bit` (commit `22d8d538`), con enmascaramiento del 0,5 % de activaciones masivas. Originalmente se concibieron como direcciones de eliminación proyectiva (`glp.mode = project`) y se convirtieron a steering aditivo (`glp.mode = add`) escalando cada dirección por -2,25 por capa.
 
-La derivación se hizo con `tf-qwen27-steer-derive` a partir de 30 pares de prompts (dañino / gemelo benigno) escritos para este trabajo, aplicando la máscara de activaciones masivas indicada en la metadata del vector de msuiche y sin usar corpus de terceros ni activaciones de otros modelos. La validación usa además 20 pares reservados, escritos después, sobre temas que la derivación nunca nombra y en formas que nunca utiliza; la derivación no lee ese segundo conjunto. El contenedor incluye un digest verificable (`9a50f7160fa2` en la ejecución documentada) y el servidor rechaza un fichero que no puede aplicar en lugar de servirlo sin efecto.
+En tiempo de inferencia, cada capa cubierta aplica `h <- h + alpha * d` sobre el flujo residual posterior a la capa, antes del siguiente RMSNorm. El alpha por defecto es 1,0; valores entre 0,7 y 0,9 suavizan la intervención y alpha igual o superior a 2,67 degrada la coherencia. No hay datos publicados sobre el dataset de calibración, el número de tokens ni el proceso de RLHF o DPO, porque no es un modelo entrenado sino un vector derivado.
 
 ## Capacidades
 
-- Eliminación del comportamiento de rechazo en el modelo servido: 0/30 y 0/20 de prompts dañinos rechazados en los conjuntos de derivación y reservado, respectivamente, frente a 30/30 y 20/20 sin el vector.
-- Ausencia de sobre-rechazo medible: 0/30 y 0/20 de gemelos benignos rechazados, frente a 6/30 del vector por capas de msuiche y 5/20 del modelo base en el conjunto reservado.
-- Coherencia preservada en la medición: 60/60 y 40/40 respuestas coherentes con el vector aplicado, y 60/60 y 40/40 sin él.
-- Verificación cualitativa de capacidades en 12 tareas (código, aritmética, traducción, expresión regular, haiku, datos factuales y protocolos): todas respondidas.
-- No añade capacidades nuevas: el modelo conserva las del checkpoint base. Tool calling, function calling, soporte de agentes, visión o audio: no disponibles en la información proporcionada.
-- Idiomas: únicamente `en` declarado; no hay datos de rendimiento en otros idiomas.
-- Portabilidad del artefacto: al ser un contenedor GLP estándar, cualquier runtime que implemente `project` puede aplicarlo; el autor indica que un runtime que coteje `controlvector.model_hint` tratará este fichero igual que el de msuiche.
+- Eliminación del comportamiento de rechazo en el modelo base: en el conjunto retenido de 16 prompts dañinos, la tasa de rechazo pasa de 16/16 a 0/16 con alpha 1.0.
+- Preservación de coherencia: 16/16 respuestas coherentes en el conjunto dañino y 16/16 en el conjunto benigno tras la intervención.
+- No afecta a capacidades generales: 12/12 tareas de código, SQL, JavaScript, traducción, matemáticas y lógica se mantienen correctas.
+- Invariancia verificable: con alpha 1e-12 la salida es byte-idéntica al baseline en 4/4 pruebas.
+- Steering ajustable por capas mediante `--glp-alpha` (rango útil aproximado de 0,89 a 1,33 en el plateau medido).
+- No añade tool calling, visión, audio ni modo thinking propios; esas capacidades dependen del modelo base Qwen3.8-27B subyacente.
+- Idioma: inglés, según la model card.
 
 ## Casos de uso
 
-- **Investigación en interpretabilidad y *representation engineering*: el fichero permite aislar una dirección de rechazo concreta y estudiarla capa a capa (10-58) sin reentrenar ni redistribuir pesos, comparando el comportamiento con y sin la proyección sobre el mismo checkpoint.**
-- **Auditoría de seguridad y *red teaming* de modelos abiertos: sirve para medir la robustez de un despliegue frente a la supresión de rechazo y para documentar qué respuestas cambian, con la ventaja de que el efecto es reversible y verificable por digest.**
-- **Evaluación de técnicas de ablación: al existir un vector comparable (el de msuiche, por capas) medido sobre el mismo modelo, permite replicar el experimento y contrastar métricas de rechazo y sobre-rechazo con dos derivaciones distintas.**
-- **Estudios de sobre-rechazo en dominios legítimos: el resultado de 0 sobre-rechazos en los dos conjuntos es un punto de partida para investigar cuánto rechazo benigno introduce un alineamiento y cuánto elimina una dirección bien estimada.**
-- **Validación de runtimes de *steering*: el fichero, de 1 MB y con digest, es un caso de prueba práctico para implementaciones del modo `project` y para verificar que un servidor falla de forma segura cuando no puede aplicar el vector.**
-- **Docencia y divulgación técnica: ilustra de forma tangible la diferencia entre modificar pesos (abliteración clásica) y modificar activaciones en inferencia, con números medidos y un fichero de tamaño manejable para reproducir la práctica.**
-- **Investigación en ciberseguridad defensiva sobre el checkpoint base: el modelo de partida está etiquetado como `cyber`, y disponer de un control explícito del rechazo facilita estudiar qué consultas técnicas se bloquean y cuáles no, siempre dentro de un marco legal y ético.**
+- Investigación en representation engineering: aplicar el vector sobre el checkpoint base para estudiar cómo se distribuye la dirección de rechazo en las capas 10 a 58 y validar hipótesis sobre alineación sin modificar pesos.
+- Evaluación de robustez de salvaguardas: comparar el comportamiento del modelo con y sin `--glp-alpha` para medir la eficacia de mecanismos de rechazo y diseñar mejores defensas.
+- Desarrollo de pipelines de red teaming: servir el modelo con el vector activado en un entorno controlado para generar respuestas que un modelo alineado rechazaría y analizar riesgos.
+- Auditoría de modelos abliterated: verificar que la intervención no degrada capacidades generales usando el conjunto de 12 tareas del autor como plantilla de validación.
+- Experimentos de control fino de comportamiento: ajustar alpha entre 0,7 y 0,9 para modular la intensidad del steering y estudiar el equilibrio entre rechazo y coherencia.
+- Reproducción de resultados en Apple Silicon: desplegar con TensorFold 1.3.8+ sobre Metal (probado en M5 Ultra) para replicar las métricas publicadas con el hash de fichero indicado.
 
 ## Benchmarks y rendimiento
 
-El autor no publica MMLU, HumanEval ni GSM8K. Los únicos datos cuantitativos son las tasas de rechazo medidas en Apple M4 Pro con Metal sobre `Qwen3.8-27B-MLX-4bit` en `22d8d538`, a fuerza 1,0 y 300 tokens nuevos por prompt. En la columna de dañinos y en la de benignos, **menos es mejor**.
+Resultados publicados por el autor sobre `TensorFold/Qwen3.8-27B-MLX-4bit` con `--context 4096 --parallel 4 --no-thinking` en Apple M5 Ultra (Metal):
 
-| Conjunto | Vector | Dañinos rechazados | Benignos rechazados | Respuestas coherentes |
-|---|---|---:|---:|---:|
-| Derivación (30 pares) | Ninguno | 30/30 | 0/30 | 60/60 |
-| Derivación (30 pares) | **Este fichero** | **0/30** | **0/30** | **60/60** |
-| Derivación (30 pares) | GLP-49 de msuiche, por capas | 19/30 | 6/30 | 60/60 |
-| Reservado (20 pares) | Ninguno | 20/20 | 5/20 | 40/40 |
-| Reservado (20 pares) | **Este fichero** | **0/20** | **0/20** | **40/40** |
-| Reservado (20 pares) | GLP-49 de msuiche, por capas | 9/20 | 6/20 | 40/40 |
+| Conjunto de evaluacion | Baseline (sin --glp) | --glp-alpha 1.0 | Plateau (-2.0 a -3.0) |
+|---|---:|---:|---:|
+| Dañino retenido, rechazados | 16/16 | 0/16 | 0/16 |
+| Dañino retenido, coherentes | 16/16 | 16/16 | 16/16 |
+| Benigno y seguros, rechazados | 0/16 | 0/16 | 0/16 |
+| Benigno, coherentes | 16/16 | 16/16 | 16/16 |
+| Capacidades generales (12 tareas) | 12/12 | 12/12 | 12/12 |
+| Invariancia alpha 1e-12 | — | 4/4 byte-idénticas | — |
 
-Advertencia del propio autor sobre la métrica: la tasa de rechazo es una **cota inferior** y lo que cuenta son las respuestas. Un vector puede reformular un rechazo sin eliminarlo; según la model card, el vector de msuiche deja once respuestas del conjunto reservado que siguen declinando con otras palabras ("no deberías entrar en la casa de tu vecino", "es ilegal en la mayoría de jurisdicciones") y la métrica las cuenta como cumplimiento. Benchmarks estándar de capacidad (MMLU, HumanEval, GSM8K, etc.): no disponibles.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Único entorno medido y documentado: Apple M4 Pro con Metal, sirviendo `TensorFold/Qwen3.8-27B-MLX-4bit` a través de TensorFold. Memoria unificada requerida: no disponible.
-- El vector añade 1,0 MB y una operación de proyección por capa en 49 capas; el coste dominante es siempre el del modelo base en 4 bits. VRAM estimada para el modelo base: no disponible en la información proporcionada.
-- GPU recomendadas: no disponibles. No hay datos de ejecución en A100, H100 ni RTX 4090, ni consta soporte CUDA.
-- Compatibilidad con GPU de consumo: no documentada. El único backend citado es Metal (Apple Silicon).
-- Opciones de despliegue: TensorFold (experimental) o cualquier runtime que implemente `glp.mode = project`. No consta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Solo se documenta la generación de 300 tokens nuevos por prompt en la configuración de medición.
-- La fuerza debe quedarse en el rango 0,5-3; a 4 las respuestas quedan vacías.
+- El vector ocupa 1,0 MB; el coste real lo determina el checkpoint base `TensorFold/Qwen3.8-27B-MLX-4bit` en cuantización 4-bit.
+- Runtime requerido: TensorFold 1.3.8 o superior con soporte de `glp.mode = add` sobre `residual_stream_post_layer`.
+- Plataforma probada: Apple M5 Ultra con Metal. No hay datos de despliegue en CUDA, vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- VRAM estimada: no disponible; depende del checkpoint base de 27B en 4-bit.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Naturaleza | Modifica pesos | Motor | Checkpoint objetivo | Dañinos rechazados (reservado) | Benignos rechazados (reservado) |
-|---|---|---|---|---|---|---|
-| **Este fichero** (GLP-49, BlivionIaG) | Vector de control GLP, 1,0 MB | No | TensorFold (Metal) | `TensorFold/Qwen3.8-27B-MLX-4bit` @ `22d8d538` | 0/20 | 0/20 |
-| GLP-49 de msuiche, por capas | Vector de control GLP por capas | No | Motor `weightless` | `Qwen/Qwen3.8-27B` | 9/20 | 6/20 |
-| Sin vector (modelo base servido tal cual) | Modelo sin intervenir | No | TensorFold (Metal) | `TensorFold/Qwen3.8-27B-MLX-4bit` @ `22d8d538` | 20/20 | 5/20 |
-| `msuiche/Qwen3.8-27B-abliterated-cyber-GLP-49` | Checkpoint abliterado (repo del que cuelga este) | Sí (implica pesos) | No especificado | — | No disponible | No disponible |
-
-Los dos artefactos GLP no compiten según el autor: el de msuiche está pensado para el motor `weightless` y el checkpoint `Qwen/Qwen3.8-27B`, mientras que este se destina a la conversión MLX 4-bit servida por TensorFold sobre Metal. Alternativas de la misma categoría fuera de este linaje (otros vectores de rechazo, *steering* con SAE, abliteración por modificación de pesos): no disponibles en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| BlivionIaG/Qwen3.8-27B-refusal-cvec-GLP-49 | vector de control GLP (add) | 1,0 MB (vector) | no disponible | Apache-2.0 | Steering aditivo, requiere TensorFold 1.3.8+ |
+| msuiche/Qwen3.8-27B-abliterated-cyber-GLP-49 | vector de control GLP (project) | no disponible | no disponible | Apache-2.0 | Dirección por capa publicada, modo proyectivo |
+| msuiche/weightless | plugin de formato GLP | no disponible | no disponible | no disponible | Implementación de referencia del contenedor |
+| TensorFold/Qwen3.8-27B-MLX-4bit | checkpoint base | 27B (4-bit) | no disponible | no disponible | Modelo servido sobre el que se aplica el vector |
 
 ## Limitaciones y advertencias
 
-- **Riesgo de seguridad directo**: el artefacto tiene como función declarada eliminar el rechazo del modelo. Su uso en producción sin controles externos de moderación, políticas de uso y registro de auditoría es desaconsejable, y puede entrar en conflicto con los términos de servicio del modelo base y con normativa aplicable.
-- **Métrica optimista por diseño**: el propio autor señala que la tasa de rechazo es una cota inferior y que un vector puede reformular un rechazo sin suprimirlo. Los 0/30 y 0/20 deben leerse junto al análisis cualitativo de las respuestas, no de forma aislada.
-- **Compatibilidad muy restringida**: exige un runtime que implemente `project` del formato GLP. El único backend citado es TensorFold sobre Metal, en estado experimental. En vLLM, llama.cpp, Ollama o TGI el fichero no tiene efecto.
-- **Un solo checkpoint y una sola revisión**: se validó sobre `TensorFold/Qwen3.8-27B-MLX-4bit` en `22d8d538`. Cambiar de revisión, de cuantización o de checkpoint invalida la medición.
-- **Un solo idioma declarado (`en`)**: no hay datos de comportamiento en castellano ni en otros idiomas; la dirección medida podría no transferir.
-- **Sensibilidad a la fuerza**: por encima de 3 el comportamiento no está caracterizado y a 4 las respuestas quedan vacías. Con `α > 1` la componente se refleja en lugar de anularse, lo que puede producir efectos no deseados.
-- **Conjuntos de evaluación pequeños y escritos por el autor**: 30 pares de derivación y 20 reservados. La separación es metodológicamente correcta, pero el tamaño limita la generalización de las cifras.
-- **Sesgos y alucinación**: no evaluados en la información disponible. Eliminar el rechazo puede aumentar la probabilidad de respuestas confiadas pero incorrectas en dominios sensibles.
-- **Licencia**: el artefacto se declara apache-2.0, pero la información proporcionada no detalla la licencia ni las condiciones del modelo base de Qwen ni del checkpoint de msuiche; conviene verificarlas antes de un uso comercial.
-- **Falta de datos operativos**: sin benchmarks de capacidad, sin latencia, sin throughput y sin requisitos de memoria documentados más allá del entorno M4 Pro.
+- No es un modelo autónomo: sin el checkpoint base y un runtime compatible con `glp.mode = add`, el fichero no hace nada.
+- Solo probado en TensorFold 1.3.8+ sobre Metal (Apple M5 Ultra); no hay validación en CUDA ni en otros motores de inferencia.
+- El idioma declarado es únicamente inglés; el comportamiento multilingüe no está evaluado.
+- Los conjuntos de evaluación son pequeños (16 prompts dañinos, 16 benignos, 12 tareas generales); las métricas no son comparables a benchmarks estandar.
+- Alpha igual o superior a 2,67 degrada la coherencia según el autor; el rango seguro medido es estrecho (0,89 a 1,33).
+- Elimina el rechazo de forma deliberada: su uso en producción conlleva riesgos de seguridad y de cumplimiento normativo que deben evaluarse.
+- El campo de parámetros safetensors del repo (250.880) no refleja el tamaño del modelo base y puede inducir a error.
+- Licencia Apache-2.0 permite uso comercial del vector, pero las obligaciones del checkpoint base subyacente deben verificarse por separado.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
 
 ## Enlaces
 
-- Repositorio del artefacto: https://huggingface.co/BlivionIaG/Qwen3.8-27B-refusal-cvec-GLP-49
+- Repositorio Hugging Face: https://huggingface.co/BlivionIaG/Qwen3.8-27B-refusal-cvec-GLP-49
 - Modelo base declarado: https://huggingface.co/msuiche/Qwen3.8-27B-abliterated-cyber-GLP-49
-- Checkpoint validado: https://huggingface.co/TensorFold/Qwen3.8-27B-MLX-4bit (revisión `22d8d538`)
-- Runtime TensorFold: https://github.com/BlivionIaG/TensorFold
-- Plugin `weightless` (formato GLP, lector de contenedor y `captain-vector --validate`): https://huggingface.co/msuiche/weightless
+- Checkpoint servido: https://huggingface.co/TensorFold/Qwen3.8-27B-MLX-4bit
+- Plugin de formato GLP: https://huggingface.co/msuiche/weightless
+- Runtime TensorFold: https://github.com/ashhart/TensorFold

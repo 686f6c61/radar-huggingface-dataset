@@ -2,92 +2,109 @@
 
 ## Resumen
 
-`litert-community/ettin-reranker-400m-v1` es una conversión a LiteRT (formato `.tflite`) del modelo cross-encoder `cross-encoder/ettin-reranker-400m-v1`, un reranker de tipo cross-encoder basado en el backbone ModernBERT de 400 millones de parámetros. El modelo está diseñado para inferencia en dispositivos edge y CPU, sin necesidad de GPU ni conexión a internet. A diferencia de los bi-encoders, el cross-encoder procesa la consulta y el pasaje juntos a través de la red, devolviendo un único logit de relevancia, lo que proporciona la mayor precisión posible en tareas de reranking a costa de una invocación por candidato.
+Ettin-reranker-400m-v1 en formato LiteRT es la conversión a TensorFlow Lite (`.tflite`) del cross-encoder `cross-encoder/ettin-reranker-400m-v1`, publicada por la comunidad `litert-community`. Se trata de un reranker de recuperación de información que evalúa pares (consulta, pasaje) de forma conjunta y devuelve un logit de relevancia, la arquitectura de mayor precisión para reranking frente a los bi-encoders. El modelo está pensado para inferencia totalmente offline en CPU, sin GPU ni servicios externos.
 
-La conversión incluye la cabeza de puntuación completa (CLS pooling → Dense+GELU → LayerNorm → Dense) dentro del grafo, y ofrece dos variantes: una cuantizada en int8 de rango dinámico (413 MB, recomendada para edge) y otra en fp16 (797 MB, orientada a escritorio). El modelo soporta tres longitudes de secuencia fijas (128, 256 y 512 tokens) mediante firmas múltiples, y el enrutado automático selecciona la firma más pequeña que admite cada par. La salida es un logit crudo, no una probabilidad, por lo que no debe aplicarse sigmoid si se desea comparar con las puntuaciones de la tarjeta del modelo base.
+La relevancia actual del artefacto es su orientación a despliegue en el borde: incluye la cabeza de scoring completa (CLS pooling, Dense+GELU, LayerNorm, Dense) dentro del grafo, expone tres firmas estáticas (128, 256 y 512 tokens) y ofrece una variante int8 de 413 MB con un pico de RSS de 1469 MiB, viable en hardware de consumo. El modelo base se apoya en el backbone ModernBERT de ettin-400m, con atención completa y ventana deslizante de ±64.
 
-Este lanzamiento es relevante porque permite ejecutar un reranker de alta calidad completamente offline en dispositivos móviles y embebidos, un caso de uso cada vez más demandado en pipelines de retrieval aumentado por generación (RAG) y búsqueda semántica en el borde.
+El repositorio pesa 1,2 GB, acumula 75 descargas y 0 likes en el momento de la consulta, y se distribuye bajo licencia Apache 2.0. No se declaran idiomas soportados en los metadatos, aunque el backbone ettin está orientado a inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT) con cross-encoder |
-| Parametros totales | 400M (según denominación del modelo) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | 512 tokens (máximo de las firmas: 128, 256, 512) |
-| Tipos de cuantizacion | int8 dynamic-range, fp16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | .tflite (LiteRT) |
+| Arquitectura | Cross-encoder sobre backbone ModernBERT (ettin-400m) con cabeza de clasificación CLS pooling → Dense+GELU → LayerNorm → Dense |
+| Parametros totales | 400M (según nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (firmas estáticas de 128, 256 y 512) |
+| Tipos de cuantizacion | int8 dynamic-range (`wi8fc`, 413 MB) y fp16 con cómputo en float (797 MB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.tflite` (LiteRT); el modelo base en safetensors/PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `cross-encoder/ettin-reranker-400m-v1` es un cross-encoder construido sobre el backbone ModernBERT de 400 millones de parámetros. En un cross-encoder, la consulta y el pasaje se concatenan y se procesan conjuntamente, a diferencia de los bi-encoders que generan embeddings por separado. La cabeza de puntuación, incluida en el grafo convertido, consta de CLS pooling, una capa densa 1024→1024 con activación GELU, LayerNorm y una capa densa final que produce un logit de relevancia.
+El modelo es un cross-encoder: consulta y pasaje se tokenizan conjuntamente con la plantilla `[CLS] query [SEP] passage [SEP]` y atraviesan el transformer en una sola pasada, produciendo un único logit de relevancia. El backbone es ModernBERT de 400M parámetros (ettin-400m), que combina atención global con atención de ventana deslizante de ±64 tokens; la conversión construye ambas máscaras manualmente dentro del wrapper trazado con `litert_torch`. La cabeza de Sentence Transformers v5 (CLS pooling, Dense 1024→1024 con GELU, LayerNorm y Dense final) está incluida en el grafo, de modo que la salida es directamente el score.
 
-La conversión a LiteRT se realizó mediante una traza directa del backbone ModernBERT (no es una exportación de LLM), con la atención completa y la atención de ventana deslizante (±64 tokens) construidas manualmente dentro del wrapper trazado. Los pesos se cuantizaron en int8 de rango dinámico para la variante recomendada, manteniendo el cómputo en coma flotante. No se dispone de información detallada sobre el entrenamiento del modelo base (datos, número de tokens, técnicas de alineación como RLHF o DPO), más allá de que fue evaluado en el benchmark MTEB Retrieval (inglés, v2) con seis modelos de embedding diferentes.
+La conversión no es un export de LLM sino un trazado multi-firma directo del backbone Hugging Face. El modelo devuelve logits crudos: la configuración de referencia fija `activation_fn` a Identity, por lo que no debe aplicarse sigmoid si se quiere mantener la escala del modelo base (aplicarla no altera el orden, solo la escala). No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Reranking de pares consulta-pasaje: devuelve un logit de relevancia crudo (mayor valor = más relevante).
-- Inferencia completamente offline en CPU, sin dependencia de GPU ni servicios externos.
-- Soporte de tres longitudes de secuencia fijas (128, 256, 512) mediante firmas múltiples, con enrutado automático a la firma más pequeña que admite cada par.
-- Manejo de padding interno: el relleno se enmascara dentro del grafo, por lo que un mismo par obtiene la misma puntuación a través de cualquier firma.
-- Truncamiento `longest_first` para pares que exceden 512 tokens, recortando primero el elemento más largo.
-- Compatible con el ecosistema LiteRT (antes TensorFlow Lite) y con tokenizadores de Hugging Face (AutoTokenizer).
-- No requiere `token_type_ids`; la entrada se codifica como `[CLS] query [SEP] passage [SEP]`.
+- Reranking de recuperación: puntúa pares (consulta, pasaje) y devuelve un logit de relevancia; mayor valor implica mayor relevancia.
+- Integración en pipelines RAG: reordena los candidatos devueltos por un retriever bi-encoder antes de pasarlos al generador.
+- Inferencia totalmente offline en CPU, sin dependencia de GPU ni de red.
+- Tres firmas estáticas (128, 256, 512) con enrutamiento al menor tamaño que quepa, y truncado `longest_first` para pares de más de 512 tokens.
+- Invariancia de padding verificada dentro del grafo: el mismo par produce el mismo score en las tres firmas (spread 0,0).
+- No soporta tool calling, function calling, agentes ni generación de texto: es exclusivamente un modelo de ranking.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras una primera recuperación con un bi-encoder (p. ej., embeddings), el modelo reordena los 20-100 candidatos más relevantes para mejorar la precisión final de la generación. Su naturaleza cross-encoder ofrece mayor exactitud que un bi-encoder, a costa de una invocación por candidato.
-- Búsqueda semántica en dispositivos móviles: aplicaciones de búsqueda local (notas, contactos, archivos) que necesitan reranking offline sin enviar datos a servidores.
-- Filtrado de resultados en asistentes de voz o chatbots embebidos: el modelo puede seleccionar la respuesta más adecuada entre varias opciones generadas por un sistema de diálogo.
-- Moderación de contenido o clasificación de documentos: dado un texto de consulta, se pueden puntuar múltiples documentos para decidir cuáles son relevantes para una política o categoría.
-- Sistemas de recomendación basados en texto: reranking de ítems candidatos (productos, artículos) según la consulta del usuario, ejecutable en el cliente.
-- Evaluación de calidad de pares en entornos de prueba: al ser un cross-encoder, puede usarse como referencia para comparar la calidad de embeddings generados por otros modelos.
+- Reranking en pipelines RAG: tras recuperar 20-50 candidatos con un bi-encoder, invocar el modelo una vez por candidato y ordenar por score; el coste medido es de 20 invocaciones a `score_256` por consulta.
+- Búsqueda semántica en dispositivos sin GPU: la variante int8 (413 MB, 1469 MiB de pico) permite ejecutar el reranker en portátiles y equipos de escritorio de consumo.
+- Asistentes de documentación offline: aplicaciones de escritorio o herramientas internas que necesitan responder sobre corpus locales sin enviar datos a la nube.
+- Filtrado de resultados en motores de búsqueda corporativos: reordenar los top-k de un índice léxico o vectorial para mejorar el hit@1 antes de mostrar resultados.
+- Sistemas de preguntas y respuestas sobre bases documentales: seleccionar el pasaje más relevante entre abstracts o fragmentos recuperados, con nDCG@10 medido de 0,9563 en int8 sobre NanoSciFact.
+- Evaluación y anotación de datasets de recuperación: puntuar pares de forma masiva y offline para generar juicios de relevancia preliminares.
+- Aplicaciones de escritorio con requisitos de privacidad: al ejecutarse íntegramente en local, el contenido de las consultas y los documentos no sale del dispositivo.
 
 ## Benchmarks y rendimiento
 
-La model card de la conversión LiteRT reporta comprobaciones de calidad frente a la referencia PyTorch fp32, así como métricas en un subconjunto de NanoSciFact (50 afirmaciones × 20 candidatos, con abstracts dorados y negativos aleatorios). Los números absolutos no son comparables con benchmarks publicados porque los corpus están submuestreados.
+Evaluación sobre NanoSciFact (50 claims × 20 candidatos, abstracts gold más negativos aleatorios; nDCG@10, MRR@10, hit@1):
 
-| Variante | nDCG@10 | MRR@10 | hit@1 | Inversiones de pares |
+| Variante | nDCG@10 | MRR@10 | hit@1 | Inversiones de ranking |
 |---|---|---|---|---|
-| PyTorch fp32 | 0.9637 | 0.950 | 0.920 | — |
-| LiteRT fp32 (convertido) | 0.9637 | 0.950 | 0.920 | 0 |
-| LiteRT fp16 | 0.9637 | 0.950 | 0.920 | 0 |
-| LiteRT int8 | 0.9563 | 0.940 | 0.900 | 2.8% de pares invertidos |
+| PyTorch fp32 (referencia) | 0,9637 | 0,950 | 0,920 | — |
+| LiteRT fp32 | 0,9637 | 0,950 | 0,920 | 0 |
+| LiteRT fp16 | 0,9637 | 0,950 | 0,920 | 0 |
+| LiteRT int8 (`wi8fc`) | 0,9563 | 0,940 | 0,900 | 2,8 % de pares dentro de lista |
 
-Además, se verificó que la puntuación del ejemplo de la tarjeta base (`[3.6875, 11.6875, 4.75, 9.375]` en bfloat16) se reproduce en fp32 con una diferencia máxima de 0.054 y el mismo ranking. El modelo base fue evaluado en el benchmark MTEB Retrieval (inglés, v2, 10 tareas, top-100 reranked) con seis modelos de embedding, pero no se han publicado los resultados numéricos en la información disponible.
+Verificación con el ejemplo de la model card base: la referencia fp32 convertida puntúa los cuatro pasajes `[3,6339, 11,7127, 4,7563, 9,3698]` frente a los `[3,6875, 11,6875, 4,75, 9,375]` publicados en bf16, con diferencia máxima de 0,054 y ranking idéntico.
+
+Latencia en CPU/XNNPACK, mediana de 10 ejecuciones, firmas al 75 % de ocupación, M4 Max Mac con 16 hilos:
+
+| Variante | `score_256` | `score_512` |
+|---|---|---|
+| int8 (`wi8fc`) | 89,5 ms | 144,1 ms |
+| fp16 | 110,7 ms | 188,7 ms |
+
+Los corpus están submuestreados, por lo que los valores absolutos no son comparables con benchmarks publicados.
 
 ## Requisitos de hardware
 
-- La variante int8 (413 MB) está pensada para dispositivos edge y CPU; el pico de RSS medido en un M4 Max Mac con 8 hilos es de 1469 MiB al cargar e invocar las tres firmas.
-- La variante fp16 (797 MB) es para escritorio; XNNPACK expande los pesos fp16 a fp32 por subgrafo, por lo que el pico de RSS alcanza ~6379 MiB (unas 8 veces el tamaño del archivo).
-- Velocidad medida en M4 Max Mac con 16 hilos (mediana de 10 ejecuciones, firmas al 75% de ocupación):
-  - int8: 89.5 ms en `score_256`, 144.1 ms en `score_512`.
-  - fp16: 110.7 ms en `score_256`, 188.7 ms en `score_512`.
-- Al ser un cross-encoder, el coste es proporcional al número de candidatos: rerankear 20 candidatos con `score_256` requiere 20 invocaciones.
-- Despliegue compatible con LiteRT (Python `ai_edge_litert.interpreter`), y por extensión con cualquier runtime TFLite. No se menciona soporte para vLLM, llama.cpp u Ollama, ya que no es un modelo generativo.
+- VRAM: no aplica, la inferencia es en CPU; el consumo se mide como RSS en memoria principal.
+- Variante int8: 413 MB de fichero y 1469 MiB de pico de RSS (carga más invocación de las tres firmas, XNNPACK, 8 hilos).
+- Variante fp16: 797 MB de fichero y 6379 MiB de pico de RSS; XNNPACK expande los pesos fp16 a fp32 por subgrafo, por lo que se recomienda solo en escritorio.
+- Cabe en CPU de consumo sin GPU dedicada; no se requieren A100, H100 ni RTX 4090.
+- Despliegue mediante el intérprete `ai_edge_litert` (API `Interpreter` y `get_signature_runner`) con XNNPACK.
+- Throughput estimado: con int8 a `score_256`, unos 11 invokes por segundo en M4 Max con 16 hilos; el coste escala linealmente con el número de candidatos (20 candidatos ≈ 20 invokes).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados con otros rerankers en la información proporcionada. El modelo pertenece a la familia Ettin Reranker, que incluye variantes de distintos tamaños, pero no se han facilitado métricas comparativas frente a alternativas como BGE-reranker, MiniLM cross-encoder o Cohere rerank. La principal diferencia frente a otros cross-encoders es su formato LiteRT y su optimización para inferencia en CPU/edge, así como su base ModernBERT de 400M parámetros.
+| Modelo | Parametros | Contexto | Formato | Licencia | Orientación |
+|---|---|---|---|---|---|
+| litert-community/ettin-reranker-400m-v1 | 400M | 512 | `.tflite` (int8, fp16) | Apache 2.0 | Reranking on-device en CPU |
+| cross-encoder/ettin-reranker-400m-v1 | 400M | 512 | PyTorch/safetensors | Apache 2.0 | Reranking en servidor con GPU |
+| Cross-encoders BERT-base (p. ej. ms-marco-MiniLM) | ~110M | 512 | PyTorch, ONNX | Apache 2.0 o MIT | Reranking ligero en servidor |
+
+No se dispone de datos de benchmarks comparativos frente a estos modelos en la información proporcionada; la comparación se limita a parámetros, contexto, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- La salida es un logit crudo; no debe aplicarse sigmoid si se desea mantener la escala de puntuaciones del modelo base. Aplicar sigmoid no altera el ranking, pero cambia la escala.
-- La longitud de contexto está limitada a 512 tokens (firmas de 128, 256 y 512). Pares más largos se truncan con `longest_first`, lo que puede perder información relevante.
-- La variante int8 muestra una ligera degradación en métricas de ranking (2.8% de pares invertidos en el subconjunto evaluado) frente a fp32/fp16.
-- No se especifican los idiomas soportados; aunque ModernBERT es multilingüe, la evaluación reportada se limita a inglés (MTEB eng, v2).
-- El coste de inferencia es lineal con el número de candidatos; para colecciones muy grandes, el reranking puede volverse computacionalmente intensivo en dispositivos edge.
-- No se dispone de información sobre sesgos, alucinaciones o riesgos específicos del modelo base, más allá de los inherentes a los modelos de lenguaje entrenados con datos web.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base original.
+- El score es un logit crudo: no aplicar sigmoid si se necesita la misma escala que la model card base; la ordenación no cambia, pero sí la magnitud.
+- La variante int8 invierte el 2,8 % de los pares dentro de lista en NanoSciFact y baja hit@1 de 0,920 a 0,900; si la precisión del último punto de ranking es crítica y hay RAM suficiente, usar fp16.
+- El coste es lineal con el número de candidatos: un cross-encoder requiere una invocación por par, lo que limita su uso con listas muy largas.
+- Pares de más de 512 tokens se truncan con `longest_first`, recortando primero la parte más larga entre consulta y pasaje; puede perder información relevante.
+- Idiomas soportados no declarados; el backbone ettin está orientado a inglés, por lo que el rendimiento en castellano no está verificado.
+- Riesgo de alucinación no aplica directamente (no genera texto), pero el modelo puede asignar scores altos a pasajes léxicamente similares pero factualmente irrelevantes.
+- No se han publicado análisis de sesgos en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales, no detallados aquí.
+- Modelo con muy baja adopción (75 descargas, 0 likes) y sin resultados de benchmarks publicados fuera de los tests internos del conversor.
 
 ## Enlaces
 
-- Modelo LiteRT en Hugging Face: https://huggingface.co/litert-community/ettin-reranker-400m-v1
-- Modelo base cross-encoder: https://huggingface.co/cross-encoder/ettin-reranker-400m-v1
-- README del modelo base: https://huggingface.co/cross-encoder/ettin-reranker-400m-v1/blob/main/README.md
-- Artículo sobre la familia Ettin Reranker: https://bittide.aicompass.dev/article/ffba36f8-bda2-44d0-bcd4-32943ea04a0e
-- Ficha en AI Flash Report: https://aiflashreport.com/models/the-ettin-reranker-family/
-- Ficha en Mixpeek Model Hub: https://mixpeek.com/model/cross-encoder/ettin-reranker-400m-v1
+- Modelo en Hugging Face: https://huggingface.co/litert-community/ettin-reranker-400m-v1
+- Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-400m-v1
+- LiteRT (documentación): no disponible en la información proporcionada
+- Paper o blog de conversión: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

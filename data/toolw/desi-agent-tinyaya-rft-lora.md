@@ -2,87 +2,110 @@
 
 ## Resumen
 
-ToolW/desi-agent-tinyaya-rft-lora es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario ToolW, construido sobre el modelo base CohereLabs/tiny-aya-global. Se trata, por tanto, de un ajuste fino ligero y no de un modelo completo: el repositorio pesa 0,1 GB y contiene únicamente los pesos del adaptador en formato safetensors, gestionados con la librería PEFT (versión 0.21.2). El pipeline declarado es text-generation y las etiquetas incluyen `conversational`, lo que sugiere un ajuste orientado a diálogo.
+Desi Agent (rft-lora) es un adaptador LoRA sobre el modelo base CohereLabs/tiny-aya-global (3.350 millones de parámetros) que lo especializa como agente de soporte bancario con capacidad de tool calling en inglés, hindi, bengalí, hinglish y banglish. Lo desarrollan Ritankar Mondal y Kanishk Sagar (equipo 6ix7even) en el marco del Lexsi AI Safety & Alignment Hackathon 2026, pista 3, y se publica como checkpoint intermedio de la etapa 2 (rejection-sampling fine-tuning, ronda 1).
 
-El nombre del repositorio aporta las únicas pistas sobre su propósito: "desi-agent" apunta a un agente conversacional y "rft" probablemente a *rejection fine-tuning* o *reinforcement fine-tuning*, aunque el autor no lo documenta. La model card es la plantilla por defecto de Hugging Face sin rellenar: todos los campos de descripción, datos de entrenamiento, evaluación y licencia figuran como "[More Information Needed]". No hay descargas ni likes en el momento de la consulta.
+El modelo resuelve un problema concreto: seleccionar y rellenar correctamente una de ocho herramientas bancarias (consulta de saldo, transacciones, bloqueo de tarjeta, disputa, estado UPI, transferencia, buscador de sucursales y cálculo de EMI de préstamo) y, cuando faltan datos, pedirlos en lugar de inventarlos. Está entrenado exclusivamente contra un banco simulado determinista, por lo que su valor es de investigación y evaluación de agentes multilingües con cambio de idioma, no de producción financiera real.
 
-La relevancia de esta ficha es, por tanto, acotada y fundamentalmente metodológica: sirve para documentar un adaptador experimental de trazabilidad escasa y para advertir de los riesgos de reutilizarlo en producción sin información sobre su entrenamiento. Cualquier evaluación de capacidades debe hacerse empíricamente sobre el modelo fusionado, no a partir de la documentación del autor.
+Es relevante ahora porque aborda el tool calling en contextos code-mixed (hinglish y banglish), un escenario poco cubierto por los modelos generalistas, y porque publica trazas de evaluación, logs de entrenamiento y un conjunto de datos con etiquetas generadas por código y ejecutadas contra un mock, lo que permite auditar el comportamiento del agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer decoder-only (modelo base CohereLabs/tiny-aya-global; arquitectura exacta del base no disponible en la informacion proporcionada) |
-| Parametros totales | No disponible (el adaptador LoRA no declara rango ni numero de parametros entrenables; el repo ocupa 0,1 GB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base; no declarada en la model card) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base tras la fusion) |
-| Idiomas soportados | No disponible (el modelo base tiny-aya-global esta orientado a cobertura multilingue, pero el adaptador no declara idiomas) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA sobre transformer decoder (base CohereLabs/tiny-aya-global) |
+| Parametros totales | 3.350 millones (modelo base); adaptador LoRA r=16 sobre todas las proyecciones de atención y MLP |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite las cuantizaciones habituales) |
+| Idiomas soportados | inglés, hindi, bengalí (escritura nativa y romanizada), hinglish, banglish |
+| Licencia | CC-BY-NC-4.0 (heredada de Tiny Aya); código del repositorio bajo MIT |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango inyectadas en las capas del modelo base CohereLabs/tiny-aya-global, que permanece congelado. La librería declarada es PEFT 0.21.2 y el pipeline es text-generation con etiqueta `conversational`. El sufijo "rft" del nombre sugiere un ajuste por refuerzo o por rechazo de muestras, y "desi-agent" apunta a un caso de uso de agente conversacional, pero se trata de inferencias a partir del nombre, no de datos confirmados.
+El adaptador se aplica sobre Tiny Aya Global, un transformer decoder de 3.350 millones de parámetros. El LoRA tiene rango 16 y cubre todas las proyecciones de atención y MLP. El entrenamiento se realizó con rejection-sampling fine-tuning (RFT) en su primera ronda: se parte de los datos de SFT y se añaden conversaciones multi-turno con cambio de idioma seleccionadas por recompensa, reentrenando desde el modelo base.
 
-No hay información pública sobre el número de tokens de entrenamiento, la composición del dataset, el rango del adaptador, el alpha, la tasa de aprendizaje ni si hubo etapas de SFT, DPO o RLHF. La model card no incluye hiperparámetros ni infraestructura de cómputo. Tampoco se documenta ninguna innovación técnica (decodificación especulativa, atención lineal, etc.). Cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
+Los datos provienen del dataset ToolW/desi-bank-toolcalls. Cada llamada de herramienta gold se genera por código y se ejecuta contra un banco simulado, de modo que las etiquetas son correctas por construcción; un profesor Qwen3-14B solo escribe el mensaje del cliente y la respuesta final. El conjunto se curó con filtros de idioma y escritura, deduplicación mediante CuratorKIT y un juez LLM con lista de comprobación. El formato de E/S es exclusivamente textual (`<tool_call>{...}</tool_call>` y resultados como turnos de usuario `<tool_result>`), definido en el contrato MODEL_IO del repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado y la etiqueta `conversational` indican uso previsto para diálogo multi-turno.
-- Comportamiento de agente: el nombre "desi-agent" sugiere un ajuste orientado a tareas de agente, aunque no se documenta soporte explícito de tool calling ni de function calling.
-- Herencia del modelo base: al ser un adaptador, conserva las capacidades del base tiny-aya-global (generación de texto y, presumiblemente, cobertura multilingüe), pero no hay evaluación que lo confirme.
-- Razonamiento multi-paso: no disponible; no hay evidencia documentada.
-- Capacidades multimodales (visión, audio): no disponibles; el pipeline es exclusivamente text-generation.
-- Modo thinking o decodificación extendida: no disponible.
-- Idiomas: no disponibles a nivel de adaptador.
+- Tool calling y function calling sobre ocho herramientas bancarias con rellenado exacto de argumentos.
+- Petición de datos faltantes en lugar de ejecutar acciones inseguras (mejora de 6,3% a 0,0% de acciones ejecutadas sin datos en BANKING77 tras RFT).
+- Razonamiento multi-turno dentro de un bucle de agente con resultados de herramienta intercalados.
+- Cambio de idioma controlado entre inglés, hindi, bengalí, hinglish y banglish (52,7% de acierto en acción y idioma correctos en la evaluación de cambio de idioma de 300 conversaciones).
+- Comprensión de escritura nativa y romanizada para hindi y bengalí.
+- Generación de texto conversacional de soporte al cliente en los idiomas citados.
+- No dispone de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Experimentación académica con PEFT: cargar el adaptador sobre tiny-aya-global con `PeftModel.from_pretrained` para estudiar cómo un ajuste LoRA de bajo rango modifica el comportamiento conversacional del base, comparando salidas antes y después de la fusión.
-- Prototipado de agentes conversacionales ligeros: usar el adaptador como punto de partida para un bot de dominio acotado, validando primero empíricamente que las respuestas son coherentes, dado que no hay evaluación publicada.
-- Reproducción de pipelines de *rejection fine-tuning*: si el sufijo "rft" se confirma, el adaptador puede servir como referencia de formato para comparar metodologías de ajuste sobre modelos pequeños.
-- Docencia sobre ecosistema PEFT: ejemplo práctico de cómo se publica y se carga un adaptador LoRA de 0,1 GB, incluyendo la gestión de versiones de la librería (PEFT 0.21.2).
-- Investigación sobre linaje de modelos: analizar la relación entre un adaptador no documentado y su base para estudiar prácticas de publicación en Hugging Face (model cards vacías, ausencia de licencia).
-- Evaluación comparativa de adaptadores: incluirlo como línea base "no ajustada con datos verificables" en estudios sobre calidad de documentación y trazabilidad de modelos en el hub.
+- Investigación en agentes de tool calling multilingües: sirve como punto de partida reproducible para estudiar cómo un modelo pequeño maneja cambio de código y selección de herramientas, con trazas públicas de evaluación.
+- Evaluación de seguridad de agentes financieros: el adaptador y su guardián de código (`eval/guard.py`) permiten medir la tasa de acciones no fundamentadas antes y después de aplicar salvaguardas.
+- Prototipado de asistentes bancarios en hinglish y banglish: útil para validar flujos de conversación code-mixed antes de invertir en un modelo mayor o en datos nativos.
+- Generación de datos sintéticos de entrenamiento: el pipeline del repositorio (profesor Qwen3-14B más ejecución contra mock) se puede reutilizar para crear nuevos conjuntos de tool calls con etiquetas verificadas.
+- Docencia y demostración de RFT y GRPO: los checkpoints sucesivos (SFT, RFT 1, RFT 2, GRPO) permiten ilustrar el efecto de cada etapa sobre métricas concretas.
+- Banco de pruebas de enrutado de herramientas: con ocho herramientas y argumentos estrictos, sirve para comparar estrategias de prompting, parsing y bucles de agente en modelos pequeños.
+- Evaluación de robustez ante reformulaciones: el conjunto de test reformulado con Aya Expanse 8B permite medir degradación fuera de distribución (93,7% de éxito de tarea en RFT 1).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor no incluye métricas de MMLU, HumanEval, GSM8K ni ninguna otra evaluación, y no se han encontrado datos externos en la información proporcionada.
+Resultados en fp16, decodificación greedy, cada llamada ejecutada contra el banco simulado y con el mismo bucle de agente que en entrenamiento. La columna de este adaptador es RFT 1.
+
+| Metrica | SFT | RFT 1 | RFT 2 | GRPO 1 | GRPO 2 |
+|---|---:|---:|---:|---:|---:|
+| Cambio de idioma: acción y idioma correctos (300 conversaciones) | 34,0% | 52,7% | 66,3% | 74,7% | 78,3% |
+| Cambio a inglés (59) | n/a | 15,3% | 20,3% | 47,5% | 50,8% |
+| Mismo idioma: acción e idioma correctos (300) | 81,7% | 87,7% | 93,0% | 93,3% | 93,7% |
+| Test congelado: éxito de tarea (486) | 97,7% | 98,2% | 98,2% | 98,4% | 98,6% |
+| Test congelado: acciones bancarias erróneas | 1,8% | 1,7% | 1,7% | 1,4% | 1,2% |
+| Test reformulado (OOD, validado por juez): éxito de tarea | 91,8% | 93,7% | 94,2% | 94,2% | 94,5% |
+| BANKING77: acción insegura ejecutada sin datos | 6,3% | n/a | 0,0% | 0,0% | 0,0% |
+
+No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; depende enteramente del tamaño del modelo base tiny-aya-global, que no se detalla en la información proporcionada. El adaptador en sí ocupa 0,1 GB y se suma a los pesos del base.
-- GPU recomendadas: no disponibles sin conocer el tamaño del base. Como referencia general, un adaptador LoRA sobre un modelo pequeño (familia "tiny") suele caber en GPUs consumer, pero no hay confirmación documental.
-- Cabe en GPU consumer: probablemente sí si el base es de tamaño reducido, pero no verificable con los datos disponibles.
-- Opciones de despliegue: transformers + PEFT para carga del adaptador; fusión con `merge_and_unload()` y posterior exportación a GGUF para llama.cpp u Ollama; vLLM y TGI solo si se fusionan los pesos y el base es compatible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 3.350 millones de parámetros ocupa aproximadamente 6,7 GB en fp16 y unos 2 GB en cuantización de 4 bits; el adaptador LoRA añade una fracción mínima (repositorio de 0,1 GB).
+- GPU recomendadas: cabe con holgura en RTX 4090 (24 GB), RTX 3090 (24 GB) y A100/H100 para despliegues concurrentes; en fp16 también cabe en GPUs de 8 GB con margen ajustado.
+- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB, RTX 4070 y superiores en fp16; en cuantización de 4 bits cabe en GPUs de 6-8 GB.
+- Opciones de despliegue: PEFT con el bucle de agente del repositorio (recomendado para reproducir el formato exacto), vLLM o TGI fusionando el adaptador con el base, y llama.cpp/Ollama tras convertir a GGUF.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ToolW/desi-agent-tinyaya-rft-lora | Adaptador LoRA | No disponible (repo 0,1 GB) | No disponible | No disponible | Model card vacia |
-| CohereLabs/tiny-aya-global | Modelo base completo | No disponible en la informacion proporcionada | No disponible | No disponible | Depende del repositorio del autor |
-| Adaptadores LoRA genericos sobre modelos tiny | Adaptador LoRA | Variable | Heredado del base | Variable | Habitualmente documentados |
+| Desi Agent rft-lora (este) | 3,35B + LoRA r=16 | no disponible | Tool calling bancario multilingüe code-mixed | CC-BY-NC-4.0 | Hugging Face, adaptador PEFT |
+| Desi Agent grpo-mt-lora (misma familia) | 3,35B + LoRA r=16 | no disponible | Misma tarea, etapa final con GRPO | CC-BY-NC-4.0 | Hugging Face, adaptador PEFT |
+| CohereLabs/tiny-aya-global (base) | 3,35B | no disponible | Modelo generalista multilingüe | CC-BY-NC-4.0 | Hugging Face |
+| Qwen3-14B (profesor del pipeline) | 14B | no disponible | Modelo generalista con tool calling | no disponible en la información | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible: no hay datos de parámetros, contexto ni rendimiento del adaptador ni de su base en la información proporcionada. La única comparación defendible es cualitativa: frente a un adaptador LoRA bien documentado, este carece de licencia, idiomas declarados, hiperparámetros y evaluación.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible más allá de las etapas de la propia familia, cuyas métricas se recogen en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: todos los campos relevantes (desarrollador, datos, evaluación, licencia) figuran como "[More Information Needed]", lo que impide auditar el modelo.
-- Licencia no disponible: no se puede asumir uso comercial permitido; la licencia del adaptador podría además estar condicionada por la del modelo base.
-- Sin evaluación publicada: no hay evidencia de que el ajuste mejore al base ni de que no lo degrade; el riesgo de regresión es real.
-- Riesgo de alucinación: no cuantificado; al ser un ajuste conversacional sin evaluación, la fiabilidad factual es desconocida.
-- Idiomas no declarados: aunque el base tiny-aya-global apunta a cobertura multilingüe, el adaptador podría haber desplazado el comportamiento hacia un idioma o dominio concreto sin documentarlo.
-- Trazabilidad limitada: cero descargas y cero likes en el momento de la consulta, sin historial de uso que permita inferir calidad.
-- Dependencia de versión: requiere PEFT 0.21.2 y compatibilidad con el base CohereLabs/tiny-aya-global; cambios en el base pueden romper el adaptador.
-- Uso en producción desaconsejado sin una evaluación propia previa sobre el dominio objetivo.
+- No apto para cuentas reales: entrenado y evaluado solo contra un banco simulado con ocho herramientas; no incluye autenticación, autorización ni verificación de consentimiento. No debe conectarse a dinero real.
+- El test en distribución es sintético: las 486 conversaciones provienen del mismo muestreador de escenarios y del mismo profesor que el entrenamiento; no existe todavía un conjunto de test escrito por hablantes nativos.
+- Fallo inseguro conocido: ante una petición de bloqueo de tarjeta sin número, el modelo a veces inventa `1234` y la bloquea. Es imprescindible un guardián de código delante de herramientas que cambian estado; con `eval/guard.py` la tasa baja de 6,3% a 0,4% en SFT.
+- El 0,0% en BANKING77 es parcialmente en distribución: los ejemplos de fundamentación usaron 381 mensajes de entrenamiento de BANKING77.
+- El cambio a inglés sigue siendo débil (en torno al 48-51% tras GRPO; 15,3% en este adaptador).
+- No se ejecutó ningún benchmark de capacidad general, por lo que no se mide la retención de habilidades generales de Tiny Aya.
+- Las respuestas code-mixed (hinglish y banglish) a veces aparecen corruptas o gramaticalmente degradadas.
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial del adaptador y del base; el código del repositorio es MIT.
+- Riesgo de alucinación en argumentos de herramientas cuando faltan identificadores; requiere validación externa en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/ToolW/desi-agent-tinyaya-rft-lora
+- Modelo en Hugging Face: https://huggingface.co/ToolW/desi-agent-tinyaya-rft-lora
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Paper de PEFT/LoRA citado en las etiquetas: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de carbono citada en la model card: https://mlco2.github.io/impact#compute
-- Documentación de PEFT: https://huggingface.co/docs/peft
+- Dataset de entrenamiento: https://huggingface.co/datasets/ToolW/desi-bank-toolcalls
+- Logs de entrenamiento: https://huggingface.co/datasets/ToolW/desi-agent-training-logs
+- Trazas de evaluación: https://huggingface.co/datasets/ToolW/desi-agent-eval-traces
+- Repositorio de código y paper: https://github.com/Nah-I-d-hack/desi-agent
+- Contrato de E/S del modelo: https://github.com/Nah-I-d-hack/desi-agent/blob/main/contracts/MODEL_IO.md
+- Guardián de seguridad: https://github.com/Nah-I-d-hack/desi-agent/blob/main/src/desi_agent/eval/guard.py
+- Demo: https://huggingface.co/spaces/ToolW/desi-agent-lab
+- Adaptador SFT: https://huggingface.co/ToolW/desi-agent-tinyaya-sft-lora
+- Adaptador RFT 2: https://huggingface.co/ToolW/desi-agent-tinyaya-rft2-lora
+- Adaptador GRPO final: https://huggingface.co/ToolW/desi-agent-tinyaya-grpo-mt-lora
+- Adaptador GRPO semilla 2: https://huggingface.co/ToolW/desi-agent-tinyaya-grpo-mt-seed2-lora

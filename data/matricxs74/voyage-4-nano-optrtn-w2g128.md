@@ -2,85 +2,91 @@
 
 ## Resumen
 
-Voyage 4 Nano OPT-RTN INT2 es una versión cuantizada a 2 bits del modelo de embeddings MongoDB/voyage-4-nano, publicada por el usuario MATRICXS74 en Hugging Face. Se trata de un checkpoint derivado orientado a tareas de extracción de características (feature-extraction) y generación de embeddings de texto, no a generación de texto libre. El modelo conserva la arquitectura y el tokenizador del original, pero sustituye los pesos de la mayoría de sus módulos lineales por versiones cuantizadas en INT2 con esquema W2A16.
+Voyage 4 Nano OPT-RTN INT2 es una version cuantizada a 2 bits del modelo de embeddings MongoDB/voyage-4-nano. Lo desarrolla el usuario MATRICXS74 como derivado del modelo original de MongoDB, y su proposito es reducir drasticamente el espacio en disco y los requisitos de memoria de un modelo de extraccion de caracteristicas sin renunciar por completo a la calidad de representacion semantica. El resultado es un checkpoint de 171 millones de parametros y apenas 0,4 GB de repositorio, lo que lo hace atractivo para despliegues con recursos limitados o para indexar grandes volumenes de texto en entornos con restricciones de memoria.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra la viabilidad técnica de comprimir un modelo de embeddings de 171 millones de parámetros hasta un repositorio de apenas 0,4 GB, lo que abarata enormemente el almacenamiento y la distribución. Por otro, el propio autor advierte de que la evaluación de recuperación (retrieval) de este checkpoint está pendiente, por lo que no existe ninguna garantía publicada sobre la degradación de calidad respecto al modelo original.
+El modelo resuelve un problema concreto: ejecutar un encoder de embeddings en produccion cuando el presupuesto de VRAM o de almacenamiento es muy ajustado. Frente al modelo base en precision completa, esta variante aplica cuantizacion de solo pesos (W2A16) mediante AutoRound 0.16.1 con el metodo OPT-RTN, manteniendo las activaciones en 16 bits. La tarea declarada es feature-extraction y el pipeline asociado es text-embeddings-inference, por lo que encaja en arquitecturas de recuperacion semantica, busqueda vectorial y similitud entre frases.
 
-El modelo base pertenece a la familia Voyage 4 Nano de MongoDB, un encoder de embeddings ligeros pensado para búsqueda semántica y RAG. Esta variante cuantizada hereda la licencia Apache 2.0 y se distribuye en formato safetensors con código personalizado, lo que exige confiar en la implementación incluida en el repositorio.
+Es relevante ahora porque la cuantizacion extrema de modelos de embeddings es una linea de trabajo activa para abaratar la inferencia en sistemas RAG y motores de busqueda vectorial, donde el coste dominante suele ser el almacenamiento de vectores y la memoria del encoder. La model card reporta una correlacion de Spearman de 0,74 en MTEB STSBenchmark, un dato que permite juzgar el compromiso entre compresion y calidad. La licencia Apache 2.0 del modelo original se mantiene en este derivado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivada de Qwen3, según tags), especializada en embeddings |
-| Parámetros totales | 171.071.488 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | INT2, esquema W2A16 (pesos 2 bits, activaciones 16 bits) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer encoder (derivado de Qwen3, segun tags) |
+| Parametros totales | 171.071.488 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT2 con esquema W2A16 (solo pesos a 2 bits, activaciones a 16 bits) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, con código personalizado (`custom_code`) |
+| Formato de pesos | safetensors, con codigo personalizado (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del checkpoint MongoDB/voyage-4-nano, que según los tags de Hugging Face se basa en la arquitectura Qwen3 adaptada a extracción de características. No se dispone de información publicada sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original empleó RLHF, DPO u otras técnicas de alineación; estos datos no están disponibles en la información proporcionada.
+El modelo base es un encoder transformer de la familia Qwen3, segun los tags del repositorio, con 171 millones de parametros. La model card no detalla la composicion del dataset de entrenamiento original ni el numero de tokens utilizados, por lo que esos datos no estan disponibles en la informacion proporcionada. Tampoco se documentan fases de RLHF o DPO, algo esperable en un modelo de embeddings, donde el ajuste suele orientarse a objetivos de similitud y recuperacion mas que a preferencias humanas.
 
-La innovación técnica de esta variante es el proceso de cuantización: se aplicó la herramienta AutoRound 0.16.1 con el método OPT-RTN, cuantizando 84 de los 85 módulos elegibles a INT2 con un esquema W2A16. La capa `linear` se excluyó intencionadamente de la cuantización. El proceso de calibración utilizó 128 muestras con longitud de secuencia 128 y tamaño de lote 8. No se documenta ninguna innovación arquitectónica adicional más allá de la compresión de pesos.
+La innovacion tecnica de esta variante es la cuantizacion. Se aplico AutoRound 0.16.1 con el metodo OPT-RTN, calibrando con 128 muestras de longitud 128 y batch de 8. Se cuantizaron 84 de las 85 capas elegibles, dejando intencionadamente sin cuantizar la proyeccion `linear`. El esquema W2A16 implica que los pesos se almacenan a 2 bits mientras las activaciones se mantienen en 16 bits, lo que reduce el peso del checkpoint a unos 0,4 GB pero exige soporte de kernels especificos para operar con pesos de 2 bits. El repositorio incluye codigo personalizado, lo que condiciona el proceso de carga.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de información.
-- Extracción de características (feature-extraction) compatible con el pipeline de Transformers.
-- Integración con Text Embeddings Inference (TEI), según los tags del repositorio.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
-- Soporte de cuantización de bajo nivel para despliegue con requisitos reducidos de memoria.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; el pipeline declarado es exclusivamente feature-extraction.
+- Generacion de embeddings de texto y extraccion de caracteristicas para similitud semantica.
+- Codificacion de frases y parrafos para busqueda vectorial y recuperacion de informacion.
+- Calculo de similitud entre pares de textos, evaluado en STSBenchmark.
+- Integracion con text-embeddings-inference y con endpoints compatibles.
+- Compatibilidad con el ecosistema transformers mediante codigo personalizado.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling, agentes, razonamiento multi-paso, vision o audio: no disponibles; el modelo es exclusivamente de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en producción con presupuesto de memoria ajustado: el checkpoint ocupa 0,4 GB, por lo que puede cargarse en instancias pequeñas o en CPU para indexar y consultar corpus documentales donde el ahorro de RAM sea prioritario.
-- RAG sobre documentación técnica: al generar embeddings de fragmentos y consultas, puede alimentar un pipeline de recuperación aumentada, siempre que se valide previamente la pérdida de calidad frente al modelo original.
-- Deduplicación y clustering de textos a gran escala: los embeddings permiten agrupar documentos similares; la reducción de tamaño facilita procesar lotes masivos en paralelo.
-- Clasificación de textos por similitud: usar los vectores como características de entrada para un clasificador ligero en tareas de moderación o enrutamiento de tickets.
-- Despliegue en el edge o en entornos con GPU de gama baja: el esquema W2A16 reduce la huella de pesos, lo que permite servir el modelo en hardware modesto o incluso en CPU con TEI.
-- Prototipado rápido de sistemas de recomendación basados en contenido: calcular similitud entre descripciones de productos o artículos sin incurrir en costes de infraestructura elevados.
-- Evaluación comparativa de técnicas de cuantización: sirve como caso de estudio para medir el impacto de INT2 en modelos de embeddings, dado que el autor aún no ha publicado métricas de retrieval.
+- Busqueda semantica en corpus grandes: el modelo genera vectores de 171 millones de parametros a 2 bits, lo que permite indexar millones de documentos con un encoder que ocupa una fraccion de la memoria del modelo original.
+- Recuperacion aumentada por generacion (RAG): se usa como encoder de consultas y de fragmentos de documento, y su bajo consumo de memoria permite ejecutarlo junto al modelo generador en la misma GPU.
+- Deduplicacion y agrupamiento de textos: calculando similitudes entre embeddings se pueden agrupar noticias, tickets o registros duplicados en pipelines de limpieza de datos.
+- Clasificacion zero-shot por similitud: comparar embeddings de textos con embeddings de etiquetas descriptivas para enrutar tickets o correos sin entrenar un clasificador.
+- Sistemas de recomendacion basados en contenido: representar articulos o productos como vectores y calcular vecinos mas cercanos para sugerencias.
+- Despliegue en dispositivos con poca VRAM: al ocupar 0,4 GB, cabe en GPUs de consumo y en entornos edge donde el modelo base en precision completa no seria viable.
+- Evaluacion de similitud de frases en produccion: util para control de calidad de traducciones o resumenes comparando el embedding de la salida con el de la referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la evaluación de retrieval de este checkpoint OPT-RTN está pendiente y que no se hacen afirmaciones de calidad hasta completarla.
+| Benchmark | Metrica | Resultado | Version |
+|---|---|---|---|
+| MTEB STSBenchmark (test) | Correlacion de Spearman | 0,74 | MTEB 2.27.18 |
+
+No se han publicado en la informacion disponible resultados comparativos frente al modelo base en precision completa ni frente a otras variantes cuantizadas, por lo que no es posible cuantificar la perdida exacta de calidad atribuible a la cuantizacion INT2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para los pesos en INT2 (repositorio de 0,4 GB); el consumo real depende del tamaño de lote, la longitud de secuencia y las activaciones en 16 bits.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluidas GTX 1650, RTX 3050 o superiores; también A100/H100 para despliegues de alto throughput.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (requerido por el código personalizado), Text Embeddings Inference (TEI) y endpoints de inferencia compatibles. No se documenta soporte para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint pesa unos 0,4 GB; con activaciones en 16 bits y overhead de runtime, se estima un consumo de entre 1 y 2 GB, aunque no hay mediciones publicadas.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060 o superior es suficiente. Para lotes grandes, A100 o H100 permiten mayor throughput.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna de 4 GB o mas.
+- Opciones de despliegue: text-embeddings-inference (declarado compatible), transformers con codigo personalizado; llama.cpp u Ollama no estan confirmados para pesos de 2 bits con este esquema.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Benchmark reportado |
 |---|---|---|---|---|---|
-| MATRICXS74/voyage-4-nano-optrtn-w2g128 | 171 M | No disponible | INT2 (W2A16) | Apache 2.0 | Hugging Face |
-| MongoDB/voyage-4-nano (original) | 171 M | No disponible | FP16/BF16 (presumible) | Apache 2.0 | Hugging Face |
-| Modelos de embeddings de 100-200 M (familia BGE, E5) | ~100-300 M | Variable | FP16, INT8 | MIT/Apache 2.0 | Hugging Face |
+| Voyage 4 Nano OPT-RTN INT2 (este) | 171 M | no disponible | INT2 W2A16 | Apache 2.0 | STSBenchmark Spearman 0,74 |
+| MongoDB/voyage-4-nano (base) | 171 M | no disponible | FP original | Apache 2.0 | no disponible en esta ficha |
+| Otras variantes cuantizadas de voyage-4-nano | 171 M | no disponible | no disponible | Apache 2.0 | no disponible |
 
-La comparación directa con alternativas de la misma categoría no puede establecerse con rigor porque no hay métricas de retrieval publicadas para esta variante. El original MongoDB/voyage-4-nano es la referencia natural, y la única diferencia documentada es la cuantización INT2 de 84 módulos lineales.
+No se dispone de datos publicados de modelos alternativos de embeddings de tamano comparable en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a sus derivados.
 
 ## Limitaciones y advertencias
 
-- Calidad no validada: el autor declara que la evaluación de retrieval está pendiente; no hay evidencia de que los embeddings mantengan la calidad del modelo original tras la cuantización a 2 bits.
-- Riesgo de degradación severa: INT2 es una cuantización muy agresiva; es esperable una pérdida de precisión en las representaciones vectoriales, aunque su magnitud no está cuantificada.
-- Código personalizado: el repositorio requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar la implementación antes de usarla en producción.
-- Idiomas no documentados: no se especifica qué lenguas cubre el modelo base ni si la cuantización afecta de forma desigual a distintas lenguas.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda respetar los términos del modelo original MongoDB/voyage-4-nano y citar la atribución correspondiente.
-- Sesgos y alucinación: no hay información publicada sobre sesgos del modelo base ni sobre el comportamiento de los embeddings en dominios especializados; al ser un modelo de embeddings, el riesgo de alucinación se traslada a la recuperación de documentos irrelevantes.
-- Advertencia de producción: no se recomienda desplegar esta variante en sistemas críticos sin una evaluación propia de recall y precisión frente al checkpoint original.
+- La cuantizacion INT2 de pesos puede degradar la calidad de los embeddings frente al modelo base; la correlacion de 0,74 en STSBenchmark debe interpretarse en ese contexto.
+- No se documenta la perdida exacta respecto al modelo original, por lo que conviene validar en el dominio concreto antes de sustituirlo en produccion.
+- El modelo requiere codigo personalizado y kernels compatibles con pesos de 2 bits; no todos los runtimes de inferencia lo soportan.
+- No se especifican los idiomas soportados, lo que impide garantizar calidad multilingue.
+- Riesgo de sesgos heredados del modelo base y de sus datos de entrenamiento, no documentados en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero se debe respetar la atribucion al modelo original de MongoDB.
+- No es un modelo generativo: no debe usarse para completar texto, razonar ni invocar herramientas.
+- El repositorio tiene pocas descargas y ningun like, por lo que carece de validacion comunitaria amplia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MATRICXS74/voyage-4-nano-optrtn-w2g128
 - Modelo base: https://huggingface.co/MongoDB/voyage-4-nano
-- Herramienta de cuantización AutoRound: https://github.com/intel/auto-round
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Herramienta de cuantizacion AutoRound: no disponible en la informacion proporcionada
+- Paper o blog del modelo base: no disponible en la informacion proporcionada

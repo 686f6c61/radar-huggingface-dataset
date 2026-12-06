@@ -2,114 +2,100 @@
 
 ## Resumen
 
-Nandi (`arunp0/nandi-grievance-indic`) es un clasificador de texto open-weights desarrollado de forma independiente por Arun Prabhakaran (LatentAI Labs) para enrutar quejas y reclamaciones ciudadanas en India. A partir de un texto de entrada en hindi, hinglish, inglés indio u otras diez lenguas indias, el modelo devuelve una de 53 categorías (con probabilidades y top-3), el dominio correspondiente y un nivel de urgencia experimental (P1/P2/P3). Las categorías siguen las taxonomías oficiales de los reguladores y sistemas de reclamaciones indios: RBI (banca), IRDAI (seguros), CPGRAMS (administración central), TRAI/DoT (telecomunicaciones) y la National Consumer Helpline.
+Nandi (`nandi-grievance-indic`) es un clasificador de texto encoder de 560 millones de parámetros, construido sobre XLM-RoBERTa-large, desarrollado por Arun Prabhakaran (LatentAILabs) como una release personal independiente. Su función es leer una queja o reclamación de un cliente en hindi, hinglish, otras diez lenguas indias o inglés, y devolver una de 53 categorías de reclamación, las tres principales con sus probabilidades y un nivel de urgencia (P1/P2/P3). Las categorías siguen las listas oficiales de los organismos reguladores y sistemas de reclamación de la India: RBI (banca), IRDAI (seguros), CPGRAMS (servicios del gobierno central), TRAI/DoT (telecomunicaciones) y la línea nacional de consumo, además de una clase "no es una reclamación".
 
-Técnicamente es un encoder XLM-RoBERTa-large de unos 560 millones de parámetros, ajustado durante 3 épocas sobre 109.776 quejas y no-quejas sintéticas en 13 lenguas, con dos cabezas de clasificación (una de 53 vías para categoría y otra de 3 vías para urgencia). Su relevancia está en ofrecer un enrutador de reclamaciones pequeño, rápido y ejecutable en local (CPU o GPU, sin llamadas a API) bajo licencia Apache-2.0, algo útil para sistemas de atención al cliente y ventanillas de quejas que procesan texto multilingüe y code-mixed.
+El modelo resuelve el problema del enrutado de tickets de atención al cliente en un contexto multilingüe y con mezcla de códigos (code-mixed), típico del mercado indio, donde los usuarios alternan hindi, inglés y transliteraciones latinas en el mismo mensaje. Frente a un LLM grande en modo zero-shot, Nandi ofrece la ventaja de ejecutarse localmente en CPU o GPU, sin llamadas a API, con licencia Apache-2.0 y un tamaño que permite despliegue en producción con latencia baja.
 
-Es importante subrayar que el autor declara abiertamente sus limitaciones: en texto real alcanza una exactitud de categoría del 62,5 % (top-3 del 81,3 %), la detección de urgencia solo captura alrededor de 1 de cada 4 casos P1 reales, y aproximadamente 1 de cada 5 publicaciones reales que no son quejas se enrutan igualmente a una categoría. El modelo está pensado para usarse con supervisión humana, no como decisión automática final.
+La arquitectura es un transformer encoder (XLM-RoBERTa-large) con mean pooling y dos cabezas pequeñas: una de 53 vías para la categoría y otra de 3 vías para la urgencia. La longitud de entrada está limitada a 512 tokens. Es relevante ahora porque demuestra que un modelo compacto y especializado puede acercarse a un LLM unas 60 veces mayor en una tarea de clasificación concreta, a un coste computacional muy inferior, aunque con limitaciones claras en urgencia y en la detección de falsos positivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder XLM-RoBERTa-large con mean pooling, cabeza de categoria de 53 vias y cabeza de urgencia de 3 vias |
-| Parametros totales | 559.890.432 (~560M) |
-| Parametros activos | no disponible (no es MoE; al ser un encoder denso, todos los parametros estan activos) |
-| Longitud de contexto | 512 tokens (los textos mas largos se truncan) |
-| Tipos de cuantizacion | no disponible (solo pesos en fp32/fp16 via safetensors; sin versiones cuantizadas publicadas) |
-| Idiomas soportados | Hindi, hinglish, ingles indio, bengali, tamil, telugu, marati, gujarati, kannada, malayalam, punjabi, urdu y odia, en escritura nativa y romanizada |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-large) con mean pooling y dos cabezas de clasificación (53 categorías y 3 niveles de urgencia) |
+| Parametros totales | 559.890.432 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (los textos más largos se truncan) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones específicas) |
+| Idiomas soportados | Hindi, inglés, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí, urdu, odia y multilingüe; en escritura nativa y romanizada (hinglish) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (2,3 GB de repositorio) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa-large, un encoder transformer multilingue preentrenado por Meta AI sobre 2,5 TB de CommonCrawl en 100 lenguas. Sobre este backbone se anade mean pooling y dos cabezas de clasificacion: una de 53 vias para la categoria de la queja y otra de 3 vias para el nivel de urgencia (P1/P2/P3). El resultado se expone mediante una API Python `route()` que devuelve categoria, dominio, confianza, urgencia con probabilidades y el top-3 de categorias.
+Nandi parte de FacebookAI/xlm-roberta-large, un encoder transformer multilingüe de aproximadamente 560 millones de parámetros. Sobre la representación pooled (mean pooling) se añaden dos cabezas: una de clasificación de 53 vías para la categoría de reclamación y otra de 3 vías para la urgencia (P1, P2, P3). La inferencia se realiza mediante un módulo `router.py` que expone una API `route()` y `route_batch()`, y un `taxonomy.py` que contiene las 53 categorías, sus descripciones y su mapeo a las listas oficiales.
 
-El ajuste se realizo durante 3 epocas sobre 109.776 quejas y no-quejas sinteticas en 13 lenguas, generadas con modelos de escritura y cubriendo las taxonomias de RBI, IRDAI, CPGRAMS, TRAI/DoT y la National Consumer Helpline, ademas de la clase "no es una queja" (`none.out_of_scope`). Todo el conjunto de entrenamiento es sintetico (disponible como `arunp0/nandi-grievance-synthetic`); el conjunto de evaluacion sobre texto real es privado y sus etiquetas fueron revisadas con LLM. No se ha publicado informacion sobre el uso de tecnicas como RLHF o DPO, que no serian aplicables a un clasificador de este tipo. La inferencia puede acelerarse con Text Embeddings Inference (aparece en los tags del repositorio) y el modelo se ejecuta en local sin llamadas a APIs externas.
+El entrenamiento se realizó durante 3 épocas sobre 109.776 reclamaciones y no-reclamaciones sintéticas en 13 idiomas, generadas con un modelo escritor distinto del usado para el conjunto de test sintético. Todos los datos de entrenamiento son sintéticos, lo que explica la diferencia entre el rendimiento en el test sintético (macro-F1 de 0,909) y en el conjunto ciego de publicaciones reales (macro-F1 de 0,428). No se documenta el uso de RLHF o DPO, algo esperable en un encoder de clasificación. La innovación principal es el enfoque de dos cabezas sobre un encoder multilingüe con soporte explícito de texto code-mixed y romanizado, junto con una taxonomía alineada con los organismos reguladores indios.
 
 ## Capacidades
 
-- Clasificacion de quejas en 53 categorias alineadas con las listas oficiales de RBI (banca), IRDAI (seguros), CPGRAMS (administracion), TRAI/DoT (telecom) y la National Consumer Helpline.
-- Salida del top-3 de categorias con probabilidades, util para enrutar con revision humana.
-- Asignacion de dominio (banco, seguros, telecom, consumo, etc.) ademas de la categoria fina.
-- Deteccion experimental de urgencia en tres niveles (P1/P2/P3) con probabilidades por nivel.
-- Deteccion de textos que no son quejas mediante la clase `none.out_of_scope` (con fiabilidad limitada en texto real).
-- Procesamiento multilingue: 13 lenguas incluido hinglish y texto code-mixed, en escritura nativa y romanizada.
-- Procesamiento por lotes mediante el metodo `route_batch()` para alto rendimiento.
-- Ejecucion completamente local en CPU o GPU, sin dependencia de APIs externas.
-
-No soporta generacion de texto, razonamiento multi-paso, tool calling, vision ni audio: es un clasificador de texto puro.
+- Clasificación de reclamaciones en 53 categorías alineadas con RBI, IRDAI, CPGRAMS, TRAI/DoT y la línea nacional de consumo, más una clase "no es una reclamación".
+- Devolución de las tres categorías principales con sus probabilidades y un nivel de confianza.
+- Detección de dominio (banca, seguros, telecomunicaciones, consumo, gobierno, etc.) asociado a la categoría.
+- Estimación de urgencia en tres niveles (P1, P2, P3) con probabilidades por nivel, marcada como experimental.
+- Soporte multilingüe en 13 idiomas indios e inglés, en escritura nativa y romanizada, incluyendo hinglish y texto code-mixed.
+- Ejecución local en CPU o GPU sin llamadas a API externas.
+- API Python con `route()` para una sola entrada y `route_batch()` para lotes.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es un clasificador puro de texto.
 
 ## Casos de uso
 
-- Enrutamiento automatico de tickets en banca: un mensaje como "UPI se 2.000 rupayas kat gaye..." se clasifica como `bank.digital_banking` con alta confianza, permitiendo dirigirlo al equipo de banca digital sin intervencion manual inicial.
-- Filtrado de entradas en portales de quejas tipo CPGRAMS: el modelo separa quejas de otro tipo de publicaciones (agradecimientos, consultas, spam) antes de que un operador humano las revise, reduciendo la carga de triaje.
-- Priorizacion parcial de incidencias en centros de contacto: la cabeza de urgencia puede servir como primera pasada para marcar candidatos P1 (por ejemplo, acoso por apps de prestamos), aunque siempre con revision humana dada su baja tasa de captura real.
-- Atencion al cliente multilingue en telecomunicaciones: quejas en tamil, telugu o hindi romanizado sobre cortes de servicio o facturacion pueden clasificarse sin traducirlas previamente.
-- Integracion en pipelines de analitica de redes sociales: procesamiento por lotes de publicaciones publicas (mediante `route_batch()`) para detectar volumenes de quejas por sector y categoria.
-- Sistemas de ventanilla unica de consumo: el top-3 de categorias con probabilidades permite presentar opciones a un agente humano que confirma o corrige, en un flujo human-in-the-loop.
-- Clasificacion de quejas de seguros: mensajes sobre rechazo de reclamaciones o primas se asignan a categorias IRDAI para su derivacion al departamento adecuado.
-- Despliegue en entornos con datos sensibles: al ejecutarse localmente bajo Apache-2.0, quejas con datos personales pueden procesarse sin enviar texto a servicios de terceros.
+- Enrutado automático de tickets en atención al cliente: el modelo lee la reclamación y la asigna a la categoría y dominio correctos, permitiendo dirigirla al equipo adecuado con revisión humana para los casos de baja confianza.
+- Triaje de quejas en banca digital: detecta reclamaciones sobre UPI, transferencias no recibidas o fraude y las clasifica en categorías como `bank.digital_banking` o `bank.fraud_unauthorised_txn`, con la ventaja de procesar hinglish y texto romanizado habitual en estos canales.
+- Gestión de reclamaciones de seguros: clasifica quejas según las categorías de IRDAI, facilitando el cumplimiento de plazos regulatorios y la derivación al departamento correspondiente.
+- Clasificación de quejas de telecomunicaciones: enruta reclamaciones de TRAI/DoT sobre facturación, cobertura o portabilidad, con soporte para usuarios que escriben en su lengua materna o en mezcla con inglés.
+- Filtrado de no-reclamaciones: identifica mensajes de agradecimiento o consultas que no son quejas y los envía a la clase `none.out_of_scope`, reduciendo el ruido en los sistemas de gestión de casos (con la advertencia de que aproximadamente 1 de cada 5 mensajes no-queja se clasifica erróneamente).
+- Procesamiento por lotes de históricos de reclamaciones: `route_batch()` permite clasificar grandes volúmenes de tickets archivados para análisis de tendencias, sin coste de API y en hardware modesto.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente y no requerir llamadas externas, es adecuado para datos sensibles de clientes en banca y seguros.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). El conjunto sintetico usa un modelo escritor distinto al de entrenamiento; el conjunto real es privado, de 443 publicaciones con etiquetas revisadas por LLM.
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Conjunto | Tarea | Exactitud | Top-3 exactitud | Macro-F1 |
+| Conjunto de evaluacion | Metrica | Nandi | Qwen3.6-35B-A3B zero-shot (aprox. 60x mayor) | Yama zero-shot (mismo tamano de encoder) |
 |---|---|---|---|---|
-| Real, ciego (443 filas, privado) | Categoria (53 clases) | 0,625 | 0,813 | 0,428 |
-| Sintetico (2.985 filas, 13 lenguas) | Categoria (53 clases) | 0,929 | no disponible | 0,909 |
-
-Comparativa declarada por el autor sobre el mismo conjunto real de 443 publicaciones:
-
-| Modelo | Exactitud de categoria | Macro-F1 |
-|---|---|---|
-| Nandi | 0,625 | 0,428 |
-| Qwen3.6-35B-A3B zero-shot (~60x mayor) | 0,664 | 0,624 |
-| Yama zero-shot (mismo tamano de encoder) | 0,366 | 0,283 |
-
-La brecha entre el rendimiento sintetico (0,929 de exactitud) y el real (0,625) indica sobreajuste al dominio sintetico. El propio autor reconoce que un LLM zero-shot mucho mayor es algo mas preciso y notablemente mejor en categorias raras; la propuesta de valor de Nandi es su tamano, coste y velocidad.
+| Publicaciones reales, conjunto ciego (443 filas, etiquetas revisadas por LLM) | Accuracy de categoría | 0,625 | 0,664 | 0,366 |
+| Publicaciones reales, conjunto ciego | Top-3 accuracy | 0,813 | No disponible | No disponible |
+| Publicaciones reales, conjunto ciego | Macro-F1 de categoría | 0,428 | 0,624 | 0,283 |
+| Test sintético (2.985 filas, 13 idiomas, modelo escritor distinto) | Accuracy de categoría | 0,929 | No disponible | No disponible |
+| Test sintético | Macro-F1 de categoría | 0,909 | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 2,3 GB en fp32 para los pesos, mas overhead del framework; con fp16, alrededor de 1,2-1,5 GB. Cabe con holgura en GPUs de consumo.
-- GPUs recomendadas: cualquier GPU moderna; no se requiere hardware especial. Ejecutable tambien en CPU, donde un encoder de 560M con entrada de 512 tokens mantiene latencias del orden de decenas a cientos de milisegundos por texto (estimacion, no dato publicado).
-- Consumer GPUs: totalmente viable en RTX 3060, RTX 4060 o superiores; el modelo no tiene requisitos exigentes.
-- Despliegue: mediante `transformers` con el script `router.py` incluido en el repositorio (via `snapshot_download`), que es la forma soportada. Los tags indican compatibilidad con Text Embeddings Inference (TEI). No hay versiones GGUF publicadas, por lo que llama.cpp u Ollama no son rutas directas; vLLM o TGI tampoco son mencionados por el autor.
-- Procesamiento por lotes disponible mediante `route_batch()` para mejorar el throughput en cargas altas.
-- Latencia y throughput exactos: no disponibles; el autor solo indica que es "pequeno, local y rapido" frente a un LLM 60 veces mayor.
+- VRAM estimada para inferencia: aproximadamente 2,2 GB en FP16 (560 millones de parámetros) para los pesos; en FP32, alrededor de 4,5 GB incluyendo overhead. El repositorio ocupa 2,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3060, RTX 4060, RTX 4090, A100 o H100; el modelo es pequeño y no requiere GPUs de gama alta.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna con 4 GB o más; también funciona en CPU.
+- Opciones de despliegue: transformers con el módulo `router.py` del repositorio, text-embeddings-inference (etiqueta presente en el modelo), y potencialmente ONNX o cuantización a int8 para CPU, aunque no se documentan cuantizaciones específicas.
+- Latencia y throughput: no disponible en la información proporcionada; al ser un encoder de 560M, se espera latencia de milisegundos por muestra en GPU y throughput alto en lotes, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Contexto | Rendimiento declarado | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento (conjunto ciego real) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nandi (nandi-grievance-indic) | ~560M | Clasificador fino de quejas, 53 categorias, 13 lenguas + hinglish | 512 tokens | 0,625 exactitud / 0,813 top-3 en texto real | Apache-2.0 |
-| Yama (arunp0/yama-indic) | ~560M (mismo encoder) | Clasificador zero-shot para las mismas lenguas | 512 tokens | 0,366 exactitud en texto real (zero-shot) | no disponible |
-| Qwen3.6-35B-A3B (zero-shot) | ~35B (MoE, ~3B activos) | LLM generalista usado zero-shot para la misma tarea | no disponible | 0,664 exactitud / 0,624 macro-F1 en texto real | no disponible |
-
-Nandi queda entre ambos: claramente mejor que un clasificador zero-shot de su mismo tamano (Yama) y solo algo por detras de un LLM MoE 60 veces mayor en exactitud de categoria, aunque con macro-F1 inferior (0,428 frente a 0,624), lo que indica peor rendimiento en categorias raras. Su ventaja competitiva es el coste de inferencia y la ejecucion local.
+| Nandi (nandi-grievance-indic) | 560M | 512 tokens | Accuracy 0,625; Top-3 0,813; Macro-F1 0,428 | Apache-2.0 | Hugging Face |
+| Qwen3.6-35B-A3B (zero-shot) | Aprox. 35B totales (MoE) | No disponible | Accuracy 0,664; Macro-F1 0,624 | No disponible en la información | No disponible en la información |
+| Yama (yama-indic, zero-shot) | Mismo tamaño de encoder | No disponible | Accuracy 0,366; Macro-F1 0,283 | No disponible en la información | Hugging Face (LatentAILabs) |
 
 ## Limitaciones y advertencias
 
-- Rendimiento en texto real limitado: 62,5 % de exactitud y macro-F1 de 0,428; el autor lo califica como "usable con un humano en el bucle", no como decision autonoma.
-- Deteccion de urgencia experimental: captura solo ~1 de cada 4 quejas P1 reales, y ~1 de cada 10 si se excluye el acoso por apps de prestamos. No debe usarse para priorizar sin revision humana.
-- Falsos positivos de enrutamiento: ~1 de cada 5 publicaciones reales que no son quejas se clasifican igualmente en una categoria.
-- Entrenamiento 100 % sintetico: existe una brecha importante entre el rendimiento sintetico (0,929) y el real (0,625); el conjunto real de evaluacion es privado y no reproducible externamente.
-- Confianzas no calibradas: los valores de probabilidad que devuelve el modelo no deben interpretse como probabilidades reales de acierto.
-- Macro-F1 bajo: el rendimiento en categorias raras es notablemente peor que en categorias frecuentes; un LLM zero-shot mayor lo supera en ese aspecto.
-- Sesgo linguistico de evaluacion: el conjunto de prueba real esta compuesto mayoritariamente por ingles, hindi y hinglish, por lo que el rendimiento en las otras lenguas indias esta menos contrastado.
-- Contexto de 512 tokens: los textos mas largos se truncan, lo que puede afectar a quejas largas y detalladas.
-- Resultados no verificados: todas las metricas proceden del autor y estan marcadas como no verificadas; no hay evaluacion independiente publicada.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones relevantes; no se aplican advertencias de licencia.
-- Es un proyecto personal e independiente, con muy poca traccion publica (35 descargas y 1 like en el momento de la ficha), lo que implica comunidad y soporte limitados.
+- La urgencia es experimental en texto real: solo detecta aproximadamente 1 de cada 4 reclamaciones P1 reales, y 1 de cada 10 si se excluye el acoso de aplicaciones de préstamo. No debe usarse para decidir prioridades sin revisión humana.
+- Aproximadamente 1 de cada 5 publicaciones reales que no son reclamaciones se enrutan a una categoría de todos modos, generando falsos positivos.
+- El macro-F1 en texto real (0,428) es notablemente inferior al del test sintético (0,909), lo que indica una brecha de generalización entre datos sintéticos y reales, especialmente en categorías poco frecuentes.
+- Todos los datos de entrenamiento son sintéticos; el rendimiento en dominios o estilos de escritura no representados puede degradarse.
+- La entrada está limitada a 512 tokens; los textos más largos se truncan, lo que puede perder información relevante en reclamaciones extensas.
+- El conjunto de test real es mayoritariamente inglés, hindi y hinglish; el rendimiento en las demás lenguas indias no está validado con datos reales.
+- Riesgo de sesgos derivado de los datos sintéticos y de las taxonomías regulatorias indias; no se documentan análisis de sesgo.
+- Licencia Apache-2.0 permite uso comercial, pero el autor recomienda encarecidamente el uso con humano en el bucle para la categoría y no usar la urgencia de forma autónoma.
+- Es una release personal independiente, sin el respaldo de una organización; el soporte y las actualizaciones no están garantizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arunp0/nandi-grievance-indic
-- Dataset sintetico de entrenamiento: https://huggingface.co/datasets/arunp0/nandi-grievance-synthetic
-- Articulo en Towards AI: https://pub.towardsai.net/nandi-carries-every-complaint-to-the-right-desk-open-source-ai-for-indian-languages-743b55c912a2
-- Resumen y FAQ del proyecto: https://latentailabs.github.io/nandi-grievance-routing/
-- Canal de YouTube del autor: https://www.youtube.com/@LatentAILabs
-- Modelo companion Yama (clasificador zero-shot): https://huggingface.co/arunp0/yama-indic
-- Modelo companion Chitragupta (detector de PII): https://huggingface.co/arunp0/chitragupta-pii-indic
+- Modelo en Hugging Face (organización LatentAILabs): https://huggingface.co/LatentAILabs/nandi-grievance-indic
+- Artículo en Towards AI: https://pub.towardsai.net/nandi-carries-every-complaint-to-the-right-desk-open-source-ai-for-indian-languages-743b55c912a2
+- Resumen y FAQ: https://latentailabs.github.io/nandi-grievance-routing/
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
+- Modelo complementario Yama: https://huggingface.co/LatentAILabs/yama-indic
+- Modelo complementario Chitragupta (detector de PII): https://huggingface.co/LatentAILabs/chitragupta-pii-indic
+- Canal de YouTube: https://www.youtube.com/@LatentAILabs
+- Dataset sintético: LatentAILabs/nandi-grievance-synthetic (referenciado en la model card)

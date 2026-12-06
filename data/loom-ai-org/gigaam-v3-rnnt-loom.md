@@ -2,79 +2,94 @@
 
 ## Resumen
 
-GigaAM-v3 RNNT es un modelo de reconocimiento automático del habla (ASR) desarrollado por Sber y exportado por loom-ai-org al formato GGUF para su ejecución con el motor loom.cpp. Se basa en el modelo original `ai-sage/GigaAM-v3`, un Conformer con decodificador RNNT (Recurrent Neural Network Transducer) entrenado para ruso e inglés. Esta exportación empaqueta los pesos sin modificar en un único archivo GGUF autodescriptivo que incluye la topología del grafo, el tokenizador y un script de control, lo que facilita su despliegue en entornos de producción con loom-py.
+GigaAM-v3 RNNT Loom es una exportación del modelo de reconocimiento automático del habla (ASR) GigaAM-v3 de Sber (publicado originalmente en el repositorio `ai-sage/GigaAM-v3`), empaquetado en formato GGUF para el runtime loom.cpp por el proyecto loom-ai-org. No se trata de un modelo nuevo ni de un reentrenamiento: los pesos son idénticos a los del modelo base y lo que cambia es el contenedor, que incluye topologías de grafo, tokenizador y script de inferencia autodescriptivos.
 
-El modelo resuelve el problema de transcripción de audio en tiempo real o por lotes para dos idiomas principales, con soporte para ventanas de audio largas y emisión de marcas temporales. Su relevancia actual radica en la combinación de una arquitectura eficiente (Conformer RNNT) con un formato de distribución ligero (GGUF) que permite inferencia en CPU y GPU con requisitos moderados. Con aproximadamente 223 millones de parámetros, se sitúa en un rango de tamaño medio-bajo, adecuado para despliegues en edge o servidores sin necesidad de hardware especializado.
+El modelo resuelve transcripción de voz a texto en ruso e inglés con una arquitectura Conformer con decodificador RNNT (transducer recurrente), y cuenta con aproximadamente 223 millones de parámetros (222.998.856 según los safetensors). Es relevante para quienes ya trabajan con el ecosistema loom.cpp y necesitan un ASR ligero, ejecutable sin dependencias de PyTorch, con soporte de streaming mediante VAD externo (Silero VAD).
 
-La licencia MIT y la disponibilidad de herramientas como loom-py y loom-exporter facilitan su integración en pipelines personalizados, tanto para investigación como para aplicaciones comerciales.
+La ficha se basa únicamente en la model card del repositorio y en los metadatos de Hugging Face; no se dispone de información publicada sobre datos de entrenamiento, benchmarks ni detalles internos del modelo base en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conformer RNNT (transductor) |
-| Parametros totales | 223.101.448 (aprox. 223M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ASR, procesa audio por ventanas) |
-| Tipos de cuantizacion | GGUF (no se especifica el tipo de cuantizacion) |
-| Idiomas soportados | ruso (ru), ingles (en) |
+| Arquitectura | Conformer con decodificador RNNT (transducer) |
+| Parámetros totales | 222.998.856 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (se distribuye un único GGUF; no se detallan variantes) |
+| Idiomas soportados | ruso (ru), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (autodescriptivo) |
+| Formato de pesos | GGUF (`gigaam-v3-rnnt.gguf`), exportado con loom-exporter |
+| Biblioteca de inferencia | loom-py-rt (PyPI), runtime loom.cpp |
+| Entrada de audio | mono, float, 16 kHz |
+| Timestamps | no emite tokens de timestamp; `result.timestamped` es False |
+| Tamaño del repositorio | 7,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo original GigaAM-v3 emplea una arquitectura Conformer con decodificador RNNT, una combinación ampliamente utilizada en ASR moderno por su equilibrio entre precisión y eficiencia. El Conformer captura dependencias locales y globales mediante convoluciones y atención, mientras que el RNNT permite decodificación en streaming sin necesidad de atención completa sobre el audio. No se dispone de información detallada sobre el conjunto de datos de entrenamiento, el número de tokens de audio procesados ni el uso de técnicas como RLHF o DPO, ya que la model card del autor solo indica que se trata de una exportación de pesos sin modificaciones.
+El modelo base es GigaAM-v3 de Sber, un sistema ASR basado en Conformer (bloques de autoatención y convolución) con decodificador RNNT, que combina un encoder acústico con un predictor y una capa de unión para decodificar secuencias de tokens de forma alineada. La exportación a loom.cpp preserva los pesos sin modificarlos y añade al GGUF la topología del grafo, el tokenizador y un driver de inferencia documentado en el propio fichero.
 
-La exportación a GGUF realizada por loom-ai-org no altera los pesos, sino que los empaqueta junto con la estructura del grafo y el tokenizador en un único archivo. Esto permite que el motor loom.cpp ejecute el modelo sin dependencias externas adicionales, y que el script embebido documente todos los argumentos configurables para la inferencia.
+No se dispone de información en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del modelo base más allá de la propia arquitectura Conformer-RNNT. El modelo decodifica en el idioma para el que fue entrenado y no acepta un argumento `language=`; si se pasa, se ignora con una advertencia.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) para ruso e inglés.
-- Generación de transcripciones con marcas temporales por segmento (inicio, fin y texto).
-- Procesamiento de audio largo mediante ventanas automáticas, con reanudación en el punto de cierre del segmento anterior en lugar de un corte fijo.
-- Entrada de audio en formato mono flotante a 16 kHz.
-- Inferencia tanto en CPU como en GPU gracias al formato GGUF y al motor loom.cpp.
-- Integración sencilla mediante la API de alto nivel `model.speech2text.infer()` en loom-py.
-- Acceso a parámetros avanzados a través del driver embebido en el GGUF (`model.driver_source`).
+- Transcripción de voz a texto (speech-to-text) en ruso e inglés.
+- Decodificación RNNT con alineamiento implícito, sin emisión de tokens de timestamp; los segmentos devueltos cubren el clip completo.
+- Streaming en vivo mediante segmentación por líneas de habla con Silero VAD, reejecutando la pasada completa sobre cada línea afectada por un push.
+- Entrada de audio mono a 16 kHz en formato lista de floats.
+- API de alto nivel `model.speech2text.infer(audio, timestamps=True)` y acceso al driver subyacente mediante `model.infer(...)`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No soporta visión, audio de salida ni modo thinking.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas: el modelo puede procesar grabaciones largas (horas) dividiéndolas en ventanas automáticas y emitiendo timestamps, lo que permite generar actas con referencias temporales precisas.
-- Subtitulado automático de vídeos: al proporcionar marcas de inicio y fin por segmento, es posible sincronizar subtítulos en ruso o inglés sin postprocesado adicional.
-- Asistentes de voz en entornos multilingües: al soportar ruso e inglés, puede integrarse en sistemas de atención al cliente o asistentes personales que requieran transcripción en ambos idiomas.
-- Análisis de llamadas de centro de contacto: la capacidad de procesar audio en streaming y con baja latencia permite transcribir conversaciones en tiempo real para análisis de sentimiento o cumplimiento normativo.
-- Archivado y búsqueda de contenido audiovisual: la transcripción con timestamps facilita la indexación y búsqueda por palabras clave en archivos de audio o vídeo.
-- Herramientas de accesibilidad: puede servir como base para sistemas de subtitulado en directo o transcripción para personas con discapacidad auditiva, dado su tamaño reducido y despliegue ligero.
+- Transcripción de reuniones y notas de voz en ruso: el modelo convierte audio mono a 16 kHz en texto con una sola pasada, adecuado para pipelines batch donde no se requiere diarización ni timestamps por palabra.
+- Subtitulado automático de vídeo en ruso e inglés: al no emitir timestamps, se usaría junto con un VAD o un alineador externo para segmentar y sincronizar los subtítulos.
+- Atención al cliente con transcripción en tiempo real: el modo streaming con Silero VAD permite procesar audio por segundo y emitir líneas parciales y finales, útil para agentes que muestran la transcripción mientras el cliente habla.
+- Búsqueda y archivado de contenido hablado: transcripción de grabaciones para indexación en motores de búsqueda o sistemas de gestión documental, aprovechando el tamaño reducido del modelo (223 M de parámetros) para procesar grandes volúmenes.
+- Integración en aplicaciones de escritorio o embebidas: al ejecutarse sobre loom.cpp con un único GGUF, puede desplegarse sin PyTorch ni CUDA obligatorios, lo que facilita su inclusión en herramientas locales.
+- Preprocesado para pipelines de NLP: transcripción de audio como paso previo a resumen, traducción o análisis de sentimiento en entornos bilingües ruso-inglés.
+- Evaluación y prototipado de ASR en el ecosistema loom: sirve como referencia para comparar el rendimiento del runtime loom.cpp frente a implementaciones PyTorch del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como WER (Word Error Rate), MMLU, HumanEval u otras comparativas. Tampoco se proporcionan datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo tiene 223M parámetros, lo que en FP32 ocuparía aproximadamente 892 MB, en FP16 unos 446 MB y en int8 unos 223 MB. El archivo GGUF del repositorio pesa 2,7 GB, lo que sugiere una cuantización a 8 bits o menor, aunque no se especifica.
-- VRAM estimada: para FP16, unos 500 MB; para int8, unos 300 MB. Esto lo hace ejecutable en GPUs consumer como NVIDIA GTX 1060 (6 GB) o superiores, y en muchas iGPUs modernas.
-- Puede ejecutarse en CPU sin problema, gracias al formato GGUF y al motor loom.cpp optimizado para este tipo de modelos.
-- Opciones de despliegue: loom-py (Python), loom.cpp (C++), y posiblemente integración con otros frameworks que soporten GGUF, aunque no se mencionan.
-- No se dispone de datos de latencia o throughput específicos para este modelo.
+- VRAM estimada: no disponible de forma oficial; con 223 M de parámetros, el peso en FP32 ronda los 0,9 GB y en FP16 unos 0,45 GB, aunque el repositorio ocupa 7,1 GB por incluir artefactos adicionales del export.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 2 GB de VRAM libre debería poder alojar el modelo.
+- GPU de consumo: previsiblemente cabe en GTX 1060, RTX 2060, RTX 3060 y superiores, aunque no hay confirmación oficial.
+- Opciones de despliegue: loom-py (`pip install -U "loom-py-rt[hub]>=1.0.0"`) sobre el runtime loom.cpp; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. GigaAM-v3 es un modelo propietario de Sber, y no se han listado alternativas equivalentes en la misma categoría (ASR ruso/inglés con arquitectura RNNT). Se recomienda consultar el modelo base `ai-sage/GigaAM-v3` para posibles comparaciones con otros sistemas ASR.
+| Modelo | Parámetros | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GigaAM-v3 RNNT Loom (este) | 223 M | ru, en | no disponible | MIT | GGUF (loom.cpp) | Hugging Face |
+| GigaAM-v3 (ai-sage, base) | no disponible | ru, en | no disponible | MIT | safetensors/PyTorch | Hugging Face |
+| Whisper (OpenAI) | 39 M – 1,55 B según variante | multilingüe | 30 s por ventana | MIT | múltiples | Hugging Face, OpenAI |
+| Vosk | 40 M – 1,5 B según modelo | multilingüe | no aplica (streaming) | Apache 2.0 | Kaldi | GitHub, PyPI |
+
+La comparación con Whisper y Vosk es orientativa: no se dispone de datos de benchmarks que permitan contrastar precisión o velocidad con este modelo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ruso e inglés; no cubre otros idiomas.
-- La calidad de transcripción puede degradarse con acentos no nativos, ruido de fondo o audio de baja calidad, aunque no se han publicado evaluaciones específicas.
-- Riesgo de alucinación en segmentos de audio ininteligible, común en sistemas ASR.
-- El formato GGUF es específico del ecosistema loom.cpp; no es directamente compatible con otros motores como llama.cpp o vLLM sin conversión adicional.
-- La licencia MIT permite uso comercial, pero se debe verificar que el modelo base `ai-sage/GigaAM-v3` también la tenga (así se indica en la model card).
-- No se proporcionan garantías de rendimiento en producción; se recomienda validar con datos propios antes de desplegar.
+- Solo cubre ruso e inglés; no es multilingüe general.
+- No emite timestamps: `result.timestamped` es False y los segmentos devueltos son un único intervalo que cubre todo el clip.
+- El argumento `language=` se ignora con una advertencia; el modelo decodifica en el idioma para el que fue entrenado.
+- El streaming no es nativo: se implementa segmentando con Silero VAD y reejecutando la pasada completa sobre cada línea, lo que puede introducir latencia adicional.
+- No se documentan sesgos, tasas de alucinación ni limitaciones de contexto del modelo base en la información disponible.
+- Licencia MIT, que permite uso comercial, aunque conviene verificar las condiciones del modelo base `ai-sage/GigaAM-v3` por si hubiera restricciones adicionales no reflejadas en esta exportación.
+- El repositorio ocupa 7,1 GB, muy por encima del tamaño esperado del modelo, lo que puede afectar al almacenamiento y a la descarga.
+- Depende del runtime loom.cpp y de la biblioteca loom-py-rt; no es compatible con ecosistemas estándar como transformers o faster-whisper.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/loom-ai-org/gigaam-v3-rnnt-loom
-- Modelo base original: https://huggingface.co/ai-sage/GigaAM-v3
-- Motor loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Librería loom-py: https://github.com/loom-ai-org/loom-py
-- Herramienta loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- [Hugging Face: loom-ai-org/gigaam-v3-rnnt-loom](https://huggingface.co/loom-ai-org/gigaam-v3-rnnt-loom)
+- [Modelo base: ai-sage/GigaAM-v3](https://huggingface.co/ai-sage/GigaAM-v3)
+- [Repositorio loom.cpp](https://github.com/loom-ai-org/loom.cpp)
+- [Repositorio loom-exporter](https://github.com/loom-ai-org/loom-exporter)
+- [Repositorio loom-py](https://github.com/loom-ai-org/loom-py)
+- [Silero VAD para loom](https://huggingface.co/loom-ai-org/silero-vad-loom)

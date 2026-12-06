@@ -1,95 +1,106 @@
 # ali10x/ovoz-stt-v1-600m
 
 ## Resumen
-Ovoz STT v1 (600M) es un modelo de reconocimiento automatico del habla (ASR) especializado en uzbek, desarrollado por ali10x (OvozAI). Se obtiene mediante fine-tuning del modelo GigaAM Multilingual 600M de ai-sage, un sistema CTC de la familia GigaAM. El ajuste se realizo sobre aproximadamente 1.600 horas de audio en uzbek; posteriormente se promediaron los pesos al 50/50 con los del modelo base y se reentreno la capa de salida. El resultado es un modelo que transcribe uzbek en alfabeto latino, con mayusculas y puntuacion, y que puede ejecutarse sin GPU.
 
-La relevancia del modelo radica en su especializacion: mejora de forma notable el rendimiento del modelo base en dominios espontaneos y ruidosos (podcasts, noticias, contenido tecnologico), manteniendo un coste computacional bajo. Con 600 millones de parametros y pesos de 2,3 GB en fp32, es viable en CPU de 8 nucleos y en GPUs de consumo, lo que facilita su despliegue en produccion sin infraestructura dedicada.
+Ovoz STT v1 (600M) es un modelo de reconocimiento automatico del habla (ASR) especializado en uzbeko, desarrollado por OvozAI (ali10x). Se trata de un fine-tune del modelo GigaAM Multilingual 600M de ai-sage, un sistema CTC basado en transformers originalmente entrenado por el equipo GigaChat. El modelo resuelve el problema de la transcripcion precisa de uzbeko espontaneo, un idioma con escasa representacion en los sistemas ASR multilingues genericos, y lo hace escribiendo en alfabeto latino con mayusculas y puntuacion.
 
-Arquitectonicamente es un modelo transformer con cabecera CTC (Connectionist Temporal Classification), heredado de GigaAM. La licencia del modelo es Apache-2.0, mientras que el modelo base y el codigo `modeling_gigaam.py` son MIT.
+La relevancia del modelo radica en su mejora sustancial sobre el modelo base en dominios dificiles: reduce la tasa de error de palabras (WER) del 46,9% al 29,3% en podcasts de YouTube y del 14,4% al 10,3% en el benchmark de referencia de uzbeko espontaneo. Ademas, funciona sin GPU, lo que lo hace accesible para despliegues en infraestructura modesta.
+
+El modelo tiene aproximadamente 600 millones de parametros, un peso de 2,3 GB en fp32 y esta disenado para procesar fragmentos de audio de hasta unos 25-30 segundos. Se distribuye bajo licencia Apache-2.0, con el codigo del modelo base bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con cabecera CTC (GigaAM) |
-| Parametros totales | 600M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con clips de hasta 30 s; se recomienda procesar fragmentos de hasta ~25 s) |
-| Tipos de cuantizacion | fp32 (pesos originales); cuantizacion dinamica de 8 bits en PyTorch para CPU |
-| Idiomas soportados | uzbek (uz) |
-| Licencia | Apache-2.0 (modelo); MIT para el modelo base y `modeling_gigaam.py` |
-| Formato de pesos | safetensors / PyTorch (transformers, `trust_remote_code=True`) |
+| Arquitectura | Transformer CTC (GigaAM), codigo personalizado (`modeling_gigaam.py`) |
+| Parametros totales | ~600M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (audio de hasta ~25-30 s por fragmento) |
+| Tipos de cuantizacion | fp32 (pesos publicados); cuantizacion dinamica de 8 bits en PyTorch documentada |
+| Idiomas soportados | uzbeko (uz) |
+| Licencia | Apache-2.0 (modelo); MIT (modelo base y codigo GigaAM) |
+| Formato de pesos | safetensors/PyTorch (via `transformers`, `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de GigaAM Multilingual 600M, un sistema ASR basado en transformer con decodificacion CTC. Sobre esa base se realizo un fine-tuning con aproximadamente 1.600 horas de audio en uzbek. Tras el ajuste, los pesos resultantes se promediaron al 50/50 con los pesos publicados del modelo base, y a continuacion se reentreno la capa de salida. Esta estrategia busca conservar la robustez del modelo original mientras se adapta la representacion acustica al uzbek.
 
-No se detalla en la informacion disponible la composicion exacta del dataset de fine-tuning, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO (no aplicables de forma habitual en ASR). El modelo esta disenado para trabajar con fragmentos de audio de hasta unos 25-30 segundos, ya que la memoria de atencion crece con el cuadrado de la longitud y el entrenamiento se realizo con clips de hasta 30 s. Para grabaciones mas largas se recomienda cortar en pausas.
+El modelo se basa en la arquitectura GigaAM Multilingual de ai-sage, un sistema de reconocimiento del habla con cabecera CTC (Connectionist Temporal Classification) implementado sobre transformers. El fine-tune se realizo sobre aproximadamente 1.600 horas de audio en uzbeko. El proceso de entrenamiento consistio en promediar al 50/50 los pesos resultantes del fine-tune con los pesos originales del modelo base, y posteriormente reentrenar la capa de salida. Esta tecnica de interpolacion de pesos busca preservar el conocimiento acustico general del modelo base mientras se adapta al dominio del uzbeko.
+
+El modelo esta pensado para inferencia sobre fragmentos de audio cortos: la memoria de atencion crece con el cuadrado de la longitud, y el entrenamiento se realizo con clips de hasta 30 segundos, por lo que se recomienda cortar grabaciones largas en pausas. No se detalla en la informacion disponible la composicion exacta del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables tipicamente a ASR CTC, pero no confirmado).
 
 ## Capacidades
-- Transcripcion de voz a texto en uzbek, con salida en alfabeto latino.
-- Generacion de texto con mayusculas y puntuacion.
-- Ejecucion sin GPU: inferencia en CPU viable.
-- Procesamiento por lotes (batches) para alto rendimiento.
-- API de transcripcion directa mediante `model.transcribe("audio.wav").text`.
-- Compatible con `transformers` y `trust_remote_code=True`.
-- Soporte de cuantizacion dinamica de 8 bits en PyTorch para CPU.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de ASR.
+
+- Transcripcion de voz a texto en uzbeko con alfabeto latino, mayusculas y puntuacion.
+- Reconocimiento de habla espontanea (podcasts, noticias, conversacion informal).
+- Inferencia sin GPU: funciona en CPU con 8 nucleos.
+- Procesamiento por lotes (batches) con alto throughput.
+- Metodo de conveniencia `transcribe()` que devuelve el texto transcrito.
+- No se documentan capacidades de traduccion, diarizacion de hablantes ni timestamps a nivel de palabra.
 
 ## Casos de uso
-- Transcripcion de podcasts y contenido espontaneo: el modelo reduce la tasa de error en podcasts de YouTube del 46,9 % al 29,3 % respecto al base, lo que lo hace adecuado para generar transcripciones indexables de audio conversacional.
-- Subtitulado de noticias y videos informativos: con una WER del 11,5 % en noticias de YouTube, puede alimentar pipelines de subtitulado automatico con correccion posterior.
-- Transcripcion de contenido tecnologico y formaciones: la mejora en el dominio IT (del 28,3 % al 19,6 %) lo hace util para documentar tutoriales, webinars y charlas tecnicas.
-- Atencion al cliente por voz en uzbek: al ejecutarse en CPU con 18x tiempo real en 8 nucleos, permite desplegar transcripcion en servidores sin GPU para analitica de llamadas o asistentes.
-- Procesamiento por lotes de archivos de audio: con 497x tiempo real en una NVIDIA L4 y 4 GB de memoria GPU, es adecuado para transcribir grandes volumenes de audio en pipelines ETL.
-- Investigacion linguistica y creacion de corpus: la salida con puntuacion y mayusculas facilita la construccion de corpus de uzbek para estudios o entrenamiento de otros modelos.
-- Aplicaciones de accesibilidad: dictado y transcripcion en tiempo real en dispositivos de gama baja gracias a su bajo requisito de memoria (3-4 GB en CPU).
+
+- Transcripcion de podcasts y contenido audiovisual: el modelo reduce el WER al 29,3% en podcasts de YouTube, lo que lo hace adecuado para generar subtitulos y transcripciones de contenido largo dividido en fragmentos de hasta 25 segundos.
+- Subtitulado de noticias y medios: con un WER del 11,5% en noticias de YouTube, es util para pipelines de subtitulado automatico en medios uzbekos.
+- Asistentes de voz y bots de atencion al cliente: su capacidad de ejecucion en CPU y su latencia de 0,34 s para mensajes de 5 segundos permiten integrarlo en servicios conversacionales en tiempo casi real sin infraestructura GPU.
+- Transcripcion de reuniones y notas de voz: procesa mensajes cortos de forma eficiente y puede desplegarse en servidores modestos para transcribir grabaciones de reuniones divididas en segmentos.
+- Indexacion y busqueda de contenido hablado: al transcribir audio a texto con puntuacion y mayusculas, facilita la creacion de indices de busqueda sobre archivos de audio y video.
+- Procesamiento por lotes a gran escala: con 497x tiempo real en una NVIDIA L4 y 18x en CPU de 8 nucleos, es viable para transcribir grandes volumenes de audio en pipelines de datos.
+- Aplicaciones en navegador o dispositivos limitados: la variante de 220M (enlazada en la model card) permite ejecucion en navegador; el modelo de 600M puede usarse en entornos con 3-4 GB de memoria.
 
 ## Benchmarks y rendimiento
-Tasa de error de palabra (WER, %) con texto normalizado (minusculas, sin puntuacion):
 
-| Modelo | Benchmark¹ | YouTube podcasts | YouTube news | YouTube IT | FLEURS | Common Voice | USC |
+Tasa de error de palabras (WER, %), texto normalizado (minusculas, sin puntuacion):
+
+| Modelo | Benchmark uzbeko | Podcasts YouTube | Noticias YouTube | IT YouTube | FLEURS | Common Voice | USC |
 |---|---|---|---|---|---|---|---|
-| GigaAM 600M, tal como se publico | 14.4 | 46.9 | 16.5 | 28.3 | 12.1 | 6.8 | 8.9 |
-| Ovoz STT v1 600M | 10.3 | 29.3 | 11.5 | 19.6 | 12.4 | 7.1 | 10.1 |
+| GigaAM 600M original | 14,4 | 46,9 | 16,5 | 28,3 | 12,1 | 6,8 | 8,9 |
+| Ovoz STT v1 600M | 10,3 | 29,3 | 11,5 | 19,6 | 12,4 | 7,1 | 10,1 |
 
-¹ Uzbek Spontaneous Speech ASR Benchmark, 311 clips, 2 h.
+El benchmark de referencia es el Uzbek Spontaneous Speech ASR Benchmark (311 clips, 2 horas). El modelo mejora sustancialmente en dominios espontaneos y de YouTube, pero empeora ligeramente en FLEURS, Common Voice y USC respecto al modelo base.
 
-Velocidad de inferencia:
+Rendimiento de velocidad:
 
 | Entorno | Mensaje de 5 s | Mensaje de 30 s | En lotes |
 |---|---|---|---|
-| NVIDIA L4 | 0.04 s | 0.05 s | 497x tiempo real, 4 GB de memoria GPU |
-| CPU, 8 nucleos | 0.34 s | 1.5 s | 18x tiempo real |
-| CPU, 8 nucleos, pesos de 8 bits (dinamico PyTorch) | no disponible | 1.1 s | 27x tiempo real |
+| NVIDIA L4 | 0,04 s | 0,05 s | 497x tiempo real, 4 GB de GPU |
+| CPU, 8 nucleos | 0,34 s | 1,5 s | 18x tiempo real |
+| CPU, 8 nucleos, 8 bits (dinamico PyTorch) | no disponible | 1,1 s | 27x tiempo real |
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 4 GB en GPU para inferencia en lotes (NVIDIA L4).
-- Memoria en CPU: 3-4 GB por proceso con pesos fp32 (2,3 GB de pesos).
-- GPU recomendadas: NVIDIA L4; cualquier GPU con al menos 4 GB de VRAM es suficiente para lotes.
-- Cabe en GPU de consumo: si, dado el bajo requisito de memoria (4 GB), es viable en GPUs de gama media y baja.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`; requiere `torch`, `torchaudio`, `hydra-core`, `omegaconf`, `sentencepiece`, `soundfile` y ffmpeg. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 0,04-0,05 s por mensaje en L4; 0,34-1,5 s en CPU de 8 nucleos; hasta 497x tiempo real en L4 y 27x en CPU con pesos de 8 bits.
+
+- VRAM estimada: 4 GB de memoria GPU en NVIDIA L4 para inferencia por lotes.
+- Memoria en CPU: 3-4 GB por proceso (pesos de 2,3 GB en fp32).
+- GPU recomendadas: NVIDIA L4 (documentada); cualquier GPU con al menos 4 GB de VRAM deberia ser suficiente.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (por ejemplo, RTX 3050 en adelante); tambien funciona en CPU sin GPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; requiere `torch`, `torchaudio`, `hydra-core`, `omegaconf`, `sentencepiece`, `soundfile` y ffmpeg. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 0,04 s por mensaje de 5 s en L4; 0,34 s en CPU de 8 nucleos; 497x tiempo real en L4 por lotes; 18x en CPU (27x con cuantizacion de 8 bits).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (benchmark uzbeko) | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | WER benchmark uzbeko | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ovoz STT v1 600M | 600M | clips de hasta ~25-30 s | 10.3 | Apache-2.0 | Hugging Face |
-| GigaAM Multilingual 600M | 600M | clips de hasta 30 s | 14.4 | MIT | Hugging Face |
-| Whisper (variantes) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Ovoz STT v1 600M | ~600M | uzbeko | 10,3 | Apache-2.0 | Hugging Face |
+| GigaAM Multilingual 600M | ~600M | multilingue | 14,4 | MIT | Hugging Face |
+| Ovoz STT v1 220M | ~220M | uzbeko | no disponible | no disponible | Hugging Face (navegador) |
 
-La comparacion directa disponible se limita al modelo base GigaAM Multilingual 600M, sobre el que Ovoz STT v1 mejora en cuatro de los siete conjuntos evaluados (benchmark espontaneo, podcasts, noticias e IT) y empeora ligeramente en FLEURS, Common Voice y USC. No se aportan datos de otros sistemas ASR comparables en la informacion disponible.
+No se dispone de datos de benchmarks de otros sistemas ASR comparables para uzbeko en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El modelo solo soporta uzbek; no se documentan otros idiomas.
-- La ventana efectiva de audio es de hasta ~25-30 s; grabaciones mas largas deben cortarse en pausas para evitar degradacion por el crecimiento cuadratico de la memoria de atencion.
-- Ligero empeoramiento respecto al base en FLEURS (12,4 frente a 12,1), Common Voice (7,1 frente a 6,8) y USC (10,1 frente a 8,9), lo que sugiere menor rendimiento en audio leido o de dominio controlado.
-- Riesgo de alucinacion y errores en audio con ruido, acentos no representados o vocabulario especializado; no se documentan sesgos especificos.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; conviene auditar `modeling_gigaam.py`.
-- La licencia Apache-2.0 permite uso comercial del modelo, pero el modelo base y el codigo asociado son MIT; deben respetarse ambas licencias.
-- No se documentan resultados de robustez en dominios distintos a los evaluados ni pruebas de produccion a gran escala.
+
+- Solo soporta uzbeko; no es un modelo multilingue.
+- Entrenado con clips de hasta 30 segundos: el audio mas largo debe cortarse en pausas, ya que la memoria de atencion crece con el cuadrado de la longitud.
+- Empeora ligeramente respecto al modelo base en FLEURS (12,4 vs 12,1), Common Voice (7,1 vs 6,8) y USC (10,1 vs 8,9), por lo que en esos dominios el modelo base puede ser preferible.
+- Riesgo de alucinacion y errores en audio con ruido, acentos no representados o vocabulario especializado; no se documentan evaluaciones de sesgo.
+- Requiere `trust_remote_code=True` y codigo personalizado (`modeling_gigaam.py`), lo que implica revisar el codigo antes de usarlo en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el codigo GigaAM estan bajo MIT (© 2024 GigaChat Team), cuyos terminos deben respetarse.
+- No se documentan capacidades de diarizacion, timestamps por palabra ni deteccion de idioma.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/ali10x/ovoz-stt-v1-600m
 - Modelo base GigaAM Multilingual: https://huggingface.co/ai-sage/GigaAM-Multilingual
+- Modelo menor (220M): https://huggingface.co/ali10x/ovoz-stt-v1-220m
+- Demo: https://ovozai.uz/en/stt-v1
+- Blog sobre como se hizo: https://ovozai.uz/en/blog/ovoz-stt-v1
+- Modelo TTS en uzbeko: https://huggingface.co/ali10x/ovoz-tts-v1
+- OvozAI: https://ovozai.uz/en
 - Dataset de benchmark: https://huggingface.co/datasets/rustam1221/uzbek-asr-benchmark-spontaneous

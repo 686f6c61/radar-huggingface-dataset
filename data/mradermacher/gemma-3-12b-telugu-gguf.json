@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/gemma-3-12b-telugu-GGUF",
+  "slug": "mradermacher-gemma-3-12b-telugu-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/gemma-3-12b-telugu-GGUF",
+  "created_at": "2025-03-31T08:21:11.000Z",
+  "updated_at": "2026-12-06T15:22:17.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "en",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 32,
+  "trending_score": 0,
+  "parameters": 11766034176,
+  "parameters_human": "11.77B",
+  "storage_bytes": 83850321664,
+  "storage_human": "83.9 GB",
+  "context_length": 131072,
+  "base_model": "bharathkumar1922001/gemma-3-12b-telugu",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,48 +1,59 @@
 # mpvasilis/Llama-Krikri-8B-Instruct-v1.5-Heretic-MPOA
 
 ## Resumen
-Llama-Krikri-8B-Instruct-v1.5-Heretic-MPOA es una variante "abliterated" (es decir, con la direccion de rechazo atenuada o eliminada) del modelo Llama-Krikri-8B-Instruct-v1.5 desarrollado por ILSP (Instituto de Lenguaje y Procesamiento del Habla, Grecia). La modificacion la prepara el usuario mpvasilis mediante una ejecucion clasica de MPOA en la herramienta Heretic 2.1.0, con calibracion de fuerza de adaptador a 2x, y se publica como modelo fusionado en BF16 junto con el adaptador PEFT compacto.
 
-El modelo base es un transformer decoder-only tipo Llama 3.1 de 8.202.227.712 parametros, afinado para conversacion en griego e ingles. Esta derivacion conserva la licencia Llama 3.1 del original y esta pensada para quienes necesitan un modelo griego-ingles con menor tendencia a rechazar peticiones, manteniendo el grueso de las capacidades del base.
+Llama-Krikri-8B-Instruct-v1.5-Heretic-MPOA es una variante "abliterated" (es decir, con los mecanismos de rechazo internos suprimidos o atenuados) del modelo griego Llama-Krikri-8B-Instruct-v1.5 desarrollado por ILSP (Institute for Language and Speech Processing, Atenas). La modificacion la firma el usuario de Hugging Face mpvasilis y se ha generado mediante una ejecucion clasica de MPOA en la herramienta Heretic 2.1.0, seguida de una calibracion de fuerza de adaptador de 2x. El resultado se publica como un checkpoint fusionado completo en BF16 y como un adaptador PEFT compacto de unos 10 MB.
 
-Es relevante ahora porque los modelos abliterated permiten controlar el comportamiento de rechazo sin reentrenamiento completo, y este caso documenta con mediciones pareadas (MMLU en ingles, Belebele en griego e ingles) el coste real de la intervencion: perdidas de entre 1 y 4 puntos porcentuales segun el diagnostico. El repositorio ocupa 16,4 GB e incluye pesos safetensors listos para transformers.
+El modelo parte de la arquitectura Llama 3.1 de 8B parametros (8.202.227.712 en total) y hereda el enfoque bilingue griego-ingles del KriKri original, pensado para tareas de generacion de texto conversacional y comprension lectora en griego moderno. La intervencion de abliteracion busca reducir las negativas del modelo ante peticiones que el alineamiento original rechazaria, un fenomeno habitual en derivados "uncensored" de la comunidad.
+
+La relevancia de esta ficha es doble: por un lado, documenta un caso concreto de modificacion post-entrenamiento sobre un modelo de nicho linguistico (griego) poco representado en el ecosistema open source; por otro, aporta mediciones honestas del coste en precision que supone la abliteracion, con intervalos de confianza pareados sobre MMLU y Belebele. El autor declara explicitamente una perdida de entre 1 y 4 puntos porcentuales en las tareas evaluadas.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.1), derivado mediante MPOA/Heretic 2.1.0 |
+| Arquitectura | Transformer decoder-only (familia Llama 3.1) |
 | Parametros totales | 8.202.227.712 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card (pesos publicados en BF16; el ecosistema Llama admite GGUF/AWQ via herramientas externas) |
+| Tipos de cuantizacion | BF16 (pesos publicados); el autor no documenta otras cuantizaciones |
 | Idiomas soportados | griego (el), ingles (en) |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors (modelo fusionado BF16) y adaptador PEFT |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors (BF16 fusionado) + adaptador PEFT en `adapter/` |
+| Tamano del repo | 16,4 GB |
+| Modelo base | ilsp/Llama-Krikri-8B-Instruct-v1.5 (revision `326e2c0ea90d771c19fcf06225fe87dc922b51b2`) |
+| Metodo de modificacion | MPOA en Heretic 2.1.0, calibracion 2x de fuerza de adaptador |
+| Fecha de creacion | 14 de noviembre de 2026 |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es la de Llama 3.1 en configuracion de 8B (transformer decoder-only con atencion por grupos de consultas, RoPE y normalizacion RMSNorm), heredada de ilsp/Llama-Krikri-8B-Instruct-v1.5 (revision 326e2c0ea90d771c19fcf06225fe87dc922b51b2). El modelo base fue desarrollado por ILSP para conversacion en griego e ingles; no se dispone en la informacion proporcionada del volumen de tokens, composicion del dataset ni si hubo RLHF o DPO en el entrenamiento original.
 
-La innovacion de esta ficha es la intervencion MPOA ejecutada con Heretic 2.1.0: se calcula una direccion de rechazo y se aplica mediante un adaptador PEFT calibrado a 2x de fuerza, que despues se fusiona en BF16 con `merge_and_unload(safe_merge=True)`. El adaptador en vivo usa tensores F32 sobre una base BF16, mientras que el checkpoint fusionado almacena BF16, por lo que el redondeo de la fusion puede alterar las salidas. No hay datos publicados sobre decodificacion especulativa ni atencion lineal en esta derivacion.
+El modelo hereda la arquitectura del Llama-Krikri-8B-Instruct-v1.5 de ILSP, un transformer decoder-only denso de 8B parametros construido sobre la base Llama 3.1. No se dispone de informacion detallada en la documentacion proporcionada sobre el numero de tokens de entrenamiento del modelo original, la composicion exacta del corpus griego-ingles ni si se aplicaron fases de RLHF o DPO; estos datos corresponden a la model card del modelo base y no se reproducen aqui.
+
+La innovacion tecnica de esta variante es el proceso de abliteracion mediante MPOA (Multi-Prompt Orthogonal Ablation, segun la nomenclatura de Heretic). Este metodo identifica direcciones en el espacio de activaciones asociadas a comportamientos de rechazo y las proyecta ortogonalmente fuera de los pesos, en lugar de hacer un simple ajuste de sesgo. El autor aplica una calibracion de fuerza de adaptador de 2x para controlar la intensidad de la ablacion y publica tanto el adaptador PEFT como el checkpoint fusionado resultante. La fusion se realiza en BF16, lo que introduce un redondeo adicional respecto al adaptador en F32 sobre base BF16, y el propio autor advierte que esto puede alterar las salidas.
 
 ## Capacidades
-- Generacion de texto conversacional en griego e ingles con plantilla de chat propia (`apply_chat_template`).
-- Redaccion, resumen y explicacion de conceptos en ambos idiomas soportados.
-- Respuesta a preguntas de opcion multiple en formato restringido A/B/C/D (empleado en la evaluacion MMLU y Belebele).
-- Comprension lectora multilingue evaluada con Belebele en griego e ingles.
-- Menor tendencia al rechazo que el base gracias a la abliteration, lo que amplia el rango de peticiones que atiende.
-- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes, vision, audio ni modo thinking explicito.
+
+- Generacion de texto conversacional en griego moderno e ingles, con plantilla de chat compatible con `apply_chat_template`.
+- Comprension lectora multilingue (evaluada con Belebele en griego e ingles).
+- Razonamiento de conocimiento general y respuesta a preguntas de opcion multiple (evaluado con MMLU en ingles).
+- Respuestas con menor tasa de rechazo que el modelo base ante peticiones que el alineamiento original bloquearia (efecto de la abliteracion).
+- Inferencia determinista en modo greedy documentada por el autor (`do_sample=False`).
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
-- Atencion al cliente en griego: el modelo gestiona conversaciones multi-turno mediante su plantilla de chat y responde en griego nativo, adecuado para empresas que operan en Grecia y necesitan un modelo de 8B desplegable en una sola GPU.
-- Generacion de contenido editorial bilingue: redaccion de articulos, resumenes y notas en griego e ingles con un unico checkpoint, evitando mantener dos modelos separados.
-- Evaluacion academica de abliteration: investigadores pueden reproducir la comparacion base vs adaptador vs fusionado con los mismos diagnosticos (MMLU y Belebele) para medir el coste de eliminar el rechazo.
-- Clasificacion y respuesta a preguntas de opcion multiple: util para construir pipelines de evaluacion zero-shot con eleccion restringida entre cuatro opciones, como se documenta en la model card.
-- Filtrado y moderacion con menor friccion: en escenarios donde el modelo base rechaza temas legitimos (por ejemplo, explicaciones medicas o juridicas), la variante abliterated responde con mayor cobertura, siempre con supervision humana.
-- Despliegue local en estaciones de trabajo: con pesos BF16 de 16,4 GB cabe en una RTX 3090 de 24 GB, lo que permite prototipado offline sin infraestructura cloud.
-- Fine-tuning ligero sobre el adaptador: el repositorio incluye el adaptador PEFT (~10 MB), de modo que se puede partir de el para ajustes especificos sin descargar y recomponer el modelo completo.
+
+- Investigacion sobre abliteracion y alineamiento: el modelo sirve como caso controlado para estudiar como la proyeccion ortogonal de direcciones de rechazo afecta a la precision en tareas estandar, gracias a las mediciones pareadas publicadas por el autor.
+- Procesamiento de lenguaje natural en griego: clasificacion, resumen o reescritura de textos griegos en pipelines academicos donde el idioma esta poco cubierto por modelos comerciales.
+- Generacion de contenido editorial bilingue griego-ingles: redaccion de borradores y variaciones estilisticas en ambos idiomas con un unico modelo de 8B.
+- Evaluacion comparativa de derivados: uso como referencia "uncensored" frente al KriKri original para medir el impacto de la modificacion en benchmarks como MMLU y Belebele.
+- Experimentos de seguridad y red teaming: al reducir los rechazos, permite estudiar la robustez de filtros externos y clasificadores de contenido desplegados por encima del modelo.
+- Despliegue en hardware de consumo: con 16,4 GB en BF16 cabe en una RTX 3090 de 24 GB, lo que facilita prototipado local de asistentes bilingues sin infraestructura de datacenter.
+- Fine-tuning posterior con PEFT: el adaptador publicado y el checkpoint fusionado permiten partir de una base ya modificada para tareas especificas en griego.
 
 ## Benchmarks y rendimiento
-La model card declara mediciones pareadas propias (no resultados de leaderboard) sobre muestras, con intervalos de confianza al 95% por bootstrap agrupado (10.000 remuestreos, semilla 2026):
+
+El autor publica mediciones pareadas sobre el modelo original, el adaptador en vivo y el modelo fusionado, todas sobre una RTX 3090 y con preguntas muestreadas en modo zero-shot de opcion multiple restringida.
 
 | Diagnostico | Preguntas | Original | Adaptador en vivo | Fusionado | Cambio del fusionado | Intervalo pareado 95% |
 |---|---|---|---|---|---|---|
@@ -50,41 +61,42 @@ La model card declara mediciones pareadas propias (no resultados de leaderboard)
 | Belebele, griego | 200 | 65,00% | 63,50% | 64,00% | -1,00 pp | [-5,00, +2,94] pp |
 | Belebele, ingles | 200 | 74,00% | 70,00% | 70,00% | -4,00 pp | [-7,43, -0,97] pp |
 
-Los valores positivos indicarian mayor precision tras la modificacion. MMLU usa cuatro preguntas de test seleccionadas aleatoriamente de cada una de 57 materias; Belebele usa 200 identificadores de pregunta emparejados en griego e ingles. Cada prompt presenta cuatro opciones y la respuesta predicha es el token A/B/C/D con mayor puntuacion en la primera posicion de respuesta. Son diagnosticos muestreados, zero-shot y de eleccion restringida. El model-index oficial no contiene resultados adicionales.
+Los intervalos se calculan con 10.000 remuestreos bootstrap pareados agrupados por asignatura de MMLU o pasaje de Belebele, con semilla 2026. MMLU usa cuatro preguntas de test aleatorias de cada una de las 57 asignaturas; Belebele usa 200 identificadores de pregunta emparejados en griego e ingles. La respuesta predicha es el token A/B/C/D con mayor puntuacion en la primera posicion de respuesta. El `model-index` del repositorio declara una entrada sin resultados adicionales.
 
 ## Requisitos de hardware
-- Pesos BF16: aproximadamente 16,4 GB en disco; en GPU requieren unos 16-17 GB solo para los pesos.
-- Memoria adicional para prompt, cache de generacion y runtime; contextos largos o lotes mayores exigen mas VRAM.
-- Configuracion probada por el autor: una unica RTX 3090 de 24 GB con Python 3.12, PyTorch con CUDA (rueda CUDA 13.2 en el benchmark), transformers 5.23.0, accelerate 1.15.0 y peft 0.21.3.
-- Cabe en GPU de consumo de 24 GB (RTX 3090, RTX 4090) en BF16; en GPUs de 16 GB habria que recurrir a cuantizacion, no documentada en la model card.
-- GPU de datacenter como A100 y H100 permiten mayor paralelismo y lotes mas grandes, pero no hay cifras de throughput publicadas.
-- Opciones de despliegue: transformers (`AutoModelForCausalLM`), PEFT para el adaptador, y el tag `text-generation-inference`/`endpoints_compatible` sugiere compatibilidad con TGI. No se confirma soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: unos 16,4 GB solo para los pesos en BF16, mas memoria para el prompt, la cache de generacion y el runtime. Contextos largos o lotes mayores incrementan el consumo.
+- GPU recomendadas: RTX 3090 (24 GB) es la configuracion probada por el autor; tambien cabria en RTX 4090 (24 GB), A100 40/80 GB, H100 y L40S.
+- Cabe en GPU de consumo de 24 GB en BF16. En GPUs de 16 GB seria necesario cuantizar a 8 bits o usar el adaptador sobre una base cuantizada, opcion no documentada por el autor.
+- Opciones de despliegue: `transformers` con `device_map="auto"` (probado con torch 2.15.0, transformers 5.23.0, accelerate 1.15.0 y peft 0.21.3); text-generation-inference segun los tags del repositorio. No se documenta soporte explicito de llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles. El autor solo documenta generacion greedy con `max_new_tokens=256` sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Llama-Krikri-8B-Instruct-v1.5-Heretic-MPOA (este) | 8,20B | no disponible | el, en | llama3.1 | Abliterated con MPOA/Heretic; MMLU en ingles 54,39%, Belebele griego 64,00% |
-| ilsp/Llama-Krikri-8B-Instruct-v1.5 (base) | 8,20B | no disponible | el, en | llama3.1 | Modelo original de ILSP; MMLU en ingles 58,33%, Belebele griego 65,00% |
-| Llama 3.1 8B Instruct (Meta) | 8,03B | 128K (segun ficha oficial de Meta) | multilingue | llama3.1 | Referencia general; sin datos de griego en la informacion disponible |
 
-La comparativa directa solo es posible con el base, porque la model card no aporta resultados frente a otras alternativas. El contexto de Llama 3.1 8B se cita como referencia de familia, no como dato verificado de esta derivacion.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Modificacion |
+|---|---|---|---|---|---|
+| Llama-Krikri-8B-Instruct-v1.5-Heretic-MPOA (este) | 8,2B | no disponible | el, en | llama3.1 | Abliterado con MPOA |
+| ilsp/Llama-Krikri-8B-Instruct-v1.5 (base) | 8,2B | no disponible | el, en | llama3.1 | Alineamiento original |
+| Llama 3.1 8B Instruct (Meta) | 8,0B | 128K (segun Meta) | multilingue | llama3.1 | Alineamiento original |
+
+La comparacion con Llama 3.1 8B Instruct se ofrece como referencia de la familia arquitectonica, no como sustituto directo: el KriKri esta especializado en griego y no se dispone de resultados comparables en la misma bateria de evaluacion. No se conocen otros derivados abliterados publicos del KriKri con los que contrastar directamente.
 
 ## Limitaciones y advertencias
-- La abliteration reduce el rechazo, pero tambien puede degradar la precision: el fusionado pierde 3,95 pp en MMLU ingles y 4,00 pp en Belebele ingles, con intervalos que excluyen el cero; en griego la perdida es de 1,00 pp y no significativa.
-- Riesgo de alucinacion: no hay evaluacion de veracidad en la model card; un modelo con rechazo atenuado puede afirmar con seguridad contenido incorrecto.
-- Sesgos: no se documentan sesgos conocidos del base ni del derivado; el entrenamiento original de ILSP no se describe en la informacion disponible.
-- Cobertura limitada a griego e ingles; no se garantiza calidad en otros idiomas.
-- Longitud de contexto no documentada; conviene validar el contexto real antes de usarlo en produccion.
-- La fusion a BF16 introduce redondeo respecto al adaptador en vivo (F32), por lo que las salidas pueden diferir entre ambas variantes.
-- Licencia llama3.1: uso comercial sujeto a los terminos de la licencia Llama 3.1 y a las obligaciones de atribucion ("Built with Llama"); revisar antes de desplegar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria ni reportes independientes.
-- El contenido de la model card procede del autor; las cifras de benchmarks son muestreadas y no equivalentes a evaluaciones completas de leaderboard.
+
+- La abliteracion reduce los rechazos del modelo, lo que implica un mayor riesgo de generar contenido danino, ofensivo o inapropiado sin filtros internos. No debe desplegarse en produccion sin moderacion externa.
+- Perdida medida de precision: entre 1 y 4 puntos porcentuales en MMLU y Belebele respecto al original, con intervalos que en MMLU y Belebele ingles excluyen el cero.
+- El redondeo a BF16 durante la fusion puede alterar las salidas respecto al adaptador en F32 sobre base BF16, segun advierte el propio autor.
+- Riesgo de alucinacion inherente a un modelo de 8B; no se han publicado evaluaciones de factualidad.
+- Cobertura linguistica limitada a griego e ingles; el rendimiento en castellano no esta documentado.
+- La licencia llama3.1 impone restricciones de uso comercial y obligaciones de atribucion; conviene revisar los terminos de la Llama 3.1 Community License antes de cualquier despliegue comercial.
+- La fecha de creacion (noviembre de 2026) y las versiones de dependencias citadas (torch 2.15.0, transformers 5.23.0) deben verificarse en el entorno del lector.
+- No se documentan capacidades de tool calling, agentes ni contexto largo, por lo que no es adecuado para pipelines agenticos sin validacion previa.
+- El repositorio tiene un numero muy bajo de descargas (76) y cero likes en el momento de la consulta, lo que limita la evidencia de uso en comunidad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/mpvasilis/Llama-Krikri-8B-Instruct-v1.5-Heretic-MPOA
 - Modelo base: https://huggingface.co/ilsp/Llama-Krikri-8B-Instruct-v1.5
-- Revision base citada: 326e2c0ea90d771c19fcf06225fe87dc922b51b2
 - Instalacion de PyTorch: https://pytorch.org/get-started/locally/
-- Heretic (herramienta de abliteration): no disponible en la informacion proporcionada
-- Paper o blog de MPOA: no disponible en la informacion proporcionada
+- Herramienta Heretic (referencia del metodo MPOA): no disponible en la informacion proporcionada
+- Paper o blog de ILSP sobre KriKri: no disponible en la informacion proporcionada

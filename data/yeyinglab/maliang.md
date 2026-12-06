@@ -2,95 +2,91 @@
 
 ## Resumen
 
-MaLiang es un modelo de generacion de video condicionado por mapas semanticos numericos, desarrollado por YeyingLab con participacion de Tencent, la National University of Singapore y la Nanyang Technological University. Su proposito es convertir el estado interno de un videojuego, rasterizado como un identificador de clase `uint8` por pixel, en fotogramas de video fotorrealistas en tiempo real. Se presenta como un world model: el juego escribe numeros en un lienzo y el modelo pinta el mundo resultante.
+MaLiang es un modelo de generacion de video condicionado por mapas semanticos numericos, desarrollado conjuntamente por Tencent, la National University of Singapore y la Nanyang Technological University. Su proposito es convertir el estado interno de un videojuego (terreno, edificios, vegetacion, partes del cuerpo del jugador y del jefe, efectos de ataque) en un mundo visual jugable en tiempo real. El juego rasteriza su estado en un unico identificador de clase `uint8` por pixel, y el modelo "pinta" el fotograma correspondiente sin necesidad de un motor de renderizado tradicional.
 
-Tecnicamente es un fine-tuning de Wan-AI/Wan2.2-TI2V-5B, un DiT de 5.000 millones de parametros para image-to-video, al que se anade un codificador de pooling de clases de 9,4 millones de parametros que transforma cada bloque de 4x4 pixeles en proporciones de clase que se suman al patch embedding. La innovacion central es prescindir de un pase de renderizado y de un codificador visual: la condicion es directamente numerica.
+Tecnicamente es un fine-tuning de Wan-AI/Wan2.2-TI2V-5B, un modelo de difusion image-to-video de 5B parametros, al que se anade un codificador de agrupacion de clases de solo 9,4M parametros que transforma cada bloque de 4x4 pixeles en proporciones de clase que se suman al patch embedding del modelo base. Mediante una destilacion en tres etapas (teacher forcing, consistency distillation y DMD) se obtiene un estudiante causal de cuatro pasos que genera a 22 fotogramas por segundo en una sola GPU.
 
-El modelo desplegado es un estudiante causal de cuatro pasos obtenido mediante una destilacion en tres etapas (teacher forcing, consistency distillation y DMD), que genera a 22 fotogramas por segundo en una sola GPU. La relevancia actual esta en el ambito de los world models para juegos y simulacion interactiva, donde el coste de renderizado tradicional se sustituye por inferencia generativa. La licencia es exclusivamente de investigacion.
+Su relevancia radica en que demuestra una via alternativa a la renderizacion de videojuegos: en lugar de rasterizar geometria y materiales, el modelo aprende a traducir directamente el estado logico del juego a imagen fotorrealista o estilizada, lo que abre la puerta a mundos generativos donde una misma secuencia de estados puede reproducirse desde cualquier primer fotograma para producir un mundo nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Wan2.2-TI2V-5B) con codificador de pooling de clases de 9,4 M de parametros |
-| Parametros totales | 5.000 millones (modelo base) + 9,4 millones (codificador de condicion) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en tokens; clips de 81 fotogramas, resolucion 832x480 |
-| Tipos de cuantizacion | no disponible (checkpoints en bf16) |
-| Idiomas soportados | en |
-| Licencia | research-only (other) |
+| Arquitectura | Modelo de difusion image-to-video basado en Wan2.2-TI2V-5B, con codificador de agrupacion de clases (9,4M parametros) y estudiante causal destilado de 4 pasos |
+| Parametros totales | No disponible (el modelo base Wan2.2-TI2V-5B tiene 5B; el codificador adicional aporta 9,4M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (clips de 81 fotogramas en el pipeline de entrenamiento) |
+| Tipos de cuantizacion | bf16 (pesos publicados); no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Research-only (other) |
 | Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Wan2.2-TI2V-5B, un transformer de difusion (DiT) para image-to-video. Sobre el se incorpora un codificador de condicion de 9,4 millones de parametros que agrupa por clases cada bloque de 4x4 pixeles del mapa entero y produce proporciones de clase que se suman al patch embedding del DiT. El vocabulario `parts_fx` incluye siete clases estaticas de escena (cielo/fondo, terreno, pavimento, arquitectura, roca, vegetacion, prop), las partes del cuerpo del jugador y del jefe, cuatro clases de efectos de ataque (ataques ligeros y pesados de dos jefes) y el valor 255 para desconocido.
+MaLiang parte de Wan2.2-TI2V-5B, un transformer de difusion para image-to-video. La innovacion principal es la condicion numerica nativa: en lugar de codificar una imagen de condicion con un VAE visual, el juego rasteriza su estado en un mapa de identificadores de clase `uint8` (vocabulario `parts_fx`) y un codificador de agrupacion de clases de 9,4M parametros convierte cada bloque de 4x4 pixeles en proporciones de clase que se suman al patch embedding del modelo base. El vocabulario cubre siete clases estaticas de escena (cielo/fondo, terreno, pavimento, arquitectura, roca, vegetacion, prop), las partes del cuerpo del jugador y del jefe, cuatro clases de efectos de ataque de dos jefes y el valor 255 para desconocido.
 
-El entrenamiento se realizo en dos fases. Primero, un SFT de 10.667 pasos con batch global 16, `lr=1e-5` y `cond_lr=1e-4`, que produce el profesor bidireccional `sft_fxcond_v1_step-10667`. Despues, una destilacion en tres etapas: teacher forcing durante 8.000 pasos, consistency distillation durante 8.000 pasos y DMD durante 500 pasos, dando lugar al estudiante causal de cuatro pasos `fxcond_v1_stage3_ema_step500`. El profesor se entreno con DeepSpeed ZeRO-2 en 8 GPUs y la etapa 3 de destilacion con FSDP. El dataset de entrenamiento son grabaciones de juego: 256 partidas, 1.228.800 fotogramas y 21,3 horas, con RGB, mapa de clases enteras, whitebox, imagen de condicion, acciones y metadatos por fotograma.
+El entrenamiento se realizo en dos fases. Primero, un teacher bidireccional con teacher forcing durante 10.667 pasos de SFT (batch global 16, `lr=1e-5`, `cond_lr=1e-4`). Despues, una destilacion en tres etapas: teacher forcing 8.000 pasos, consistency distillation 8.000 pasos y DMD 500 pasos, que produce el estudiante causal de cuatro pasos desplegado. Los datos de entrenamiento son grabaciones de juego en bruto: 256 partidas, 1.228.800 fotogramas y 21,3 horas, con RGB, mapa de clases enteras, whitebox, imagen de condicion, acciones y metadatos por fotograma. La resolucion de trabajo es 832x480.
 
 ## Capacidades
 
-- Generacion de video image-to-video condicionada por mapas semanticos numericos (`uint8` por pixel).
-- Renderizado implicito de escenas de juego: terreno, arquitectura, vegetacion, props, partes del cuerpo del jugador y del jefe, y efectos de ataque.
-- Generacion en tiempo real: 22 fotogramas por segundo en una sola GPU con el estudiante de cuatro pasos.
-- Generacion causal en streaming: rollouts largos sobre clips no vistos.
-- Rejugabilidad de mapas: un mismo mapa puede reproducirse desde cualquier primer fotograma para dar lugar a un mundo nuevo.
-- Condicionamiento por texto mediante prompts (el ejemplo de inferencia acepta `prompts.json`).
-- Capacidad multilingue limitada al ingles (`en`).
-- Soporte de tool calling, function calling, agentes, vision general, audio o modo thinking: no disponible.
+- Generacion de video image-to-video condicionada por mapas semanticos numericos (un identificador de clase por pixel).
+- Renderizado en tiempo real: el estudiante causal de 4 pasos genera a 22 fotogramas por segundo en una sola GPU.
+- Pintado de cualquier elemento que una regla de juego escriba en el mapa (terreno, edificios, vegetacion, partes del cuerpo, efectos de ataque) en el siguiente paso.
+- Reproduccion de un mismo mapa desde cualquier primer fotograma para generar un mundo nuevo (numerical canvas).
+- Generacion de secuencias largas mediante rollout en streaming sobre clips retenidos.
+- Soporte de prompts de texto junto con el mapa de clases (fichero `prompts.json` en el ejemplo de uso).
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documentan tool calling, function calling, agentes ni modo thinking.
 
 ## Casos de uso
 
-- Prototipado rapido de videojuegos: a partir del mapa de clases que ya genera el motor del juego, el modelo produce una previsualizacion visual del mundo sin necesidad de un pase de renderizado, lo que acelera la iteracion de diseno de niveles.
-- World models para investigacion en simulacion interactiva: permite estudiar como un modelo generativo aprende la dinamica de un juego a partir de su estado discreto, con rollouts causales de hasta 241 celdas de cadena en el script de evaluacion.
-- Renderizado alternativo en tiempo real: con 22 fps en una GPU y cuatro pasos de inferencia, puede integrarse en prototipos donde el coste de un pipeline de render tradicional es prohibitivo.
-- Generacion de variantes de escena: al poder rejugar un mapa desde cualquier primer fotograma, sirve para producir multiples versiones visuales de un mismo nivel manteniendo la logica de juego intacta.
-- Investigacion en destilacion de modelos de difusion: los cinco checkpoints publicados (profesor, estudiante y tres ablaciones de interfaz) permiten reproducir y comparar estrategias de condicionamiento numerico frente a codificacion por VAE o por codificador ligero.
-- Evaluacion de interfaces de condicionamiento: las ablaciones `abl_color_vae`, `abl_color_light` y `abl_v3_ids` permiten medir el impacto de representar el estado como video coloreado frente a mapa entero.
-- Docencia y divulgacion sobre world models: el dataset publico de 482 GB con RGB, mapas enteros, whitebox y acciones facilita experimentos reproducibles en entornos academicos.
+- Prototipado rapido de videojuegos: un equipo puede escribir el estado logico de una escena en un mapa `uint8` y obtener un fotograma visual coherente sin construir un pipeline de renderizado, lo que acelera la iteracion de arte conceptual y niveles.
+- Mundos generativos en tiempo real: el estudiante de 4 pasos a 22 fps permite integrar el modelo en un bucle de juego donde el estado se actualiza cada fotograma y el modelo pinta la imagen resultante, habilitando experiencias interactivas con estetica variable.
+- Reestilizacion de partidas grabadas: a partir de las grabaciones de `MaLiang-Data` (RGB, mapa de clases, acciones), se puede reejecutar la misma secuencia de estados desde un primer fotograma distinto para producir una version visual alternativa del mismo gameplay.
+- Investigacion en world models: el modelo sirve como banco de pruebas para estudiar condicionamiento numerico frente a condicionamiento visual (las ablaciones `abl_color_vae`, `abl_color_light` y `abl_v3_ids` permiten comparar interfaces).
+- Generacion de video condicionada por semantica para simulacion: en entornos de robotica o agentes, un mapa de clases podria representar el estado del entorno y el modelo generar la observacion visual correspondiente.
+- Evaluacion de destilacion para difusion: los cinco checkpoints publicados (teacher, estudiante y tres ablaciones) permiten reproducir y comparar tecnicas de destilacion (teacher forcing, consistency distillation, DMD) sobre un modelo de 5B.
+- Docencia y divulgacion: el par mapa numerico-video generado es un ejemplo didactico de como un modelo de difusion puede aprender una interfaz no visual entre logica y pixel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente reporta el rendimiento de inferencia del estudiante desplegado: 22 fotogramas por segundo en una sola GPU, con cuatro pasos de difusion y resolucion 832x480.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta el rendimiento de generacion del estudiante desplegado: 22 fotogramas por segundo en una sola GPU con cuatro pasos de muestreo, a resolucion 832x480.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: suficiente para alojar el DiT de 5B en bf16 en una sola GPU; la model card indica que la inferencia corre en una GPU "con espacio para el DiT de 5B en bf16". La cifra exacta de VRAM no esta disponible.
-- GPU recomendadas: no se especifican modelos concretos; el entrenamiento del profesor uso 8 GPUs con DeepSpeed ZeRO-2 y la destilacion etapa 3 uso FSDP.
-- Ajuste en GPU de consumo: no disponible; un DiT de 5B en bf16 requiere del orden de decenas de GB, por lo que probablemente no cabe en GPUs de consumo sin cuantizacion, pero no se confirma en la informacion.
-- Opciones de despliegue: libreria `diffsynth`; scripts `code/gc25d/sample_user.py` para inferencia con primer fotograma y mapas enteros, y `code/gc25d/gcdistill/eval_rollout.py` para rollouts largos en streaming. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 22 fps con el estudiante de cuatro pasos en una GPU; el profesor bidireccional y las ablaciones no tienen cifras publicadas.
-- Almacenamiento: el repo pesa 50,1 GB (cinco checkpoints de aproximadamente 10 GB cada uno); el dataset ocupa 482 GB.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 50,1 GB (5 checkpoints de 10 GB en bf16), por lo que cargar un unico checkpoint en bf16 requiere del orden de 10 GB de pesos mas activaciones y cache del VAE.
+- GPU recomendadas: una sola GPU de gama alta; la model card indica "one GPU" para los 22 fps, sin especificar modelo. Por el tamano (5B en bf16) son adecuadas A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con un unico checkpoint en bf16; no confirmado en la informacion disponible.
+- Opciones de despliegue: el codigo oficial del repositorio GitHub (`code/gc25d/sample_user.py`, `gcdistill/eval_rollout.py`) sobre la libreria `diffsynth`; requiere descargar aparte `Wan-AI/Wan2.2-TI2V-5B` en `models/Wan2.2-TI2V-5B`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 22 fps con el estudiante causal de 4 pasos en una GPU; el teacher bidireccional requiere mas pasos y no esta pensado para tiempo real.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / resolucion | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MaLiang | 5B + 9,4 M (condicion) | clips de 81 fotogramas, 832x480 | DiT image-to-video condicionado por mapa entero | research-only | Hugging Face, GitHub, dataset publico |
-| Wan-AI/Wan2.2-TI2V-5B | 5B | image-to-video | DiT base sin condicion numerica | no disponible en la informacion | Hugging Face (modelo base) |
-| Alternativas de world models para juegos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MaLiang | 5B (base) + 9,4M (codificador) | clips de 81 fotogramas, 832x480 | Difusion image-to-video condicionada por mapa de clases numerico, estudiante causal de 4 pasos a 22 fps | Research-only | Pesos en HF, codigo en GitHub |
+| Wan-AI/Wan2.2-TI2V-5B | 5B | No disponible en la informacion | Difusion image-to-video generalista | No disponible en la informacion | Pesos en HF |
+| Modelos de world model para juegos (p. ej. aproximaciones tipo GameNGen) | No disponible | No disponible | Generacion de gameplay condicionada por acciones | No disponible | No disponible |
 
-La comparacion con otros world models de juegos no esta disponible en la informacion proporcionada. El unico punto de referencia directo es el modelo base Wan2.2-TI2V-5B, del que MaLiang hereda la arquitectura y al que anade el canal de condicionamiento numerico y la destilacion para tiempo real.
+La comparativa con alternativas concretas de world models para videojuegos no esta disponible en la informacion proporcionada; MaLiang se distingue por usar un mapa de clases entero por pixel como condicion en lugar de un codificador visual.
 
 ## Limitaciones y advertencias
 
-- Licencia `research-only`: no permite uso comercial. Cualquier despliegue en produccion requiere contacto con los autores.
-- Solo soporta ingles como idioma declarado; no hay evidencia de capacidades multilingues.
-- Entrenado exclusivamente sobre grabaciones de un unico juego y un vocabulario cerrado de clases (`parts_fx`); la generalizacion a otros juegos o vocabularios no esta documentada.
-- La resolucion esta fijada en 832x480 y los clips en 81 fotogramas; no se documenta soporte para otras resoluciones o duraciones.
-- Riesgo de alucinacion visual: al ser un modelo generativo, puede inventar contenido no presente en el mapa de clases, especialmente en regiones con clases desconocidas (255).
-- Dependencia de la calidad del mapa entero: errores en la rasterizacion del estado del juego se propagan directamente al video generado.
-- El estudiante causal de cuatro pasos puede presentar deriva acumulada en rollouts largos; la model card no reporta metricas de estabilidad a largo plazo.
-- No se documentan sesgos demograficos, culturales o de otro tipo; al tratar escenas de juego sinteticas, el riesgo de sesgo social es bajo pero no evaluado.
-- El dataset de entrenamiento (21,3 horas, 256 partidas) es relativamente pequeno para estandares de video generativo, lo que puede limitar la diversidad de escenas.
-- No hay informacion sobre cuantizaciones oficiales ni sobre despliegue en GPUs de consumo.
+- Licencia research-only: no permite uso comercial sin autorizacion explicita; cualquier despliegue en produccion requiere negociar una licencia aparte.
+- Idiomas: solo se declara soporte de ingles; los prompts en otros idiomas no estan garantizados.
+- Dependencia del vocabulario `parts_fx`: el modelo solo pinta las clases definidas (siete de escena, partes del jugador y del jefe, cuatro efectos de ataque y 255 para desconocido); estados fuera de ese vocabulario no se representan correctamente.
+- Dependencia del modelo base: requiere descargar Wan2.2-TI2V-5B por separado y usar la libreria `diffsynth`; no es un modelo autonomo.
+- Riesgo de alucinacion visual: al ser un modelo generativo, puede producir texturas o geometrias no presentes en el mapa de entrada, especialmente en clases poco representadas.
+- Sesgos: los datos provienen de 256 partidas de un juego concreto (21,3 horas), por lo que el estilo visual y la distribucion de escenas estan sesgados hacia ese titulo y sus jefes.
+- Resolucion y duracion limitadas: 832x480 y clips de 81 fotogramas en entrenamiento; secuencias mas largas dependen del rollout en streaming y pueden degradarse.
+- Sin benchmarks publicados: no hay numeros de calidad (FVD, FID ni metricas de jugabilidad) en la informacion disponible para validar afirmaciones de rendimiento.
+- Requisitos de hardware no detallados: la model card no especifica VRAM minima ni GPU exacta para los 22 fps.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YeyingLab/MaLiang
-- Dataset: https://huggingface.co/datasets/YeyingLab/MaLiang-Data
+- Dataset de entrenamiento: https://huggingface.co/datasets/YeyingLab/MaLiang-Data
 - Codigo en GitHub: https://github.com/YeyingLab/MaLiang
+- Paper en arXiv: https://arxiv.org/abs/2611.35782
 - Pagina del proyecto: https://sylvana20.github.io/maliang/
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Perfil del autor principal: https://teawhite.cn/
-- GitHub de Shushan Xu: https://github.com/sylvana20
-- GitHub de Yeying Jin: https://github.com/jinyeying

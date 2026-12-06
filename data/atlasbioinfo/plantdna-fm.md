@@ -2,88 +2,96 @@
 
 ## Resumen
 
-PlantDNA-FM es un modelo fundacional de ADN especializado en genomas de plantas, desarrollado por ATLASBIOINFO. Se trata de un encoder transformer de estilo ESM que procesa secuencias de nucleótidos a resolución de un solo nucleótido y fue preentrenado con modelado de nucleótidos enmascarados (masked language modelling) sobre secuencias de genomas vegetales. Con 256 millones de parámetros y una ventana de entrada de hasta 16.384 nucleótidos, cubre un nicho poco poblado: los modelos fundacionales de ADN existentes se centran mayoritariamente en genomas humanos o en secuencias genéricas, mientras que este se orienta explícitamente a plantas.
+PlantDNA-FM es un modelo fundacional de ADN vegetal desarrollado por ATLASBIOINFO, un consorcio academico vinculado al estudio de genomas de plantas. Se trata de un encoder Transformer bidireccional de 255 millones de parametros, construido sobre la arquitectura `EsmForMaskedLM` de Hugging Face, entrenado con modelado de nucleotidos enmascarados sobre genomas de 260 especies vegetales. Su ventana de contexto alcanza los 16.384 nucleotidos a resolucion de nucleotido unico, lo que permite capturar estructura genomica de largo alcance en genes completos y sus regiones flanqueantes.
 
-El modelo resuelve dos problemas prácticos. Por un lado, proporciona embeddings por nucleótido (768 dimensiones por posición) y predicciones de nucleótido enmascarado, lo que lo hace utilizable como extractor de características para tareas downstream de genómica vegetal. Por otro, el autor propone usar sus mapas de atención como prior en estudios de asociación genética y fine-mapping, con código específico publicado en un repositorio de GitHub.
+El modelo resuelve un problema concreto de genetica funcional: priorizar variantes dentro de cada gen para estudios de asociacion de expresion (expGWAS) y fine-mapping en *Arabidopsis thaliana* y maiz. En lugar de recurrir a mutagenesis in silico, que exige recalcular el modelo para cada variante candidata, PlantDNA-FM extrae patrones de atencion en una sola pasada hacia delante por ventana, lo que segun los autores supone entre 30 y 118 veces menos tiempo de GPU a la misma longitud de contexto.
 
-Es relevante ahora porque los modelos fundacionales de genómica están pasando de prototipos a herramientas de análisis, y la disponibilidad de un modelo con licencia MIT, pesos en safetensors y compatibilidad con `transformers` facilita su integración en pipelines existentes. No obstante, el modelo es muy reciente (creado en noviembre de 2026), no tiene descargas ni likes registrados y su artículo asociado está en preparación, por lo que la validación independiente es aún inexistente.
+Es relevante ahora porque los modelos fundacionales de ADN estan pasando de la demostracion a la aplicacion practica en genomica de plantas, un ambito con menos recursos computacionales y datos anotados que la genomica humana. La licencia MIT y el formato estandar de `transformers` facilitan su adopcion tanto en pipelines academicos como industriales de mejora vegetal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder estilo ESM, 36 capas x 12 cabezas, hidden size 768, rotary position embeddings (RoPE) |
-| Parametros totales | 255.766.331 (256 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 nucleotidos (16.386 tokens incluyendo `<cls>` y `<eos>`) |
-| Tipos de cuantizacion | no disponible (la model card solo menciona `model.half()` y `torch.autocast` para ahorrar memoria) |
-| Idiomas soportados | no disponible (modelo de secuencias biologicas, no de lenguaje natural) |
+| Arquitectura | Transformer encoder bidireccional (`EsmForMaskedLM`) |
+| Parametros totales | 255.765.179 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 16.386 tokens (16.384 nucleotidos + `<cls>` y `<eos>`) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; la model card recomienda float32 para extraccion de atencion) |
+| Idiomas soportados | no aplica (modelo de secuencias genomicas, no de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors |
+| Capas x cabezas | 36 x 12 (dimension de cabeza 64) |
+| Dimension oculta / feed-forward | 768 / 3.072 (GELU) |
+| Codificacion posicional | rotatoria (RoPE, theta = 10.000) |
+| Tokenizacion | nucleotido unico; vocabulario `<cls> <pad> <eos> <unk> A T C G N <mask>` |
+| Dropout | ninguno; embeddings de entrada y salida atados |
+| Tamano del repositorio | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-PlantDNA-FM es un transformer encoder de estilo ESM con 36 capas, 12 cabezas de atención, dimensión oculta de 768 y embeddings posicionales rotatorios (RoPE). La tokenización es de un token por nucleótido, con un vocabulario reducido a A, C, G, T y N, más los tokens especiales `<cls>` y `<eos>`. El objetivo de preentrenamiento es el modelado de nucleótidos enmascarados, análogo al masked language modelling de BERT pero aplicado a secuencias de ADN.
+PlantDNA-FM es un Transformer encoder bidireccional con 36 capas y 12 cabezas de atencion, dimension oculta de 768 y feed-forward de 3.072 con activacion GELU. Usa codificacion posicional rotatoria (RoPE) con theta de 10.000, lo que le permite generalizar a secuencias de hasta 16.384 nucleotidos. La tokenizacion es de nucleotido unico, con un vocabulario de 10 simbolos que incluye los cuatro bases canonicas, `N` para bases ambiguas y los tokens especiales `<cls>`, `<pad>`, `<eos>`, `<unk>` y `<mask>`. No hay dropout y los embeddings de entrada y salida estan atados.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del corpus de genomas vegetales, ni si hubo fases de ajuste adicionales (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas más allá del uso de RoPE y de la ventana de 16.384 nucleótidos, que es el aspecto más destacable frente a encoders de ADN con contextos más cortos. El autor menciona que el modelo se usó como prior de atención para association mapping y fine-mapping, con código en un repositorio aparte, lo que sugiere que el entrenamiento se orientó a capturar estructura reguladora y de desequilibrio de ligamiento en poblaciones vegetales.
+El preentrenamiento se realizo con modelado de nucleotidos enmascarados (masked nucleotide modelling): en cada secuencia se selecciona el 15% de las posiciones A/C/G/T, de las cuales el 80% se reemplaza por `<mask>`, el 10% por un nucleotido aleatorio y el 10% se deja intacto; la perdida es entropia cruzada sobre las posiciones seleccionadas y las mascaras se remuestrean en cada paso. El corpus comprende genes anotados con al menos un transcrito con exones, mas 10 kb de secuencia flanqueante a cada lado, procedentes de ensamblajes genomicos de 260 especies vegetales: 116 genomas de Ensembl Plants release 60, 9 adicionales de la release 63 y 135 especies de NCBI RefSeq. Se elimino un 5% de ventanas como conjunto de validacion, se descartaron ventanas con mas del 10% de `N` y duplicados intra e inter-ensamblaje, y las ventanas se escribieron en la direccion de transcripcion. El entrenamiento se hizo en dos etapas con ventanas crecientes, la final sobre 16.384 nucleotidos, con AdamW (beta1 = 0,9, beta2 = 0,98, epsilon = 1e-6, weight decay 0,01), calentamiento lineal y decaimiento coseno, recorte de gradiente a 1,0 y precision mixta bfloat16.
 
 ## Capacidades
 
-- Predicción de nucleótido enmascarado (`fill-mask`) sobre secuencias de ADN de hasta 16.384 nt.
-- Generación de embeddings contextuales por nucleótido: una representación de 768 dimensiones por posición, extraíble desde `hidden_states[-1]`.
-- Extracción de mapas de atención utilizables como prior en association mapping y fine-mapping (weighted Bonferroni y SuSiE).
-- Procesamiento de secuencias largas a resolución de un solo nucleótido, sin tokenización por k-mers.
-- Uso como backbone para fine-tuning en tareas downstream de genómica vegetal (clasificación de variantes, predicción de elementos reguladores, etc.), aunque la model card no documenta tareas concretas evaluadas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo biológico de secuencias, no un modelo de lenguaje.
-- No dispone de modo thinking, visión ni audio.
+- Modelado de lenguaje enmascarado sobre secuencias de ADN: predice nucleotidos enmascarados a partir del contexto, lo que permite obtener representaciones contextuales de cada posicion.
+- Extraccion de mapas de atencion a resolucion de nucleotido unico sobre ventanas de hasta 16 kb, utilizables como prior para priorizar variantes.
+- Soporte de secuencias de hasta 16.384 nucleotidos, suficiente para genes completos con regiones flanqueantes de 10 kb.
+- Capacidad de servir como prior en estudios de asociacion de expresion (expGWAS) y fine-mapping de variantes causales en *Arabidopsis thaliana* y maiz.
+- Inferencia de bajo coste para priorizacion de variantes: una sola pasada por ventana frente a la mutagenesis in silico, con 30 a 118 veces menos tiempo de GPU segun los autores.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de representacion genomica, no un modelo conversacional.
+- No soporta vision, audio ni capacidades multilingues en el sentido de lenguaje natural.
 
 ## Casos de uso
 
-- Anotación funcional de variantes en genomas de plantas: el modelo predice el nucleótido esperado en posiciones enmascaradas y genera embeddings por posición, lo que permite puntuar el efecto de variantes naturales comparando la probabilidad del alelo de referencia frente al alternativo. Es adecuado por su resolución de un solo nucleótido y su ventana de 16.384 nt.
-- Fine-mapping de loci de rasgos agronómicos: la atención del modelo se usa como prior en weighted Bonferroni y SuSiE, tal como propone el repositorio `PlantDNA-Finemapping`, para priorizar variantes causales en estudios de asociación de poblaciones vegetales.
-- Detección de elementos reguladores y motivos: los embeddings por nucleótido pueden alimentar clasificadores ligeros para identificar promotores, enhancers o sitios de unión de factores de transcripción en secuencias vegetales largas.
-- Predicción de estructura de secuencia y regiones conservadas: al procesar contextos de hasta 16 kb, el modelo puede capturar dependencias de largo alcance útiles para segmentar regiones codificantes frente a intergénicas.
-- Extracción de características para modelos downstream de expresión génica: los embeddings de 768 dimensiones por nucleótido sirven como entrada a modelos de predicción de expresión o de accesibilidad de cromatina, evitando entrenar un encoder desde cero con datos genómicos limitados.
-- Investigación comparativa de genomas vegetales: el modelo puede aplicarse a secuencias de distintas especies para estudiar representaciones latentes compartidas, siempre que se valide su comportamiento fuera de las especies del corpus de entrenamiento.
-- Filtrado y control de calidad de ensamblados: la perplejidad por posición sobre secuencias enmascaradas puede señalar regiones mal ensambladas o contaminantes en borradores de genoma.
+- Fine-mapping de variantes en estudios expGWAS: el modelo genera un prior de atencion por gen que se usa para ordenar variantes candidatas antes del analisis estadistico, reduciendo el espacio de busqueda en *Arabidopsis* y maiz. Es adecuado porque su ventana de 16 kb cubre el cuerpo del gen y sus flancos regulatorios.
+- Priorizacion de variantes en programas de mejora vegetal: en cultivos con genoma de referencia disponible, se puede calcular el prior de atencion para genes de interes agronomico y seleccionar variantes candidatas antes de validacion experimental, abaratando el cribado.
+- Anotacion funcional de regiones regulatorias: las representaciones contextuales del modelo permiten identificar posiciones con alta atencion desde exones, que suelen corresponder a elementos regulatorios o sitios de union relevantes.
+- Analisis de conservacion y variacion en paneles de especies: al haberse entrenado sobre 260 especies, el modelo puede emplearse para comparar patrones de atencion entre ortólogos y detectar regiones funcionalmente restringidas.
+- Preentrenamiento base para tareas downstream de genomica vegetal: el checkpoint puede afinarse con cabeza de clasificacion o regresion para prediccion de expresion, splicing o efecto de variantes en especies concretas.
+- Aceleracion de pipelines de mutagenesis in silico: en lugar de recalcular el modelo para cada variante, se extrae el prior en una pasada y se usa como filtro previo, lo que reduce el coste computacional en estudios a escala de genoma completo.
+- Investigacion en modelos fundacionales de ADN: sirve como referencia para comparar arquitecturas encoder bidireccionales frente a modelos autoregresivos en tareas genomicas de plantas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de masked language modelling (accuracy o perplejidad), ni evaluaciones en tareas downstream, ni comparaciones con otros modelos de ADN.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta la comparacion de coste computacional frente a mutagenesis in silico (30 a 118 veces menos tiempo de GPU a la misma longitud de contexto), sin tablas de metricas como MMLU, HumanEval o GSM8K, que por otra parte no aplican a un modelo genomico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en fp16 (256 M parámetros x 2 bytes) más el overhead de activaciones. Con contextos de 16.384 tokens, las activaciones de atención dominan el consumo; se recomienda `model.half()` o `torch.autocast` para reducir memoria.
-- GPU recomendadas: cualquier GPU con al menos 8-16 GB de VRAM para secuencias largas en fp16. Una RTX 4090 (24 GB), A100 (40/80 GB) o H100 permiten procesar lotes mayores y secuencias de 16 kb sin problemas.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más para secuencias cortas y en 16-24 GB para la ventana completa de 16.384 nt.
-- Opciones de despliegue: `transformers` (>= 5.1) con PyTorch es la vía documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un encoder de `fill-mask` su encaje en esos servidores de generación no está documentado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: una ventana de 16 kb en float32 requiere aproximadamente 12 GB de GPU, segun la model card. Para secuencias mas cortas el consumo se reduce proporcionalmente al cuadrado de la longitud por la atencion.
+- GPU recomendadas: A100 de 40 GB o 80 GB, H100, o GPUs consumer con al menos 16 GB para ventanas de 16 kb en float32. Una RTX 4090 (24 GB) es suficiente para ventanas completas en float32.
+- Cabe en GPU consumer: si, en tarjetas con 16 GB o mas para ventanas de 16 kb; con ventanas mas cortas (por ejemplo 4 kb) bastaria con 8-12 GB.
+- Opciones de despliegue: `transformers` con PyTorch (probado con PyTorch 2.10 y transformers 5.9); el paquete `PlantDNA-Finemapping` para extraccion de atencion y construccion del prior. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos de lenguaje.
+- Latencia y throughput: no disponibles de forma absoluta; la model card solo indica la ganancia relativa de 30 a 118 veces frente a mutagenesis in silico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PlantDNA-FM | 256 M | 16.384 nt | Plantas | MIT | Hugging Face |
-| Nucleotide Transformer | no disponible en la informacion | no disponible en la informacion | Genomica general | no disponible en la informacion | no disponible en la informacion |
-| DNABERT-2 | no disponible en la informacion | no disponible en la informacion | Genomica general | no disponible en la informacion | no disponible en la informacion |
-| ESM-2 | no disponible en la informacion | no disponible en la informacion | Proteinas | no disponible en la informacion | no disponible en la informacion |
+| PlantDNA-FM | 255,8 M | 16.384 nt | Encoder de ADN vegetal, fill-mask | MIT | Hugging Face |
+| Nucleotide Transformer (InstaDeep) | 500 M - 2,5 B | 1.000 - 12.000 nt | Encoder de ADN multi-especie | CC-BY-NC-SA (segun version) | Hugging Face |
+| DNABERT-2 | ~117 M | 512 nt (efectivo) | Encoder de ADN humano | MIT | Hugging Face |
+| ESM-2 (Meta) | 8 M - 15 B | 1.024 aa | Modelo de proteinas | MIT (segun version) | Hugging Face |
 
-No se dispone de datos verificados de parámetros, contexto ni rendimiento de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+La comparacion con modelos de proteinas como ESM-2 no es directa porque operan sobre secuencias de aminoacidos, pero comparten la arquitectura base. Frente a DNABERT-2 y Nucleotide Transformer, PlantDNA-FM se distingue por su contexto de 16 kb y por estar entrenado exclusivamente con genomas vegetales, lo que lo hace mas especifico para plantas aunque potencialmente menos generalista en otros reinos.
 
 ## Limitaciones y advertencias
 
-- Modelo sin validación independiente: cero descargas y cero likes en Hugging Face, y el artículo asociado está "in preparation", por lo que no hay revisión por pares de los resultados.
-- Sesgo de dominio: entrenado solo con genomas de plantas; su comportamiento en genomas animales, bacterianos o virales no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación en sentido biológico: las predicciones de nucleótido enmascarado pueden ser plausibles pero incorrectas en regiones de baja cobertura o alta variabilidad; no deben usarse como evidencia sin validación experimental.
-- Limitación de contexto: secuencias superiores a 16.384 nt requieren truncado o fragmentación, lo que rompe dependencias de largo alcance.
-- Idiomas: no aplica; el modelo no procesa lenguaje natural.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene revisar la licencia del corpus de entrenamiento, que no se detalla en la model card.
-- Dependencia de versión: requiere `transformers` >= 5.1, lo que puede complicar la integración en entornos con versiones anteriores fijadas.
-- Ausencia de datos de entrenamiento: no se especifican número de tokens, especies incluidas ni composición del corpus, lo que dificulta evaluar la cobertura taxonómica y el riesgo de contaminación con datos de evaluación.
-- No es un modelo generativo de texto ni soporta tool calling, por lo que no debe plantearse como sustituto de LLMs en pipelines de agentes.
+- Solo acepta secuencias en mayusculas: las bases en minuscula se tokenizan como `<unk>` sin lanzar error, lo que puede producir resultados silenciosamente incorrectos si no se convierte la entrada con `seq.upper()`.
+- Los codigos IUPAC distintos de A/T/C/G/N deben reemplazarse por `N`; de lo contrario se generan tokens desconocidos.
+- Es un modelo de enmascarado y representacion, no generativo ni conversacional: no produce texto, no razona y no soporta instrucciones.
+- El prior de atencion esta validado en *Arabidopsis thaliana* y maiz; su transferencia a otras especies, aunque plausible por el entrenamiento multi-especie, no esta documentada en la informacion disponible.
+- Riesgo de sesgo de composicion del corpus: el entrenamiento se limita a genes anotados con transcritos con exones y a 260 especies, con posible sobrerrepresentacion de especies modelo y cultivos.
+- Las ventanas se escribieron en la direccion de transcripcion; usar la hebra opuesta o secuencias no transcritas puede degradar la calidad del prior.
+- La extraccion de atencion debe hacerse con el paquete oficial `PlantDNA-Finemapping`; reimplementar la lectura de atencion puede producir resultados distintos a los publicados.
+- Licencia MIT permite uso comercial, pero el paper esta marcado como "submitted" y no consta revision por pares en la informacion disponible.
+- No se han publicado benchmarks estandar, por lo que la evaluacion comparativa con otros modelos genomicos queda pendiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ATLASBIOINFO/PlantDNA-FM
-- Repositorio de fine-mapping: https://github.com/atlasbioinfo/PlantDNA-Finemapping
-- Cita: Yu H. *et al.* DNA foundation model priors improve fine-mapping in plant populations (in preparation)
+- Codigo de extraccion de atencion, construccion del prior y fine-mapping: https://github.com/atlasbioinfo/PlantDNA-Finemapping
+- DOI asociado: doi:10.57967/hf/12068
+- Ensembl Plants: https://plants.ensembl.org
+- NCBI RefSeq: https://www.ncbi.nlm.nih.gov/refseq/

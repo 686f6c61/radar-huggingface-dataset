@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "quantum-suite/Qwen-Image-2.1-Quantum-MLX",
+  "slug": "quantum-suite-qwen-image-2-1-quantum-mlx",
+  "author": "quantum-suite",
+  "url": "https://huggingface.co/quantum-suite/Qwen-Image-2.1-Quantum-MLX",
+  "created_at": "2026-12-06T14:37:48.000Z",
+  "updated_at": "2026-12-06T14:56:26.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "diffusers",
+    "safetensors",
+    "apple-silicon",
+    "text-to-image",
+    "qwen",
+    "quantized",
+    "quantum-suite",
+    "base_model:Qwen/Qwen-Image-2.1",
+    "base_model:quantized:Qwen/Qwen-Image-2.1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 41271752678,
+  "storage_human": "41.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen-Image-2.1",
+  "formats": [
+    "diffusers",
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Définitions : quantum - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/quantum/65499",
+      "snippet": "quantum - Définitions Français : Retrouvez la définition de quantum, ainsi que les expressions, difficultés... - synonymes, …Read more"
+    },
+    {
+      "title": "Quantum — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Quantum",
+      "snippet": "En physique, quantum (mot latin signifiant « combien » et dont le pluriel est quanta1 ») représente la plus petite mesure indivisible, …Read more"
+    },
+    {
+      "title": "Quantum - Data Storage Platform for Performance, Protection",
+      "url": "https://www.quantum.com/",
+      "snippet": "Improve data performance, strengthen protection and reduce storage costs with Quantum’s Multi-Tier Storage Platform spanning …Read more"
+    },
+    {
+      "title": "Quantum - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Quantum",
+      "snippet": "In physics, a quantum (pl.: quanta) is the minimum amount of any physical entity (physical property) involved in an interaction. The …Read more"
+    },
+    {
+      "title": "Quantum mechanics - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Quantum_mechanics",
+      "snippet": "Quantum mechanics can describe many systems that classical physics cannot. Classical physics can describe many aspects of …Read more"
+    }
+  ]
+}

@@ -2,108 +2,108 @@
 
 ## Resumen
 
-DaisyRose-27B es el primer modelo publicado por RadixArk, un modelo multimodal de razonamiento construido sobre Qwen3.8-27B y entrenado exclusivamente con aprendizaje por refuerzo, sin ajuste fino supervisado ni destilación. El entrenamiento se realizó sobre aproximadamente 1.200 tareas de agente de horizonte largo, con sesiones de hasta 1M de tokens, durante 18 días en 144 GPU H200. El resultado principal es una mejora sustancial en tareas de agente de terminal (Terminal Bench 4.1 pasa de 5,6 a 12,0 en pass@1) manteniendo la arquitectura, el tokenizador y la plantilla de chat del modelo base.
+DaisyRose-27B-Quark-AWQ-MXFP4 es una versión cuantizada del modelo multimodal DaisyRose-27B de RadixArk, un ajuste fino mediante aprendizaje por refuerzo del modelo base Qwen3.8-27B. Esta variante concreta, publicada por el usuario abhinand, aplica la receta de cuantización MXFP4 con AWQ que AMD empleó para su propio checkpoint del modelo base, con el objetivo de ejecutar DaisyRose en GPUs AMD con el mismo rendimiento y compatibilidad que la release oficial de AMD.
 
-La ficha que nos ocupa, `abhinand/DaisyRose-27B-Quark-AWQ-MXFP4`, es una cuantización de ese modelo base realizada por el usuario abhinand, que combina AWQ con el formato MXFP4 (4 bits de microescala) y se distribuye en 8 bits según los tags del repositorio. El repositorio ocupa 19,4 GB y contiene pesos en safetensors compatibles con transformers, lo que permite desplegar el modelo en hardware más modesto que la versión BF16 original.
+El modelo original es un transformer multimodal de aproximadamente 27 mil millones de parámetros (15.606.149.872 parámetros reales en los pesos safetensors de esta versión cuantizada) que acepta entrada de imagen y texto, mantiene un contexto de 256K tokens y conserva la torre de visión y el tokenizador del modelo base. RadixArk lo entrenó exclusivamente con aprendizaje por refuerzo sobre unas 1.200 tareas de agente de horizonte largo, sin supervisión ni destilación, durante 18 días en 144 GPUs H200.
 
-El modelo conserva la ventana de contexto de 256K tokens del base, la capacidad de comprensión de imágenes (pipeline image-text-to-text) y la licencia Apache-2.0. Es relevante ahora porque ofrece un modelo de razonamiento multimodal de 27B con capacidades de agente de terminal y de ingeniería de software por encima de su base, en un formato cuantizado que reduce los requisitos de memoria.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo de razonamiento multimodal afinado con RL puro, una cuantización MXFP4 con escalas E8M0 y grupo 32 pensada para GPUs AMD, y la preservación de la cabeza MTP en FP8 por canal para que la decodificación especulativa siga funcionando en vLLM. El resultado es un checkpoint de 19,4 GB que mantiene las capacidades del modelo original con un coste de memoria notablemente inferior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de Qwen3.8-27B); tag de librería `qwen3_5` |
-| Parametros totales | 15.606.149.872 (dato real de safetensors); el modelo base se anuncia como 27B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 256K tokens (heredada del modelo base) |
-| Tipos de cuantizacion | AWQ combinado con MXFP4 (4 bits de microescala); repo etiquetado como 8-bit |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (imagen-texto), derivado de Qwen3.8-27B, con cabeza MTP para decodificación especulativa |
+| Parametros totales | 15.606.149.872 (pesos safetensors de esta versión); el modelo base se describe como 27B |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | 256K tokens |
+| Tipos de cuantizacion | MXFP4 con AWQ (pesos MXFP4, grupo 32, escalas E8M0; activaciones MXFP4 dinámicas); torre de visión y lm_head en BF16; cabeza MTP en FP8 por canal; etiqueta 8-bit en el repo |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (compatible con transformers; pensado para vLLM) |
 
 ## Arquitectura y entrenamiento
 
-DaisyRose-27B mantiene la arquitectura del modelo base Qwen3.8-27B, incluyendo su tokenizador y su plantilla de chat, por lo que funciona como reemplazo directo en pilas de inferencia y post-entrenamiento existentes. El modelo es multimodal: procesa imagen y texto (pipeline image-text-to-text) y conserva la ventana de contexto de 256K tokens del base. La innovación principal del entrenamiento es que se realizó únicamente con aprendizaje por refuerzo, sin ajuste fino supervisado ni destilación, sobre unas 1.200 tareas de agente de horizonte largo curadas, con sesiones de hasta 1M de tokens, durante 18 días en 144 GPU H200.
+El modelo base DaisyRose-27B parte de la arquitectura de Qwen3.8-27B: un transformer multimodal con torre de visión, tokenizador y plantilla de chat heredados del modelo original, lo que lo convierte en un reemplazo directo en stacks de inferencia y post-entrenamiento existentes. RadixArk lo entrenó únicamente con aprendizaje por refuerzo, sin ajuste supervisado ni destilación, sobre aproximadamente 1.200 tareas de agente de horizonte largo con sesiones de hasta 1M tokens, durante 18 días en 144 GPUs H200. La cabeza MTP (multi-token prediction) del modelo base se conserva para habilitar decodificación especulativa.
 
-La ficha cuantizada de abhinand aplica AWQ junto con MXFP4, un formato de 4 bits con escalas de microescala por bloque, lo que reduce el peso del repositorio a 19,4 GB. No se dispone de detalles adicionales sobre la receta de cuantización (tamaño de grupo, calibración, capas excluidas) en la información proporcionada.
+Esta variante cuantizada aplica la receta de AMD Quark 0.13 con AWQ: pesos MXFP4 con micro-escalado OCP (grupo 32, escalas E8M0), activaciones MXFP4 dinámicas y 128 muestras de calibración de 512 tokens del dataset pileval. La torre de visión y el lm_head permanecen en BF16, y la cabeza MTP se guarda en FP8 por canal, requisito de vLLM para cargar checkpoints de estilo AMD y mantener operativa la decodificación especulativa. En tarjetas sin núcleos matriciales FP4, como las Radeon RDNA4, el mismo peso puede ejecutarse con activaciones FP8 (W4A8) sin recuantizar, obteniendo resultados más precisos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: procesa entradas de imagen y texto.
-- Razonamiento de largo alcance: modo de pensamiento con esfuerzo de razonamiento configurable (el valor por defecto del template es `xhigh`).
-- Agente de terminal: ejecución de tareas de línea de comandos y resolución de problemas de terminal (Terminal Bench 4.1 y 2.1).
-- Ingeniería de software: resolución de issues y parches (DeepSWE v1.1, SWE Bench Pro v2).
-- Seguimiento de instrucciones: evaluación específica en IFBench.
-- Razonamiento científico y de conocimiento: GPQA Diamond y HLE (texto).
-- Ventana de contexto de 256K tokens, adecuada para sesiones de agente de horizonte largo.
-- Compatibilidad con endpoints (`endpoints_compatible` según los tags del repositorio).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multimodal: acepta entradas de imagen y texto y produce respuestas razonadas.
+- Razonamiento de horizonte largo: entrenado específicamente para tareas de agente de múltiples pasos con sesiones de hasta 1M tokens.
+- Codificación y tareas de terminal: mejoras notables en Terminal Bench, DeepSWE y SWE Bench Pro respecto al modelo base.
+- Modo thinking: la plantilla del modelo base define un esfuerzo de razonamiento configurable (por defecto xhigh) con etiquetas think.
+- Decodificación especulativa mediante cabeza MTP, compatible con vLLM en checkpoints de estilo AMD.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Agente de terminal automatizado: el modelo puede gestionar sesiones de shell de múltiples pasos y corregir errores, con un pass@1 de 12,0 en Terminal Bench 4.1 frente a 5,6 del base; adecuado para pipelines de operaciones y automatización de tareas de sistema.
-- Resolución de issues de software: con 94,7 en SWE Bench Pro v2 y 46,2 en DeepSWE v1.1, puede integrarse en flujos de generación y validación de parches sobre repositorios reales.
-- Razonamiento científico asistido: 90,7 en GPQA Diamond lo hace útil para preguntas de nivel experto en dominios STEM dentro de asistentes de investigación.
-- Análisis de imágenes con contexto largo: al ser image-text-to-text con 256K de contexto, sirve para revisar documentación técnica escaneada o capturas junto con grandes volúmenes de texto en una misma sesión.
-- Despliegue en hardware con memoria limitada: la versión cuantizada AWQ+MXFP4 de 19,4 GB permite servir el modelo en una sola GPU de 24 GB o en configuraciones multi-GPU modestas, donde el BF16 no cabría.
-- Evaluación de seguimiento de instrucciones en producción: 82,4 en IFBench lo hace apto para tareas de formato estricto y cumplimiento de restricciones en asistentes.
-- Sustitución directa de Qwen3.8-27B: al mantener tokenizador y plantilla de chat, puede reemplazar al base en pilas existentes sin cambios de integración.
+- Automatización de tareas de terminal y agentes de código: el modelo puede ejecutar sesiones multi-paso sobre un entorno de terminal con 256K tokens de contexto, lo que permite mantener el estado de un repositorio y sus pruebas a lo largo de una sesión larga; su mejora en Terminal Bench 4.1 (de 5,6 a 12,0) lo hace adecuado para pipelines de agentes de CI/CD.
+- Resolución de incidencias en repositorios grandes: con contexto de 256K tokens puede ingerir múltiples archivos y trazas de error en una sola pasada, útil para triaje automatizado de bugs y generación de parches en proyectos de gran tamaño.
+- Asistencia en ingeniería de software con razonamiento profundo: el modo thinking con esfuerzo xhigh permite abordar problemas de diseño y depuración que requieren cadenas de razonamiento largas, con la posibilidad de activar decodificación especulativa para reducir latencia.
+- Análisis de documentación técnica con imágenes: al ser multimodal, puede procesar diagramas de arquitectura, capturas de pantalla de errores y documentación escaneada junto al texto, adecuado para soporte técnico interno.
+- Despliegue en infraestructura AMD: gracias a la cuantización MXFP4 con AWQ y a la compatibilidad con vLLM, puede servirse en GPUs AMD institucionales con un consumo de memoria reducido (19,4 GB de repo), lo que facilita el autoalojamiento en clústeres no NVIDIA.
+- Evaluación de modelos de razonamiento en investigación: su licencia Apache-2.0 y su naturaleza de ajuste por RL puro lo hacen útil como referencia para estudiar el efecto del RL sin supervisión en tareas de agente.
+- Prototipado en GPUs de consumo con cuantización W4A8: en tarjetas RDNA4 sin núcleos FP4, el mismo checkpoint puede ejecutarse con activaciones FP8, permitiendo pruebas locales de un modelo de 27B en hardware de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por RadixArk para el modelo base DaisyRose-27B (no específicos de esta cuantización):
+Los datos de la model card comparan DaisyRose-27B (modelo base sin cuantizar) con otros modelos. No se han publicado resultados específicos de esta variante cuantizada en la información disponible; la model card indica que las puntuaciones BF16 y FP8 del modelo original difieren en menos de un punto en todos los benchmarks donde se ejecutaron ambas.
 
-| Benchmark | DaisyRose-27B | Qwen3.8-27B | Muse Glimmer-30B | MiMo V2.6 Flash | Inkling 2 Small | GPT-6 Luna |
-|---|---:|---:|---:|---:|---:|---:|
-| Terminal Bench 4.1 | 12,0 | 5,6 | 0,5 | 16,1 | 13,0 | 15,2 |
-| Terminal Bench 2.1 | 75,5 | 73,0 | 51,7 | 87,6 | 81,3 | 73,0 |
-| DeepSWE v1.1 | 46,2 | 42,2 | 4,4 | 67,9 | 72,1 | 66,6 |
-| SWE Bench Pro v2 | 94,7 | 91,3 | 80,4 | no disponible | 97,7 | no disponible |
-| HLE (solo texto) | 34,3 | 33,9 | 22,0 | 35,1 | 44,1 | 38,5 |
-| IFBench | 82,4 | 79,5 | 77,0 | no disponible | no disponible | no disponible |
-| GPQA Diamond | 90,7 | 89,2 | 83,5 | 88,7 | 93,0 | 90,5 |
-
-No se han publicado resultados de benchmarks específicos para la versión cuantizada AWQ+MXFP4 en la información disponible.
+| Benchmark | DaisyRose-27B | Qwen3.8-27B | Muse Glimmer-30B | Qwen3.6-35B-A3B | MiMo V2.6 Flash | Inkling 2 Small | Beam 1.0 | Muse Spark Open | GPT-6 Luna |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Parámetros activados | 27B | 27B | 30B | 3B | 15B | 17B | 23B | 42B | – |
+| Parámetros totales | 27B | 27B | 30B | 35B | 309B | 594B | 501B | 816B | – |
+| Terminal Bench 4.1 | 12,0 | 5,6 | 0,5 | 0,0 | **16,1** | 13,0 | 6,4 | 6,6 | 15,2 |
+| Terminal Bench 2.1 | 75,5 | 73,0 | 51,7 | 44,9 | **87,6** | 81,3 | 80,1 | 76,4 | 73,0 |
+| DeepSWE v1.1 | 46,2 | 42,2 | 4,4 | 0,0 | 67,9 | **72,1** | 43,3 | 60,0 | 66,6 |
+| SWE Bench Pro v2 | 94,7 | 91,3 | 80,4 | 73,3 | – | **97,7** | – | 95,0 | – |
+| HLE (solo texto) | 34,3 | 33,9 | 22,0 | 22,2 | 35,1 | **44,1** | 34,7 | 43,9 | 38,5 |
+| IFBench | **82,4** | 79,5 | 77,0 | 64,4 | – | – | 79,6 | – | – |
+| GPQA Diamond | 90,7 | 89,2 | 83,5 | 86,0 | 88,7 | **93,0** | 90,6 | 89,0 | 90,5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 19,4 GB, por lo que la inferencia requiere aproximadamente 20-24 GB de VRAM con overhead de activaciones y caché KV.
-- GPU recomendadas: A100 40/80 GB, H100, L40S; la versión cuantizada permite también GPU consumer de gama alta.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 4090 (24 GB) y en GPUs de 24 GB o más; en GPUs de 16 GB requeriría cuantización adicional o descarga parcial de capas.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles; vLLM, llama.cpp, Ollama y TGI no están confirmados para este formato en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio ocupa 19,4 GB; con overhead de activaciones y caché KV para 256K tokens, se recomienda al menos 24-32 GB de VRAM para inferencia con contexto moderado, y bastante más para contextos cercanos al máximo.
+- GPUs AMD: el checkpoint está diseñado para GPUs AMD con soporte FP4 (por ejemplo, aceleradores Instinct de la generación correspondiente); en tarjetas RDNA4 sin núcleos FP4 puede ejecutarse con activaciones FP8 (W4A8) sin recuantizar.
+- GPUs NVIDIA: no se indica compatibilidad explícita en la información disponible; la receta está orientada a hardware AMD.
+- Cabe en GPU de consumo: con cuantización W4A8 en RDNA4 es plausible en tarjetas de gama alta de consumo, aunque no se especifican modelos concretos ni cifras de latencia.
+- Opciones de despliegue: vLLM (requerido para cargar el checkpoint de estilo AMD y mantener la decodificación especulativa MTP); transformers como librería declarada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Terminal Bench 4.1 | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| DaisyRose-27B (base) | 27B | 256K | 12,0 | Apache-2.0 | BF16, FP8, NVFP4, GGUF |
-| Esta cuantización (AWQ+MXFP4) | 15.606.149.872 (safetensors) | 256K | no disponible para la versión cuantizada | Apache-2.0 | safetensors |
-| Qwen3.8-27B (base original) | 27B | 256K | 5,6 | no disponible | no disponible |
-| Muse Glimmer-30B | 30B | no disponible | 0,5 | no disponible | no disponible |
-| Qwen3.6-35B-A3B | 35B (3B activos) | no disponible | 0,0 | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Terminal Bench 4.1 | GPQA Diamond | Licencia | Disponibilidad |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| DaisyRose-27B (esta variante cuantizada) | 27B | 256K | 12,0 | 90,7 | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B | 27B | 256K | 5,6 | 89,2 | No disponible | Hugging Face |
+| Muse Glimmer-30B | 30B | No disponible | 0,5 | 83,5 | No disponible | No disponible |
+| MiMo V2.6 Flash | 15B activos / 309B totales | No disponible | 16,1 | 88,7 | No disponible | No disponible |
+| Inkling 2 Small | 17B activos / 594B totales | No disponible | 13,0 | 93,0 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantización AWQ+MXFP4 puede degradar ligeramente la precisión respecto a BF16; no hay benchmarks publicados de esta variante concreta.
-- El modelo se entrenó exclusivamente con RL sobre tareas de agente; puede presentar un comportamiento menos alineado en conversación general que modelos con SFT.
-- Riesgo de alucinación inherente a modelos de razonamiento; los resultados de HLE (34,3) indican que sigue fallando en una fracción importante de preguntas de nivel experto.
-- Idiomas soportados no documentados: no se garantiza un rendimiento uniforme fuera del inglés.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria de la calidad de la cuantización.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original (Qwen3.8-27B) por si impone condiciones adicionales.
-- No se dispone de información sobre tool calling, por lo que no debe asumirse su soporte en producción sin validación previa.
+- Esta es una cuantización MXFP4 con AWQ: aunque la model card afirma que las diferencias frente a BF16/FP8 son inferiores a un punto, no se han publicado evaluaciones independientes de esta variante concreta.
+- El modelo base se entrenó exclusivamente con RL sobre tareas de agente; puede presentar sesgos heredados de Qwen3.8-27B y de la distribución de tareas de entrenamiento, no documentados en la información disponible.
+- Riesgo de alucinación inherente a los modelos de razonamiento de gran tamaño, especialmente en dominios fuera de código y agentes.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe más allá del heredado del modelo base.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-27B y las condiciones de la release original de RadixArk antes de desplegar en producción.
+- El checkpoint está pensado para vLLM en hardware AMD; el despliegue en otras pilas o GPUs puede requerir conversiones adicionales.
+- El contexto de 256K tokens implica un consumo de memoria elevado en caché KV; en producción conviene limitar la longitud efectiva o usar técnicas de compresión de contexto.
+- El repositorio tiene muy pocas descargas y likes, por lo que carece de validación comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio de esta cuantización: https://huggingface.co/abhinand/DaisyRose-27B-Quark-AWQ-MXFP4
-- Modelo base BF16: https://huggingface.co/RadixArk/DaisyRose-27B
-- Versión FP8: https://huggingface.co/RadixArk/DaisyRose-27B-FP8
-- Versión NVFP4: https://huggingface.co/RadixArk/DaisyRose-27B-NVFP4
-- Versión GGUF: https://huggingface.co/RadixArk/DaisyRose-27B-GGUF
-- Draft para decodificación especulativa: https://huggingface.co/RadixArk/Qwen3.8-27B-DSpark
-- Modelo base original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Hugging Face (esta variante): https://huggingface.co/abhinand/DaisyRose-27B-Quark-AWQ-MXFP4
+- Modelo base DaisyRose-27B (BF16): https://huggingface.co/RadixArk/DaisyRose-27B
+- Variante FP8: https://huggingface.co/RadixArk/DaisyRose-27B-FP8
+- Variante NVFP4: https://huggingface.co/RadixArk/DaisyRose-27B-NVFP4
+- Variante GGUF: https://huggingface.co/RadixArk/DaisyRose-27B-GGUF
+- Borrador DSpark: https://huggingface.co/RadixArk/Qwen3.8-27B-DSpark
+- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
 - Blog de RadixArk: https://www.radixark.com/blog/daisyrose-27b
-- Licencia: https://huggingface.co/RadixArk/DaisyRose-27B/blob/main/LICENSE
-- Paper de SWE Bench Pro v2: https://arxiv.org/html/2611.16289#S4.T3
+- Checkpoint de referencia de AMD: https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4
+- Repositorio AMD Quark: https://github.com/amd/Quark
+- Paper de SWE Bench Pro v2: https://arxiv.org/html/2611.16289
 - Leaderboard de Terminal Bench: https://www.tbench.ai/leaderboard

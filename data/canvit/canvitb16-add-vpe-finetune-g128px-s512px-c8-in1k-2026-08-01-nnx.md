@@ -2,98 +2,99 @@
 
 ## Resumen
 
-CanViT-B/16 es un modelo de visión artificial de tipo *active vision* desarrollado por el grupo de investigación CanViT (Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna) y presentado en NeurIPS 2026. A diferencia de un Vision Transformer convencional, que procesa la imagen completa en una sola pasada, CanViT observa la escena mediante una secuencia de *glimpses* (recortes de 128 px) y acumula la información en un *canvas* (lienzo) de memoria de 8 × 8 celdas que representa la escena completa de 512 px. Esta formulación imita el muestreo foveado de la visión biológica y permite razonar sobre imágenes de alta resolución con un coste computacional controlado.
+CanViT-B (Canvas Vision Transformer, variante base) es un modelo de visión artificial de tipo "visión activa" desarrollado por el equipo de Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna, presentado en NeurIPS 2026. A diferencia de un ViT convencional que procesa la imagen completa en una sola pasada, CanViT observa la escena mediante una secuencia de "glimpses" (recortes) y va construyendo y actualizando un lienzo (canvas) interno que representa la escena completa. Esta ficha corresponde al checkpoint concreto afinado para clasificación en ImageNet-1k con un canvas de 8 × 8 y escenas de 512 px.
 
-Este checkpoint concreto es la versión de clasificación de imágenes: parte del modelo preentrenado en ImageNet-21k (destilado de DINOv3-B/16) y se ajusta de extremo a extremo sobre ImageNet-1k con la estrategia LP-FT (linear probing seguida de fine-tuning) durante 100.080 pasos. Alcanza un 80,54 % de Top-1 con un solo glimpse y un 83,09 % con tres glimpses sobre escenas de 512 px, lo que demuestra que el mecanismo de memoria visual no degrada la precisión frente a un clasificador estándar.
+El checkpoint aquí descrito parte del modelo preentrenado `canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02` (preentrenado en ImageNet-21k mediante destilación desde DINOv3) y se afina de extremo a extremo con la estrategia LP-FT (linear probing seguido de fine-tuning) durante 100.080 pasos sobre Cloud TPU. El resultado es un clasificador de 1.000 clases con 95,9 millones de parámetros, empaquetado en el formato del paquete `canvit-nnx` para JAX / Flax NNX.
 
-La relevancia práctica del modelo reside en su formato: está empaquetado en `canvit-nnx`, la librería oficial basada en JAX/Flax NNX, con pesos en safetensors y un total de 95.928.936 parámetros (aproximadamente 96 M). Es, por tanto, un modelo ligero, con licencia MIT, entrenado en Cloud TPU y pensado para investigación en visión activa más que para producción de clasificación genérica.
+Su relevancia radica en que explora un paradigma distinto al del ViT estándar: la inferencia se realiza de forma iterativa sobre glimpses de 128 px, lo que permite trade-off entre coste computacional y precisión (80,54 % top-1 con un glimpse, 83,09 % con tres). Es un modelo de investigación, no un clasificador de producción convencional, y su ecosistema (JAX/NNX) lo aleja de los pipelines habituales de PyTorch.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer con mecanismo de visión activa (glimpses secuenciales + canvas de memoria); backbone ViT-B/16 |
-| Parámetros totales | 95.928.936 (≈ 96 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica en el sentido de texto; la memoria visual es un canvas de 8 × 8 celdas sobre escenas de 512 px |
-| Tipos de cuantización | No disponible (pesos safetensors en precisión de entrenamiento; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No aplica (modelo de visión); etiquetas de clase en inglés (ImageNet-1k) |
-| Licencia | MIT (con la salvedad de que el preentrenamiento destila de DINOv3, bajo DINOv3 License) |
-| Formato de pesos | safetensors (formato de checkpoint de `canvit-nnx`, JAX/Flax NNX) |
+| Arquitectura | Vision Transformer con mecanismo de visión activa (canvas + glimpses secuenciales); backbone tipo ViT-B/16 |
+| Parametros totales | 95.928.936 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; escenas de 512 px y canvas de 8 × 8 con glimpses de 128 px |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (formato canvit-nnx, JAX / Flax NNX) |
 
 ## Arquitectura y entrenamiento
 
-CanViT (Canvas Vision Transformer) es un transformer de visión con un bucle de percepción activa. En cada paso, el modelo recibe un *glimpse* de 128 px muestreado en un *viewpoint* determinado, lo procesa con un backbone ViT-B/16 y actualiza un estado persistente, el canvas de 8 × 8, que actúa como memoria de la escena. La clasificación final se obtiene a partir de ese estado, de modo que la precisión mejora a medida que se acumulan glimpses (de 80,54 % con uno a 83,09 % con tres). El checkpoint incluye la variante "add-vpe", es decir, con *viewpoint embeddings* aditivos que codifican la posición de cada recorte dentro de la escena.
+CanViT es un transformer de visión con un diseño de "visión activa": el modelo recibe un glimpse (recorte de 128 px) junto con una indicación de viewpoint, procesa ese recorte y actualiza un estado persistente (el canvas de 8 × 8) que acumula la información de la escena. La clasificación se emite a partir del estado del canvas tras uno o varios glimpses. El backbone es un ViT-B/16 con positional embeddings añadidos para los viewpoints (el sufijo `add-vpe` del nombre del checkpoint). El modelo se implementa en JAX / Flax NNX y se distribuye mediante el paquete `canvit-nnx`.
 
-El preentrenamiento se realizó por destilación desde DINOv3-B/16 sobre ImageNet-21k con escenas de 512 px y glimpses de 128 px. Sobre esa base, este checkpoint se ajusta con LP-FT sobre ImageNet-1k (1.000 clases) durante 100.080 pasos, ejecutados en Cloud TPU con JAX/Flax NNX. La model card indica que la conversión a NNX reproduce fielmente la exportación original a PyTorch (`canvit-pytorch` 0.1, revisión `518c9fbd`), verificada a 512 px de escena, 128 px de glimpse y canvas 8 × 8. No se documentan detalles sobre composición exacta del dataset de destilación, uso de RLHF/DPO (no aplica a clasificación) ni técnicas de decodificación especulativa.
+El preentrenamiento se realizó por destilación desde DINOv3 sobre ImageNet-21k, con escenas de 512 px y glimpses de 128 px. El afinamiento para ImageNet-1k consistió en LP-FT (primero linear probing, después fine-tuning completo) durante 100.080 pasos sobre Cloud TPU con JAX/Flax NNX. La model card indica que la conversión a NNX se verificó reproduciendo el export de `canvit-pytorch` 0.1 en la revisión `518c9fbd`, con trazabilidad en `provenance.json`. No se detalla la composición exacta del dataset de destilación ni si hubo RLHF/DPO (no aplica en un modelo de visión).
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet-1k a partir de escenas de 512 px.
-- Percepción activa multi-glimpse: el modelo puede refinar su predicción muestreando recortes adicionales en distintos viewpoints, con ganancia medible de precisión (80,54 % → 83,09 %).
-- Memoria visual persistente mediante canvas de 8 × 8, que permite integrar información de recortes no solapados.
-- Extracción de representaciones visuales (backbone ViT-B/16 destilado de DINOv3), reutilizable para tareas aguas abajo.
-- Soporte de viewpoints arbitrarios mediante `Viewpoint.full_scene` y `sample_at_viewpoint`.
-- No soporta tool calling, function calling, agentes de texto, razonamiento multi-paso lingüístico, generación de texto, código, matemáticas ni capacidades multilingües: es un modelo exclusivamente visual.
-- No dispone de modo *thinking*, visión-a-texto, audio ni generación.
+- Clasificación de imágenes en 1.000 clases de ImageNet-1k.
+- Procesamiento de escenas de 512 px mediante glimpses de 128 px sobre un canvas de 8 × 8.
+- Inferencia iterativa: el modelo puede acumular información de varios glimpses antes de clasificar (1 o 3 glimpses evaluados).
+- Selección de viewpoint: la API permite especificar el punto de vista del glimpse (`Viewpoint.full_scene` u otros).
+- Estado persistente entre pasos (`init_state`), lo que habilita flujos de percepción secuencial.
+- No soporta tool calling, function calling, agentes, generación de texto, código, matemáticas, visión generativa ni audio.
+- Capacidades multilingües: no aplica.
+- No dispone de modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación en visión activa: reproducción de los experimentos del paper de NeurIPS 2026 con escenas de 512 px y políticas de muestreo de glimpses, usando el canvas 8 × 8 como memoria. Es el caso de uso principal del checkpoint.
-- Clasificación de imágenes de alta resolución con presupuesto computacional limitado: en lugar de procesar una imagen de 512 px completa, se puede muestrear un único glimpse de 128 px y obtener ~80,5 % de Top-1, útil en dispositivos con poca memoria.
-- *Baseline* para comparativas de atención foveada: sirve como referencia frente a ViT estándar en estudios sobre políticas de selección de regiones de interés.
-- Extracción de *embeddings* visuales para tareas aguas abajo: el backbone destilado de DINOv3 puede congelarse y usarse como extractor de características en clasificación, recuperación o segmentación con cabezas ligeras.
-- Prototipado de sistemas de inspección visual por regiones: aplicaciones donde conviene mirar primero una zona y luego ampliar selectivamente (por ejemplo, control de calidad con cámaras de alta resolución), aprovechando el bucle glimpse-canvas.
-- Docencia y experimentación con JAX/Flax NNX: el modelo es un ejemplo compacto (~96 M de parámetros, 0,8 GB de repo) de pipeline completo en NNX, con `init_state`, `sample_at_viewpoint` y evaluación reproducible.
+- Clasificación de imágenes de alta resolución con coste controlado: dividir una escena de 512 px en glimpses de 128 px y clasificar con uno o tres pasos según el presupuesto de cómputo disponible (80,54 % vs. 83,09 % top-1).
+- Investigación en visión activa: base para experimentos sobre políticas de selección de viewpoints y su impacto en la precisión, usando el estado del canvas como memoria.
+- Prototipado de sistemas de percepción secuencial: usar `init_state` y la API de viewpoints para simular un agente que explora una escena por partes.
+- Evaluación comparativa de paradigmas: contrastar el rendimiento de un ViT con visión activa frente a un ViT estándar en la misma tarea de clasificación.
+- Reproducción de resultados académicos: el checkpoint reproduce el export de `canvit-pytorch` 0.1 en la revisión `518c9fbd`, útil para verificar pipelines de conversión.
+- Docencia y divulgación: ejemplo práctico de implementación en JAX / Flax NNX de un modelo de visión con estado.
+- Filtrado o etiquetado de imágenes en investigación: clasificación ImageNet-1k como tarea auxiliar en estudios que ya trabajan en el ecosistema JAX.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para ImageNet-1k *validation* (viewpoints C2F, escenas de 512 px, canvas 8 × 8; media de 11 ejecuciones, con intervalo bootstrap del 95 % cuando las ejecuciones difieren):
+Resultados de la model card: precisión top-1 (%) en el conjunto de validación de ImageNet-1k, con viewpoints C2F, escenas de 512 px y canvas de 8 × 8. Media sobre 11 ejecuciones, con intervalo bootstrap del 95 % cuando las ejecuciones difieren.
 
-| Glimpses | Top-1 (%) | Intervalo 95 % |
+| Glimpses | Top-1 | Intervalo 95 % |
 |---|---|---|
 | 1 | 80,54 | — |
-| 3 | 83,09 | 83,04 – 83,13 |
+| 3 | 83,09 | 83,04 a 83,13 |
 
-No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K no aplican; no hay datos de segmentación, detección ni recuperación) ni comparativas numéricas con otros modelos en la model card.
+No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K no aplican; no hay datos de otras tareas de visión).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~96 M de parámetros, los pesos en fp32 ocupan aproximadamente 0,38 GB; en bf16/fp16, unos 0,19 GB. El estado del canvas 8 × 8 y las activaciones de un glimpse de 128 px añaden una sobrecarga pequeña pero no cuantificada en la información disponible.
-- GPU recomendadas: cualquier GPU con soporte JAX/CUDA, incluida una RTX 3060 o superior; también es viable en CPU para inferencia puntual, aunque no se documentan latencias.
-- Cabe holgadamente en GPU de consumo (RTX 4090, RTX 3090, RTX 4060 Ti, etc.) e incluso en GPUs de gama baja con 4 GB o menos.
-- Opciones de despliegue: el backend oficial es `canvit-nnx` (JAX/Flax NNX). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de clasificación de imágenes. Existe una exportación a PyTorch (`canvit-pytorch` 0.1) referenciada en la model card.
-- Latencia y throughput: no disponibles. El coste escala linealmente con el número de glimpses (1 frente a 3 en los resultados publicados).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 95,9 M de parámetros, los pesos en fp32 ocupan aproximadamente 0,38 GB y en bf16 unos 0,19 GB, a lo que hay que sumar el estado del canvas y las activaciones (moderadas para escenas de 512 px y batches pequeños).
+- GPU recomendadas: no especificadas por el autor; el modelo se entrenó en Cloud TPU. Al ser JAX/NNX, funciona en GPU NVIDIA con CUDA y en TPU.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros; se requiere una GPU compatible con JAX (por ejemplo, RTX 4090) y suficiente memoria para el batch y el canvas.
+- Opciones de despliegue: paquete `canvit-nnx` sobre JAX / Flax NNX. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplica a un clasificador de visión de este ecosistema).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Top-1 ImageNet-1k | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CanViT-B/16 (este checkpoint) | ≈ 96 M | Escenas 512 px, canvas 8 × 8, glimpses 128 px | 80,54 % (1 glimpse) / 83,09 % (3) | MIT (destilado de DINOv3) | Hugging Face, `canvit-nnx` |
-| DINOv3-B/16 | No disponible en la información | Imagen completa | No disponible en la información | DINOv3 License | Hugging Face / GitHub (facebookresearch/dinov3) |
-| ViT-B/16 (ImageNet-1k supervisado, referencia clásica) | ≈ 86 M | Imagen completa 224 px | No disponible en la información | Varía según checkpoint | Amplia |
+| CanViT-B (este checkpoint) | 95,9 M | escenas 512 px, canvas 8 × 8, glimpses 128 px | 80,54 % top-1 (1 glimpse), 83,09 % (3 glimpses) en ImageNet-1k | MIT | Hugging Face, JAX/NNX |
+| ViT-B/16 estándar | ~86 M | imagen completa 224 px | no disponible en esta información | varía según checkpoint | amplia en Hugging Face / timm |
+| DINOv3 (modelo docente) | no disponible | no disponible | no disponible | DINOv3 License | GitHub facebookresearch/dinov3 |
 
-La comparación cuantitativa con alternativas no puede completarse porque la información proporcionada no incluye resultados de DINOv3-B/16 ni de ViT-B/16 en el mismo protocolo de evaluación. La comparativa relevante es conceptual: CanViT introduce percepción activa y memoria de escena sobre un backbone del mismo orden de magnitud que ViT-B/16.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación numérica directa no es posible.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de clasificación de imágenes en 1.000 clases de ImageNet-1k; no genera texto ni responde a instrucciones.
-- El rendimiento está medido con viewpoints C2F y escenas de 512 px; no se documenta comportamiento fuera de esa configuración (otras resoluciones, políticas de muestreo o dominios distintos de ImageNet).
-- Riesgo de sesgo heredado de ImageNet-1k y de DINOv3: desequilibrios de clase, sesgos geográficos y culturales en las categorías.
-- Riesgo de alucinación en el sentido de clasificaciones erróneas con alta confianza; no se documentan calibración ni umbrales recomendados.
-- La licencia del checkpoint es MIT, pero el preentrenamiento destila de DINOv3, liberado bajo la DINOv3 License; conviene revisar esa licencia antes de un uso comercial, ya que puede imponer restricciones adicionales.
-- Dependencia del ecosistema JAX/Flax NNX (`canvit-nnx`); la integración con PyTorch requiere la exportación `canvit-pytorch`, no verificada en esta ficha más allá de la referencia de la model card.
-- Sin datos publicados de latencia, throughput ni consumo energético; no apto para planificación de capacidad en producción sin medición propia.
-- El modelo tiene 99 descargas y 0 likes en el momento de la consulta: ecosistema pequeño y poca validación comunitaria independiente.
+- Modelo de investigación: la model card no documenta sesgos específicos, pero al entrenarse sobre ImageNet-1k hereda los sesgos de etiquetado y representación de ese dataset.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza en clases ambiguas o fuera de distribución.
+- Limitaciones de contexto: el rendimiento depende del número de glimpses y de la política de viewpoints; con un solo glimpse la precisión cae unos 2,5 puntos respecto a tres.
+- Restricciones de licencia: el checkpoint se publica bajo MIT, pero el preentrenamiento se hizo por destilación desde DINOv3, que tiene su propia DINOv3 License; conviene revisar las implicaciones para uso comercial derivadas de esa dependencia.
+- Ecosistema: requiere JAX / Flax NNX y el paquete `canvit-nnx`; no hay pesos en formatos estándar de PyTorch ni GGUF.
+- Idiomas: no aplica, es un modelo exclusivamente de visión.
+- Para producción: no hay datos publicados de latencia, throughput ni robustez fuera de ImageNet-1k; el uso en producción requeriría validación adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/canvit/canvitb16-add-vpe-finetune-g128px-s512px-c8-in1k-2026-08-01-nnx
-- Modelo base (preentrenado en ImageNet-21k): https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02
-- Paper (NeurIPS 2026, arXiv): https://arxiv.org/abs/2603.22570
-- OpenReview: https://openreview.net/forum?id=cnV9GA4pKU
+- Modelo base (preentrenado): https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02
+- Paper (NeurIPS 2026, OpenReview): https://openreview.net/forum?id=cnV9GA4pKU
+- arXiv: https://arxiv.org/abs/2603.22570
 - Código: https://github.com/m2b3/CanViT
 - Página del proyecto: https://m2b3.github.io/CanViT/
 - Todos los checkpoints: https://huggingface.co/canvit
-- DINOv3 (modelo del que se destila): https://github.com/facebookresearch/dinov3
+- DINOv3 (modelo docente): https://github.com/facebookresearch/dinov3
 - Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md

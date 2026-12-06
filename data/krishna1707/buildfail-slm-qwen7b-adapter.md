@@ -2,105 +2,92 @@
 
 ## Resumen
 
-El repositorio `krishna1707/buildfail-slm-qwen7b-adapter` es un adaptador publicado en Hugging Face por el usuario krishna1707. Se distribuye con la libreria `transformers` y pesos en formato `safetensors`, y su nombre sugiere un ajuste fino orientado a tareas de diagnostico de fallos de compilacion o construccion (*build failure*) sobre un modelo base de la familia Qwen de 7B de parametros. Sin embargo, esta interpretacion procede unicamente del identificador del repositorio: la model card no confirma el modelo base, ni la tarea, ni el procedimiento de entrenamiento.
+buildfail-slm-qwen7b-adapter es un adaptador LoRA publicado por el usuario krishna1707 sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. Se distribuye como un repositorio PEFT de 3,6 GB que contiene los pesos del adaptador en formato safetensors, junto con la configuracion necesaria para cargarlo sobre el modelo base mediante la libreria `peft`. El nombre sugiere un ajuste orientado a tareas de analisis de fallos de build en entornos de integracion continua, aunque la model card no documenta el objetivo real del entrenamiento.
 
-La relevancia de esta ficha es limitada y conviene ser explicito al respecto. La model card es la plantilla autogenerada por Hugging Face, con todos los campos sustituidos por `[More Information Needed]`, y el repositorio acumula 0 descargas y 0 likes desde su creacion el 10 de octubre de 2026. No se declara licencia, ni idiomas soportados, ni pipeline de inferencia, lo que impide cualquier evaluacion de idoneidad para produccion.
+La relevancia de esta ficha es limitada: se trata de un adaptador de comunidad con 69 descargas y 0 likes, sin model card completada (todos los campos aparecen como "[More Information Needed]") y sin datos de entrenamiento, evaluacion ni hiperparametros publicados. La informacion disponible se reduce a los metadatos del repositorio y a las etiquetas que indican el uso de SFT (supervised fine-tuning) con TRL y PEFT 0.21.2.
 
-El unico dato cuantitativo verificable es el tamano del repositorio, 2,1 GB. Ese volumen es notablemente superior al de un adaptador LoRA de bajo rango tipico (que suele ocupar entre decenas y unos pocos cientos de megabytes) y podria corresponder a un adaptador de rango alto, a un checkpoint parcialmente fusionado o a pesos almacenados con mayor precision. No hay informacion disponible que permita confirmarlo.
+El interes practico esta en que hereda las capacidades del modelo base Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.610 millones de parametros con 32.768 tokens de contexto, especializado en generacion de codigo. Cualquier evaluacion seria del adaptador debe hacerse contra ese modelo base, ya que el autor no aporta ninguna metrica propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del repositorio apunta a un modelo base Qwen de 7B; no confirmado en la model card) |
-| Parametros totales | no disponible (repositorio de 2,1 GB; el nombre sugiere 7B en el modelo base, sin confirmar) |
-| Parametros activos | no aplica / no disponible (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican versiones GGUF, GPTQ ni AWQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Compatibilidad declarada | endpoints_compatible |
-| Referencia bibliografica etiquetada | arxiv:1910.09700 (Lacoste et al., 2019, calculadora de impacto ambiental; procede de la plantilla, no describe el modelo) |
-| Tamano del repositorio | 2,1 GB |
-| Fecha de creacion | 2026-10-10 |
-| Ultima actualizacion | 2026-10-11 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-7B-Instruct |
+| Parametros totales | 7.610 millones (modelo base); tamano del adaptador no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible en el adaptador; el modelo base admite bf16, fp16 y cuantizaciones GGUF/AWQ/GPTQ de la comunidad |
+| Idiomas soportados | no disponible en la model card; el modelo base Qwen2.5-Coder esta entrenado principalmente en ingles y chino, con soporte limitado de otros idiomas |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del adaptador ni sobre el modelo base utilizado. La model card no especifica tipo de modelo, configuracion de capas, mecanismo de atencion, tokenizador ni funcion de perdida. El unico indicio arquitectonico es el nombre del repositorio, que apunta a un modelo de la familia Qwen con 7B de parametros; a modo de referencia externa, el repositorio oficial de Qwen-7B describe la serie como un modelo de lenguaje basado en transformer, preentrenado sobre un volumen amplio de datos que incluye textos web, libros y codigo, con una variante de chat alineada mediante tecnicas de *alignment*. Esa descripcion corresponde al Qwen-7B original y no puede atribuirse a este adaptador concreto.
+El adaptador se construye sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only con atención causal estándar, RoPE, GQA y normalización RMSNorm, preentrenado por Alibaba Qwen con un corpus de 5,5 billones de tokens en el que el codigo representa aproximadamente el 70 %. El ajuste instruct del modelo base combina SFT y optimizacion por preferencias; el adaptador anade una capa LoRA entrenada con TRL y PEFT 0.21.2 en regimen de SFT, segun las etiquetas del repositorio.
 
-Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. No se indica si el ajuste es un LoRA, un QLoRA, un adaptador de tipo *prefix* o un *fine-tuning* completo, ni el rango y los modulos objetivo en caso de tratarse de PEFT. No se declaran hiperparametros, regimen de precision (fp32, fp16, bf16, fp8) ni infraestructura de computo empleada. En consecuencia, no es posible reproducir el entrenamiento ni auditar sus datos.
+No se dispone de informacion sobre el dataset de ajuste, el numero de pasos, el rango de LoRA, el alpha, la tasa de aprendizaje ni la precision usada (bf16/fp16). La model card no documenta ningun detalle del procedimiento, ni datos de preprocesamiento, ni innovaciones tecnicas propias. Tampoco se publican curvas de perdida ni comparaciones con el modelo base, por lo que no es posible verificar que el ajuste aporte mejora alguna sobre Qwen2.5-Coder-7B-Instruct en la tarea para la que fue entrenado.
 
 ## Capacidades
 
-No existe informacion verificable sobre las capacidades del modelo. La model card deja todas las secciones de uso, capacidades y alcance sin cubrir. A partir del identificador del repositorio, y solo como hipotesis no confirmada, se podria esperar un ajuste orientado a:
-
-- Analisis de trazas de error de compilacion y construccion (*build logs*).
-- Clasificacion o etiquetado de causas de fallo en pipelines de integracion continua.
-- Generacion de explicaciones o sugerencias de correccion ante un error de *build*.
-- Generacion de texto general, si el modelo base conserva sus capacidades originales.
-
-No hay evidencia de soporte de *tool calling*, *function calling*, razonamiento multi-paso, modo *thinking*, capacidades multimodales (vision o audio), ni de cobertura multilingue declarada. Cualquier afirmacion en ese sentido seria especulativa.
+- Generacion de texto y codigo en lenguajes como Python, JavaScript, TypeScript, Java, C++, Go y Rust, heredada del modelo base.
+- Razonamiento sobre codigo: explicacion de errores, refactorizacion y generacion de tests unitarios.
+- Relleno de codigo (fill-in-the-middle) en el modelo base, aunque no se confirma que el adaptador lo preserve.
+- Soporte de tool calling y function calling en formato JSON, propio de Qwen2.5-Coder-Instruct.
+- Capacidad de seguir instrucciones multi-turno y mantener conversaciones con historial.
+- Razonamiento multi-paso para tareas de depuracion, siempre que el prompt lo estructure.
+- Capacidades multilingues limitadas: el modelo base prioriza ingles y chino; el rendimiento en castellano no esta documentado.
+- No dispone de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-Advertencia previa: al no existir model card funcional ni licencia declarada, los casos siguientes son escenarios plausibles derivados del nombre del repositorio y de las capacidades tipicas de un modelo base de 7B, no usos verificados del adaptador. Se recomienda validarlos empiricamente antes de cualquier despliegue.
-
-- Triaje de fallos en integracion continua: el adaptador se insertaria como paso posterior al *build* fallido, recibiendo el *log* de error y devolviendo una categorizacion de la causa raiz (dependencia ausente, error de enlazado, fallo de test, problema de entorno). Encaja en este escenario si el ajuste es realmente sobre datos de *build failure*.
-- Asistencia al desarrollador en el IDE: integrado como servicio local detras de un plugin, sugeriria correcciones a partir del mensaje del compilador. Requiere latencia baja y, por tanto, cuantizacion agresiva.
-- Generacion de mensajes de error legibles: transformaria trazas cripticas de compiladores y enlazadores en explicaciones en lenguaje natural para equipos menos familiarizados con el *toolchain*.
-- Analisis retrospectivo de historicos de CI: procesaria en lote los *logs* almacenados de los ultimos meses para identificar los modulos y dependencias que concentran mas fallos.
-- Clasificacion automatica de tickets: etiquetaria incidencias entrantes segun si el problema es de compilacion, de entorno o de test, alimentando un sistema de enrutado.
-- Generacion y revision de codigo, si el modelo base conserva esa capacidad: completado de funciones, generacion de *tests* unitarios o revision de *diffs* en un pipeline de revision automatizada.
-- Destilacion o generacion de datos sinteticos: uso del modelo como generador de ejemplos etiquetados de fallos de *build* para entrenar clasificadores mas pequenos y rapidos.
+- Analisis de fallos de CI/CD: dado un log de compilacion o de tests fallidos, el adaptador puede generar un diagnostico y una propuesta de parche. Es el escenario que sugiere el nombre del repositorio, aunque no hay evidencia publicada de que funcione mejor que el modelo base.
+- Asistente de revision de codigo en pull requests: integrado en un bot de GitHub, puede resumir cambios y senalar posibles errores en diffs de hasta varios miles de tokens gracias a la ventana de 32.768 tokens del modelo base.
+- Generacion de tests de regresion: a partir de una funcion y su historial de fallos, el modelo puede proponer casos de prueba adicionales que cubran los caminos que provocaron el build roto.
+- Explicacion de errores de compilacion para equipos junior: el modelo traduce mensajes cripticos de compiladores (Rust, C++, TypeScript) a explicaciones accionables en lenguaje natural.
+- Automatizacion de triaje de incidencias: clasificacion y etiquetado de issues de un repositorio segun el subsistema afectado, usando el contexto largo para incluir fragmentos de codigo relevantes.
+- Prototipado rapido de scripts de migracion: generacion de scripts de conversion entre versiones de dependencias o de APIs, con el modelo base como referencia de sintaxis.
+- Fine-tuning posterior: el adaptador sirve como punto de partida para experimentos de LoRA sobre Qwen2.5-Coder en dominios especificos, ya que su licencia apache-2.0 lo permite.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card contiene la seccion de evaluacion con todos los campos marcados como `[More Information Needed]`, y la busqueda web no ha devuelto ninguna evaluacion de este adaptador. No se dispone de cifras de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra métrica, ni de comparaciones verificadas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion ni comparaciones con el modelo base. Como referencia externa, Qwen2.5-Coder-7B-Instruct reporta en su propia model card valores de MMLU, HumanEval, MBPP y LiveCodeBench, pero esos numeros corresponden al modelo base y no deben atribuirse a este adaptador sin una evaluacion independiente.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones generales para un modelo denso de 7B en precision estandar, no mediciones de este repositorio. Al tratarse (presumiblemente) de un adaptador, hay que sumar la memoria del modelo base mas la del propio adaptador.
-
-- VRAM estimada para inferencia, modelo base de 7B: aproximadamente 14-16 GB en fp16/bf16, unos 8 GB en int8 y entre 4 y 5 GB en cuantizacion de 4 bits (GPTQ, AWQ o GGUF Q4_K_M). Hay que anadir el coste del cache KV, que crece con la longitud de contexto y el tamano de lote.
-- GPU recomendadas para fp16/bf16: A100 40 GB, H100 80 GB, L40S 48 GB, o varias GPU con tensor parallelism.
-- GPU de gama profesional/consumo: una RTX 4090 o RTX 3090 con 24 GB permite servir el modelo en fp16 con contexto moderado. Tarjetas de 16 GB (RTX 4060 Ti 16 GB, A4000) obligan a int8 o 4 bits. Tarjetas de 8-12 GB solo admiten cuantizacion de 4 bits con contexto recortado.
-- Opciones de despliegue: al tratarse de un adaptador en safetensors, el camino natural es `transformers` con `peft` para cargar base + adaptador, o vLLM y TGI si se fusionan los pesos previamente. llama.cpp y Ollama requieren una conversion a GGUF que no se distribuye en el repositorio, por lo que habria que generarla. La etiqueta `endpoints_compatible` sugiere compatibilidad con los *endpoints* gestionados de Hugging Face.
-- Latencia y throughput: no disponible. No hay datos publicados de *tokens* por segundo ni de latencia por peticion.
+- VRAM para el modelo base en bf16: aproximadamente 15,3 GB solo para pesos, mas 2-4 GB de cache KV para contextos de 8.000-32.000 tokens; en la practica se recomiendan 24 GB o mas.
+- VRAM para el adaptador: el repositorio ocupa 3,6 GB, pero al cargarse sobre el modelo base el consumo total es el del base mas el adaptador.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto moderado.
+- GPU de consumo: una RTX 3090 o 4090 de 24 GB permite inferencia en bf16 con contexto de hasta ~16.000 tokens; con cuantizacion GGUF Q4_K_M (unos 4,7 GB) cabe en GPUs de 8-12 GB como RTX 3060 Ti, RTX 4060 Ti o RTX 4070.
+- Opciones de despliegue: vLLM y TGI para serving con el adaptador cargado mediante `--enable-lora`; llama.cpp y Ollama requieren fusionar el adaptador con el modelo base y convertir a GGUF; transformers + peft para prototipado.
+- Latencia y throughput: no disponibles para el adaptador. Como referencia, Qwen2.5-Coder-7B en una A100 con vLLM suele alcanzar del orden de 1.500-2.500 tokens/s en prefill y 50-100 tokens/s por peticion en decodificacion, pero son cifras orientativas no verificadas para este repositorio.
 
 ## Comparativa con modelos similares
 
-No es posible comparar este adaptador con alternativas de forma rigurosa, porque se desconocen su modelo base exacto, su tarea y su licencia. La tabla siguiente recoge, como referencia externa, modelos base de la misma categoria de tamano que podrian estar en el origen de este adaptador. Los datos de las alternativas son caracteristicas publicas de esos modelos; los de la columna del adaptador son, en su mayoria, desconocidos.
-
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| krishna1707/buildfail-slm-qwen7b-adapter | no disponible (presuntamente ~7B en el base) | no disponible | no disponible | 0 descargas, 0 likes, model card vacia |
-| Qwen2.5-7B / Qwen2.5-7B-Instruct | ~7,6B | hasta 131.072 tokens | Apache 2.0 | Modelo publico ampliamente desplegado |
-| Qwen-7B / Qwen-7B-Chat | ~7,7B | 8.192 tokens (con interpolacion NTK) | Licencia propia Tongyi Qianwen | Repositorio oficial disponible |
-| Llama 3.1 8B Instruct | ~8B | 128.000 tokens | Llama 3.1 Community License | Modelo publico ampliamente desplegado |
-
-Otros adaptadores de la misma familia, como `KraveTech/Qwen7B_LoRA`, existen en el Hub con licencia Apache 2.0 declarada, lo que contrasta con la ausencia total de licencia en el repositorio analizado.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| buildfail-slm-qwen7b-adapter | 7,6 B (base) + LoRA | 32.768 | apache-2.0 | Hugging Face, 69 descargas | Adaptador de comunidad sin evaluacion publicada |
+| Qwen2.5-Coder-7B-Instruct | 7,6 B | 32.768 | apache-2.0 | Hugging Face, ampliamente usado | Modelo base; benchmarks publicados por el autor |
+| DeepSeek-Coder-V2-Lite-Instruct | 16 B (MoE, 2,4 B activos) | 128.000 | DeepSeek License | Hugging Face | Mas contexto y rendimiento en codigo, pero licencia mas restrictiva |
+| CodeLlama-7B-Instruct | 6,7 B | 16.384 | Llama 2 Community License | Hugging Face | Menor contexto y peor rendimiento en benchmarks de codigo que Qwen2.5-Coder |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es una plantilla sin rellenar. No se puede verificar que el modelo haga lo que su nombre sugiere.
-- Licencia no declarada: sin licencia explicita no hay autorizacion clara de uso comercial. En la practica, esto equivale a un riesgo juridico si se integra en un producto.
-- Riesgo de alucinacion: no cuantificado ni evaluado. Al no haber benchmarks ni evaluacion de fidelidad, se desconoce la tasa de respuestas incorrectas, algo especialmente critico si se usa para diagnosticar fallos de *build*.
-- Herencia del modelo base: cualquier sesgo, limitacion idiomatica o restriccion del modelo Qwen subyacente se traslada al adaptador. Como el base no esta identificado con certeza, tampoco se pueden enumerar esas limitaciones.
-- Idiomas no declarados: se desconoce si el ajuste conserva el multilingüismo del modelo original o si lo ha degradado hacia un unico idioma.
-- Riesgo de sobreajuste: un adaptador especializado en una tarea estrecha puede perder capacidades generales de generacion e instruccion. No hay evaluacion que lo descarte.
-- Sin garantia de mantenimiento: el repositorio tiene 0 descargas, 0 likes y ninguna actividad de la comunidad. No hay issues, discusiones ni versiones posteriores.
-- Procedencia dudosa del tamano: 2,1 GB es un volumen anomalo para un adaptador de bajo rango. Conviene inspeccionar los archivos antes de cargarlos en un entorno de produccion.
-- Sin artefactos de despliegue: no se ofrecen pesos cuantizados, plantillas de chat ni tokenizador propio, lo que anade trabajo de integracion.
+- La model card esta practicamente vacia: no hay informacion sobre datos de entrenamiento, objetivo, hiperparametros ni evaluacion, lo que impide auditar el adaptador.
+- No hay evidencia de que el adaptador mejore al modelo base; en el peor caso puede degradar capacidades generales por sobreajuste a un dataset desconocido.
+- Riesgo de alucinacion inherente al modelo base, especialmente en APIs poco documentadas o en lenguajes con poca representacion en el corpus de entrenamiento.
+- Sesgos del modelo base: predominio de codigo y documentacion en ingles y chino; el rendimiento en castellano y en lenguajes de programacion minoritarios no esta evaluado.
+- Licencia apache-2.0 declarada en el repositorio, pero conviene verificar que los datos de ajuste no impongan restricciones adicionales, algo que la model card no aclara.
+- El repositorio tiene 0 likes y 69 descargas, sin issues ni discusion: no hay senales de uso en produccion ni de mantenimiento.
+- El identificador del autor (krishna1707) no esta vinculado a una organizacion conocida; no hay garantia de soporte ni de actualizaciones.
+- Para uso comercial, se recomienda evaluar el adaptador contra el modelo base en el dominio objetivo antes de adoptarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/krishna1707/buildfail-slm-qwen7b-adapter
-- Repositorio relacionado del mismo autor: https://huggingface.co/krishna1707/buildfail-slm-adapter
-- Adaptador LoRA de referencia sobre Qwen 7B: https://huggingface.co/KraveTech/Qwen7B_LoRA
-- Repositorio oficial de Qwen-7B en GitHub: https://github.com/tempbottle/Qwen-7B
-- Guia de despliegue local de Qwen2.5-7B: https://aiindigo.com/tutorials/getting-started-with-qwen2-5-7b-deploying-efficient-llms-locally
-- Guia de despliegue local de Qwen2.5-7B-Instruct: https://aiindigo.com/tutorials/getting-started-with-qwen2-5-7b-instruct-self-hosted-privacy-performance
-- Referencia citada en la etiqueta arxiv (calculadora de impacto ambiental): https://arxiv.org/abs/1910.09700
+- Repositorio Hugging Face: https://huggingface.co/krishna1707/buildfail-slm-qwen7b-adapter
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Paper de Qwen2.5-Coder: https://arxiv.org/abs/2409.12186
+- Repositorio de Qwen2.5-Coder: https://github.com/QwenLM/Qwen2.5-Coder
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Documentacion de TRL: https://huggingface.co/docs/trl
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700

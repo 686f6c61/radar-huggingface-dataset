@@ -2,102 +2,94 @@
 
 ## Resumen
 
-Qwen3.5-9B-MOPD-SFT-vid es un ajuste fino supervisado (SFT) de dominio sobre Qwen/Qwen3.5-9B, un modelo vision-lenguaje de 9.409.813.744 parametros desarrollado por el autor ngqtrung en el marco del proyecto MOPD (multi-teacher on-policy distillation). El modelo esta especializado en comprension de video: razonamiento temporal, video largo y tareas de razonamiento multimodal sobre secuencias de fotogramas. No es un modelo de proposito general, sino un "teacher" de dominio concebido para destilar conocimiento hacia modelos de 8-9B en una etapa posterior de destilacion.
+M3OPD-Warmup-SFT-Video-9B es un ajuste fino supervisado (SFT) de Qwen3.5-9B desarrollado por Nguyen Quang Trung (usuario ngqtrung) como parte de la receta de entrenamiento del proyecto M3OPD-Reasoner, un trabajo de investigacion sobre post-entrenamiento de razonamiento multimodal mediante destilacion on-policy con multiples profesores. El modelo parte de Qwen3.5-9B y se entrena con ajuste fino de parametros completos sobre el subconjunto de video del dataset M3OPD-SFT-1.35M, con 9.409.813.744 parametros y pesos en safetensors.
 
-El checkpoint publicado corresponde al paso 500 (una epoca) del run `E013-r1` de SFT de dominio (`tsft.vid`), entrenado con fine-tuning completo, incluida la torre de vision. La relevancia actual reside en que mejora de forma medible el rendimiento del modelo base en benchmarks de video (VideoMME de 0,628 a 0,670; LongVideoBench de 0,566 a 0,607) manteniendo la licencia Apache 2.0 y el pipeline `image-text-to-text` de transformers.
+Su funcion dentro de la receta es acotada y concreta: sirve como modelo de calentamiento (warm-up) para el dominio de video. A partir de este checkpoint se aplica GSPO (una variante de optimizacion de politica de grupo) para obtener el profesor de calentamiento de ese dominio (M3OPD-Warmup-Teacher-*-9B), que despues se usa en la destilacion on-policy multi-profesor. La receta principal del paper no emplea SFT, por lo que este modelo debe entenderse como una pieza intermedia de un pipeline de investigacion, no como un asistente multimodal de proposito general.
 
-El modelo conserva el modo thinking nativo de la plantilla Qwen3.5 (`enable_thinking=True`) y fuerza la respuesta final dentro de `\boxed{...}`, con el bloque `</think>` cerrado en mas del 99 % de las respuestas. Su ventana de contexto no esta declarada en la informacion disponible, aunque el recorte de respuestas (de 1,2K-15K tokens en el base a ~130-840 en este SFT) sugiere un uso orientado a respuestas concisas y verificables.
+Es relevante ahora porque el ecosistema de modelos multimodales abiertos con razonamiento explicito esta creciendo y las recetas de post-entrenamiento reproducibles son escasas. Este checkpoint hace publica una etapa intermedia de un pipeline de destilacion multi-profesor, con arquitectura, tokenizador, procesador y plantilla de chat identicos a Qwen3.5-9B, lo que permite ejecutarlo con las mismas herramientas (Transformers, vLLM, SGLang) y comparar etapas del proceso de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) Qwen3.5; torre de vision incluida en el fine-tuning |
+| Arquitectura | Transformer multimodal (herencia de Qwen3.5-9B; detalles internos no disponibles) |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta GGUF ni otras cuantizaciones) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--max-model-len 40960` |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers, clase `AutoModelForImageTextToText`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, ya post-entrenado y con modo thinking, y anade una etapa de SFT de dominio sobre datos de video. El entrenamiento emplea fine-tuning completo (vision tower incluida) con lmms-engine y FSDP2, learning rate 1e-5 con schedule coseno, warm-up del 3 %, packing de 8192 y aproximadamente 1M de tokens por paso de optimizador durante 1 epoca. El dataset es `vid_sft_v4` de ngqtrung/mopd-data, con 710.735 filas de un solo turno; las trazas de razonamiento se generaron con Qwen3.8-Flash-Next proporcionando la respuesta gold y filtrandolas contra dicha respuesta.
+El modelo hereda la arquitectura, el tokenizador, el procesador y la plantilla de chat de Qwen3.5-9B, por lo que se ejecuta en cualquier entorno que soporte el modelo base (Transformers, vLLM, SGLang). El pipeline declarado es image-text-to-text, con capacidad de entrada de imagen y video y razonamiento multimodal. No se detallan en la informacion disponible el numero de capas, la dimension oculta, el mecanismo de atencion ni el diseno del codificador visual.
 
-En cuanto a las condiciones de medios, el modelo acepta imagenes de entre 65.536 y 1.605.632 pixeles y video a 1 fps con 4-150 fotogramas y un maximo de 65.536 pixeles por fotograma. El checkpoint publicado (paso 500) se selecciono tras evaluar cada 100 pasos con pass@1, temperatura 0,6, top-p 0,95, top-k 20, limite de respuesta de 32K tokens y un matcher robusto de respuestas; el paso 500 obtuvo la mejor media del run.
+El entrenamiento es un ajuste fino supervisado de parametros completos sobre la carpeta `video` del dataset M3OPD-SFT-1.35M. Un detalle metodologico relevante: para cada pregunta de video se generaron dos trazas con Qwen3.8-Flash-Next y el dataset conserva la primera de ellas, mientras que esta ejecucion de SFT se entreno con las dos. La evaluacion y el entrenamiento usan la plantilla de chat nativa de Qwen3.5 con modo thinking activado, sin system prompt y con una linea de formato de respuesta tras la pregunta (por ejemplo, la instruccion de colocar la respuesta final en una caja `\boxed{}`). Como paso posterior, la aplicacion de GSPO sobre este checkpoint produce el profesor de calentamiento del dominio de video. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si hubo etapas de RLHF o DPO en esta fase.
 
 ## Capacidades
 
-- Comprension de video: razonamiento temporal, video largo (hasta 150 fotogramas a 1 fps) y preguntas de detalle sobre secuencias.
-- Razonamiento multimodal con trazas de pensamiento (`enable_thinking=True`) y respuesta final en `\boxed{...}`.
-- Procesamiento de imagenes de alta resolucion (hasta 1.605.632 pixeles).
-- Generacion de texto conversacional de un solo turno segun el formato de entrenamiento (710.735 filas single-turn).
-- Formato de chat nativo de Qwen3.5, sin system prompt en el entrenamiento.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Razonamiento multimodal sobre video: el modelo se entrena especificamente sobre preguntas y respuestas de video, con trazas de razonamiento generadas por un modelo profesor.
+- Razonamiento con modo thinking: la receta activa el modo de pensamiento de Qwen3.5 y espera una respuesta final formateada en `\boxed{}`.
+- Entrada de imagen y texto: el pipeline declarado es image-text-to-text, con soporte de imagenes heredado del modelo base.
+- Generacion de texto y respuesta conversacional: la etiqueta `conversational` y la plantilla de chat nativa permiten uso en dialogos multi-turno.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible.
+- Capacidades de audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de video largo para resumenes y QA temporal: el modelo procesa hasta 150 fotogramas a 1 fps y responde con razonamiento explicito, adecuado para auditar grabaciones de vigilancia o sesiones extensas.
-- Verificacion de contenido audiovisual: dadas las mejoras en VideoMME (0,670) y LongVideoBench (0,607), sirve para responder preguntas de detalle sobre clips y detectar incoherencias temporales.
-- Etiquetado y generacion de datos de entrenamiento: como teacher del proyecto MOPD, puede producir trazas de razonamiento de video filtradas contra respuestas gold para destilar hacia modelos de 8-9B.
-- Evaluacion automatizada de modelos de video: su formato de respuesta cerrado (`</think>` y `\boxed{}` en mas del 99 % de casos) facilita el parseo y la comparacion automatica en pipelines de evaluacion.
-- Prototipado de asistentes visuales con vLLM: el autor documenta `vllm serve ngqtrung/Qwen3.5-9B-MOPD-SFT-vid` con stop token ids 248046 y 248044, lo que permite desplegar el modelo como endpoint compatible con OpenAI.
-- Investigacion en destilacion on-policy: al ser un checkpoint intermedio (paso 500 de 1 epoca), es util como punto de partida para la etapa posterior de RL (GSPO) descrita por el autor.
-- Analisis de imagenes de alta resolucion: con soporte de hasta 1,6 Mpx por imagen, puede emplearse en inspeccion de documentos o imagenes medicas no criticas, aunque el autor advierte que en dominios de imagen el SFT queda por debajo del base post-entrenado.
+- Investigacion en destilacion on-policy: el modelo sirve como punto de partida reproducible para aplicar GSPO y generar el profesor de calentamiento del dominio de video, permitiendo replicar o auditar la receta del paper M3OPD-Reasoner.
+- Analisis de video con razonamiento explicito: dado un clip y una pregunta, el modelo produce una traza de razonamiento y una respuesta final delimitada, util para tareas de comprension de video donde se quiere inspeccionar el proceso de razonamiento.
+- Generacion de datos sinteticos de razonamiento: al ser un modelo afinado sobre trazas de un profesor, puede emplearse para producir nuevas trazas de video que alimenten pipelines de destilacion o de evaluacion de datos.
+- Comparacion de etapas de entrenamiento: al compartir arquitectura y tokenizador con Qwen3.5-9B y con el resto de checkpoints de la coleccion M3OPD-Reasoner, permite medir el efecto aislado del calentamiento SFT frente a la receta principal sin SFT.
+- Base para ajuste fino de dominio en video: equipos que necesiten un modelo de 9B con razonamiento multimodal pueden partir de este checkpoint en lugar del base, con la ventaja de haber visto datos de video etiquetados con trazas de razonamiento.
+- Despliegue en infraestructura existente de Qwen3.5: al ser compatible con Transformers, vLLM y SGLang, se puede servir con la misma configuracion que el modelo base, por ejemplo con `vllm serve` y una longitud maxima de 40960 tokens.
+- Evaluacion de robustez multimodal: util como sujeto de pruebas en estudios sobre alucinacion en razonamiento de video, ya que el formato de respuesta final en `\boxed{}` facilita la evaluacion automatica.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (accuracy con matcher robusto de respuestas; score oficial donde el matcher no aplica):
-
-| Benchmark | Qwen3.5-9B | Qwen3.5-9B-MOPD-SFT-vid |
-|---|---|---|
-| VideoMME | 0,628 | 0,670 |
-| LongVideoBench | 0,566 | 0,607 |
-| Video-Holmes | 0,475 | 0,488 |
-| TempCompass | 0,752 | 0,745 |
-| VSI-Bench | 0,480 | 0,478 |
-| Media | 0,605 | 0,627 |
-
-El autor senala ademas que en dominios de imagen el SFT queda por debajo del base post-entrenado, que acorta las respuestas (de 1,2K-15K tokens en el base a ~130-840) y que corrige el formato (`</think>` cerrado y `\boxed{}` en mas del 99 % de las respuestas). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 9.409.813.744 parametros en bfloat16 el peso ronda los 18,8 GB (tamano del repo), por lo que se necesita al menos esa cifra mas overhead de activaciones y cache KV.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, encaja en A100 40/80 GB, H100 y configuraciones multi-GPU consumer.
-- Cabe en GPU consumer: no confirmado por el autor; en bfloat16 no cabe en GPUs de 16-24 GB sin cuantizacion, y no se documentan pesos cuantizados.
-- Opciones de despliegue: transformers (`AutoModelForImageTextToText` con `torch_dtype="bfloat16"`, `device_map="auto"`) y vLLM (`vllm serve`, stop token ids 248046 y 248044). No se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con pesos safetensors en precision de 16 bits, los 9.409.813.744 parametros ocupan aproximadamente 18,8 GB, que coincide con el tamano del repositorio; a esa cifra hay que sumar la memoria de la cache KV y del procesador visual, por lo que se recomienda al menos 24 GB para contextos cortos.
+- Cuantizacion: no se publican versiones GGUF ni cuantizadas en el repositorio; para reducir VRAM habria que generar cuantizaciones propias a partir de los pesos safetensors.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para contextos largos y despliegue con vLLM o SGLang; en consumer, una RTX 4090 (24 GB) puede alojar los pesos en 16 bits, pero el margen para cache KV y vision es limitado.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB o mas en 16 bits; en tarjetas de 16 GB seria necesario cuantizar.
+- Opciones de despliegue: Transformers, vLLM y SGLang segun la model card; llama.cpp y Ollama no estan confirmados porque no se publican pesos GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | VideoMME | LongVideoBench | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.5-9B-MOPD-SFT-vid | 9,41B | no disponible | 0,670 | 0,607 | Apache 2.0 | Hugging Face (25 descargas) |
-| Qwen/Qwen3.5-9B (base) | no disponible | no disponible | 0,628 | 0,566 | no disponible | Hugging Face |
-| Alternativas de 8-9B vision-lenguaje | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| M3OPD-Warmup-SFT-Video-9B | 9,41 B | no disponible (ejemplo con 40960) | imagen, texto y video | Apache 2.0 | Hugging Face, 75 descargas |
+| Qwen3.5-9B (modelo base) | ~9 B | no disponible | imagen y texto | Apache 2.0 | Hugging Face |
+| M3OPD-Warmup-Teacher-*-9B | ~9 B | no disponible | imagen, texto y video | no disponible | Coleccion M3OPD-Reasoner |
 
-El unico comparable documentado con datos es el modelo base Qwen3.5-9B, sobre el que este SFT mejora en VideoMME (+0,042), LongVideoBench (+0,041) y Video-Holmes (+0,013), y empeora ligeramente en TempCompass (-0,007) y VSI-Bench (-0,002). No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+La comparacion con alternativas de la misma categoria fuera del proyecto no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio: es un teacher de SFT para video, no un asistente general; el autor indica que en dominios de imagen rinde por debajo del base post-entrenado.
-- Entrenado solo con filas de un solo turno (710.735), por lo que el comportamiento en conversaciones multi-turno no esta validado.
-- Respuestas muy cortas (~130-840 tokens frente a 1,2K-15K del base), lo que puede limitar tareas que requieran razonamiento extenso.
-- Sin system prompt en el entrenamiento: el uso con prompts de sistema puede degradar el formato esperado.
-- Riesgo de alucinacion: no cuantificado por el autor; las trazas de razonamiento se generaron con otro modelo (Qwen3.8-Flash-Next) y se filtraron contra la respuesta gold, lo que no garantiza la correccion del proceso intermedio.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no declarados; el comportamiento multilingue no esta garantizado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones propias que conviene revisar.
-- Checkpoint intermedio (paso 500 de 1 epoca) pensado como punto de partida para una etapa posterior de RL; no es un modelo final pulido.
-- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware modesto.
+- Es un checkpoint intermedio de una receta de investigacion, no un modelo final: su proposito declarado es servir de base para GSPO y para la destilacion multi-profesor, no la asistencia general.
+- El entrenamiento se limita al subconjunto de video de M3OPD-SFT-1.35M, por lo que el rendimiento fuera de ese dominio puede degradarse respecto al modelo base.
+- Las trazas de entrenamiento provienen de Qwen3.8-Flash-Next y esta ejecucion uso dos trazas por pregunta, lo que puede introducir el estilo, los sesgos y los errores del modelo profesor.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion en la informacion disponible.
+- Idiomas soportados no declarados: no hay garantia documentada de comportamiento multilingue.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0, heredada de Qwen3.5-9B, permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar las condiciones del modelo base y de los datasets empleados.
+- El formato de respuesta esperado (`\boxed{}` y modo thinking sin system prompt) condiciona la integracion en produccion: desviarse de esa plantilla puede reducir la calidad de las respuestas.
+- La longitud de contexto real no esta documentada; el valor de 40960 aparece solo como ejemplo de configuracion de vLLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ngqtrung/Qwen3.5-9B-MOPD-SFT-vid
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de entrenamiento: https://huggingface.co/datasets/ngqtrung/mopd-data
-- Coleccion MOPD (multi-teacher on-policy distillation, Qwen3.5-9B): referenciada en la model card, sin URL directa disponible
+- Paper: https://arxiv.org/abs/2611.23034
+- Pagina del proyecto: https://ngquangtrung57.github.io/m3opd-reasoner-page/
+- Codigo: https://github.com/ngquangtrung57/M3OPD-Reasoner
+- Dataset SFT: https://huggingface.co/datasets/ngqtrung/M3OPD-SFT-1.35M
+- Dataset RL: https://huggingface.co/datasets/ngqtrung/M3OPD-RL-193K
+- Coleccion de checkpoints: https://huggingface.co/collections/ngqtrung/m3opd-reasoner-6aed5164d151b6643a1b3b2d

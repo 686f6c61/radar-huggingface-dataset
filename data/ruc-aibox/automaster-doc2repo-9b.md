@@ -1,103 +1,96 @@
 # RUC-AIBOX/AutoMaster-doc2repo-9b
 
 ## Resumen
+AutoMaster-doc2repo-9b es un ajuste fino de Qwen3.5-9B desarrollado por el grupo RUC-AIBOX (Renmin University of China) especializado en una tarea concreta de ingenieria del software: construir repositorios de codigo funcionales a partir de documentacion tecnica (benchmark Doc2Repo). El modelo no es un asistente generalista, sino un estudiante entrenado mediante Skill-Guided Fine-Tuning (Skill-FT), una metodologia en la que un profesor (el mismo modelo actuando como agente) analiza trayectorias de resolucion, sintetiza "habilidades" en lenguaje natural y selecciona las demostraciones mas instructivas para el ajuste supervisado.
 
-AutoMaster-doc2repo-9b es un modelo de lenguaje de 9.409.813.744 parámetros (aproximadamente 9,4 mil millones) publicado por el colectivo RUC-AIBOX en Hugging Face. Se trata de un ajuste fino supervisado (SFT) orientado a la tarea de conversión de documentación a repositorio de código ("doc2repo"), derivado de la familia Qwen 3.5 según la etiqueta de arquitectura `qwen3_5` del repositorio. El modelo se distribuye en formato safetensors con un tamaño de repositorio de 18,8 GB.
+Con 9.409.813.744 parametros totales y pesos completos en formato safetensors, el checkpoint se distribuye como modelo denso compatible con transformers y con el stack de inferencia AweAgent que publica el propio equipo. Su relevancia actual radica en que demuestra que el post-entrenamiento guiado por habilidades derivadas de trayectorias mejora de forma medible la calidad del codigo generado en tareas de construccion de repositorios: pasa de un 33,42 % de tasa de exito base a un 40,79 % en Doc2Repo, superando tambien al SFT vanilla (36,05 %).
 
-La relevancia del modelo es acotada y muy específica: no es un modelo de propósito general, sino un checkpoint experimental resultante de un pipeline de entrenamiento interno (AutoTrain) con nombre de experimento que referencia las variantes `qwen35_9b` y `deepseek_v4_pro`, y una ronda de entrenamiento (`round_002`, `SFT step 48`). La model card documenta una puntuación de 40,79 ± 3,21 % en la métrica interna del experimento, sin especificar qué benchmark o conjunto de evaluación corresponde a esa cifra.
+La ficha se basa exclusivamente en la model card y los datos publicos del repositorio; los campos no documentados por el autor se marcan como no disponibles.
 
-Conviene subrayar que la información pública es mínima: no se declara licencia, no se listan idiomas soportados, no hay pipeline asignado y el repositorio registra cero descargas y cero "likes" en el momento de la consulta. La model card está redactada mayoritariamente en chino y describe el proceso de archivo y verificación de los pesos, no las capacidades del modelo.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (etiqueta `qwen3_5`; detalles no disponibles) |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-9B); pipeline image-text-to-text |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (el repo publica pesos completos en safetensors; no se documentan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamaño del repositorio | 18,8 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (pesos completos) |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Framework de inferencia | AweAgent (recipes/inference del repo AutoMaster) |
+| Tamano del repositorio | 18,8 GB |
+| Benchmark objetivo | Doc2Repo |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de Qwen3.5-9B, un transformer denso de aproximadamente 9,4 mil millones de parametros, y se entrena con ajuste fino supervisado de parametros completos (full-parameter SFT) durante tres epocas sobre 512 trayectorias de entrenamiento. La innovacion no esta en la arquitectura sino en el procedimiento de generacion de datos: Skill-FT opera con dos bucles. En el bucle interno, un agente LLM estudia trayectorias exitosas, detecta habitos debiles (suposiciones no respaldadas, verificacion superficial) y disena habilidades en lenguaje natural que se incorporan al contexto del profesor. En el bucle externo, se ajusta al estudiante con las demostraciones curadas y la retroalimentacion de evaluacion guia la siguiente ronda.
 
-La arquitectura se etiqueta como `qwen3_5`, lo que sugiere una variante de la familia Qwen 3.5 con aproximadamente 9 mil millones de parámetros. No se dispone de información pública sobre el número de capas, dimensión oculta, cabezas de atención, tipo de atención (completa, lineal o híbrida) ni sobre el tokenizador más allá de que se conserva el original del export. El repositorio incluye tokenizer, chat template y configuraciones tal como se exportaron del checkpoint de entrenamiento.
-
-El entrenamiento documentado es un ajuste fino supervisado (SFT) en el paso global 48, dentro de la ronda exterior 2 (`round_002`) de un pipeline AutoTrain cuyo identificador de experimento incluye referencias a `qwen35_9b`, `deepseek_v4_pro`, `codex` y `skill_512`. La model card indica que el índice de safetensors contiene 15 entradas `mtp.*` (multi-token prediction) que no fueron exportadas como shards reales, y que el archivo preserva ese estado original sin fabricar pesos ni reescribir el índice. No se realizaron pruebas de carga o inferencia tras el archivado, por lo que la compatibilidad de carga queda pendiente de verificación por parte del usuario.
+Las instrucciones de habilidad permanecen en el contexto durante el entrenamiento, pero se eliminan en la evaluacion del estudiante, de modo que el modelo aprende a internalizar el comportamiento en lugar de depender del prompt de habilidades. La comparacion controlada con Vanilla SFT usa el mismo profesor, el mismo pool de tareas, el mismo tamano de conjunto y la misma receta de SFT, lo que aisla el efecto de la seleccion de demostraciones guiada por habilidades.
 
 ## Capacidades
-
-- Generación de texto y razonamiento: capacidades heredadas del modelo base Qwen 3.5, no documentadas explícitamente en la model card.
-- Generación de código y conversión de documentación a repositorio: es la tarea declarada del ajuste fino (`doc2repo`), aunque no se detallan formatos de entrada/salida ni métricas específicas de calidad del código generado.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card está en chino pero no se declaran idiomas soportados.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Visión o audio: no disponible; el repositorio no incluye componentes multimodales declarados.
+- Generacion de codigo orientada a la construccion de repositorios completos a partir de documentacion (tarea Doc2Repo).
+- Razonamiento multi-paso y planificacion de tareas de ingenieria del software dentro de un bucle de agente.
+- Uso de herramientas (tool-use) y ejecucion en entornos con sandbox mediante AweAgent.
+- Generacion de texto conversacional (pipeline_tag: text-generation) y soporte declarado de image-text-to-text en los tags del repositorio.
+- Capacidad multilingue limitada: la model card declara unicamente ingles.
+- No se documentan modo de razonamiento explicito, vision operativa ni audio; cualquier capacidad de este tipo debe validarse empiricamente.
 
 ## Casos de uso
-
-- Generación automática de esqueletos de repositorio a partir de documentación técnica: el modelo se entrenó específicamente para la tarea `doc2repo`, por lo que su uso natural es transformar especificaciones o README en estructuras de proyecto con archivos y código inicial.
-- Prototipado de pipelines de documentación como código: integrado en herramientas internas que conviertan guías de API en ejemplos ejecutables, aprovechando el ajuste SFT sobre la familia Qwen 3.5.
-- Evaluación comparativa de técnicas de SFT: al ser un checkpoint experimental con métrica interna documentada (40,79 ± 3,21 %), sirve como referencia en estudios sobre ajuste fino de modelos de ~9B para tareas de código.
-- Investigación sobre multi-token prediction (MTP): el repositorio conserva entradas `mtp.*` en el índice, lo que lo hace útil para estudiar la exportación e integridad de checkpoints con cabezas MTP.
-- Base para ajustes posteriores en dominios de ingeniería de software: al partir de un modelo de ~9B en safetensors, puede reutilizarse como punto de partida para SFT o LoRA en tareas afines.
-- Reproducción de experimentos de AutoTrain: el identificador de experimento y la ruta de origen documentados permiten trazar la procedencia del checkpoint en entornos de investigación reproducibles.
+- Generacion de esqueletos de repositorio a partir de documentacion: dado un README o una especificacion tecnica, el modelo produce la estructura de ficheros, modulos y pruebas iniciales; es su tarea de entrenamiento directa y donde muestra la mejora medida en Doc2Repo.
+- Migracion de documentacion legacy a proyectos ejecutables: util para equipos que heredan especificaciones en texto y necesitan un punto de partida compilable que luego se revisa manualmente.
+- Automatizacion de tareas de scaffolding en pipelines internos: integrado en AweAgent con sandbox, puede ejecutar y verificar el codigo generado antes de abrir una pull request.
+- Evaluacion comparativa de metodologias de post-entrenamiento: sirve como referencia reproducible (mismo profesor, misma receta) para investigar Skill-FT frente a SFT clasico.
+- Agente de reparacion guiado por tests: el modelo puede iterar sobre fallos de test en un repositorio generado, aprovechando su entrenamiento en trayectorias con verificacion.
+- Prototipado rapido de librerias pequenas en entornos de investigacion donde se prioriza la cobertura funcional sobre el estilo.
 
 ## Benchmarks y rendimiento
+Resultados en Doc2Repo reportados en la Tabla 1 del paper (media ± desviacion estandar sobre tres ejecuciones por checkpoint):
 
-La única métrica publicada es la del experimento interno: 40,79 ± 3,21 % en la ronda exterior 2, paso SFT 48. No se especifica el benchmark, el conjunto de evaluación ni la métrica concreta, por lo que no es comparable con resultados públicos de MMLU, HumanEval o GSM8K.
+| Modelo | Tasa de exito en test (%) |
+|---|---:|
+| Qwen3.5-9B (base) | 33,42 ± 1,60 |
+| Qwen3.5-9B + Vanilla SFT | 36,05 ± 3,89 |
+| AutoMaster-doc2repo-9b | 40,79 ± 3,21 |
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Métrica interna del experimento (sin especificar) | 40,79 ± 3,21 % | Ronda R2, SFT step 48; benchmark no identificado |
-| MMLU | no disponible | — |
-| HumanEval | no disponible | — |
-| GSM8K | no disponible | — |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+La evaluacion usa la configuracion AweAgent especifica del dominio y no incluye los prompts de habilidad generados. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16/FP16: en torno a 19-20 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para contexto corto.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 10-11 GB de pesos, con margen recomendado de 16 GB.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 5-6 GB de pesos, con margen recomendado de 8-12 GB.
-- GPU profesionales: A100 40/80 GB, H100, L40S y A6000 son adecuadas para BF16 con contexto largo.
-- GPU de consumo: una RTX 4090 (24 GB) puede alojar los pesos en BF16 con contexto moderado; RTX 3090 (24 GB) similar; tarjetas de 16 GB requieren cuantización a 8 bits; tarjetas de 8-12 GB requieren cuantización a 4 bits.
-- Opciones de despliegue: vLLM o TGI para safetensors en BF16; llama.cpp u Ollama requieren conversión previa a GGUF, no incluida en el repositorio.
-- Latencia y throughput: no disponibles; además, la model card advierte de que no se realizaron pruebas de carga ni de inferencia tras el archivado, por lo que la compatibilidad debe validarse antes de desplegar.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 19-20 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica se recomienda 24 GB o mas.
+- En cuantizacion de 8 bits: en torno a 10-11 GB de pesos; en 4 bits, en torno a 5-6 GB, aunque el autor no publica versiones cuantizadas oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en BF16 con margen ajustado, y en RTX 3090/4080 mediante cuantizacion.
+- Opciones de despliegue: backend compatible con Qwen3.5 (transformers, vLLM o TGI) y el script serve_qwen35.sh del repositorio AutoMaster; el agente se ejecuta con AweAgent.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Doc2Repo (pass rate) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AutoMaster-doc2repo-9b | 9,41 B | no disponible | no disponible | Hugging Face, 0 descargas | Checkpoint SFT experimental para doc2repo |
-| Qwen 2.5 Coder 7B | 7,6 B | 128 K (según versión) | Apache 2.0 (modelo base Qwen 2.5) | Amplia, muy descargado | Alternativa consolidada para tareas de código |
-| Qwen 2.5 Coder 14B | 14,7 B | 128 K (según versión) | Apache 2.0 (modelo base Qwen 2.5) | Amplia | Mayor capacidad a costa de más VRAM |
-| CodeLlama 7B / 13B | 6,7 B / 13 B | 16 K | Llama 2 Community License | Amplia | Referencia clásica en generación de código |
+| AutoMaster-doc2repo-9b | 9,41 B | no disponible | 40,79 % | no disponible | Hugging Face (RUC-AIBOX) |
+| Qwen3.5-9B | ~9 B | no disponible | 33,42 % | no disponible | Hugging Face (Qwen) |
+| AutoMaster-doc2repo-4b | no disponible | no disponible | no disponible | no disponible | Hugging Face (RUC-AIBOX) |
+| AutoMaster-bc-9b / tb21-9b | ~9 B (familia) | no disponible | no disponible (otros benchmarks) | no disponible | Hugging Face (RUC-AIBOX) |
 
-La comparación con modelos de la familia Qwen 3.5 no está disponible porque no se han publicado especificaciones de esa familia en la información proporcionada. Las cifras de los modelos alternativos corresponden a datos públicos habituales y deben contrastarse con las fichas oficiales antes de tomar decisiones.
+No se dispone de datos publicos en la informacion proporcionada para comparar con modelos de otros laboratorios en la tarea Doc2Repo.
 
 ## Limitaciones y advertencias
-
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
-- Idiomas no declarados: aunque el modelo base probablemente sea multilingüe, no hay confirmación oficial en la ficha.
-- Métrica interna sin contexto: el 40,79 ± 3,21 % no es interpretable sin conocer el benchmark, el conjunto de evaluación y la métrica exacta.
-- Integridad del checkpoint: el índice de safetensors referencia 15 entradas `mtp.*` sin shards exportados; algunas herramientas de carga pueden fallar o ignorar esas entradas. La model card confirma que no se probó la carga ni la inferencia.
-- Riesgo de alucinación: inherente a los modelos generativos de ~9B; no hay evaluación publicada de fidelidad en la tarea doc2repo.
-- Sesgos: no documentados; al desconocerse la composición del dataset de SFT, no es posible evaluar sesgos de dominio, idioma o código.
-- Madurez: repositorio con cero descargas y cero interacciones, sin pipeline declarado ni demo; no es un artefacto validado por la comunidad.
-- Contexto desconocido: no se puede planificar el uso en documentos largos sin confirmar la longitud de contexto del modelo base.
-- Fecha de creación futura (2026-11-19): conviene verificar la autenticidad y procedencia del repositorio antes de confiar en él.
+- Especializacion estrecha: el modelo esta entrenado para Doc2Repo; su rendimiento en tareas generales de codigo o conversacion no esta documentado y puede degradarse respecto al base.
+- Idioma: la model card declara solo ingles; el soporte de castellano no esta verificado.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor y a la licencia del modelo base Qwen3.5-9B.
+- Riesgo de alucinacion: al generar repositorios a partir de documentacion, puede inventar APIs, dependencias o comportamientos no especificados; se recomienda verificacion con tests y revision humana.
+- Dependencia del ecosistema AweAgent para reproducir los resultados; el uso fuera de ese stack puede no alcanzar las cifras del paper.
+- Varianza alta en las metricas (± 3,21 puntos), por lo que diferencias pequenas frente a otros modelos deben interpretarse con cautela.
+- No se documentan sesgos, contexto maximo ni comportamiento en produccion a gran escala.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/RUC-AIBOX/AutoMaster-doc2repo-9b
-- README general del proyecto (referenciado en la model card como `../../README.md`): no disponible como URL pública en la información proporcionada
-- `MODEL_STATUS.json` del repositorio: no disponible como URL directa en la información proporcionada
-- Paper, blog o demo: no disponibles
+- Modelo en Hugging Face: https://huggingface.co/RUC-AIBOX/AutoMaster-doc2repo-9b
+- Paper arXiv: https://arxiv.org/abs/2611.26510
+- Version HTML del paper: https://arxiv.org/html/2611.26510v1
+- Pagina del proyecto: https://aweai-team.github.io/AutoMaster/
+- Repositorio de codigo: https://github.com/RUCAIBox/AutoMaster
+- Guia de inferencia: https://github.com/RUCAIBox/AutoMaster/blob/main/recipes/inference/README.md
+- Coleccion de modelos AutoMaster: https://huggingface.co/collections/RUC-AIBOX/automaster
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variantes relacionadas: https://huggingface.co/RUC-AIBOX/AutoMaster-bc-4b, https://huggingface.co/RUC-AIBOX/AutoMaster-bc-9b, https://huggingface.co/RUC-AIBOX/AutoMaster-doc2repo-4b, https://huggingface.co/RUC-AIBOX/AutoMaster-tb21-4b, https://huggingface.co/RUC-AIBOX/AutoMaster-tb21-9b

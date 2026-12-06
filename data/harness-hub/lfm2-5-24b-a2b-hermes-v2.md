@@ -2,107 +2,103 @@
 
 ## Resumen
 
-LFM2.5-24B-A2B-hermes-v2 es un adaptador LoRA publicado por harness-hub sobre el modelo base LiquidAI/LFM2.5-24B-A2B, un transformer MoE de 24 mil millones de parámetros totales y 2 mil millones activos. El adaptador se ha entrenado con aprendizaje por refuerzo (AsyncGRPO de TRL) para funcionar como el modelo subyacente de Hermes Agent en tareas de análisis de datos, donde el agente ejecuta comandos de shell y Python contra ficheros de datos en un sandbox remoto y un verificador puntúa la respuesta.
+El modelo `harness-hub/LFM2.5-24B-A2B-hermes-v2` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base `LiquidAI/LFM2.5-24B-A2B`, un transformer de tipo mixture-of-experts (MoE) de Liquid AI. El adaptador ha sido desarrollado por el usuario harness-hub y su propósito específico es servir como motor de razonamiento para el agente Hermes de Nous Research en tareas de análisis de datos. No es un modelo independiente: requiere cargar el modelo base y aplicar el adaptador para funcionar.
 
-El checkpoint publicado corresponde al paso 50 de un entrenamiento de 200 pasos que se detuvo en el paso 68 por límite de tiempo del job. Según la model card, el adaptador resuelve tareas aproximadamente con la misma frecuencia que el modelo base (78,7 % frente a 80,0 % en 150 tareas retenidas de SmolDataEnvs), pero con un 13 % menos de llamadas a herramientas en las tareas que ambos resuelven. En tareas de repositorio reconstruidas de sesiones reales (traj2envs) queda dentro del ruido estadístico del modelo base (-7,7 ± 8,5 puntos).
+El entrenamiento se realizó mediante aprendizaje por refuerzo, concretamente con el algoritmo AsyncGRPO de la librería TRL, en un entorno de ejecución remota (Harbor, servido por OpenEnv) donde cada rollout del agente consiste en leer una tarea, ejecutar herramientas de shell y Python sobre ficheros de datos, y responder. Un verificador externo califica la respuesta y esa señal de recompensa guía el ajuste del adaptador.
 
-Su relevancia es acotada pero específica: demuestra un pipeline completo de RL asíncrono con rollouts en sandbox, verificación automática y bonus de eficiencia en el uso de herramientas, empaquetado como adaptador PEFT servible con vLLM o llama.cpp. No es un modelo de propósito general, sino un artefacto de investigación sobre entrenamiento de agentes.
+La relevancia de esta ficha reside en que documenta un caso de ajuste fino de un modelo MoE de 24B parámetros totales con 2B activos para agentes de análisis de datos, con resultados que muestran una reducción del 13 % en llamadas a herramientas en las tareas que ambos modelos resuelven, aunque sin mejora significativa en la tasa de acierto respecto al modelo base. El checkpoint publicado corresponde al paso 50 de una ejecución de 200 pasos que se detuvo en el paso 68 por límite de tiempo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base LiquidAI/LFM2.5-24B-A2B); adaptador LoRA r=32, alpha=64 sobre todas las capas lineales |
-| Parametros totales | 24B (modelo base); el adaptador LoRA añade un subconjunto no especificado |
-| Parametros activos | 2B (modelo base, MoE) |
-| Longitud de contexto | 131.072 tokens en el servidor vLLM de referencia; Hermes requiere al menos 64.000 tokens |
-| Tipos de cuantizacion | El adaptador se distribuye en safetensors (PEFT) y en GGUF F16; el modelo base dispone de GGUF Q8_0 y otras cuantizaciones |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (other), heredada del modelo base |
-| Formato de pesos | safetensors (adaptador PEFT) y GGUF (adaptador F16) |
+| Arquitectura | Transformer MoE (modelo base LiquidAI/LFM2.5-24B-A2B) con adaptador LoRA r=32, alpha=64 sobre todas las capas lineales |
+| Parametros totales | 24B (modelo base); el adaptador LoRA es de pequeño tamaño (repo de 0,1 GB) |
+| Parametros activos | 2B (modelo base, según nomenclatura A2B) |
+| Longitud de contexto | 131 072 tokens (configuración usada en entrenamiento y evaluación con vLLM); Hermes requiere al menos 64 000 tokens |
+| Tipos de cuantizacion | No disponible para el adaptador; el modelo base dispone de GGUF Q8_0 y el adaptador cuenta con versión GGUF F16 |
+| Idiomas soportados | No disponible |
+| Licencia | lfm1.0 (licencia "other" en Hugging Face, con enlace a la licencia del modelo base) |
+| Formato de pesos | safetensors (adaptador LoRA, librería peft); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre LFM2.5-24B-A2B, un modelo MoE de LiquidAI con 24B parámetros totales y 2B activos por token. El adaptador LoRA tiene rango 32 y alpha 64, aplicado a todas las capas lineales, y se sirve junto al modelo base mediante `--enable-lora --max-lora-rank 32` en vLLM o con `--lora` en llama.cpp.
+El adaptador se aplica sobre `LiquidAI/LFM2.5-24B-A2B`, un modelo de arquitectura mixture-of-experts con 24B parámetros totales y 2B activos por token. El adaptador LoRA tiene rango 32, alpha 64 y se aplica a todas las capas lineales. El entrenamiento utilizó AsyncGRPO (entrenador experimental de TRL) con 8 rollouts por tarea, temperatura 0,8, hasta 17 llamadas al modelo y 600 segundos por rollout, con micro-lotes de hasta 131 072 tokens y rollouts con hasta 4 versiones de política de retraso. Se usaron 4 GPU NVIDIA H200 en HF Jobs: una para vLLM y una por cada trainer de harness en las otras tres.
 
-El entrenamiento usa AsyncGRPO (TRL, experimental) con LoRA. Cada rollout es una sesión completa de Hermes en un sandbox remoto de Hugging Face: el agente lee la tarea, ejecuta herramientas de shell y Python sobre los ficheros de datos y responde; un verificador puntúa la respuesta. Las tareas provienen de Harbor servidas por OpenEnv, con las llamadas a herramientas filtradas por safeagents. La recompensa es la `correctness` del verificador (con fallback a `reward`) más un bonus de eficiencia de herramientas de peso 0,1. Se usaron 8 rollouts por tarea, temperatura 0,8, hasta 17 llamadas al modelo y 600 s por rollout, con 4 micro-lotes de hasta 131.072 tokens por paso y rollouts hasta 4 versiones de política obsoletas. El entrenamiento corrió en 4× NVIDIA H200 en HF Jobs: vLLM en una GPU y un trainer por harness en cada una de las otras tres. Se entrenó sobre 255 tareas de SmolDataEnvs hasta este checkpoint.
+El entorno de entrenamiento fue Harbor, servido por OpenEnv, con rollouts en sandboxes de Hugging Face y llamadas a herramientas filtradas por safeagents. Cada sesión completa del agente Hermes se ejecuta contra ficheros de datos de la tarea y un verificador califica la respuesta. La recompensa combina la "correctness" del verificador (con fallback a "reward") más un bono de eficiencia de herramientas de peso 0,1. El adaptador se entrenó sobre 255 tareas de SmolDataEnvs hasta este checkpoint, con tasa de aprendizaje 1e-5, durante 50 pasos de una ejecución de 200 que se detuvo en el paso 68 por límite de tiempo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento dentro de sesiones de agente, con modo de razonamiento configurable en vLLM mediante `--reasoning-parser qwen3`.
-- Ejecución de herramientas de shell y Python en sandbox remoto para inspeccionar y manipular ficheros de datos.
-- Tool calling nativo con parser `lfm2` en vLLM (`--enable-auto-tool-choice --tool-call-parser lfm2`).
-- Flujos de agente multi-paso: lectura de tarea, planificación, ejecución de herramientas y respuesta final.
-- Análisis de datos tabulares (CSV y similares) orientado a responder preguntas analíticas.
-- Eficiencia en el uso de herramientas: un 13 % menos de llamadas en las tareas resueltas por ambos modelos.
-- Capacidades multilingües: no disponible.
-- Visión, audio u otras modalidades: no disponible.
+- Ejecución de tareas de análisis de datos dentro del agente Hermes: lectura de ficheros, ejecución de comandos shell y Python, y respuesta final verificable.
+- Uso de herramientas (tool calling) a través del parser `lfm2` y del parser de razonamiento `qwen3` en vLLM.
+- Razonamiento multi-paso dentro de una sesión de agente, con hasta 17 llamadas al modelo por rollout.
+- Reducción de llamadas a herramientas: un 13 % menos en las tareas que tanto el adaptador como el modelo base resuelven (109 tareas).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades de visión o audio: no disponibles en la información proporcionada.
+- Modo de razonamiento (thinking): el parser de razonamiento configurado es `qwen3`, lo que sugiere soporte de etiquetas think en el modelo base, aunque no se detalla en la información del adaptador.
 
 ## Casos de uso
 
-- Análisis de datos conversacional: el adaptador responde preguntas sobre ficheros CSV ejecutando código Python en un sandbox, adecuado porque se entrenó exactamente en ese bucle de lectura, ejecución y verificación.
-- Agente de investigación de repositorios de datos: con contexto de hasta 131.072 tokens en vLLM, puede inspeccionar múltiples ficheros y mantener el estado de la sesión a lo largo de decenas de llamadas a herramientas.
-- Automatización de informes exploratorios: integrado en Hermes, recibe una pregunta de negocio, ejecuta agregaciones y devuelve una respuesta verificable, con menor número de llamadas a herramientas que el modelo base.
-- Evaluación de pipelines de RL para agentes: sirve como referencia reproducible del ejemplo `async_grpo_harbor` de TRL para comparar configuraciones de entrenamiento.
-- Despliegue en hardware de consumo: la variante GGUF F16 del adaptador sobre el GGUF Q8_0 del modelo base permite servir el agente con llama.cpp en una sola máquina con 64.000 tokens de contexto.
-- Prototipado de agentes con Hermes: configuración mínima en `~/.hermes/config.yaml` apuntando a un servidor vLLM local, útil para validar flujos antes de escalar a producción.
-- Fine-tuning adicional sobre tareas propias: al ser un adaptador PEFT, se puede componer o sustituir sin tocar los pesos del modelo base.
+- Análisis de datos tabulares en producción: el adaptador permite a un agente Hermes inspeccionar ficheros CSV, ejecutar consultas con Python y responder preguntas de negocio (por ejemplo, qué región tuvo mayor crecimiento de ingresos) con verificación automática del resultado.
+- Automatización de informes exploratorios: dado un conjunto de datos y una pregunta, el agente ejecuta código para calcular métricas y devuelve una respuesta trazable, reduciendo el número de llamadas a herramientas necesarias frente al modelo base.
+- Integración en pipelines de agentes con vLLM: el adaptador se sirve junto al modelo base mediante `--enable-lora` y `--max-lora-rank 32`, lo que permite desplegarlo en infraestructura existente sin duplicar el modelo completo.
+- Despliegue en local con llama.cpp: la versión GGUF del adaptador (F16) sobre el GGUF Q8_0 del modelo base permite ejecutar el agente en entornos sin GPU de datacenter, con contexto de 65 536 tokens.
+- Evaluación de eficiencia de agentes: el bono de eficiencia de herramientas y la métrica de llamadas a herramientas permiten medir y optimizar el coste operativo de un agente en tareas de datos.
+- Investigación en RL para agentes: el adaptador sirve como referencia reproducible de un entrenamiento AsyncGRPO con LoRA sobre un modelo MoE, con script disponible en TRL (`examples/async_grpo_harbor`).
+- Prototipado de asistentes de análisis para equipos de datos: al requerir al menos 64 000 tokens de contexto, Hermes puede mantener sesiones largas con múltiples ficheros y pasos intermedios.
 
 ## Benchmarks y rendimiento
 
-Evaluación con el harness de Hermes, un intento por tarea a temperatura 0,8, comparación emparejada contra el modelo base en las mismas tareas. Intervalo de confianza del 95 %; las llamadas a herramientas se comparan solo en las tareas resueltas por ambos.
-
 | Tareas | n | Modelo base | Adaptador (paso 50) | Diferencia (puntos) | Llamadas a herramientas |
 |---|---|---|---|---|---|
-| 150 tareas retenidas de FineEnvs/SmolDataEnvs-harbor-train | 150 | 80,0 % | 78,7 % | -1,3 ± 5,9 | -13 % (109 tareas) |
-| 40 tareas retenidas de harness-hub/traj2envs-rl | 39 | 10,3 % | 2,6 % | -7,7 ± 8,5 | +50 % (1 tarea) |
+| 150 tareas held-out de FineEnvs/SmolDataEnvs-harbor-train | 150 | 80,0 % | 78,7 % | -1,3 ± 5,9 | -13 % (109 tareas) |
+| 40 tareas held-out de harness-hub/traj2envs-rl | 39 | 10,3 % | 2,6 % | -7,7 ± 8,5 | +50 % (1 tarea) |
 
-El paso 50 se seleccionó mirando las puntuaciones de los checkpoints en esta misma evaluación, por lo que la diferencia reportada es optimista. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Evaluación con el harness Hermes, un intento por tarea a temperatura 0,8, comparación pareada contra el modelo base en las mismas tareas. El intervalo es del 95 %. El paso 50 se eligió mirando las puntuaciones de los checkpoints en esta misma evaluación, por lo que la diferencia es optimista. La ejecución se detuvo en el paso 68 por límite de tiempo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo base tiene 24B parámetros totales y 2B activos, por lo que en BF16 requiere del orden de 48 GB solo para pesos, más KV cache para 131.072 tokens.
-- GPU de referencia en entrenamiento: 4× NVIDIA H200 en HF Jobs (una para vLLM, tres para trainers).
-- GPU recomendadas para inferencia: H100, H200 o A100 de 80 GB para servir el modelo base completo con contexto largo; no se especifican alternativas de menor memoria.
-- GPU de consumo: la ruta documentada es llama.cpp con el GGUF Q8_0 del modelo base más el adaptador GGUF F16, con `-c 65536`; no se indican requisitos de VRAM concretos para esta configuración.
-- Despliegue: vLLM (configuración de referencia con `--enable-lora --max-lora-rank 32`, `--max-model-len 131072`, parser de herramientas `lfm2` y parser de razonamiento `qwen3`) y llama.cpp (`llama serve` con `--lora`). No se mencionan TGI, Ollama ni SGLang.
-- Latencia y throughput: no disponibles. La model card solo reporta número de llamadas a herramientas, no tiempos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 24B parámetros totales y 2B activos, por lo que en cuantización Q8_0 requiere del orden de 24 GB solo para los pesos, más KV cache para 131 072 tokens de contexto.
+- GPU recomendadas: NVIDIA H200 (usadas en entrenamiento); para inferencia con contexto completo se recomienda A100 80 GB o H100/H200.
+- Cabe en GPU de consumo: no disponible con certeza; con cuantizaciones bajas del modelo base podría intentarse en GPUs de 24 GB o más, pero el contexto de 131 072 tokens y el adaptador añaden requisitos adicionales.
+- Opciones de despliegue: vLLM (configuración de referencia con `--enable-lora --max-lora-rank 32`, `--enable-auto-tool-choice`, `--tool-call-parser lfm2`, `--reasoning-parser qwen3`, `--max-model-len 131072`) y llama.cpp (`llama serve` con `-c 65536`).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en tareas de datos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2.5-24B-A2B-hermes-v2 (este) | 24B totales / 2B activos + LoRA r=32 | 131.072 tokens en vLLM | 78,7 % en 150 tareas SmolDataEnvs; 2,6 % en traj2envs | lfm1.0 | Hugging Face (PEFT y GGUF) |
-| LiquidAI/LFM2.5-24B-A2B (base) | 24B totales / 2B activos | 131.072 tokens en la configuración de referencia | 80,0 % en SmolDataEnvs; 10,3 % en traj2envs | lfm1.0 | Hugging Face |
-| Otros adaptadores de agente sobre el mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| harness-hub/LFM2.5-24B-A2B-hermes-v2 (este adaptador) | 24B totales / 2B activos + LoRA | 131 072 tokens | 78,7 % en SmolDataEnvs held-out; -13 % llamadas a herramientas | lfm1.0 | Hugging Face (adaptador + GGUF) |
+| LiquidAI/LFM2.5-24B-A2B (base) | 24B totales / 2B activos | 131 072 tokens (según configuración de evaluación) | 80,0 % en SmolDataEnvs held-out | lfm1.0 | Hugging Face |
+| Otros adaptadores de agente sobre LFM2.5 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks estándar del modelo base ni de alternativas comparables en la información proporcionada, por lo que la comparativa se limita al par base/adaptador evaluado con el mismo harness.
+No se dispone de información sobre otros modelos comparables de la misma categoría (agentes de análisis de datos ajustados con RL) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluación pequeña: 150 tareas dejan el intervalo del 95 % en ±5,9 puntos sobre la diferencia de pass@1 emparejada.
-- Una sola familia de tareas: entrenamiento y evaluación principal son de análisis de datos; en las tareas de repositorio de traj2envs no mejora al modelo base.
-- El checkpoint nunca vio las tareas de traj2envs durante el entrenamiento, así que ese resultado mide transferencia desde SmolDataEnvs, no ajuste directo.
-- Un solo harness: el adaptador se entrenó con los prompts y herramientas de Hermes; con otro agente cabe esperar un comportamiento igual o peor que el base.
-- Selección optimista del checkpoint: el paso 50 se eligió con la misma evaluación que se reporta.
-- Entrenamiento incompleto: la ejecución se detuvo en el paso 68 de 200 por límite de tiempo.
-- La versión GGUF no se ha reevaluado.
-- Licencia lfm1.0: es necesario revisar los términos del modelo base antes de cualquier uso comercial.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un adaptador de RL sobre tareas verificadas, la respuesta puede ser plausible sin ser correcta cuando el verificador no cubre el caso.
-- Idiomas soportados: no disponible.
+- Evaluación pequeña: 150 tareas sitúan el intervalo del 95 % en ±5,9 puntos para la diferencia pareada de pass@1.
+- Una sola familia de tareas: entrenamiento y evaluación principal sobre tareas de análisis de datos; en las tareas de repositorio de traj2envs no mejora al modelo base.
+- traj2envs: el checkpoint nunca llegó a esas tareas en entrenamiento, por lo que su resultado mide transferencia desde SmolDataEnvs.
+- Un solo harness: el adaptador se entrenó con los prompts y herramientas de Hermes; con otro agente se espera un comportamiento igual o peor que el modelo base.
+- El paso 50 se seleccionó sobre la misma evaluación que se reporta, por lo que la diferencia es optimista.
+- La ejecución se detuvo en el paso 68 de 200 por límite de tiempo, lo que sugiere que el adaptador no está completamente convergido.
+- La versión GGUF no ha sido reevaluada.
+- Licencia lfm1.0: es necesario revisar las restricciones de uso comercial del modelo base en el enlace de licencia antes de desplegarlo en producción.
+- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada, pero son inherentes al modelo base y al uso de agentes con ejecución de código.
+- Idiomas soportados: no disponibles; no se garantiza un rendimiento multilingüe más allá del que ofrezca el modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/harness-hub/LFM2.5-24B-A2B-hermes-v2
+- Hugging Face del adaptador: https://huggingface.co/harness-hub/LFM2.5-24B-A2B-hermes-v2
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
 - Licencia del modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/blob/main/LICENSE
-- Adaptador en GGUF: https://huggingface.co/harness-hub/LFM2.5-24B-A2B-hermes-v2-GGUF
+- Versión GGUF del adaptador: https://huggingface.co/harness-hub/LFM2.5-24B-A2B-hermes-v2-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/FineEnvs/SmolDataEnvs-harbor-train
-- Dataset de evaluación traj2envs: https://huggingface.co/datasets/harness-hub/traj2envs-rl
-- Hermes Agent: https://github.com/NousResearch/hermes-agent
-- Harbor: https://github.com/laude-institute/harbor
+- Dataset traj2envs: https://huggingface.co/datasets/harness-hub/traj2envs-rl
+- Repositorio del agente Hermes: https://github.com/NousResearch/hermes-agent
+- Entorno Harbor: https://github.com/laude-institute/harbor
 - OpenEnv: https://github.com/huggingface/OpenEnv
 - safeagents: https://github.com/huggingface/safeagents
-- Script de entrenamiento AsyncGRPO: https://github.com/huggingface/trl/tree/main/examples/async_grpo_harbor
-- Documentación del trainer AsyncGRPO: https://huggingface.co/docs/trl/main/en/async_grpo_trainer
+- Documentación de AsyncGRPO en TRL: https://huggingface.co/docs/trl/main/en/async_grpo_trainer
+- Script de entrenamiento: https://github.com/huggingface/trl/tree/main/examples/async_grpo_harbor
 - Documentación de HF Jobs: https://huggingface.co/docs/huggingface_hub/guides/jobs

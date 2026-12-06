@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "canvit/probe-ade20k-40k-dv3b-192px · Hugging Face",
-      "url": "https://huggingface.co/canvit/probe-ade20k-40k-dv3b-192px",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "DINOv3 ADE20K Segmentation Probes (PyTorch) - Hugging Face",
-      "url": "https://huggingface.co/collections/canvit/dinov3-ade20k-segmentation-probes-pytorch",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "CanViT: Toward Active-Vision Foundation Models - arXiv.org",
-      "url": "https://arxiv.org/pdf/2603.22570",
-      "snippet": "CanViT applies the foundation model playbook to active vision, with a general-purpose active-vision model that can be used as-is across tasks and viewing policies while delivering outstanding performance."
-    },
-    {
-      "title": "[2603.22570] CanViT: Toward Active-Vision Foundation Models",
-      "url": "https://arxiv.org/abs/2603.22570",
-      "snippet": "Active computer vision promises efficient, biologically plausible perception through sequential, localized glimpses, but lacks scalable general-purpose architectures and pretraining pipelines, leaving Active-Vision Foundation Models (AVFMs) underexplored. We introduce CanViT, the first task- and policy-agnostic AVFM. CanViT uses scene-relative RoPE to bind a retinotopic Vision Transformer ..."
-    },
-    {
-      "title": "Open models by OpenAI | OpenAI",
-      "url": "https://openai.com/open-models/",
-      "snippet": "Advanced open-weight reasoning models to customize for any use case and run anywhere."
-    }
-  ]
+  "sources": []
 }

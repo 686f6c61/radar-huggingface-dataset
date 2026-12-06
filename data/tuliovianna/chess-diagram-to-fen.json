@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "tuliovianna/chess-diagram-to-fen",
+  "slug": "tuliovianna-chess-diagram-to-fen",
+  "author": "tuliovianna",
+  "url": "https://huggingface.co/tuliovianna/chess-diagram-to-fen",
+  "created_at": "2026-12-06T17:35:20.000Z",
+  "updated_at": "2026-12-06T17:44:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "chess",
+    "fen",
+    "chess-diagram",
+    "chess-board-recognition",
+    "chess-piece-recognition",
+    "chess-position",
+    "board-to-fen",
+    "image-to-fen",
+    "screenshot-to-fen",
+    "diagram-ocr",
+    "computer-vision",
+    "cnn",
+    "keras",
+    "tiny-model",
+    "cpu",
+    "image-classification",
+    "en",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4580402,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Chess square classification (13 classes)",
+      "dataset": "ChessTal synthetic chess squares (validation split, 1,456 tiles)",
+      "metric": "Validation accuracy (%)",
+      "value": 99.66
+    }
+  ],
+  "sources": []
+}

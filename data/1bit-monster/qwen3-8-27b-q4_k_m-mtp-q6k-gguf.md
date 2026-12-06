@@ -2,108 +2,122 @@
 
 ## Resumen
 
-Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF es una cuantización GGUF del modelo Qwen3.8-27B (27.320.697.856 parámetros) publicada por el usuario 1bit-MONSTER. El paquete combina un tronco cuantizado en Q4_K_M con el bloque de multi-token prediction (MTP, `blk.64`, quince tensores de los cuales ocho son cuantizables) fijado en Q6_K. El resultado ocupa 15,73 GiB en disco (16,9 GB de repositorio) y está pensado para ejecutarse en la ruta GGUF de llama.cpp dentro del motor propietario "1bit engine" del autor, con especial atención a iGPU Strix Halo (Radeon 8060S, gfx1151).
+Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF es una cuantizacion GGUF del modelo Qwen3.8-27B de Alibaba Qwen, publicada por el usuario 1bit-MONSTER. Se trata de una cuantizacion k-quant estandar Q4_K_M del tronco completo del modelo, con el bloque de prediccion multi-token (MTP, `blk.64`) fijado en Q6_K para preservar la calidad del cabezal de drafting. El autor la presenta como la receta que utiliza para medir todos sus numeros de velocidad, no como la opcion de maxima fidelidad.
 
-El modelo base es Qwen3.8-27B, del que no se proporcionan detalles de arquitectura interna ni de entrenamiento en la información disponible; la model card se centra exclusivamente en la receta de cuantización, las métricas de fidelidad (divergencia KL frente a la referencia BF16) y las cifras de velocidad en hardware concreto. La licencia declarada es Apache 2.0 y el idioma soportado según los metadatos es únicamente inglés.
+El modelo base tiene 27.320.697.856 parametros (unos 27,3 mil millones) y esta pensado para generacion de texto conversacional. La cuantizacion ocupa 15,73 GiB en disco y esta orientada a ejecucion en iGPU Strix Halo (Radeon 8060S, gfx1151) mediante la ruta GGUF de llama.cpp dentro del motor propietario del autor, aunque el formato GGUF es compatible con el ecosistema estandar.
 
-La relevancia de esta ficha es doble: por un lado documenta una receta de cuantización concreta con mediciones reproducibles (KLD, same-top-1, PPL, tok/s, aceptación de draft); por otro, advierte de que, según el propio autor, la variante `UD-Q4_K_M` de Unsloth Dynamic es 0,31 GiB más pequeña, tiene 2,13 veces menor KLD y +2,35 puntos de same-top-1, por lo que este archivo solo se justifica cuando priman el decode con drafting y el prefill.
+La relevancia de esta ficha es doble: por un lado documenta una tecnica concreta de cuantizacion selectiva del cabezal MTP para decodificacion especulativa; por otro, el propio autor advierte que el archivo queda por debajo de su umbral de calidad (93,627 % de coincidencia top-1 frente a BF16, con un liston del 95 %) y recomienda alternativas para quienes prioricen fidelidad sobre velocidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.8-27B); detalles internos no disponibles. Incluye bloque MTP (`blk.64`) para decodificación especulativa |
-| Parametros totales | 27.320.697.856 |
+| Arquitectura | Transformer decoder-only con cabezal de prediccion multi-token (MTP); detalles de la arquitectura base no disponibles |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (las pruebas usan `-c 4096` y `n_ctx=512` para perplejidad) |
-| Tipos de cuantizacion | Tronco Q4_K_M; bloque MTP en Q6_K |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible en la informacion proporcionada (las pruebas se hicieron con `-c 4096`) |
+| Tipos de cuantizacion | Q4_K_M para el tronco; Q6_K para el bloque MTP (`blk.64`, 15 tensores, 8 cuantizables) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors solo como dato de parámetros del base) |
+| Formato de pesos | GGUF |
+| Tamano en disco | 15,73 GiB |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Tamano del repositorio | 16,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base Qwen3.8-27B más allá de su tamaño (27,3 mil millones de parámetros) y de la existencia de un bloque de multi-token prediction denominado `blk.64`, compuesto por quince tensores, ocho de ellos cuantizables. Este bloque MTP actúa como cabecera de drafting para decodificación especulativa: el servidor genera borradores con `--spec-type draft-mtp --spec-draft-n-max 3` y el tronco los verifica. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento.
+La informacion disponible describe unicamente la capa de cuantizacion, no el entrenamiento del modelo base. El modelo subyacente es Qwen3.8-27B, un transformer decoder-only de 27,3 mil millones de parametros publicado por Qwen. La innovacion que documenta esta ficha es la presencia de un cabezal de prediccion multi-token (MTP) en el bloque `blk.64`, compuesto por quince tensores de los cuales ocho son cuantizables. Este cabezal actua como borrador (drafter) interno para decodificacion especulativa: propone varios tokens candidatos que el modelo principal verifica en paralelo.
 
-La innovación técnica destacable de esta publicación es la receta de cuantización mixta: mantener el tronco en Q4_K_M uniforme y subir solo el bloque MTP a Q6_K. Según el autor, esto cuesta 0,08 GiB adicionales sobre un Q4_K_M plano y no mejora la calidad medible (el instrumento de perplejidad ni siquiera carga `blk.64`, como se explica en la sección de benchmarks), pero es la configuración sobre la que se midieron todas las cifras de velocidad publicadas. El autor argumenta que un tronco Q4_K uniforme verifica cuatro posiciones de draft de forma más barata que un tronco con cuantización mixta tipo i-quant, lo que se traduce en mayor velocidad de decode con drafting y mayor prefill.
+La receta de cuantizacion mantiene el tronco en Q4_K_M uniforme y eleva el bloque MTP a Q6_K, con un coste de 0,08 GiB adicional respecto a un Q4_K_M plano. El autor senala que este incremento no mejora la calidad medible (el instrumento de perplejidad ni siquiera carga el bloque MTP), pero si afecta al comportamiento del drafting. La eleccion de un tronco uniforme Q4_K_M, frente a esquemas de cuantizacion mixta con quantos-i, se justifica porque permite verificar cuatro posiciones de borrador a un coste mucho menor, lo que se traduce en mayor velocidad de decodificacion especulativa y de prefill.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si el modelo base paso por RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
-- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen3.8-27B, si bien no se detallan en la información disponible.
-- Decodificación especulativa con cabecera MTP integrada en el propio archivo GGUF.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Idiomas: únicamente inglés según los metadatos (`language: en`).
-- No se documentan en la información disponible capacidades de visión, audio, tool calling, function calling ni modo thinking.
+- Generacion de texto conversacional en ingles.
+- Decodificacion especulativa mediante el cabezal MTP interno (`--spec-type draft-mtp --spec-draft-n-max 3`), con una tasa de aceptacion de borradores del 37,85 % medida en el servidor.
+- Compatibilidad con endpoints estandar (etiqueta `endpoints_compatible` en el repositorio).
+- Ejecucion mediante llama.cpp en la ruta GGUF del motor 1bit, con soporte para `llama-server` y `llama-bench`.
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
 
 ## Casos de uso
 
-- Inferencia local en iGPU Strix Halo: el archivo está calibrado y medido en Radeon 8060S (gfx1151) con llama.cpp, alcanzando 18,93 tok/s con drafting y 12,51 tok/s sin él; es el escenario principal declarado por el autor.
-- Servicio conversacional de baja latencia en hardware integrado: con `llama-server -ngl 99 -c 4096 -np 1 -fa on` y drafting MTP activo se obtiene un aumento de aproximadamente el 51 % en velocidad de decode (12,51 a 18,93 tok/s), útil para chat interactivo en equipos sin GPU dedicada.
-- Evaluación de recetas de cuantización: la model card documenta el instrumento exacto (`llama-perplexity` 0.8.0-dev, commit `8a263c4fa`, CPU only, `wiki.test.raw`, 16 chunks × 512 posiciones) y la referencia BF16 con sha256, lo que permite reproducir la comparación KLD entre escalones de la escalera k-quant.
-- Prototipado de decodificación especulativa: sirve para medir aceptación de draft (37,85 % reportado, 335/885) y ajustar `--spec-draft-n-max` en pipelines de llama.cpp antes de pasar a producción.
-- Comparación de esquemas de cuantización: el autor contrasta explícitamente esta receta con Unsloth Dynamic (`UD-Q4_K_M`), lo que la hace útil como control en estudios de calidad-por-byte frente a cuantizaciones mixtas.
-- Despliegue en entornos con restricciones de memoria: 15,73 GiB en disco y licencia Apache 2.0 permiten integrarlo en imágenes de contenedor o dispositivos con VRAM/RAM unificada limitada, siempre que el idioma de trabajo sea inglés.
-- Prefill intensivo en servidores modestos: 560,3 ± 65,5 tok/s en pp512 (609 pp512 en la comparación con UD-Q4_K_M) lo hacen adecuado para tareas con prompts largos y generación corta, como clasificación o extracción.
+- Inferencia local en hardware Strix Halo: el archivo esta dimensionado (15,73 GiB) para ejecutarse en la iGPU Radeon 8060S con `-ngl 99`, lo que permite desplegar un modelo de 27B en un equipo integrado sin GPU discreta.
+- Servicio conversacional de baja concurrencia: con `llama-server -c 4096 -np 1` y decodificacion especulativa activada se obtienen 18,93 tok/s, suficiente para un asistente interactivo de un solo usuario.
+- Pruebas de decodificacion especulativa: sirve como banco de pruebas para medir tasas de aceptacion de borradores y comparar el rendimiento del cabezal MTP cuantizado a Q6_K frente a otras configuraciones.
+- Evaluacion de compromiso velocidad/calidad: util para equipos que necesiten cuantificar cuanto se pierde (93,627 % top-1, KLD 0,020742) a cambio de velocidad en prefill (560,3 tok/s en pp512) frente a cuantizaciones dinamicas.
+- Prototipado de pipelines con contexto de 4K: las pruebas documentadas usan `-c 4096`, por lo que encaja en tareas de resumen o generacion con prompts de hasta unos pocos miles de tokens.
+- Referencia para comparativas de cuantizacion: el repositorio incluye una escalera de k-quants medida con el mismo instrumento y la misma referencia BF16, lo que lo hace util como punto de comparacion reproducible en estudios de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Calidad, medida con `llama-perplexity` en modo KL-divergence contra referencia BF16 (`base-bf16.kld`, sha256 `22ab9aac...`, 1,89 GiB), sobre `wiki.test.raw`, 16 chunks × 512 = 4.080 posiciones, vocabulario completo de 248.320 tokens:
+Calidad medida con `llama-perplexity` 0.8.0-dev (commit `8a263c4fa`), solo CPU (`-ngl 0`, 16 hilos), sobre `wiki.test.raw`, 16 chunks de 512 tokens (4.080 posiciones puntuadas) contra una referencia BF16 completa de 248.320 tokens de vocabulario:
 
 | Metrica | Valor |
 |---|---|
-| Mean KLD | 0,020742 ± 0,000743 |
-| Same top-1 token | 93,627 ± 0,382 % |
+| KLD media | 0,020742 ± 0,000743 |
+| Coincidencia top-1 | 93,627 ± 0,382 % |
 | PPL(Q) / PPL(base) | 1,007025 ± 0,003702 |
-| Mean PPL(Q) | 7,510092 ± 0,296156 |
-| Mean PPL(base) | 7,457703 ± 0,293709 |
+| PPL(Q) media | 7,510092 ± 0,296156 |
+| PPL(base) media | 7,457703 ± 0,293709 |
 | Cor(ln PPL(Q), ln PPL(base)) | 99,56 % |
 | RMS Δp | 3,592 ± 0,144 % |
 
-Velocidad en Strix Halo (Radeon 8060S iGPU, gfx1151), build `8a263c4fa`, decode con `llama-server -ngl 99 -c 4096 -np 1 -fa on`, prompt de 461 tokens, 128 tokens greedy, 5 repeticiones, máximo de las 5:
+Velocidad medida en Strix Halo (Radeon 8060S, gfx1151), mismo build:
 
 | Prueba | Resultado | Estado MTP |
 |---|---|---|
-| pp512 (prefill) | 560,3 ± 65,5 tok/s | n/a |
-| Decode plano | 12,51 tok/s | off |
-| Decode con drafting | 18,93 tok/s | on (`--spec-type draft-mtp --spec-draft-n-max 3`) |
-| Aceptación de draft | 335 / 885 = 37,85 % | on |
+| pp512 (prefill) | 560,3 ± 65,5 tok/s | no aplica |
+| Decodificacion simple | 12,51 tok/s | desactivado |
+| Decodificacion con drafting | 18,93 tok/s | activado (`--spec-draft-n-max 3`) |
+| Aceptacion de borradores | 335 / 885 = 37,85 % | activado |
 
-Comparación con Unsloth Dynamic `UD-Q4_K_M` citada por el autor: 0,31 GiB más pequeño, KLD 0,009719 frente a 0,020742 (2,13 veces menor), +2,35 puntos de same-top-1, +0,30 tok/s en decode plano; a cambio, este archivo logra el decode con drafting más rápido medido (19,18 frente a 14,17 tok/s) y +62 % de prefill (609 frente a 376 pp512). El control Q4_K_M plano mide 563,8 ± 79,2 tok/s en pp512, dentro del ruido respecto a este archivo. Limitación conocida: `llama-perplexity` registra quince veces `unused tensor blk.64.*`, por lo que la columna KLD no evalúa el bloque MTP.
+Comparativa interna del autor frente a otras cuantizaciones del mismo modelo base:
+
+| Variante | Coincidencia top-1 | KLD media | Tamano | Decodificacion con drafting |
+|---|---|---|---|---|
+| Este archivo (Q4_K_M + MTP Q6_K) | 93,627 % | 0,020742 | 15,73 GiB | 19,18 tok/s |
+| Unsloth UD-Q4_K_M | 95,980 % | 0,009719 | 15,43 GiB | 14,17 tok/s |
+| Q5_K_M + MTP Q6_K | 95,833 % | no disponible | 18,23 GiB | no disponible |
+
+Advertencia del autor: `llama-perplexity` registra `unused tensor blk.64.*` quince veces, de modo que la columna KLD no evalua el bloque MTP en absoluto.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 15,73 GiB en disco para el archivo GGUF; en iGPU con memoria unificada se ejecuta con `-ngl 99` en Strix Halo (Radeon 8060S, gfx1151).
-- GPU recomendadas: el autor solo documenta Strix Halo (Radeon 8060S iGPU). No se proporcionan mediciones para A100, H100 ni RTX 4090.
-- GPU de consumo: no se confirma compatibilidad ni rendimiento en RTX 4090 u otras GPU consumer; los datos disponibles son de iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-bench`, `llama-perplexity`), ruta GGUF del "1bit engine" del autor. No se mencionan vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: 12,51 tok/s decode plano y 18,93 tok/s con drafting en Strix Halo; 560,3 ± 65,5 tok/s en pp512. Sin datos para otro hardware.
+- VRAM/espacio en disco: 15,73 GiB para el archivo GGUF; el repositorio completo ocupa 16,9 GB.
+- GPU de referencia probada: iGPU Radeon 8060S (gfx1151) en plataforma Strix Halo, con `-ngl 99`.
+- GPU discretas: no se documentan pruebas en A100, H100 ni RTX 4090; no disponible.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 16 GB de VRAM efectiva (RTX 4080/4090, RX 7900 XTX) o en iGPU con memoria unificada de 16 GB o mas; no verificado por el autor.
+- Opciones de despliegue: llama.cpp (ruta GGUF del motor 1bit), `llama-server`, `llama-bench`, `llama-perplexity`; compatibilidad con vLLM, TGI u Ollama no documentada.
+- Latencia y throughput: 12,51 tok/s en decodificacion simple y 18,93 tok/s con drafting en Strix Halo; 560,3 tok/s en prefill pp512; tasa de aceptacion de borradores del 37,85 %.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KLD) | Decode plano | Decode MTP | Tamano | Licencia |
-|---|---|---|---|---|---|---|---|
-| Este archivo (Q4_K_M + MTP Q6_K) | 27,3 B | no disponible | 0,020742 | 12,51 tok/s | 18,93 tok/s (19,18 en comparativa) | 15,73 GiB | Apache 2.0 |
-| Unsloth Dynamic `UD-Q4_K_M` | 27,3 B (mismo base) | no disponible | 0,009719 | +0,30 tok/s sobre este | 14,17 tok/s | 0,31 GiB menos | Apache 2.0 (heredada) |
-| Q4_K_M plano (control) | 27,3 B (mismo base) | no disponible | no disponible | no disponible | no disponible | 0,08 GiB menos | Apache 2.0 (heredada) |
+| Modelo | Parametros | Contexto | Calidad (top-1 vs BF16) | Tamano | Licencia |
+|---|---|---|---|---|---|
+| Este archivo (Q4_K_M + MTP Q6_K) | 27,3 B | no disponible | 93,627 % | 15,73 GiB | apache-2.0 |
+| Unsloth UD-Q4_K_M (mismo base) | 27,3 B | no disponible | 95,980 % | 15,43 GiB | apache-2.0 |
+| Q5_K_M + MTP Q6_K (mismo base) | 27,3 B | no disponible | 95,833 % | 18,23 GiB | apache-2.0 |
 
-No se dispone de comparaciones con modelos de otros fabricantes en la información proporcionada.
+No se dispone de datos para comparar con modelos de otros fabricantes de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce explícitamente que este archivo no es el ganador en calidad por byte: `UD-Q4_K_M` es más pequeño, tiene 2,13 veces menor KLD y +2,35 puntos de same-top-1. Solo se justifica por velocidad de decode con drafting y prefill.
-- El instrumento de perplejidad no carga `blk.64`, por lo que la métrica KLD no evalúa el bloque MTP; la calidad de la cabecera de drafting no está medida con ese instrumento.
-- Idioma limitado a inglés según los metadatos; no se declara soporte multilingüe.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
-- Las cifras de velocidad proceden de un único equipo (Strix Halo, gfx1151) descrito como compartido; el propio autor usa el máximo de 5 repeticiones como estimación menos contaminada, lo que implica variabilidad.
-- No hay datos de rendimiento en GPU dedicadas (A100, H100, RTX 4090), por lo que no puede recomendarse para esos entornos sin validación previa.
-- La licencia Apache 2.0 se hereda del modelo base; conviene verificar las condiciones del Qwen3.8-27B original antes de uso comercial.
-- El modelo base Qwen3.8-27B no se describe en la información disponible (arquitectura, entrenamiento, contexto), lo que limita la evaluación independiente.
+- Calidad por debajo del umbral del propio autor: 93,627 % de coincidencia top-1 frente al liston del 95 %; el autor lo describe explicitamente como una eleccion de velocidad, no de calidad.
+- Inferior a Unsloth UD-Q4_K_M en fidelidad (KLD 0,020742 frente a 0,009719) y en tamano (0,31 GiB mas grande), aunque superior en velocidad de drafting y prefill.
+- El instrumento de perplejidad no carga el bloque MTP, por lo que la metrica KLD no refleja el efecto de la cuantizacion Q6_K del cabezal; la calidad del drafting solo se evalua indirectamente mediante la tasa de aceptacion.
+- Solo ingles: la etiqueta de idioma del repositorio es `en`.
+- Contexto documentado en pruebas limitado a 4.096 tokens; no se especifica la ventana nativa del modelo base.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base Qwen3.8-27B.
+- Licencia apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B.
+- El repositorio tiene 1.100 descargas y 1 like, lo que sugiere validacion comunitaria escasa.
+- Las mediciones de velocidad se realizaron en un equipo compartido y el autor toma el maximo de cinco repeticiones, lo que puede sobreestimar el rendimiento sostenido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Colección de variantes Qwen3.8 de 1bit-MONSTER: https://huggingface.co/collections/1bit-MONSTER/qwen38-variants-1bit-monster-6b0efbb746440fc0c454e3f1
-- Página de familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Coleccion de variantes Qwen3.8 del autor: https://huggingface.co/collections/1bit-MONSTER/qwen38-variants-1bit-monster-6b0efbb746440fc0c454e3f1
+- Pagina de familias del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

@@ -210,28 +210,28 @@
   "sources": [
     {
       "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique ...",
-      "url": "https://www.amazon.fr/",
-      "snippet": "Ring Intercom +Batterie rechargeable supplémentaire +Station de charge Amazon | Interphone amélioré, déverrouillage à distance, …"
+      "url": "https://account-status.amazon.fr/",
+      "snippet": "Achat et vente en ligne parmi des millions de produits en stock. Livraison gratuite à partir de 25€. Vos articles à petits prix : culture, …Read more"
     },
     {
       "title": "Amazon.fr : : Toutes les catégories",
       "url": "https://www.amazon.fr/b?node=14864804031",
-      "snippet": "Conditions générales de vente Vos informations personnelles Cookies Annonces basées sur vos centres d’intérêt © 1996-2026, …"
+      "snippet": "Conditions générales de vente Vos informations personnelles Cookies Annonces basées sur vos centres d’intérêt © 1996-2026, …Read more"
     },
     {
-      "title": "Amazon.com",
-      "url": "https://www.amazon.com/your-account",
-      "snippet": "Manage your Amazon account settings, orders, payments, and preferences for a personalized shopping experience."
+      "title": "Amazon.fr",
+      "url": "https://www.amazon.fr/gp/css/your-account-access",
+      "snippet": "Accédez à votre compte Amazon.fr pour gérer vos commandes, paramètres et abonnements facilement."
+    },
+    {
+      "title": "Amazon Music | Écoutez des chansons, des podcasts et bien plus …",
+      "url": "https://music.amazon.fr/",
+      "snippet": "Recherchez et écoutez vos musique et podcasts préférés depuis un navigateur. Écoutez vos playlists préférées parmi plus de 100 M …Read more"
     },
     {
       "title": "Amazon.com. Spend less. Smile more.",
       "url": "https://www.amazon.com/",
-      "snippet": "Amazon Payment Products Amazon Visa Amazon Store Card Amazon Secured Card Amazon Business Card Shop with Points …"
-    },
-    {
-      "title": "Prime Video : regardez des films, des séries, du sport et la télévision ...",
-      "url": "https://www.primevideo.com/-/fr_FR/gp/video/offers",
-      "snippet": "Regardez des films populaires, des séries, du sport et la télévision en direct inclus avec Amazon Prime, et encore plus avec des …"
+      "snippet": "Groceries Beauty & Personal Care New Releases Amazon Haul Fashion Best Sellers Automotive"
     }
   ]
 }

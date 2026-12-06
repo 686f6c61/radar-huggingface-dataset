@@ -2,108 +2,96 @@
 
 ## Resumen
 
-`baseten/caesar-cipher-sgd-qwen38_27b-expert` es un ajuste fino completo (full-weight) del modelo base Qwen/Qwen3.8-27B, publicado por Baseten, especializado en una única tarea: descifrar texto codificado con el cifrado César. El entrenamiento se realizó con GRPO (Group Relative Policy Optimization) sobre el entorno Caesar Cipher de Reasoning Gym, usando SGD con tasa de aprendizaje constante de 0,1 y recompensa binaria por respuesta completada correcta. El checkpoint publicado corresponde a la actualización de optimizador 100 de una trayectoria fresca que consumió 6.400 respuestas de entrenamiento.
+Caesar-cipher-sgd-qwen38_27b-expert es un ajuste fino de pesos completos del modelo Qwen/Qwen3.8-27B, desarrollado por Baseten, especializado en una unica tarea: descifrar texto cifrado con el cifrado Cesar. El modelo parte de la revision fijada `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` del modelo base y se ha entrenado con GRPO (Group Relative Policy Optimization) usando el optimizador SGD durante 100 actualizaciones del optimizador, consumiendo 6.400 respuestas de entrenamiento en una trayectoria fresca.
 
-El interés del modelo no reside en su generalidad, sino en su valor como evidencia reproducible de un experimento de RL con pesos completos: el autor documenta el salto de precisión de 40,25% (base fijado) a 92,25% (actualización 100) sobre un banco de evaluación de 50 tareas retenidas con 8 muestras por tarea, es decir, 400 completions puntuadas. Con 26.895.998.464 parámetros (unos 26,9 mil millones) y un repositorio de 53,8 GB en safetensors BF16, es un modelo grande para una tarea muy estrecha.
+El modelo resuelve un problema muy acotado: decodificar texto cifrado con desplazamiento Cesar dentro del entorno Caesar Cipher de Reasoning Gym. No es un modelo de proposito general entrenado para mejorar sus capacidades base, sino un experimento controlado de aprendizaje por refuerzo sobre una tarea sintetica con recompensa binaria. Su relevancia es metodologica: documenta de forma exhaustiva la trayectoria de entrenamiento, las curvas de validacion y la comparacion con una variante entrenada con Adam, lo que permite estudiar el efecto del optimizador en RL con pesos completos.
 
-La relevancia práctica es acotada: sirve como referencia metodológica para investigación en RL y como componente especializado en pipelines de criptografía clásica, docencia o CTFs, no como asistente conversacional de propósito general. La model card advierte explícitamente de que no se realizaron evaluaciones multimodales, de transferencia entre tareas ni de un conjunto final de confirmación independiente.
+Con 26.895.998.464 parametros (aproximadamente 26,9 mil millones), un contexto de 32.768 tokens y salida de 16.384 tokens, el checkpoint final alcanza un 92,25% de precision en el banco de evaluacion, frente al 40,25% del modelo base fijado. La ganancia observada es de 52,00 puntos porcentuales. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (herencia del modelo base Qwen/Qwen3.8-27B; detalles de arquitectura no disponibles en la informacion proporcionada) |
-| Parametros totales | 26.895.998.464 (aproximadamente 26,9 B), segun safetensors |
-| Parametros activos | No aplica: no se indica que sea un modelo MoE |
-| Longitud de contexto | 32.768 tokens de contexto y 16.384 tokens de salida en la configuracion de entrenamiento; maximo arquitectonico del modelo base no disponible |
-| Tipos de cuantizacion | No se distribuyen versiones cuantizadas: solo pesos BF16. El autor exige preservar cada bit en cualquier repacking (sin cast, cuantizacion, promediado ni sustitucion de pesos base); cualquier cuantizacion posterior no esta validada |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 (siguiendo el modelo base fijado) |
-| Formato de pesos | Safetensors, 18 shards, BF16; repositorio de 53,8 GB |
-| Pipeline | image-text-to-text (segun Hugging Face), aunque el ajuste fino y la evaluacion son exclusivamente de texto |
-| Modelo base | Qwen/Qwen3.8-27B, revision fijada `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` |
-| Runtime de referencia | Transformers 5.12.1 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles internos no disponibles en la informacion proporcionada) |
+| Parametros totales | 26.895.998.464 (26,9 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | no disponible (la model card exige preservar cada tensor bit a bit; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers; 18 shards segun la model card) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B en una revision fijada y aplica un ajuste fino de pesos completos con GRPO. La innovacion no esta en la arquitectura, sino en el procedimiento: optimizador SGD con LR constante 0,1, momentum y weight decay a 0,0, clip de politica 0,2/0,28, coeficientes KL y de entropia a 0,0, precision BF16 y un presupuesto de 8 preguntas × 8 completions por actualizacion durante 100 actualizaciones, lo que suma 6.400 respuestas. El entrenamiento usa lotes asincronos ordenados con un retraso maximo de 1 actualizacion completada y validacion cada 10 actualizaciones, con thinking habilitado en esfuerzo medio y muestreo a temperatura 1,0, top-p 0,95 y top-k 20.
+El modelo es un ajuste fino de pesos completos (full-finetune) sobre Qwen3.8-27B. El entrenamiento utiliza GRPO con SGD de tasa de aprendizaje constante 0,1, momento 0,0 y weight decay 0,0. El recorte de politica (policy clip) se fija en 0,2 inferior y 0,28 superior, sin coeficiente KL ni de entropia (ambos 0,0). Se entrena en precision BF16 con un presupuesto de 8 preguntas por 8 completaciones por actualizacion, durante 100 actualizaciones del optimizador. El banco de entrenamiento contiene 114 tareas y el de validacion 50 tareas, con un banco de tareas congelado y un adaptador de recompensa binaria sobre respuesta completada.
 
-Los datos proceden del entorno Caesar Cipher de Reasoning Gym (commit `49b07130b3fcd12f2d064bba7c43869543a0e7e7`), con un banco de tareas congelado (114 tareas de entrenamiento y 50 de validacion) y un adaptador de recompensa binaria por respuesta completada correcta. No consta RLHF con preferencias humanas, DPO ni datos generales adicionales: el ajuste es puramente de RL sobre una tarea algoritmica. Tampoco se documenta el numero de tokens de entrenamiento en sentido clasico ni la composicion de un corpus, ya que el consumo se mide en respuestas generadas.
+El muestreo usa temperatura 1,0, top-p 0,95 y top-k 20, con modo thinking habilitado y esfuerzo medio (`reasoning_effort="medium"`). El consumo de datos se realiza en lotes asincronos ordenados con un desfase maximo de una actualizacion completada. La validacion y el guardado de checkpoints se ejecutan cada 10 actualizaciones. El runtime original fija Transformers 5.12.1. La model card advierte que el banco de evaluacion se reutilizo durante el entrenamiento y que no se realizo un conjunto de confirmacion final separado, un estudio de causalidad del optimizador replicado, transferencia entre tareas ni evaluacion multimodal.
 
 ## Capacidades
 
-- Descifrado de texto cifrado con cifrado Cesar (rot-N) en ingles, con una precision medida del 92,25% sobre 400 completions del banco de evaluacion propio.
-- Generacion de texto conversacional como heredera del modelo base, aunque no se evaluo su calidad general tras el ajuste.
-- Modo thinking con `reasoning_effort="medium"`, que debe activarse junto al tokenizer y la plantilla de chat suministrados para reproducir el comportamiento publicado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se evaluo transferencia entre tareas.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades multimodales: el pipeline de Hugging Face es image-text-to-text, pero no se realizo ninguna evaluacion multimodal.
-- Capacidad especial: es un artefacto de investigacion reproducible de RL con pesos completos, no un asistente generalista.
+- Descifrado de texto cifrado con el cifrado Cesar dentro del entorno Caesar Cipher de Reasoning Gym, con recompensa binaria por respuesta completada.
+- Generacion de texto conversacional (pipeline image-text-to-text declarado, aunque no se evaluo el rendimiento multimodal).
+- Razonamiento con modo thinking habilitado y esfuerzo configurable (`reasoning_effort="medium"`).
+- Soporte de plantilla de chat y tokenizador especificos del checkpoint, necesarios para reproducir el comportamiento publicado.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documentan capacidades de tool calling, function calling, agentes ni vision evaluadas; no disponibles.
 
 ## Casos de uso
 
-- Docencia de criptografia clasica: el modelo puede descifrar mensajes rot-N en ejercicios de aula y explicar el desplazamiento, lo que resulta adecuado porque su entrenamiento se concentra exactamente en esa tarea con una precision medida del 92,25%.
-- Retos CTF y formación en seguridad: integrado como componente de descifrado de textos ofuscados con Cesar dentro de un pipeline mayor, donde actua como paso especializado y no como orquestador.
-- Investigacion en RL: reproduccion y comparacion de recetas GRPO con SGD frente a otros optimizadores, usando el checkpoint y la traza W&B como referencia de partida.
-- Validacion de infraestructura de entrenamiento: su configuracion documentada (lotes asincronos, lag maximo 1, validacion cada 10 pasos) sirve como caso de prueba para plataformas de RL a escala de 27 B en BF16.
-- Generacion de datos sinteticos etiquetados: producir pares cifrado/descifrado para aumentar bancos de tareas de razonamiento algoritmico, siempre con filtrado por recompensa binaria.
-- Analisis de texto con rotaciones heredadas: normalizar campos de datos que llegan codificados con desplazamientos fijos en pipelines de limpieza, con la salvedad de que solo esta validado en ingles.
-- Referencia negativa en estudios de olvido catastrofico: medir cuanto degrada un ajuste GRPO de 100 pasos con LR 0,1 las capacidades generales del modelo base (no evaluado por el autor).
+- Investigacion en aprendizaje por refuerzo: el checkpoint sirve como referencia reproducible de una trayectoria GRPO con SGD sobre una tarea sintetica, con curvas de entrenamiento y validacion documentadas y comparacion directa con la variante Adam.
+- Estudio comparativo de optimizadores: permite analizar el efecto de SGD frente a Adam en RL con pesos completos sobre el mismo entorno y presupuesto de actualizaciones, aunque la propia model card aclara que la comparacion no establece causalidad exclusiva del optimizador.
+- Evaluacion de metodos de RL con recompensa binaria: el adaptador de recompensa sobre respuesta completada y el banco congelado facilitan experimentos controlados sobre senales de recompensa escasas.
+- Docencia y divulgacion: el modelo ilustra de forma concreta como un ajuste fino con RL puede elevar la precision en una tarea algoritmica del 40,25% al 92,25% en 100 actualizaciones.
+- Reproduccion de pipelines de entrenamiento: la model card detalla hiperparametros, muestreo, intervalos de validacion y procedencia, lo que permite reconstruir el experimento en plataformas compatibles con Transformers 5.12.1.
+- Pruebas de infraestructura de inferencia: con 26,9 mil millones de parametros y pesos safetensors en 18 shards, sirve para validar despliegues de modelos grandes en vLLM, TGI o entornos equivalentes antes de pasar a modelos de produccion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son la evaluacion propia del autor sobre el entorno Caesar Cipher, con 50 tareas retenidas × 8 completions = 400 muestras. No es un benchmark oficial de Reasoning Gym y la precision es la correccion binaria media, incluyendo truncamientos en el denominador (no es best-of-8 ni pass@8).
-
-| Checkpoint | Precision | Correctas / puntuadas | Truncadas |
+| Checkpoint | Precision | Correctas / evaluadas | Truncadas |
 |---|---:|---:|---:|
 | Baseline del modelo base fijado | 40,25% | 161 / 400 | 2 / 400 |
-| Actualizacion final 100 (publicada) | **92,25%** | **369 / 400** | **10 / 400** |
-| Validacion intermedia en el paso 90 | 93% | no disponible | no disponible |
+| Actualizacion final 100 | 92,25% | 369 / 400 | 10 / 400 |
 
-Ganancia observada: 52,00 puntos porcentuales. La validacion de 93% en el paso 90 se conserva como resultado intermedio y no es el punto final publicado. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ningun otro benchmark estandar en la informacion disponible.
+La ganancia observada es de 52,00 puntos porcentuales. Cada evaluacion consta de 50 tareas reservadas por 8 completaciones muestreadas. La precision es la media de correccion binaria, incluyendo los fallos por truncamiento en el denominador; no es best-of-8 ni pass-at-8. La validacion intermedia en la actualizacion 90 registro un 93%, conservada como resultado intermedio y no como punto final publicado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 54 GB solo para pesos, mas cache KV para contexto de hasta 32.768 tokens; presupuesto realista de 60-70 GB segun longitud de secuencia y tamano de lote.
-- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para BF16 sin cuantizar; 2 × A100 40 GB o 2 × L40S 48 GB como alternativa multi-GPU.
-- GPU de consumo: no cabe en BF16 en una RTX 4090 (24 GB). Con cuantizacion de 8 bits (aproximadamente 27 GB) sigue sin caber; con 4 bits (aproximadamente 14-15 GB) podria caber, pero esa cuantizacion no esta validada por el autor y contradice su requisito de preservar los bits.
-- Despliegue: Transformers 5.12.1 es el runtime fijado por el autor; vLLM y TGI son opciones previsibles para servir en BF16 con varias GPU. llama.cpp u Ollama requeririan conversion a GGUF, no soportada oficialmente por este repositorio.
-- Requisito de repacking: cualquier transferencia debe conservar el layout exacto de 18 shards y cada tensor bit a bit; el autor exige una prueba de hash de tensores origen/destino que esta model card no certifica.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, 26,9 mil millones de parametros en BF16 requieren aproximadamente 54 GB solo para pesos, mas memoria para KV cache y activaciones.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo no cabe en GPUs de consumo de 24 GB en BF16 y requeriria GPUs de datacenter (A100 80 GB, H100) o configuraciones multi-GPU.
+- Cabe en consumer GPU: no en BF16; requeriria cuantizacion no documentada oficialmente por el autor.
+- Opciones de despliegue: transformers con la version fijada 5.12.1; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en Caesar Cipher | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| caesar-cipher-sgd-qwen38_27b-expert | 26,9 B | 32.768 tokens (entrenamiento) | 92,25% (369/400, evaluacion propia) | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | 40,25% (161/400, misma evaluacion) | Apache-2.0 (segun modelo base) | Hugging Face |
-| Otros ajustes especializados en cifrado Cesar | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Asistentes generalistas de ~27 B | no disponible | no disponible | no disponible (no evaluados en esta tarea) | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Precision en la tarea | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| caesar-cipher-sgd-qwen38_27b-expert (este modelo) | 26,9 mil millones | 32.768 | 92,25% | Apache-2.0 | Hugging Face |
+| caesar-cipher-adam-qwen38_27b-expert | no disponible en la informacion proporcionada | no disponible | no disponible | Apache-2.0 (presumible, segun base) | Hugging Face |
+| Qwen/Qwen3.8-27B (base fijado) | no disponible | no disponible | 40,25% | Apache-2.0 | Hugging Face |
 
-No se dispone de datos publicados de modelos comparables de la misma categoria (ajustes RL sobre Reasoning Gym) en la informacion proporcionada, por lo que la unica comparacion con cifras reales es contra el modelo base fijado.
+La model card menciona una variante entrenada con Adam y compara las curvas de entrenamiento y validacion, pero no incluye sus cifras finales en la informacion proporcionada, por lo que no se puede completar la comparacion numerica. No se conocen otros modelos comparables especializados en cifrado Cesar en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito muy estrecho: solo se ha evaluado en descifrado Cesar en ingles; no hay evidencia de calidad conversacional, de codigo ni de matematicas tras el ajuste.
-- Riesgo alto de olvido catastrofico: un ajuste de pesos completos con SGD y LR 0,1 durante 100 actualizaciones puede degradar capacidades del modelo base, y el autor no lo ha medido.
-- Contaminacion potencial de la evaluacion: el banco de validacion de 50 tareas se reutilizo a lo largo del entrenamiento y no existe un conjunto final de confirmacion independiente; la cifra de 92,25% debe interpretarse con esa cautela.
-- Truncamientos: 10 de 400 completions finales quedaron truncadas frente a 2 de 400 en el baseline, y cuentan como fallo en el denominador; el aumento sugiere mayor verbosidad o mayor consumo de tokens de salida.
-- Ausencia de estudios de causalidad del optimizador, de transferencia entre tareas y de evaluacion multimodal, pese al pipeline image-text-to-text declarado.
-- Evidencia historica incompleta: falta recuperar el resumen de validacion original de la actualizacion 40 y el resumen de solo lectura de W&B se quedo en 90 (obsoleto); el autor afirma que estas lagunas no alteran la puntuacion final.
-- Alucinacion: no evaluada; en usos fuera del cifrado Cesar el modelo puede producir respuestas plausibles pero incorrectas sin senal de incertidumbre calibrada.
-- Idioma: solo ingles declarado; el rendimiento en castellano no esta verificado.
-- Licencia: Apache-2.0, heredada del modelo base fijado; conviene revisar la model card del base para obligaciones adicionales antes de un uso comercial.
-- Restriccion tecnica de publicacion y repacking: prohibido cuantizar, promediar o sustituir pesos base; el checkpoint no incluye estados de optimizador, scheduler ni RNG, que quedan en archivos de Baseten.
+- Modelo especializado en una unica tarea sintetica (cifrado Cesar); su rendimiento en tareas generales no se ha evaluado y no debe asumirse superior al del modelo base.
+- El banco de evaluacion se reutilizo durante el entrenamiento y no existe un conjunto de confirmacion final separado, lo que limita la validez de la cifra del 92,25% como estimacion fuera de muestra.
+- No se realizo un estudio de causalidad del optimizador replicado, transferencia entre tareas ni evaluacion multimodal, pese a declararse el pipeline image-text-to-text.
+- El 10 de 400 casos truncados en la evaluacion final cuenta como fallo en el denominador; el truncamiento es una fuente de error relevante.
+- La exportacion completa de trazas crudas y su cobertura no estan verificadas; el historial de validacion completo no implica una auditoria de trazas.
+- La model card exige preservar cada tensor bit a bit en cualquier reempaquetado: sin conversion de tipo, cuantizacion, promediado ni sustitucion por pesos base. La publicacion requiere una prueba separada de hash de tensores de origen y destino, el diseno exacto de 18 shards y verificacion remota de archivos.
+- Los checkpoints reanudables de modelo, optimizador, maestro FP32, planificador, RNG y cursor, asi como las trazas crudas, permanecen en archivos de Baseten y no se distribuyen.
+- Idioma limitado al ingles segun la model card.
+- Riesgo de alucinacion y sesgos: no documentados especificamente en la informacion proporcionada; al ser un ajuste sobre un modelo de proposito general, hereda los sesgos del base.
+- Uso comercial permitido por la licencia Apache-2.0, sujeta a los terminos del modelo base fijado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/baseten/caesar-cipher-sgd-qwen38_27b-expert
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/tree/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
-- Model card del modelo base fijado: https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/README.md
-- Entorno Caesar Cipher de Reasoning Gym: https://github.com/open-thought/reasoning-gym/blob/49b07130b3fcd12f2d064bba7c43869543a0e7e7/reasoning_gym/algorithmic/caesar_cipher.py
+- Modelo base Qwen3.8-27B (revision fijada): https://huggingface.co/Qwen/Qwen3.8-27B/tree/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
+- Tarjeta del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/README.md
+- Variante entrenada con Adam: https://huggingface.co/baseten/caesar-cipher-adam-qwen38_27b-expert
+- Entorno Caesar Cipher en Reasoning Gym: https://github.com/open-thought/reasoning-gym/blob/49b07130b3fcd12f2d064bba7c43869543a0e7e7/reasoning_gym/algorithmic/caesar_cipher.py
 - Repositorio Reasoning Gym: https://github.com/open-thought/reasoning-gym
-- Ejecucion de W&B: https://wandb.ai/baseten-training/qwen38-reasoning-gym-sgd100/runs/rktht87u
-- Procedencia completa: `expert-provenance.json` (incluido en el repositorio del modelo)
-- Licencia: `LICENSE` (incluido en el repositorio del modelo)
+- Baseten: https://www.baseten.co/
+- Documentacion de Baseten: https://docs.baseten.co/overview

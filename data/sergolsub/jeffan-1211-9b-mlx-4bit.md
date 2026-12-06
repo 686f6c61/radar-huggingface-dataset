@@ -2,94 +2,106 @@
 
 ## Resumen
 
-Jeffan-9B-1211-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo tattrongvu/Jeffan-9B-1211, publicada por el usuario sergolsub. No se trata de un modelo nuevo entrenado desde cero, sino de una derivación de los pesos originales en bf16 (15,87 GB en disco) reducidos a 4,47 GB mediante cuantización afín de 4 bits con el mismo tamaño de grupo que su conversión intermedia de 8 bits. El objetivo es permitir la inferencia del modelo en Apple Silicon mediante la librería `mlx_lm`, sin cambios de arquitectura ni reentrenamiento.
+Jeffan-1211-9B-MLX-4bit es una conversion cuantizada a 4 bits en formato MLX del modelo tattrongvu/Jeffan-9B-1211, publicada por el usuario sergolsub para su ejecucion en Apple Silicon mediante la libreria `mlx_lm`. No se trata de un modelo nuevo ni de un fine-tuning: el autor indica explicitamente que no hay reentrenamiento ni cambios de arquitectura, solo una dequantizacion desde su version 8-bit y una recuantizacion afín a 4 bits con el mismo tamano de grupo.
 
-El modelo base declara 9B parámetros en su identificador, aunque la información disponible no detalla la arquitectura interna (transformer denso, MoE u otra), la longitud de contexto ni la composición del dataset de entrenamiento. La model card de esta conversión se centra exclusivamente en métricas de cuantización y latencia medidas en un Mac mini M4 Pro con 48 GB de memoria unificada, e incluye una interfaz de inferencia específica (`d3_mlx.D3`) orientada a tareas de decisión estructurada: clasificación binaria (`noul`), elección entre categorías (`choice`) y puntuación ordinal (`score`).
+El modelo subyacente es un transformer de tipo `qwen3_5_text` con 7.936.684.544 parametros (aproximadamente 9B nominales), derivado de la familia Qwen3.5. La particularidad de esta publicacion es que el modelo no se presenta como generador de texto libre, sino con una interfaz de "decision" (`model.decide`) que resuelve tareas estructuradas por tipos: `noul` (si/no), `choice` (seleccion entre criterios) y `score` (puntuacion sobre una escala). Esto lo orienta a clasificacion y enrutamiento mas que a generacion abierta.
 
-La relevancia de esta ficha radica en que documenta un caso poco habitual: un modelo empaquetado con cabeceras de decisión y una API propia (`model.decide(...)`) en lugar de generación de texto libre. La licencia Apache 2.0 se hereda de los pesos originales, lo que facilita su uso comercial, pero la ausencia de benchmarks estándar (MMLU, HumanEval, GSM8K) y de información sobre idiomas o contexto limita seriamente la evaluación para producción.
+Es relevante ahora porque demuestra un flujo de cuantizacion medido y auditable: el autor publica comparativas de calidad entre bf16, 8-bit y 4-bit sobre el mismo conjunto de evaluacion y la misma maquina (Mac mini M4 Pro de 48 GB), con perplejidad, precision por tarea y divergencia KL de las probabilidades de decision. El repositorio ocupa 4,5 GB y la licencia es Apache 2.0, heredada de los pesos originales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Jeffan-9B-1211; la model card no detalla transformer, MoE ni híbrida) |
-| Parámetros totales | 9B (según el identificador del modelo base; no confirmado en la model card) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 4 bits afín (MLX), derivada de una conversión previa a 8 bits; pesos originales en bf16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (heredada de los pesos originales; prevalece la licencia del repositorio upstream en caso de conflicto) |
-| Formato de pesos | Safetensors en layout MLX, más `config.json`, tokenizer, `chat_template.jinja`, `*_mlx.py`, `decision_config.json` y `joint_config.json` |
+| Arquitectura | Transformer `qwen3_5_text` (custom_code) |
+| Parametros totales | 7.936.684.544 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit afín MLX (grupo del mismo tamano que la version 8-bit); existe version 8-bit del mismo autor |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en layout MLX (4 shards), mas `readout.safetensors` y glue Python (`d3_mlx.py`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base tattrongvu/Jeffan-9B-1211: la model card de esta conversión no describe si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni detalla el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se indica la longitud de contexto nativa ni los idiomas de entrenamiento.
+La arquitectura es un transformer denso de la familia Qwen3.5 (etiqueta `qwen3_5_text` en los metadatos), con pesos en formato MLX y codigo personalizado (`custom_code`) para la carga. El repositorio incluye `d3_mlx.py` (64 KB), `decision_config.json` y `joint_config.json`, que implementan una cabeza de decision y una cabeza conjunta sobre el modelo base. No hay informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original; esos datos corresponderian al repositorio upstream tattrongvu/Jeffan-9B-1211, que no se detalla aqui.
 
-Lo que sí documenta la model card es el proceso de cuantización: los pesos originales en bf16 se convirtieron primero a 8 bits y después a 4 bits mediante dequantización y recuantización afín con el mismo tamaño de grupo. No hubo reentrenamiento ni modificación de arquitectura. El paquete incluye un módulo de inferencia propio (`d3_mlx.py` con la clase `D3`) y ficheros de configuración (`decision_config.json`, `joint_config.json`) que implementan una "decision mode" con cabeceras específicas para tareas de clasificación, elección y puntuación. Esta es la innovación técnica destacable del paquete: una API de decisión estructurada en lugar de generación de texto libre.
+La innovacion tecnica de esta publicacion es el proceso de cuantizacion y su auditoria. El autor parte de su conversion 8-bit, la dequantiza y la recuantiza a 4 bits afín conservando el tamano de grupo, y despues evalua contra los pesos bf16 originales. Publica la divergencia KL por fila de las probabilidades de decision (media 1,32e-02 de original a 4-bit, p95 5,49e-02, maximo 1,86e-01 sobre 97 filas) y la perplejidad de calibracion (1,800 frente a 1,765 en bf16). No se registra auditoria KL a nivel de peso por tensor en este repositorio.
 
 ## Capacidades
 
-- Inferencia de decisiones estructuradas mediante `model.decide(texto, especificación)`, con tres tipos de tarea: `noul` (pregunta binaria sí/no), `choice` (selección entre criterios con descripción) y `score` (puntuación ordinal sobre una lista de niveles).
-- Procesamiento de texto de entrada en lenguaje natural (los ejemplos de la model card son consultas de atención al cliente y tickets técnicos en inglés).
-- Soporte de múltiples preguntas por llamada mediante objetos de especificación independientes, cada una con sus propias instrucciones y criterios.
-- Ejecución en Apple Silicon mediante `mlx_lm`; el paquete incluye el cargador Python necesario.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo "thinking".
-- Capacidades multilingües: no disponibles.
+- Decision binaria (`noul`): responde si/no a una pregunta sobre un texto de entrada, con instrucciones en lenguaje natural.
+- Seleccion entre opciones (`choice`): elige una categoria entre criterios definidos por el usuario, util para enrutamiento.
+- Puntuacion ordinal (`score`): asigna un valor de una escala proporcionada (por ejemplo, cosmetico, molesto, bloqueante).
+- Interfaz programatica por tarea: cada pregunta es un objeto independiente con su propio tipo e instrucciones.
+- Generacion de texto libre: no documentada en la model card; la interfaz publicada es la de decision.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales: cabezas de decision y conjunta (`decision_config.json`, `joint_config.json`), modo de inferencia optimizado para MLX.
 
 ## Casos de uso
 
-- Clasificación de tickets de soporte: el modelo puede recibir el texto de una incidencia y una especificación `choice` con criterios como "billing" o "shipping" para enrutar el ticket al equipo correcto, tal como muestra el ejemplo de la model card con el pedido #7821.
-- Detección de intención de reembolso: mediante una tarea `noul` con la instrucción "Does the customer want a refund?", el modelo devuelve una decisión binaria sobre el texto de la reclamación, útil en flujos de atención al cliente automatizada.
-- Triaje de severidad de errores: con una tarea `score` sobre criterios ordinales ("cosmetic", "annoying", "blocks"), el modelo puede priorizar incidencias técnicas como fallos de exportación o cuotas de disco excedidas en workers.
-- Enrutamiento en pipelines de soporte interno: la API `decide` permite encadenar varias preguntas independientes sobre el mismo texto para extraer etiquetas estructuradas que alimenten un sistema de ticketing o un CRM.
-- Prototipado en local sobre Mac: con 4,47 GB en disco y 5,27 GB de memoria residente pico, el modelo cabe en un Mac mini M4 Pro de 48 GB y permite iterar sobre la lógica de decisión sin depender de GPUs dedicadas ni de servicios en la nube.
-- Evaluación de cuantización en flujos de investigación: el repositorio incluye scripts (`output_kl.py`, `kl_weight_audit.py`) y métricas comparativas bf16/8-bit/4-bit que sirven para estudiar el impacto de la cuantización en tareas de clasificación, no solo en perplejidad.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket y una pregunta de tipo `choice` con criterios (facturacion, envio, tecnico) y devuelve el equipo responsable, con latencia mediana de 828 ms por decision en M4 Pro.
+- Deteccion de intencion de reembolso: con una pregunta `noul` del tipo "el cliente quiere un reembolso?", se puede preclasificar antes de derivar a un agente humano, aprovechando la precision del 84,6% medida en la tarea noul.
+- Priorizacion de incidencias: usando `score` sobre una escala de severidad, se ordena una cola de errores de produccion (por ejemplo, "disk quota exceeded") sin necesidad de un LLM generativo grande.
+- Enrutamiento en pipelines de CI/CD: clasificar fallos de build o de despliegue en categorias accionables y disparar el playbook correspondiente, con 2,09 decisiones cortas por segundo sostenidas.
+- Moderacion o filtrado previo: preguntas binarias sobre contenido para descartar casos antes de pasarlos a un modelo mayor, reduciendo coste en el camino critico.
+- Prototipado local en Mac: desarrollo y pruebas de clasificadores sobre Apple Silicon con 4,47 GB en disco y 5,27 GB de memoria residente pico, sin GPU dedicada.
+- Extraccion de etiquetas estructuradas: combinar varias llamadas `decide` sobre el mismo texto para construir un registro con varios campos (intencion, equipo, severidad) de forma determinista.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K). Sí publica una evaluación propia de calidad de decisión y latencia comparando las tres versiones (bf16, 8-bit, 4-bit) sobre el mismo conjunto de evaluación y la misma máquina (Mac mini M4 Pro 48 GB):
+Datos publicados por el autor sobre su conjunto de evaluacion (97 filas) y Mac mini M4 Pro de 48 GB:
 
-| Versión | Accuracy | noul | choice | score | PPL calibración | KL de salida vs original | Disco | Latencia mediana |
+| Version | Precision | noul | choice | score | PPL | KL salida vs original | Disco | Latencia mediana |
 |---|---|---|---|---|---|---|---|---|
-| original (bf16) | 88,6 % | 84,6 % | 88,0 % | 95,8 % | 1,765 | referencia | 15,87 GB | 874 ms |
-| 8-bit MLX | 88,6 % | 84,6 % | 88,0 % | 95,8 % | 1,768 | 1,43e-04 | 8,43 GB | 826 ms |
-| 4-bit MLX | 86,4 % | 84,6 % | 88,0 % | 87,5 % | 1,800 | no registrado | 4,47 GB | 828 ms |
+| original (bf16) | 88,6% | 84,6% | 88,0% | 95,8% | 1,765 | referencia | 15,87 GB | 874 ms |
+| 8-bit MLX | 88,6% | 84,6% | 88,0% | 95,8% | 1,768 | 1,43e-04 | 8,43 GB | 826 ms |
+| 4-bit MLX (este) | 86,4% | 84,6% | 88,0% | 87,5% | 1,800 | 1,32e-02 | 4,47 GB | 828 ms |
 
-Métricas adicionales de la versión 4-bit en Mac mini M4 Pro 48 GB: carga en 2,64 s, memoria residente pico de 5,27 GB, latencia mediana de decisión de 828 ms y throughput sostenido de 2,09 decisiones cortas por segundo. El KL de salida (probabilidades de decisión) solo se registró para el par original → 8-bit: media 1,43e-04, p95 6,46e-04, máximo 1,38e-03 sobre 97 filas. Para el par original → 4-bit no se registraron probabilidades, por lo que el KL no está disponible.
+Divergencia KL de las probabilidades de decision (nats, por fila):
+
+| Par | Filas | Media | p95 | Maximo |
+|---|---|---|---|---|
+| original a 8-bit | 97 | 1,43e-04 | 6,46e-04 | 1,38e-03 |
+| 8-bit a 4-bit | 97 | 1,34e-02 | 5,58e-02 | 1,79e-01 |
+| original a 4-bit | 97 | 1,32e-02 | 5,49e-02 | 1,86e-01 |
+
+Medidas de ejecucion en M4 Pro 48 GB: carga en 2,64 s, memoria residente pico 5,27 GB, 2,09 decisiones cortas por segundo sostenidas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 5,27 GB de memoria residente pico medida en inferencia con MLX 4-bit; 4,47 GB en disco.
-- Hardware de referencia: Mac mini M4 Pro con 48 GB de memoria unificada. Cualquier Apple Silicon con al menos 8 GB de memoria unificada debería poder cargar los pesos, aunque no se han publicado medidas en configuraciones inferiores.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica directamente, ya que el paquete está en formato MLX para Apple Silicon. Para GPUs NVIDIA habría que recurrir a los pesos originales en bf16 o a conversiones GGUF, no disponibles en este repositorio.
-- Despliegue: `mlx_lm` con el cargador incluido (`d3_mlx.D3`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: 828 ms de mediana por decisión y 2,09 decisiones/s sostenidas en el hardware de referencia.
+- VRAM/memoria unificada: 5,27 GB de memoria residente pico medida en M4 Pro; el autor no publica cifras para otras plataformas.
+- GPU recomendadas: Apple Silicon con al menos 8 GB de memoria unificada; el autor valida en Mac mini M4 Pro de 48 GB. No hay datos para A100, H100 o RTX 4090, y el formato MLX no esta pensado para CUDA.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon de gama M1/M2/M3/M4 con memoria suficiente; no aplica a GPU NVIDIA en este formato.
+- Opciones de despliegue: `mlx_lm` con el cargador incluido (`d3_mlx.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 828 ms por decision, 2,09 decisiones cortas por segundo sostenidas y 2,64 s de carga en M4 Pro 48 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| sergolsub/jeffan-1211-9B-MLX-4bit | 9B (según base) | No disponible | MLX 4-bit | Apache 2.0 | Accuracy 86,4 % en eval propio de decisión; PPL 1,800 |
-| sergolsub/jeffan-1211-9B-MLX-8bit | 9B (según base) | No disponible | MLX 8-bit | Apache 2.0 | Accuracy 88,6 %; PPL 1,768; 8,43 GB |
-| tattrongvu/Jeffan-9B-1211 (original) | 9B (según nombre) | No disponible | Safetensors bf16 | Apache 2.0 | Accuracy 88,6 %; PPL 1,765; 15,87 GB |
-| Otros modelos de 9B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| sergolsub/jeffan-1211-9B-MLX-4bit | 7,94B | no disponible | MLX 4-bit | Apache 2.0 | 4,47 GB, 86,4% precision en eval del autor |
+| sergolsub/jeffan-1211-9B-MLX-8bit | 7,94B | no disponible | MLX 8-bit | Apache 2.0 | 8,43 GB, 88,6% precision, KL 1,43e-04 |
+| tattrongvu/Jeffan-9B-1211 (bf16) | 7,94B | no disponible | safetensors bf16 | Apache 2.0 | 15,87 GB, referencia de calidad |
+| Modelos Qwen3.5 de ~8-9B en 4-bit (GGUF/AWQ) | ~8-9B | no disponible | GGUF / AWQ | variable | Alternativas para CUDA; no comparables en MLX |
 
-No se dispone de información sobre modelos de la misma categoría (clasificación de decisiones estructuradas con cabeceras dedicadas) que permitan una comparación externa fiable. La única comparación documentada es interna, entre las tres versiones de cuantización del mismo modelo.
+La comparativa con modelos de otras familias no esta disponible en la informacion proporcionada; las unicas alternativas documentadas son las otras versiones del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al no describirse el dataset de entrenamiento ni los idiomas, no es posible evaluar sesgos demográficos, culturales o lingüísticos.
-- Riesgo de alucinación: no evaluado en la información disponible. El modo de decisión estructurada reduce la superficie de generación libre, pero no elimina el riesgo de clasificaciones erróneas.
-- La cuantización a 4 bits degrada la métrica `score` de 95,8 % a 87,5 % y la accuracy global de 88,6 % a 86,4 %; `noul` y `choice` se mantienen idénticas. El KL de salida frente al original no se registró para esta versión, por lo que no hay una medida de deriva de probabilidades.
-- Idiomas soportados no disponibles: los ejemplos de la model card están en inglés y no se confirma soporte de castellano ni de otros idiomas.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento en conversaciones o documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero la model card indica que prevalece la licencia del repositorio upstream en caso de conflicto; conviene verificar el repositorio original antes de desplegar en producción.
-- El paquete está atado a Apple Silicon y a `mlx_lm`; no hay pesos GGUF ni compatibilidad documentada con stacks de servidor habituales (vLLM, TGI), lo que limita su uso en infraestructura de producción convencional.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (22 de noviembre de 2026), sin historial de mantenimiento.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- La cuantizacion a 4 bits degrada la tarea `score` de forma notable: 87,5% frente a 95,8% en bf16, con una divergencia KL media de 1,32e-02 frente al original.
+- La tarea `noul` y `choice` se mantienen estables (84,6% y 88,0%), pero el conjunto de evaluacion es pequeno (97 filas), por lo que la incertidumbre estadistica es alta.
+- No hay informacion sobre sesgos del modelo base ni sobre su composicion de entrenamiento en esta ficha; habria que consultar el repositorio upstream.
+- Riesgo de alucinacion no evaluado: la interfaz de decision reduce la generacion libre, pero las preguntas mal formuladas o los criterios ambiguos pueden producir etiquetas erroneas con alta confianza.
+- Idiomas soportados no declarados; no se garantiza un comportamiento correcto fuera del ingles de los ejemplos.
+- Longitud de contexto no disponible; no se debe asumir una ventana larga para documentos extensos.
+- El formato MLX limita el despliegue a Apple Silicon; no hay soporte documentado para CUDA, vLLM o llama.cpp en este repositorio.
+- Licencia Apache 2.0 heredada del upstream; si hubiera conflicto, prevalece la licencia del repositorio original, segun el autor.
+- El codigo de carga usa `custom_code` (`d3_mlx.py`), lo que implica ejecutar Python del repositorio; conviene revisarlo antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sergolsub/jeffan-1211-9B-MLX-4bit
-- Modelo base original: https://huggingface.co/tattrongvu/Jeffan-9B-1211
-- Conversión 8-bit del mismo autor: https://huggingface.co/sergolsub/jeffan-1211-9B-MLX-8bit
+- Version 8-bit del mismo autor: https://huggingface.co/sergolsub/jeffan-1211-9B-MLX-8bit
+- Modelo base upstream: https://huggingface.co/tattrongvu/Jeffan-9B-1211

@@ -2,116 +2,111 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-27B-MLX-oQ8-mtp es una cuantizacion MLX de precision mixta del modelo ternario Bonsai 2 27B de Prism ML, publicada por el usuario TokenAI-zer. El modelo de partida es `prism-ml/Ternary-Bonsai-2-27B-gguf`, una ternarizacion de un VLM de 27B (identificado en la model card como Qwen/Qwen3.8-27B) a 1,72 bits por peso con rotacion Hadamard por bloques aplicada en linea por kernels propios de Prism ML. Esta version concreta reconstruye los pesos con la cuantizacion estandar de MLX en formato oQ8 (8,50 bits por peso) y conserva la torre de vision en BF16.
+Ternary-Bonsai-2-27B-MLX-oQ8-mtp es una cuantizacion de precision mixta en formato MLX (oQ8, 8,50 bits por peso) del modelo ternario prism-ml/Ternary-Bonsai-2-27B, un VLM de 27,78 mil millones de parametros derivado de Qwen/Qwen3.8-27B mediante ternarizacion a 1,72 bpw. La publica el usuario TokenAI-zer, sin afiliacion con Prism ML, pipenetwork ni Alibaba Cloud, y se distribuye bajo licencia Apache-2.0.
 
-El problema que resuelve es de compatibilidad y de fidelidad numerica. La publicacion oficial en MLX de Bonsai 2 llega sin vision y sin cabeza MTP, y exige el runtime propietario de prism-ml. Esta build, en cambio, funciona sobre oMLX sin modificar y sobre `mlx-vlm` estandar, e incorpora una cabeza de prediccion multi-token (MTP) de 15 tensores y 0,42 B de parametros extraida de `Qwen/Qwen3.8-27B`, lo que habilita decodificacion especulativa autoinducida sobre hardware Apple Silicon.
+El interes de esta build concreta esta en que sustituye los kernels propietarios del release oficial de MLX por cuantizacion estandar de MLX, de modo que funciona en oMLX y mlx-vlm sin modificaciones, y ademas conserva dos componentes que el release oficial descarta: la torre de vision (333 tensores en BF16) y una cabeza MTP (15 tensores, 0,42 B parametros) injertada desde Qwen/Qwen3.8-27B para habilitar decodificacion especulativa autoinducida.
 
-La relevancia actual es doble: demuestra empiricamente que un modelo ternario sigue ganando fidelidad al aumentar los bits de cuantizacion (la divergencia KL cae de 0,37658 en oQ2 a 0,00008 en oQ8), y aporta una medicion real de hasta que punto una cabeza MTP entrenada sobre estados ocultos en precision completa funciona cuando lee estados ternarizados. El modelo tiene 27.781.427.952 parametros totales y el repositorio ocupa 30,0 GB repartidos en 6 shards.
+Con 27,94 GiB en disco y una divergencia KL de 0,00008 frente a la conversion bf16 de referencia, es la variante de mayor fidelidad de la familia (top-1 5/5, top-5 25/25 en la muestra de evaluacion). Esta pensada para Apple Silicon con macOS 15 o superior; en las pruebas del autor, la cabeza MTP eleva el throughput de 13,1 a 23,9 tok/s en el mejor caso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de atencion hibrida con torre de vision (VLM), segun la provenance de la model card; backbone ternario con rotacion Hadamard por bloques en los kernels originales |
+| Arquitectura | Transformer hibrido con atencion hibrida y torre de vision (base Qwen3.8-27B), backbone ternario; cabeza MTP para decodificacion especulativa |
 | Parametros totales | 27.781.427.952 (27,78 B) |
-| Parametros activos | No aplica (no se describe una arquitectura MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ8 (8,50 bits por peso) en esta build; la familia incluye oQ2 (3,00 bpw), oQ3 (3,70 bpw), oQ4 (4,70 bpw) y oQ6 (6,70 bpw). El modelo base ternario original se empaqueta a 1,72 bpw en GGUF |
+| Tipos de cuantizacion | oQ8 de precision mixta, 8,50 bits por peso; variantes hermanas oQ2 (3,00 bpw), oQ3 (3,70 bpw), oQ4 (4,70 bpw) y oQ6 (6,70 bpw) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX safetensors (no GGUF); 6 shards, 27,94 GiB en disco |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors MLX (no GGUF; no carga en llama.cpp, Ollama ni LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, RLHF o DPO) en la informacion disponible. Lo que si se documenta es la cadena de transformaciones. El punto de partida es Qwen/Qwen3.8-27B, descrito como un VLM de 27B con atencion hibrida y licencia Apache-2.0. Sobre ese modelo, Prism ML aplica una ternarizacion a 1,72 bpw con rotacion Hadamard por bloques aplicada en linea mediante kernels propios. Posteriormente, TokenAI-zer aplica cuantizacion afin mixta de MLX en cinco configuraciones de precision creciente, conserva los 333 tensores de la torre de vision en BF16 sin tocar, e injerta 15 tensores `mtp.*` (0,42 B de parametros) procedentes de Qwen/Qwen3.8-27B sin modificar.
+El modelo base es una ternarizacion de Qwen/Qwen3.8-27B, un VLM de 27B con atencion hibrida, llevada a cabo por Prism ML a 1,72 bpw con una rotacion de Hadamard por bloques aplicada en linea por sus propios kernels. Cada peso del lenguaje toma uno de tres valores. Sobre esa base, esta build aplica cuantizacion afin de grupo con la libreria estandar de MLX en lugar de los kernels personalizados, lo que permite ejecutarla en runtimes sin parchear.
 
-La innovacion tecnica destacable es esa cabeza MTP injertada, que habilita decodificacion especulativa sin necesidad de un modelo borrador separado. La model card documenta un detalle relevante del proceso de cuantizacion: la cuantizacion afin construye su rejilla a partir del minimo y el maximo del grupo, de modo que con 4 niveles sobre un grupo simetrico {−a, 0, +a} los niveles resultantes son −a, −a/3, +a/3 y +a, lo que implica que el cero exacto no es representable pese a ser el valor mas frecuente en un tensor ternario. De ahi que la perdida decrezca de forma monotona y no plana al subir de bits.
+La innovacion principal es doble. Por un lado, la torre de vision se mantiene intacta en BF16 (333 tensores), preservando la capacidad image-text-to-text que el release oficial de MLX pierde. Por otro, se injertan 15 tensores `mtp.*` (0,42 B parametros) procedentes de Qwen/Qwen3.8-27B sin modificar, lo que habilita decodificacion especulativa autoinducida en oMLX 0.6.4 o superior. El autor documenta que la cabeza fue entrenada contra estados ocultos en precision completa y ahora lee estados ternarizados, de ahi que su tasa de aceptacion (44,5-67,4%) quede por debajo del ~74% de una cabeza MTP nativa. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con pipeline declarado `image-text-to-text` y `conversational`.
-- Procesamiento de vision: la torre de vision se conserva integra en BF16 (333 tensores), a diferencia de la release oficial en MLX, que llega sin vision.
-- Decodificacion especulativa autoinducida mediante la cabeza MTP injertada, activable con `mtp_enabled` en oMLX. Sin esa opcion la cabeza se carga pero la ruta especulativa no se ejecuta.
-- Razonamiento multi-turno y conversacion: no hay datos verificables sobre tool calling, function calling ni razonamiento agente multi-paso en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Inferencia estandar en `mlx-vlm` sin necesidad de runtime propietario.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension de imagenes y respuesta texto-a-partir-de-imagen (pipeline image-text-to-text), gracias a la torre de vision conservada en BF16.
+- Decodificacion especulativa autoinducida mediante la cabeza MTP injertada, con aceleracion de hasta 1,8x en las mediciones del autor.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking: la model card no menciona etiquetas think para esta build.
+- Entrada multimodal imagen-texto mediante `mlx-vlm` y `apply_chat_template` con `num_images`.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon de gama alta: con 27,94 GiB de disco y unos 27,94 GiB de memoria unificada libre para prompts cortos, el modelo encaja en un Mac con 64 GB o mas de memoria unificada, lo que permite ejecutar un VLM de 27B en local sin GPU dedicada.
-- Asistentes multimodales de escritorio: la torre de vision en BF16 permite tareas de descripcion de imagenes y respuesta a preguntas sobre imagenes integradas en aplicaciones nativas de macOS, algo que la release MLX oficial de Bonsai 2 no ofrece.
-- Generacion de texto interactiva de baja latencia: con MTP activado se midieron 15,9 a 23,9 tok/s frente a 13,1-13,4 tok/s sin el, lo que lo hace adecuado para chat en streaming en un unico equipo, no para servir a muchos usuarios concurrentes.
-- Pruebas de fidelidad de cuantizacion en investigacion: las metricas de divergencia KL y error relativo maximo por build permiten usar el modelo como caso de estudio reproducible sobre el comportamiento de la cuantizacion afin en pesos ternarios.
-- Desarrollo y depuracion de decodificacion especulativa: sirve como banco de pruebas para medir tasas de aceptacion de borradores cuando la cabeza MTP no fue entrenada contra los estados ocultos que finalmente consume (44,5-67,4 % frente al ~74 % de una cabeza nativa).
-- Prototipado de pipelines VLM en `mlx-vlm`: al funcionar con la libreria estandar (`mlx-vlm >= 0.7`), se integra en scripts Python de investigacion sin dependencias propietarias.
-- Archivado y distribucion de variantes cuantizadas: al mantener el mismo backbone en cinco niveles de precision, permite comparar coste de memoria frente a fidelidad en un mismo framework.
+- Inferencia local de VLM en Apple Silicon: un desarrollador con un Mac de memoria unificada alta puede servir el modelo con oMLX y obtener respuestas sobre imagenes sin depender de la nube, ya que la torre de vision se conserva intacta en BF16.
+- Aceleracion de prototipos conversacionales: activando `mtp_enabled` en oMLX se obtiene decodificacion especulativa sin modelo draft separado, lo que reduce la latencia percibida en chat interactivo (hasta 23,9 tok/s frente a 13,1 tok/s en las pruebas del autor).
+- Evaluacion de cuantizacion ternaria: investigadores que estudian el impacto de la precision pueden comparar las cinco variantes oQ2-oQ8 con las metricas de divergencia KL, error relativo maximo y solapamiento top-5 ya publicadas, sin reejecutar la calibracion.
+- Procesamiento de documentos con imagen en local: al mantener la vision, el modelo puede describir graficos, capturas o diagramas en flujos donde los datos no pueden salir del dispositivo.
+- Banco de pruebas de decodificacion especulativa: la combinacion backbone ternario mas cabeza MTP de precision completa es un caso de estudio util para medir la degradacion de aceptacion de drafts cuando el modelo draft y el target no comparten distribucion de estados ocultos.
+- Despliegue en estaciones de trabajo macOS para tareas de asistencia textual y multimodal de baja concurrencia, donde el requisito de ~27,94 GiB de memoria unificada libre es asumible.
+- Referencia de fidelidad para pipelines de cuantizacion: el build oQ8 sirve como punto de comparacion casi indistinguible del bf16 (KL 0,00008) para validar otras tecnicas de compresion sobre modelos ternarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card si aporta metricas de fidelidad de cuantizacion medidas contra la conversion BF16 de origen, sobre cinco prompts y comparando logits del ultimo token en modo greedy:
+El autor no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si documenta metricas de fidelidad de cuantizacion frente a la conversion bf16, sobre cinco prompts y logits del ultimo token en modo greedy:
 
-| Build | bpw | Tamano en disco | Shards | KL(bf16‖q) | Error rel. max. | Top-1 | Top-5 |
-|---|---|---|---|---|---|---|---|
-| oQ2 | 3,00 | 10,83 GiB (11,63 GB) | 3 | 0,37658 | 0,2472 | 4/5 | 16/25 |
-| oQ3 | 3,70 | 12,91 GiB (13,86 GB) | 3 | 0,03478 | 0,1077 | 5/5 | 21/25 |
-| oQ4 | 4,70 | 15,85 GiB (17,02 GB) | 4 | 0,01476 | 0,0519 | 5/5 | 23/25 |
-| oQ6 | 6,70 | 22,09 GiB (23,72 GB) | 5 | 0,00074 | 0,0164 | 5/5 | 24/25 |
-| oQ8 (esta build) | 8,50 | 27,94 GiB (30,00 GB) | 6 | 0,00008 | 0,0083 | 5/5 | 25/25 |
+| Build | bpw | Tamano en disco | KL(bf16‖q) | Error rel. max. | Top-1 | Top-5 |
+|---|---|---|---|---|---|---|
+| oQ2 | 3,00 | 10,83 GiB (11,63 GB) | 0,37658 | 0,2472 | 4/5 | 16/25 |
+| oQ3 | 3,70 | 12,91 GiB (13,86 GB) | 0,03478 | 0,1077 | 5/5 | 21/25 |
+| oQ4 | 4,70 | 15,85 GiB (17,02 GB) | 0,01476 | 0,0519 | 5/5 | 23/25 |
+| oQ6 | 6,70 | 22,09 GiB (23,72 GB) | 0,00074 | 0,0164 | 5/5 | 24/25 |
+| oQ8 | 8,50 | 27,94 GiB (30,00 GB) | 0,00008 | 0,0083 | 5/5 | 25/25 |
 
-Rendimiento de la cabeza MTP medida en oMLX sobre la build oQ6:
+Rendimiento de la cabeza MTP (build oQ6, oMLX):
 
-| Tokens generados | Borradores aceptados | Tokens/ciclo |
+| Tokens generados | Drafts aceptados | Tokens/ciclo |
 |---|---|---|
-| 57 | 31/46 (67,4 %) | 2,38 |
-| 175 | 57/128 (44,5 %) | 1,51 |
-| 470 | 178/364 (48,9 %) | 1,62 |
+| 57 | 31/46 (67,4%) | 2,38 |
+| 175 | 57/128 (44,5%) | 1,51 |
+| 470 | 178/364 (48,9%) | 1,62 |
 
-Extremo a extremo, sobre el mismo modelo y maquina: 13,1-13,4 tok/s sin MTP y 15,9-23,9 tok/s con MTP, con un maximo de aproximadamente 1,8x de mejora. Como referencia, un modelo de la misma familia con su cabeza MTP nativa acepta cerca del 74 % en la misma configuracion.
+Throughput extremo a extremo en la misma maquina: 13,1-13,4 tok/s sin MTP frente a 15,9-23,9 tok/s con MTP, aproximadamente 1,8x en el mejor caso.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon con macOS 15 o superior. Construido y probado en un M5 Max con 128 GB de memoria unificada.
-- Memoria unificada: aproximadamente 27,94 GiB libres para un prompt corto, y mas para contexto largo. En la practica esto implica un equipo con al menos 36-48 GB de memoria unificada para operar con holgura, y no cabe en configuraciones de 16 o 24 GB.
-- GPU compatibles: ninguna GPU NVIDIA o AMD. El formato MLX safetensors no es cargable en CUDA.
-- Compatibilidad con runtimes: requiere oMLX >= 0.6.4 para decodificacion especulativa MTP, o `mlx-vlm >= 0.7` para inferencia simple. No carga en llama.cpp, Ollama ni LM Studio, porque no es GGUF.
-- Throughput medido: 13,1-13,4 tok/s sin MTP y 15,9-23,9 tok/s con MTP en un M5 Max, dependiendo de la longitud de generacion.
-- Cuantizacion alternativa segun memoria: oQ6 requiere 22,09 GiB, oQ4 15,85 GiB, oQ3 12,91 GiB y oQ2 10,83 GiB, lo que permite bajar a equipos con 24-32 GB de memoria unificada a costa de fidelidad.
+- VRAM/memoria unificada: aproximadamente 27,94 GiB libres para prompt corto; mas para contexto largo.
+- Plataforma: exclusivamente Apple Silicon con macOS 15 o superior; construido y probado en un M5 Max de 128 GB.
+- GPU consumer: no aplica a GPU discretas NVIDIA o AMD; requiere memoria unificada de Apple. En un Mac con 32 GB unificados no cabe con holgura; se necesita un equipo de 64 GB o superior, y 128 GB para contexto largo comodo.
+- Runtime: oMLX 0.6.4 o superior para decodificacion especulativa; `mlx-vlm` 0.7 o superior para inferencia simple.
+- Incompatibilidades: no carga en llama.cpp, Ollama ni LM Studio por ser safetensors MLX y no GGUF.
+- Latencia y throughput: 13,1-13,4 tok/s sin MTP y 15,9-23,9 tok/s con MTP en M5 Max de 128 GB, segun el autor.
+- Alternativas de menor huella: oQ2 (10,83 GiB), oQ3 (12,91 GiB) y oQ4 (15,85 GiB), con perdida de fidelidad creciente.
 
 ## Comparativa con modelos similares
 
-La comparacion mas directa es con las otras builds de la misma familia, todas derivadas del mismo backbone ternario:
-
-| Modelo | Parametros | bpw / formato | Memoria en disco | Fidelidad (KL vs bf16) | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Ternary-Bonsai-2-27B-MLX-oQ8-mtp (esta build) | 27,78 B | 8,50 bpw, MLX safetensors | 27,94 GiB | 0,00008 | apache-2.0 | Practicamente indistinguible del bf16 segun el autor; top-5 25/25 |
-| Ternary-Bonsai-2-27B-MLX-oQ6-mtp | 27,78 B | 6,70 bpw, MLX safetensors | 22,09 GiB | 0,00074 | apache-2.0 | Alta fidelidad con 5,85 GiB menos |
-| Ternary-Bonsai-2-27B-MLX-oQ4-mtp | 27,78 B | 4,70 bpw, MLX safetensors | 15,85 GiB | 0,01476 | apache-2.0 | Opcion equilibrada |
-| prism-ml/Ternary-Bonsai-2-27B-gguf (modelo base) | 27 B aprox. | 1,72 bpw, GGUF | no disponible | no disponible | apache-2.0 (heredada) | Maxima compresion, requiere kernels y runtime propios de prism-ml |
-
-Frente a modelos de otras familias del mismo rango (por ejemplo, alternativas densas de ~27B en BF16), lo relevante no es el rendimiento bruto sino el eje memoria-fidelidad: la familia completa cabe entre 10,83 y 27,94 GiB con licencia Apache-2.0, pero queda restringida al ecosistema Apple. No se dispone de datos de benchmarks que permitan comparar calidad de tarea con modelos de otros fabricantes.
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Vision | MTP | Licencia | Notas |
+|---|---|---|---|---|---|---|---|
+| Ternary-Bonsai-2-27B-MLX-oQ8-mtp (este) | 27,78 B | no disponible | oQ8 8,50 bpw, MLX safetensors | Si (BF16) | Si (injertada) | Apache-2.0 | Requiere Apple Silicon; ~30 GB en disco |
+| prism-ml/Ternary-Bonsai-2-27B-gguf (base) | 27,78 B | no disponible | Ternario 1,72 bpw, GGUF | No en release MLX oficial | No en release MLX oficial | Apache-2.0 | Kernels propietarios; runtime propio |
+| Qwen/Qwen3.8-27B (origen) | ~27 B | no disponible | BF16 | Si | Si (nativa, ~74% aceptacion) | Apache-2.0 | Precision completa; mayor huella de memoria |
+| Variantes oQ2/oQ3/oQ4/oQ6 de la misma familia | 27,78 B | no disponible | 3,00-6,70 bpw, MLX safetensors | Si | Si | Apache-2.0 | Compromiso tamano-fidelidad; oQ2 pierde top-1 en 1 de 5 prompts |
 
 ## Limitaciones y advertencias
 
-- Alcance de plataforma muy restringido: solo Apple Silicon y macOS 15+. No hay ruta de despliegue en CUDA, ROCm ni en runtimes basados en GGUF.
-- La cuantizacion afin no puede representar el cero exacto en grupos ternarios de 4 niveles, lo que explica la perdida de fidelidad en las builds de pocos bits; oQ2 llega a invertir una prediccion top-1 en la muestra medida.
-- La referencia usada para medir fidelidad es la conversion a BF16, no el GGUF original. Cualquier error introducido en esa conversion se hereda en todas las builds y no se detectaria en la tabla de KL.
-- La cabeza MTP es injertada, no nativa: acepta entre 44,5 y 67,4 % frente al ~74 % de una cabeza nativa, porque fue entrenada contra estados ocultos en precision completa y ahora lee estados ternarizados. Sin `mtp_enabled` en oMLX la cabeza se carga y consume memoria sin aportar aceleracion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible. El modelo parte de un backbone ternario, con la perdida de fidelidad acumulada que eso implica.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide planificar despliegues multilingues o de contexto largo con garantias.
-- Procedencia parcialmente truncada: la model card corta la seccion de provenance en el paso 3, por lo que no se puede verificar la totalidad de los pasos intermedios ni si hubo etapas adicionales de ajuste.
-- Trazabilidad y validacion comunitaria minimas: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la fecha de creacion indicada es 2026-09-19.
-- Uso comercial: la licencia declarada es apache-2.0, heredada de la cadena de modelos base. Conviene verificar de forma independiente las condiciones de `prism-ml/Ternary-Bonsai-2-27B-gguf` y de `Qwen/Qwen3.8-27B` antes de un despliegue en produccion.
-- La model card indica explicitamente que el autor no esta afiliado a Prism ML, pipenetwork ni Alibaba Cloud, lo que refuerza que se trata de una build de terceros.
+- La medicion de fidelidad usa como referencia la conversion bf16, no el GGUF original; un error en esa conversion se heredaria en todas las variantes sin aparecer en la tabla.
+- La cabeza MTP injertada rinde por debajo de una nativa (~44,5-67,4% de aceptacion frente a ~74%) porque fue entrenada contra estados ocultos en precision completa y ahora lee estados ternarizados.
+- El modelo base es ternario: la cuantizacion afin no representa el valor cero, el mas frecuente en un tensor ternario, lo que explica la perdida medible en builds de pocos bits.
+- Dependencia estricta de Apple Silicon y macOS 15 o superior; no hay soporte para CUDA, ROCm ni despliegue en servidores x86.
+- Formato safetensors MLX: incompatible con llama.cpp, Ollama y LM Studio; no hay GGUF de esta build.
+- Sin datos publicados sobre sesgos, tasa de alucinacion, cobertura idiomatica ni evaluaciones de seguridad.
+- No se documenta soporte de tool calling, function calling ni razonamiento agente multi-paso.
+- La licencia Apache-2.0 permite uso comercial, pero el autor declara no estar afiliado a Prism ML, pipenetwork ni Alibaba Cloud; conviene verificar la procedencia de los pesos base antes de un despliegue en produccion.
+- Requiere habilitar `mtp_enabled` en oMLX; sin ello la cabeza se carga pero no se usa y solo consume memoria adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ8-mtp
-- Variante oQ6: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ6-mtp
-- Variante oQ4: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ4-mtp
-- Variante oQ3: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ3-mtp
 - Variante oQ2: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ2-mtp
-- Modelo base ternario en GGUF: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
-- Modelo de origen del backbone y de la cabeza MTP: https://huggingface.co/Qwen/Qwen3.8-27B
-
-Nota sobre la busqueda web: los resultados devueltos corresponden a paginas de Visual Studio y Visual Studio Code (visualstudio.microsoft.com, code.visualstudio.com y la entrada de Wikipedia sobre Visual Studio). No guardan relacion con el modelo y no aportan informacion adicional utilizable.
+- Variante oQ3: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ3-mtp
+- Variante oQ4: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ4-mtp
+- Variante oQ6: https://huggingface.co/TokenAI-zer/Ternary-Bonsai-2-27B-MLX-oQ6-mtp
+- Modelo base ternario: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
+- Modelo origen de la cabeza MTP: https://huggingface.co/Qwen/Qwen3.8-27B

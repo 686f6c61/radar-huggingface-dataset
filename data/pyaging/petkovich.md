@@ -2,72 +2,84 @@
 
 ## Resumen
 
-El modelo `petkovich` es un reloj epigenético de envejecimiento (aging clock) desarrollado por Daniel A. Petkovich y colaboradores en 2017, y publicado en *Cell Metabolism*. Se trata de un modelo de regresión de elastic net que estima la edad cronológica de ratones (*Mus musculus*) a partir de perfiles de metilación de ADN obtenidos mediante secuenciación de bisulfito reducida (RRBS) en sangre total. El reloj fue validado demostrando que su predicción de edad biológica se ralentiza en intervenciones que extienden la vida, como la restricción calórica y el enanismo.
+El modelo `pyaging/petkovich` es un reloj epigenético de envejecimiento para sangre completa de ratón (*Mus musculus*), publicado originalmente por Petkovich et al. en *Cell Metabolism* en 2017 y empaquetado para su uso dentro de la librería `pyaging`. Predice edad cronológica a partir de perfiles de metilación de ADN obtenidos mediante secuenciación bisulfito de representación reducida (RRBS), y se ha utilizado para demostrar que intervenciones que prolongan la vida, como la restricción calórica o el enanismo, ralentizan la edad biológica estimada.
 
-A diferencia de los modelos de lenguaje de gran escala, este no es un transformer ni un modelo generativo: es un modelo estadístico clásico de aprendizaje supervisado que asigna pesos a sitios CpG específicos del genoma para predecir la edad. Su relevancia actual reside en su uso dentro de la librería `pyaging`, que integra múltiples relojes de envejecimiento para análisis biológicos en investigación de longevidad. El repositorio en Hugging Face actúa como un paquete de distribución del modelo entrenado, listo para ser utilizado con la API de `pyaging`.
+No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un modelo de regresión elastic net entrenado sobre un conjunto reducido de CpGs, lo que lo hace extremadamente ligero (el repositorio ocupa 0,0 GB) y apto para ejecutarse en CPU. Su relevancia actual radica en la reproducibilidad de relojes epigenéticos en modelos animales y en la estandarización que ofrece `pyaging` como catálogo unificado de relojes de envejecimiento.
 
-## Especificaciones tecnicas
+El modelo está orientado a investigación biológica y análisis bioinformático, no a generación de texto ni a tareas de NLP. Su licencia es MIT, aunque los pesos conservan los términos de los autores originales.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Regresion de elastic net (penalizacion L1+L2) |
-| Parametros totales | No disponible (modelo de regresion con coeficientes para CpGs seleccionados) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No aplica (pesos en punto flotante estandar) |
-| Idiomas soportados | No aplica (modelo biologico, no linguistico) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (integrado en la libreria pyaging, probablemente archivos binarios o pickle) |
+| Arquitectura | Regresión elastic net (modelo lineal regularizado) |
+| Parámetros totales | No disponible (modelo lineal disperso; el tamaño del repositorio es 0,0 GB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
+| Tipos de cuantización | No disponible (no aplica a modelos lineales) |
+| Idiomas soportados | No aplica (entrada: datos de metilación de ADN) |
+| Licencia | MIT (los pesos conservan los términos de los autores originales) |
+| Formato de pesos | No disponible (empaquetado para la librería `pyaging`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una regresión de elastic net, que combina las penalizaciones L1 (lasso) y L2 (ridge) para seleccionar un subconjunto de sitios CpG relevantes y regularizar los coeficientes. El entrenamiento se realizó sobre datos de metilación de ADN de sangre completa de ratones, obtenidos mediante reducción representativa de secuenciación con bisulfito (RRBS). La variable objetivo es la edad cronológica del animal en el momento del muestreo.
+El modelo es un reloj epigenético basado en regresión elastic net, una combinación de regularización L1 y L2 sobre un conjunto de CpGs seleccionados a partir de datos de RRBS de sangre completa de ratón. El objetivo de predicción es la edad cronológica, y el modelo se construyó en el trabajo de Petkovich et al. (2017) sobre el envejecimiento y las intervenciones de longevidad en ratones.
 
-El proceso de entrenamiento implicó la selección de características (CpGs) mediante validación cruzada y la optimización del hiperparámetro de mezcla entre L1 y L2. El modelo resultante produce una predicción de edad biológica que correlaciona con la edad real y que responde a intervenciones de longevidad, como se demostró en el estudio original. No se dispone de detalles adicionales sobre el número de CpGs seleccionados ni sobre el tamaño del conjunto de entrenamiento en la información proporcionada.
+La model card no detalla el número de CpGs incluidos, el número de muestras de entrenamiento ni la composición exacta del conjunto de datos. Tampoco se documenta el uso de validación cruzada, ajuste de hiperparámetros ni técnicas de calibración adicionales. La innovación principal del trabajo original es la demostración de que el reloj estima edad biológica y responde a intervenciones que modifican la longevidad, como la restricción calórica y el enanismo.
 
 ## Capacidades
 
-- Predicción de edad cronológica en ratones a partir de perfiles de metilación de ADN en sangre total.
-- Estimación de edad biológica, útil como biomarcador de envejecimiento.
-- Sensibilidad a intervenciones que alteran la velocidad de envejecimiento (restricción calórica, enanismo).
-- Integración con la librería `pyaging` para análisis de múltiples relojes simultáneamente.
-- No es un modelo generativo ni de lenguaje; no admite entrada de texto ni genera contenido.
+- Predicción de edad cronológica a partir de datos de metilación de ADN de sangre completa de ratón.
+- Estimación de edad biológica, con sensibilidad documentada a intervenciones de longevidad (restricción calórica, enanismo).
+- Integración con la librería `pyaging` mediante `pya.pred.predict_age(adata, ["petkovich"])`.
+- Entrada basada en objetos `AnnData` con matrices de metilación.
+- Ejecución ligera en CPU, sin requisitos de GPU.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo de pensamiento, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en biología del envejecimiento: permite cuantificar el efecto de fármacos, dietas o manipulaciones genéticas sobre la edad biológica en modelos murinos, comparando la edad epigenética predicha frente a la edad cronológica.
-- Evaluación de intervenciones de longevidad: en estudios preclínicos, se puede usar para medir si una intervención (p. ej., metformina, rapamicina) ralentiza el reloj epigenético en sangre de ratón.
-- Control de calidad en estudios de metilación: sirve como referencia para validar la calidad de los datos de RRBS, comprobando que las predicciones de edad se comportan de manera esperada en muestras control.
-- Desarrollo de biomarcadores traslacionales: aunque está entrenado en ratón, su metodología sirve como plantilla para construir relojes similares en otras especies, y su uso en investigación básica informa el diseño de estudios en humanos.
-- Análisis de datos de secuenciación en laboratorios de genómica: integrado en pipelines de `pyaging`, permite procesar matrices de metilación y obtener predicciones de edad sin necesidad de implementar el modelo desde cero.
-- Docencia y formación: útil como ejemplo práctico de regresión penalizada aplicada a datos ómicos, mostrando cómo se construye y evalúa un biomarcador predictivo.
+- Investigación en envejecimiento en modelos murinos: estimar la edad biológica de cohortes de ratones a partir de perfiles de metilación de sangre y comparar con la edad cronológica para detectar aceleración o desaceleración del envejecimiento.
+- Evaluación de intervenciones de longevidad: cuantificar el efecto de restricción calórica, mutaciones de enanismo u otras manipulaciones sobre la edad epigenética estimada en estudios preclínicos.
+- Reproducibilidad de estudios publicados: reutilizar el reloj original de Petkovich et al. (2017) dentro de `pyaging` para replicar análisis previos sin reimplementar el modelo.
+- Análisis comparativo de relojes epigenéticos: ejecutar varios relojes del catálogo de `pyaging` sobre el mismo conjunto de datos para estudiar la concordancia entre estimadores.
+- Filtrado y control de calidad en biobancos de datos murinos: detectar muestras con edades epigenéticas anómalas que puedan indicar problemas técnicos o biológicos.
+- Docencia y formación en bioinformática del envejecimiento: ejemplo práctico y ligero de aplicación de regresión regularizada a datos ómicos, ejecutable en portátil sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo original de Petkovich et al. (2017) reporta métricas de error (como el error absoluto medio entre edad predicha y cronológica) y la correlación con intervenciones de longevidad, pero estos datos no se incluyen en la model card de Hugging Face. Se recomienda consultar la publicación original para obtener valores cuantitativos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de regresión lineal con un número reducido de coeficientes, no requiere GPU. La inferencia se ejecuta en CPU en cuestión de milisegundos.
-- Memoria RAM: menos de 100 MB para cargar el modelo y los datos de entrada típicos (una matriz de metilación de cientos de muestras).
-- No se requieren GPUs específicas (A100, H100, etc.) ni hardware especializado.
-- El despliegue se realiza mediante la librería `pyaging`, que gestiona la carga del modelo y la predicción. No es compatible con frameworks como vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
+- VRAM estimada para inferencia: no aplica; el modelo es lineal y se ejecuta en CPU.
+- GPU recomendadas: ninguna; no requiere aceleración por hardware.
+- Cabe en cualquier GPU de consumo y también en entornos sin GPU.
+- Opciones de despliegue: librería `pyaging` en Python, con entrada en objetos `AnnData`.
+- Latencia y throughput: no disponibles; al ser un modelo lineal sobre un número reducido de CpGs, la inferencia es de milisegundos por muestra en CPU convencional.
 
 ## Comparativa con modelos similares
 
-Existen otros relojes epigenéticos para ratón y humano, como el reloj de Horvath (2013) para múltiples tejidos humanos, el reloj de Hannum (2013) para sangre humana, y el reloj de Stubbs (2017) para ratón. Sin embargo, no se dispone de una comparativa cuantitativa con estos modelos en la información proporcionada. Las diferencias principales radican en la especie, el tejido, el tipo de datos de metilación (arrays de Illumina vs. RRBS) y el método de regresión. El modelo `petkovich` se distingue por estar específicamente entrenado en sangre de ratón con datos RRBS, lo que lo hace adecuado para estudios preclínicos de intervenciones.
+| Modelo | Especie / tejido | Tipo | Año | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| petkovich | Ratón / sangre completa | Elastic net sobre RRBS | 2017 | MIT (pesos con términos de los autores) | Hugging Face, vía `pyaging` |
+| Otros relojes del catálogo `pyaging` | Variable | Variable | Variable | Variable | Catálogo `pyaging` |
+| Relojes epigenéticos humanos (p. ej. Horvath, Hannum) | Humano / múltiples tejidos | Elastic net | 2013 | Términos de los autores | Publicaciones y repositorios originales |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente en sangre total de ratón; no es aplicable a otras especies ni a otros tejidos sin reentrenamiento.
-- La precisión de la predicción depende de la calidad y el tipo de datos de metilación (RRBS). Si se usan datos de arrays de metilación (p. ej., Illumina Mouse Methylation BeadChip), el modelo no funcionará correctamente porque los CpGs seleccionados son específicos del contexto RRBS.
-- No se han documentado sesgos específicos, pero como todo modelo entrenado con una muestra limitada, puede presentar errores sistemáticos en poblaciones de ratones con antecedentes genéticos distintos a los del conjunto de entrenamiento.
-- Riesgo de alucinación: no aplica, ya que no es un modelo generativo.
-- La licencia BSD-3-Clause permite uso comercial y modificación, pero se recomienda citar el artículo original en publicaciones científicas.
-- El modelo no está diseñado para uso clínico en humanos; es una herramienta de investigación básica.
+- Modelo específico de ratón y de sangre completa; no es trasladable directamente a humanos ni a otros tejidos sin validación.
+- Requiere datos de metilación de ADN obtenidos por RRBS; no acepta otras modalidades de entrada.
+- El número de CpGs y el rendimiento exacto del modelo no se detallan en la model card.
+- Riesgo de estimaciones sesgadas si la plataforma de secuenciación o el preprocesamiento difieren de los del entrenamiento original.
+- Los pesos conservan los términos de los autores originales; la licencia MIT de `pyaging` no los relicencia, por lo que el uso comercial debe revisarse con la publicación original.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta agentes ni tool calling.
+- La model card no documenta sesgos poblacionales ni limitaciones de calibración entre cepas de ratón.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pyaging/petkovich
-- Documentación de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
-- Publicación original: Petkovich, D. A., et al. "Using DNA methylation profiling to evaluate biological age and longevity interventions." *Cell Metabolism* 25.4 (2017): 954-960. DOI: https://doi.org/10.1016/j.cmet.2017.03.016
+- Modelo en Hugging Face: https://huggingface.co/pyaging/petkovich
+- Catálogo de relojes de `pyaging`: https://pyaging.readthedocs.io
+- Publicación original: https://doi.org/10.1016/j.cmet.2017.03.016

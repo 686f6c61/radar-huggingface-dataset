@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Guardrail-Censor-8B-GGUF es una conversión a formato GGUF del modelo Guardrail-Censor-8B, desarrollado originalmente por cloud-ru-tech y cuantizado por mradermacher. Se trata de un modelo de 8 mil millones de parámetros orientado a tareas de moderación y filtrado de contenido (guardrails), es decir, a clasificar o censurar texto según criterios de seguridad predefinidos.
+Guardrail-Censor-8B es un modelo de clasificación y moderación de contenido orientado a la seguridad de agentes, desarrollado originalmente por cloud-ru-tech y cuantizado a GGUF por mradermacher. Su función principal es actuar como una barrera de seguridad (guardrail) que detecta contenido nocivo y, de forma destacable, ataques de inyección de prompt (incluida la inyección indirecta a través de tool calls y conversaciones multi-turno), que son vectores de ataque habituales contra agentes basados en LLM.
 
-La relevancia de esta ficha radica en que el repositorio GGUF facilita el despliegue del modelo en entornos con recursos limitados mediante llama.cpp y herramientas compatibles, algo que el formato original (presumiblemente safetensors) no permite de forma directa. La model card del repositorio es mínima: solo indica que se trata de cuantizaciones estáticas del modelo base y enumera los tipos de cuantización generados.
+El modelo parte de una arquitectura tipo Qwen3 de 8.190.735.360 parámetros (aproximadamente 8,2 mil millones), destilada mediante conocimiento y afinada con SimPO, según los tags de la model card. Está pensado para integrarse en pipelines de agentes y sistemas de moderación dinámica con políticas configurables (whitelist/blocklist), y soporta ruso e inglés como idiomas principales.
 
-No se dispone de información publicada sobre arquitectura interna, datos de entrenamiento, licencia, idiomas soportados ni benchmarks en la documentación accesible. Cualquier dato no confirmado se marca como "no disponible" a lo largo de esta ficha.
+Esta ficha describe la versión cuantizada GGUF publicada por mradermacher, que ofrece múltiples niveles de cuantización (desde Q2_K de 3,4 GB hasta f16 de 16,5 GB) para facilitar el despliegue en hardware de consumo y en entornos con llama.cpp u Ollama. Su licencia Apache 2.0 y su enfoque específico en seguridad de agentes lo hacen relevante para equipos que necesitan una capa de defensa local y de baja latencia frente a la inyección de prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parametros totales | 8B (según el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de Qwen3, según tags de la model card) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base probablemente en safetensors, sin confirmar |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ruso (ru), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (versión cuantizada); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo base Guardrail-Censor-8B en la documentación disponible. El nombre sugiere un transformer de 8 mil millones de parámetros, pero no se confirma si emplea atención estándar, atención lineal, mezcla de expertos u otra variante. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o ajuste fino supervisado.
+La model card del repositorio cuantizado no detalla la arquitectura interna más allá de los tags, que apuntan a una base Qwen3 y a un proceso de destilación de conocimiento (knowledge-distillation) seguido de optimización con SimPO (Simple Preference Optimization). El modelo base es cloud-ru-tech/Guardrail-Censor-8B, con 8.190.735.360 parámetros totales según los safetensors publicados.
 
-La única información técnica verificable en el repositorio es el proceso de cuantización: se generaron cuantizaciones estáticas (quantize_version 2) con cuantización de tensores de salida (output_tensor_quantised), a partir de una conversión de tipo hf (Hugging Face). Los archivos GGUF cubren un rango desde Q2_K hasta Q8_0, además de IQ4_XS, lo que permite elegir entre distintos compromisos de tamaño y calidad.
+Los tags indican que el modelo está especializado en seguridad: moderación de contenido, detección de inyección de prompt (directa e indirecta), seguridad de agentes, conversaciones multi-turno, tool calls y políticas dinámicas con whitelist y blocklist. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni detalles del proceso de RLHF/DPO más allá de la mención a SimPO. Esta versión concreta es una cuantización estática (quantize_version 2, output_tensor_quantised 1) realizada por mradermacher; no se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicación.
 
 ## Capacidades
 
-- Moderación y filtrado de contenido: el propósito declarado por el nombre del modelo es actuar como guardrail o censor, clasificando o bloqueando texto según criterios de seguridad.
-- Generación de texto: al ser un modelo de lenguaje de 8B, cabe esperar capacidades generativas básicas, aunque no están documentadas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Clasificación de seguridad y moderación de contenido: detección de contenido nocivo en entradas y salidas de un LLM.
+- Detección de inyección de prompt directa e indirecta (incluida la inyección indirecta vía tool calls y resultados de herramientas).
+- Análisis de conversaciones multi-turno para detectar ataques que se construyen a lo largo de varios turnos.
+- Evaluación de tool calls y argumentos de herramientas para identificar llamadas maliciosas o manipuladas.
+- Aplicación de políticas dinámicas configurables mediante whitelist y blocklist.
+- Soporte multilingüe limitado a ruso e inglés.
+- Integración con transformers y con ecosistema GGUF (llama.cpp, Ollama, vLLM según tags).
+- Orientado a despliegue como guardrail en pipelines de agentes y sistemas de moderación.
 
 ## Casos de uso
 
-- Filtrado de contenido en plataformas de usuario: el modelo puede integrarse como capa de moderación previa a la publicación de comentarios o mensajes, clasificando entradas potencialmente dañinas antes de mostrarlas.
-- Moderación de chatbots y asistentes: desplegado con llama.cpp, puede evaluar las respuestas generadas por otro modelo antes de enviarlas al usuario final, actuando como segunda barrera de seguridad.
-- Cumplimiento normativo en entornos corporativos: uso como guardrail para bloquear contenido que infrinja políticas internas o requisitos regulatorios en flujos de texto automatizados.
-- Preprocesado de datasets: filtrado de grandes corpus de texto para eliminar contenido no deseado antes de usarlos en entrenamiento o análisis.
-- Despliegue en edge o entornos sin GPU dedicada: las cuantizaciones Q2_K a Q4_K permiten ejecutar el modelo en CPU o GPUs de consumo, útil para moderación local en dispositivos con recursos limitados.
-- Prototipado rápido de pipelines de seguridad: gracias al formato GGUF y a herramientas como Ollama o llama.cpp, se puede integrar el modelo en un prototipo de moderación en pocos minutos sin infraestructura especializada.
+- Moderación de entrada en agentes conversacionales: el modelo se coloca antes del LLM principal para filtrar mensajes de usuario que contengan intentos de inyección de prompt o contenido nocivo, aprovechando su entrenamiento específico en seguridad de agentes.
+- Protección frente a inyección indirecta en tool calls: se evalúan los resultados devueltos por herramientas externas (APIs, navegación web, correo) antes de pasarlos al agente, detectando instrucciones maliciosas embebidas en esos datos.
+- Cumplimiento de políticas en plataformas de contenido generado: se usa como clasificador de salida para bloquear respuestas que violen las políticas configuradas mediante listas de permitidos y bloqueados.
+- Seguridad en pipelines multi-turno: análisis del historial completo de una conversación para detectar ataques por acumulación de contexto que no se detectarían turno a turno.
+- Filtro de seguridad en asistentes de atención al cliente: capa de bajo coste (cuantización Q4_K_M de 5,1 GB) que se ejecuta en local antes de derivar al modelo generativo principal.
+- Auditoría y registro de intentos de ataque: clasificación de tráfico sospechoso para generar alertas y métricas de seguridad en despliegues de agentes en producción.
+- Despliegue en entornos con requisitos de privacidad: al poder ejecutarse en GGUF con llama.cpp en hardware de consumo, permite moderar contenido sin enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con Q2_K, 4-5 GB con Q4_K_M, 6-7 GB con Q6_K y 8-9 GB con Q8_0 (estimaciones según el tamaño de los pesos de un modelo de 8B; no confirmadas por el autor).
-- GPU recomendadas: no disponible. Por tamaño, un modelo de 8B cuantizado a Q4 encaja en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB); las cuantizaciones altas requieren al menos 8-10 GB de VRAM.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs con 8 GB o más de VRAM usando cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia según cuantización: Q2_K ~3,4 GB, Q4_K_M ~5,1 GB, Q5_K_M ~6,0 GB, Q6_K ~6,8 GB, Q8_0 ~8,8 GB, f16 ~16,5 GB (tamaños de archivo; la VRAM real requiere margen adicional para contexto y overhead).
+- GPU recomendadas: para f16, GPU con 24 GB o más (RTX 3090/4090, A100, H100); para Q4_K_M y Q5_K_M, GPU de consumo con 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4080).
+- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones (Q2_K a Q8_0) en tarjetas de 8 GB o más; f16 requiere 24 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (según tags), transformers con el modelo base en safetensors.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base ni sobre alternativas directas de moderación con las que compararlo de forma rigurosa. Se indica "no disponible" para parámetros de rendimiento, contexto y licencia de los modelos comparables, ya que no se han publicado datos verificables en la documentación accesible.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| Guardrail-Censor-8B (esta ficha) | 8,19 B | no disponible | Guardrail / seguridad de agentes, inyección de prompt | Apache 2.0 | GGUF, safetensors |
+| Llama Guard (familia) | variable (1B-8B+) | no disponible | Moderación de contenido | Licencia Llama | safetensors, GGUF |
+| ShieldGemma | variable | no disponible | Moderación de contenido | Términos Gemma | safetensors, GGUF |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Guardrail-Censor-8B-GGUF | 8B | no disponible | no disponible | GGUF |
-| Alternativas de moderación | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y enfoque. La ventaja diferencial de Guardrail-Censor-8B frente a moderadores genéricos es su especialización declarada en inyección de prompt indirecta, tool calls y políticas dinámicas, además de una licencia Apache 2.0 permisiva.
 
 ## Limitaciones y advertencias
 
-- Ausencia de documentación: la model card no detalla arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para producción con garantías.
-- Licencia desconocida: al no especificarse la licencia, no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con el autor original (cloud-ru-tech) antes de desplegarlo en producción.
-- Riesgo de alucinación: como modelo generativo de 8B, puede producir clasificaciones erróneas o contenido inventado, especialmente en cuantizaciones bajas como Q2_K o Q3_K.
-- Degradación por cuantización: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad respecto a x-f16; para tareas de moderación crítica se recomienda Q4_K_M o superior.
-- Sesgos: no disponible; no se ha publicado información sobre sesgos conocidos ni sobre el proceso de alineación.
-- Limitaciones de contexto e idioma: no disponible.
-- Fecha de creación futura: el repositorio figura creado en diciembre de 2026, lo que puede indicar metadatos erróneos o un artefacto de la plataforma; conviene verificarlo antes de confiar en el repositorio.
+- Idiomas limitados a ruso e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- No se dispone de información sobre la longitud de contexto soportada, lo que dificulta planificar despliegues con historiales largos.
+- Riesgo de falsos positivos y falsos negativos inherente a los clasificadores de seguridad; requiere validación con datos propios antes de producción.
+- Al ser un modelo de moderación, puede presentar sesgos en la definición de "contenido nocivo" heredados de sus datos de entrenamiento y de la política de destino.
+- No se documentan benchmarks ni evaluaciones de robustez frente a ataques adversariales, por lo que su eficacia real frente a inyección de prompt no está cuantificada en la información disponible.
+- Esta versión es una cuantización de terceros (mradermacher); las cuantizaciones de baja precisión (Q2_K, Q3_K_M marcada como "lower quality") pueden degradar la precisión de clasificación.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base cloud-ru-tech/Guardrail-Censor-8B y de los datos de entrenamiento antes de un uso comercial crítico.
+- El repositorio cuantizado no incluye la model card completa del modelo original, por lo que faltan detalles de entrenamiento y evaluación.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Guardrail-Censor-8B-GGUF
+- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/Guardrail-Censor-8B-GGUF
 - Modelo base: https://huggingface.co/cloud-ru-tech/Guardrail-Censor-8B
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Guardrail-Censor-8B-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

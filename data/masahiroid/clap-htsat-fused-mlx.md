@@ -2,100 +2,94 @@
 
 ## Resumen
 
-`masahiroid/clap-htsat-fused-mlx` es una conversión de formato del checkpoint CLAP (Contrastive Language-Audio Pretraining) original de LAION, `laion/clap-htsat-fused`, a un grafo de inferencia nativo para MLX en Apple Silicon. No se trata de un modelo nuevo ni de un fine-tuning: los pesos son idénticos a los del checkpoint fuente (revisión `365dea6ef167def6676140ed93bbc43f84dabb28`) y el trabajo del autor consiste en reimplementar la ejecución del grafo en MLX mediante un ejecutor de formas fijas (`graph_mlx.py`), sin delegar en PyTorch.
+CLAP (Contrastive Language-Audio Pretraining) es un modelo de representación conjunta audio-texto que proyecta ambas modalidades a un espacio compartido de embeddings de 512 dimensiones, permitiendo tareas de recuperación y comparación cruzada entre sonido y lenguaje natural. El checkpoint original `laion/clap-htsat-fused` fue desarrollado por LAION y se basa en la arquitectura HTSAT (Hierarchical Token-Semantic Audio Transformer) para la torre de audio, combinada con una torre de texto transformer. Esta versión concreta es una conversión de formato realizada por el usuario masahiroid para ejecutar el modelo de forma nativa en Apple Silicon mediante MLX.
 
-CLAP es un modelo contrastivo multimodal que proyecta audio y texto a un espacio latente compartido de 512 dimensiones, con embeddings normalizados en L2. Está pensado para tareas de recuperación y clasificación audio-texto (zero-shot), no para generación. La arquitectura combina una torre de audio HTSAT con una torre de texto derivada de RoBERTa, con cabezas de proyección y escalas logit entrenadas.
+El repositorio no introduce ningún reentrenamiento ni ajuste fino: es una conversión directa del checkpoint original en revisión `365dea6ef167def6676140ed93bbc43f84dabb28`, en precisión F32 (no cuantizado a 4 bits). Incluye tanto la torre de texto como la de audio, ambas cabezas de proyección, las rutas de audio corta (sin fusión) y larga (con fusión), y las escalas logit entrenadas. El tamaño del repositorio es de 1,9 GB.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de conversión con 0 descargas y 0 likes en el momento de la consulta, orientado a desarrolladores que quieran ejecutar CLAP en Macs con Apple Silicon dentro del ecosistema MLX. El autor publica además conversiones equivalentes a Core ML y Core AI, y valida la paridad numérica frente al checkpoint PyTorch original.
+La relevancia de esta ficha es práctica: permite a desarrolladores que trabajan en macOS con chips Apple Silicon ejecutar CLAP sin depender de PyTorch, con un runtime MLX de formas fijas y batch 1. No es un checkpoint para `mlx-lm` ni `mlx-embeddings`, sino un ejecutor de grafo personalizado incluido en el propio repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLAP: torre de audio HTSAT + torre de texto tipo transformer, con cabezas de proyección a espacio compartido de 512 dimensiones |
+| Arquitectura | HTSAT (torre de audio) + transformer de texto, con cabezas de proyección a espacio compartido de 512 dimensiones |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Texto: 77 tokens (padding/truncado fijo). Audio: ventana de 10 segundos con fusión para clips largos |
-| Tipos de cuantizacion | F32 (baseline declarado; explícitamente no es cuantización 4-bit) |
-| Idiomas soportados | no disponible (el modelo fuente CLAP se entrena principalmente con pares audio-texto en inglés) |
-| Licencia | Apache-2.0 (pesos originales); MIT para el runtime y conversor |
-| Formato de pesos | MLX (checkpoint propio, no compatible con `mlx-lm` ni `mlx-embeddings`); también disponibles conversiones a Core ML y Core AI |
+| Longitud de contexto | texto fijado a 77 tokens; audio en ventanas de 10 segundos con fusión para clips largos |
+| Tipos de cuantizacion | F32 (baseline, sin cuantización) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos originales); MIT para el código de runtime y conversión |
+| Formato de pesos | MLX (formas fijas, batch 1); también disponible en CoreML y Core AI en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo reproduce la arquitectura CLAP original descrita en el paper de ICASSP 2023: dos torres (audio y texto) entrenadas de forma contrastiva para alinear representaciones en un espacio latente común de 512 dimensiones. La torre de audio usa HTSAT con features log-mel de forma `(1, 4, 1001, 64)` a 48 kHz, y la torre de texto procesa secuencias de 77 tokens. Se conservan ambas cabezas de proyección, las rutas de audio corto (sin fusión) y largo (con fusión), y las escalas logit entrenadas del checkpoint fuente.
+El modelo es una arquitectura de doble torre: una torre de audio basada en HTSAT que procesa características log-mel y una torre de texto transformer que procesa tokens. Ambas torres producen embeddings que se proyectan a un espacio compartido de 512 dimensiones y se normalizan en L2, de modo que la similitud coseno entre un embedding de audio y uno de texto mide su correspondencia semántica. La variante "fused" del checkpoint original incorpora rutas de audio corta y larga, con fusión de ventanas para clips de audio largos y escalas logit entrenadas que se aplican a la matriz de similitud coseno.
 
-La conversión no introduce entrenamiento nuevo. El autor reimplementa el grafo en MLX con formas fijas y batch size 1, adaptando operaciones que no tienen equivalente directo (por ejemplo, la interpolación temporal bicúbica se expresa con gathers usando el mismo kernel a=-0.75, align_corners=True). Las máscaras de ventana desplazada y la selección de ruta de fusión se precalculan para la exportación estática. La validación numérica frente al checkpoint PyTorch original reporta una diferencia absoluta máxima de 1.989305e-06 y una similitud coseno mínima de 0.999999999934.
+Esta conversión no aporta entrenamiento nuevo. El autor indica explícitamente que se trata de una conversión de formato del checkpoint original, sin fine-tuning ni reemplazo de pesos. Las adaptaciones técnicas documentadas incluyen la precomputación de la selección de ruta de fusión y las máscaras de ventana desplazada para la exportación estática batch 1, y la reexpresión de la interpolación temporal bicúbica mediante gathers con el mismo kernel (a=-0.75, align_corners=True) para evitar un operador bicúbico no soportado. La paridad numérica con el modelo original en PyTorch se verificó tras estas adaptaciones.
 
 ## Capacidades
 
-- Extracción de embeddings de audio y de texto en un espacio compartido de 512 dimensiones, normalizados en L2.
-- Similitud audio-texto mediante producto escalar (cosine similarity) entre embeddings.
-- Clasificación y recuperación zero-shot audio-texto usando `clap_logits`, que aplica las escalas logit entrenadas del checkpoint fuente.
-- Procesamiento de audio corto (ruta sin fusión) y audio largo (ruta con fusión), con enrutado basado en el flag `is_longer` del procesador original.
-- Procesamiento de texto con truncado/padding fijo a 77 tokens.
-- Inferencia nativa en MLX sobre Apple Silicon mediante un ejecutor de grafo propio.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo de embeddings, no un LLM.
+- Generación de embeddings de audio y de texto en un espacio compartido de 512 dimensiones, aptos para comparación por similitud coseno.
+- Recuperación audio-texto y texto-audio (por ejemplo, buscar el clip que corresponde a una descripción).
+- Clasificación zero-shot de audio mediante comparación con etiquetas textuales.
+- Procesamiento de audio corto (ruta sin fusión) y de audio largo (ruta con fusión de ventanas).
+- Cálculo de logits CLAP con las escalas logit entrenadas del checkpoint original (`clap_logits`).
+- Compatibilidad con las convenciones `get_text_features` y `get_audio_features` del modelo original.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de representación, no generativo conversacional.
+- No dispone de modo thinking, visión ni audio generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica de audio: indexar una biblioteca de clips (efectos de sonido, muestras musicales) con `model.audio()` y recuperar por consulta textual con `model.text()`, usando similitud coseno sobre los embeddings de 512 dimensiones.
-- Etiquetado zero-shot de audios: comparar el embedding de un clip contra un conjunto de descripciones textuales candidatas y asignar la etiqueta con mayor similitud, sin entrenamiento adicional.
-- Moderación y filtrado de contenido sonoro: clasificar clips entrantes contra categorías textuales predefinidas en un pipeline de ingesta, aprovechando la inferencia local en Apple Silicon.
-- Prototipado en Mac sin GPU dedicada: validar pipelines de recuperación audio-texto en un portátil con chip Apple antes de desplegar la versión PyTorch o Core ML en producción.
-- Generación de metadatos para archivos multimedia: producir descripciones o tags automáticos de clips de 10 segundos comparando contra un vocabulario controlado de textos.
-- Investigación en representaciones multimodales: usar los embeddings alineados como features de entrada para modelos downstream (clasificadores, sistemas de recomendación) en experimentos locales.
-- Verificación de paridad en conversiones: servir como referencia MLX para comprobar que otras implementaciones (Core ML, Core AI, ONNX) producen salidas equivalentes al checkpoint original.
+- Búsqueda semántica de audio en bibliotecas de sonido: indexar los embeddings de audio de un catálogo y consultar con descripciones en lenguaje natural para recuperar los clips más similares por similitud coseno.
+- Etiquetado automático de clips: comparar el embedding de un fragmento de audio con embeddings de un conjunto de etiquetas textuales para asignar categorías sin entrenamiento supervisado adicional.
+- Detección y clasificación de eventos sonoros en entornos Apple Silicon: usar el runtime MLX para procesar ventanas de 10 segundos en local, sin GPU dedicada, en flujos de monitorización o análisis.
+- Prototipado de aplicaciones de música y podcasts en macOS: generar embeddings de fragmentos y construir funciones de recomendación o búsqueda por descripción dentro de una app nativa.
+- Evaluación de pipelines de audio en investigación: disponer de una implementación MLX con paridad numérica verificada (diferencia máxima absoluta de 1,989305e-06) para comparar resultados frente a la implementación PyTorch de referencia.
+- Filtrado de datasets de audio: calcular similitudes entre clips y descripciones para depurar o seleccionar muestras en la preparación de datos de entrenamiento.
+- Integración en apps iOS/macOS mediante las conversiones CoreML y Core AI del mismo autor, para despliegue en dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tarea (recuperación, clasificación zero-shot) en la información disponible. El autor indica explícitamente que la validación con señales sinusoidales y ruido sintético verifica paridad de conversión, no calidad de recuperación con audio natural, y que no reclama mejoras de calidad, robustez ni velocidad.
-
-| Metrica de conversion | Valor |
-|---|---|
-| Diferencia absoluta maxima vs. PyTorch | 1.989305e-06 |
-| Similitud coseno minima vs. PyTorch | 0.999999999934 |
-| Casos de validacion CLAP | 6 entradas de texto y 3 senales de audio por cada ruta (fusion y no fusion) |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta la validación de paridad numérica frente al checkpoint original en PyTorch: diferencia absoluta máxima de 1,989305e-06 y similitud coseno mínima de 0,999999999934, sobre seis entradas de texto y tres señales de audio para cada ruta (con y sin fusión). El autor declara explícitamente que no se reclama mejora de calidad, robustez ni velocidad de dispositivo, y que la validación con señales sinusoidales y de ruido no constituye un benchmark de calidad de recuperación con audio natural.
 
 ## Requisitos de hardware
 
-- Inferencia exclusiva en Apple Silicon (MLX); no hay soporte CUDA ni ROCm en esta conversión.
-- Pesos en F32 con un repositorio de 1.9 GB; la memoria unificada necesaria para cargar el modelo es del orden de esa cifra más el overhead del runtime.
-- Cabe en cualquier Mac con Apple Silicon y memoria unificada suficiente (16 GB o más recomendable para trabajar con margen junto al resto del sistema).
-- No aplica a GPU NVIDIA (A100, H100, RTX 4090); para esos entornos debe usarse el checkpoint PyTorch original de LAION.
-- Despliegue mediante el script `inference.py` incluido y el ejecutor `graph_mlx.py`; no es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Dependencias probadas: MLX 0.32.4, NumPy 1.26.4, Transformers 4.57.3, PyTorch 2.14.1 (solo para conversión).
-- Latencia y throughput: no disponibles; el autor no publica mediciones de velocidad.
+- Entorno objetivo: Apple Silicon con MLX (probado con MLX 0.32.4). No está pensado para GPU NVIDIA.
+- VRAM/unified memory estimada: el repositorio ocupa 1,9 GB en F32; la memoria en ejecución será del orden de esa cifra más los buffers intermedios del grafo, aunque el autor no publica mediciones.
+- GPU recomendadas: no aplica en el sentido convencional; requiere chips Apple (M1/M2/M3/M4 y variantes Pro/Max/Ultra). No se especifican modelos concretos probados.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no se indica el mínimo exacto.
+- Opciones de despliegue: runtime MLX propio incluido en el repositorio (`graph_mlx.py`, `inference.py`); no es compatible con vLLM, llama.cpp, Ollama ni TGI. Existen conversiones CoreML y Core AI en repositorios separados.
+- Dependencias: `mlx`, `numpy`, `huggingface_hub` y `transformers==4.57.3`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension del embedding | Contexto de texto | Formato | Licencia |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Runtime |
 |---|---|---|---|---|---|
-| masahiroid/clap-htsat-fused-mlx | Conversion MLX de CLAP | 512 | 77 tokens | MLX | Apache-2.0 (pesos) / MIT (runtime) |
-| laion/clap-htsat-fused | Checkpoint original | 512 | 77 tokens | PyTorch (safetensors/bin) | Apache-2.0 |
-| masahiroid/clap-htsat-fused-coreml | Conversion Core ML | 512 | 77 tokens | Core ML | Apache-2.0 / MIT |
-| masahiroid/clap-htsat-fused-coreai | Conversion Core AI | 512 | 77 tokens | Core AI | Apache-2.0 / MIT |
+| masahiroid/clap-htsat-fused-mlx | no disponible | texto 77 tokens; audio 10 s | audio-texto (embeddings) | Apache-2.0 (pesos) / MIT (código) | MLX en Apple Silicon |
+| laion/clap-htsat-fused (original) | no disponible | texto 77 tokens; audio 10 s | audio-texto (embeddings) | Apache-2.0 | PyTorch |
+| masahiroid/clap-htsat-fused-coreml | no disponible | mismas formas fijas | audio-texto (embeddings) | Apache-2.0 / MIT | CoreML |
+| masahiroid/clap-htsat-fused-coreai | no disponible | mismas formas fijas | audio-texto (embeddings) | Apache-2.0 / MIT | Core AI |
 
-Frente a alternativas de la misma categoría (por ejemplo, otros modelos audio-texto contrastivos como AudioCLIP o Wav2CLIP), no se dispone de datos comparativos de rendimiento en la información proporcionada.
+La comparación relevante es entre formatos del mismo checkpoint: la versión MLX ofrece ejecución nativa en Apple Silicon, mientras que el original requiere PyTorch y las variantes CoreML/Core AI apuntan a otros runtimes de Apple. No se dispone de datos de benchmarks para comparar calidad frente a otros modelos de audio-texto como CLAP de otros checkpoints o modelos de la familia AudioCLIP.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, código ni respuestas; solo embeddings.
-- Contexto de texto limitado a 77 tokens en esta exportación, aunque el checkpoint fuente soporte longitudes mayores.
-- Ventana de audio de 10 segundos; los clips más largos dependen de la ruta de fusión, cuyos recortes son aleatorizados por el procesador original (requiere fijar la semilla de NumPy para reproducibilidad).
-- Batch size fijo de 1 y formas fijas: no admite batching dinámico sin modificar el grafo.
-- El enrutado corto/largo debe hacerse según el flag `is_longer` devuelto por el procesador, no según la duración real del clip.
-- Solo funciona en Apple Silicon con MLX; no hay ruta de despliegue en servidores Linux con GPU.
-- El autor no reclama calidad de recuperación con audio natural ni velocidad; la validación es de paridad numérica.
-- Riesgo de sesgos y alucinaciones heredado del checkpoint LAION original, entrenado principalmente con pares audio-texto en inglés; el soporte multilingüe no está documentado.
-- Uso comercial permitido por la licencia Apache-2.0 de los pesos, pero conviene revisar los términos del dataset de entrenamiento original de LAION.
-- Repositorio sin descargas ni validación comunitaria en el momento de la consulta; revisar el código Python incluido antes de ejecutarlo, como advierte el propio autor.
+- No es un modelo generativo: no produce texto ni audio, solo embeddings; no admite tool calling ni razonamiento multi-paso.
+- Formas fijas y batch 1: el texto se rellena o trunca a 77 tokens y el audio se procesa en ventanas de 10 segundos; no hay soporte para lotes mayores en esta exportación.
+- El audio debe ser mono, en formato float y ya remuestreado a 48.000 Hz; el modelo no acepta formas de onda en bruto, solo características del procesador.
+- La selección de ruta corta/larga debe hacerse según el flag `is_longer` devuelto por el procesador, no según la duración; el procesador original puede marcar un clip corto como `is_longer=True` en lotes sin clips largos.
+- Los recortes de fusión son aleatorios en el procesador original; para reproducibilidad hay que fijar la semilla de NumPy.
+- La validación se hizo con señales sintéticas (sinusoidales y ruido), no con audio natural; no hay evidencia publicada de calidad de recuperación en tareas reales.
+- No se documentan sesgos conocidos, cobertura idiomática ni tasas de alucinación; al no ser generativo, el riesgo de alucinación no aplica en el sentido habitual, pero sí el de similitudes engañosas fuera de dominio.
+- Licencia: los pesos son Apache-2.0 y el código de runtime MIT; conviene revisar los términos de la model card original antes de uso comercial.
+- El autor advierte de revisar el código Python incluido antes de ejecutarlo; los datos del modelo se guardan sin checkpoints pickle.
+- Repositorio con 76 descargas y 0 likes: poca validación comunitaria, lo que aumenta el riesgo de problemas no documentados en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/masahiroid/clap-htsat-fused-mlx
-- Checkpoint fuente: https://huggingface.co/laion/clap-htsat-fused
-- Conversión Core ML: https://huggingface.co/masahiroid/clap-htsat-fused-coreml
+- Repositorio MLX: https://huggingface.co/masahiroid/clap-htsat-fused-mlx
+- Modelo base original: https://huggingface.co/laion/clap-htsat-fused
+- Revisión concreta del checkpoint fuente: https://huggingface.co/laion/clap-htsat-fused/tree/365dea6ef167def6676140ed93bbc43f84dabb28
+- Conversión CoreML: https://huggingface.co/masahiroid/clap-htsat-fused-coreml
 - Conversión Core AI: https://huggingface.co/masahiroid/clap-htsat-fused-coreai
-- Repositorio oficial de CLAP (LAION): https://github.com/LAION-AI/CLAP/tree/main
-- Documentación de CLAP en Transformers: https://huggingface.co/docs/transformers/model_doc/clap

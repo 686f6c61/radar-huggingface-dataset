@@ -2,113 +2,95 @@
 
 ## Resumen
 
-Poziomka Instruct 2026-10-20 es un modelo de lenguaje instructivo en polaco desarrollado por el usuario independiente cpral, publicado en Hugging Face bajo licencia openmdw-1.1. Se trata de un modelo entrenado desde cero por el propio autor sobre aproximadamente 90.000 millones de tokens, de los cuales unos 8.000 millones corresponden al conjunto de datos de instrucciones, y está afinado a partir del modelo base cpral/Poziomka-Baza-2026-09-05.
+Poziomka Instruct 2026-10-20 es un modelo de lenguaje de tipo instruct en polaco desarrollado por el usuario cpral, entrenado desde cero sobre aproximadamente 90.000 millones de tokens, de los cuales unos 8.000 millones corresponden al conjunto de datos de instrucciones. Con 4.119.797.632 parámetros totales (aproximadamente 4,1 mil millones), se posiciona en la gama de modelos compactos que pueden ejecutarse en hardware de consumo, y su enfoque exclusivo en el idioma polaco lo hace relevante para aplicaciones de nicho lingüístico donde los modelos multilingües generalistas rinden de forma irregular.
 
-El modelo tiene 4.119.797.632 parámetros (aproximadamente 4,12 mil millones) declarados en los tensores safetensors, con un repositorio de 8,2 GB, lo que corresponde a pesos en precisión de 16 bits. La etiqueta de arquitectura de Hugging Face es `bailing_moe` y requiere código personalizado (`custom_code`, `trust-remote-code`), lo que lo sitúa en la familia de arquitecturas MoE de Bailing/Ling; la model card no detalla el número de expertos ni los parámetros activos.
+El modelo emplea la arquitectura `bailing_moe` con código personalizado (`custom_code`), lo que implica que requiere `trust_remote_code` para cargarse y que no es compatible directamente con implementaciones estándar sin adaptadores. Soporta una longitud de contexto de hasta 16.384 tokens, aunque la mayor parte del preentrenamiento se realizó con 8.192 tokens de contexto. Según la model card, se trata de una versión no final y solo admite el modo de respuesta rápida, sin modo de razonamiento extendido.
 
-Su relevancia es doble: por un lado, es uno de los pocos modelos entrenados íntegramente desde cero para polaco con recursos limitados (el autor indica que buena parte del entrenamiento se hizo en hardware local); por otro, es una versión explícitamente no final, con cero descargas y cero valoraciones en el momento de la consulta, por lo que debe tratarse como un artefacto experimental y no como un modelo listo para producción.
+La relevancia actual del modelo reside en su propuesta de entrenamiento desde cero para un idioma específico, con datasets propios de instrucciones y rol (los repositorios `Polski_Polish_SFT_poziomka-fun-rp-v12`, `poziomka-fun-rp-v11` y `polskie-sprawy-v8`), y en su licencia OpenMDW-1.1, que permite uso comercial bajo ciertas condiciones. No obstante, la ausencia de benchmarks publicados y el bajo número de descargas (50) limitan la evidencia disponible sobre su calidad real.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (etiqueta `bailing_moe` en Hugging Face); número de expertos y detalles de atención no disponibles |
-| Parámetros totales | 4.119.797.632 (≈4,12 B) |
+| Arquitectura | `bailing_moe` con `custom_code` (requiere `trust_remote_code`) |
+| Parámetros totales | 4.119.797.632 (≈4,1 mil millones) |
 | Parámetros activos | no disponible |
-| Longitud de contexto | 16.384 tokens declarados; el pretraining se realizó mayoritariamente con 8.192 tokens |
-| Tipos de cuantización | no disponible (el repositorio solo publica safetensors en 16 bits; no se confirman GGUF, AWQ, GPTQ ni FP8) |
-| Idiomas soportados | polaco (`pl`) |
+| Longitud de contexto | 16.384 tokens (entrenamiento mayoritario con 8.192 tokens) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | polaco (pl) |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors con código personalizado (`trust_remote_code` obligatorio) |
-| Tamaño del repositorio | 8,2 GB |
-| Modelo base | cpral/Poziomka-Baza-2026-09-05 (fine-tuning) |
-| Conjuntos de datos de ajuste | cpral/Polski_Polish_SFT_poziomka-fun-rp-v12, cpral/poziomka-fun-rp-v11, cpral/polskie-sprawy-v8 |
-| Modos de respuesta | solo modo de respuesta inmediata («błyskawiczna odpowiedź»); sin modo de razonamiento extendido |
-| Motor recomendado por el autor | SGLang |
+| Formato de pesos | safetensors (tamaño del repo: 8,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `bailing_moe` indica una arquitectura de mezcla de expertos (MoE) perteneciente a la familia Bailing/Ling, con implementación remota que exige `--trust-remote-code` en el servidor de inferencia. La model card no especifica el número de expertos, el número de expertos activos por token, el tipo de atención (completa, lineal o híbrida), la profundidad de la red ni el vocabulario; tampoco detalla si se aplicaron técnicas de decodificación especulativa o de atención lineal. El script de chat publicado por el autor en el repositorio Ling-V2 sugiere compatibilidad con el ecosistema de herramientas de esa familia.
+El modelo se basa en la arquitectura `bailing_moe`, una variante de mezcla de expertos (MoE) que, según los tags de Hugging Face, requiere código personalizado para su carga. No se especifica en la información disponible el número de expertos, la dimensión oculta ni el número de parámetros activos por token, por lo que estos datos deben considerarse no disponibles. El entrenamiento se realizó desde cero (no es un fine-tuning de un modelo existente) sobre aproximadamente 90.000 millones de tokens, de los cuales 8.000 millones pertenecen a datasets de instrucciones. La model card indica que gran parte del entrenamiento se llevó a cabo en hardware local.
 
-El entrenamiento se realizó desde cero sobre aproximadamente 90.000 millones de tokens, con 8.000 millones de tokens del conjunto de instrucciones y una longitud de contexto predominante de 8.192 tokens, aunque el modelo declara soportar hasta 16.384. El autor señala que una parte importante del cómputo se ejecutó en hardware local. No se documenta en la información disponible si hubo RLHF, DPO, RLVR ni ninguna otra fase de alineación posterior al SFT; los nombres de los datasets (`fun-rp`, `polskie-sprawy`) apuntan a una mezcla de instrucciones generales, conversación de rol y temática polaca, pero se desconoce su composición exacta y sus proporciones.
+Los datasets de instrucciones empleados son `cpral/Polski_Polish_SFT_poziomka-fun-rp-v12`, `cpral/poziomka-fun-rp-v11` y `cpral/polskie-sprawy-v8`, orientados a instrucciones generales, rol (roleplay) y temáticas polacas. No se documenta en la información proporcionada si se aplicaron técnicas de RLHF, DPO u otras fases de alineación posteriores al SFT, ni detalles sobre la composición exacta del corpus de preentrenamiento. La model card menciona que el modelo solo soporta el modo de respuesta rápida ("tryb błyskawicznej odpowiedzi"), sin modo de razonamiento extendido, y recomienda su uso con SGLang y el parser de razonamiento de Qwen3.
 
 ## Capacidades
 
-- Generación de texto en polaco en modo instructivo, con respuestas directas sin cadena de razonamiento visible.
-- Conversación multi-turno hasta 16.384 tokens de contexto declarados (con degradación esperable por encima de 8.192, longitud usada en la mayor parte del pretraining).
-- Diálogo de rol y conversación abierta, por el peso de los datasets `poziomka-fun-rp-v11` y `poziomka-fun-rp-v12` en el ajuste.
-- Procesamiento de texto de temática polaca (administración, asuntos locales) por el dataset `polskie-sprawy-v8`; el alcance real no está evaluado.
-- Soporte de *tool calling* / *function calling*: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el autor indica que el modelo solo soporta el modo de respuesta inmediata, sin modo de pensamiento.
-- Capacidades multilingües: no declaradas; el único idioma etiquetado es el polaco.
-- Capacidades de visión, audio o multimodalidad: no disponibles.
-- El comando de despliegue del autor incluye `--reasoning-parser qwen3`, lo que sugiere compatibilidad del chat template con marcadores de razonamiento tipo Qwen3, aunque la model card afirma que solo se soporta el modo de respuesta inmediata.
+- Generación de texto en polaco con modo de respuesta rápida (sin razonamiento extendido).
+- Instrucciones generales y conversación multi-turno, gracias a los datasets SFT empleados.
+- Roleplay y conversación creativa, según los datasets `poziomka-fun-rp-v11` y `poziomka-fun-rp-v12`.
+- Temáticas específicas polacas, a partir del dataset `polskie-sprawy-v8`.
+- Soporte de contexto de hasta 16.384 tokens, aunque el entrenamiento mayoritario fue con 8.192 tokens.
+- Compatibilidad con SGLang y su parser de razonamiento `qwen3`, según la model card.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni otras capacidades especiales en la información disponible.
 
 ## Casos de uso
 
-- **Atención al cliente en polaco**: el modelo puede mantener conversaciones multi-turno con hasta 16.384 tokens de contexto, suficiente para hilos de soporte con historial e información de producto, con la ventaja de un tamaño de 4,12 B que abarata el despliegue en una sola GPU.
-- **Chatbots de personaje y rol textual**: los datasets `poziomka-fun-rp` dominan el ajuste, por lo que es adecuado para prototipos de experiencias conversacionales de ficción, juegos de rol por texto o asistentes con personalidad, siempre con filtros de seguridad añadidos por no haber documentación de alineación.
-- **Resumen y extracción sobre documentos administrativos polacos**: con 16.384 tokens puede procesar contratos, actas o expedientes de extensión media y extraer campos estructurados, aprovechando el ajuste sobre `polskie-sprawy-v8`.
-- **Base para *fine-tuning* de dominio**: al ser un modelo de 4,12 B entrenado desde cero, sirve como punto de partida de bajo coste para especializar en sectores concretos (legal, sanitario, e-commerce) con LoRA sobre una única GPU de 24 GB.
-- **Experimentación académica sobre modelos de bajo recurso**: permite estudiar el comportamiento de un modelo entrenado con ~90.000 millones de tokens en hardware local y comparar su calidad con modelos multilingües de tamaño similar.
-- **Prototipado y demos offline**: los pesos en 16 bits ocupan unos 8,2 GB, de modo que con cuantización a 8 o 4 bits puede ejecutarse en estaciones de trabajo e incluso en portátiles con GPU de 8-12 GB, útil para demos sin conexión.
-- **Generación de contenido editorial en polaco**: borradores de artículos, descripciones de producto o correos, con revisión humana obligatoria por la ausencia de evaluaciones publicadas.
+- Asistente conversacional en polaco: el modelo puede gestionar diálogos multi-turno con un contexto de hasta 16.384 tokens, adecuado para atención al cliente o asistentes virtuales en empresas que operan en Polonia, aunque la ventana efectiva recomendada es de 8.192 tokens.
+- Generación de contenido creativo y roleplay: los datasets `poziomka-fun-rp-v11` y `poziomka-fun-rp-v12` lo orientan a narrativa interactiva, personajes y ficción, por lo que encaja en plataformas de entretenimiento conversacional en polaco.
+- Procesamiento de documentos largos en polaco: con 16.384 tokens de contexto puede resumir o extraer información de informes, contratos o artículos periodísticos, siempre que se validen los resultados por el riesgo de alucinación.
+- Prototipado rápido en investigación lingüística: al ser un modelo entrenado desde cero para el polaco, sirve para estudiar el comportamiento de modelos compactos en un idioma específico y comparar con modelos multilingües.
+- Despliegue en hardware de consumo: con 4,1 mil millones de parámetros y pesos en safetensors de 8,2 GB, puede ejecutarse en GPUs de consumo con cuantización, lo que facilita entornos de desarrollo y pruebas locales.
+- Integración en pipelines de generación aumentada por recuperación (RAG) para dominios polacos: el modelo puede consumir fragmentos de contexto recuperados y generar respuestas, aunque requiere validación humana por la falta de benchmarks.
+- Educación y tutoría en polaco: puede emplearse para explicar conceptos o responder preguntas en un entorno controlado, con revisión docente debido a las limitaciones de fiabilidad documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye una imagen de comparación (`porownanie`) enlazada desde el CDN de Hugging Face, pero los valores numéricos no están accesibles en el texto proporcionado, por lo que no se reproducen aquí.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en 16 bits: 4,12 B × 2 bytes ≈ 8,2 GB, coherente con el tamaño del repositorio. Es la referencia para calcular el resto de configuraciones.
-
-| Precisión | VRAM de pesos (estimada) | VRAM total recomendada (estimada) |
-|---|---|---|
-| BF16 / FP16 | ≈8,2 GB | 11-13 GB |
-| FP8 / INT8 | ≈4,1 GB | 6-8 GB |
-| INT4 (GGUF Q4_K_M) | ≈2,4 GB | 4-5 GB |
-
-- La VRAM total depende del tamaño de la caché KV a 16.384 tokens, que no se puede calcular sin conocer el número de capas, cabezas y el ratio de atención completa frente a atención lineal del modelo; dato no disponible.
-- GPU recomendadas: una RTX 4090 (24 GB) o L40S permite BF16 con contexto completo; una A100/H100 no aporta ventaja por capacidad de memoria, solo por throughput concurrente.
-- Cabe en GPU de consumo: sí. BF16 en RTX 4080/4070 Ti Super (16 GB) o superiores; INT8 en RTX 3060 12 GB, RTX 4060 Ti 16 GB o L4; INT4 en GPU de 6-8 GB, siempre que se genere la cuantización.
-- Despliegue: SGLang es el motor recomendado por el autor, con el comando `python3 -m sglang.launch_server --model-path cpral/Poziomka-Instruct-2026-10-20 --trust-remote-code --port 2300 --host 0.0.0.0 --reasoning-parser qwen3 --grammar-backend none`. vLLM podría funcionar si su versión soporta la arquitectura `bailing_moe`, algo no confirmado. llama.cpp/Ollama requieren una conversión a GGUF que no está publicada.
-- Parámetros de muestreo recomendados por el autor para el modo de respuesta inmediata: temperature 0,6, top_p 0,9, min_p 0,05, frequency_penalty 0,15.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 4,1 mil millones de parámetros y pesos safetensors de 8,2 GB, en precisión completa (FP16/BF16) se requieren aproximadamente 8,2 GB solo para los pesos, más memoria para el contexto y el runtime.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría en GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080 con cuantización, y en GPUs profesionales como A100 o H100 para despliegues de mayor throughput.
+- ¿Cabe en GPU de consumo? Sí, previsiblemente en GPUs con 12-16 GB de VRAM o más, dependiendo de la cuantización, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: SGLang es la opción recomendada explícitamente por el autor, con el comando indicado en la model card y `--trust-remote-code`. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos de la competencia provienen de sus fichas públicas y deben verificarse antes de usarlos en una decisión de producción.
+No se dispone de datos de benchmarks ni de comparativas oficiales en la información proporcionada. A continuación se comparan características estructurales con alternativas de tamaño similar, sin datos de rendimiento:
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Poziomka-Instruct-2026-10-20 | 4,12 B (MoE, activos no disponibles) | 16.384 (pretraining a 8.192) | pl | openmdw-1.1 | Entrenado desde cero; sin benchmarks publicados; requiere `trust_remote_code` |
-| Qwen3-4B | ≈4,0 B (denso) | 32.768 nativo, ampliable con YaRN | multilingüe (más de 100 idiomas) | Apache 2.0 | Modo *thinking* y *non-thinking*; ecosistema maduro (vLLM, SGLang, GGUF) |
-| Llama 3.2 3B Instruct | 3,21 B (denso) | 128.000 | 8 idiomas oficiales, polaco no incluido | Llama 3.2 Community License | Muy extendido, pero sin soporte oficial de polaco |
-| Bielik-4.5B (SpeakLeash) | ≈4,5 B | consultar ficha oficial | pl | consultar ficha oficial | Alternativa polaca de referencia, con evaluación publicada por el autor |
+| Poziomka Instruct 2026-10-20 | ≈4,1 mil millones | 16.384 tokens | pl | openmdw-1.1 | Hugging Face (cpral) |
+| Qwen2.5-3B-Instruct | ≈3,1 mil millones | 32.768 tokens | multilingüe | Apache 2.0 | Hugging Face (Qwen) |
+| Llama 3.2 3B Instruct | ≈3,2 mil millones | 128.000 tokens | multilingüe | Llama 3.2 Community License | Hugging Face (Meta) |
+| Phi-3.5-mini-instruct | ≈3,8 mil millones | 128.000 tokens | multilingüe | MIT | Hugging Face (Microsoft) |
 
-Frente a estas alternativas, la ventaja de Poziomka es un entrenamiento nativo en polaco y un tamaño que cabe en GPU de consumo; sus desventajas son la falta de evaluación pública, la licencia menos habitual y la dependencia de código personalizado.
+Los datos de los modelos comparativos corresponden a especificaciones públicas conocidas; no se han contrastado con benchmarks en esta ficha. El modelo de cpral se distingue por su especialización exclusiva en polaco y por requerir `trust_remote_code`, lo que puede complicar su integración frente a alternativas con soporte nativo en frameworks estándar.
 
 ## Limitaciones y advertencias
 
-- Versión no final: el propio autor indica que el modelo no es la versión definitiva y que queda trabajo pendiente.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia cuantitativa de calidad frente a modelos consolidados.
-- Un solo idioma declarado (polaco); el rendimiento en castellano o inglés no está documentado ni garantizado.
-- Contexto efectivo limitado: aunque declara 16.384 tokens, la mayor parte del pretraining usó 8.192, por lo que la degradación más allá de esa longitud es probable.
-- Riesgo de alucinación propio de un modelo de 4 B con corpus de entrenamiento no documentado; requiere verificación factual en usos sensibles.
-- Alineación y seguridad no documentadas: el ajuste se apoya en datasets de rol y conversación (`fun-rp`), lo que puede producir un tono informal o inadecuado en contextos profesionales, además de una menor resistencia a prompts maliciosos.
-- Sesgos desconocidos: no se describe la composición, filtrado ni procedencia del corpus de 90.000 millones de tokens.
-- Licencia openmdw-1.1: deben revisarse los términos exactos antes de un uso comercial; la información disponible no detalla condiciones de atribución ni restricciones.
-- `trust_remote_code` obligatorio: ejecutar código del repositorio implica un riesgo de seguridad que debe auditarse antes de desplegar en producción.
-- Sin cuantizaciones oficiales publicadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos de bajos recursos sin trabajo adicional.
-- Cero descargas y cero valoraciones: ausencia total de validación por parte de la comunidad.
-- Entrenamiento parcial en hardware local: puede implicar un presupuesto de cómputo limitado en comparación con modelos de laboratorios grandes.
+- El autor indica explícitamente que no es la versión final del modelo y que "aún queda un largo camino por recorrer".
+- Solo admite el modo de respuesta rápida; no dispone de modo de razonamiento extendido.
+- La mayor parte del preentrenamiento se realizó con 8.192 tokens de contexto, por lo que el rendimiento con contextos cercanos a 16.384 tokens puede degradarse.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse desde cero con datasets propios, pueden persistir sesgos de los corpus empleados.
+- Limitación idiomática: solo se declara soporte de polaco (pl), por lo que su uso en otros idiomas no está garantizado.
+- Requiere `trust_remote_code` y la arquitectura `bailing_moe` con código personalizado, lo que implica revisar el código antes de ejecutarlo en producción y limita la compatibilidad con herramientas estándar.
+- Licencia openmdw-1.1: es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar como Apache 2.0 o MIT.
+- El número de descargas (50) y la ausencia de likes sugieren una validación comunitaria muy limitada; no se recomienda su uso en producción sin evaluación propia.
+- El repositorio ocupa 8,2 GB, lo que puede requerir espacio considerable en disco para el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cpral/Poziomka-Instruct-2026-10-20
 - Modelo base: https://huggingface.co/cpral/Poziomka-Baza-2026-09-05
-- Dataset de ajuste: https://huggingface.co/datasets/cpral/Polski_Polish_SFT_poziomka-fun-rp-v12
-- Dataset de ajuste: https://huggingface.co/datasets/cpral/poziomka-fun-rp-v11
-- Dataset de ajuste: https://huggingface.co/datasets/cpral/polskie-sprawy-v8
-- Script de cliente de chat para la API local: https://github.com/adamo1139/Ling-V2/tree/main/chat
-- Imagen de comparación citada en la model card: https://cdn-uploads.huggingface.co/production/uploads/692c94fd48cef90cf296829a/tOy3MzlZPV_vaeFFPBrwl.png
+- Dataset de instrucciones: https://huggingface.co/datasets/cpral/Polski_Polish_SFT_poziomka-fun-rp-v12
+- Dataset de roleplay v11: https://huggingface.co/datasets/cpral/poziomka-fun-rp-v11
+- Dataset de temáticas polacas: https://huggingface.co/datasets/cpral/polskie-sprawy-v8
+- Script de consumo por API local: https://github.com/adamo1139/Ling-V2/tree/main/chat
+- Model card en inglés: https://huggingface.co/cpral/Poziomka-Instruct-2026-10-20/blob/main/README_en.md

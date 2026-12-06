@@ -51,16 +51,28 @@
   "renamed_at": "2026-11-29T13:25:18.479Z",
   "benchmarks": [
     {
-      "task": "Short-Form Factuality & QA",
-      "dataset": "OpenAI SimpleQA",
-      "metric": "Verified Partition Accuracy (%)",
+      "task": "Short-Form Factuality & Selective Answering",
+      "dataset": "OpenAI SimpleQA (400 Stratified Samples)",
+      "metric": "Conditional Accuracy on Attempted Questions (%)",
       "value": 63.5
     },
     {
-      "task": "Short-Form Factuality & QA",
-      "dataset": "OpenAI SimpleQA",
-      "metric": "Overall Accuracy (%)",
+      "task": "Short-Form Factuality & Selective Answering",
+      "dataset": "OpenAI SimpleQA (400 Stratified Samples)",
+      "metric": "Overall Full-Sample Accuracy (%)",
       "value": 31.75
+    },
+    {
+      "task": "Short-Form Factuality & Selective Answering",
+      "dataset": "OpenAI SimpleQA (400 Stratified Samples)",
+      "metric": "Calibrated Abstention Rate (%)",
+      "value": 50
+    },
+    {
+      "task": "Short-Form Factuality & Selective Answering",
+      "dataset": "OpenAI SimpleQA (400 Stratified Samples)",
+      "metric": "Hallucination Rate (%)",
+      "value": 18.25
     }
   ],
   "sources": []

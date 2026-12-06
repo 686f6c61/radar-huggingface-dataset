@@ -2,94 +2,91 @@
 
 ## Resumen
 
-El modelo `brineylab/350M_quarter_checkpoint-155000` es un modelo de lenguaje de proteinas de tipo *masked language model* (fill-mask) basado en la arquitectura ESM-2, desarrollado por el laboratorio brineylab para el estudio de leyes de escalado (*scaling laws*) en modelos de lenguaje de anticuerpos (AbLMs). Con 355.562.402 parametros, forma parte de un conjunto de 15 modelos entrenados en cinco tamanos (8M-650M parametros) y tres escalas de datos emparejados de secuencias de anticuerpos (~1,6M secuencias en total). El objetivo del trabajo es determinar como balancear el tamano del modelo con la disponibilidad de datos para evitar rendimientos decrecientes en el dominio de las inmunoglobulinas.
+El modelo `brineylab/350M_quarter_checkpoint-155000` es un modelo de lenguaje de proteinas (protein language model) especializado en secuencias de anticuerpos, desarrollado por el laboratorio brineylab. Se basa en la arquitectura ESM-2 de Meta y forma parte de un estudio sistematico sobre las leyes de escalado (scaling laws) de los modelos de lenguaje de anticuerpos (AbLMs). El objetivo del trabajo es determinar como equilibrar el tamano del modelo con la disponibilidad de datos para evitar rendimientos decrecientes en el entrenamiento de estos modelos.
 
-Este checkpoint concreto corresponde al tamano de 350M con el dataset "quarter" (412.182 secuencias de anticuerpos emparejadas) y al paso de entrenamiento 155.000, tal como se documenta en la Tabla S1 del preprint asociado (bioRxiv, DOI 10.1101/2025.09.02.673765). El modelo procesa cadenas pesada y ligera de anticuerpos de forma nativa, usando dos tokens `<cls>` como separador entre ambas, y fue entrenado con entradas truncadas o rellenadas a 320 tokens.
+Este checkpoint concreto corresponde a un modelo de 350 millones de parametros (355.562.402 reales segun los pesos en safetensors) entrenado sobre el subconjunto "quarter" del dataset, compuesto por 412.182 secuencias pareadas de anticuerpos. La arquitectura consta de 32 capas transformer con tamano oculto de 960 y 20 cabezas de atencion. El checkpoint publicado corresponde al paso de entrenamiento 155.000.
 
-Es relevante para investigadores en inmunoinformatica y descubrimiento terapeutico de anticuerpos: permite hacer *masked language modeling* sobre secuencias de anticuerpos emparejadas y sirve como base para *fine-tuning* en tareas de clasificacion como especificidad o prediccion de emparejamiento cadena pesada-ligera. La licencia MIT facilita su uso comercial y la integracion en pipelines de transformers.
+Es relevante porque forma parte de una coleccion de 15 modelos que cubren cinco tamanos (8M a 650M parametros) y tres escalas de datos, lo que permite estudiar de forma controlada el efecto del escalado en tareas de biologia computacional aplicada al descubrimiento de anticuerpos terapeuticos. El modelo se distribuye con licencia MIT y es compatible con la libreria transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ESM-2 (transformer encoder, masked language model) |
+| Arquitectura | Transformer ESM-2 (encoder, masked language model) |
 | Parametros totales | 355.562.402 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 320 tokens (entradas truncadas/rellenadas a 320 durante el entrenamiento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 320 tokens (entrenamiento: padding/truncado a 320) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de secuencias de aminoacidos, no de lenguaje natural) |
+| Idiomas soportados | no aplica (secuencias de aminoacidos, no lenguaje natural) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Capas transformer | 32 |
-| Tamano oculto | 960 |
-| Cabezas de atencion | 20 |
-| Dataset de entrenamiento | Quarter dataset (412.182 secuencias de anticuerpos emparejadas) |
-| Checkpoint | Paso de entrenamiento 155.000 |
-| Tamano del repo | 1,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ESM-2, un transformer encoder entrenado con objetivo de *masked language modeling*. En este caso, las 32 capas transformer con tamano oculto 960 y 20 cabezas de atencion se entrenaron sobre secuencias de anticuerpos nativamente emparejadas: la cadena pesada, dos tokens `<cls>` como separador y la cadena ligera, con truncamiento o relleno a 320 tokens. El entrenamiento se realizo sobre el "quarter dataset", que contiene 412.182 secuencias emparejadas, una de las tres escalas de datos del estudio (que en total abarca ~1,6M secuencias).
+El modelo sigue la arquitectura ESM-2 (encoder transformer con masked language modeling como objetivo de preentrenamiento). Consta de 32 capas transformer, dimension oculta de 960 y 20 cabezas de atencion, sumando aproximadamente 350M de parametros. La entrada consiste en la cadena pesada de un anticuerpo, dos tokens `<cls>` como separador y la cadena ligera, con padding o truncado a 320 tokens durante el entrenamiento.
 
-El trabajo forma parte de un estudio sistematico de *scaling laws* para AbLMs que entrena 15 modelos cruzando cinco tamanos (8M-650M) con tres escalas de datos. No se especifica en la informacion disponible si hubo RLHF, DPO u otras fases de alineamiento (no aplicables tipicamente a modelos de proteinas). La innovacion principal del trabajo es la caracterizacion empirica del equilibrio entre tamano de modelo y datos en el dominio de anticuerpos, mostrando que el escalado efectivo requiere balancear ambos factores. Los datos de preentrenamiento estan publicados en Zenodo y el codigo en GitHub.
+El entrenamiento se realizo sobre el subconjunto "quarter" del dataset del estudio, compuesto por 412.182 secuencias pareadas de anticuerpos (pares nativos cadena pesada-cadena ligera). El estudio completo entrena AbLMs basados en ESM-2 en cinco tamanos (8M a 650M) y tres escalas de datos pareadas, con aproximadamente 1,6 millones de secuencias en total. El checkpoint publicado corresponde al paso 155.000. No se detalla en la informacion disponible si hubo fases de RLHF, DPO ni otros ajustes posteriores al preentrenamiento; el modelo se presenta como un masked language model base susceptible de fine-tuning supervisado.
 
 ## Capacidades
 
-- *Masked language modeling* sobre secuencias de aminoacidos de anticuerpos (prediccion de residuos enmascarados).
-- Procesamiento de cadenas pesada y ligera de anticuerpos de forma nativa y emparejada, usando `<cls><cls>` como separador.
-- Generacion de representaciones contextuales de secuencias de anticuerpos utiles como base para *fine-tuning*.
-- *Fine-tuning* para clasificacion de secuencias (por ejemplo, especificidad y clasificacion de pares pesada-ligera) mediante `EsmForSequenceClassification`.
-- No soporta *tool calling*, agentes, razonamiento multi-paso ni capacidades multilingues de lenguaje natural (es un modelo de proteinas).
-- No dispone de modo *thinking*, vision ni audio.
+- Masked language modeling sobre secuencias de aminoacidos de anticuerpos (prediccion de residuos enmascarados).
+- Modelado de pares nativos cadena pesada-cadena ligera mediante el separador de dos tokens `<cls>`.
+- Generacion de representaciones (embeddings) de secuencias de anticuerpos utiles para tareas downstream.
+- Fine-tuning para clasificacion de secuencias mediante `EsmForSequenceClassification` (por ejemplo, prediccion de especificidad o clasificacion de pares, segun el paper).
+- Capacidad de congelar los pesos base para fine-tuning con cabezas de clasificacion.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No soporta vision, audio ni lenguaje natural multilingue.
 
 ## Casos de uso
 
-- Prediccion de residuos enmascarados en secuencias de anticuerpos: enmascarar posiciones de la cadena pesada o ligera y usar el modelo para inferir el aminoacido mas probable, util en analisis de repertorios inmunes y estudio de regiones determinantes de complementariedad (CDR).
-- Filtrado y priorizacion de candidatos terapeuticos: usar las representaciones del modelo como *features* para clasificar anticuerpos por especificidad tras *fine-tuning* con `EsmForSequenceClassification`, reduciendo el espacio de candidatos antes de validacion experimental.
-- Prediccion de emparejamiento cadena pesada-ligera: aprovechar el entrenamiento nativo sobre pares para tareas de clasificacion de pares, relevante en ingenieria de anticuerpos y diseno de bibliotecas.
-- Analisis de repertorios inmunes: calcular *embeddings* de secuencias para agrupar clones, detectar patrones de maduracion de afinidad o comparar repertorios entre muestras.
-- Base para modelos especializados: *fine-tuning* con cabezas de clasificacion o regresion sobre propiedades biofisicas (estabilidad, expresabilidad, afinidad) partiendo de pesos preentrenados en el dominio de anticuerpos.
-- Investigacion en *scaling laws*: servir como punto de referencia (350M, dataset quarter, paso 155k) para reproducir o extender el estudio de leyes de escalado en AbLMs, comparando con los otros 14 modelos de la coleccion.
+- Prediccion de residuos enmascarados en secuencias de anticuerpos: util para identificar posiciones funcionalmente relevantes o proponer mutaciones, enmascarando residuos y observando las distribuciones del modelo.
+- Clasificacion de especificidad de anticuerpos: fine-tuning con `EsmForSequenceClassification` con la base congelada para predecir si un anticuerpo se une a un antigeno diana concreto.
+- Clasificacion de pares cadena pesada-cadena ligera: verificacion de emparejamiento correcto de cadenas en repertorios de secuenciacion de celula unica.
+- Filtrado y priorizacion en pipelines de descubrimiento: uso de embeddings del modelo para ordenar candidatos antes de validacion experimental, reduciendo el numero de ensayos de laboratorio.
+- Estudio de leyes de escalado: comparacion de este checkpoint con los demas modelos de la coleccion (8M-650M) para analizar el efecto del tamano y de los datos en tareas de biologia.
+- Reproduccion de experimentos del paper: al ser un checkpoint intermedio documentado (paso 155.000), permite reproducir resultados de la Tabla S1 del preprint.
+- Extraccion de caracteristicas para modelos downstream: uso de las representaciones internas como entrada a clasificadores ligeros o modelos de regresion sobre propiedades de anticuerpos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El preprint asociado (bioRxiv, DOI 10.1101/2025.09.02.673765) y sus tablas suplementarias contienen los resultados del estudio de escalado, pero los valores numericos concretos no se incluyen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al preprint en bioRxiv y a la Tabla S1 para los resultados del estudio, pero no se incluyen cifras concretas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1,4 GB solo para pesos (355M parametros x 4 bytes), mas overhead de activaciones y tokenizador; en la practica, 2-3 GB de VRAM son suficientes.
-- En FP16/BF16: aproximadamente 0,7 GB para pesos; cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090, A100, H100). Para *fine-tuning*, se recomienda al menos 8-16 GB de VRAM segun el tamano de lote.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer de los ultimos anos.
-- Opciones de despliegue: libreria `transformers` (carga directa con `EsmForMaskedLM` y `EsmTokenizer`), integracion en pipelines de Hugging Face. No se documentan opciones especificas para vLLM, llama.cpp u Ollama (no orientadas a modelos ESM).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,4 GB solo para pesos (355M parametros), mas overhead de activaciones y tokenizador; en la practica, entre 2 y 3 GB.
+- VRAM estimada en fp16/bf16: aproximadamente 0,7 GB para pesos, con overhead total en torno a 1,5-2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100, RTX 4090, RTX 3090, RTX 3060 y similares son suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 30/40 series, incluso integradas con suficiente memoria compartida).
+- Opciones de despliegue: transformers (EsmForMaskedLM), vLLM no aplica de forma estandar para ESM, llama.cpp no soporta ESM de forma nativa; el despliegue recomendado es mediante la libreria transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| brineylab/350M_quarter_checkpoint-155000 | 355M | 320 tokens | Anticuerpos emparejados (AbLM) | MIT | Hugging Face |
-| ESM-2 650M (Meta) | 650M | 1024 tokens (tipico en ESM-2) | Proteinas generales | MIT | Hugging Face |
-| ESM-2 150M (Meta) | 150M | 1024 tokens (tipico en ESM-2) | Proteinas generales | MIT | Hugging Face |
-| Otros modelos de la coleccion AbLMs Scaling Laws (8M-650M) | 8M-650M | 320 tokens | Anticuerpos emparejados | MIT | Hugging Face |
+| brineylab/350M_quarter_checkpoint-155000 | 355M | 320 tokens | Masked LM de anticuerpos pareados | MIT | Hugging Face |
+| ESM-2 650M (Meta) | 650M | 1024 tokens | Masked LM de proteinas generales | MIT | Hugging Face |
+| ESM-2 150M (Meta) | 150M | 1024 tokens | Masked LM de proteinas generales | MIT | Hugging Face |
+| Otros AbLMs del estudio brineylab | 8M-650M | 320 tokens | Masked LM de anticuerpos pareados | MIT | Hugging Face (coleccion) |
 
-Los modelos de la coleccion AbLMs Scaling Laws del mismo autor (8M, 150M, 650M y variantes con distintos datasets) son las alternativas mas directamente comparables, ya que comparten arquitectura, datos y metodologia. Frente a ESM-2 original de Meta, este modelo esta especializado en anticuerpos emparejados, lo que puede ofrecer mejores representaciones en ese dominio a costa de menor generalidad. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La diferencia principal frente a ESM-2 general es la especializacion en secuencias pareadas de anticuerpos (cadena pesada y ligera con separador `<cls><cls>`) y un contexto mas corto (320 frente a 1024 tokens), coherente con la longitud tipica de las regiones variables de anticuerpos.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en secuencias de anticuerpos emparejadas; no es adecuado para lenguaje natural ni para proteinas fuera de ese dominio sin *fine-tuning*.
-- Longitud de contexto limitada a 320 tokens, lo que restringe el analisis de secuencias mas largas o de constructos multimodulares.
-- Riesgo de sesgo derivado del dataset de entrenamiento (412.182 secuencias emparejadas), que puede no representar toda la diversidad de repertorios de anticuerpos humanos o de otras especies.
-- Riesgo de alucinacion en el sentido de predicciones de residuos poco fiables en regiones con baja cobertura en los datos de entrenamiento; las predicciones deben validarse experimentalmente.
-- Checkpoint intermedio (paso 155.000): no es necesariamente el punto optimo de entrenamiento; el estudio documenta la seleccion de checkpoints por modelo.
-- Licencia MIT: permite uso comercial, pero se recomienda citar el preprint y revisar los terminos de los datasets de Zenodo.
-- No se documentan cuantizaciones oficiales ni soporte para motores de inferencia de alto rendimiento; el despliegue se limita a `transformers`.
+- Modelo especializado exclusivamente en secuencias de anticuerpos; no es util para lenguaje natural ni para proteinas generales fuera de ese dominio.
+- Longitud de contexto limitada a 320 tokens; secuencias mas largas se truncan, lo que puede perder informacion.
+- No se han publicado evaluaciones de sesgo ni de robustez fuera del estudio original.
+- Riesgo de alucinacion en el sentido de predicciones de residuos plausibles pero biologicamente invalidas; requiere validacion experimental.
+- El checkpoint es un paso intermedio de entrenamiento (paso 155.000), no necesariamente el mejor checkpoint del estudio; conviene consultar la Tabla S1 del preprint.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre idoneidad para aplicaciones terapeuticas.
+- No se documentan limitaciones de idioma porque el modelo no procesa lenguaje natural.
+- El modelo no incluye cabezas de clasificacion preentrenadas; el fine-tuning es responsabilidad del usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/brineylab/350M_quarter_checkpoint-155000
 - Coleccion AbLMs Scaling Laws: https://huggingface.co/collections/brineylab/ablms-scaling-laws-6824e4beaabf4b16107cac4f
 - Preprint en bioRxiv: https://doi.org/10.1101/2025.09.02.673765
-- Paper de ESM-2 (referencia de arquitectura): https://www.science.org/doi/10.1126/science.ade2574
-- Datasets de preentrenamiento en Zenodo: https://doi.org/10.5281/zenodo.16938681
+- Datos y modelos en Zenodo: https://doi.org/10.5281/zenodo.15447078
 - Codigo en GitHub: https://github.com/brineylab/AbLMs-scaling-laws
+- Paper de ESM-2: https://www.science.org/doi/10.1126/science.ade2574

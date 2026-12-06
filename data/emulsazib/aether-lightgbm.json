@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "emulsazib/AETHER-LightGBM",
+  "slug": "emulsazib-aether-lightgbm",
+  "author": "emulsazib",
+  "url": "https://huggingface.co/emulsazib/AETHER-LightGBM",
+  "created_at": "2026-12-06T17:07:35.000Z",
+  "updated_at": "2026-12-06T17:18:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "lightgbm",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "lightgbm",
+    "gradient-boosting",
+    "tabular-classification",
+    "malware-analysis",
+    "static-analysis",
+    "file-format-identification",
+    "cybersecurity",
+    "aether",
+    "en",
+    "dataset:emulsazib/AETHER-Malware-Dataset",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 25112826,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "File format identification (40 classes)",
+      "dataset": "AETHER-Malware-Dataset (lightgbm config)",
+      "metric": "Accuracy",
+      "value": 0.9976
+    },
+    {
+      "task": "File format identification (40 classes)",
+      "dataset": "AETHER-Malware-Dataset (lightgbm config)",
+      "metric": "Weighted F1",
+      "value": 0.9971
+    },
+    {
+      "task": "File format identification (40 classes)",
+      "dataset": "AETHER-Malware-Dataset (lightgbm config)",
+      "metric": "Macro F1 (30 classes present in test)",
+      "value": 0.8918
+    },
+    {
+      "task": "File format identification (40 classes)",
+      "dataset": "AETHER-Malware-Dataset (lightgbm config)",
+      "metric": "Balanced accuracy",
+      "value": 0.8953
+    }
+  ],
+  "sources": []
+}

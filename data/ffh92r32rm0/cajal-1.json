@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Twitch",
-      "url": "https://fr.twitch.tv/",
-      "snippet": ""
-    },
-    {
-      "title": "Twitch.tv - Official Site",
-      "url": "https://www.twitch.tv/",
-      "snippet": "Twitch is the world`s leading video platform and community for gamers."
-    },
-    {
-      "title": "Twitch",
-      "url": "https://www.twitch.com/login",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    },
-    {
-      "title": "Twitch",
-      "url": "https://www.twitch.tv/?lang=es-ES",
-      "snippet": "Twitch es un servicio de transmisión en directo e interactivo para contenido sobre juegos, ocio, deportes, música y mucho más."
-    },
-    {
-      "title": "Twitch",
-      "url": "http://app.twitch.tv/",
-      "snippet": "Twitch App for iOS Watch games you love, follow new channels, and chat with other players anytime, anywhere."
-    }
-  ]
+  "sources": []
 }

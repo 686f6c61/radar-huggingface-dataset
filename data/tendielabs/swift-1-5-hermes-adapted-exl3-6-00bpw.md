@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Swift 1.5 Qwen3.8-27B es un derivado afinado por UkisAI (publicado en Hugging Face bajo la organización TendieLabs en formato EXL3) del modelo base Qwen3.8-27B. Su propuesta central es el "razonamiento eficiente": mediante post-entrenamiento con RL y OPD (on-policy distillation), el modelo reduce el número de tokens de pensamiento en un 58,5 % mientras mantiene —y según el autor, supera ligeramente— la precisión del modelo base, lo que se traduce en una aceleración de hasta 1,95× en varias tareas. Es relevante porque ataca uno de los costes dominantes en despliegues de modelos con modo thinking: la verbosidad del razonamiento.
+Swift-1.5-hermes-adapted-exl3-6.00bpw es una cuantización de 6 bits en formato EXL3 del modelo Swift 1.5 Qwen3.8-27B, publicado por TendieLabs. El modelo original lo desarrolla UkisAI como derivado de Qwen3.8-27B orientado a la eficiencia de razonamiento: según su model card, reduce el número de tokens de pensamiento en un 58,5 % manteniendo (e incluso mejorando ligeramente) la precisión respecto al modelo base, lo que se traduce en una aceleración de aproximadamente 1,95× en varias tareas. Esta variante concreta aplica una adaptación de tipo "hermes" sobre el modelo base y lo empaqueta en EXL3 a 6,00 bits por peso para reducir los requisitos de memoria.
 
-El modelo se distribuye en una cuantización EXL3 de 6,00 bits por peso (etiqueta `exl3`, `6-bit`), con un total real de 11.348.546.944 parámetros en los safetensors publicados y un repositorio de 22,7 GB. La model card declara el pipeline `image-text-to-text`, lo que sugiere capacidades multimodales heredadas del base, aunque la información disponible no detalla la torre de visión ni los idiomas soportados.
+El modelo tiene 11.348.546.944 parámetros reales según los safetensors del repositorio (aunque la nomenclatura comercial lo etiqueta como "27B"), con pipeline image-text-to-text, lo que indica capacidades multimodales de entrada imagen y texto. Está pensado para cargas de trabajo de razonamiento, código y agentes de largo horizonte, con especial énfasis en tareas de terminal y benchmark de agentes.
 
-La ficha describe tanto el modelo base (Qwen3.8-27B, del que procede toda la arquitectura) como este artefacto cuantizado, e indica explícitamente los datos no disponibles en la información proporcionada.
+Es relevante ahora porque combina tres tendencias: la optimización del coste de inferencia mediante reducción de tokens de razonamiento, la cuantización agresiva pero de alta calidad (EXL3 a 6 bits) para abaratar el despliegue, y el enfoque en agentes autónomos con tool calling. La licencia es propietaria (swift-open-license-1.0) y el repositorio está gated, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.8-27B); detalles internos no disponibles |
-| Parametros totales | 11.348.546.944 (safetensors del repositorio EXL3); el base Qwen3.8-27B declara 27B en su denominación |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 6,00 bits por peso; el autor publica además GGUF y GSQ-RCO GGUF en otros repositorios |
-| Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (licencia propia, `license: other`, repositorio con acceso restringido/gated) |
-| Formato de pesos | safetensors (EXL3), compatible con `transformers`; existen variantes GGUF |
+| Arquitectura | Transformer denso (derivado de Qwen3.8-27B); pipeline image-text-to-text |
+| Parametros totales | 11.348.546.944 (según safetensors del repo) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 a 6,00 bits por peso (esta variante); el modelo base ofrece GGUF y GSQ-RCO GGUF |
+| Idiomas soportados | No disponible |
+| Licencia | swift-open-license-1.0 (licencia "other", repositorio gated) |
+| Formato de pesos | safetensors (EXL3), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.8-27B, un transformer del que la información disponible no detalla número de capas, dimensión oculta, mecanismo de atención ni si emplea Mixture of Experts. Lo que sí documenta el autor es el proceso de post-entrenamiento: partiendo de Swift 1.0 (a su vez derivado de Qwen3.8-27B), se identificaron los tokens asociados a "sobrepensamiento patológico" y se penalizaron sin atacar directamente la longitud del razonamiento; después se recuperó precisión mediante RL y OPD. En Swift 1.5 se escaló ese post-entrenamiento con foco en tareas de horizonte largo, agenticas y de código.
+La arquitectura subyacente es un transformer denso derivado de Qwen3.8-27B, con capacidades multimodales de entrada (image-text-to-text). El modelo original Swift 1.5 se construye a partir de Swift 1.0 mediante un escalado del post-entrenamiento (RL y OPD, on-policy distillation), con foco en tareas de largo horizonte, agentes y código. La innovación central descrita por el autor es la identificación y penalización de tokens asociados a "sobrepensamiento patológico" sin atacar directamente la longitud del razonamiento, seguida de un ajuste con RL y OPD para recuperar precisión. Esto produce un uso de tokens "comprimido" manteniendo la exactitud.
 
-El resultado declarado es una reducción del 58,5 % en tokens de pensamiento con una puntuación agregada un 0,35 % superior a la del base. Los datos de entrenamiento están publicados parcialmente en el dataset `ukisai/Qwen3.8-27B-multi-turn-agent-sft`, que según el autor se re-muestrea y se convierte en entornos de RL en lugar de usarse tal cual. No se especifican el número total de tokens de entrenamiento, la composición del corpus ni los detalles del algoritmo de RL.
+El conjunto de datos de entrenamiento es público (ukisai/Qwen3.8-27B-multi-turn-agent-sft), aunque el autor indica que no se usa tal cual, sino que se remuestrea y se convierte en entornos de RL. Esta variante concreta, además, incorpora una adaptación "hermes" (harness adapter) sobre el modelo base harness-hub/Qwen3.8-27B-hermes-adapted y se cuantiza a EXL3 de 6,00 bits. No se dispone de detalles sobre el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la referencia anterior.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" eficiente en tokens (etiquetas `reasoning`, `efficient-thinking`, `token-efficient`).
-- Generación de código, incluyendo proyectos completos: la demo del autor genera un juego 3D de planeta explorable en 11,39 minutos frente a 104,6 minutos del base.
-- Tareas agenticas de horizonte largo y uso de terminal, evaluadas en Terminal Bench 2.1 según la model card.
-- Entrada image-text-to-text según el pipeline declarado (capacidades de visión heredadas del base; sin detalles disponibles).
-- Conversación multi-turno (etiqueta `conversational` y dataset de SFT multi-turno agentico).
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Generación de texto y razonamiento con modo de pensamiento eficiente (etiquetas think), optimizado para reducir tokens de razonamiento.
+- Generación de código, con mejoras declaradas en LiveCodeBench y tareas de programación de largo horizonte.
+- Capacidades agénticas y de multi-step reasoning, con soporte para entornos de terminal (Terminal Bench 2.1).
+- Tool calling / function calling y adaptación a harness de agentes.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento eficiente ("efficient-thinking", "token-efficient") como rasgo distintivo.
 
 ## Casos de uso
 
-- Agentes de terminal y automatización de shell: el modelo está post-entrenado específicamente para Terminal Bench 2.1 y tareas agenticas de horizonte largo, por lo que encaja en pipelines que ejecutan comandos, interpretan salidas y corrigen errores de forma iterativa.
-- Generación de código en producción: su reducción del 58,5 % en tokens de pensamiento abarata cada iteración en asistentes de código integrados en IDE o CI/CD, donde el coste por token de salida domina la factura.
-- Prototipado rápido de aplicaciones interactivas: la demo de generación de un juego 3D en 11,39 minutos ilustra su uso para producir artefactos ejecutables (HTML/JS/WebGL) a partir de una descripción en lenguaje natural.
-- Razonamiento con presupuesto ajustado: en despliegues con latencia estricta, el modo thinking comprimido permite mantener cadena de razonamiento sin agotar el tiempo de respuesta, con una aceleración declarada de hasta 1,95×.
-- Asistentes conversacionales multi-turno: el SFT sobre diálogos multi-turno agenticos lo hace adecuado para atención al cliente o copilotos internos que mantienen estado a lo largo de la conversación.
-- Evaluación comparativa de eficiencia: sirve como referencia para medir cuánto rendimiento se conserva al recortar tokens de razonamiento, útil en investigación sobre sobrepensamiento en modelos con RL.
-- Inferencia en hardware limitado: la cuantización EXL3 de 6 bits y las variantes GGUF permiten desplegarlo donde el base en precisión completa no cabría.
+- Agentes de terminal autónomos: el modelo está entrenado y evaluado específicamente en Terminal Bench 2.1, por lo que encaja en pipelines que ejecutan comandos, interpretan salidas y encadenan pasos en un shell.
+- Generación de código en producción: puede integrarse en asistentes de IDE o pipelines de CI/CD que requieren razonamiento sobre código, con la ventaja de consumir menos tokens de pensamiento y reducir latencia y coste.
+- Automatización de tareas de largo horizonte: al estar optimizado para agentes de múltiples pasos, sirve para flujos que requieren planificación sostenida y ejecución de subtareas encadenadas.
+- Asistentes conversacionales multi-turno: su naturaleza conversacional y su eficiencia de tokens lo hacen adecuado para chat con historial prolongado, aunque la longitud de contexto no está confirmada.
+- Análisis de documentos con imagen y texto: el pipeline image-text-to-text permite procesar capturas, diagramas o documentos escaneados junto con instrucciones textuales.
+- Evaluación y prototipado de agentes: útil en investigación para comparar estrategias de razonamiento eficiente frente a modelos base que consumen muchos más tokens.
+- Despliegue con restricciones de memoria: la cuantización EXL3 a 6,00 bits reduce la huella frente al modelo en precisión completa, facilitando su uso en entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados agregados comparando Qwen3.8-27B (base) y Swift 1.5, con protocolos de evaluación idénticos. La información disponible solo confirma los agregados siguientes; los valores por benchmark (LiveCodeBench, Terminal Bench 2.1, etc.) no se detallan en los datos proporcionados.
+La model card del modelo base (Swift 1.5 Qwen3.8-27B) declara mejoras frente a Qwen3.8-27B, pero los valores numéricos concretos de la tabla de evaluación no están disponibles en la información proporcionada (la tabla aparece truncada). Los datos cualitativos sí están disponibles:
 
-| Metrica | Base Qwen3.8-27B | Swift 1.5 | Cambio |
-|---|---|---|---|
-| Tokens de pensamiento | referencia | −58,5 % | reducción |
-| Puntuación agregada | referencia | +0,35 % | mejora |
-| Aceleración en varias tareas | 1× | hasta 1,95× | mejora |
-| Demo de generación de juego (tiempo) | 104,6 min | 11,39 min | −89,1 % |
+| Métrica | Swift 1.5 (declarado) |
+|---|---|
+| Reducción de tokens de pensamiento | 58,5 % menos |
+| Variación de precisión vs. base | +0,35 % |
+| Aceleración en varias tareas | 1,95× |
+| Demo de generación de juego (tiempo) | 11,39 min vs. 104,6 min del base |
 
-No se han publicado en la información disponible los valores numéricos por benchmark (MMLU, HumanEval, GSM8K, LiveCodeBench, Terminal Bench 2.1) ni las puntuaciones absolutas del agregado.
+No se han publicado resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K, LiveCodeBench, Terminal Bench 2.1) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 11,35 mil millones de parámetros en safetensors a 6,00 bits, los pesos ocupan aproximadamente 8,5 GB; con overhead de contexto y caché KV, un despliegue práctico requiere del orden de 12-16 GB de VRAM (estimación, no dato del autor).
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, una RTX 4090 (24 GB) o A100/H100 cubren el modelo con holgura.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090/4090, RTX 4080 y GPUs con 16 GB o más; las variantes GGUF permiten bajar aún más el requisito.
-- Opciones de despliegue: `transformers` (formato nativo del repositorio) y variantes GGUF para llama.cpp/Ollama; compatibilidad con vLLM o TGI no está confirmada en la información disponible.
-- Latencia y throughput: no disponible; el autor solo reporta la aceleración relativa de hasta 1,95× frente al base.
+- VRAM estimada: con 11.348.546.944 parámetros a 6,00 bits por peso, los pesos ocupan aproximadamente 8,5 GB; añadiendo overhead de contexto y activaciones, se recomienda al menos 12-16 GB de VRAM para inferencia cómoda.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para uso en consumer; A100 40/80 GB o H100 para despliegue en servidor con mayor contexto y concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4080/4090, RTX 3090, RTX A4000 16 GB con margen ajustado).
+- Opciones de despliegue: el formato EXL3 requiere el runtime correspondiente (ExLlamaV3); también es posible usar el modelo base en GGUF con llama.cpp u Ollama, o desplegar con vLLM/TGI si se dispone de pesos en formato compatible.
+- Latencia y throughput: no disponibles; la model card declara una aceleración de 1,95× frente al base en varias tareas, atribuible a la reducción de tokens de razonamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift 1.5 Qwen3.8-27B (EXL3 6 bpw) | 11,35B en safetensors (base 27B) | no disponible | Razonamiento eficiente en tokens | swift-open-license-1.0 (gated) | Hugging Face, este repositorio |
-| Qwen3.8-27B (base) | 27B | no disponible | Modelo generalista con thinking | la del base (no detallada aquí) | Hugging Face |
-| Swift 1.0 Qwen3.8-27B | 27B | no disponible | Primera iteración de eficiencia de razonamiento | swift-open-license-1.0 | Hugging Face, 350k+ descargas según el autor |
-| Swift 1.5 Qwen3.8-27B GGUF | 27B | no disponible | Misma versión en GGUF | swift-open-license-1.0 | Hugging Face (`ukisai/Swift-1.5-Qwen3.8-27B-GGUF`) |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Swift-1.5-hermes-adapted-exl3-6.00bpw (esta ficha) | 11,3 B (etiquetado 27B) | No disponible | swift-open-license-1.0 (gated) | Cuantización EXL3 6 bits, razonamiento eficiente |
+| Qwen3.8-27B (base) | ~27 B (según nomenclatura) | No disponible | Según Qwen | Modelo fundacional; más tokens de pensamiento y más lento según el autor |
+| Swift 1.0 Qwen3.8-27b | ~27 B | No disponible | swift-open-license-1.0 | Predecesor; menor rendimiento en código y agentes según el autor |
 
-No se dispone de datos de benchmarks ni de contexto para comparar con alternativas de otros fabricantes; la comparación se limita a la familia Swift y su base.
+No se dispone de datos de benchmarks comparativos numéricos en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia propia `swift-open-license-1.0` con repositorio restringido (gated): es imprescindible revisar los términos antes de cualquier uso comercial; la licencia no es OSI estándar.
-- El modelo es un derivado afinado con RL sobre Qwen3.8-27B; hereda los sesgos del base, que no se documentan en la información disponible.
-- Riesgo de alucinación no cuantificado: no hay evaluaciones de factualidad publicadas.
-- La compresión del razonamiento puede degradar tareas que requieren cadenas de pensamiento largas; el autor solo reporta el agregado, sin desglose por tipo de tarea.
-- Idiomas soportados no especificados: no se puede garantizar calidad fuera del inglés sin evaluación propia.
-- Longitud de contexto no disponible: limita la planificación de despliegues con documentos largos.
-- La cuantización EXL3 a 6,00 bits introduce una pérdida de precisión frente a los pesos originales; conviene validar en el dominio de uso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el pipeline declarado (`image-text-to-text`) no está respaldado por documentación sobre la torre multimodal.
-- El número de parámetros de los safetensors (11,35B) no coincide con la denominación "27B" del base, lo que sugiere una arquitectura con compartición de pesos o un recuento distinto; conviene verificar la configuración antes de asumir equivalencias.
+- Licencia propietaria (swift-open-license-1.0) y repositorio gated: es imprescindible revisar los términos antes de cualquier uso comercial; el acceso requiere aceptación.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe equilibrado.
+- Longitud de contexto no confirmada, lo que limita la planificación de cargas con documentos largos.
+- El etiquetado comercial "27B" no coincide con los 11,3 B reales de parámetros del repositorio; conviene verificar la arquitectura real antes de dimensionar el hardware.
+- La cuantización EXL3 a 6 bits puede introducir degradación frente a los pesos originales, aunque el autor la presenta como de alta calidad.
+- Formato EXL3 menos universal que GGUF: requiere tooling específico (ExLlamaV3) y no es compatible directamente con todos los servidores de inferencia.
+- Sesgos conocidos: no documentados en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TendieLabs/Swift-1.5-hermes-adapted-exl3-6.00bpw
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Model card de referencia del autor: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Versión GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GGUF
-- Versión GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
+- Hugging Face (esta variante): https://huggingface.co/TendieLabs/Swift-1.5-hermes-adapted-exl3-6.00bpw
+- Modelo base Swift 1.5 Qwen3.8-27B: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
+- Modelo base adaptado: https://huggingface.co/harness-hub/Qwen3.8-27B-hermes-adapted
+- GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GGUF
+- GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
 - Swift 1.0: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
-- Dataset de SFT multi-turno agentico: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
+- Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset de entrenamiento: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
+- Web de UkisAI: https://ukisai.com
+- Producto Swift: https://ukisai.com/products/swift
+- Demo de juego: https://ukisai.com/swift-games/27b
 - Licencia: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b/blob/main/LICENSE
-- Web del autor: https://ukisai.com
-- Página de producto: https://ukisai.com/products/swift
-- Demo interactiva: https://ukisai.com/swift-games/27b

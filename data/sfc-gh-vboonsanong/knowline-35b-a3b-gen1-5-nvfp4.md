@@ -2,88 +2,87 @@
 
 ## Resumen
 
-KnowLine-35B-A3B-Gen1.5-NVFP4 es una cuantizacion en formato NVFP4 (punto flotante de 4 bits con escalado por bloques, tecnologia de NVIDIA via ModelOpt) del modelo PelaAI/KnowLine-35B-A3B-Gen1.5, un modelo de arquitectura MoE (Mixture of Experts) de la familia Qwen3.5. El prefijo "35B-A3B" indica 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token, un diseno que busca equilibrar calidad de inferencia con coste computacional reducido.
+`knowline-35b-a3b-gen1.5-nvfp4` es una cuantizacion post-entrenamiento en NVFP4 (4 bits) del modelo `PelaAI/KnowLine-35B-A3B-Gen1.5`, a su vez un fine-tune de `Qwen/Qwen3.5-35B-A3B`. Lo publica el usuario de Hugging Face `sfc-gh-vboonsanong` y la cuantizacion se realizo con NVIDIA Model Optimizer (ModelOpt) 0.47.0 sobre una unica GPU H200. El objetivo es reducir el peso en disco y la VRAM necesaria para servir un modelo MoE de gran tamano sin reentrenar, manteniendo el maximo de capas lineales en 4 bits.
 
-La publicacion corre a cargo del usuario sfc-gh-vboonsanong, que actua como distribuidor de la cuantizacion y no como autor del modelo original. El repositorio esta marcado como gated: requiere aceptar condiciones en Hugging Face antes de la descarga. La licencia declarada es Apache 2.0, heredada del modelo base.
+El modelo base es un transformer hibrido con mezcla de expertos: 40 capas, de las cuales 30 son de atencion lineal Gated DeltaNet y 10 de atencion completa, con 256 expertos enrutados por capa (top-8) mas un experto compartido. Incluye torre de vision y cabeza MTP (multi-token prediction). El checkpoint cuantizado tiene 18.298.508.656 parametros reales en safetensors y ocupa 23,6 GB en el repositorio, con 30.970 capas lineales en NVFP4.
 
-El interes practico de esta ficha reside en el formato NVFP4, pensado para maximizar el rendimiento en GPUs NVIDIA Blackwell (serie B200/GB200 y posteriores) con soporte nativo de FP4, reduciendo el peso del modelo a 23,6 GB. No obstante, los metadatos publicos son escasos y no incluyen informacion sobre datos de entrenamiento, benchmarks ni idiomas soportados.
+Es relevante ahora porque demuestra un flujo reproducible de cuantizacion NVFP4 para arquitecturas MoE hibridas con atencion lineal, un caso poco cubierto por las herramientas de cuantizacion habituales, y porque permite servir un modelo de esta familia en una sola GPU Blackwell (B200) con vLLM 0.30.0 sin pasar flags de cuantizacion explicitos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (familia qwen3_5_moe) |
-| Parametros totales | 18.298.508.656 (segun safetensors del repo cuantizado) |
-| Parametros activos | Aproximadamente 3B (indicado por el sufijo A3B del nombre) |
+| Arquitectura | Transformer hibrido MoE: 40 capas (30 Gated DeltaNet de atencion lineal + 10 de atencion completa), 256 expertos enrutados por capa con top-8, experto compartido, torre de vision, cabeza MTP |
+| Parametros totales | 18.298.508.656 (segun safetensors del checkpoint cuantizado) |
+| Parametros activos | no disponible (el nombre indica 35B-A3B, pero no se detalla el reparto activo en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, ModelOpt), etiquetado como 8-bit en los tags |
+| Tipos de cuantizacion | NVFP4 (4 bits en pesos y activaciones) para capas lineales; BF16 para routers, gates, embeddings, lm_head, norms, torre de vision, cabeza MTP y 60 tensores que eran float32 en el origen |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4) |
-
-Nota: existe una discrepancia entre el nombre comercial ("35B") y el recuento real de parametros en safetensors (18,3B). Se documentan ambos datos sin resolver la contradiccion, ya que la informacion disponible no lo permite.
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (3 shards), con `hf_quant_config.json` que describe el layout (pesos FP4 empaquetados, escalas de bloque FP8, escalas globales FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Qwen3.5 con arquitectura MoE, segun el tag `qwen3_5_moe`. Esto implica un transformer con capas de mezcla de expertos, donde cada token activa solo una fraccion de los parametros totales (alrededor de 3B de 35B nominales), lo que reduce el coste de inferencia respecto a un modelo denso equivalente. La cuantizacion NVFP4 se ha generado con NVIDIA ModelOpt, que aplica escalado jerarquico (por tensor, por bloque y por microscala) para preservar la precision en 4 bits.
+El checkpoint es una cuantizacion post-entrenamiento, no un modelo entrenado desde cero. La arquitectura subyacente es un MoE hibrido: 30 capas usan atencion lineal Gated DeltaNet (con proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj`) y 10 capas usan atencion completa (q/k/v/o). Cada capa tiene 256 expertos enrutados con enrutamiento top-8 mas un experto compartido, lo que da 30.720 capas lineales NVFP4 solo en los expertos enrutados (40 capas x 256 expertos x 3 proyecciones gate/up/down), mas 120 del experto compartido, 90 de la atencion lineal y 40 de la atencion completa.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base uso RLHF, DPO u otras tecnicas de alineacion. Tampoco hay detalles sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.) en los metadatos consultados. Toda esta informacion deberia consultarse en la ficha del modelo base PelaAI/KnowLine-35B-A3B-Gen1.5, no incluida en la informacion proporcionada.
+La cuantizacion se hizo con ModelOpt 0.47.0 (`examples/hf_ptq/hf_ptq.py`), receta `--qformat nvfp4 --kv_cache_qformat none`, calibracion con `cnn_dailymail`, 512 muestras de 512 tokens y tamano de lote de calibracion 108, sobre una H200 el 2026-10-27. Se uso torch 2.14.1+cu130, transformers 5.14.1 y fla-core / flash-linear-attention 0.5.2 para las capas Gated DeltaNet. No hubo reentrenamiento ni fine-tuning posterior. La cache KV no se cuantiza (queda en BF16). Un rebuild con la misma receta en B200 produjo pesos de expertos enrutados identicos, pero 10.240 de las 30.720 escalas de entrada de expertos difirieron hasta un 5 % (tipicamente un 1 %), lo que refleja dependencia del hardware de calibracion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, asumiendo las capacidades del modelo base Qwen3.5 MoE (no verificadas en esta ficha).
-- Codigo y matematicas: presumiblemente soportadas por la familia base, sin datos de benchmark que lo confirmen.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Razonamiento multi-paso y uso como agente: no confirmado.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponibles.
-- Inferencia acelerada en hardware NVIDIA Blackwell gracias al formato NVFP4 nativo.
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen3.5-35B-A3B segun su fine-tune KnowLine.
+- Procesamiento de vision: incluye torre de vision en BF16, por lo que el modelo conserva entrada multimodal (no se detalla el detalle de resolucion ni numero de imagenes).
+- Prediccion multi-token: la cabeza MTP se mantiene en BF16 y puede usarse para decodificacion especulativa en motores compatibles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPUs Blackwell con FP4 nativo: el modelo esta disenado para ejecutarse en B200/GB200, donde el soporte de FP4 permite duplicar el throughput frente a FP8 en las mismas condiciones de memoria, con 23,6 GB de pesos.
-- Servicio de inferencia de bajo coste por token: al activar solo ~3B parametros por token, el coste computacional por peticion es sustancialmente menor que el de un modelo denso de 35B, adecuado para APIs de alto volumen.
-- Prototipado en entornos con VRAM limitada: los 23,6 GB caben en una unica GPU de 24 GB (RTX 4090, L4) con margen ajustado para el KV cache, o comodamente en una A100 40GB.
-- Evaluacion de cuantizacion NVFP4: util como referencia para medir la perdida de calidad de FP4 frente al modelo base en tareas de razonamiento y generacion.
-- Fine-tuning ligero sobre la version cuantizada: no recomendado directamente, pero el modelo base puede servir de punto de partida para adaptaciones con QLoRA.
-- Investigacion sobre eficiencia de MoE: permite estudiar el comportamiento de un MoE de ~35B nominales con activacion de ~3B en cargas reales.
+- Servicio de inferencia en una sola GPU Blackwell: el checkpoint esta probado con vLLM 0.30.0 en una B200, y el motor detecta la cuantizacion NVFP4 desde `hf_quant_config.json` sin flags adicionales. Encaja en despliegues donde se quiere un MoE grande en una unica GPU.
+- Prototipado de pipelines multimodales: al conservar la torre de vision en BF16, se puede usar para tareas de imagen + texto en entornos de investigacion donde el coste de VRAM es el factor limitante.
+- Evaluacion comparativa de cuantizacion: sirve como referencia para medir la degradacion de un MoE hibrido con atencion lineal al pasar de BF16 a NVFP4, ya que el autor publica hashes y la receta exacta.
+- Reproduccion de builds: el repositorio incluye `SHA256SUMS.build` y `README.upstream.md`, lo que permite verificar integridad y reconstruir el build original, util en auditorias de cadena de suministro de modelos.
+- Investigacion sobre atencion lineal cuantizada: al mantener las capas Gated DeltaNet en NVFP4, es un banco de pruebas para estudiar el efecto de la cuantizacion en mecanismos de atencion lineal frente a atencion completa.
+- Despliegue con decodificacion especulativa: la cabeza MTP en BF16 puede aprovecharse en motores que soporten MTP para reducir latencia por token, aunque no se documentan tasas de aceptacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no publica resultados de calidad y que la cuantizacion post-entrenamiento altera las salidas respecto al modelo BF16 de origen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~23,6 GB solo para pesos; anadir KV cache segun contexto (no disponible). Estimacion practica de 26-32 GB para contextos moderados.
-- GPU recomendadas: NVIDIA B200/GB200 (soporte nativo FP4), H100 (soporte emulado o conversion), A100 40/80GB.
-- Consumer GPU: cabe en RTX 4090 (24 GB) de forma muy ajustada; RTX 5090 (32 GB) o superior es mas comodo. GPUs de 16 GB no son viables sin offload.
-- Opciones de despliegue: vLLM y TensorRT-LLM son las opciones mas realistas para NVFP4; llama.cpp y Ollama no soportan NVFP4 de forma nativa. TGI: soporte no confirmado.
+- VRAM estimada para inferencia: el repositorio pesa 23,6 GB en safetensors; en carga en GPU se debe sumar la cache KV en BF16 y los buffers de activacion. No se publica una cifra exacta de VRAM en runtime.
+- GPU recomendadas: NVIDIA B200 (probada con vLLM 0.30.0) y NVIDIA H200 (usada para la calibracion). El formato NVFP4 esta pensado para GPUs Blackwell; no se documenta soporte en generaciones anteriores.
+- Cabe en GPU consumer: no disponible. No se documenta ejecucion en RTX 4090 ni en GPUs sin soporte nativo de FP4.
+- Opciones de despliegue: vLLM 0.30.0 (unico motor probado, con deteccion automatica de `modelopt_fp4`). Otros motores y GPUs: no registrados en la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KnowLine-35B-A3B-Gen1.5-NVFP4 | ~35B (3B activos) | no disponible | NVFP4 | Apache 2.0 | Gated en HF |
-| PelaAI/KnowLine-35B-A3B-Gen1.5 (base) | ~35B (3B activos) | no disponible | BF16/FP16 | Apache 2.0 | HF (base) |
-| Qwen3 MoE (referencia de familia) | variable | no disponible | multiples | Apache 2.0 | HF |
+| knowline-35b-a3b-gen1.5-nvfp4 | 18,3 B reales en safetensors | no disponible | NVFP4 + BF16 | Apache-2.0 | Hugging Face |
+| PelaAI/KnowLine-35B-A3B-Gen1.5 | no disponible | no disponible | BF16 (origen) | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-35B-A3B | no disponible | no disponible | BF16 | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo que permitan una evaluacion cuantitativa frente a alternativas.
+La comparativa se limita a la cadena de derivacion del propio modelo, ya que la informacion proporcionada no incluye datos de rendimiento ni especificaciones completas de alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Repositorio gated: requiere aceptar condiciones en Hugging Face; no es de descarga libre sin autenticacion.
-- Discrepancia de parametros: el nombre indica 35B pero safetensors reporta 18,3B; conviene verificar la configuracion real antes de planificar despliegues.
-- Cuantizacion agresiva: NVFP4 puede degradar calidad en tareas sensibles (matematicas, codigo, razonamiento largo); no hay benchmarks publicados que cuantifiquen la perdida.
-- Dependencia de hardware NVIDIA: el formato NVFP4 no es portable a GPUs AMD, Apple Silicon ni CPU; limita el despliegue a ecosistema NVIDIA Blackwell o conversiones manuales.
-- Autor no oficial: el repositorio lo publica un usuario tercero (sfc-gh-vboonsanong), no el equipo de PelaAI; auditar procedencia antes de uso en produccion.
-- Sin datos de sesgos, alucinacion ni idiomas: no disponibles.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones del gate pueden anadir restricciones adicionales que deben revisarse.
-- Cero descargas y likes en el momento de la consulta: sin validacion comunitaria.
+- La cuantizacion post-entrenamiento modifica las salidas respecto al modelo BF16 de origen; no hay resultados de calidad publicados y el autor recomienda evaluar con datos propios antes de usarlo en produccion.
+- El modelo se marca como experimental y de 4 bits; la atencion completa, la atencion lineal y el experto compartido tambien estan en NVFP4, no solo los expertos enrutados.
+- La cache KV no esta cuantizada (BF16), por lo que el ahorro de VRAM en contextos largos es menor de lo que sugiere el peso de los pesos.
+- Las escalas de activacion dependen del hardware de calibracion: un rebuild en otra GPU puede cambiar hasta un 5 % las escalas de entrada de los expertos enrutados.
+- Solo se ha probado en vLLM 0.30.0 sobre B200; el comportamiento en otros motores o GPUs no esta documentado.
+- Sesgos conocidos y riesgo de alucinacion: no disponible en la informacion proporcionada.
+- Idiomas soportados y limitaciones de contexto: no disponibles.
+- Licencia Apache-2.0, que permite uso comercial, pero el aviso de licencia del autor mantiene los ficheros `LICENSE` y `NOTICE` del modelo base sin cambios; conviene revisarlos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sfc-gh-vboonsanong/knowline-35b-a3b-gen1.5-nvfp4
+- Hugging Face del modelo: https://huggingface.co/sfc-gh-vboonsanong/knowline-35b-a3b-gen1.5-nvfp4
 - Modelo base: https://huggingface.co/PelaAI/KnowLine-35B-A3B-Gen1.5
-- NVIDIA ModelOpt (herramienta de cuantizacion): https://github.com/NVIDIA/TensorRT-Model-Optimizer
-- Documentacion NVFP4: https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+- Repositorio de NVIDIA Model Optimizer (ModelOpt): no disponible en la informacion proporcionada
+- Paper o blog de la cuantizacion NVFP4: no disponible en la informacion proporcionada

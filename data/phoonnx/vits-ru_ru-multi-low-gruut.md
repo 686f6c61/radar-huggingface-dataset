@@ -2,49 +2,51 @@
 
 ## Resumen
 
-vits-ru_ru-multi-low-gruut es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su motor de voces Mimic3 y empaquetado posteriormente por Phoonnx en formato ONNX para su librería de TTS. El modelo convierte texto en ruso (ru-RU) a audio, tomando como entrada fonemas generados mediante el fonemizador gruut en alfabeto IPA. La variante "multi_low" indica una configuración de baja calidad o tamaño reducido dentro del catálogo de voces de Mimic3, orientada a entornos con recursos limitados.
+vits-ru_ru-multi-low-gruut es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su sistema de voces Mimic3 y empaquetado posteriormente por Phoonnx en formato ONNX para su libreria de TTS. El modelo esta especializado en la sintesis de voz en ruso (ru-RU) y forma parte de la coleccion de voces VITS que Phoonnx distribuye a traves de Hugging Face.
 
-El modelo resuelve la necesidad de disponer de una voz rusa ligera y ejecutable localmente en pipelines de síntesis de voz, sin dependencia de servicios en la nube. Su empaquetado para phoonnx permite integrarlo tanto en Python como en el ecosistema OVOS (Open Voice OS) mediante el plugin `ovos-tts-plugin-phoonnx`, lo que lo hace relevante para asistentes de voz de código abierto y despliegues en dispositivos de borde.
+El modelo resuelve el problema de la sintesis de voz offline en ruso con un consumo de recursos reducido, al estar disenado como una voz de tamano "low" (baja huella). Su integracion con phoonnx y scriptconv permite su uso tanto en Python como en el ecosistema OVOS (Open Voice OS), lo que lo hace relevante para asistentes de voz embebidos y aplicaciones de TTS en tiempo real que necesitan funcionar sin conexion.
 
-Con un tamaño de repositorio de 0,1 GB, se trata de un modelo compacto, adecuado para inferencia en CPU. La licencia CC-BY-SA-4.0 del proyecto upstream (MycroftAI/mimic3-voices) impone condiciones de atribución y compartición bajo la misma licencia.
+El repositorio ocupa aproximadamente 0,1 GB y el modelo utiliza fonemas gruut en alfabeto IPA como entrada de texto, lo que proporciona una representacion fonetica estandarizada para el ruso. Su licencia CC-BY-SA-4.0 permite uso comercial con atribucion y compartir bajo la misma licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; variante "low") |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el sufijo "low" indica variante de baja huella) |
 | Idiomas soportados | ruso (ru-RU) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. El modelo genera audio directamente a partir de fonemas, sin necesidad de un vocoder separado en tiempo de inferencia. La entrada de texto se procesa mediante gruut, que normaliza el texto y lo convierte a fonemas en alfabeto IPA antes de alimentar el modelo.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas de reconstruccion y adversariales. Este enfoque permite generar audio de forma directa a partir de fonemas sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue.
 
-Los detalles concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. El modelo procede del repositorio MycroftAI/mimic3-voices, en la ruta `voices/ru_RU/multi_low`, lo que sugiere que forma parte de un conjunto de voces entrenadas por Mycroft AI para su motor Mimic3. La etiqueta "multi_low" indica una variante de menor calidad o tamaño dentro de ese catálogo.
+El modelo original fue entrenado por Mycroft AI para el sistema Mimic3, dentro del directorio `voices/ru_RU/multi_low`, lo que indica una voz multilingue o multi-hablante de tamano reducido para ruso. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables tipicamente a TTS). La innovacion principal en este empaquetado es la conversion a ONNX y la integracion con el front-end de texto de scriptconv mediante el fonemizador Gruut, que normaliza el texto y lo convierte a fonemas IPA antes de la sintesis.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en ruso (ru-RU) a partir de texto plano.
-- Conversión de texto a fonemas IPA mediante el fonemizador gruut (extra `scriptconv[gruut]`).
-- Generación de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Integración en el ecosistema OVOS como plugin de TTS (`ovos-tts-plugin-phoonnx`).
-- Ejecución local en formato ONNX, sin dependencia de servicios externos.
-- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-step: es exclusivamente un modelo de síntesis de voz.
+- Sintesis de voz en ruso (ru-RU) a partir de texto plano.
+- Conversion de texto a fonemas IPA mediante el fonemizador Gruut integrado en scriptconv.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav`.
+- Integracion con el ecosistema OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion offline sin dependencia de servicios en la nube.
+- Modelo de baja huella (variante "low") adecuado para entornos con recursos limitados.
+- No soporta tool calling, agentes, razonamiento multi-paso ni vision (es un modelo TTS puro).
+- Capacidad multilingue limitada al ruso; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Asistentes de voz de código abierto: integración en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz `mimic3/ru_RU/multi_low` en `mycroft.conf` para respuestas habladas en ruso.
-- Síntesis de voz en dispositivos de borde: al ser un modelo compacto (0,1 GB) en ONNX, puede ejecutarse en CPU en hardware de bajos recursos, como Raspberry Pi u otros dispositivos embebidos.
-- Generación de audiolibros o contenido narrado en ruso: el modelo puede sintetizar texto largo por fragmentos y ensamblar los WAV resultantes en un pipeline propio.
-- Accesibilidad: conversión de texto a voz para aplicaciones de lectura de pantalla o asistencia a personas con discapacidad visual en entornos rusoparlantes.
-- Sistemas de anuncios automatizados: generación de avisos o mensajes de voz en ruso para aplicaciones de domótica, transporte o atención telefónica básica.
-- Pruebas y prototipado de pipelines TTS: al estar empaquetado para phoonnx y scriptconv, sirve como voz de referencia para validar flujos de normalización de texto y fonemización en ruso antes de adoptar modelos de mayor calidad.
-- Investigación en TTS: comparación de la calidad de una variante "low" frente a otras voces VITS del catálogo de Mimic3 para estudiar el compromiso entre tamaño y calidad.
+- Asistentes de voz embebidos en ruso: el modelo puede integrarse en OVOS o en aplicaciones Python para sintetizar respuestas habladas en ruso sin conexion, gracias a su formato ONNX y su baja huella de almacenamiento (0,1 GB).
+- Lectura de notificaciones y alertas: en sistemas de monitorizacion o domotica que operen en ruso, el modelo puede convertir mensajes de texto en audio para alertas por voz con latencia baja.
+- Accesibilidad para personas con discapacidad visual: sintesis de texto a voz en ruso para lectores de pantalla o aplicaciones de lectura de documentos, ejecutandose localmente en el dispositivo.
+- Sistemas de atencion telefónica automatizada (IVR) en ruso: generacion de prompts de voz pregrabados dinamicamente para menus telefonicos, con la ventaja de no requerir servicios de TTS en la nube.
+- Prototipado rapido de interfaces de voz: desarrolladores que necesiten validar una experiencia de voz en ruso pueden usar el modelo con pocas lineas de codigo mediante phoonnx, sin incurrir en costes de API.
+- Educacion y aprendizaje de idiomas: generacion de pronunciaciones de ejemplo en ruso para aplicaciones de aprendizaje, aprovechando la representacion fonetica IPA del front-end Gruut.
+- Integracion en pipelines de CI/CD para pruebas de audio: el modelo puede generar audios de referencia en pruebas automatizadas de sistemas de voz, al ser determinista y ejecutable en contenedores ligeros.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX compacto (0,1 GB de repositorio), es probable que la inferencia se realice en CPU sin necesidad de GPU, aunque no se confirman cifras concretas.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX y el tamaño reducido sugieren viabilidad en CPU, pero no hay datos oficiales.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo VITS de baja huella empaquetado en ONNX (repo de 0,1 GB), es probable que quepa en CPU y en GPUs de gama baja, pero no se proporcionan cifras concretas.
+- GPU recomendadas: no disponible; por el tamano del modelo, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, aunque no se confirma en la documentacion.
+- Cabe en GPU consumer: probablemente si, dado el tamano reducido del repositorio, pero no se especifica.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecucion via ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamano repo |
 |---|---|---|---|---|---|
-| vits-ru_ru-multi-low-gruut | VITS | ruso (ru-RU) | 0,1 GB (repo) | CC-BY-SA-4.0 | ONNX |
-| Otras voces VITS de la colección Phoonnx | VITS | varios | no disponible | variable | ONNX |
-| Voces de MycroftAI/mimic3-voices (upstream) | VITS | varios | no disponible | CC-BY-SA-4.0 | variable |
+| vits-ru_ru-multi-low-gruut (Phoonnx) | VITS | ru-RU | CC-BY-SA-4.0 | ONNX | 0,1 GB |
+| Otras voces VITS de la coleccion Phoonnx | VITS | varios | variable | ONNX | variable |
+| Voces Mimic3 originales (Mycroft AI) | VITS | varios | CC-BY-SA-4.0 | varios | variable |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre este modelo y alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en síntesis de voz: no genera texto, código ni realiza razonamiento.
-- Idioma limitado al ruso (ru-RU); no soporta otros idiomas.
-- La variante "low" implica una calidad de audio reducida en comparación con variantes de mayor tamaño del mismo catálogo.
-- La licencia CC-BY-SA-4.0 exige atribución y que las obras derivadas se distribuyan bajo la misma licencia, lo que puede condicionar el uso comercial.
-- No se dispone de información sobre sesgos del dataset de entrenamiento ni sobre el origen de las voces utilizadas.
-- No hay datos publicados sobre latencia, throughput ni calidad objetiva (MOS) en la información disponible.
-- El modelo depende del fonemizador gruut y de la librería scriptconv para la conversión de texto a fonemas; cambios en esas dependencias pueden afectar al funcionamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- El modelo solo soporta ruso (ru-RU); no es util para otros idiomas sin un modelo especifico.
+- Al ser una voz de tamano "low", la calidad de sintesis puede ser inferior a la de voces VITS de mayor tamano; no se proporcionan metricas de calidad (MOS) para confirmarlo.
+- Riesgo de errores de pronunciacion en palabras fuera del vocabulario o en nombres propios, comun en sistemas TTS basados en fonemas.
+- La licencia CC-BY-SA-4.0 exige atribucion y que las obras derivadas se compartan bajo la misma licencia, lo que puede ser restrictivo para productos comerciales cerrados.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado por Mycroft AI, puede reflejar las caracteristicas del dataset original (no disponible).
+- La fecha de creacion del repositorio (2026-11-16) es posterior a la fecha actual en muchos contextos; verificar la disponibilidad real del modelo.
+- No se proporcionan datos sobre el numero de parametros ni sobre el proceso de entrenamiento, lo que limita la evaluacion tecnica profunda.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/vits-ru_ru-multi-low-gruut
-- Upstream (MycroftAI/mimic3-voices, voz ru_RU/multi_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ru_RU/multi_low
-- phoonnx (librería TTS ONNX): https://github.com/TigreGotico/phoonnx
-- scriptconv (normalización y fonemizadores): https://github.com/TigreGotico/scriptconv
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio upstream (MycroftAI/mimic3-voices): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ru_RU/multi_low
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

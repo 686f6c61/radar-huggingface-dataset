@@ -2,85 +2,85 @@
 
 ## Resumen
 
-peshgi (𒉾𒄑𒄀) es un sistema de respuesta a preguntas de opción múltiple sobre imágenes, publicado por el usuario plantwaterer en Hugging Face bajo licencia Apache-2.0. No es un modelo único, sino un sistema compuesto por tres piezas: un modelo base Qwen/Qwen3.8-27B que se descarga en tiempo de ejecución, dos modelos de OCR de PaddlePaddle (PP-OCRv5 en variante mobile) que extraen el texto de las imágenes antes de la consulta, y una actualización de bajo rango más una cabeza lineal de 26 vías entrenada específicamente para emitir una probabilidad por cada opción de respuesta.
+peshgi (𒉾𒄑𒄀) es un adaptador de tipo low-rank publicado por el usuario plantwaterer sobre el modelo base Qwen/Qwen3.8-27B. No es un modelo independiente: el repositorio contiene únicamente un update de bajo rango de 3,3 GB (`peshgi_update.safetensors`) y una cabeza lineal de 26 vías (`peshgi_head.safetensors`), mientras que los pesos base se descargan en tiempo de ejecución desde el repositorio de Qwen en una revisión fijada. El sistema resultante responde preguntas de elección múltiple sobre imágenes devolviendo una probabilidad para cada opción, sin decodificar texto.
 
-El modelo resuelve una tarea muy acotada: dada una imagen y una pregunta con opciones (A, B, ...), devuelve la letra elegida junto con la distribución de probabilidad sobre las opciones. No genera texto libre ni decodifica tokens: la respuesta es la salida de la cabeza lineal aplicada al estado oculto del último token del prompt. La actualización de bajo rango (3,3 GB) es el promedio ponderado de siete fine-tunes del modelo base, y el repositorio no contiene los pesos completos de Qwen.
+La peculiaridad arquitectónica es que se trata de un sistema de dos modelos: en cada petición un OCR (PP-OCRv5 en su variante mobile, unos 20 MB en total, de PaddlePaddle) lee las imágenes y el texto extraído se inyecta en el prompt antes de la pregunta. Además, el adaptador es una media ponderada de siete fine-tunes distintos del modelo base, con pesos 0,1 y 0,3 asignados a dos de ellos que fueron entrenados con el texto OCR en el prompt.
 
-Su relevancia es doble: por un lado, demuestra una arquitectura de despliegue eficiente que separa el conocimiento del modelo base de la tarea específica mediante un adaptador de bajo rango y una cabeza de clasificación; por otro, integra OCR en el pipeline de forma obligatoria, lo que permite responder preguntas sobre texto presente en la imagen (carteles, documentos, capturas) sin depender de la capacidad de lectura del modelo de visión. El contexto y el tamaño del modelo base no están disponibles en la información proporcionada.
+Es relevante para quienes necesitan un clasificador visual de elección múltiple con salida calibrada (probabilidades por opción) en lugar de generación libre, con la ventaja de que la licencia Apache-2.0 permite uso comercial. La atención es no causal en las capas de atención completa del modelo base, un detalle crítico: con atención causal estándar el modelo da respuestas distintas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas de atención completa y capas recurrentes Gated DeltaNet (modelo base Qwen/Qwen3.8-27B); cabeza lineal de 26 vías sobre el último token |
-| Parámetros totales | No disponible (el modelo base no se especifica en la información; la actualización de bajo rango ocupa 3,3 GB) |
-| Parámetros activos | No disponible |
+| Arquitectura | Transformer híbrido (capas de atención completa + capas recurrentes Gated DeltaNet) del base Qwen3.8-27B, con adaptador low-rank y cabeza lineal de 26 vías |
+| Parametros totales | No disponible (el adaptador ocupa 3,3 GB; los pesos base no se incluyen en el repo) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (la inferencia se ejecuta en bf16; la cabeza en fp32) |
-| Idiomas soportados | No disponible (el OCR de reconocimiento es en inglés: `en_PP-OCRv5_mobile_rec`) |
+| Tipos de cuantizacion | No disponible (inferencia en bf16 para el base, cabeza en fp32) |
+| Idiomas soportados | No disponible (el OCR de reconocimiento es `en_PP-OCRv5_mobile_rec`, orientado a inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`peshgi_update.safetensors` de 3,3 GB y `peshgi_head.safetensors`) |
+| Formato de pesos | safetensors (update y cabeza); los pesos base se descargan desde el Hub en la revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` |
 
 ## Arquitectura y entrenamiento
 
-El sistema se apoya en Qwen/Qwen3.8-27B en la revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`, que combina capas de atención completa con capas recurrentes Gated DeltaNet. Sobre ese modelo se aplica una actualización de bajo rango que es el promedio ponderado de siete fine-tunes distintos del mismo modelo base; los pesos de cada fine-tune se mantienen separados dentro del fichero de actualización. La cabeza lineal de 26 vías se aplica al estado oculto del último token del prompt y produce directamente la distribución de probabilidad sobre las opciones, sin decodificación autoregresiva.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida en la que conviven capas de atención completa con capas recurrentes Gated DeltaNet. Sobre ese base, peshgi aplica un update de bajo rango obtenido como media ponderada de siete fine-tunes, más una cabeza lineal de 26 salidas que se aplica sobre el estado oculto del último token del prompt. No hay decodificación: la respuesta es directamente la salida de la cabeza, y los logits de las letras no se utilizan.
 
-El entrenamiento de los fine-tunes incorpora el texto OCR en el prompt: dos de ellos (con pesos 0,1 y 0,3 en el promedio) se entrenaron con ese texto presente, y la selección y medición del promedio se hicieron con el pipeline completo. La atención es un punto crítico: en las capas de atención completa, todos los tokens del prompt atienden a todos los tokens del prompt, mientras que las capas recurrentes permanecen causales. El motor registra esta función de atención en la interfaz de transformers y la ejecuta con PyTorch SDPA; usar atención causal estándar produce respuestas distintas. El OCR (PP-OCRv5 mobile, detección y reconocimiento en inglés, unos 20 MB en total, Apache-2.0) se ejecuta en cada petición: lee cada imagen a resolución original (hasta 960 píxeles en el lado largo), conserva líneas con puntuación de reconocimiento ≥ 0,5, las ordena en bandas de 12 píxeles y luego de izquierda a derecha, con un máximo de 60 líneas y 1.200 caracteres por imagen.
+El entrenamiento incorpora dos elementos no opcionales. Primero, el texto OCR se antepone al prompt con el prefijo `Text found in the image by OCR (may contain errors):`, con líneas ordenadas de arriba abajo en bandas de 12 píxeles y luego de izquierda a derecha, hasta 60 líneas y 1.200 caracteres por imagen. Segundo, la atención en las capas de atención completa es bidireccional (cada token atiende a todos los tokens del prompt), mientras que las capas Gated DeltaNet permanecen causales; el motor registra esta función de atención en la interfaz de transformers y la ejecuta sobre PyTorch SDPA. El pensamiento está desactivado (`enable_thinking=False`).
 
 ## Capacidades
 
-- Respuesta a preguntas de opción múltiple sobre imágenes, con una probabilidad asignada a cada opción.
-- Lectura de texto en imágenes mediante OCR integrado (PP-OCRv5 mobile), con el texto inyectado en el prompt antes de la pregunta.
-- Razonamiento visual sobre escenas, objetos y relaciones espaciales (por ejemplo, qué objeto está más cerca de la cámara).
-- Procesamiento de imágenes a resolución nativa de hasta 1.638.400 píxeles por imagen (límite del banco de evaluación, con el tope del procesador del modelo base elevado a ese valor).
+- Respuesta a preguntas de elección múltiple sobre imágenes, con una probabilidad asociada a cada opción (hasta 26 vías en la cabeza).
+- Lectura de texto en imágenes mediante OCR integrado (PP-OCRv5 mobile, detección y reconocimiento en inglés), con filtrado por puntuación de reconocimiento mínima de 0,5.
+- Procesamiento de imágenes a resolución nativa hasta 1.638.400 píxeles por imagen (límite del banco de pruebas; el límite del procesador base se eleva a ese valor).
 - Soporte de múltiples imágenes por petición, con el texto OCR de cada una etiquetado como `[image 1]`, `[image 2]`, etc.
-- Modo de pensamiento desactivado de forma explícita (`enable_thinking=False`) en la plantilla de chat.
-- No soporta generación de texto libre, tool calling, agentes ni decodificación autoregresiva: la salida es únicamente la distribución sobre las opciones.
-- Capacidades multilingües: no disponibles; el OCR de reconocimiento es en inglés.
+- Modo de opciones dibujadas en la imagen: cuando la fila lo indica, las líneas de opciones se omiten del prompt.
+- Soporte de prefijo de lectura (read-out prefix) añadido tras la cabecera del asistente.
+- No dispone de generación de texto libre, tool calling, razonamiento multi-paso ni capacidades de agente según la información disponible.
 
 ## Casos de uso
 
-- Evaluación automatizada de modelos de visión: el sistema puede usarse como motor de referencia en bancos de pruebas de opción múltiple sobre imágenes, ya que devuelve probabilidades calibradas por opción en lugar de una única etiqueta.
-- Clasificación de documentos escaneados: gracias al OCR integrado, puede responder preguntas sobre formularios, facturas o capturas de pantalla comparando el texto extraído con las opciones disponibles.
-- Control de calidad en inventarios: dada una foto de una estantería o un almacén, responder qué producto o etiqueta aparece en una posición determinada, con la probabilidad asociada para priorizar revisiones manuales.
-- Moderación de contenido visual con texto: detectar si una imagen contiene un cartel o mensaje concreto entre varias opciones, usando el OCR para leer el texto y la cabeza para decidir.
-- Asistencia a personas con discapacidad visual: responder preguntas concretas del tipo "¿qué objeto hay a la derecha?" con una distribución de probabilidad que permita al sistema de voz elegir la respuesta más segura.
-- Investigación en fusión de modelos: el repositorio sirve como ejemplo reproducible de promedio ponderado de fine-tunes con actualización de bajo rango y cabeza de clasificación, útil para estudiar técnicas de model merging.
-- Automatización de encuestas o tests visuales: procesar lotes de imágenes con preguntas de opción múltiple y obtener directamente la opción más probable sin necesidad de parsear texto generado.
+- Clasificación visual de documentos: el sistema lee el texto de un escaneo con el OCR y devuelve la probabilidad de cada categoría documental (factura, contrato, recibo, etc.), aprovechando la salida calibrada por opción en lugar de una etiqueta única.
+- Control de calidad en líneas de producción: dada una imagen de una pieza, responder preguntas de elección múltiple sobre su estado (correcta, defectuosa, requiere revisión) con probabilidades que permiten fijar umbrales de rechazo automático.
+- Moderación de contenido visual: clasificar imágenes en categorías predefinidas con una distribución de probabilidad que facilita la revisión humana de los casos limítrofes (probabilidad máxima baja).
+- Asistencia a la accesibilidad: responder preguntas de elección múltiple sobre el contenido de una imagen (por ejemplo, qué objeto está más cerca de la cámara) para sistemas de descripción asistida.
+- Evaluación de modelos en suites de visión: el propio repositorio está diseñado para ejecutarse sobre el banco de pruebas público `decision-index suite rebuild --vision`, por lo que sirve como motor evaluable en comparativas de razonamiento visual.
+- Triaje de imágenes médicas o técnicas con texto: al combinar OCR y clasificación visual, puede extraer el texto de un informe o etiqueta y responder preguntas de elección múltiple sobre su contenido en un solo paso.
+- Enrutamiento en pipelines multimodales: usar la distribución de probabilidad de la cabeza para decidir si una imagen necesita procesamiento adicional (por ejemplo, derivar a un modelo generativo cuando la confianza es baja).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la media de fine-tunes fue seleccionada y medida con el texto OCR en el prompt, y que todas las cifras de la tarjeta corresponden al sistema de dos modelos juntos, pero no se incluyen valores numéricos de MMLU, HumanEval, GSM8K ni de suites de visión.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el modelo base Qwen/Qwen3.8-27B se ejecuta en bf16, por lo que se requiere una GPU con memoria suficiente para el modelo completo más la actualización de bajo rango (3,3 GB) y los modelos OCR (unos 20 MB). El cálculo exacto depende del tamaño real del modelo base, que no se especifica.
-- GPU recomendadas: no disponibles en la información; el motor usa `cuda:0` por defecto y permite seleccionar otra GPU con `--option device=cuda:1`.
-- GPU de consumo: no disponible; no se indica si cabe en tarjetas consumer.
-- Opciones de despliegue: el sistema se distribuye como motor propio (`peshgi.py`) que se ejecuta con `uv run --frozen` sobre Linux x86_64, con PyTorch SDPA y la rueda GPU de PaddlePaddle. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la información indica que el tiempo de OCR forma parte de cada cifra de latencia, pero no se publican valores concretos.
+- VRAM estimada: no disponible de forma explícita; el adaptador ocupa 3,3 GB y los pesos base de Qwen3.8-27B se cargan en bf16, por lo que se requiere una GPU con memoria suficiente para el modelo base completo más el OCR (unos 20 MB adicionales).
+- GPU recomendadas: no disponibles en la información proporcionada; el motor permite seleccionar dispositivo con `--option device=cuda:1`, lo que sugiere soporte multi-GPU.
+- ¿Cabe en GPU de consumo? No disponible; depende del tamaño real del base Qwen3.8-27B, que no se especifica.
+- Opciones de despliegue: el motor propio `decision_index` (paquete `peshgi.py`) con `uv`, PyTorch SDPA y PaddlePaddle GPU wheel; requiere Linux x86_64 y `uv`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles como cifras; la model card indica que el tiempo de OCR forma parte de cada cifra de latencia, pero no publica valores.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (respuesta a preguntas de opción múltiple sobre imágenes con OCR integrado) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de la misma categoría (clasificadores visuales de elección múltiple o adaptadores sobre Qwen3.8-27B) que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene los pesos del modelo base: el motor los descarga desde el Hub de Qwen en una revisión fijada, por lo que la disponibilidad y la reproducibilidad dependen de que ese repositorio siga accesible.
-- El OCR es obligatorio y forma parte del sistema: no se puede usar el modelo sin ejecutar PP-OCRv5, y los resultados publicados solo son válidos con ese pipeline completo.
-- El reconocimiento OCR es en inglés; el texto en otros idiomas puede no extraerse correctamente, lo que degrada las respuestas que dependen de texto en la imagen.
-- La atención no estándar (atención completa bidireccional en las capas de atención del modelo base) es imprescindible: usar atención causal estándar produce respuestas diferentes, lo que dificulta la integración con infraestructuras de inferencia convencionales.
-- El modelo no genera texto libre ni decodifica tokens; solo emite una distribución sobre un conjunto cerrado de opciones de hasta 26 vías. No es adecuado para tareas generativas.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible, pero al depender de un modelo base de gran tamaño y de un OCR con errores potenciales, las respuestas pueden verse afectadas por texto mal reconocido.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.8-27B y los modelos OCR de PaddlePaddle tienen sus propias licencias, que deben verificarse por separado antes de un despliegue en producción.
-- Requisitos de entorno estrictos: Linux x86_64, `uv`, Python 3.12 y la rueda GPU de PaddlePaddle; no se documenta soporte para otros sistemas operativos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación externa de la comunidad.
+- El modelo no es autónomo: requiere descargar los pesos base de Qwen y los dos modelos OCR de PaddlePaddle en revisiones fijadas; sin ellos el adaptador no funciona.
+- La atención no causal es obligatoria: con atención causal estándar el modelo produce respuestas distintas, lo que impide usarlo con pilas de inferencia convencionales sin adaptación.
+- El OCR puede introducir errores en el prompt (la propia tarjeta advierte "may contain errors"); textos con baja puntuación de reconocimiento se descartan, lo que puede eliminar información relevante.
+- El reconocimiento OCR es en inglés (`en_PP-OCRv5_mobile_rec`), lo que limita el uso con imágenes en otros idiomas.
+- Solo responde elección múltiple con hasta 26 opciones; no genera texto libre ni admite tool calling.
+- El pensamiento está desactivado, por lo que no hay razonamiento explícito multi-paso.
+- Riesgo de alucinación en la clasificación: al no decodificar texto, la salida es una distribución de probabilidad que puede ser plana o errónea sin señal de abstención.
+- La licencia Apache-2.0 permite uso comercial, pero las licencias de los componentes descargados (Qwen y PaddlePaddle) deben verificarse por separado.
+- Requiere Linux x86_64, `uv` y una GPU; no se documenta soporte para CPU ni para otros sistemas operativos.
+- El repositorio tiene 71 descargas y 0 likes, lo que indica poca validación comunitaria.
 
 ## Enlaces
 
-- [Hugging Face: plantwaterer/peshgi](https://huggingface.co/plantwaterer/peshgi)
-- [Modelo base: Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
-- [Decision Index (repositorio del motor)](https://github.com/apolinario/decision-index)
-- [PaddleOCR / PP-OCRv5](https://github.com/PaddlePaddle/PaddleOCR)
-- [PaddlePaddle/PP-OCRv5_mobile_det](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det)
-- [PaddlePaddle/en_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec)
+- Hugging Face: https://huggingface.co/plantwaterer/peshgi
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Decision Index (motor de visión): https://github.com/apolinario/decision-index
+- PP-OCRv5 (PaddleOCR): https://github.com/PaddlePaddle/PaddleOCR
+- Modelo OCR de detección: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det
+- Modelo OCR de reconocimiento: https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec

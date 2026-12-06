@@ -2,85 +2,100 @@
 
 ## Resumen
 
-MobileNetV3-Large FT for urban flood detection es un modelo de visión por computador publicado en Hugging Face por el usuario Bisse18. Se trata de un ajuste fino (*fine-tuning*) de la arquitectura MobileNetV3-Large, una red neuronal convolucional diseñada originalmente por investigadores de Google para clasificación de imágenes eficiente en dispositivos con recursos limitados. El propósito declarado del modelo, según su identificador, es la detección de inundaciones urbanas a partir de imágenes.
+MobileNetV3Large FT for urban flood detection es un clasificador de imágenes desarrollado por Bisse18 (Guilherme Bisse Alves Rodrigues y colaboradores) en el marco de un proyecto de investigación de grado. El modelo estima el nivel de agua de un río a partir de imágenes de cámara fija capturadas en São Carlos (SP, Brasil), clasificando cada imagen en uno de cuatro estados: `low`, `medium`, `high` y `flood`. Se apoya en una columna vertebral MobileNetV3Large preentrenada en ImageNet, a la que se añade una cabeza densa con dropout, y opera sobre entradas RGB de 224×224 píxeles.
 
-La relevancia de este modelo radica en su aplicación potencial a tareas de monitorización medioambiental y respuesta ante emergencias, donde un clasificador ligero puede desplegarse en hardware modesto o en el borde (*edge*). Sin embargo, la información pública disponible es extremadamente limitada: la model card no contiene descripción, datos de entrenamiento, métricas ni instrucciones de uso, y el repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar efectivamente alojados o que el repositorio está vacío o incompleto.
+Su relevancia radica en dos decisiones de diseño concretas: la orientación a despliegue en el borde (edge deployment) gracias a la ligereza de MobileNetV3Large, y el tratamiento de la incertidumbre mediante predicción conformal condicionada por clase, que devuelve conjuntos de predicción en lugar de una única etiqueta. El modelo aborda además el problema del fuerte desbalanceo de clases, ya que los eventos de inundación son poco frecuentes en el conjunto de datos.
 
-No se dispone de información sobre el conjunto de datos de ajuste fino, el número de épocas, las clases de salida ni el rendimiento alcanzado. Cualquier evaluación práctica del modelo requeriría contactar con el autor o inspeccionar directamente los archivos del repositorio.
+El modelo se distribuye en formato Keras (`.keras`) junto con los umbrales conformales calibrados y el cuaderno de entrenamiento. Está publicado bajo licencia Apache 2.0, aunque los datos de entrenamiento originales tienen licencia CC BY-NC-SA 4.0, lo que introduce una caveat importante para uso comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3-Large (CNN, ajustada fina) |
-| Parámetros totales | no disponible (MobileNetV3-Large original: ~5,4 M) |
+| Arquitectura | MobileNetV3Large (ImageNet) + GAP → Dense(512, ReLU, L2 1e-4) → Dropout(0.4) → Dense(4, softmax) |
+| Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (librería declarada: Keras) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224×224×3) |
+| Tipos de cuantización | no disponible (pesos en formato Keras nativo; no se documentan variantes cuantizadas) |
+| Idiomas soportados | inglés (etiquetas de clase y documentación); el modelo no procesa texto |
+| Licencia | Apache 2.0 (pesos); datos de entrenamiento CC BY-NC-SA 4.0 |
+| Formato de pesos | `.keras` (TensorFlow/Keras); umbrales en `.npy` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es MobileNetV3-Large, una red convolucional que combina bloques de convolución separable en profundidad con módulos de atención por squeeze-and-excitation y bloques residuales invertidos. Emplea la función de activación h-swish y fue optimizada mediante búsqueda de arquitectura (NAS) para maximizar la precisión con bajo coste computacional. El modelo original se entrenó sobre ImageNet-1k para clasificación en 1.000 categorías.
+El modelo es un clasificador de imágenes basado en una CNN MobileNetV3Large preentrenada en ImageNet, seguida de un global average pooling, una capa densa de 512 unidades con activación ReLU y regularización L2 de 1e-4, dropout de 0.4 y una capa de salida densa de 4 unidades con softmax. El preprocesamiento de píxeles (escala [0, 255]) está integrado dentro del modelo. La función de pérdida es sparse categorical focal loss con γ = 2.0 y α ponderado por clase, lo que mitiga el desbalanceo severo entre clases.
 
-En el caso de este ajuste fino, no se especifica el conjunto de datos utilizado, el número de imágenes, la resolución de entrada, el número de clases de salida ni si se aplicaron técnicas de aumento de datos o regularización. Tampoco se documenta si el ajuste se realizó sobre la cabeza de clasificación completa o solo sobre las capas finales. No hay información sobre el proceso de entrenamiento, la función de pérdida ni el régimen de aprendizaje.
+El entrenamiento se realizó en dos fases: una primera con la columna vertebral congelada, optimizador Adam con tasa 1e-5; y una segunda en la que se descongelan las 50 capas superiores de la columna, con Adam a 5e-6 y ReduceLROnPlateau. En ambas fases se aplicó early stopping sobre la pérdida de validación. La partición de datos es out-of-time: todas las imágenes de 2020 se reservan como test, y el resto de años se dividen en entrenamiento (60%), validación (15%) y calibración conformal (25%), estratificando por clase. Se empleó remuestreo balanceado por clase (2.000 imágenes `low` submuestreadas y 200 de cada otra clase sobremuestreadas con reemplazo por época), aumento de datos condicionado por clase con Albumentations (transformaciones suaves para `low`/`medium` y efectos meteorológicos agresivos como lluvia, niebla y sombras para `high`/`flood`) y enmascaramiento semántico: con probabilidad del 50% se oscurece el fondo usando una máscara de segmentación de agua para forzar al modelo a centrarse en la región del río.
+
+La innovación técnica principal es la capa de predicción conformal condicionada por clase (α = 0.05) con fallback a argmax cuando el conjunto de predicción queda vacío. Los umbrales mínimos de confianza por clase son: `low` 71,85%, `medium` 38,49%, `high` 10,07% y `flood` 52,79%.
 
 ## Capacidades
 
-- Clasificación de imágenes (presumiblemente binaria o multiclase) orientada a la detección de inundaciones urbanas, según el nombre del modelo.
-- Inferencia eficiente en hardware de bajos recursos, heredada de la arquitectura MobileNetV3-Large.
-- Integración con el ecosistema Keras/TensorFlow para carga y despliegue.
-- No se documentan capacidades de detección de objetos, segmentación, tool calling, agentes, razonamiento multimodal ni generación de texto.
-- Capacidades multilingües: no aplica (modelo de visión).
+- Clasificación de imágenes RGB de 224×224 en cuatro estados de nivel de agua: `low`, `medium`, `high` y `flood`.
+- Predicción puntual mediante argmax sobre las probabilidades softmax.
+- Predicción con incertidumbre cuantificada: devuelve un conjunto conformal de clases plausibles dado un nivel de confianza objetivo (α = 0.05).
+- Fallback determinista a argmax cuando el conjunto conformal es vacío.
+- Diseñado para despliegue en el borde gracias a la eficiencia computacional de MobileNetV3Large.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto: es exclusivamente un clasificador de imágenes.
+- No dispone de modo thinking, visión general, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Monitorización de infraestructuras urbanas: el modelo podría clasificar imágenes de cámaras de vigilancia o satélite para identificar episodios de inundación en tiempo real, aprovechando el bajo coste computacional de MobileNetV3-Large para despliegue en el borde.
-- Sistemas de alerta temprana: integrado en pipelines de procesamiento de imágenes procedentes de sensores IoT, podría activar avisos cuando se detecte presencia de agua en calzadas o zonas críticas.
-- Análisis post-evento: procesamiento por lotes de imágenes históricas para evaluar la frecuencia y extensión de inundaciones en un área geográfica concreta.
-- Aplicaciones móviles de reporte ciudadano: al ser un modelo ligero, podría ejecutarse en un teléfono para que los usuarios envíen evidencias clasificadas automáticamente.
-- Investigación en teledetección: como punto de partida para experimentos de clasificación de escenas de inundación, aunque requeriría validación previa.
-- Prototipado rápido en Keras: útil para equipos que ya trabajan con TensorFlow/Keras y necesitan un clasificador base sobre el que iterar.
-- Despliegue en dispositivos con NPU o GPU integrada: la arquitectura MobileNetV3 está optimizada para aceleradores de bajo consumo.
+- Monitorización de niveles de río con cámara fija: el modelo se integra en un pipeline que captura imágenes periódicas de una cámara situada en el río y clasifica el estado del agua, permitiendo alertas tempranas cuando la predicción es `high` o `flood`. Es adecuado por su bajo coste computacional y su capacidad de ejecutarse en dispositivos de borde junto a la cámara.
+- Despliegue en dispositivos de borde con recursos limitados: al emplear MobileNetV3Large, el modelo puede ejecutarse en hardware embebido o en GPUs de consumo, lo que facilita instalaciones remotas sin infraestructura de servidor dedicada.
+- Sistemas de alerta con cuantificación de incertidumbre: el conjunto conformal permite que el sistema de alerta solo actúe cuando la clase `flood` está incluida en el conjunto de predicción, reduciendo falsos positivos en escenarios donde la confianza es baja.
+- Investigación en visión por computador aplicada a desastres naturales: sirve como referencia reproducible (cuaderno de entrenamiento incluido) para estudiar técnicas de focal loss, aumento condicionado por clase y predicción conformal en problemas con desbalanceo extremo.
+- Prototipado de sistemas de vigilancia ambiental: permite validar rápidamente la viabilidad de un pipeline de clasificación de imágenes en un nuevo emplazamiento antes de invertir en anotación y reentrenamiento específicos.
+- Docencia y experimentación con predicción conformal: el par de ficheros `conformal_thresholds.npy` y `conformal_qhats.npy` junto con el cuaderno facilitan la reproducción y el estudio de la calibración conformal condicionada por clase en un caso real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados sobre el conjunto de test out-of-time (año 2020), según la model card:
+
+| Métrica | Valor |
+|---|---|
+| Exactitud global (argmax) | 96,48% |
+| F1-score de la clase `flood` (tras fallback conformal) | 78,65% |
+| Cobertura conformal (objetivo 95%, α = 0,05) | 90,84% |
+| Tamaño medio del conjunto de predicción | 0,98 |
+| Exactitud balanceada | 72,69% |
+
+No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; para MobileNetV3-Large en FP32 se estiman menos de 100 MB de pesos, por lo que la huella de memoria es mínima.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) es sobradamente suficiente; también CPU.
-- Cabe en cualquier GPU consumer e incluso en dispositivos móviles o sistemas embebidos.
-- Opciones de despliegue: TensorFlow Serving, TensorFlow Lite, Keras directo, ONNX Runtime tras conversión; no se documenta soporte nativo para vLLM, llama.cpp ni Ollama (no aplica).
-- Latencia y throughput: no disponibles; para MobileNetV3-Large en hardware moderno se esperan latencias de pocos milisegundos por imagen, pero no hay datos específicos de este ajuste.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de MobileNetV3Large (del orden de millones de parámetros), la huella es reducida y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU moderna con al menos unos pocos GB de VRAM; también es viable en CPU para inferencia por lotes pequeños.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer actual (por ejemplo, series RTX 30/40) e incluso en hardware embebido.
+- Opciones de despliegue: TensorFlow/Keras (carga directa del `.keras`), TensorFlow Serving, TensorFlow Lite para borde; no se documentan exportaciones a ONNX, GGUF ni integraciones con vLLM, llama.cpp u Ollama (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bisse18/Mobilenet_V3_Large_FT_for_urban_flood_detection | MobileNetV3-Large (fine-tuned) | ~5,4 M (base) | no aplica | Apache 2.0 | Hugging Face (repo aparentemente vacío) |
-| MobileNetV3-Large (original, Google) | CNN | ~5,4 M | no aplica | Apache 2.0 | TensorFlow/Keras |
-| EfficientNet-B0 | CNN | ~5,3 M | no aplica | Apache 2.0 | TensorFlow/Keras |
-| ResNet-50 | CNN | ~25,6 M | no aplica | Apache 2.0 | Múltiples frameworks |
+No se dispone de datos de benchmarks ni de comparaciones directas con otros modelos de detección de inundaciones en la información proporcionada. Como referencia cualitativa, se podría comparar con otras CNN ligeras para clasificación de imágenes (MobileNetV3Small, EfficientNet-B0, ResNet-50), pero no se han publicado métricas de este modelo frente a ellas en la información disponible.
 
-No se dispone de información sobre modelos comparables específicos para detección de inundaciones urbanas en la información proporcionada.
+| Modelo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MobileNetV3Large FT flood (este) | no disponible | 224×224×3 | Apache 2.0 (pesos) | Hugging Face |
+| MobileNetV3Small | no disponible | 224×224×3 | Apache 2.0 (upstream) | TensorFlow/Keras |
+| EfficientNet-B0 | no disponible | 224×224×3 | Apache 2.0 (upstream) | TensorFlow/Keras |
+| ResNet-50 | no disponible | 224×224×3 | Apache 2.0 (upstream) | TensorFlow/Keras |
 
 ## Limitaciones y advertencias
 
-- La model card está prácticamente vacía: no hay descripción, métricas, datos de entrenamiento ni instrucciones de uso.
-- El tamaño del repositorio es de 0.0 GB, lo que sugiere que los pesos podrían no estar disponibles o que el repositorio está incompleto; verificar antes de cualquier uso.
-- No se documentan sesgos conocidos, pero al ser un ajuste fino no auditado, se desconoce su comportamiento en dominios distintos al de entrenamiento.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos/negativos en clasificación sin métricas publicadas.
-- No hay información sobre el conjunto de datos, por lo que se desconoce la cobertura geográfica, condiciones meteorológicas o tipos de escena representados.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación técnica hace desaconsejable su uso en producción sin validación propia.
-- No se especifican limitaciones de idioma (no aplica) ni de contexto (modelo de visión).
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validación por parte de la comunidad.
+- Entrenado con imágenes de una única cámara y ubicación; el rendimiento en otros ríos, puntos de vista o cámaras es desconocido.
+- La clase `flood` es rara: su F1-score (78,65%) es inferior a la exactitud global, dominada por la clase `low`. La exactitud balanceada (72,69%) refleja mejor el rendimiento real.
+- La cobertura conformal empírica en el test de 2020 (90,84%) queda por debajo del objetivo del 95%, consistente con un cambio de distribución entre los años de calibración y el año de test, que rompe el supuesto de intercambiabilidad de la predicción conformal.
+- El modelo es un artefacto de investigación y no debe usarse como única base para alertas de inundación o decisiones de seguridad.
+- Los datos de entrenamiento tienen licencia CC BY-NC-SA 4.0 (no comercial), lo que puede restringir el uso comercial del modelo aunque los pesos se publiquen bajo Apache 2.0; conviene revisar la compatibilidad antes de un despliegue comercial.
+- Riesgo de alucinación en el sentido de clasificaciones erróneas con alta confianza en escenarios visualmente distintos a los de entrenamiento; la predicción conformal mitiga parcialmente este riesgo pero no lo elimina.
+- No se documentan sesgos específicos más allá del desbalanceo de clases y la dependencia de un único emplazamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Bisse18/Mobilenet_V3_Large_FT_for_urban_flood_detection
-- MobileNetV3 (paper original, Howard et al., 2019): https://arxiv.org/abs/1905.02244
-- Documentación de Keras sobre MobileNetV3: https://keras.io/api/applications/mobilenet/
+- Modelo en Hugging Face: https://huggingface.co/Bisse18/Mobilenet_V3_Large_FT_for_urban_flood_detection
+- Paper (incluido en el repositorio): paper.pdf
+- Cuaderno de entrenamiento y evaluación: flood-detection-model-training.ipynb (Kaggle)
+- Dataset de imágenes: River Images at São Carlos (Kaggle, `caetanoranieri/river-images-at-sao-carlos`)
+- Máscaras de segmentación de agua: `guilhermebisse/sao-carlos-river-masks-full-batch` (Kaggle)
+- Cita: Rodrigues, G. B. A., Rocha, A. L. M., Ueyama, J., Ranieri, C. M. "An Image-Based Urban Flood Detection System using Deep Learning and Conformal Prediction for Edge Deployment", ENIAC 2026.

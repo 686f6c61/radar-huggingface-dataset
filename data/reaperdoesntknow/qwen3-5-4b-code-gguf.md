@@ -2,91 +2,87 @@
 
 ## Resumen
 
-`qwen3.5-4B-Code-GGUF` es una publicacion de pesos en formato GGUF derivada de un modelo de la familia Qwen3.5, orientada a tareas de codigo, distribuida por el usuario de Hugging Face `reaperdoesntknow`. El repositorio contiene tres cuantizaciones del modelo de lenguaje (Q4_0, Q4_K_M y Q8_0) y un proyector multimodal en BF16 (mmproj), lo que indica que el checkpoint de origen es un modelo vision-lenguaje con arquitectura `Qwen3_5ForConditionalGeneration`, compuesta por un modulo de texto y un modulo de vision.
+reaperdoesntknow/qwen3.5-4B-Code-GGUF es una publicacion de pesos en formato GGUF derivada de un release orientado a codigo de la familia Qwen3.5, con 4.326.350.848 parametros totales (aproximadamente 4,3 mil millones). El repositorio lo mantiene el usuario reaperdoesntknow y contiene tres cuantizaciones del modelo de lenguaje (Q4_0, Q4_K_M y Q8_0) mas un proyector multimodal BF16 (mmproj) que habilita entradas de imagen cuando se combina con un runtime compatible. La model card indica que la conversion se realizo con Unsloth y que el config.json interno declara la clase Qwen3_5ForConditionalGeneration con componentes de texto y vision.
 
-El modelo cuenta con 4.326.350.848 parametros totales, lo que lo situa en la categoria de 4B, un tamano adecuado para inferencia local en GPU de consumo y para despliegues con requisitos moderados de memoria. La publicacion se realizo el 31 de octubre de 2026 y se actualizo el 2 de diciembre de 2026, acumulando 3594 descargas.
+El modelo se presenta como una variante "Code", es decir, presuntamente ajustada para tareas de programacion, aunque la card no documenta el proceso de ajuste, los datos de entrenamiento ni ningun benchmark que respalde una mejora en codigo frente al modelo base. Su relevancia practica es la de ofrecer una via de ejecucion local de un modelo Qwen3.5 de 4B con capacidades multimodales, en un tamano que cabe en GPUs de consumo y que puede desplegarse con llama.cpp.
 
-La relevancia de esta ficha es doble: por un lado, ofrece una via practica para ejecutar un modelo Qwen3.5 4B con capacidades de codigo y vision en entornos llama.cpp; por otro, la model card es explicitamente cauta y no documenta licencia, modelo base exacto, datos de entrenamiento ni evaluaciones. Cualquier uso en produccion debe partir de esa ausencia de garantias y verificar los terminos del checkpoint de origen.
+Conviene subrayar que la informacion disponible es escasa: no se declara licencia, no se identifican los idiomas soportados, no se especifica la revision exacta del checkpoint de origen ni la version de la herramienta de cuantizacion, y no hay evaluaciones publicadas. Todo lo que sigue se limita a lo que la card y los metadatos del repositorio permiten afirmar, marcando como "no disponible" cualquier dato ausente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer con componentes de texto y vision) |
-| Parametros totales | 4.326.350.848 |
+| Arquitectura | Transformer multimodal (Qwen3_5ForConditionalGeneration, componentes de texto y vision) |
+| Parametros totales | 4.326.350.848 (aprox. 4,3 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0, Q4_K_M, Q8_0 (modelo de lenguaje); BF16 (proyector multimodal mmproj) |
+| Tipos de cuantizacion | Q4_0, Q4_K_M, Q8_0 (modelo de lenguaje); proyector multimodal en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la metadata GGUF no declara licencia ni modelo base) |
-| Formato de pesos | GGUF (safetensors en el checkpoint de origen, segun config.json) |
+| Licencia | no disponible (los metadatos GGUF no la declaran) |
+| Formato de pesos | GGUF (llama.cpp); proyector mmproj en GGUF BF16 |
+| Precisión declarada en config.json | bfloat16 (solo para el texto del checkpoint de origen, no para los GGUF) |
+| Tamano del repositorio | 10,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El `config.json` incluido identifica la clase `Qwen3_5ForConditionalGeneration`, con configuracion de texto en `bfloat16` y presencia de un componente de vision. Se trata, por tanto, de un modelo multimodal con un tronco de lenguaje y un proyector que conecta representaciones visuales con el espacio de tokens del modelo de texto. El repositorio incluye un archivo `BF16-mmproj.gguf` que materializa ese proyector para su uso en runtimes multimodales de llama.cpp (herramienta `mtmd`).
+El config.json incluido identifica la clase Qwen3_5ForConditionalGeneration, con una torre de texto y un componente de vision, lo que confirma que se trata de un modelo vision-lenguaje y no de un LLM puramente textual. La configuracion de texto declara bfloat16 como precision del checkpoint de origen; esa precision no describe el almacenamiento de los ficheros GGUF cuantizados, que reducen el peso a 4 u 8 bits por peso segun el fichero elegido. No se documenta el numero de capas, dimensiones ocultas, cabezas de atencion ni el mecanismo de atencion concreto.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas del checkpoint de origen. La model card senala que la conversion se realizo con Unsloth, pero no identifica la revision exacta del checkpoint fuente, el comando de conversion ni la version de la herramienta de cuantizacion, por lo que no se puede afirmar una relacion de conversion exacta con ningun repositorio concreto. El autor mantiene un repositorio relacionado en Transformers, `Qwen3.5-4B-Coder`, pero la card no confirma que sea el origen directo de estos GGUF.
+No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre la naturaleza del ajuste "Code" (si es un fine-tuning supervisado, una destilacion o simplemente un nombre comercial). La card indica explicitamente que no se incluye documentacion de datos de entrenamiento, benchmark de codigo, comparacion entre cuantizaciones ni evaluacion de seguridad, y que no se afirma una relacion de conversion exacta con el checkpoint fuente porque este no se identifica. Tampoco se especifica la revision de la herramienta de cuantizacion empleada, aunque se menciona Unsloth como herramienta de conversion.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el nombre del repositorio y el repositorio relacionado `Qwen3.5-4B-Coder` sugieren un ajuste orientado a programacion, aunque no se documenta ninguna evaluacion que lo confirme.
-- Procesamiento de imagenes: la presencia del proyector `BF16-mmproj.gguf` y la clase `Qwen3_5ForConditionalGeneration` indican soporte de entrada visual cuando se usa un runtime multimodal compatible.
-- Conversacion multi-turno: la etiqueta `conversational` del repositorio apunta a uso en dialogos, sin especificar limites de contexto.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional y finalizacion de codigo, segun la orientacion "Code" del nombre del repositorio (no verificada con benchmarks).
+- Procesamiento de imagenes cuando se combina el modelo de lenguaje con el proyector Qwen3.5-4B.BF16-mmproj.gguf en un runtime multimodal (llama-mtmd-cli u otros compatibles con mtmd).
+- Conversacion multi-turno mediante el formato de chat que el runtime aplique con la opcion --jinja.
+- Ejecucion local en CPU o GPU a traves de llama.cpp y runtimes basados en GGUF.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Modo de razonamiento extendido o thinking mode: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles (no se declara el conjunto de idiomas).
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de programacion en local: cargar `Qwen3.5-4B.Q4_K_M.gguf` en llama.cpp u Ollama para autocompletado y explicacion de codigo en el editor, con un consumo de memoria contenido propio de un modelo de 4B cuantizado a 4 bits.
-- Revision de capturas y diagramas: usar el par `Qwen3.5-4B.Q8_0.gguf` mas `BF16-mmproj.gguf` en `llama-mtmd-cli` para describir interfaces, diagramas de arquitectura o mensajes de error capturados como imagen y generar explicaciones en texto.
-- Prototipado de agentes de codigo: integrar el modelo en un pipeline que reciba fragmentos de repositorio y devuelva parches propuestos, aceptando que la ausencia de benchmarks obliga a validar la calidad con pruebas propias antes de automatizar.
-- Educacion y aprendizaje: desplegar el modelo en un equipo de sobremesa con GPU de consumo para sesiones interactivas de explicacion de algoritmos y depuracion guiada, sin coste de API.
-- Procesamiento por lotes de documentacion tecnica: ejecutar el modelo con vLLM o llama.cpp server para resumir y clasificar issues, READMEs o notas de version en un flujo interno, eligiendo Q4_K_M para maximizar throughput.
-- Evaluacion comparativa de cuantizaciones: usar los tres archivos publicados para medir diferencias de calidad y latencia entre Q4_0, Q4_K_M y Q8_0 sobre el mismo conjunto de prompts de codigo, tal como recomienda la propia model card.
-- Entornos con conectividad limitada: desplegar el GGUF en estaciones de trabajo aisladas o embarcadas donde no se permite enviar codigo a servicios en la nube, siempre que se revise la salida antes de ejecutarla.
+- Asistencia de programacion en local: cargar el fichero Q4_K_M en llama.cpp o en un cliente compatible para autocompletar funciones, explicar fragmentos de codigo y proponer refactorizaciones, aprovechando que el modelo cabe en memoria de GPU de consumo. Requiere revision humana del codigo generado.
+- Prototipado de pipelines de CI/CD con revision de codigo asistida: integrar el modelo como paso opcional de sugerencias en pull requests, siempre que se ejecute en infraestructura controlada y se filtren los resultados antes de publicarlos.
+- Experimentacion con modelos vision-lenguaje en local: combinar el fichero de lenguaje con el proyector mmproj para tareas de descripcion de imagenes, lectura de capturas de pantalla o extraccion de texto de diagramas, en un entorno de evaluacion sin datos sensibles.
+- Educacion y aprendizaje: desplegar el modelo en un portatil con GPU para que estudiantes practiquen tecnicas de cuantizacion, comparacion de ficheros Q4_0 frente a Q8_0 y analisis de diferencias de salida entre precisiones.
+- Evaluacion comparativa de cuantizaciones: usar los tres ficheros disponibles para medir, con un conjunto de prompts fijo, la degradacion de calidad entre Q4_0, Q4_K_M y Q8_0 en tareas de codigo, documentando la perdida de exactitud.
+- Generacion de documentacion tecnica a partir de capturas o diagramas: con el proyector multimodal, convertir imagenes de arquitectura en borradores de texto descriptivo que luego se revisan manualmente.
+- Entornos con requisitos de privacidad: procesar codigo propietario sin enviar datos a APIs externas, ya que la inferencia ocurre integramente en la maquina local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no incluye evaluacion de codigo, comparacion entre cuantizaciones ni evaluacion de seguridad, y advierte que el nombre orientado a codigo y una conversion correcta no demuestran mejor capacidad de programacion ni rendimiento multimodal verificado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica de forma explicita que los ficheros revisados no incluyen benchmark de codigo, comparacion entre cuantizaciones ni evaluacion de seguridad, y que un nombre orientado a codigo y una conversion correcta no demuestran una mejora en capacidad de programacion ni un rendimiento multimodal probado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no documentada por el autor. Como referencia de orden de magnitud para un modelo de 4,3B parametros, Q4_0 y Q4_K_M ocupan aproximadamente 2,5-3 GB de pesos y Q8_0 alrededor de 4,5-5 GB, a lo que hay que sumar KV cache y overhead del runtime; estas cifras son estimaciones y no mediciones publicadas para estos archivos.
-- GPU recomendadas: no disponible. Para Q8_0 se aconseja una GPU con al menos 8 GB de VRAM; para Q4_K_M basta con 6 GB en la mayoria de configuraciones.
-- GPU de consumo: si, el modelo cabe en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores. En GPUs de 8 GB conviene usar Q4_K_M o Q4_0.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama-mtmd-cli` para multimodal), Ollama, y cualquier runtime GGUF que declare soporte explicito de Qwen3.5. La card menciona `--jinja` en los ejemplos, con soporte dependiente de la revision del runtime instalado.
-- Latencia y throughput: no disponible; no se documenta ninguna prueba de inferencia ni requisito de memoria especifico por hardware.
+- VRAM estimada: no documentada por el autor. Como referencia orientativa a partir del numero de parametros, un modelo de 4,3 B en Q4_K_M ocupa del orden de 2,5 a 3 GB de pesos, en Q4_0 un valor similar y en Q8_0 alrededor de 4,5 GB; a ello hay que sumar el proyector BF16 y la memoria para el contexto KV, cuyo tamano depende de la longitud de contexto configurada, dato no disponible.
+- GPU recomendadas: no especificadas. Por tamano, cualquier GPU con 6 GB o mas de VRAM deberia poder cargar las cuantizaciones de 4 bits; para Q8_0 conviene disponer de 8 GB o mas.
+- GPU de consumo: si, cabe en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores con las cuantizaciones de 4 bits, y en GPUs integradas o CPU mediante offload parcial.
+- Opciones de despliegue: llama.cpp (llama-cli y llama-mtmd-cli para multimodal, con --jinja), y cualquier runtime que soporte explicitamente Qwen3.5 en GGUF. La card no menciona vLLM, TGI ni Ollama; su compatibilidad no esta confirmada.
+- Latencia y throughput: no disponibles. No se ha publicado ninguna prueba de inferencia ni requisito de memoria especifico por hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| qwen3.5-4B-Code-GGUF (este) | 4,33B | no disponible | no disponible | GGUF | Vision-lenguaje, cuantizaciones Q4_0/Q4_K_M/Q8_0, sin benchmarks publicados |
-| Qwen3.5-4B-Coder (Transformers) | no disponible | no disponible | no disponible | safetensors | Repositorio relacionado del mismo autor; relacion de conversion no confirmada |
-| Alternativas de 4B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos verificados en la informacion proporcionada para establecer una comparacion cuantitativa |
-
-No es posible ofrecer una comparacion numerica fiable con modelos de la misma categoria porque la informacion disponible no incluye resultados de evaluacion ni especificaciones del checkpoint de origen mas alla del recuento de parametros.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones completas (contexto, licencia, idiomas) que permitan una comparacion rigurosa con alternativas de la misma categoria. Como referencia estructural, el repositorio se relaciona con Qwen3.5-4B-Coder del mismo autor, pero no se aportan metricas comparativas entre ambos.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: ni la metadata GGUF ni la model card indican licencia ni modelo base. Es obligatorio verificar los terminos del checkpoint de origen antes de redistribuir o usar comercialmente.
-- Ausencia total de evaluacion: no hay benchmarks de codigo, pruebas de capacidad multimodal ni evaluacion de seguridad. El nombre "Code" no garantiza mejora alguna en programacion.
-- Riesgo de codigo defectuoso o inseguro: la propia card advierte que el codigo generado puede contener errores o vulnerabilidades y debe revisarse y probarse antes de ejecutarse.
-- Riesgo de alucinacion: no cuantificado, pero inherente a modelos de este tamano sin documentacion de alineamiento.
-- Idiomas no declarados: no se puede asumir un rendimiento multilingue equilibrado; conviene validar el idioma objetivo con pruebas propias.
-- Contexto desconocido: la longitud de ventana no esta documentada, lo que impide planificar tareas de contexto largo con garantias.
-- Efecto de la cuantizacion: la card advierte que las cuantizaciones pueden alterar las salidas; hay que evaluar el archivo y el runtime exactos que se vayan a usar.
-- Proyector no autonomo: `BF16-mmproj.gguf` no sustituye al modelo principal; requiere un archivo de lenguaje y un runtime multimodal compatible.
-- Seleccion manual de archivo: se debe elegir explicitamente el GGUF deseado en lugar de confiar en la seleccion automatica entre las tres cuantizaciones.
-- Sin prueba de humo documentada: no se ha publicado ninguna verificacion de inferencia para estos exports, por lo que la primera ejecucion debe validarse en el entorno destino.
+- Licencia no declarada: los metadatos GGUF no incluyen licencia ni modelo base, por lo que debe confirmarse los terminos del modelo fuente antes de redistribuir o usar comercialmente.
+- Ausencia de evaluacion: no hay benchmarks de codigo, comparaciones entre cuantizaciones ni evaluacion de seguridad; el calificativo "Code" no esta respaldado por datos.
+- Riesgo de alucinacion y de codigo defectuoso: la card advierte que el codigo generado puede contener errores o vulnerabilidades y debe revisarse y probarse antes de ejecutarse.
+- Prohibicion practica de exponer secretos o sistemas de produccion a codigo generado sin revision.
+- La cuantizacion altera las salidas: hay que evaluar el fichero y la revision de runtime concretos que se vayan a usar, no una version generica del modelo.
+- Contexto e idiomas no documentados: no puede garantizarse un comportamiento adecuado en ventanas largas ni en castellano.
+- El proyector multimodal no es un modelo autonomo: sin el fichero de lenguaje no funciona, y su soporte depende de la revision del runtime mtmd instalada.
+- Origen incierto: no se identifica la revision exacta del checkpoint fuente ni la version de la herramienta de cuantizacion, lo que dificulta la reproducibilidad.
+- Uso previsto segun el autor: experimentacion y evaluacion local, no produccion sin validacion adicional.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/reaperdoesntknow/qwen3.5-4B-Code-GGUF
-- Archivos del repositorio: https://huggingface.co/reaperdoesntknow/qwen3.5-4B-Code-GGUF/tree/main
-- Repositorio relacionado en Transformers: https://huggingface.co/reaperdoesntknow/Qwen3.5-4B-Coder
-- Unsloth (herramienta de conversion citada): https://github.com/unslothai/unsloth
+- Pestana de ficheros: https://huggingface.co/reaperdoesntknow/qwen3.5-4B-Code-GGUF/tree/main
+- Repositorio Transformers relacionado (Qwen3.5-4B-Coder): https://huggingface.co/reaperdoesntknow/Qwen3.5-4B-Coder
+- Unsloth: https://github.com/unslothai/unsloth
 - llama.cpp (documentacion oficial): https://github.com/ggml-org/llama.cpp
-- Documentacion multimodal de llama.cpp: https://github.com/ggml-org/llama.cpp/tree/master/tools/mtmd
+- llama.cpp, herramientas multimodales (mtmd): https://github.com/ggml-org/llama.cpp/tree/master/tools/mtmd

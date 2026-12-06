@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Awkweave 7B es un modelo de generacion de codigo especializado en traducir peticiones en lenguaje natural (en ingles) a programas `awk`. Lo desarrolla el usuario asterbraid como un fine-tune LoRA de Qwen/Qwen2.5-Coder-7B-Instruct, con los adaptadores fusionados en pesos estandar de Transformers para permitir inferencia local y offline sin dependencia de APIs externas.
+Awkweave 7B es un modelo de generación de código especializado en traducir peticiones de procesamiento de texto en inglés, junto con una muestra representativa de entrada, a un programa `awk` ejecutable. Lo desarrolla el usuario asterbraid como un fine-tune LoRA de Qwen/Qwen2.5-Coder-7B-Instruct, fusionado en pesos estándar de Transformers para inferencia local y sin conexión. Su relevancia radica en que resuelve una tarea muy concreta con una tasa de acierto muy alta: el modelo base original rara vez produce programas `awk` válidos bajo un contrato estricto, mientras que Awkweave alcanza el 100 % de validez en el conjunto de test.
 
-El modelo resuelve un problema muy concreto: la generacion de programas `awk` correctos y ejecutables a partir de una descripcion textual y un ejemplo de entrada representativa. Segun la model card, el modelo base apenas produce programas validos bajo un contrato estricto (2,6 % de salidas validas en el conjunto de test), mientras que Awkweave 7B alcanza el 100 % de validez y correccion en ese mismo conjunto. Esa mejora de dos ordenes de magnitud en una tarea de nicho es el principal argumento del modelo.
+El modelo tiene 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) y se distribuye bajo licencia Apache 2.0, con pesos en safetensors y cuantizaciones GGUF (Q4_K_M y Q8_0) para llama.cpp. Está pensado para uso local y offline, sin necesidad de clave de API, y su contrato de salida es estricto: un único programa `awk`, sin el ejecutable `awk`, sin nombre de fichero, sin Markdown y sin explicación.
 
-Arquitectonicamente hereda la estructura transformer decoder-only de Qwen2.5-Coder-7B-Instruct, con 7.615.616.512 parametros totales y licencia Apache-2.0. Su relevancia actual radica en que demuestra como un fine-tune pequeno y bien curado puede convertir un modelo generalista en una herramienta fiable para una DSL concreta, manteniendo el despliegue en hardware de consumo mediante cuantizacion GGUF.
+La especialización es deliberadamente estrecha: solo inglés como idioma de entrada y solo la tarea de generación de programas `awk` a partir de una descripción y una muestra de datos. No es un modelo generalista de código ni un asistente conversacional, sino una herramienta de traducción texto-a-`awk` con verificación de ejecución en su pipeline de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2), fine-tune LoRA fusionado sobre Qwen2.5-Coder-7B-Instruct |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 en formato GGUF; pesos completos en safetensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (Transformers) y GGUF (llama.cpp) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-Coder-7B-Instruct; la model card no la declara) |
+| Tipos de cuantizacion | safetensors (pesos completos), GGUF Q4_K_M y Q8_0 |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
+| Tamano del repo | 28,0 GB |
+| Modelo base | Qwen/Qwen2.5-Coder-7B-Instruct |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-7B-Instruct, un transformer decoder-only denso de aproximadamente 7.600 millones de parametros. Sobre esa base se aplica un fine-tune LoRA con rango 32, alpha 64 y dropout 0,05, dirigido a las proyecciones de atencion y MLP. Tras el entrenamiento, el adaptador se fusiona en los pesos base, de modo que el resultado es un checkpoint estandar cargable con `AutoModelForCausalLM`.
+Awkweave 7B es un fine-tune LoRA de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de la familia Qwen2. El adaptador LoRA se ha fusionado en los pesos ordinarios de Transformers, de modo que el resultado es un modelo estándar cargable con `AutoModelForCausalLM` sin necesidad de cargar adaptadores por separado. No se documenta en la model card el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; lo que sí se indica es el uso de dos datasets compañeros: `asterbraid/awkweave-data` (datos generados por gramática, 39 familias) y `asterbraid/awkweave-realistic-data` (expansión realista con tareas autorales).
 
-El entrenamiento se organiza en dos etapas. La primera usa 108.000 filas originales durante una epoca con learning rate 5e-05. La segunda parte del modelo fusionado de la etapa uno y emplea 40.000 filas realistas mas 20.000 filas de replay, con learning rate 2e-05 y decaimiento coseno. La etapa final contiene 60.000 filas, incluyendo peticiones originales y parafrasis con guardas. Los datos provienen de los datasets asterbraid/awkweave-data y asterbraid/awkweave-realistic-data. La innovacion principal no es arquitectonica sino de contrato de salida: el modelo se entrena para emitir exclusivamente un programa `awk` desnudo, sin bloque Markdown, sin nombre de fichero ni explicaciones, lo que hace que la salida sea directamente ejecutable.
+La innovación técnica destacable no está en la arquitectura sino en el pipeline de datos y evaluación: el modelo se entrena y evalúa con verificación de ejecución. La métrica "valid" exige que `awk` ejecute la predicción sobre la entrada primaria, y "correct" exige igualdad exacta de salida tanto en la entrada primaria como en una segunda entrada. El test contiene 3000 filas generadas por gramática de las 39 familias originales (in-distribution), el dev contiene 33 tareas autorales usadas para guiar la expansión realista, y el conjunto frozen contiene 37 tareas autorales independientes (flujos de red, inventario, syslog, grupos, sensores y formateo) excluidas de todo entrenamiento y ajuste. Además, el modelo incorpora un post-procesado de delimitadores (`repair_missing_fs`) que, cuando la petición identifica explícitamente entrada delimitada por pipe, CSV, coma, dos puntos o tabulador y la predicción omite `FS`/`OFS`, antepone la declaración `BEGIN{FS=...}` correspondiente; no modifica el resto de predicciones.
 
 ## Capacidades
 
-- Generacion de programas `awk` a partir de una peticion en ingles y una entrada de ejemplo representativa.
-- Cumplimiento estricto del contrato de salida: un unico programa `awk`, sin el ejecutable `awk`, sin nombre de fichero, sin Markdown y sin explicacion.
-- Procesamiento de texto por lineas: seleccion de columnas, sumas acumuladas, agregaciones, filtrado y formateo.
-- Generacion determinista (greedy) fiable, con una sola generacion por fila en la evaluacion.
-- Soporte de ejecucion verificada mediante la CLI incluida, con una guarda de seguridad que permite solo stdin/stdout y rechaza operaciones de fichero, entorno, subproceso, tuberia y redireccion.
-- Despliegue local y offline sin clave de API.
-- Capacidades multilingues limitadas al ingles.
-- No dispone de tool calling, function calling, modo thinking, vision ni audio segun la informacion disponible.
+- Generación de programas `awk` a partir de una descripción en inglés y una muestra representativa de la entrada.
+- Cumplimiento estricto del contrato de salida: un único programa `awk` sin ejecutable, sin nombre de fichero, sin Markdown y sin explicación.
+- Procesamiento de texto por líneas y campos: sumas acumuladas, selección de columnas, filtrado, formateo y transformaciones típicas de `awk`.
+- Manejo de delimitadores de entrada (pipe, CSV/coma, dos puntos, tabulador) mediante post-procesado de `FS`/`OFS`.
+- Ejecución opcional con guarda de seguridad en la CLI: solo permite procesamiento por stdin/stdout y rechaza operaciones de fichero, entorno, subproceso, pipe y redirección.
+- Inferencia local y offline sin clave de API.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking según la información disponible.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Automatizacion de pipelines de log en produccion: dado un ejemplo de linea de syslog y una peticion como "extrae la marca temporal y el nivel de severidad", el modelo genera el programa `awk` que se ejecuta directamente sobre el flujo de entrada.
-- Procesamiento de flujos de red: para tareas de analisis de trafico descritas en la model card (network-flow), el modelo traduce la peticion a un programa que agrega y formatea campos por linea, adecuado para su insercion en scripts de monitorizacion.
-- Gestion de inventario en texto plano: a partir de un fichero de inventario con columnas, el modelo genera programas de suma acumulada, agrupacion o formateo, como el ejemplo verificado de suma corriente de la columna 2.
-- Transformacion de datos de sensores: para ficheros de lecturas con formato fijo, el modelo produce programas `awk` que filtran, agregan y reformatean las lecturas sin necesidad de escribir codigo a mano.
-- Asistencia a administradores de sistemas: la CLI permite al usuario pegar una muestra de entrada y describir la transformacion deseada; el modelo devuelve el programa y, con `--run`, lo ejecuta bajo la guarda de seguridad, reduciendo el riesgo de comandos destructivos.
-- Generacion de codigo en entornos air-gapped: al no requerir API ni conexion, el modelo puede desplegarse en servidores aislados mediante `llama-server` con el GGUF Q4_K_M, que ocupa unos 7,54 GiB de memoria pico en CPU.
-- Formacion y documentacion: util para generar ejemplos de programas `awk` a partir de descripciones, apoyando materiales didacticos sobre procesamiento de texto en Unix.
+- Extracción de campos en pipelines de logs: dado un syslog o un log de aplicación y una petición como "imprime el campo 3 y el total acumulado del campo 5", el modelo genera el programa `awk` que se ejecuta sobre el flujo de entrada; encaja porque su conjunto frozen incluye precisamente tareas de syslog y flujos de red.
+- Transformación de inventarios y ficheros tabulares: para ficheros con columnas separadas por tabulador o coma, el modelo produce el `awk` adecuado y el post-procesado añade `BEGIN{FS=...}` cuando la petición identifica el delimitador; útil en scripts de ETL ligeros sin dependencias externas.
+- Automatización de tareas de administración de sistemas: generar programas `awk` para resumir grupos de usuarios, sensores o métricas de red a partir de una muestra de datos, reduciendo el tiempo de escritura manual de one-liners.
+- Asistente integrado en CLI para operaciones de texto: la CLI `awkweave` permite pipear datos representativos y obtener el programa, con `--run` para ejecutarlo bajo la guarda de seguridad; adecuado para terminales y entornos sin acceso a API.
+- Generación de código en documentación y tutoriales: producir ejemplos de `awk` verificables y ejecutables para manuales técnicos, con la ventaja de que el modelo ha sido evaluado con verificación de ejecución.
+- Despliegue en local con llama.cpp: los GGUF Q4_K_M y Q8_0 permiten servir el modelo con `llama-server` en máquinas sin GPU dedicada o con GPU de consumo, manteniendo la precisión del modelo completo según las métricas publicadas.
+- Filtrado y formateo de datos en scripts de CI/CD: generar programas `awk` reproducibles para normalizar salidas de herramientas antes de compararlas o publicarlas, con la ventaja de que el contrato de salida evita Markdown y explicaciones que romperían el pipeline.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (decodificacion greedy, una generacion por fila; "valid" significa que `awk` ejecuta la prediccion sobre la entrada primaria; "correct" exige igualdad exacta de salida en la entrada primaria y en la segunda):
+Resultados publicados en la model card. Todas las puntuaciones son greedy, una generación por fila. "Valid" significa que `awk` ejecuta la predicción sobre la entrada primaria; "correct" exige igualdad exacta de salida en la entrada primaria y en una segunda entrada.
 
 | Modelo | Test valid | Test correct | Dev valid | Dev correct | Frozen valid | Frozen correct |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+|---|---:|---:|---:|---:|---:|---:|
 | Qwen2.5-Coder base | 2,6 % (77/3000) | 2,5 % (76/3000) | 9,1 % (3/33) | 3,0 % (1/33) | 13,5 % (5/37) | 8,1 % (3/37) |
 | Awkweave stage 1 | 100,0 % (3000/3000) | 100,0 % (3000/3000) | 90,9 % (30/33) | 30,3 % (10/33) | 94,6 % (35/37) | 32,4 % (12/37) |
-| Awkweave 7B | 100,0 % (3000/3000) | 100,0 % (3000/3000) | 100,0 % (33/33) | 97,0 % (32/33) | 94,6 % (35/37) | 37,8 % (14/37) |
+| **Awkweave 7B** | **100,0 % (3000/3000)** | **100,0 % (3000/3000)** | **100,0 % (33/33)** | **97,0 % (32/33)** | **94,6 % (35/37)** | **37,8 % (14/37)** |
 
-El conjunto de test contiene 3000 filas generadas por gramatica a partir de las 39 familias originales y mide solo comportamiento en distribucion; los textos de entrada son disjuntos, pero los pares peticion/programa pueden repetirse. Dev contiene 33 tareas escritas a mano usadas para guiar la expansion realista, por lo que es datos de desarrollo y no un test intacto. Frozen contiene 37 tareas de flujos de red, inventario, syslog, grupos, sensores y formateo, excluidas de todo entrenamiento y ajuste.
+Precisión con cuantización (llama.cpp, decodificación determinista, caché de prompt desactivada):
 
-Rendimiento en CPU medido con 8 hilos, cinco generaciones cortas identicas y decodificacion determinista:
+| Formato | Dev valid | Dev correct | Frozen valid | Frozen correct |
+|---|---:|---:|---:|---:|
+| Transformers | 100,0 % (33/33) | 97,0 % (32/33) | 94,6 % (35/37) | 37,8 % (14/37) |
+| Q8_0 GGUF | 100,0 % (33/33) | 90,9 % (30/33) | 91,9 % (34/37) | 37,8 % (14/37) |
+| Q4_K_M GGUF | 100,0 % (33/33) | 97,0 % (32/33) | 97,3 % (36/37) | 43,2 % (16/37) |
 
-| Formato | Tiempo total en frio | Mediana en caliente | Memoria pico |
-| --- | ---: | ---: | ---: |
-| Transformers | 191,82 s | 14,84 s | 43,46 GiB |
-| Q4_K_M GGUF / llama.cpp | 11,25 s | 2,27 s | 7,54 GiB |
-
-Entorno: Transformers 5.17.0, torch 2.14.0+cu130, llama.cpp `483cab3dd913fffcce1ce86edeb3617a7672936f`. Son medidas de peticiones cortas, no un benchmark de throughput.
+El conjunto de test es in-distribution (3000 filas generadas por gramática de las 39 familias originales); el dev es dato de desarrollo, no un test intacto; el frozen es el conjunto independiente y más representativo del rendimiento fuera de distribución, donde la corrección exacta baja al 37,8 % en pesos completos y sube al 43,2 % con Q4_K_M. El modelo base falla sobre todo porque rodea cada predicción de Markdown y suele emitir un comando de shell, lo que lo invalida bajo el contrato de programa desnudo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; la model card solo reporta memoria pico de proceso (RSS) en CPU.
-- Pesos completos en Transformers: aproximadamente 28 GB de repositorio, con un pico de 43,46 GiB de memoria de proceso en CPU.
-- GGUF Q4_K_M: pico de 7,54 GiB de memoria, apto para equipos con 16 GB de RAM o GPU de consumo con 8-12 GB de VRAM.
-- GGUF Q8_0: disponible en el repositorio para runtimes compatibles con llama.cpp.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabe en RTX 4090 (24 GB) en cuantizacion Q8_0 y en GPUs de 8 GB en Q4_K_M.
-- Opciones de despliegue: Transformers (`AutoModelForCausalLM`), llama.cpp mediante `llama-server` o `llama-completion`, CLI incluida con `pip install -e '.[model]'`, y text-generation-inference segun los tags del repositorio.
-- Latencia: mediana en caliente de 2,27 s con Q4_K_M en llama.cpp y 8 hilos de CPU; 14,84 s con Transformers en el mismo entorno.
+- VRAM estimada para inferencia en pesos completos (safetensors, ~7,6 B parámetros): aproximadamente 15-16 GB en fp16; el repo completo ocupa 28,0 GB.
+- GGUF Q8_0: en torno a 8-9 GB de VRAM/RAM; GGUF Q4_K_M: en torno a 4,5-5 GB.
+- GPU recomendadas para pesos completos: A100 40 GB, H100, L40S o RTX 4090 (24 GB) con holgura; para cuantizaciones, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 o superiores.
+- Cabe en GPU de consumo: sí, tanto Q8_0 como Q4_K_M en GPUs de 8 GB o más; Q4_K_M es la opción por defecto recomendada por el autor para la demo.
+- Opciones de despliegue: Transformers (API `generate_program` o API de bajo nivel), CLI incluida en el repo (requiere Python 3.10+ y un ejecutable `awk`), llama.cpp con `llama-server` y `llama-completion` para los GGUF, y text-generation-inference según los tags del repo.
+- Latencia y throughput: no disponible en la información proporcionada; la model card solo indica que Q4_K_M pasó una comprobación real de generación en `llama-completion`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-| --- | --- | --- | --- | --- | --- |
-| Awkweave 7B | 7,6 B | no disponible | Generacion de `awk` | Apache-2.0 | Hugging Face, GGUF incluido |
-| Qwen2.5-Coder-7B-Instruct | 7,6 B | no disponible | Codigo general | Apache-2.0 | Hugging Face |
-| Qwen2.5-Coder base (sin instruct) | 7,6 B | no disponible | Codigo general | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Awkweave 7B | 7,6 B | no disponible | texto a `awk` | Apache 2.0 | Hugging Face, GGUF, demo |
+| Qwen2.5-Coder-7B-Instruct (base) | 7,6 B | no disponible en esta ficha | código general | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-14B-Instruct | 14 B | no disponible en esta ficha | código general | Apache 2.0 | Hugging Face |
 
-La comparativa directa con el modelo base esta documentada en la tabla de benchmarks: Qwen2.5-Coder base obtiene 2,6 % de validez en test frente al 100 % de Awkweave 7B, aunque el base es un modelo generalista de codigo y no esta especializado en `awk`. No se dispone de datos de otros fine-tunes especializados en `awk` en la informacion proporcionada.
+La comparación relevante es con su propio modelo base: Qwen2.5-Coder-7B-Instruct obtiene un 2,5 % de corrección exacta en el test de `awk` frente al 100 % de Awkweave 7B, y un 8,1 % en el conjunto frozen frente al 37,8 %. No se dispone de datos de otros modelos especializados en generación de `awk` en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles; las peticiones en otros idiomas no estan cubiertas por el entrenamiento.
-- El conjunto de test es en distribucion y los pares peticion/programa pueden repetirse, por lo que el 100 % de test no garantiza generalizacion a peticiones novedosas; en el conjunto frozen, la correccion baja al 37,8 %.
-- El conjunto dev se uso para guiar la expansion realista, por lo que sus resultados no son una medida limpia de generalizacion.
-- Riesgo de alucinacion en peticiones fuera de la distribucion de entrenamiento o con entradas no representativas.
-- El contrato de salida es estricto: el modelo emite solo el programa `awk`, sin explicaciones ni Markdown; los consumidores deben esperar ese formato.
-- La guarda de seguridad de la CLI rechaza operaciones de fichero, entorno, subproceso, tuberia y redireccion; los programas generados que requieran esas operaciones no se ejecutaran con `--run`.
-- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen2.5-Coder-7B-Instruct.
-- El rendimiento en CPU con Transformers es lento (14,84 s de mediana en caliente) y consume 43,46 GiB de memoria; para produccion conviene el GGUF Q4_K_M.
-- No se han documentado sesgos especificos en la informacion disponible.
+- Especialización muy estrecha: solo genera programas `awk`; no es un modelo generalista de código ni un asistente conversacional.
+- Solo inglés: las peticiones deben formularse en inglés; no se documenta soporte de otros idiomas.
+- El rendimiento fuera de distribución es limitado: en el conjunto frozen independiente, la corrección exacta es del 37,8 % en pesos completos y del 43,2 % con Q4_K_M, aunque la validez de ejecución se mantiene alta (94,6 % y 97,3 % respectivamente).
+- El conjunto de test es in-distribution, por lo que el 100 % no debe interpretarse como rendimiento general; el dev es dato de desarrollo y no un test intacto.
+- Riesgo de alucinación en la semántica del programa: un programa puede ser válido sintácticamente y ejecutarse, pero producir una salida incorrecta; por eso la métrica "correct" exige igualdad exacta en dos entradas.
+- La guarda de seguridad de la CLI solo permite stdin/stdout y rechaza operaciones de fichero, entorno, subproceso, pipe y redirección; la ejecución fuera de esa guarda queda bajo responsabilidad del usuario.
+- El post-procesado de delimitadores solo actúa cuando la petición identifica explícitamente el delimitador y la predicción omite `FS`/`OFS`; no corrige otros errores.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribución y las condiciones del modelo base Qwen2.5-Coder-7B-Instruct.
+- No se documentan sesgos conocidos, longitud de contexto exacta ni composición detallada del dataset de entrenamiento.
+- El modelo tiene pocas descargas (3910) y un solo "like" en el momento de la consulta, lo que sugiere una adopción todavía limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/asterbraid/awkweave-7b
 - Dataset principal: https://huggingface.co/datasets/asterbraid/awkweave-data
-- Dataset de expansion realista: https://huggingface.co/datasets/asterbraid/awkweave-realistic-data
+- Dataset de expansión realista: https://huggingface.co/datasets/asterbraid/awkweave-realistic-data
 - Demo interactiva: https://huggingface.co/spaces/asterbraid/awkweave-7b-demo
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct

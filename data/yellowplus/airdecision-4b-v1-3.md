@@ -2,106 +2,90 @@
 
 ## Resumen
 
-AirDecision-4B-v1.3 es un modelo de decisión estructurada desarrollado por YellowPlus, publicado como versión autónoma y autocontenida de su modelo `base-v6-hardsynth-half-soft-clean-aa-v5`, seleccionado en el paso 992 de 992 del entrenamiento. Se construye mediante fine-tuning supervisado sobre `unsloth/Qwen3.5-4B`, un modelo multimodal de 4.539.265.536 parámetros (4,54 mil millones) con torre de visión congelada, y adopta la formulación de `<decision>` enmascarada del proyecto Intern-Decision. Su propósito no es generar texto libre, sino puntuar preguntas de tipo `choice`, `noul` (probabilidad binaria) y `score` (expectativa ordinal) en un único forward pass causal, con cero tokens generados.
+AirDecision-4B-v1.3 es un modelo de decisión estructurada de 4B parámetros desarrollado por YellowPlus, construido como un fine-tuning de `unsloth/Qwen3.5-4B`. A diferencia de los modelos generativos convencionales, no produce texto libre: evalúa preguntas de decisión tipadas (`choice`, `noul` binaria y `score` ordinal) en un único forward pass causal, con cero tokens de salida generados. Esto lo convierte en un motor de scoring determinista y reproducible, pensado para evaluación en benchmarks como JevBench y para cargas de trabajo de decisión de un solo paso.
 
-La relevancia del modelo radica en su contrato de inferencia: una sola pasada determinista, sin cadena de pensamiento, sin muestreo, sin reintentos ni ensembles, con calibración nativa casi unitaria gracias a temperature scaling post-hoc (`T = 0.97893069720783`, almacenado en `calibration/calibration.json`). Esto lo hace adecuado para cargas de trabajo de decisión de una sola pasada donde la latencia y la reproducibilidad son críticas, como routers de herramientas, clasificadores de intención o evaluadores automáticos.
+El modelo adopta la formulación de decisión enmascarada de Intern-Decision sobre un esqueleto de asistente con etiquetas decision, y aplica un escalado de temperatura post-hoc (`T = 0.97893069720783`) para calibrar las probabilidades. Soporta hasta 16 preguntas por petición y hasta 62 opciones candidatas por pregunta (símbolos de un solo token: A–Z, a–z, 0–9), con una longitud máxima de contexto de 8192 tokens de entrada.
 
-La versión 1.3 amplía el conjunto de entrenamiento respecto a la 1.2 (de 72.283 filas y 111.252 decisiones a 87.065 filas y 131.135 decisiones, de las cuales 108.874 están supervisadas con distribuciones de probabilidad completas), añade elementos sintéticos de uso de herramientas, preguntas de conocimiento difícil con objetivos deliberadamente inciertos y variantes de orden de opciones, y modifica la política del servidor para que las respuestas sí/no en `/v1/systemone` se comprometan con un lado (nunca dentro del intervalo (0,19, 0,81)).
+Su relevancia actual radica en el nicho que ocupa: sustituye pipelines de generación con chain-of-thought, muestreo y reintentos por una única pasada determinista, lo que simplifica la evaluación reproducible y el despliegue en contenedores aislados (`--network none --read-only`). Incluye un motor de inferencia nativo (`inference.py`) y un servidor HTTP loopback compatible con TypeSafe (`serve.py`, `serve.sh`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer multimodal con torre de visión congelada), formulación Intern-Decision de `<decision>` enmascarada |
-| Parametros totales | 4.539.265.536 (4,54 mil millones) |
+| Arquitectura | Transformer causal `Qwen3_5ForConditionalGeneration` (base `unsloth/Qwen3.5-4B`), torre de visión congelada, formulación Intern-Decision |
+| Parametros totales | 4.539.265.536 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens de entrada (truncación prohibida; entradas sobredimensionadas devuelven HTTP 422 antes de tocar CUDA) |
-| Tipos de cuantizacion | no disponible (pesos en `bfloat16`; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | 8.192 tokens de entrada (truncación prohibida) |
+| Tipos de cuantizacion | no disponible (entrenado e inferido en `bfloat16`; el repo no lista cuantizaciones publicadas) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen3.5-4B` (commit `3764fa359b9082ea5a1e4a5e3ac3aaf6e9671636`) con la torre de visión congelada y aplica la formulación de decisión enmascarada de Intern-Decision (commit `565350244af860e1c276768cd80bdd9b8be93913`). La inferencia se realiza en `bfloat16` con atención `sdpa` nativa de PyTorch, sin necesidad del runtime XTuner. El protocolo de decisión consiste en un único prefill causal sobre un esqueleto de asistente con `<decision>` enmascarado, que produce puntuaciones para hasta 62 símbolos de un solo token (`A–Z`, `a–z`, `0–9`) por pregunta y hasta 16 preguntas por petición.
+El modelo parte de `Qwen3.5-4B`, un transformer causal multimodal (`Qwen3_5ForConditionalGeneration`) con torre de visión, que en este fine-tuning se mantiene congelada. La innovación central es la adopción del protocolo Intern-Decision: en lugar de generar una respuesta token a token, el modelo puntúa opciones candidatas mediante un único prefill causal sobre un esqueleto de asistente enmascarado con etiquetas decision. Cada opción se representa como un símbolo de un solo token, y la probabilidad de cada una se obtiene directamente de la distribución del modelo en esa posición, sin muestreo ni decodificación autoregresiva.
 
-El entrenamiento emplea entropía cruzada sobre distribuciones suaves (`-sum_i p_i log q_i` en las posiciones `<decision>`) en lugar de etiquetas one-hot, con 87.065 ejemplos y 131.135 decisiones tipadas, de las cuales 108.874 están supervisadas sobre distribuciones completas. Los objetivos se gradúan según la certeza: los ítems verificados e inequívocos reciben objetivos afilados (0,97) y las preguntas que los etiquetadores o la versión anterior no pudieron responder reciben objetivos planos. Los datos añadidos respecto a v1.2 incluyen `toolreply-synth-v1` (4.270 filas de uso de herramientas totalmente sintéticas, con dos pasadas ciegas del modelo etiquetador en modo thinking off/on), `hard-knowledge-v1` y `-v2` (1.515 + 3.489 preguntas de nivel de posgrado con 5–26 opciones), variantes de orden de opciones y nombres de clave (4.986 filas) y 522 filas de documentos laborales sembradas con O*NET-SOC donde dos rondas de etiquetado discreparon. Se aplicó una compuerta de descontaminación de 1.544.101 referencias sobre cada fila añadida, más una auditoría posterior contra 18 conjuntos de evaluación.
+El resultado es una inferencia determinista con `output_tokens = 0`, sin chain-of-thought, sin reintentos y sin ensembles. Sobre las probabilidades brutas se aplica un escalado de temperatura post-hoc (`T = 0.97893069720783`), almacenado y verificado por SHA-256 en `calibration/calibration.json`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La precisión de inferencia es `bfloat16` con atención `sdpa` en `transformers` nativo, sin requerir el runtime de XTuner.
 
 ## Capacidades
 
-- Puntuación de preguntas de opción múltiple (`choice`) en una sola pasada causal, con hasta 62 opciones de un solo token y hasta 16 preguntas por petición.
-- Probabilidad binaria (`noul`) para preguntas de sí/no, con política `commit` en el servidor que evita respuestas en el intervalo (0,19, 0,81).
-- Expectativa ordinal (`score`) para preguntas con escala ordenada.
-- Calibración nativa casi unitaria mediante temperature scaling post-hoc (`T = 0.97893069720783`).
-- Inferencia determinista sin generación de tokens (`output_tokens = 0`), sin CoT, sin muestreo, sin reintentos ni ensembles.
-- Capacidad multimodal heredada del modelo base (torre de visión congelada), si bien la model card no documenta tareas de visión específicas para esta versión.
-- Servidor HTTP compatible con TypeSafe en loopback (`serve.py`, `serve.sh`), solo con biblioteca estándar, con verificación SHA-256 de la calibración en memoria.
-- Ejecución en contenedores de evaluación con `--network none --read-only`.
-- No se documenta soporte de tool calling generativo, agentes multi-paso ni otras capacidades más allá de la puntuación de decisiones.
+- Scoring de decisiones tipadas: preguntas `choice` (selección entre opciones), `noul` (probabilidad binaria sí/no) y `score` (expectativa ordinal).
+- Evaluación de hasta 16 preguntas por petición y hasta 62 opciones candidatas por pregunta en una sola pasada causal.
+- Probabilidades calibradas mediante escalado de temperatura post-hoc verificado en memoria.
+- Política `commit` opcional para respuestas sí/no en la ruta `/v1/systemone`, que evita reportar probabilidades en la banda de abstención (0,19–0,81) desplazándolas al borde hacia el que ya se inclina la respuesta, sin cambiar nunca el lado del 0,5.
+- Servidor HTTP compatible con OpenAI en rutas básicas (`/v1/models`, `/v1/systemone`, `/v1/decisions` con alias `/v1/jev` y `/api/alpha/decisions`).
+- Ejecución en contenedores aislados de solo lectura y sin red (`HF_HUB_OFFLINE=1`, cero escrituras a disco).
+- Capacidad multimodal heredada de la base (image-text-to-text), aunque la torre de visión está congelada y no se documenta su uso en el contrato de inferencia.
+- No soporta tool calling ni razonamiento multi-paso generativo por diseño: es un modelo de clasificación/decisión de un solo paso.
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en asistentes: el modelo puede decidir en una sola pasada si una petición de usuario requiere una llamada a herramienta, una petición de detalle faltante, una negativa o una respuesta directa, gracias a los ítems sintéticos `toolreply-synth-v1` con objetivos afilados (0,97) sobre la respuesta correcta.
-- Evaluación automática de benchmarks de decisión: su contrato determinista y su calibración nativa permiten reproducir puntuaciones en JevBench y otros conjuntos sin variabilidad de muestreo, integrándose en pipelines de CI para detectar regresiones entre versiones.
-- Clasificación de intención en atención al cliente: con hasta 62 opciones por pregunta y 16 preguntas por petición, puede mapear un mensaje a una taxonomía amplia de intenciones en un único forward pass, con latencia predecible.
-- Filtrado de incertidumbre en preguntas de conocimiento: los objetivos planos en preguntas de nivel de posgrado enseñan al modelo a responder con baja confianza cuando no sabe, lo que permite descartar automáticamente respuestas poco fiables antes de escalarlas a un humano.
-- Puntuación ordinal de calidad o severidad: la salida `score` (expectativa ordinal) sirve para clasificar reseñas, tickets o incidentes en escalas ordenadas con una única pasada.
-- Servicio de decisiones en entornos aislados: el servidor de solo biblioteca estándar con verificación SHA-256 y ejecución en contenedores de solo lectura sin red encaja en evaluaciones reproducibles y entornos con requisitos estrictos de aislamiento.
-- Enrutamiento de consultas en sistemas RAG: decidir si una consulta debe responderse con el contexto recuperado, reformularse o derivarse a otra fuente, con la política `commit` evitando respuestas ambiguas en el endpoint `/v1/systemone`.
+- Enrutamiento de tickets de soporte: dado un ticket (por ejemplo, una factura cobrada dos veces), el modelo puntúa en una sola pasada la categoría de decisión adecuada entre un conjunto cerrado de opciones, sin generar texto y con latencia predecible.
+- Triaje binario en pipelines de automatización: preguntas `noul` con política `commit` permiten obtener decisiones sí/no estables para umbrales operativos, útiles en sistemas que requieren respuestas deterministas y auditables.
+- Evaluación reproducible de benchmarks: integración con JevBench mediante el adaptador `typesafe`, con resultados deterministas y ledger de ejecución, adecuado para comparar versiones del modelo sin variabilidad de muestreo.
+- Clasificación de texto con opciones cerradas: al ser un modelo de `text-classification` con puntuación de opciones, sirve para etiquetar documentos en categorías predefinidas (hasta 62 por pregunta) recuperando la probabilidad calibrada de cada clase.
+- Scoring ordinal en encuestas o evaluaciones: la modalidad `score` permite estimar la expectativa ordinal de una respuesta (por ejemplo, valoraciones en escala), útil en análisis de opinión con categorías ordenadas.
+- Despliegue en entornos air-gapped: el runtime de solo lectura y sin red permite ejecutar el modelo en contenedores de evaluación aislados, sin acceso a Hugging Face ni escrituras en disco, para auditorías de seguridad o cumplimiento.
+- Servicio de decisiones de baja latencia: al no generar tokens de salida, el coste por petición se limita a un prefill de hasta 8192 tokens, adecuado para servicios con alto volumen y requisitos de determinismo.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | v1.2 | v1.3 |
-|---|---:|---:|
-| Media de precisión en siete suites (splits públicos) | 91,38 | 91,70 |
-| JevBench Hard (público, 111 ítems) | 86 | 85 |
-| Precisión de selección en held-out | 0,8057 | 0,8120 |
-| Typed Decision (test, soft-gold): accuracy | 0,7915 | 0,8055 |
-| Typed Decision (test, soft-gold): KL | 0,0791 | 0,0798 |
-| Typed Decision (test, soft-gold): Brier | 0,0432 | 0,0425 |
-| Typed Decision (test, soft-gold): ECE | 0,149 | 0,149 |
-| Proxy de autotest de componentes públicos de AA DI v2 (no es una puntuación AA) | 66,18 | 68,00 |
-| Proxy de simetría de fraseo/orden (120 ítems, todas las formas dentro de 5 pp) | 77 | 79 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar de generación en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluación sobre JevBench y proporciona el harness de ejecución, pero no incluye cifras de rendimiento comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en `bfloat16`: aproximadamente 9,1 GB solo para pesos (tamaño del repo), más overhead de activaciones y contexto; se recomienda al menos 12–16 GB de VRAM para contextos largos.
-- GPU recomendadas: A100, H100, L40S o RTX 4090 para inferencia en `bfloat16`; GPU consumer de 16 GB o más (RTX 4080, RTX 4090, RTX 5090) para contextos moderados.
-- Cabe en GPU consumer de gama alta; no se documentan cuantizaciones que permitan reducir por debajo de 8 GB.
-- Opciones de despliegue: `transformers` nativo con `inference.py` (motor offline) y `serve.py`/`serve.sh` (servidor HTTP de solo biblioteca estándar compatible con TypeSafe en loopback); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras concretas; el contrato de cero tokens generados y una sola pasada determinista implica latencia acotada por el prefill del contexto de entrada.
+- VRAM estimada para inferencia en `bfloat16`: aproximadamente 9 GB solo para pesos (4.539 millones de parámetros × 2 bytes), más memoria para activaciones y caché KV; en la práctica se recomienda al menos 12–16 GB de VRAM para contexto largo.
+- GPU recomendadas: A100, H100 o L40S para despliegues de producción; RTX 4090 (24 GB) para desarrollo y cargas moderadas.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y tarjetas con 16 GB o más en `bfloat16`; en GPUs con menos VRAM requeriría cuantización, que no está documentada en el repo.
+- Opciones de despliegue: motor nativo `inference.py` con `transformers` y `sdpa`, y servidor loopback `serve.py`/`serve.sh` compatible con TypeSafe. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; el servidor serializa los forward passes con un lock (una petición por pasada, sin batching), lo que limita el throughput a una petición concurrente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AirDecision-4B-v1.3 | 4,54 mil millones | 8.192 | Decisión estructurada (choice/noul/score) | Apache 2.0 | Hugging Face |
-| AirDecision-4B-v1.2 | 4,54 mil millones (base Qwen3.5-4B) | 8.192 | Decisión estructurada | Apache 2.0 | Hugging Face |
-| Qwen3.5-4B (base) | 4,54 mil millones | no disponible | Generación multimodal | no disponible | Hugging Face (unsloth) |
+| AirDecision-4B-v1.3 | 4.539 M | 8.192 | Decisión tipada de una pasada, 0 tokens de salida | apache-2.0 | Hugging Face |
+| Qwen3.5-4B (base) | ~4B | no disponible | Generación multimodal autoregresiva | no disponible | Hugging Face |
+| Intern-Decision (formulación) | no disponible | no disponible | Protocolo de decisión enmascarada | no disponible | GitHub |
 
-No se dispone de datos de benchmarks comparables con modelos de la misma categoría de decisión estructurada en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de AirDecision-4B-v1.3 con alternativas de la misma categoría; la comparación se limita a parámetros, contexto y enfoque.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- No genera texto: no sirve para tareas de generación, resumen, traducción ni diálogo abierto.
-- Contexto máximo de 8.192 tokens de entrada, sin truncación permitida; las entradas sobredimensionadas devuelven HTTP 422.
-- La política `commit` en `/v1/systemone` fuerza respuestas sí/no fuera del intervalo (0,19, 0,81), lo que puede reducir la expresividad de la incertidumbre en ese endpoint.
-- Respecto a v1.2, JevBench Hard baja un ítem y el KL de Typed Decision empeora ligeramente; When2Call presenta más respuestas erróneas con confianza ≥ 0,95, consecuencia de los objetivos más afilados en respuestas de herramientas.
-- Riesgo de alucinación en preguntas de conocimiento: aunque los objetivos planos mitigan la sobreconfianza (la confianza ≥ 0,7 en preguntas estilo HLE bajó del 35% al 22%), el modelo puede seguir produciendo puntuaciones altas en ítems que no domina.
-- La calibración depende de un archivo `calibration/calibration.json` verificado por SHA-256; su alteración o ausencia invalida las garantías de calibración.
-- El modelo no ha sido auditado para sesgos demográficos o sociales en la información disponible; los conjuntos de datos incluyen filas sembradas con O*NET-SOC de documentos laborales, lo que puede introducir sesgos ocupacionales.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de terceros (`LocalLLaMA/typed-decisions`, `nvidia/When2Call`) pueden imponer condiciones adicionales que deben revisarse.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no existe validación comunitaria independiente.
+- Solo soporta inglés (`language: en`); no se garantiza calidad en castellano ni en otros idiomas.
+- Modelo especializado en decisión estructurada: no es adecuado para generación de texto libre, razonamiento multi-paso, tool calling ni conversación abierta.
+- Riesgo de alucinación inherente a la base Qwen3.5-4B; la calibración mitiga la sobreconfianza pero no elimina errores de puntuación.
+- La política `commit` de la ruta `/v1/systemone` modifica las probabilidades sí/no dentro de la banda (0,19–0,81) para evitar abstenciones; para probabilidades calibradas sin modificar debe usarse `/v1/decisions` o `noul_policy="calibrated"`.
+- Límites estrictos: entradas de más de 8192 tokens devuelven HTTP 422 (`max_tokens_exceeded`), al igual que más de 62 opciones o la presencia del token reservado decision en la evidencia.
+- Sin batching en el servidor: cada forward pass se serializa con un lock, lo que puede convertirse en cuello de botella en producción de alto volumen.
+- La torre de visión está congelada y su uso no está documentado en el contrato de inferencia; no debe asumirse capacidad visual operativa.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones de la base Qwen3.5-4B y de la formulación Intern-Decision por separado.
+- Modelo con muy baja adopción (72 descargas, 0 likes) y creado en noviembre de 2026; no hay evidencia comunitaria de robustez en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/YellowPlus/AirDecision-4B-v1.3
-- Versión anterior: https://huggingface.co/YellowPlus/AirDecision-4B-v1.2
+- Hugging Face: https://huggingface.co/YellowPlus/AirDecision-4B-v1.3
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
-- Repositorio Intern-Decision: https://github.com/InternLM/Intern-Decision
-- JevBench: https://benchmarkheaven.com
-- Dataset `LocalLLaMA/typed-decisions`: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Dataset `nvidia/When2Call`: https://huggingface.co/datasets/nvidia/When2Call
+- Intern-Decision (GitHub): https://github.com/InternLM/Intern-Decision
+- JevBench (GitHub): https://github.com/fstandhartinger/jevbench
+- JevBench (benchmark): https://benchmarkheaven.com

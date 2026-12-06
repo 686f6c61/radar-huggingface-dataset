@@ -2,93 +2,89 @@
 
 ## Resumen
 
-SimIPU R50 NYUv2 KITTI es un modelo de estimacion de profundidad monocular basado en una red ResNet-50 como encoder y una cabeza de profundidad del Monocular-Depth-Estimation-Toolbox. Lo desarrollan Zhenyu Li y colaboradores en el marco del paper SimIPU (AAAI 2022), y esta ficha concreta corresponde a un espejo no oficial publicado por el usuario dronefreak en Hugging Face que redistribuye los pesos originales sin modificarlos, anadiendo una copia en formato safetensors y un config.json.
+SimIPU R50 NYUv2 KITTI es un modelo de estimación de profundidad monocular basado en una red ResNet-50 preentrenada con el método SimIPU sobre el conjunto de datos KITTI y afinada posteriormente sobre NYUv2. Lo desarrolla el equipo de Zhenyu Li et al. en el marco del Monocular-Depth-Estimation-Toolbox, y esta ficha concreta es un espejo no oficial publicado por el usuario dronefreak en Hugging Face que redistribuye los pesos originales sin modificaciones, añadiendo una copia en formato safetensors y un config.json.
 
-El modelo resuelve la tarea de predecir un mapa de profundidad denso a partir de una unica imagen RGB. Su interes tecnico no esta en la tarea en si, sino en la estrategia de preentrenamiento: SimIPU propone un preentrenamiento auto-supervisado que combina imagenes 2D con nubes de puntos 3D para aprender representaciones con conciencia espacial, en lugar de partir de pesos supervisados de ImageNet. Estos pesos concretos corresponden a la variante preentrenada con SimIPU sobre KITTI y afinada posteriormente sobre NYUv2 durante 24 epocas.
+El modelo resuelve la tarea de predecir un mapa de profundidad denso a partir de una única imagen RGB. Su interés técnico radica en que el encoder ResNet-50 no parte de un preentrenamiento supervisado con ImageNet, sino de un preentrenamiento autosupervisado con SimIPU que combina imágenes 2D y nubes de puntos 3D para aprender representaciones con conciencia espacial. Esto lo convierte en una pieza útil para estudiar y comparar estrategias de inicialización de encoders en pipelines de estimación de profundidad.
 
-Con 77,8 millones de parametros y un repositorio de 1,2 GB, es un modelo compacto orientado a investigacion y comparacion de estrategias de inicializacion de encoder. No es un modelo de lenguaje ni un modelo generativo multimodal: es un modelo puramente visual de regression densa, por lo que las secciones de contexto, idiomas y tool calling no aplican y se marcan como no disponibles.
+Con 77,8 millones de parámetros y un tamaño de repositorio de 1,2 GB, es un modelo compacto y ligero, pensado para investigación y evaluación más que para despliegues de producción a gran escala. La relevancia actual del espejo es facilitar el acceso a los pesos en formatos modernos (safetensors) y con metadatos estructurados, manteniendo la licencia Apache-2.0 del repositorio original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN ResNet-50 (encoder) + cabeza de profundidad del Monocular-Depth-Estimation-Toolbox |
+| Arquitectura | ResNet-50 con cabeza de profundidad (Monocular-Depth-Estimation-Toolbox), preentrenamiento SimIPU sobre KITTI |
 | Parametros totales | 77.823.809 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales; al ser PyTorch/safetensors admite cuantizacion generica a FP16, INT8, etc., sin recetas publicadas) |
-| Idiomas soportados | no disponible (modelo visual, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `.pth` original (`simipu_kitti_50e_nyu.pth`) y `model.safetensors` (copia bit-exacta de los tensores del state_dict, sin estado del optimizador) |
+| Formato de pesos | safetensors y PyTorch (.pth) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red convolucional clasica: un encoder ResNet-50 seguido de una cabeza de prediccion de profundidad implementada en el Monocular-Depth-Estimation-Toolbox. El encoder se inicializa con pesos preentrenados mediante SimIPU sobre el dataset KITTI, un esquema auto-supervisado que alinea representaciones de imagenes 2D con informacion geometrica derivada de nubes de puntos 3D. Posteriormente, el conjunto encoder + cabeza se afina de forma supervisada sobre NYUv2 durante 24 epocas.
+La arquitectura es una red neuronal convolucional de tipo ResNet-50 como encoder, seguida de una cabeza de estimación de profundidad propia del Monocular-Depth-Estimation-Toolbox. El encoder se inicializa con pesos preentrenados de forma autosupervisada mediante SimIPU, un método que aprende representaciones visuales con conciencia espacial combinando imágenes 2D con nubes de puntos 3D, sin necesidad de anotaciones de profundidad. Posteriormente, el modelo completo se afina de forma supervisada sobre NYUv2 durante 24 épocas.
 
-El paper original compara cuatro inicializaciones distintas del encoder (desde cero, ImageNet supervisado, SimIPU sobre KITTI y SimIPU sobre Waymo) manteniendo fija la cabeza y el protocolo de fine-tuning, de modo que las diferencias de rendimiento aislan el efecto del preentrenamiento. No se documentan en la informacion disponible detalles sobre el numero exacto de tokens o imagenes de entrenamiento, la composicion del dataset de preentrenamiento ni el uso de tecnicas de RLHF o DPO (no aplicables a esta tarea). La innovacion destacable es el propio esquema SimIPU de preentrenamiento espacial auto-supervisado, no la arquitectura, que es un ResNet-50 estandar.
+El espejo recoge el checkpoint original `simipu_kitti_50e_nyu.pth` y una copia bit-exacta de los tensores del `state_dict` en `model.safetensors`, sin estado del optimizador. No hay información disponible sobre el número exacto de tokens de imagen, la composición detallada del dataset de preentrenamiento ni sobre el uso de RLHF o DPO, ya que no se trata de un modelo generativo de lenguaje. La innovación técnica destacable es el propio esquema de preentrenamiento SimIPU frente a la inicialización supervisada clásica con ImageNet.
 
 ## Capacidades
 
-- Estimacion de profundidad monocular densa a partir de una imagen RGB: genera un mapa de profundidad por pixel.
-- Transferencia de representaciones visuales con conciencia espacial gracias al preentrenamiento SimIPU con nubes de puntos 3D.
-- Uso como encoder preentrenado para otras tareas visuales descendentes (deteccion, segmentacion, etc.), aunque no se documenta un rendimiento especifico en esas tareas.
-- Inferencia sobre imagenes individuales en resolucion tipica de NYUv2 (interior) y potencialmente KITTI (exterior), segun el dominio de entrenamiento.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
-- No dispone de modo thinking, vision-language, audio ni generacion de texto.
+- Estimación de profundidad monocular densa a partir de una imagen RGB.
+- Predicción de mapas de profundidad con recorte tipo Eigen, orientada a evaluación sobre NYUv2.
+- Comparación de estrategias de inicialización de encoder (sin preentrenamiento, ImageNet supervisado, SimIPU sobre KITTI, SimIPU sobre Waymo).
+- Inferencia sobre escenas interiores (NYUv2) y, por el preentrenamiento, con representaciones espaciales transferibles a escenas de conducción (KITTI).
+- Integración con el código oficial del Monocular-Depth-Estimation-Toolbox para entrenamiento y evaluación.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigacion comparativa de preentrenamientos: sirve como punto de referencia para medir cuanto aporta SimIPU frente a ImageNet o entrenamiento desde cero en estimacion de profundidad, gracias a que el autor publica variantes con el mismo protocolo.
-- Reconstruccion 3D de interiores: al estar afinado sobre NYUv2, es adecuado para generar mapas de profundidad en escenas de interior que alimenten pipelines de reconstruccion o realidad aumentada.
-- Navegacion de robots en interiores: el mapa de profundidad por pixel puede usarse para evitacion de obstaculos en plataformas con recursos limitados, dado el bajo numero de parametros (77,8 M).
-- Prototipado academico: base rapida para experimentos de estimacion de profundidad con PyTorch, al poder cargarse con `safetensors.torch.load_file` o con el checkpoint original del toolbox.
-- Generacion de datos auxiliares para sintesis de imagenes: los mapas de profundidad pueden servir como condicionamiento en pipelines de difusion para ControlNet u otros modelos.
-- Benchmarking de robustez: al existir variantes SimIPU-KITTI y SimIPU-Waymo, permite estudiar la transferencia entre dominios (interior frente a exterior).
-- Extraccion de caracteristicas visuales: el encoder ResNet-50 preentrenado con SimIPU puede reutilizarse como backbone en otras tareas de vision.
+- Investigación en preentrenamiento autosupervisado: sirve como punto de comparación directo frente a un ResNet-50 inicializado con ImageNet para medir el impacto de SimIPU en la calidad de la profundidad estimada.
+- Reconstrucción 3D de interiores: a partir de una imagen de una habitación se obtiene un mapa de profundidad que puede alimentar pipelines de reconstrucción de escena o realidad aumentada.
+- Navegación de robots en interiores: el modelo proporciona profundidad densa por fotograma para planificación de trayectorias en entornos tipo NYUv2.
+- Evaluación reproducible de baselines: al estar los pesos en safetensors y con config.json, se puede integrar en scripts de evaluación automática del toolbox sin depender del formato .pth original.
+- Docencia y formación: modelo ligero (77,8 M de parámetros) adecuado para explicar arquitecturas encoder-decoder de profundidad y estrategias de preentrenamiento.
+- Prototipado de percepción en conducción: aunque afinado en NYUv2, el preentrenamiento sobre KITTI permite explorar la transferencia a escenas de carretera en fases tempranas de un proyecto.
+- Análisis de calidad de datos de profundidad: útil para comparar predicciones frente a ground-truth en conjuntos propios y detectar sesgos del encoder.
 
 ## Benchmarks y rendimiento
-
-Los unicos datos publicados en la informacion disponible son los reportados por los autores para esta variante:
 
 | Metrica | Valor |
 |---|---|
 | Abs Rel (NYUv2, con flip) | 0.178 |
 
-No se han publicado en la informacion disponible resultados adicionales (RMSE, delta1, etc.) ni comparaciones numericas con las otras inicializaciones. Para las tablas completas hay que consultar el repositorio oficial del Monocular-Depth-Estimation-Toolbox.
+No se han publicado en la información disponible otros resultados de benchmarks (RMSE, delta1, etc.) ni comparativas numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para una imagen de resolucion tipica (77,8 M de parametros, aproximadamente 311 MB de pesos en FP32); en FP16 baja a unos 156 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3090, RTX 4090, A100 o H100 ofrecen margen de sobra, e incluso GPUs de gama baja o integradas pueden ejecutarlo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo con al menos 2 GB de VRAM, incluidas GTX 1650, RTX 3050 o superiores.
-- Opciones de despliegue: PyTorch nativo con el codigo oficial del toolbox; el checkpoint original `.pth` o el `model.safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un ResNet-50, se espera una latencia de decenas de milisegundos por imagen en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1-2 GB en precisión completa (FP32), dado el tamaño de 77,8 M de parámetros; menos de 1 GB en FP16.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son más que suficientes.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante).
+- Opciones de despliegue: PyTorch nativo con el código del Monocular-Depth-Estimation-Toolbox; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Abs Rel (NYUv2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | SimIPU R50 NYUv2 KITTI (este) | 77,8 M | no aplica | 0.178 (+flip) | Apache-2.0 | Hugging Face (espejo) |
-| SimIPU R50 NYUv2 Waymo | no disponible | no aplica | no disponible en esta ficha | Apache-2.0 | Repositorio oficial del toolbox |
-| ResNet-50 con inicializacion ImageNet | ~77,8 M | no aplica | no disponible en esta ficha | Apache-2.0 (toolbox) | Repositorio oficial del toolbox |
-| ResNet-50 desde cero | ~77,8 M | no aplica | no disponible en esta ficha | Apache-2.0 (toolbox) | Repositorio oficial del toolbox |
+| ResNet-50 con inicialización ImageNet (misma cabeza) | ~77,8 M | no aplica | no disponible en esta ficha | Apache-2.0 | Monocular-Depth-Estimation-Toolbox |
+| SimIPU R50 preentrenado en Waymo (misma cabeza) | ~77,8 M | no aplica | no disponible en esta ficha | Apache-2.0 | Monocular-Depth-Estimation-Toolbox |
 
-Las variantes con inicializacion ImageNet y desde cero forman parte del mismo estudio comparativo del paper, pero sus valores numericos no se incluyen en la informacion disponible. No se dispone de comparaciones con otros modelos de profundidad monocular ampliamente conocidos (MiDaS, Depth Anything, etc.) dentro de los datos proporcionados.
+No se dispone de datos numéricos de los modelos alternativos en la información proporcionada; la comparativa se limita a la categoría y procedencia.
 
 ## Limitaciones y advertencias
 
-- Es un espejo no oficial: los pesos son identicos a los originales, pero el mantenimiento y el soporte dependen de un tercero, no de los autores.
-- Rendimiento limitado en terminos absolutos: un Abs Rel de 0.178 en NYUv2 esta lejos del estado del arte actual en profundidad monocular; esta pensado para comparar preentrenamientos, no para produccion de alta precision.
-- Dominio restringido: afinado sobre NYUv2 (interiores); el rendimiento en escenas de exterior o dominios distintos puede degradarse notablemente.
-- Riesgo de alucinacion geometrica: como todo modelo de profundidad, puede producir mapas plausibles pero incorrectos en regiones ambiguas, reflectantes o con oclusiones.
-- Sesgos de dataset: NYUv2 y KITTI tienen sesgos de captura (camaras, iluminacion, geografia) que se trasladan al modelo.
-- Sin procesamiento de lenguaje: no admite prompts textuales ni tool calling; cualquier integracion debe hacerse a nivel de pipeline de vision.
-- Licencia Apache-2.0: permite uso comercial, pero conviene citar el trabajo original y verificar los terminos del repositorio oficial del toolbox.
-- No se documentan cuantizaciones oficiales ni recetas de despliegue en produccion; el uso previsto es investigacion.
+- Es un espejo no oficial: los pesos son idénticos a los originales, pero la publicación no está respaldada por los autores originales.
+- Modelo especializado en profundidad monocular; no genera texto ni mantiene conversaciones.
+- Entrenado y evaluado sobre NYUv2 (interiores) con preentrenamiento en KITTI; el rendimiento fuera de esos dominios no está caracterizado.
+- Riesgo de sesgos y errores en escenas con iluminación adversa, superficies reflectantes o texturas repetitivas, habitual en estimación de profundidad monocular.
+- No hay información disponible sobre cuantizaciones ni sobre latencia en producción.
+- La licencia Apache-2.0 permite uso comercial, pero conviene citar el trabajo original (SimIPU, AAAI 2022) y el toolbox.
+- No se documentan limitaciones idiomáticas porque el modelo no procesa lenguaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dronefreak/simipu-r50-nyuv2-kitti
+- Modelo en Hugging Face: https://huggingface.co/dronefreak/simipu-r50-nyuv2-kitti
 - Paper SimIPU (arXiv): https://arxiv.org/abs/2112.04680
-- Repositorio oficial Monocular-Depth-Estimation-Toolbox: https://github.com/zhyever/Monocular-Depth-Estimation-Toolbox
-- Dataset NYUv2 (espejo en el Hub): https://huggingface.co/datasets/dronefreak/NYUv2
+- Repositorio oficial del toolbox: https://github.com/zhyever/Monocular-Depth-Estimation-Toolbox
+- Dataset NYUv2 (espejo): https://huggingface.co/datasets/dronefreak/NYUv2

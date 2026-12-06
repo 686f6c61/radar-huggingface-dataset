@@ -48,5 +48,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "ChainPort Cross-Chain Bridge: Port Safely across 25+ Chains",
+      "url": "https://www.chainport.io/",
+      "snippet": "Multi-sig Cold Wallet Protection All cold wallets are secured with multi-sig protection. All transactions are monitored privately and …Read more"
+    },
+    {
+      "title": "How To Bridge Crypto Assets Safely in 2026: Guide",
+      "url": "https://www.themarketsunplugged.com/crypto-bridges-101-how-to-safely-move-assets-between-blockchains/",
+      "snippet": "Jul 2, 2025 · Complete guide to crypto bridging in 2026. How cross-chain bridges work, bridge tokens safely, mobile bridging, …Read more"
+    }
+  ]
 }

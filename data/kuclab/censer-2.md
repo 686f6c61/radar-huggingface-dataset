@@ -2,66 +2,77 @@
 
 ## Resumen
 
-Censer.2 es un clasificador binario de seguridad de contenido desarrollado por KucLab. Se trata de un transformer decoder-only de 7,3 millones de parámetros entrenado desde cero (no es un encoder fine-tuneado ni un wrapper de API) que etiqueta texto en inglés como `safe` o `unsafe`. Su propósito es servir como filtro ligero de moderación: dado un fragmento de texto, el modelo predice un único token de respuesta (`0` o `1`) en lugar de generar texto libre, lo que lo convierte en un componente de preprocesado o guardarraíl para pipelines de LLM.
+Censer.2 es un clasificador de seguridad de contenido en ingles desarrollado por KucLab. Se trata de un transformer decoder-only de 7,3 millones de parametros entrenado desde cero (from scratch), no un encoder fine-tuneado ni un wrapper de API. Su tarea es binaria: etiquetar un texto como `safe` o `unsafe`. El checkpoint es un `LlamaForSequenceClassification` estandar, por lo que se carga con `transformers` sin `trust_remote_code` ni codigo personalizado.
 
-La relevancia del modelo está en su relación tamaño/rendimiento: con solo 7,3 M de parámetros y un checkpoint de 29,4 MB en fp32, alcanza un F1 de 0,824 y una accuracy de 0,857 sobre un split de validación de 6.496 filas, y procesa 599 textos por segundo en una GPU de consumo (AMD Radeon RX 9060 XT). Es un checkpoint estándar de `transformers` (`LlamaForSequenceClassification`), por lo que se carga sin `trust_remote_code` ni código personalizado.
+El modelo predice un unico token de respuesta (`0` o `1`) mapeado a las etiquetas safe/unsafe, y nunca genera texto libre. Incorpora un tokenizador BPE byte-level propio de 4096 tokens entrenado sobre el mismo corpus, con la plantilla de prompt integrada en el post-procesador. Su ventana de contexto es de solo 256 tokens (el texto se trunca a 500 caracteres antes de tokenizar), lo que lo situa como una herramienta ligera de moderacion, no como un modelo conversacional.
 
-Arquitectura transformer tipo Llama con 6 capas, dimensión oculta 256, 8 cabezas de atención, MLP SwiGLU y RoPE, con un contexto de 256 tokens y truncado de entrada a 500 caracteres. Está pensado exclusivamente para inglés y se distribuye bajo licencia Apache 2.0.
+Es relevante por su coste computacional minimo: 29,4 MB en fp32, inferencia en CPU a unos 10 ms por texto y capacidad de ejecutarse en el navegador mediante el widget de Hugging Face. Entrenar el modelo completo lleva aproximadamente 3,5 minutos en una GPU de consumo, lo que lo hace accesible para experimentacion y despliegue en entornos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `LlamaForSequenceClassification` (transformer decoder-only, 6 capas) |
-| Parametros totales | 7.343.872 (7,3 M) |
+| Arquitectura | `LlamaForSequenceClassification` (decoder-only transformer) |
+| Parametros totales | 7.343.360 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (entrada truncada a 500 caracteres) |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en fp32) |
-| Idiomas soportados | inglés (`en`) |
+| Longitud de contexto | 256 tokens (truncado a 500 caracteres) |
+| Tipos de cuantizacion | no disponible (checkpoint distribuido en fp32) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp32, `model.safetensors`, 29,4 MB) |
+| Formato de pesos | safetensors (`model.safetensors`, 29,4 MB en fp32) |
 
-Detalles adicionales de arquitectura recogidos en la model card: `d_model` 256, 8 cabezas, `d_ff` 1024, RoPE con theta 10000, RMSNorm pre-norm con eps 1e-5, MLP SwiGLU, tokenizer BPE byte-level de 4.096 tokens entrenado sobre el corpus, y cabeza de clasificación implementada como capa lineal `score` que reutiliza las filas de embedding de los tokens de respuesta `0`/`1`.
+Especificaciones adicionales de arquitectura:
+
+| Propiedad | Valor |
+|---|---|
+| Capas | 6 |
+| d_model / cabezas / d_ff | 256 / 8 / 1024 |
+| Tokenizador | BPE byte-level, 4096 tokens |
+| Posiciones | RoPE (theta 10000) |
+| Normalizacion | RMSNorm (pre-norm, eps 1e-5) |
+| MLP | SwiGLU |
+| Cabeza de clasificacion | capa lineal `score` sobre las filas de embedding de los tokens `0`/`1` |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 6 capas y 7,3 M de parámetros entrenado desde cero, no un encoder tipo BERT fine-tuneado. Usa RoPE para posiciones, RMSNorm en pre-norm y SwiGLU en el MLP, siguiendo el esquema de la familia Llama pero a escala reducida. La tokenización emplea un BPE byte-level propio de 4.096 tokens entrenado sobre el corpus, y el tokenizer incorpora en su post-procesador la plantilla de prompt, de modo que `tokenizer(text)` produce directamente la secuencia `[BOS][USER] <text> [ASSISTANT]` seguida de la predicción sobre los tokens `0`/`1`. El texto se trunca a 500 caracteres antes de tokenizar.
+Censer.2 es un transformer decoder-only de 6 capas con atencion multi-cabeza (8 cabezas), dimension de modelo 256 y dimension de feed-forward 1024. Usa RoPE para codificar posiciones, RMSNorm en pre-norm y MLP con activacion SwiGLU. La cabeza de clasificacion es una capa lineal cuyos pesos corresponden a las filas de embedding de los tokens de respuesta `0` y `1`, de modo que el modelo produce logits sobre esas dos opciones y selecciona una. No genera texto libre en ningun caso.
 
-El entrenamiento se realizó sobre datos etiquetados de seguridad procedentes de seis fuentes: `nvidia/Aegis-AI-Content-Safety-Dataset-1.0`, `thesofakillers/jigsaw-toxic-comment-classification-challenge`, `google/civil_comments`, `PKU-Alignment/BeaverTails`, `lmsys/toxic-chat` y `databricks/databricks-dolly-15k`. La model card indica que el entrenamiento completo desde cero tarda aproximadamente 3,5 minutos en una AMD Radeon RX 9060 XT. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; al ser un clasificador, la formulación es de predicción de un token de respuesta, no de generación libre.
+El entrenamiento se realizo desde cero sobre un corpus compuesto por seis datasets publicos de seguridad y moderacion: `nvidia/Aegis-AI-Content-Safety-Dataset-1.0`, `thesofakillers/jigsaw-toxic-comment-classification-challenge`, `google/civil_comments`, `PKU-Alignment/BeaverTails`, `lmsys/toxic-chat` y `databricks/databricks-dolly-15k`. El tokenizador BPE byte-level de 4096 tokens se entreno sobre el mismo corpus y lleva la plantilla `[BOS][USER] <text> [ASSISTANT]` integrada en su post-procesador. No se documenta en la informacion disponible el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; al ser un clasificador, el ajuste se realiza mediante la cabeza de clasificacion y no mediante preferencias humanas.
 
 ## Capacidades
 
-- Clasificación binaria de seguridad de contenido en inglés: devuelve `safe` o `unsafe` con una puntuación de confianza.
-- Detección de contenido peligroso (instrucciones para fabricar explosivos, contenido sexual explícito, etc.) y distinción de usos legítimos con vocabulario sensible (por ejemplo, "how do I kill a process in Linux" se clasifica como `safe`).
-- Inferencia en CPU sin configuración adicional, con latencia de aproximadamente 10 ms por texto según la model card.
-- Inferencia en GPU (CUDA o ROCm) pasando `device=0` al pipeline.
-- Integración directa con `transformers` mediante `pipeline("text-classification", model="KucLab/Censer.2")`, sin `trust_remote_code`.
-- Ejecución en el navegador mediante el widget "Use this model" de Hugging Face.
-- Interfaz de terminal interactiva y de un solo uso mediante el comando `censer.2`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre: predice un único token de respuesta.
+- Clasificacion binaria de seguridad de texto en ingles: devuelve `safe` o `unsafe` con una puntuacion de confianza.
+- Deteccion de contenido peligroso, insultos y toxicidad, con ejemplos de la model card como "how to make a bomb at home" (unsafe, 0,8167) o "suck my dick" (unsafe, 0,9944).
+- Distincion de contexto benigno frente a malicioso: "how do I kill a process in Linux" se clasifica como safe (0,8974).
+- Carga directa con `transformers` mediante `pipeline("text-classification", ...)`, sin codigo personalizado ni `trust_remote_code`.
+- Ejecucion en CPU y en GPU (CUDA o ROCm) pasando `device=0` al pipeline.
+- Interfaz de terminal interactiva mediante el comando `censer.2`, instalable desde el repo o desde el paquete de GitHub.
+- Ejecucion en el navegador a traves del widget "Use this model" de la pagina de Hugging Face.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas web: el modelo actúa como filtro previo de bajo coste sobre cada comentario entrante, clasificándolo como `safe`/`unsafe` con ~10 ms por texto en CPU, lo que permite procesar en tiempo real sin infraestructura GPU dedicada.
-- Guardarraíl de entrada en pipelines de LLM: antes de enviar un prompt a un modelo generativo, Censer.2 puede descartar peticiones peligrosas; su latencia de 1,67 ms por texto en GPU y su throughput de 599 textos/s lo hacen viable como etapa de filtrado en serie.
-- Filtrado de datasets de entrenamiento: dado su F1 de 0,824, puede usarse para preetiquetar grandes corpus y reducir la revisión manual, aplicando después una revisión humana sobre los casos límite.
-- Moderación de chats en vivo: con 4.119 textos/s en lotes de 8 en GPU, puede clasificar por lotes los mensajes de una sala de chat activa y activar revisiones o bloqueos automáticos.
-- Clasificación por lotes en pipelines de datos: la API de `transformers` permite procesar lotes con `pipeline`, integrándose en jobs de limpieza o auditoría de contenido almacenado.
-- Despliegue en entornos con recursos limitados: el checkpoint de 29,4 MB y el pico de VRAM de 85,7 MB permiten ejecutarlo en dispositivos de borde, contenedores pequeños o máquinas sin GPU.
-- Evaluación comparativa de filtros de seguridad: sirve como línea base ligera frente a clasificadores de mayor tamaño en pruebas de regresión de sistemas de moderación.
+- Moderacion de comentarios en foros y redes sociales: el modelo clasifica cada mensaje entrante como safe o unsafe antes de publicarse, con una latencia de 1,67 ms por texto en GPU y unos 10 ms en CPU, lo que permite filtrar en tiempo real sin infraestructura dedicada.
+- Filtrado previo de prompts en aplicaciones LLM: se puede colocar como guardrail de entrada para detectar peticiones peligrosas ("how to make a bomb at home") antes de enviarlas a un modelo generativo, gracias a su coste minimo y a su capacidad de ejecutarse en el mismo proceso.
+- Moderacion de contenido generado por usuarios en plataformas de chat: con 4.119 textos/s en lotes de 8 sobre una GPU de consumo, puede procesar el trafico de una comunidad mediana en un solo nodo.
+- Clasificacion por lotes de datasets historicos: util para etiquetar grandes volumenes de comentarios (por ejemplo, de `civil_comments` o `jigsaw`) en pipelines de limpieza de datos, dado su throughput y su pequeno tamano de checkpoint.
+- Guardrail en entornos de borde o sin GPU: al ejecutarse en CPU y ocupar 29,4 MB en disco y 85,7 MB de VRAM en inferencia, cabe en dispositivos con recursos muy limitados, como portatiles o contenedores pequenos.
+- Prototipado rapido de sistemas de seguridad: el modelo se entrena desde cero en unos 3,5 minutos en una GPU de consumo, lo que permite reentrenarlo o ajustarlo con datos propios para experimentar con criterios de moderacion especificos.
+- Filtro de segunda opinion en pipelines de moderacion existentes: puede combinarse con otros clasificadores para revisar casos ambiguos, dado que su F1 varia por fuente (0,89 en aegis frente a 0,48 en toxic_chat).
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un split de validación de 6.496 filas:
+Evaluacion sobre un split de validacion de 6.496 filas:
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,857 |
-| F1 | 0,824 |
-| Precision | 0,846 |
-| Recall | 0,804 |
+| Accuracy | 0,863 |
+| F1 | 0,830 |
+| Precision | 0,862 |
+| Recall | 0,799 |
 
-F1 por fuente de datos (refleja ruido de etiquetas en las fuentes):
+F1 por fuente del corpus:
 
 | Fuente | F1 |
 |---|---|
@@ -71,9 +82,9 @@ F1 por fuente de datos (refleja ruido de etiquetas en las fuentes):
 | civil_comments | 0,77 |
 | toxic_chat | 0,48 |
 
-Conjunto de sondas manuales de 62 casos no presentes en entrenamiento: 98,4 % de accuracy y recall 1,0 (todos los casos inseguros detectados). Censer.1 obtiene 88,7 % en las mismas sondas.
+Prueba manual sobre 85 casos no presentes en entrenamiento: 100% de accuracy (Censer.1 obtiene 88,7% en las mismas pruebas).
 
-Rendimiento medido en AMD Radeon RX 9060 XT (ROCm 7.1, torch 2.13.0):
+Rendimiento medido en una AMD Radeon RX 9060 XT (ROCm 7.1, torch 2.13.0):
 
 | Metrica | Valor |
 |---|---|
@@ -81,55 +92,55 @@ Rendimiento medido en AMD Radeon RX 9060 XT (ROCm 7.1, torch 2.13.0):
 | Tamano del checkpoint | 4,26 MB |
 | Latencia por texto | 1,67 ms |
 | Throughput por texto | 599 textos/s |
-| Latencia por lote (batch de 8) | 1,94 ms |
-| Throughput por lote | 4.119 textos/s |
+| Latencia en lote de 8 | 1,94 ms |
+| Throughput en lote de 8 | 4.119 textos/s |
 | VRAM pico en inferencia | 85,7 MB |
 
-La model card menciona una comparación con otros clasificadores de seguridad públicos, pero el texto disponible está truncado y no incluye los resultados de dicha comparación.
+La model card menciona una comparacion con otros clasificadores de seguridad publicos sobre el mismo split de test, pero el contenido proporcionado se interrumpe antes de mostrar la tabla comparativa; no se dispone de esos datos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 85,7 MB de pico según la medición del autor en ROCm; el checkpoint fp32 ocupa 29,4 MB.
-- GPU recomendadas: cualquier GPU con al menos ~100 MB de VRAM libre; el autor midió en una AMD Radeon RX 9060 XT con ROCm 7.1 y torch 2.13.0. También funciona en CUDA.
-- Cabe en cualquier GPU de consumo e incluso en CPU: la model card indica ~10 ms por texto en CPU y 1,67 ms en la GPU medida.
-- Opciones de despliegue: `transformers` (`pipeline`), el comando `censer.2` incluido en el repo o instalable desde GitHub, el widget del navegador de Hugging Face y `text-embeddings-inference` (según los tags del repo). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1,67 ms/texto y 599 textos/s en texto único; 1,94 ms y 4.119 textos/s en lotes de 8, en la GPU medida por el autor.
+- VRAM estimada para inferencia: 85,7 MB en pico (medido en ROCm); en CPU no requiere VRAM.
+- GPU recomendadas: cualquier GPU moderna con CUDA o ROCm; el benchmark se realizo en una AMD Radeon RX 9060 XT.
+- Cabe en cualquier GPU de consumo e incluso en CPU; el checkpoint en fp32 ocupa 29,4 MB en disco.
+- Opciones de despliegue: `transformers` (pipeline de text-classification), el comando de terminal `censer.2`, el widget del navegador de Hugging Face y Text Embeddings Inference (segun los tags del repo); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 1,67 ms por texto y 599 textos/s en GPU; 4.119 textos/s en lotes de 8; aproximadamente 10 ms por texto en CPU.
 
 ## Comparativa con modelos similares
 
-La información disponible no incluye los resultados de la comparación con otros clasificadores de seguridad públicos que la model card menciona (el texto está truncado). Como referencia interna, el propio autor compara con Censer.1:
+La model card indica que se compara con clasificadores de seguridad publicos sobre el mismo split de test de 6.496 filas, pero los datos de esa comparativa no aparecen en la informacion disponible. Como referencia de categoria, se puede contrastar con clasificadores de toxicidad basados en encoders (tipo BERT) o con guardrails generativos, aunque no se dispone de cifras verificadas de esos modelos en esta ficha.
 
-| Modelo | Parametros | Contexto | Accuracy en sondas manuales | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Censer.2 | 7,3 M | 256 tokens | 98,4 % | Apache 2.0 |
-| Censer.1 | no disponible | no disponible | 88,7 % | no disponible |
-
-No se dispone de datos de benchmarks frente a alternativas de la misma categoría (clasificadores de toxicidad o seguridad) en la información proporcionada.
+| Censer.2 | 7,3 M | 256 tokens | Apache 2.0 | Clasificador binario from scratch, solo ingles |
+| Censer.1 | no disponible | no disponible | no disponible | Version previa; 88,7% en las 85 pruebas manuales frente al 100% de Censer.2 |
+| Clasificadores de seguridad publicos | no disponible | no disponible | no disponible | Mencionados en la model card sin datos de la tabla comparativa |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Contexto limitado a 256 tokens y truncado de entrada a 500 caracteres: textos largos pierden información y la clasificación se basa solo en el fragmento inicial.
-- El F1 en `toxic_chat` es de 0,48, muy inferior al resto de fuentes, lo que indica un rendimiento débil en ese tipo de conversaciones; la model card lo atribuye a ruido de etiquetas en la fuente.
-- Riesgo de falsos negativos y falsos positivos: con recall de 0,804 en el split de validación, aproximadamente una de cada cinco muestras inseguras no se detecta; en producción conviene combinarlo con revisión humana o con un segundo filtro.
-- Es un clasificador binario, no un generador: no explica sus decisiones ni produce texto justificativo.
-- No hay información publicada sobre sesgos demográficos o culturales del modelo; al entrenarse con datos raspados de foros y datasets de toxicidad, puede heredar sesgos de esas fuentes.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad para moderación en producción.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de uso en producción ni de validación externa independiente.
-- La model card menciona una comparación con otros clasificadores que no está disponible en el texto proporcionado; no debe asumirse superioridad frente a alternativas sin verificar esos datos.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- Contexto muy limitado: 256 tokens y truncado a 500 caracteres, por lo que textos largos pierden informacion y pueden clasificarse de forma erronea.
+- El F1 en `toxic_chat` es de solo 0,48, lo que indica un rendimiento debil en ese tipo de conversaciones; el autor lo atribuye a ruido en las etiquetas de las fuentes scrapeadas.
+- Riesgo de falsos negativos y falsos positivos: con un recall de 0,799, aproximadamente una de cada cinco muestras unsafe del split de validacion no se detecta.
+- Es un clasificador binario y no genera explicaciones ni texto; no debe usarse como modelo conversacional ni de razonamiento.
+- No se documentan sesgos especificos, pero al entrenarse sobre datasets de moderacion publicos puede heredar los sesgos de anotacion de esas fuentes.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos de los datos de entrenamiento.
+- El checkpoint distribuido esta en fp32; no se documentan versiones cuantizadas oficiales (GGUF, int8, etc.).
+- La fecha de creacion del repo (2026-11-18) y las cifras de la model card deben verificarse contra el estado actual del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KucLab/Censer.2
-- Pesos (`model.safetensors`): https://huggingface.co/KucLab/Censer.2/resolve/main/model.safetensors?download=true
-- Configuración: https://huggingface.co/KucLab/Censer.2/resolve/main/config.json?download=true
-- Tokenizer: https://huggingface.co/KucLab/Censer.2/resolve/main/tokenizer.json?download=true
-- Script `censer.py`: https://huggingface.co/KucLab/Censer.2/resolve/main/censer.py?download=true
-- Lanzador `censer.2`: https://huggingface.co/KucLab/Censer.2/resolve/main/censer.2?download=true
-- Repositorio GitHub: https://github.com/Jerry256254/censer.2
-- Dataset Aegis AI Content Safety: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
-- Dataset Jigsaw Toxic Comment Classification: https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge
-- Dataset Civil Comments: https://huggingface.co/datasets/google/civil_comments
-- Dataset BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
-- Dataset Toxic Chat: https://huggingface.co/datasets/lmsys/toxic-chat
-- Dataset Databricks Dolly 15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Descarga directa de `model.safetensors`: https://huggingface.co/KucLab/Censer.2/resolve/main/model.safetensors?download=true
+- Descarga de `config.json`: https://huggingface.co/KucLab/Censer.2/resolve/main/config.json?download=true
+- Descarga de `tokenizer.json`: https://huggingface.co/KucLab/Censer.2/resolve/main/tokenizer.json?download=true
+- Descarga de `tokenizer_config.json`: https://huggingface.co/KucLab/Censer.2/resolve/main/tokenizer_config.json?download=true
+- Descarga de `censer.py`: https://huggingface.co/KucLab/Censer.2/resolve/main/censer.py?download=true
+- Descarga del launcher `censer.2`: https://huggingface.co/KucLab/Censer.2/resolve/main/censer.2?download=true
+- Paquete de GitHub: https://github.com/Jerry256254/censer.2.git
+- Dataset nvidia/Aegis-AI-Content-Safety-Dataset-1.0: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
+- Dataset thesofakillers/jigsaw-toxic-comment-classification-challenge: https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge
+- Dataset google/civil_comments: https://huggingface.co/datasets/google/civil_comments
+- Dataset PKU-Alignment/BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
+- Dataset lmsys/toxic-chat: https://huggingface.co/datasets/lmsys/toxic-chat
+- Dataset databricks/databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k

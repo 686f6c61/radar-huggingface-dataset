@@ -2,97 +2,106 @@
 
 ## Resumen
 
-LUMI-9B v08 (GAMA) es un adaptador LoRA publicado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B (Apache-2.0). Su objetivo declarado es preservar el comportamiento de agente y de llamada a herramientas (tool calling) del modelo base y, al mismo tiempo, mejorar el rendimiento en bosnio (variante ijekavica) y en el seguimiento de instrucciones. El adaptador se entrenó el 22 de noviembre de 2026 en LUMI-G (EuroHPC), utilizando 8 aceleradores AMD MI250X.
+LUMI-9B v08 (GAMA) es un adaptador LoRA sobre Qwen/Qwen3.5-9B, desarrollado por BH-Language-AI, orientado a preservar y reforzar el comportamiento agéntico (tool calling, function calling, razonamiento multi-paso) y a mejorar el rendimiento en bosnio (variante ijekavica), croata y serbio, manteniendo el inglés como idioma de soporte. El adaptador se entrenó el 22 de noviembre de 2026 en LUMI-G (EuroHPC), sobre 8 aceleradores AMD MI250X, con un rango LoRA r64, alpha 128 y aplicación a todas las capas lineales excepto la cabeza del modelo.
 
-El modelo se distribuye exclusivamente como adaptador PEFT (LoRA con r64, alpha 128, `all-linear` y sin LM head), no como pesos completos. El repositorio ocupa 0,8 GB y requiere cargar el modelo base Qwen3.5-9B para su uso. Está orientado a generación de texto conversacional, con especial énfasis en el ecosistema lingüístico bosnio-croata-serbio (bs, hr, sr) junto con inglés.
+El modelo resuelve un problema concreto: los LLM generalistas rinden peor en lenguas eslavas del sur con pocos recursos (bosnio, croata, serbio) y, al mismo tiempo, pierden capacidades de agente cuando se ajustan con SFT masivo. Este adaptador busca un equilibrio entre fidelidad lingüística, seguimiento de instrucciones y fiabilidad en tool calling, con un banco de pruebas propio (BS-Eval v1, 400 tareas) que desglosa ijekavica, instrucciones, tool_call, matemáticas y tablas.
 
-Su relevancia actual radica en que cubre un nicho poco atendido: agentes con tool calling en lenguas eslavas del sur, con una licencia permisiva (Apache-2.0) y métricas internas publicadas que muestran mejoras en bosnio y en tool bench respecto al modelo base, aunque con retrocesos medidos en matemáticas (GSM8K) e instrucciones (IFEval).
+Es relevante porque publica resultados medidos con el mismo harness frente al modelo base y a la versión anterior v06, incluye un conjunto de comportamiento con contexto de herramientas (16 herramientas en el system prompt) y distribuye el adaptador, la versión fusionada y una cuantización GGUF bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-9B) con adaptador LoRA (PEFT); LoRA r64, alpha 128, `all-linear`, sin LM head |
-| Parametros totales | 9B en el modelo base; el adaptador LoRA no declara recuento propio de parametros |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B; no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Arquitectura | Transformer (Qwen3.5-9B) + adaptador LoRA (PEFT) |
+| Parametros totales | 9B en el modelo base; el adaptador LoRA ocupa 0.8 GB en el repo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3.5-9B) |
+| Tipos de cuantizacion | GGUF disponible en repo separado (v08-gguf); safetensors del adaptador en bf16 |
 | Idiomas soportados | bs, hr, sr, en |
-| Licencia | Apache-2.0 (tanto base como adaptador) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3.5-9B |
+| Licencia | Apache-2.0 (base y adaptador) |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en repo derivado; version merged disponible |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-9B, un transformer de 9.000 millones de parametros, mediante LoRA con rango 64, alpha 128, configuracion `all-linear` y sin adaptar la LM head. El entrenamiento consta de dos fases: la fase 1 parte del modelo previo v06 (Qwen3.5-9B con merge de SFT/DPO/PDV), y la fase v08 se entrena sobre ese punto de partida con una mezcla denominada mix8x de 116.377 filas y 34,4 millones de tokens. La composicion incluye IFEval (30k), GSM8K (5k), tulu (5k), grupos de tareas propias (agentic-terminal, function-calling, bosnian-core, rag-memory) y un behavior set con contexto de herramientas repetido cinco veces (3.700 ejemplos con 16 herramientas y reglas en el system prompt que cubren ambiguedad, rechazo, no-tool, confirmacion, high-level y seguridad), mas un replay del modelo v06 repetido seis veces.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B, un transformer denso de 9B parámetros. El ajuste es LoRA con r64, alpha 128, target `all-linear` y `no-lm-head`, lo que significa que solo se entrenan las proyecciones lineales de atención y MLP, no la cabeza de lenguaje. El entrenamiento se realizó en dos fases: la fase 1 parte de la versión anterior v06 (Qwen3.5-9B con mezcla SFT/DPO/PDV), y la fase 2 (v08) entrena sobre un mix de 116.377 filas y 34,4 millones de tokens.
 
-El entrenamiento se ejecuto con learning rate 5e-6 durante 1.200 pasos sobre 4xMI250X (el anuncio menciona LUMI-G con 8xMI250X en la cabecera y 4xMI250X en la descripcion de la fase). El adaptador esta disenado para un dialecto XML especifico de tool calling: `<tool_call>{"name": "ALAT", "arguments": {...}}</tool_call>`, formato sobre el que el modelo fue entrenado explicitamente. No se documentan innovaciones arquitectonicas adicionales (atencion lineal, decodificacion especulativa u otras) mas alla del ajuste LoRA.
+La composición del dataset incluye IFEval (30k), GSM8K (5k), tulu (5k), grupos de tareas propias (agentic-terminal, function-calling, bosnian-core, rag-memory) y un conjunto de comportamiento con contexto de herramientas multiplicado por 5 (3.700 muestras de ambigüedad, rechazo, no_tool, confirmación, high_level y safety, con 16 herramientas y reglas en el system prompt), además de replay de v06 ×6. Hiperparámetros: learning rate 5e-6, 1.200 pasos, 4×MI250X. El dialecto de tool calling recomendado es XML: `<tool_call>{"name": "ALAT", "arguments": {...}}</tool_call>`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en bosnio, croata, serbio e ingles.
-- Tool calling / function calling con dialecto XML propio (`<tool_call>...`), incluyendo seleccion de herramienta, precision de argumentos, multiples herramientas y argumentos anidados.
-- Comportamiento agentico: recuperacion de errores, gestion de ambiguedad, rechazo correcto, confirmacion y preferencias de alto nivel.
-- Seguimiento de instrucciones (IFEval) y razonamiento matematico basico (GSM8K), aunque con rendimiento inferior al modelo base y al v06 en estas areas.
-- Memoria y RAG dentro de tareas agenticas (grupo `rag-memory` en el dataset de entrenamiento).
-- Capacidades multilingues limitadas a bs, hr, sr y en.
-- El modelo base Qwen3.5-9B se carga mediante `AutoModelForImageTextToText`, lo que sugiere soporte multimodal en la base, aunque el adaptador no declara capacidades de vision propias.
+- Generación de texto conversacional en bosnio (ijekavica), croata, serbio e inglés.
+- Tool calling y function calling con dialecto XML entrenado explícitamente.
+- Selección de herramientas (tool_selection), precisión de argumentos, argumentos anidados y multi-tool.
+- Manejo de rechazo (refusal_correctness), seguridad (safety) y decisión de no invocar herramienta (no_tool_correctness).
+- Recuperación de errores (error_recovery) y conversaciones multi-turno con herramientas.
+- Razonamiento de nivel alto (high_level_preference) y manejo de ambigüedad (75 % en el banco propio).
+- Seguimiento de instrucciones (IFEval prompt-strict 0,730) y matemáticas GSM8K (0,845 estricto).
+- Capacidades de agente multi-paso con contexto de herramientas en el system prompt.
+- Capacidad de visión heredada del base (la carga usa `AutoModelForImageTextToText`), aunque no se documenta entrenamiento específico de visión en el adaptador.
 
 ## Casos de uso
 
-- Atencion al cliente en bosnio, croata o serbio: el adaptador mantiene el comportamiento de tool calling del modelo base y mejora el rendimiento en bosnio (79,1 % en BS golden frente a 74,4 % del base), lo que lo hace util para asistentes conversacionales que consultan sistemas internos mediante herramientas.
-- Agentes de automatizacion con function calling: el 98,6 % en tool bench (71/72) y el 100 % en seleccion de herramienta, precision de argumentos y multi-tool permiten integrarlo en pipelines que encadenan varias llamadas a APIs.
-- Asistentes de terminal o agentes de operaciones: el grupo de tareas `agentic-terminal` del entrenamiento sugiere uso en automatizacion de shell y tareas de sistema con confirmacion y recuperacion de errores.
-- Sistemas RAG con memoria: el grupo `rag-memory` y el behavior set con contexto de herramientas permiten construir asistentes documentales que deciden cuando llamar a una herramienta de busqueda y cuando responder directamente.
-- Flujos con gestion de ambiguedad y rechazo: las categorias `ambiguity_handling`, `refusal_correctness` y `safety` del entrenamiento lo hacen adecuado para asistentes que deben pedir aclaracion o rechazar peticiones inseguras (aunque la ambiguedad es su punto mas debil, con un 75 %).
-- Traduccion y generacion de contenido en eslavo del sur: la mejora en bosnio ijekavica respecto al base lo hace util para redaccion y adaptacion de contenidos en bs/hr/sr.
-- Prototipado rapido de agentes en investigacion: al ser un adaptador LoRA de 0,8 GB sobre una base Apache-2.0, permite experimentar con bajo coste de almacenamiento y sin restricciones de licencia comercial.
+- Asistentes de atención al cliente en bosnio, croata y serbio: el adaptador mantiene el comportamiento conversacional y la fidelidad lingüística en ijekavica (98,3 % en BS-Eval), adecuado para triaje y respuestas multi-turno.
+- Automatización de back-office con tool calling: con 100 % en tool_selection, argument_accuracy y multi_tool en el banco propio, puede orquestar APIs internas (ERP, CRM) siempre que la aritmética monetaria se delegue a una capa determinista.
+- Agentes de terminal y operaciones: el grupo agentic-terminal del dataset lo orienta a tareas de línea de comandos y ejecución de acciones con confirmación.
+- RAG con memoria: el grupo rag-memory del entrenamiento lo hace apto para pipelines de recuperación aumentada con herramientas de búsqueda y memoria.
+- Asistentes de cumplimiento y seguridad: refusal_correctness y safety al 100 % en el banco permiten usarlo en flujos donde debe rechazar acciones no permitidas o pedir confirmación.
+- Soporte multilingüe para la región BH: despliegue único para bs/hr/sr con inglés como fallback, reduciendo la necesidad de adaptadores por idioma.
+- Evaluación de agentes y benchmarking interno: al publicar harness y predicciones (cua, ScreenSpot-Pro), sirve como referencia reproducible para comparar adaptadores LoRA en lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos con el mismo harness:
-
-| Metrica | v08 (este adaptador) | v06 (previa) | Qwen3.5-9B base |
+| Metrica | v08 (este adaptador) | v06 (anterior) | Qwen3.5-9B base |
 |---|---|---|---|
 | BS golden (43) | 79,1 % | 72,1 % | 74,4 % |
 | EN golden (30) | 96,7 % | 93,3 % | 96,7 % |
 | Tool bench (72) | 98,6 % (71/72) | 100,0 % | 97,2 % |
 | GSM8K strict | 0,845 | 0,925 | 0,790 |
 | IFEval prompt-strict | 0,730 | 0,795 | 0,830 |
-| BS-Eval v1 (400) | ~71 % (medido en un brazo relacionado) | 72,0 % | 72,5 % |
+| BS-Eval v1 (400 tareas) | 72,75 % | 72,0 % | 72,5 % |
 
-Desglose por categoria del tool bench (v08): tool_selection 100, argument_accuracy 100, high_level_preference 100, refusal_correctness 100, safety 100, no_tool_correctness 100, multi_tool 100, nested_arguments 100, error_recovery 100, multi_turn 100 y ambiguity_handling 75.
+Desglose de BS-Eval v1 para v08: ijekavica 98,3 · instr 98,8 · tool_call 100 · pdv_math 40,0 · table 41,7.
+
+Desglose del tool bench por categoría (v08): tool_selection 100 · argument_accuracy 100 · high_level_preference 100 · refusal_correctness 100 · safety 100 · no_tool_correctness 100 · multi_tool 100 · nested_arguments 100 · error_recovery 100 · multi_turn 100 · ambiguity_handling 75.
+
+Benchmark externo citado por el autor (línea computer-use, no específico de este adaptador): ScreenSpot-Pro 1.355/1.581 = 85,71 % (DOI 10.5281/zenodo.24732632).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo de 9B, la huella depende de la cuantizacion del modelo base (el adaptador anade una fraccion minima sobre los pesos base).
-- GPU recomendadas: el entrenamiento se realizo en AMD MI250X (LUMI-G, EuroHPC); no se publican recomendaciones de inferencia.
-- Ajuste en GPU de consumo: no confirmado en la informacion proporcionada; un modelo de 9B suele requerir cuantizacion para caber en GPUs de consumo, pero no hay datos especificos para este adaptador.
-- Opciones de despliegue: la model card solo documenta carga mediante `transformers` (`AutoModelForImageTextToText`) y `peft` (`PeftModel`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia del modelo base 9B: ~18 GB en bf16, ~10 GB en cuantización 8-bit, ~6 GB en 4-bit (estimación estándar para 9B; no publicada por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, MI250X/MI300X para bf16; RTX 4090 (24 GB) suficiente para bf16 del base 9B.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con bf16 o en GPUs de 12-16 GB con cuantización GGUF 4/5-bit.
+- Opciones de despliegue: transformers + PEFT (carga del adaptador), versión merged para vLLM/TGI, y GGUF para llama.cpp/Ollama (repo v08-gguf).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| LUMI-9B v08 (este) | 9B (base) + LoRA | no disponible | Apache-2.0 | Especializado en bs/hr/sr + agent/tool calling; 79,1 % BS golden, 98,6 % tool bench |
-| Qwen3.5-9B (base) | 9B | no disponible | Apache-2.0 | Referencia generalista; 74,4 % BS golden, 97,2 % tool bench, 0,830 IFEval |
-| LUMI-9B v06 (previa) | 9B (base) + LoRA | no disponible | Apache-2.0 | Version anterior; 72,1 % BS golden, 100 % tool bench, 0,925 GSM8K, 0,795 IFEval |
-
-No se dispone de informacion sobre otros modelos comparables de la misma categoria (agentes multilingues en eslavo del sur) en la documentacion proporcionada.
+| Modelo | Parametros | Contexto | Tool bench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LUMI-9B v08 (este) | 9B + LoRA | no disponible | 98,6 % (72) | Apache-2.0 | HF (adaptador, merged, GGUF) |
+| LUMI-9B v06 | 9B + LoRA | no disponible | 100,0 % (72) | Apache-2.0 | HF |
+| Qwen3.5-9B base | 9B | no disponible | 97,2 % (72) | Apache-2.0 | HF |
+| shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking | 9B | no disponible | no disponible | no disponible | HF (Q8) |
 
 ## Limitaciones y advertencias
 
-- GSM8K (0,845) e IFEval (0,730) son inferiores al v06 (0,925 y 0,795) y al modelo base en IFEval (0,830); el autor recomienda usar v06 para matematicas y el base o v06 para instrucciones.
-- La aritmetica sobre importes monetarios no es fiable (4/14 en el eval BA-ERP sobre v06); se recomienda anadir una capa determinista para calculos financieros.
-- `ambiguity_handling` es la categoria mas debil del tool bench (75 %, 3/4), lo que puede provocar respuestas erroneas ante peticiones ambiguas.
-- Los conjuntos de evaluacion son pequenos (43, 30, 72 y 200 ejemplos), por lo que diferencias de 1-2 casos son ruido estadistico.
-- La procedencia de los datos de entrenamiento no esta auditada en su totalidad (mezcla de conjuntos publicos como tulu-3, IFEval-personas y GSM8K con conjuntos internos); para uso comercial debe consultarse `DATA_PROVENANCE`.
-- Riesgo de sesgos y alucinaciones: no documentado especificamente en la informacion disponible; aplican los riesgos generales del modelo base.
-- El adaptador requiere el modelo base Qwen3.5-9B y no funciona de forma autonoma; el formato de tool calling esperado es el dialecto XML especifico del entrenamiento.
-- Idiomas soportados limitados a bs, hr, sr y en; no se declara soporte para espanol ni otras lenguas.
+- GSM8K e IFEval empeoran respecto a v06 y al base (0,845 y 0,730); para matemáticas se recomienda v06 y para instrucciones el base o v06.
+- La aritmética monetaria no es fiable (4/14 en BA-ERP sobre v06); requiere una capa determinista externa.
+- ambiguity_handling es la categoría más débil del tool bench (75 %, 3/4).
+- Los conjuntos de evaluación son pequeños (43/30/72/200), por lo que diferencias de 1-2 casos son ruido estadístico.
+- La procedencia de los datos de entrenamiento no está completamente auditada; para uso comercial debe revisarse `DATA_PROVENANCE`.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en el adaptador.
+- Los espejos en GitCode/CSDN pueden estar desactualizados (incluida una corrección del tokenizer de 2026-12-05); la versión oficial es la de Hugging Face.
+- El adaptador está entrenado en modo non-thinking; no se documenta soporte de modo razonamiento extendido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08
+- Hugging Face (adaptador): https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo.
+- Versión anterior v06: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v06
+- Versión GGUF: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08-gguf
+- Versión fusionada: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08-merged
+- Modelo de partida BOS Q8 NonThinking: https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
+- Benchmark cua (ScreenSpot-Pro): https://doi.org/10.5281/zenodo.24732632
+- Repositorio cua: https://github.com/gamai-io/cua
+- Evidencia de acciones firmadas gama-mandate: https://doi.org/10.5281/zenodo.24732646

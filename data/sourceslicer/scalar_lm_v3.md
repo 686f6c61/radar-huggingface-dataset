@@ -2,97 +2,96 @@
 
 ## Resumen
 
-SCALAR 3.0 identifier tagger es un modelo de etiquetado de secuencias (token classification) especializado en asignar etiquetas de parte de la oracion (part-of-speech) a las palabras que componen los identificadores en codigo fuente. Desarrollado por el grupo SCANL (Christian Newman y colaboradores), transforma identificadores como `getUserToken` en una secuencia de etiquetas gramaticales (`V NM N`), lo que facilita tareas de analisis de codigo, documentacion automatica y comprension semantica de identificadores.
+SCALAR 3.0 identifier tagger es un modelo de etiquetado de secuencias (token classification) especializado en asignar etiquetas de parte de la oracion (part-of-speech) a cada palabra de un identificador en codigo fuente. Por ejemplo, transforma `getUserToken` en la secuencia de etiquetas `V NM N`. Lo desarrolla el grupo SCANL (Christian Newman y colaboradores) y se publica como modelo de referencia (release model) de la version 3.0 de la herramienta SCALAR, presentada en el track de demostraciones de ICPC 2025.
 
-Tecnicamente se construye sobre DistilBERT uncased (66,37 millones de parametros) al que se anade una capa CRF personalizada que decodifica sobre las palabras del identificador, incorporando tokens de caracteristica para el contexto del identificador (FUNCTION, PARAMETER, ATTRIBUTE, etc.) y su tipo declarado. El modelo se distribuye como checkpoint de la version 3.0 de la herramienta SCALAR y esta pensado para cargarse a traves de dicha herramienta, no mediante `AutoModel`.
+El modelo parte de DistilBERT uncased (66,4 millones de parametros) y anade una capa CRF personalizada que decodifica sobre las palabras del identificador, incorporando tokens de caracteristica para el contexto del identificador (FUNCTION, PARAMETER, ATTRIBUTE, etc.) y su tipo declarado. Resuelve un problema acotado pero recurrente en ingenieria de software: la segmentacion y el etiquetado morfologico de identificadores para tareas de analisis de codigo, documentacion automatica y estudios empiricos.
 
-Su relevancia radica en que aborda un problema poco cubierto por los modelos generalistas: la descomposicion gramatical de identificadores en codigo real, con metricas reportadas de hasta el 92,4% de precision en identificadores reales y del 97,3-100% en proyectos no vistos. Esta publicado con licencia GPL-3.0 y solo soporta ingles en su interfaz.
+Es relevante ahora porque ofrece una precision del 90,45% en codigo real (evaluacion de 4.261 identificadores con validacion cruzada de 5 pliegues y holdout, media de 3 semillas) y porque publica confianza por token calibrada mediante temperatura e isotonic regression, lo que permite filtrar predicciones poco fiables en produccion. Su licencia GPL-3.0 y su integracion exclusiva a traves de la herramienta SCALAR condicionan su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder uncased) + capa CRF personalizada |
+| Arquitectura | DistilBERT uncased + capa CRF personalizada con tokens de caracteristica |
 | Parametros totales | 66.370.690 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (inferencia en float32 segun la model card) |
+| Idiomas soportados | ingles (en) |
 | Licencia | GPL-3.0 |
 | Formato de pesos | safetensors |
-| Modelo base | distilbert/distilbert-base-uncased |
 | Pipeline | token-classification |
-| Tamano del repo | 0,3 GB |
-| Etiquetas de salida | N, NPL, NM, V, VM, P, DT, CJ, D, PRE |
+| Modelo base | distilbert-base-uncased |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un encoder DistilBERT uncased de 66,37 millones de parametros con una capa CRF (Conditional Random Field) que decodifica la secuencia de etiquetas sobre las palabras del identificador. Ademas del texto del identificador, la entrada incorpora tokens de caracteristica que codifican el contexto del identificador (FUNCTION, PARAMETER, ATTRIBUTE, entre otros) y su tipo declarado, lo que aporta informacion estructural al etiquetado. La capa CRF es personalizada, por lo que el checkpoint no es compatible con `AutoModel` de transformers y debe cargarse mediante la herramienta SCALAR.
+La arquitectura combina un encoder DistilBERT (variante destilada de BERT con 6 capas y 66 millones de parametros) con una capa CRF de decodificacion sobre las palabras del identificador. La entrada no es el identificador aislado: el modelo recibe tokens de caracteristica que codifican el contexto del identificador (FUNCTION, PARAMETER, ATTRIBUTE, etc.) y su tipo declarado, de modo que la etiqueta asignada depende tanto de la morfologia del identificador como de su rol en el codigo.
 
-En cuanto a los datos de entrenamiento, la model card reporta una evaluacion con validacion cruzada de 5 folds y un holdout sobre 4.261 identificadores reales, promediando 3 semillas, con un 90,45% (±0,29) de precision. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El parametro `confidence_temperature` (1,5) del `config.json` escala las marginales de confianza sin alterar las etiquetas asignadas.
+El conjunto de etiquetas es cerrado: N, NPL, NM, V, VM, P, DT, CJ, D y PRE. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset; solo indica que la calibracion de confianza se ajusto sobre predicciones out-of-fold de 3.408 identificadores reales. La innovacion tecnica destacable es la calibracion de la probabilidad marginal del CRF: se aplica una temperatura de 1,5 y un mapa isotonico ajustado sobre predicciones out-of-fold, sin alterar la etiqueta final, solo la confianza reportada. Tanto el ajuste como la inferencia se ejecutan en float32.
 
 ## Capacidades
 
-- Etiquetado de parte de la oracion de identificadores en codigo fuente (`getUserToken` → `V NM N`).
-- Decodificacion estructurada mediante CRF sobre la secuencia de palabras del identificador.
-- Incorporacion de contexto estructural del identificador (rol como FUNCTION, PARAMETER, ATTRIBUTE, etc.) y de su tipo declarado.
-- Salida con confianza por token (marginales escaladas por `confidence_temperature`).
-- Procesamiento por lotes mediante el contrato JSON de la herramienta SCALAR.
-- Soporte de 10 etiquetas gramaticales: N, NPL, NM, V, VM, P, DT, CJ, D, PRE.
-- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles en la interfaz del modelo.
+- Etiquetado de parte de la oracion por palabra de identificadores de codigo fuente (`getUserToken` → `V NM N`).
+- Manejo de un conjunto cerrado de 10 etiquetas: N, NPL, NM, V, VM, P, DT, CJ, D, PRE.
+- Incorporacion de contexto del identificador (FUNCTION, PARAMETER, ATTRIBUTE, etc.) y del tipo declarado como caracteristicas de entrada.
+- Confianza por token calibrada, con mapa isotonico y temperatura documentados en `config.json`.
+- Soporte de decodificacion CRF con restricciones de transicion entre etiquetas.
+- No soporta tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso: es un modelo discriminativo de etiquetado, no generativo.
+- Solo ingles; no hay capacidades multilingues declaradas.
 
 ## Casos de uso
 
-- Documentacion automatica de APIs: el modelo etiqueta cada palabra de los identificadores de un repositorio para generar descripciones gramaticales legibles, lo que ayuda a redactar docstrings y guias de referencia a partir del codigo existente.
-- Refactorizacion asistida: al conocer la funcion gramatical de cada palabra de un identificador (verbo, sustantivo, modificador), se pueden proponer renombrados coherentes y detectar identificadores mal formados en un proceso de linting semantico.
-- Analisis de calidad de codigo: integrado en pipelines de CI, permite medir la consistencia gramatical de los identificadores de un proyecto y establecer reglas de estilo basadas en la estructura linguistica.
-- Indexacion y busqueda semantica de codigo: las etiquetas generadas sirven como caracteristicas adicionales para motores de busqueda de codigo que necesitan distinguir, por ejemplo, funciones de obtencion (`V`) de entidades de datos (`N`).
-- Investigacion en ingenieria de software: el modelo proporciona una base reproducible para estudios empiricos sobre nomenclatura de identificadores, con metricas de precision documentadas sobre codigo real.
-- Migracion entre lenguajes: al etiquetar identificadores de un proyecto C/C++/Java/C#, se pueden mapear convenciones de nomenclatura al estilo de otro lenguaje de forma semiautomatica.
-- Generacion de resumenes de clases y modulos: combinando las etiquetas de los identificadores con su contexto estructural, se pueden producir resumenes de alto nivel de la API publica de un componente.
+- Segmentacion de identificadores en herramientas de analisis estatico: el modelo etiqueta cada palabra de un identificador (`getUserToken` → `V NM N`), lo que permite dividir nombres compuestos y alimentar analisis posteriores de calidad de codigo.
+- Documentacion automatica de APIs: a partir de la etiqueta de cada palabra se puede inferir la funcion de un metodo (verbo, nombre, adjetivo) y generar descripciones breves en pipelines de documentacion.
+- Estudios empiricos de ingenieria de software: el etiquetado morfologico de identificadores a gran escala sirve para investigar convenciones de nomenclatura en proyectos open source; la calibracion permite filtrar casos de baja confianza antes del analisis estadistico.
+- Normalizacion de nombres en refactorizaciones: el modelo identifica la estructura gramatical del nombre actual y facilita proponer renombrados coherentes con las convenciones del proyecto.
+- Filtrado de predicciones en produccion: la confianza calibrada por token (94,5% de acierto en el rango 0,9-0,95 y 98,7% en 0,95-0,99 sobre el holdout real) permite umbralizar y derivar casos dudosos a revision manual.
+- Integracion en el pipeline de SCALAR: mediante `scalar-tagger serve --stdio` y el contrato JSON por lotes documentado en el README de SCALAR, se puede incorporar el etiquetado a herramientas de IDE o CI con un comando fijo que carga el repositorio en un commit concreto.
+- Analisis de repositorios C/C++/Java/C#: la evaluacion manual sobre 375 identificadores de 15 proyectos no vistos reporta 97,3% de acierto en C/C++/Java y 100% en C#, lo que respalda su uso en auditorias de bases de codigo de esos lenguajes.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Precision en identificadores |
+| Evaluacion | Precision de identificador |
 |---|---|
-| Codigo real (4.261 identificadores, 5-fold out-of-fold + holdout), media de 3 semillas | 90,45% (±0,29) |
+| Codigo real (4.261 identificadores, out-of-fold de 5 pliegues + holdout, media de 3 semillas) | 90,45% (±0,29) |
 | Identificadores reales en el holdout de este checkpoint (853) | 92,4% |
 | 375 identificadores aleatorios de 15 proyectos open source no vistos, revision manual | 97,3% (C/C++/Java), 100% (C#) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo no esta orientado a esas tareas.
+Calibracion sobre el holdout real: los tokens con confianza `p` entre 0,9 y 0,95 aciertan el 94,5% de las veces; entre 0,95 y 0,99, el 98,7%. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo que es esperable dado que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 66,37 millones de parametros del checkpoint (0,3 GB de repo); el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090 o incluso una GPU integrada son suficientes. Para lotes grandes, A100 o H100 aportan margen pero no son necesarias.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: la via oficial es la herramienta SCALAR (`scalar-tagger serve --stdio`), que carga el repo en un commit fijado. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, dado que la capa CRF personalizada impide el uso de `AutoModel`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 66,4 millones de parametros en float32 el peso de los pesos ronda los 265 MB, por lo que la huella es muy reducida.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o una GPU integrada de gama media pueden ejecutar el modelo.
+- Cabe en GPU consumer: si, con amplio margen, incluidas GPUs con 4 GB o menos.
+- Opciones de despliegue: la model card indica que la capa CRF es personalizada y que el modelo debe cargarse a traves de SCALAR (`pip install "scalar-tagger @ git+https://github.com/SCANL/scanl_tagger.git@v3.0.0-rc.3"` y `scalar-tagger serve --stdio`), no mediante `AutoModel`. No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SCALAR 3.0 identifier tagger | 66,37 M | no disponible | Etiquetado POS de identificadores | GPL-3.0 | Hugging Face + repo SCANL |
-| DistilBERT base uncased | 66,36 M | 512 tokens | Masked LM / clasificacion generica | Apache-2.0 | Hugging Face |
-| Modelos NER genericos (p. ej. bert-base-NER) | ~110 M | 512 tokens | Reconocimiento de entidades | varía | Hugging Face |
+| SCALAR 3.0 identifier tagger | 66,4 M | no disponible | Etiquetado POS de identificadores de codigo | GPL-3.0 | Hugging Face + repo SCANL |
+| DistilBERT base uncased | 66,4 M | 512 tokens (tipico de BERT) | Clasificacion/etiquetado generico en ingles | Apache-2.0 | Hugging Face |
+| Modelos NER genericos basados en BERT | variable | 512 tokens (tipico) | Reconocimiento de entidades en texto natural | variable | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos directos con alternativas especializadas en etiquetado de identificadores en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos directos con alternativas especificas de etiquetado de identificadores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte para ingles en su interfaz; los identificadores en otros idiomas o con convenciones no inglesas pueden degradar su precision.
-- La capa CRF personalizada impide cargarlo mediante `AutoModel`; es obligatorio usar la herramienta SCALAR, lo que limita su integracion en stacks estandar de transformers.
-- No se documentan sesgos especificos, pero al entrenarse sobre codigo open source puede heredar sesgos de estilo y convenciones de los proyectos de origen.
-- Riesgo de alucinacion en el sentido de asignar etiquetas gramaticales incorrectas en identificadores ambiguos o mal formados; la confianza por token permite filtrar casos dudosos.
-- La licencia GPL-3.0 es copyleft fuerte: su uso en productos propietarios o su integracion en software comercial cerrado requiere revision legal y, en muchos casos, la liberacion del codigo derivado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su adopcion en produccion es practicamente nula y carece de validacion externa independiente.
-- No se especifica la longitud de contexto soportada ni el numero de tokens de entrenamiento, lo que dificulta estimar su comportamiento en identificadores muy largos.
+- Solo soporta ingles y un conjunto cerrado de 10 etiquetas; no cubre otros idiomas ni esquemas POS mas amplios.
+- Requiere cargarse a traves de SCALAR por la capa CRF personalizada; `AutoModel` de transformers no es una via valida de uso.
+- La licencia GPL-3.0 impone obligaciones de copyleft: integrarlo en productos propietarios puede exigir liberar el codigo derivado; revisar antes de uso comercial.
+- La model card no documenta sesgos conocidos ni riesgos de alucinacion; al ser un modelo discriminativo, el riesgo principal es la etiquetacion incorrecta, mitigable con la confianza calibrada.
+- La calibracion se ajusto sobre 3.408 identificadores reales; su validez fuera de las distribuciones de codigo evaluadas (C/C++/Java/C#) no esta garantizada.
+- El modelo fue creado y actualizado en noviembre de 2026 segun los metadatos de Hugging Face; verificar la vigencia del commit fijado en SCALAR antes de desplegar.
+- El repositorio tiene 72 descargas y 0 likes, lo que indica una adopcion muy limitada y poca validacion externa independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sourceslicer/scalar_lm_v3
+- Modelo en Hugging Face: https://huggingface.co/sourceslicer/scalar_lm_v3
 - Repositorio SCALAR: https://github.com/SCANL/scanl_tagger
-- Version fijada de la herramienta: https://github.com/SCANL/scanl_tagger.git@v3.0.0
-- Paper citado: Newman et al., "SCALAR: A Part-of-speech Tagger for Identifiers", ICPC Tool Demonstrations Track, 2025.
+- Version fijada de SCALAR: https://github.com/SCANL/scanl_tagger/tree/v3.0.0-rc.3
+- Modelo base DistilBERT: https://huggingface.co/distilbert/distilbert-base-uncased
+- Cita: Newman, Scholten, Testa et al., "SCALAR: A Part-of-speech Tagger for Identifiers", ICPC Tool Demonstrations Track, 2025.

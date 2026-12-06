@@ -2,100 +2,90 @@
 
 ## Resumen
 
-Qwen3.5-9B-CQ-4bit es una cuantización de 4 bits del modelo base Qwen3.5-9B-Base, publicada por el usuario thousandml en Hugging Face. El modelo subyacente, desarrollado por el equipo Qwen de Alibaba, es un modelo causal multimodal (texto e imagen) de aproximadamente 9.000 millones de parámetros que combina una arquitectura híbrida de atención lineal (Gated DeltaNet) con atención completa (Gated Attention) y una red de mezcla de expertos dispersa (MoE). Esta variante concreta emplea el esquema de cuantización "CQ" en 4 bits, orientado a reducir el espacio en disco y los requisitos de memoria para inferencia.
+Qwen3.5-9B-CQ-4bit es una cuantizacion a 4 bits del modelo multimodal Qwen3.5-9B de Alibaba Qwen, realizada por thousandml mediante su metodo propietario CQ. El modelo base procesa texto e imagenes (pipeline image-text-to-text) y esta publicado bajo licencia Apache 2.0. La cuantizacion CQ no requiere datos de calibracion, lo que simplifica el proceso de compresion frente a metodos como GPTQ o AWQ.
 
-El modelo base Qwen3.5-9B destaca por su fusión temprana de tokens multimodales, un contexto nativo de 262.144 tokens extensible hasta 1.010.000, y soporte para 201 idiomas y dialectos. Incorpora además entrenamiento con múltiples pasos de MTP (multi-token prediction) y un encoder de visión, lo que lo sitúa en la categoría image-text-to-text. La relevancia de esta ficha radica en que ofrece capacidades de razonamiento, código y visión en un tamaño que puede desplegarse en hardware de gama alta de consumo, si bien la cuantización a 4 bits introduce compromisos de precisión que conviene evaluar.
+La relevancia de esta ficha radica en que reduce el peso del modelo base a aproximadamente 8 GB de repositorio, manteniendo las capas lineales en 4 bits mientras embeddings, normas, capa de salida y encoder de vision permanecen en 16 bits. Ademas, incorpora una verificacion automatica de error por matriz: cualquier matriz cuya metrica de error supere -22 dB (NMSE) se mantiene en 16 bits, lo que actua como red de seguridad frente a degradaciones severas.
 
-El repositorio tiene 33 descargas y 0 likes en el momento de la consulta, un tamaño de 8,0 GB y licencia Apache 2.0. Es importante señalar que los pesos reales en safetensors suman 2.061.668.080 parámetros (aproximadamente 2,06 mil millones), un dato que no coincide con los 9B declarados en la model card del modelo base, por lo que existe una discrepancia entre la denominación comercial y el contenido efectivo del repositorio que el lector debe verificar antes de usarlo en producción.
+El ecosistema asociado incluye el plugin CQ para vLLM, el sistema de adaptadores GCMP (alternativa a LoRA) y la herramienta Training Factory, ambos de thousandml. Esto permite servir el modelo con una API compatible con OpenAI y ajustarlo con adaptadores sobre la base cuantizada congelada. El modelo esta pensado para desarrolladores que necesitan desplegar un modelo multimodal de 9B en hardware mas modesto sin renunciar al soporte de vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con encoder de visión; híbrido Gated DeltaNet (atención lineal) + Gated Attention + FFN con MoE dispersa |
-| Parametros totales | 9B según model card del base; 2.061.668.080 según safetensors del repo cuantizado (dato discrepante) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.010.000 |
-| Tipos de cuantizacion | 4 bits (esquema "CQ") |
-| Idiomas soportados | 201 idiomas y dialectos (según model card del base); no disponibles en la ficha del repo |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer multimodal (texto e imagen); detalles internos del base no disponibles |
+| Parametros totales | 2.061.668.080 segun safetensors del repo (el autor indica que el conteo real es mayor; el Hub cuenta tensores empaquetados en 4 bits) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | CQ 4-bit en capas lineales; embeddings, normas, capa de salida y encoder de vision en 16 bits; matrices con error superior a -22 dB (NMSE) se mantienen en 16 bits |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (pesos); componentes CQ y GCMP bajo licencia de Training Factory |
+| Formato de pesos | safetensors (empaquetado 4-bit propietario CQ) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina dos mecanismos de atención en un layout de 32 capas organizado como 8 bloques de la forma 3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN). La Gated DeltaNet emplea 32 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128; la Gated Attention usa 16 cabezas para Q y 4 para KV, con dimensión de cabeza 256 y dimensión de RoPE de 64. La dimensión oculta es 4096, la dimensión intermedia de la FFN es 12288 y el embedding de tokens (padded) es 248320. El modelo se entrenó con predicción multi-token (MTP) en varios pasos y con fusión temprana de tokens multimodales, lo que permite paridad cross-generacional con Qwen3 y supera a los modelos Qwen3-VL en razonamiento, código, agentes y comprensión visual según el autor.
+El modelo es una cuantizacion del Qwen3.5-9B original, un transformer multimodal que acepta entradas de texto e imagen. La model card no detalla la arquitectura interna del base (numero de capas, atencion, etc.), por lo que esos datos figuran como no disponibles. La innovacion principal reside en el esquema de cuantizacion CQ: se comprimen las capas lineales a 4 bits sin calibracion y se conserva en 16 bits todo lo sensible a la precision (embeddings, normalizaciones, cabeza de salida y encoder visual). El control de calidad por matriz con umbral de -22 dB NMSE evita que matrices problematicas degraden la calidad global.
 
-El entrenamiento incluyó pre-entrenamiento y post-entrenamiento, con escalado de reinforcement learning sobre entornos de millones de agentes y distribuciones de tareas progresivamente complejas. La infraestructura de entrenamiento reporta cerca del 100% de eficiencia multimodal respecto a entrenamiento solo de texto, con frameworks de RL asíncronos para orquestación de agentes a gran escala. No se dispone de datos concretos sobre número de tokens de entrenamiento, composición del dataset ni detalles del esquema de RLHF/DPO en la información proporcionada.
+No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo etapas de RLHF o DPO; estos datos no aparecen en la informacion proporcionada. Respecto al ajuste fino, thousandml ofrece GCMP, un mecanismo de adaptadores que entrena menos parametros que LoRA manteniendo la base congelada en CQ 4-bit, con soporte para servir multiples adaptadores en un mismo servidor vLLM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con paridad declarada frente a Qwen3 en benchmarks de conocimiento y STEM.
-- Comprensión de imágenes y texto (pipeline image-text-to-text), gracias al encoder de visión integrado.
-- Generación de código y tareas de agentes, con entrenamiento específico en entornos multi-agente.
-- Razonamiento matemático y STEM (resultados MMLU-Pro y MMLU-Redux reportados en la model card del base).
-- Capacidades multilingües amplias: 201 idiomas y dialectos según el autor del modelo base.
-- Soporte de contexto largo: 262.144 tokens nativos, extensible hasta 1.010.000.
-- Predicción multi-token (MTP) entrenada en varios pasos, orientada a decodificación especulativa y mayor throughput.
-- Compatibilidad declarada con Hugging Face Transformers, vLLM, SGLang y KTransformers.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada para esta variante.
+- Generacion de texto y razonamiento: hereda las capacidades del Qwen3.5-9B base.
+- Procesamiento de imagenes: el pipeline es image-text-to-text y el encoder de vision se mantiene en 16 bits, por lo que conserva la capacidad multimodal.
+- Codigo y matematicas: presumiblemente soportadas por el base, aunque no se detallan en la informacion disponible.
+- Tool calling / function calling: no confirmado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no disponibles.
+- Ajuste fino con adaptadores GCMP sobre la base cuantizada.
+- Servido mediante API compatible con OpenAI a traves de vLLM.
 
 ## Casos de uso
 
-- Análisis de documentos largos con imágenes: el contexto nativo de 262.144 tokens permite procesar informes, contratos o expedientes completos junto con sus figuras y tablas en una sola pasada, sin fragmentación.
-- Asistencia en investigación científica: el modelo puede resumir artículos con gráficos y ecuaciones, responder preguntas sobre figuras y contrastar resultados numéricos, aprovechando su entrenamiento en STEM y su encoder de visión.
-- Generación y revisión de código en pipelines de CI/CD: con compatibilidad con vLLM y SGLang, puede desplegarse como servicio de revisión de parches, generación de tests o explicación de diffs, siempre que se valide la calidad de la cuantización 4 bits en cada caso.
-- Atención al cliente multilingüe: los 201 idiomas declarados permiten atender consultas en múltiples mercados con un único modelo, reduciendo la necesidad de modelos por idioma.
-- Procesamiento de documentación técnica escaneada: al combinar visión y texto, puede extraer texto de capturas, diagramas y manuales y responder preguntas sobre ellos en un flujo conversacional.
-- Agentes autónomos con planificación multi-paso: el entrenamiento en entornos multi-agente y el soporte de contexto largo lo hacen adecuado para orquestar tareas que requieren mantener estado durante muchas interacciones.
-- Análisis de imágenes médicas o industriales asistido: como modelo generalista con visión, puede servir de primera capa de triaje o descripción, aunque no sustituye a modelos especializados validados clínicamente.
+- Despliegue multimodal en hardware limitado: al ocupar aproximadamente 8 GB en repositorio, permite servir un modelo de texto e imagen de 9B en GPUs de gama consumer alta, usando vLLM con el plugin CQ.
+- Asistentes con entrada de imagenes: clasificacion o descripcion de imagenes en flujos de atencion al cliente, aprovechando el encoder de vision en 16 bits.
+- Ajuste fino por dominio con GCMP: entrenar adaptadores ligeros sobre la base congelada para tareas especificas (soporte, documentacion tecnica) sin reentrenar el modelo completo.
+- Servido multi-tenant con adaptadores: un unico servidor vLLM puede atender varios adaptadores GCMP, seleccionando cada uno por nombre en la peticion, util para equipos que comparten infraestructura.
+- Prototipado rapido con API OpenAI-compatible: integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI cambiando solo la URL base.
+- Investigacion en cuantizacion: evaluar el impacto del esquema CQ frente a otros metodos de 4 bits en tareas multimodales.
+- Pipelines de vision por computadora con LLM: combinar entrada de imagen y texto para generacion de descripciones o extraccion de informacion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card del modelo base Qwen3.5-9B (no específicos de la cuantización 4 bits):
-
-| Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30BA3B-Thinking-2507 | Qwen3.5-9B | Qwen3.5-4B |
-|---|---|---|---|---|---|---|
-| MMLU-Pro | 80,8 | 74,8 | 82,7 | 80,9 | 82,5 | 79,1 |
-| MMLU-Redux | 91,0 | 87,8 | 92,5 | 91,4 | no disponible en el extracto | no disponible en el extracto |
-
-El extracto de la model card se interrumpe en la fila de MMLU-Redux, por lo que no se dispone del resto de resultados (HumanEval, GSM8K, benchmarks visuales, etc.). No se han publicado resultados de benchmarks específicos para la variante cuantizada a 4 bits en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 8,0 GB en disco; con cuantización 4 bits y overhead de activaciones y KV cache, se estima un consumo de VRAM en el rango de 8-12 GB para contextos moderados, aunque no se dispone de mediciones oficiales.
-- GPU recomendadas: para el modelo base de 9B en precisión completa se requieren GPUs de 24 GB o más (RTX 4090, A100 40 GB, H100). Para esta variante 4 bits, GPUs de consumo de 12-16 GB (RTX 4070 Ti Super, RTX 4080, RTX 4090) podrían ser suficientes para contextos cortos.
-- Cabe en GPU de consumo: probablemente sí en RTX 4090 (24 GB) y posiblemente en RTX 4080 (16 GB) con contexto reducido; verificar empíricamente dado el desajuste de parámetros reportado.
-- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang y KTransformers según la model card del base; llama.cpp y Ollama no están confirmados para este formato "CQ".
-- Latencia y throughput: no disponibles. La arquitectura híbrida con Gated DeltaNet y MTP está diseñada para alto throughput y baja latencia, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: el repositorio ocupa 8.0 GB; en ejecucion con vLLM hay que sumar overhead de KV cache y activaciones, por lo que se recomienda al menos 16 GB de VRAM para contextos moderados.
+- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) para uso individual.
+- Cabe en GPU consumer: si, en RTX 4090 y probablemente en GPUs de 16 GB con contextos cortos; en 12 GB puede ser ajustado.
+- Opciones de despliegue: vLLM con el plugin CQ (imagen Docker `thousandml/cq:4bit-main` o Training Factory instalado). No se menciona soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota para WSL2: anadir `-e VLLM_WSL2_ENABLE_PIN_MEMORY=1` al ejecutar en Windows con WSL2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-CQ-4bit (esta ficha) | 9B declarados / 2,06B en safetensors | 262.144 (ext. 1.010.000) | 82,5 (base) | Apache 2.0 | Hugging Face, 33 descargas |
-| Qwen3.5-4B | 4B | no disponible | 79,1 | Apache 2.0 | Hugging Face (oficial) |
-| Qwen3-30BA3B-Thinking-2507 | 30B (MoE) | no disponible | 80,9 | Apache 2.0 | Hugging Face (oficial) |
-| GPT-OSS-20B | 20B | no disponible | 74,8 | no disponible | no disponible |
+| Qwen3.5-9B-CQ-4bit | 9B (base), repo 8 GB | no disponible | Texto e imagen | Apache 2.0 | Hugging Face, vLLM con plugin CQ |
+| Qwen3.5-9B (base) | 9B | no disponible | Texto e imagen | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones 4-bit de Qwen3.5-9B (GPTQ/AWQ) | 9B | no disponible | Texto e imagen | Apache 2.0 | Hugging Face, vLLM estandar |
 
-La comparativa se limita a los datos presentes en la model card del base. No se dispone de información sobre licencia ni disponibilidad de GPT-OSS-20B en la documentación consultada, por lo que esos campos se marcan como no disponibles.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parámetros: la model card declara 9B, pero los safetensors del repositorio suman 2.061.668.080 parámetros. Verificar la integridad y el contenido real del checkpoint antes de usarlo.
-- Cuantización agresiva a 4 bits: puede degradar la precisión en tareas de razonamiento matemático, código y visión; no se han publicado evaluaciones de la variante cuantizada.
-- Riesgo de alucinación: inherente a los modelos generativos; en dominios especializados (medicina, derecho, finanzas) requiere verificación humana.
-- Sesgos: no se documentan sesgos específicos en la información disponible; el modelo base se entrenó con datos web a gran escala, por lo que es probable que herede sesgos sociales y culturales.
-- Idiomas: aunque el base declara 201 idiomas, la ficha del repositorio cuantizado indica "no disponibles"; el rendimiento real en idiomas minoritarios puede ser inferior al de inglés y chino.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la licencia del modelo base y las condiciones de la cuantización por parte del autor thousandml.
-- Repositorio no oficial: publicado por un tercero (thousandml), no por el equipo Qwen; sin garantías de mantenimiento ni soporte.
-- Formato "CQ": esquema de cuantización no estándar; puede no ser compatible con todas las herramientas de inferencia (llama.cpp, Ollama) sin conversión previa.
-- Contexto largo: aunque se declara extensible a 1.010.000 tokens, el rendimiento efectivo en contextos muy largos no está validado para esta variante.
+- El conteo de parametros mostrado por el Hub (2.061.668.080) no refleja el tamano real del modelo, ya que cuenta los tensores empaquetados en 4 bits; no debe usarse para estimar la capacidad del modelo.
+- La cuantizacion a 4 bits puede introducir degradaciones en tareas sensibles a la precision, aunque el umbral de -22 dB NMSE mitiga los casos mas graves.
+- Los kernels nativos de CQ requieren una verificacion de licencia de ThousandML (gratuita durante el acceso temprano), lo que introduce una dependencia de terceros en produccion.
+- El despliegue esta ligado al plugin CQ de vLLM; no se documenta soporte para otros runtimes (llama.cpp, Ollama, TGI).
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones idiomaticas especificas de esta cuantizacion.
+- La licencia Apache 2.0 cubre los pesos, pero Training Factory y los componentes CQ/GCMP tienen su propia licencia, que debe revisarse para uso comercial.
+- El modelo base Qwen3.5-9B no esta detallado en la informacion disponible; conviene consultar su model card original para conocer contexto, idiomas y limitaciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/thousandml/Qwen3.5-9B-CQ-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
-- Blog oficial Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/thousandml/Qwen3.5-9B-CQ-4bit
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio Training Factory: https://github.com/thousandml/training-factory
+- Licencia de Training Factory: https://github.com/thousandml/training-factory/blob/main/LICENSE.md
+- Issues de Training Factory: https://github.com/thousandml/training-factory/issues
+- Contacto: contact@thousandml.com

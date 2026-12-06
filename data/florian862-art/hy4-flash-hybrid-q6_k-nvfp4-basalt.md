@@ -2,120 +2,115 @@
 
 ## Resumen
 
-Hy4-flash Hybrid Q6_K/NVFP4 es un empaquetado comunitario del modelo `tencent/Hy4-flash`, un transformer multimodal con arquitectura Mixture of Experts (MoE) de 220 mil millones de parametros totales y 12 mil millones activos por token, desarrollado originalmente por Tencent. Este pack, publicado por el usuario `florian862-art`, no entrena ni modifica pesos: recuantiza selectivamente el checkpoint BF16 oficial de Tencent para el runtime Basalt, combinando expertos enrutados en Q6_K en las 25 capas MoE mas sensibles y NVFP4 en las 16 restantes.
+Hy4-flash Hybrid 25L-Q6_K / 16L-NVFP4 es un empaquetado comunitario cuantizado del modelo multimodal tencent/Hy4-flash, un transformer MoE de 220B parametros totales y 12B activos desarrollado por Tencent. Esta version, publicada por el usuario florian862-art, aplica una estrategia de cuantizacion hibrida sobre 41 capas MoE: las 25 capas mas sensibles a la cuantizacion (L01-L08 y L17-L33) se guardan en Q6_K, mientras que las 16 restantes (L09-L16 y L34-L41) permanecen en NVFP4. El resultado es un unico archivo de 169,6 GiB que mejora la fidelidad respecto al pack NVFP4 oficial manteniendo compatibilidad total con el motor Basalt.
 
-El problema que resuelve es de compromiso entre calidad y huella de memoria. El pack NVFP4 oficial ocupa 148 GiB y el Q6_K completo 184 GiB, demasiado para equipos de 192 GiB de RAM. Esta mezcla ocupa 169,6 GiB y recupera aproximadamente el 74 % de la diferencia de KLD (divergencia KL) respecto al BF16, con una velocidad de decodificacion un 20-25 % superior al Q6_K completo.
+El modelo resuelve el problema de desplegar un MoE multimodal de gran tamano en hardware de gama alta pero asequible (192 GB de RAM DDR5 mas una o dos GPUs Blackwell), ofreciendo una relacion calidad-espacio mejor que el pack oficial NVFP4. Segun las mediciones del autor, reduce la divergencia KL media un 33,1% (de 0,209 a 0,13973) y eleva el Top-1 un 3,15 puntos porcentuales (de 86,14% a 89,29%) frente a la referencia BF16.
 
-Es relevante para desarrolladores que quieran ejecutar un modelo multimodal de 220B en hardware de consumo profesional (1-2 GPU Blackwell con 16-32 GB de VRAM y 192 GB de RAM), con licencia Tencent Hy v1.0 y soporte de vision, tool calling y decodificacion especulativa mediante el drafter DFly2.
+Es relevante ahora porque demuestra que la cuantizacion selectiva por capas, guiada por un barrido de sensibilidad, permite recuperar calidad casi BF16 en modelos MoE multimodales sin requerir calibracion ni pesos de terceros, todo construido directamente desde los safetensors BF16 oficiales de Tencent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (MLA, expertos compartidos, Engram table, torre de vision SigLIP2) |
+| Arquitectura | Transformer MoE multimodal (texto + vision), 41 capas MoE |
 | Parametros totales | 220B |
 | Parametros activos | 12B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K (expertos enrutados en 25 capas), NVFP4 (expertos en 16 capas), Q8_0 (densos, proyecciones MLA/latent/shared-expert, embeddings), BF16 (cabeza de salida, vision, drafter), F8_E4M3_RAW (tabla Engram) |
-| Idiomas soportados | en, zh |
-| Licencia | Tencent Hy License, Version 1.0 (`tencent-hy-license`) |
-| Formato de pesos | `.basalt` v2 (runtime Basalt), 182.108.789.618 bytes (169,60 GiB) |
-| Numero de capas MoE | 41 (L01-L41), 512 expertos por capa |
-| Drafter especulativo | DFly2 en BF16 |
-| Torre de vision | SigLIP2 en BF16 |
-| SHA-256 | `dc7e7747f81ef6578cb238a69f82ee18c23e2d4753b1d01fd0583a4038d67319` |
+| Tipos de cuantizacion | Hibrida: Q6_K (25 capas MoE), NVFP4 (16 capas MoE), Q8_0 (proyecciones), BF16 (torre de vision SigLIP2, drafter DFly2), F8_E4M3_RAW (tabla Engram) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | tencent-hy-license (otra, no estandar) |
+| Formato de pesos | .basalt v2 (Q6_K, NVFP4, Q8_0, BF16, F8_E4M3_RAW) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `tencent/Hy4-flash` es un transformer MoE multimodal con 220B parametros totales y 12B activos, que combina atencion MLA (Multi-head Latent Attention), proyecciones de expertos compartidos, una tabla Engram de 4 capas (660M x 96 entradas) y una torre de vision SigLIP2 para entrada image-text-to-text. Incluye ademas un drafter especulativo DFly2 que permite decodificacion especulativa multi-token.
+El modelo base es un transformer con arquitectura Mixture-of-Experts de 220B parametros totales y 12B activos, con capacidad multimodal image-text-to-text. Incluye una torre de vision SigLIP2 en BF16, una tabla Engram de 59,0 GiB en E4M3, proyecciones Q8_0 y un drafter especulativo DFly2 en BF16. El empaquetado comunitario se construyo al 100% desde el checkpoint BF16 oficial de Tencent usando redondeo determinista y sin calibracion (cero pesos de terceros, cero datos de calibracion), aplicando `quantize_row_q6_K_ref` de ggml sobre las capas seleccionadas.
 
-Este pack concreto no entrena ni afina el modelo: es una recuantizacion determinista y sin calibracion realizada directamente desde los safetensors BF16 oficiales de Tencent. Las 25 capas MoE seleccionadas (L01-L08 y L17-L33) se cuantizan a Q6_K usando `quantize_row_q6_K_ref` de `ggml`; las 16 restantes (L09-L16 y L34-L41) se heredan byte a byte del pack `jesdga/Hy4-flash-Basalt` en NVFP4. La seleccion de capas se justifica con un barrido de sensibilidad de 5 bloques sobre 20 chunks de WikiText-2: L17-24 aporta -0,0434 KLD, L01-08 -0,0372, L25-33 -0,0250, mientras que L09-16 (+0,0047) y L34-41 (+0,0014) apenas pierden calidad en NVFP4. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens ni proceso de RLHF/DPO del modelo base.
+La innovacion principal de este pack es la seleccion de capas por sensibilidad: un barrido de 5 bloques contra la referencia KLD BF16 mostro que aproximadamente el 95% de la ganancia de calidad de Q6_K se concentra en tres bloques (L17-24: -0,0434 KLD; L01-08: -0,0372 KLD; L25-33: -0,0250 KLD), mientras que L09-16 (+0,0047 KLD) y L34-41 (+0,0014 KLD) permanecen practicamente sin perdida en NVFP4. El pack incluye ademas decodificacion especulativa mediante el drafter DFly2.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multirrotacion en ingles y chino.
-- Procesamiento multimodal image-text-to-text mediante la torre SigLIP2 en BF16.
-- Razonamiento multi-paso y soporte de agentes (arquitectura MoE con expertos compartidos y atencion MLA).
-- Decodificacion especulativa integrada mediante drafter DFly2, que acelera la generacion en modo `--spec`.
-- Inferencia con KV cache en fp8 (`--kv fp8`).
-- Capacidad de ejecucion en modo multi-GPU con reparto ponderado por `blob_bytes` (PR #938 de Basalt).
-- Kernel CPU AVX2/AVX-512 multi-token para expertos Q6_K, compatible con AMD e Intel.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en ingles y chino.
+- Procesamiento multimodal image-text-to-text mediante la torre de vision SigLIP2.
+- Razonamiento multi-paso y uso en agentes (soporte de decodificacion especulativa via DFly2).
+- Inferencia con memoria externa mediante tabla Engram mapeada en NVMe.
+- Compatibilidad con kernels AVX2 / AVX-512 para expertos en CPU (PR #955).
+- Soporte de split multi-GPU con balanceo ponderado por `blob_bytes` (PR #938).
+- Capacidades de codigo y matematicas: no confirmadas explicitamente en la informacion disponible.
+- Tool calling / function calling: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con 43-70 t/s de generacion en 2x RTX 5070 Ti y 192 GB de RAM, el modelo puede mantener sesiones de programacion interactivas sin depender de la nube, usando el drafter DFly2 para reducir latencia.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o formularios escaneados combinando la torre SigLIP2 con el razonamiento del MoE.
-- Despliegue en estaciones de trabajo de gama alta: cabe en 1x RTX 5090 (32 GB) o 2x RTX 5070 Ti (16 GB cada una) con 192 GiB de RAM DDR5, lo que habilita prototipos de 220B en hardware no-datacenter.
-- Evaluacion comparativa de cuantizaciones: util como referencia para medir KLD frente a BF16 (0,13973 de media en 100 chunks) y validar recetas de cuantizacion hibrida en pipelines de investigacion.
-- Generacion de texto largo en ingles y chino: el modelo base esta orientado a ambos idiomas, por lo que sirve para redaccion, resumen y traduccion bidireccional en entornos bilingues.
-- Servicio de inferencia con vLLM o llama.cpp: aunque el formato nativo es `.basalt`, el modelo base puede desplegarse con otros runtimes si se dispone del checkpoint original; este pack esta pensado para Basalt.
-- Experimentacion con decodificacion especulativa: el drafter DFly2 incluido permite medir el impacto de `--spec 8` en throughput sobre hardware consumer.
+- Despliegue de un MoE multimodal de 220B en un servidor de gama alta con 192 GB de RAM DDR5 y una o dos GPUs Blackwell (por ejemplo, 2x RTX 5070 Ti 16 GB o 1x RTX 5090 32 GB), donde el pack Q6_K completo de 184 GiB no cabria.
+- Sustitucion del pack NVFP4 oficial en pipelines existentes de Basalt: al ser 100% compatible con el formato `.basalt` v2 estandar, se puede intercambiar sin parchear el motor, obteniendo un 33,1% menos de KLD medio.
+- Procesamiento de documentos con imagenes y texto en ingles o chino: la torre SigLIP2 en BF16 permite tareas image-text-to-text con fidelidad de pesos de vision intacta.
+- Investigacion en cuantizacion de MoE: el pack sirve como referencia reproducible de cuantizacion selectiva por capas construida directamente desde BF16, util para comparar estrategias de sensibilidad.
+- Inferencia con contexto largo asistida por memoria externa: la tabla Engram de 59,0 GiB mapeada en NVMe permite ampliar capacidad efectiva sin consumir RAM cargada.
+- Servicio de agentes multi-paso: el drafter especulativo DFly2 en BF16 acelera la generacion en cargas interactivas donde la latencia importa.
+- Evaluacion comparativa de calidad de cuantizacion: los datos de KLD y Top-1 publicados permiten auditar el impacto de la cuantizacion hibrida frente a BF16.
 
 ## Benchmarks y rendimiento
 
-Calidad medida con `basalt-bench --kld 100 --kld-base hy4flash-bf16-base.kld` (T=1, PPL base 18,4162, `--gpu-mode split --kv fp8`) sobre 2x RTX 5070 Ti 16 GB + Intel Core Ultra 7 270K Plus + 192 GB DDR5:
+Medido con `basalt-bench --kld 100 --kld-base hy4flash-bf16-base.kld` (T=1, PPL base 18,4162, `--gpu-mode split --kv fp8`) sobre 2x RTX 5070 Ti 16 GB, Intel Core Ultra 7 270K Plus (24 nucleos) y 192 GB DDR5, con 100 chunks y 25.500 filas frente a BF16:
 
-| Pack (100 chunks, 25.500 filas vs BF16) | Tamano | KLD medio | KLD mediana | p99 KLD | Top-1 | Media \|dlogp\| |
-|---|---:|---:|---:|---:|---:|---:|
-| NVFP4 oficial (`docs/precision/hy4-flash.md`) | 148,0 GiB | 0,209 | no disponible | ~3,21 | 86,14 % | no disponible |
-| Este pack (25L Q6_K / 16L NVFP4) | 169,6 GiB | 0,13973 (-33,1 %) | 0,01590 | 2,4752 | 89,29 % (+3,15 pp) | 0,21104 |
+| Pack | Tamano en disco | Cargado en RAM (total) | KLD media | KLD mediana | KLD p99 | Top-1 | \|dlogp\| media |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Hy4-flash-NVFP4 oficial | 147,8 GiB | 77,8 GiB (85,4) | 0,209 | no disponible | ~3,21 | 86,14% | no disponible |
+| Este pack (25L Q6_K / 16L NVFP4) | 169,6 GiB | 100,0 GiB (107,2) | 0,13973 (-33,1%) | 0,01590 | 2,4752 | 89,29% (+3,15 pp) | 0,21104 |
 
 Barrido de sensibilidad por bloques (20 chunks WikiText-2, `--kv fp8`):
 
-| Bloque de capas | Delta KLD | Formato final |
+| Bloque de capas | Delta KLD | Tratamiento |
 |---|---:|---|
 | L17-24 | -0,0434 | Q6_K |
-| L01-08 | -0,0372 | Q6_K |
+| L01-08 | -0,0372 (L05-08: -0,0330) | Q6_K |
 | L25-33 | -0,0250 | Q6_K |
 | L09-16 | +0,0047 | NVFP4 |
 | L34-41 | +0,0014 | NVFP4 |
 
-Rendimiento de referencia (2x RTX 5070 Ti 16 GB + 192 GB DDR5, `--gpu-mode split --kv fp8 --spec 8`):
-
-| Metrica | Valor |
-|---|---|
-| `pp16384` (prefill) | 1.499 t/s |
-| `tg` conversacional | 43 t/s |
-| `tg` estructurado | 70 t/s |
-| `tg` prosa | 49 t/s |
-| Sesiones de codigo en vivo | ~45-52 t/s |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM: 192 GiB recomendados (el pack ocupa 169,6 GiB en disco y debe residir parcialmente en memoria del sistema).
-- VRAM: 1-2 GPU NVIDIA Blackwell; ejemplos citados: 2x RTX 5070 Ti 16 GB o 1x RTX 5090 32 GB.
-- No cabe en GPUs consumer de gama media (RTX 4060/4070) ni en configuraciones con menos de 192 GiB de RAM.
-- CPU: se recomienda AVX2 o AVX-512 (Intel Core Ultra 7 270K Plus usado en las pruebas) para el kernel multi-token Q6_K.
-- Despliegue: runtime Basalt con `--gpu-mode split`, reparto dinamico por `blob_bytes` (PR #938) y `--kv fp8`. Otros runtimes (vLLM, llama.cpp, Ollama, TGI) no estan soportados para este formato `.basalt`.
-- Latencia y throughput: prefill 1.499 t/s, generacion 43-70 t/s segun tarea (ver tabla de benchmarks).
+- RAM del sistema: recomendado 192 GB (128 GB es ajustado); RAM cargada de 100,0 GiB mas ~7,2 GiB en GPU (107,2 GiB total).
+- Almacenamiento: 169,6 GiB para el archivo `.basalt` mas 59,0 GiB de tabla Engram mapeada en NVMe SSD.
+- GPUs recomendadas: NVIDIA Blackwell, por ejemplo 2x RTX 5070 Ti 16 GB o 1x RTX 5090 32 GB, en modo `--gpu-mode split`.
+- Cabe en GPU de consumo: si, en configuraciones Blackwell de 16-32 GB combinadas con 192 GB de RAM DDR5.
+- Opciones de despliegue: motor Basalt (formato `.basalt` v2 nativo); no compatible con vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
+- Aceleracion en CPU: kernels AVX2 / AVX-512 multi-token para expertos Q6_K (PR #955), utiles ante fallos de cache en CPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Hy4-flash Hybrid Q6_K/NVFP4 (este pack) | 220B | 12B | no disponible | Tencent Hy v1.0 | `.basalt` | 169,6 GiB, KLD 0,13973, Top-1 89,29 % |
-| Hy4-flash NVFP4 oficial | 220B | 12B | no disponible | Tencent Hy v1.0 | `.basalt` | 148,0 GiB, KLD 0,209, Top-1 86,14 % |
-| Hy4-flash Q6_K completo (41 capas) | 220B | 12B | no disponible | Tencent Hy v1.0 | `.basalt` | 184 GiB, no cabe en 192 GiB RAM |
-| Hy4-flash BF16 (original) | 220B | 12B | no disponible | Tencent Hy v1.0 | safetensors | Referencia de calidad, PPL 18,4162 |
+| Modelo / pack | Parametros | Contexto | Calidad (KLD media / Top-1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este pack (25L Q6_K / 16L NVFP4) | 220B total / 12B activos | no disponible | 0,13973 / 89,29% | tencent-hy-license | Comunidad, Basalt |
+| Hy4-flash-Hybrid 25L-Q5_K / 16L-Q4_K-Q5_K | 220B total / 12B activos | no disponible | 0,14435 / 88,86% | tencent-hy-license | Comunidad, Basalt |
+| Hy4-flash-NVFP4 oficial | 220B total / 12B activos | no disponible | 0,209 / 86,14% | tencent-hy-license | Oficial, Basalt |
+| Hy4-flash-Hybrid 25L-Q4_K / 16L-Q3_K (compacto) | 220B total / 12B activos | no disponible | 0,23735 / 85,08% | tencent-hy-license | Comunidad, Basalt |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Es un repack no oficial: no esta afiliado ni respaldado por Tencent ni por el equipo de Basalt.
-- Requiere el runtime Basalt y el formato `.basalt` v2; no es compatible con vLLM, llama.cpp, Ollama ni TGI sin conversion adicional.
-- La licencia Tencent Hy v1.0 impone restricciones de uso comercial; es necesario revisar el texto completo antes de desplegar en produccion.
-- La cuantizacion introduce divergencia respecto al BF16 (KLD medio 0,13973, p99 2,4752), con impacto potencial en tareas de alta precision.
-- El modelo base puede alucinar y presentar sesgos; no se han publicado evaluaciones de sesgo en la informacion disponible.
-- El tamano de 169,6 GiB exige 192 GiB de RAM; configuraciones menores no son viables.
-- La fecha de creacion (2026-11-29) y el ecosistema Basalt sugieren un proyecto reciente con posible inestabilidad en kernels y herramientas.
-- No se dispone de informacion sobre tool calling, function calling ni longitud de contexto del modelo base.
+- Licencia tencent-hy-license (no estandar): revisar los terminos antes de cualquier uso comercial, ya que no es una licencia open source convencional.
+- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea limitado.
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion anade divergencia respecto a BF16 (KLD p99 de 2,4752, Top-1 del 89,29%), por lo que no es una replica exacta del modelo original.
+- Requiere hardware especifico: 192 GB de RAM DDR5 y GPUs Blackwell; no es desplegable en configuraciones consumer convencionales ni en motores estandar como vLLM o llama.cpp.
+- Dependencia del motor Basalt y de sus versiones `main` o releases `> v0.6.2`; el rendimiento en CPU requiere kernels AVX2/AVX-512.
+- Es un empaquetado comunitario no oficial, no validado por Tencent; la calidad de las mediciones proviene del propio autor.
+- El uso de NVMe para la tabla Engram puede introducir latencia adicional en accesos no cacheados.
+- Contexto maximo no documentado: no se puede garantizar el comportamiento en ventanas largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt
-- Modelo base original: https://huggingface.co/tencent/Hy4-flash
+- Hugging Face del pack: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt
+- Modelo base oficial: https://huggingface.co/tencent/Hy4-flash
+- Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
 - Pack Basalt de referencia: https://huggingface.co/jesdga/Hy4-flash-Basalt
-- Licencia Tencent Hy v1.0: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
-- Aviso de atribucion: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt/blob/main/NOTICE
-- Repositorio del runtime Basalt: https://github.com/jesdga95/basalt
+- Pack hermano Q5_K/Q4_K: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q5_K-Q4_K-Basalt
+- Pack compacto Q4_K/Q3_K: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q4_K-Q3_K-Basalt
+- Repositorio Basalt: https://github.com/jesdga95/basalt
+- Documentacion del modelo en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/hy4-flash.md#community-hybrid-packs
+- Informe de precision: https://github.com/jesdga95/basalt/blob/main/docs/precision/hy4-flash.md#hybrid-k-quant-packs
+- PR #955 (kernels AVX2 K-quant): https://github.com/jesdga95/basalt/pull/955
+- PR #938 (split balanceado): https://github.com/jesdga95/basalt/pull/938
+- PR #1239: https://github.com/jesdga95/basalt/pull/1239
+- PR #1225 (fix split 64 GB): https://github.com/jesdga95/basalt/pull/1225

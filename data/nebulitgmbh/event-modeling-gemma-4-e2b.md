@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Event Modeling assistant (Gemma 4 E2B, fine-tuned) es un ajuste fino por LoRA fusionado a bf16 sobre `google/gemma-4-E2B-it`, desarrollado por nebulitgmbh. El modelo está especializado en la metodología de Event Modeling y Event Sourcing: genera JSON de modelos de dominio (comandos, eventos, read models, pantallas, automatizaciones y escenarios Given/When/Then) y explica el propio método. Su pipeline declarado es `image-text-to-text`, por lo que hereda la entrada multimodal del modelo base.
+Event-modeling-gemma-4-e2b es un ajuste fino (fine-tune) experimental del modelo Gemma 4 E2B-it de Google, desarrollado por nebulitgmbh. Su proposito concreto es asistir en Event Modeling, una tecnica de diseno de software basada en event sourcing que modela sistemas como secuencias de comandos, eventos, modelos de lectura, pantallas y automatizaciones. El modelo explica conceptos de Event Modeling y genera JSON estructurado conforme al esquema de Event Modeling, incluyendo escenarios Given/When/Then.
 
-El modelo cuenta con 5.104.297.539 parámetros reales según los pesos en safetensors y un repositorio de 10,6 GB. Es un ajuste experimental y borrador privado, según indica el propio autor, con una pérdida en validación (held-out loss) de 0,715 y un 88 % de prompts JSON normales que producen modelos válidos según el esquema, con fallos puntuales en campos obligatorios ausentes.
+Tecnicamente se trata de un LoRA fusionado a bf16 sobre el modelo base, con 5.104.297.539 parametros totales segun los pesos en safetensors. El repositorio ocupa 10,6 GB e incluye tambien la carpeta `adapter/` con el adaptador LoRA sin fusionar. Es un modelo multimodal de tipo image-text-to-text, heredando las capacidades de vision del Gemma 4 E2B-it original.
 
-Su relevancia es acotada: no es un modelo generalista, sino una herramienta vertical para equipos que aplican Event Modeling y necesitan generar artefactos estructurados de forma asistida. La recomendación del autor es usar decodificación JSON restringida para la salida del modelo.
+Su relevancia es acotada pero clara: cubre un nicho muy especifico (documentacion y generacion de artefactos de Event Modeling) con un modelo pequeno que puede ejecutarse en hardware modesto, incluso en navegador mediante la build WebLLM/MLC publicada en un repositorio aparte. Es una herramienta de asistencia especializada, no un modelo de proposito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4 E2B; ajuste LoRA fusionado a bf16 |
-| Parámetros totales | 5.104.297.539 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), basada en Gemma 4 E2B; LoRA fusionado a bf16 |
+| Parametros totales | 5.104.297.539 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors bf16; el autor menciona un build WebLLM/MLC en progreso) |
+| Tipos de cuantizacion | bf16 (pesos fusionados); version cuantizada q4f16_1 para MLC/WebLLM en repositorio aparte |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (transformers); carpeta `adapter/` con el adaptador LoRA |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); build MLC/WebLLM en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it`, un transformer multimodal de la familia Gemma 4 con capacidad de entrada de imagen y texto. Sobre esa base se aplicó un ajuste fino mediante LoRA, posteriormente fusionado a bf16 para su distribución como pesos completos. El repositorio conserva además el adaptador LoRA original en la carpeta `adapter/`, lo que permite reutilizarlo sobre el modelo base.
+El modelo parte de google/gemma-4-E2B-it, un transformer multimodal que acepta texto e imagenes como entrada. Sobre el se aplico un ajuste fino con LoRA que posteriormente se fusiono en los pesos base en bf16. El repositorio conserva ademas el adaptador LoRA original en la carpeta `adapter/`, lo que permite reutilizarlo sobre el modelo base sin necesidad de cargar los pesos fusionados.
 
-Los datos de entrenamiento no están detallados en la información disponible: no se especifica el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO. El autor indica que el ajuste se realizó sobre material de Event Modeling, cubriendo generación de JSON de modelos (comandos, eventos, read models, pantallas, automatizaciones y escenarios Given/When/Then) y explicaciones del método. El resultado de validación reportado es una pérdida de 0,715 y una tasa de validez de esquema del 88 % en prompts JSON normales. Como innovación operativa, el autor recomienda decodificación JSON restringida para forzar la conformidad con el esquema.
+El entrenamiento utilizo aproximadamente 3.250 ejemplos: material sobre habilidades de Event Modeling, tableros y escritos largos del autor, paginas publicas de eventmodelers.ai, el esquema JSON de Event Modeling y ejemplos generados por plantilla a partir de tableros de muestra. Algunas respuestas fueron redactadas con Claude y GLM-5.3-Flash y filtradas mediante un validador de esquema. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO. La perdida en el conjunto de validacion retenido fue de 0,715.
 
 ## Capacidades
 
-- Generación de JSON estructurado para modelos de Event Modeling: comandos, eventos, read models, pantallas y automatizaciones.
-- Generación de escenarios Given/When/Then a partir de la descripción del dominio.
-- Explicación del método de Event Modeling y de conceptos de Event Sourcing.
-- Entrada multimodal imagen-texto heredada del modelo base Gemma 4 E2B-it.
-- Conversación multi-turno (tag `conversational`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue gestionado.
-- Soporte de decodificación JSON restringida recomendado por el autor para garantizar validez de esquema.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible en la información proporcionada.
+- Generacion de texto conversacional orientada a explicar conceptos de Event Modeling.
+- Generacion de JSON estructurado de modelos de Event Modeling: comandos, eventos, modelos de lectura, pantallas y automatizaciones.
+- Generacion de escenarios Given/When/Then.
+- Procesamiento de entradas image-text-to-text, heredado del modelo base Gemma 4 E2B-it.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo esta orientado a tareas acotadas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidad especial: build cuantizada q4f16_1 para ejecucion en navegador via WebLLM/MLC.
 
 ## Casos de uso
 
-- Generación asistida de modelos de dominio: a partir de una descripción textual de un proceso de negocio, el modelo produce el JSON con comandos, eventos y read models, que luego se valida contra un esquema con decodificación restringida.
-- Documentación de escenarios de aceptación: el modelo convierte historias de usuario en escenarios Given/When/Then listos para incorporar a la suite de tests.
-- Diseño de pantallas y automatizaciones: dado un flujo de eventos, propone las pantallas de lectura y las automatizaciones reactivas correspondientes, acelerando la fase de diseño en talleres de Event Modeling.
-- Formación de equipos: el modelo explica el método y sus artefactos, sirviendo como asistente de onboarding para desarrolladores nuevos en Event Sourcing.
-- Revisión de consistencia de modelos existentes: se le puede pedir que contraste un modelo JSON con las reglas del método y señale comandos sin eventos asociados o read models huérfanos, usando validación de esquema para descartar salidas inválidas.
-- Prototipado rápido de APIs de escritura: los comandos generados pueden transformarse en borradores de endpoints y contratos de eventos para un pipeline de CI/CD, siempre con revisión humana dado el estado experimental del modelo.
-- Extracción de información desde diagramas: gracias a la entrada image-text-to-text, puede recibir una captura de un diagrama de Event Modeling y generar la representación JSON equivalente (capacidad heredada del modelo base, no validada específicamente en el ajuste según la información disponible).
+- Documentacion de arquitectura de software: el modelo puede explicar los conceptos de Event Modeling (comandos, eventos, modelos de lectura) a equipos que adoptan event sourcing, usando su entrenamiento especifico sobre el dominio.
+- Generacion de esquemas JSON de tableros de Event Modeling: dado un dominio de negocio descrito en lenguaje natural, produce un JSON conforme al esquema, util para alimentar herramientas de modelado o repositorios de documentacion.
+- Creacion de escenarios Given/When/Then: a partir de un flujo descrito, genera escenarios de aceptacion que pueden incorporarse a suites de pruebas de comportamiento (BDD).
+- Asistencia en talleres de Event Storming/Event Modeling: el modelo actua como apoyo para estructurar el resultado de una sesion en artefactos formales, reduciendo el trabajo manual de transcripcion.
+- Prototipado rapido de especificaciones: equipos que necesitan un borrador de modelo de eventos antes de una revision humana pueden obtener una primera version validable contra el esquema.
+- Despliegue en navegador para demos y formacion: gracias a la build q4f16_1 para WebLLM/MLC, puede integrarse en una aplicacion web educativa sobre Event Modeling sin infraestructura de servidor GPU.
+- Preprocesamiento en pipelines de documentacion: integrado via transformers, puede generar JSON que luego se valide y se incorpore a un repositorio de especificaciones de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de evaluación reportado por el autor es la pérdida en validación (held-out loss) de 0,715 y una tasa del 88 % de modelos JSON válidos según esquema en prompts JSON normales.
+Los unicos datos publicados por el autor son indicativos y de muestras pequenas:
 
-| Métrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Held-out loss | 0,715 |
-| Prompts JSON con modelo válido según esquema | 88 % |
-| Fallos observados | Campos obligatorios ausentes en algunos casos |
+| Perdida en validacion retenida | 0,715 |
+| Prompts "escribe el JSON del modelo" con JSON valido segun esquema | 22 de 25 (88%) |
+| Fallos en generacion JSON | Campos obligatorios ausentes, valores de enum incorrectos |
+| Bucles de repeticion con decodificacion greedy | 6 de 30 preguntas nuevas |
+| Bucles de repeticion con muestreo | 0 de 30 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 10,2 GB solo para pesos (5,1 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- En cuantización de 8 bits: alrededor de 5,1 GB de pesos; en 4 bits: alrededor de 2,6 GB (estimaciones teóricas, no verificadas para este modelo).
-- GPU recomendadas: A100 o H100 para despliegue en producción con bf16 y concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) para uso individual en bf16.
-- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más en bf16 (RTX 4080, RTX 4090, RTX 3090); en 8 bits podría caber en 8-12 GB, aunque no hay datos publicados de cuantización para este ajuste.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según el tag del repositorio; el autor menciona un build WebLLM/MLC en progreso. vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 10-11 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 16 GB o mas.
+- VRAM estimada en q4f16_1: aproximadamente 2,5-3 GB para pesos, adecuado para ejecucion en navegador o GPUs de gama media.
+- GPU recomendadas: A100 o H100 para despliegues de servidor en bf16; RTX 4090 o RTX 3090 para estaciones de trabajo; GPUs consumer con 8-16 GB para la version cuantizada.
+- Cabe en GPU consumer: si, en bf16 con 16 GB (RTX 4080/4090, RTX A4000 16 GB) y en cuantizacion q4f16_1 en GPUs de 4-8 GB o via WebLLM en navegador.
+- Opciones de despliegue: transformers (libreria indicada en el repositorio), vLLM y TGI como opciones plausibles para safetensors, llama.cpp si se generan GGUF (no publicado), WebLLM/MLC mediante el repositorio q4f16_1.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nebulitgmbh/event-modeling-gemma-4-e2b | 5,10 B | no disponible | Event Modeling / Event Sourcing (LoRA fusionado) | no disponible | Hugging Face, 0 descargas |
-| google/gemma-4-E2B-it (modelo base) | no disponible en la información | no disponible | Propósito general multimodal | no disponible en la información | Hugging Face |
-| Alternativas especializadas en generación de JSON de dominio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| nebulitgmbh/event-modeling-gemma-4-e2b | 5,1 B | no disponible | Fine-tune especializado en Event Modeling | Apache 2.0 | Hugging Face |
+| google/gemma-4-E2B-it | no disponible | no disponible | Modelo base multimodal de proposito general | Apache 2.0 | Hugging Face |
+| Gemma 4 E2B original (sin ajuste) | no disponible | no disponible | Proposito general | Apache 2.0 | Hugging Face |
 
-No se dispone de información sobre otros ajustes finos comparables en la misma categoría (asistentes de Event Modeling) en la información proporcionada.
+No se dispone de informacion sobre otros fine-tunes comparables de Event Modeling en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado experimental y borrador privado según el propio autor: no apto para producción sin validación adicional.
-- Tasa de validez de esquema del 88 %: aproximadamente uno de cada ocho prompts JSON produce salidas con campos obligatorios ausentes. Es imprescindible usar decodificación JSON restringida y validación posterior.
-- Sesgos conocidos: no disponible en la información proporcionada; al heredar el modelo base Gemma, pueden persistir sesgos de dicho modelo.
-- Riesgo de alucinación: presente, especialmente en explicaciones del método y en la generación de campos no cubiertos por el esquema.
-- Limitaciones de contexto e idioma: no disponibles; el ajuste se documenta en inglés y no se especifica cobertura multilingüe.
-- Licencia no disponible: no se puede confirmar el uso comercial. Debe verificarse la licencia del modelo base Gemma 4 y la del ajuste antes de cualquier despliegue comercial.
-- Sin descargas ni likes en el momento de la consulta: ecosistema de validación mínimo por parte de la comunidad.
-- El pipeline declarado es image-text-to-text, pero no hay evidencia de que las capacidades de visión hayan sido evaluadas tras el ajuste.
+- Debil en preguntas de opinion y conocimiento general; puede afirmar definiciones de forma segura pero incorrecta (el autor documenta una confusion entre modelos de lectura y proyecciones en una prueba).
+- Riesgo de alucinacion en terminologia del dominio: validar siempre el JSON generado contra el esquema o usar decodificacion restringida por esquema.
+- Tendencia a bucles de repeticion con decodificacion greedy; se recomienda `repetition_penalty` en torno a 1,05 o muestreo.
+- Modelo pequeno entrenado con un dataset pequeno (unos 3.250 ejemplos); no sustituye al libro ni a la documentacion oficial de Event Modeling.
+- Calidad del JSON medida en el 88% de los casos en una muestra de 25 prompts; el 12% restante presento campos ausentes o enums incorrectos.
+- Idiomas soportados no documentados; el material de entrenamiento parece centrado en ingles.
+- Licencia Apache 2.0, que permite uso comercial, pero al ser una version modificada de los pesos de Gemma 4 conviene revisar los terminos de la licencia original de Google.
+- Modelo marcado como experimental; no recomendado como componente critico de produccion sin validacion y supervision humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nebulitgmbh/event-modeling-gemma-4-e2b
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Adaptador LoRA: carpeta `adapter/` dentro del repositorio del modelo
-- Paper, blog, repositorio o demo adicionales: no disponible en la información proporcionada
+- Build cuantizada para WebLLM/MLC: https://huggingface.co/nebulitgmbh/event-modeling-gemma-4-e2b-q4f16_1-MLC
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Eventmodelers.ai: https://eventmodelers.ai

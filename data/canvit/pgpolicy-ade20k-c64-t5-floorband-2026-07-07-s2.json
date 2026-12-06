@@ -48,5 +48,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Les services du compte ameli, votre espace personnel sécurisé",
+      "url": "https://www.ameli.fr/assure/remboursements/suivre-remboursements/compte-ameli-connexion-services",
+      "snippet": "Sep 17, 2026 · Pour accéder à tous les services du compte ameli, créez un compte ou connectez-vous sur votre compte ameli. Et …Read more"
+    },
+    {
+      "title": "Création de votre compte ameli et connexion : mode d’emploi",
+      "url": "https://www.ameli.fr/assure/remboursements/suivre-remboursements/se-connecter-compte-ameli",
+      "snippet": "Feb 10, 2026 · Vous trouverez sur cette page toutes les informations nécessaires pour créer un compte ameli et pour vous y …Read more"
+    }
+  ]
 }

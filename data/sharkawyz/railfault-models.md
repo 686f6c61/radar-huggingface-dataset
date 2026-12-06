@@ -2,48 +2,52 @@
 
 ## Resumen
 
-RailFault AI es un repositorio de modelos en formato ONNX publicado por el usuario Sharkawyz bajo el identificador `Sharkawyz/railfault-models`. Segun la model card, agrupa modelos orientados a tres tareas de vision por computador en el ambito ferroviario: deteccion de defectos en la via, alertas de obstaculos sobre el rail y clasificacion de espacio aereo (drones). El repositorio tiene un tamano de 0,1 GB, lo que sugiere pesos ligeros pensados para ejecucion en el navegador.
+RailFault AI models es una colección de modelos ONNX publicada por el usuario Sharkawyz (Hugging Face) orientada a la inspección ferroviaria asistida por visión artificial y a la detección de objetos aéreos. No se trata de un modelo de lenguaje, sino de un conjunto de siete artefactos ONNX que cubren tareas de detección de defectos en vía, detección de obstáculos, clasificación de escenas ferroviarias, detección de objetos en vuelo y clasificación del tipo de dron. Los modelos están pensados para ejecutarse en el navegador mediante onnxruntime-web, lo que explica el formato y el tamaño contenido del repositorio (0,2 GB).
 
-La propuesta tecnica del autor es la inferencia en el propio navegador del visitante, usando WebGPU cuando esta disponible y WebAssembly como alternativa. Este enfoque elimina la necesidad de backend de inferencia y reduce la latencia de red, aunque limita el tamano y la complejidad de los modelos desplegables.
+El paquete incluye detectores basados en la familia YOLO, un clasificador de escenas de cuatro clases, un subclasificador EfficientNet-B0 para distinguir ala fija de cuadricóptero y un clasificador temporal LSTM que aprovecha el movimiento del objeto rastreado para desambiguar entre dron, ave, avión y helicóptero. Esta combinación sugiere un pipeline de seguridad ferroviaria con componente de vigilancia aérea, probablemente asociado a una demo web.
 
-No se dispone de informacion sobre arquitectura, parametros, contexto, licencia, idiomas ni resultados de benchmarks. El repositorio no registra descargas ni likes en el momento de la consulta, y la model card se limita a una descripcion funcional de una linea.
+La relevancia es acotada: se publica sin model card extensa, sin métricas de entrenamiento ni información sobre datasets, y con cero likes y 74 descargas en el momento de la consulta. Resulta útil como referencia de despliegue ONNX en cliente, pero no como modelo de propósito general ni como base para evaluaciones comparativas estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Colección heterogénea: detectores YOLO (defect, detector, airborne), clasificador de escenas (no especificado), EfficientNet-B0 (drone_subclf), LSTM (lstm_temporal) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelos de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | ONNX |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (los artefactos se distribuyen ya en ONNX; no se documentan variantes) |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | ONNX (ejecutable con onnxruntime-web) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna de los modelos (tipo de red, backbone, cabezas de deteccion o clasificacion). El unico dato tecnico disponible es el formato de despliegue: pesos ONNX ejecutables mediante WebGPU o WebAssembly en el navegador.
+El repositorio agrupa siete ficheros ONNX con funciones diferenciadas. `defect.onnx` es un detector YOLO de una clase para defectos de vía; `detector.onnx` es un YOLO de seis clases para obstáculos; `scene_classifier.onnx` clasifica escenas ferroviarias en cuatro clases; `airborne.onnx` detecta avión, ave, dron y helicóptero; `drone_subclf.onnx` usa EfficientNet-B0 para separar ala fija de cuadricóptero; y `lstm_temporal.onnx` clasifica el objeto rastreado a partir del movimiento en una secuencia. El fichero `config.json` acompaña a los pesos con nombres de clase, umbrales y ajustes de preprocesado.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el numero de imagenes, la composicion del dataset, las clases de defectos ferroviarios cubiertas ni si se aplicaron tecnicas de aumento de datos o ajuste fino. No hay referencia a papers, informes tecnicos ni procesos de validacion.
+No se documentan en la información disponible el número de parámetros por modelo, los volúmenes ni la composición de los datasets de entrenamiento, las técnicas de aumento de datos, el régimen de fine-tuning ni si hubo etapas de destilación o cuantización previas a la exportación a ONNX. Tampoco se especifica la variante concreta de YOLO (v5, v8, v11 u otra) ni la resolución de entrada, aunque el uso de onnxruntime-web y el tamaño total del repositorio apuntan a variantes ligeras aptas para inferencia en cliente.
 
 ## Capacidades
 
-- Deteccion de defectos en la via ferroviaria (track-defect detection), segun la descripcion de la model card.
-- Alertas de obstaculos sobre el rail (obstacle-on-rail alerts).
-- Clasificacion de espacio aereo orientada a drones (airspace classification).
-- Inferencia en navegador con WebGPU y fallback a WebAssembly.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se documenta vision multimodal generativa: las tareas descritas son de vision por computador clasica (deteccion y clasificacion).
+- Detección de defectos en vía ferroviaria con un detector YOLO de una sola clase.
+- Detección de obstáculos en el entorno ferroviario con un detector YOLO de seis clases.
+- Clasificación de escenas ferroviarias en cuatro categorías.
+- Detección de objetos aéreos: avión, ave, dron y helicóptero.
+- Subclasificación del tipo de dron (ala fija frente a cuadricóptero) mediante EfficientNet-B0.
+- Clasificación temporal basada en movimiento para desambiguar dron, ave, avión y helicóptero sobre un objeto previamente rastreado.
+- Ejecución en navegador mediante onnxruntime-web, sin backend de servidor.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto; no es un modelo lingüístico.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Inspeccion visual de infraestructura ferroviaria: el modelo podria procesar imagenes capturadas por trenes de auscultacion o drones y marcar tramos con posibles defectos en la via, reduciendo la revision manual de grandes volumenes de fotogramas.
-- Demo interactiva en navegador: al ejecutarse con WebGPU/WASM, permite desplegar una pagina estatica (por ejemplo en Hugging Face Spaces con SDK static) donde el visitante sube una imagen y obtiene la deteccion sin backend.
-- Alertas de obstaculos en pasos a nivel o tramos criticos: integrado en un sistema de camaras fijas, podria disparar avisos cuando detecta objetos sobre la via.
-- Vigilancia de espacio aereo con drones: clasificacion de imagenes para distinguir presencia de aeronaves no tripuladas en entornos ferroviarios o industriales.
-- Prototipado rapido sin infraestructura GPU: util para equipos que quieran validar un pipeline de vision ferroviaria antes de invertir en servidores de inferencia.
-- Educacion y demostraciones tecnicas: ejemplo de despliegue ONNX en navegador con WebGPU para cursos o talleres de vision por computador.
+- Inspección automática de vía: `defect.onnx` se integra en un pipeline de captura de vídeo a bordo o en dron para marcar tramos con posibles defectos y priorizar la revisión manual por parte de los equipos de mantenimiento.
+- Detección de obstáculos en el entorno ferroviario: `detector.onnx` permite alertar sobre elementos que invaden la plataforma o la vía en sistemas de vigilancia con cámara fija, con seis clases configurables desde `config.json`.
+- Clasificación de escenas para enrutado de modelos: `scene_classifier.onnx` puede actuar como etapa previa que decide qué detector aplicar (vía, estación, túnel, etc.) y así reducir cómputo en despliegues embebidos.
+- Vigilancia de espacio aéreo próximo a infraestructura ferroviaria: `airborne.onnx` detecta aeronaves, aves, drones y helicópteros en las inmediaciones de la vía, útil en entornos de aeropuerto o de operación con drones.
+- Discriminación de dron frente a fauna: la combinación de `airborne.onnx`, `drone_subclf.onnx` y `lstm_temporal.onnx` permite reducir falsos positivos por aves usando el tipo de dron y la coherencia temporal del movimiento del objeto rastreado.
+- Demo web interactiva: el conjunto está diseñado para cargarse con onnxruntime-web, de modo que un equipo puede publicar una demo de inspección ferroviaria que se ejecute íntegramente en el navegador del usuario, sin enviar imágenes a un servidor.
+- Prototipado rápido en cliente: sirve como base para validar la viabilidad de un producto de visión antes de invertir en infraestructura de inferencia en servidor.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 0,1 GB, por lo que los pesos son muy ligeros y probablemente quepan en memoria de cualquier GPU integrada o discreta.
-- GPU recomendadas: no disponible. Al ejecutarse en navegador, depende de la GPU del cliente; WebGPU requiere navegadores compatibles (Chrome/Edge recientes) y hardware con soporte.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del repositorio, aunque no hay datos oficiales de latencia ni consumo.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU/WASM) en el navegador; tambien podria ejecutarse en servidor con ONNX Runtime, pero no se documenta.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 0,2 GB, por lo que cada artefacto individual es presumiblemente de pocos cientos de MB como máximo, compatible con memoria de GPU de gama media y con ejecución en CPU.
+- GPU recomendadas: no disponible. Al estar orientados a onnxruntime-web, el objetivo declarado es la ejecución en navegador, con aceleración opcional por WebGPU o WebAssembly.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio, aunque no se documentan requisitos concretos.
+- Opciones de despliegue: onnxruntime-web (navegador), y por extensión ONNX Runtime en servidor, así como otros runtimes compatibles con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de deteccion de defectos ferroviarios con despliegue ONNX en navegador, ni se dispone de datos de rendimiento para establecer una comparacion rigurosa.
+| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RailFault AI models (Sharkawyz) | Detección de defectos, obstáculos, escenas y objetos aéreos | no disponible | no aplica | AGPL-3.0 | Hugging Face, ONNX |
+| YOLOv8 / YOLO11 (Ultralytics) | Detección de objetos genérica | no disponible en la informacion | no aplica | AGPL-3.0 (con licencia comercial alternativa) | Público, múltiples formatos |
+| EfficientNet-B0 (Google) | Clasificación de imágenes | no disponible en la informacion | no aplica | Apache-2.0 | Público, múltiples formatos |
+
+La comparación se limita a familias de referencia porque no se dispone de métricas del modelo evaluado; no es posible establecer una comparación cuantitativa de precisión, latencia o coste.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: sin arquitectura, dataset, metricas ni validacion, no es posible evaluar la fiabilidad del modelo.
-- Licencia no especificada: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue en produccion.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Riesgo de falsos positivos y negativos desconocido: en tareas de seguridad ferroviaria, un fallo de deteccion puede tener consecuencias graves; no debe usarse como unico sistema de alerta.
-- Posibles sesgos en los datos de entrenamiento no documentados (condiciones de iluminacion, geografia, tipo de via, modelos de dron).
-- Ejecucion en navegador sujeta a limitaciones de memoria y compatibilidad WebGPU del dispositivo del usuario.
-- Fecha de creacion del repositorio (2026-11-22) posterior a la mayoria de referencias publicas; conviene verificar la vigencia y actividad del proyecto.
+- Ausencia total de métricas: no se publican mAP, precisión, recall, curvas PR ni matrices de confusión, lo que impide evaluar la calidad real de los detectores.
+- Sin información sobre datasets: se desconoce la procedencia de las imágenes, la cobertura geográfica, las condiciones de iluminación y clima, y el equilibrio de clases.
+- Riesgo de sesgo por dominio: al no documentarse la composición de los datos, es probable que los modelos funcionen peor fuera del entorno ferroviario concreto con el que se entrenaron.
+- Riesgo de alucinación en sentido amplio: los detectores pueden generar falsos positivos en escenas no vistas, especialmente en clases poco representadas como ave o helicóptero.
+- Licencia AGPL-3.0: el uso comercial en un servicio en red obliga a liberar el código fuente del servicio que integre estos modelos; conviene revisar la compatibilidad con el producto antes de adoptarlos.
+- Sin model card detallada ni paper asociado: no hay guía de preprocesado más allá de `config.json`, ni instrucciones de integración documentadas.
+- Contexto de idioma: no aplica, pero tampoco se documentan las etiquetas de clase en varios idiomas.
+- Madurez: cero likes y 74 descargas, creado y actualizado en un intervalo de menos de una hora, lo que sugiere un proyecto incipiente sin validación externa.
+- Para producción se recomienda validar con un conjunto propio antes de cualquier despliegue y considerar alternativas con licencia permisiva si el uso comercial está previsto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Sharkawyz/railfault-models
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

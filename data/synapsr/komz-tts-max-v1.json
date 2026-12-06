@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "id": "Synapsr/komz-tts-max-v1",
+  "slug": "synapsr-komz-tts-max-v1",
+  "author": "Synapsr",
+  "url": "https://huggingface.co/Synapsr/komz-tts-max-v1",
+  "created_at": "2026-12-06T12:53:32.000Z",
+  "updated_at": "2026-12-06T12:56:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "qwen-tts",
+  "languages": [
+    "br",
+    "fr"
+  ],
+  "tags": [
+    "qwen-tts",
+    "safetensors",
+    "qwen3_tts",
+    "breton",
+    "br",
+    "text-to-speech",
+    "tts",
+    "voice-cloning",
+    "zero-shot-tts",
+    "komz-tts",
+    "qwen3-tts",
+    "dialects",
+    "kltg",
+    "24khz",
+    "fr",
+    "base_model:Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "base_model:finetune:Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1928677440,
+  "parameters_human": "1.93B",
+  "storage_bytes": 4544638752,
+  "storage_human": "4.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Komz Voice Composite Score (ICL)",
+      "value": 86.3
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Round-Trip WER (x-vector)",
+      "value": 10.29
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Round-Trip CER (x-vector)",
+      "value": 3.85
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Round-Trip WER (ICL)",
+      "value": 11.39
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Round-Trip CER (ICL)",
+      "value": 3.99
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Zero-Shot Speaker Similarity (WeSpeaker SECS)",
+      "value": 0.826
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Studio Audio Quality (DNSMOS P.835 OVRL)",
+      "value": 3.351
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Background Cleanliness (DNSMOS P.835 BAK)",
+      "value": 4.139
+    }
+  ],
+  "sources": []
+}

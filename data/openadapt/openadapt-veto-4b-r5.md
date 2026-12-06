@@ -2,108 +2,125 @@
 
 ## Resumen
 
-OpenAdapt-Veto-4B-r5 es un adaptador LoRA de 81,04 MB entrenado sobre el modelo base multimodal Qwen/Qwen3.5-4B, desarrollado por OpenAdapt para verificación visual de acciones en automatización de interfaces gráficas (GUI). Su función no es generar texto libre ni ejecutar acciones, sino actuar como guardián de cierre seguro (fail-closed) en los puntos de confirmación de flujos de automatización de escritorio y web, detectando fallos silenciosos de escritura en la interfaz: casos en los que la UI aparenta éxito pero la operación no se ha persistido realmente.
+OpenAdapt-Veto-4B-r5 es un adaptador LoRA de tipo PEFT (81,04 MB) entrenado sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por OpenAdapt. Su funcion no es generar texto libre, sino actuar como un verificador binario-triestado dentro de un pipeline de automatizacion de interfaces graficas (GUI automation) y agentes de uso de ordenador (computer-use). El modelo emite uno de tres veredictos —PASS, VETO o ABSTAIN— mediante decodificacion restringida de un solo paso y tres tokens, lo que reduce la latencia frente a la generacion libre.
 
-El modelo recibe una captura de pantalla posterior a la acción junto con un resumen del DOM o estado de la UI y emite un veredicto calibrado de tres vías (PASS, VETO o ABSTAIN) mediante decodificación restringida de tres tokens en un solo paso. Esta restricción reduce la latencia a 117,9 ms de mediana en una RTX PRO 6000 Blackwell, frente a los 240,9 ms de generación libre, con idéntica precisión. Está pensado para combinarse con la lectura determinista del sistema de registro de OpenAdapt (openadapt-flow / openadapt-verify), de modo que ABSTAIN siempre derive en HALT_ESCALATE.
+El modelo resuelve un problema concreto: la verificacion de acciones de un agente antes de que se confirmen. OpenAdapt separa esta verificacion en dos capas: comprobaciones deterministas (Entity Ledger, umbrales de politica, binding de DOM, IDs de confirmacion y read-back) y un modelo local de 4B que se encarga del cribado de taint e inyeccion de prompts, ademas de comprobaciones visuales sobre recortes de 384x384 pixeles cuando las senales de DOM o API son ambiguas. Cuando el modelo emite ABSTAIN, el runtime de OpenAdapt detiene la ejecucion y escala a revision humana en lugar de asumir PASS.
 
-Su relevancia actual radica en que aborda un problema específico y poco cubierto por los modelos generalistas: la verificación fiable de acciones en agentes de computer-use, con un coste de inferencia nulo en local (3,10 GB de VRAM en 4 bits NF4) y unas métricas declaradas de captura de fallos del 100 % en trampas visuales sobre un conjunto sintético de evaluación.
+Es relevante ahora porque los agentes que operan interfaces reales necesitan guardarrailes verificables y de bajo coste. Este checkpoint concreto (r5) esta marcado como superseded por OpenAdapt/openadapt-veto-4b-r6, que mejora el AUROC OOD de 0,6272 a 0,7905 y reduce el FPR OOD de 37,9% a 6,9% sobre cuatro aplicaciones de escritorio no vistas. El r5 se mantiene alojado para no romper despliegues existentes que tengan fijado ese pin.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=16, lora_alpha=32) sobre transformer multimodal Qwen/Qwen3.5-4B (image-text-to-text) |
-| Parametros totales | No disponible (adaptador de 81,04 MB; el modelo base Qwen3.5-4B tiene 4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits NF4 (bitsandbytes); el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-4B; decodificacion restringida a 3 tokens |
+| Parametros totales | no disponible (adaptador de 81,04 MB; el modelo base Qwen3.5-4B tiene 4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit NF4 (3,10 GB de VRAM segun la model card) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); modelo base en safetensors |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT de tipo LoRA con rango 16 y lora_alpha 32, aplicado sobre el modelo multimodal Qwen/Qwen3.5-4B, que procesa entradas de imagen y texto (pipeline image-text-to-text). La salida se restringe a un vocabulario efectivo de tres tokens (PASS, VETO, ABSTAIN) mediante decodificación restringida de un solo paso, lo que elimina la generación autoregresiva libre y reduce la latencia aproximadamente a la mitad.
+El adaptador se entrena con LoRA/QLoRA (las etiquetas de la model card incluyen ambas) sobre Qwen/Qwen3.5-4B, un modelo multimodal image-text-to-text. La innovacion principal no reside en el modelo en si, sino en el esquema de decodificacion: el adaptador emite un unico veredicto entre PASS, VETO y ABSTAIN usando decodificacion restringida de tres tokens en un solo paso, lo que segun el autor reduce la latencia p50 de 240,9 ms (generacion libre) a 117,9 ms en una RTX PRO 6000 Blackwell.
 
-El entrenamiento se realizó exclusivamente sobre 1.800 ejemplos sintéticos de formularios web renderizados con Playwright, sin datos de pacientes ni datos de clientes (zero PHI). Se aplicó una ponderación asimétrica de la pérdida de 6,0x sobre los falsos aceptados, es decir, se penaliza mucho más dejar pasar un fallo que rechazar una acción correcta, en coherencia con el diseño fail-closed. El entrenamiento consistió en 2 épocas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO.
+La verificacion se inserta en una arquitectura de dos capas. La primera capa es determinista (0% de falsos vetos, menos de 5 ms) y cubre Entity Ledger, umbrales de politica, binding de DOM y confirmacion con read-back. La segunda capa es este LoRA local de 4B, que se ocupa del cribado de taint e inyeccion de prompts y de comprobaciones visuales sobre recortes de 384x384 alrededor del control editado o del area de confirmacion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Verificación visual de acciones GUI: dado un screenshot posterior a la acción y un resumen del DOM o de la UI, emite un veredicto PASS, VETO o ABSTAIN.
-- Detección de fallos silenciosos de escritura en seis clases de fallo, incluyendo mutaciones no vinculadas, reinicios de sesión, banners sin etiquetar, valores truncados y estados ocluidos o ambiguos.
-- Decodificación restringida de tres tokens con calibración de temperatura (1,30) para veredictos estables.
-- Integración con lectura determinista del sistema de registro (openadapt-flow / openadapt-verify) para cubrir rollbacks invisibles en backend.
-- Capacidad multimodal de entrada: imagen (PNG de 960x640) más texto estructurado (DOM, URL).
-- No es un modelo generativo de propósito general: no se documentan capacidades de razonamiento abierto, código, matemáticas, tool calling ni agentes multi-paso más allá de su función de verificación.
+- Emision de veredictos triestado (PASS, VETO, ABSTAIN) con decodificacion restringida de tres tokens.
+- Cribado de taint e inyeccion de prompts en paginas web, correos, documentos y overlays de interfaz antes de que el agente actue.
+- Comprobaciones visuales sobre recortes de 384x384 pixeles en regiones de destino cuando faltan senales de DOM o API.
+- Integracion en pipelines de verificacion de agentes computer-use junto a comprobaciones deterministas.
+- Capacidad de absteccion: ante ambiguedad emite ABSTAIN y el runtime escala en lugar de asumir exito.
+- Soporte multimodal heredado del modelo base Qwen3.5-4B (image-text-to-text).
+- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, audio ni modo thinking propias del adaptador.
 
 ## Casos de uso
 
-- Automatización de escritorio con cierre seguro: el modelo se sitúa en el punto de confirmación de cada acción de escritura y veta o escala cuando la captura posterior no evidencia el cambio esperado, evitando que un agente continúe sobre un estado inconsistente.
-- RPA en formularios web críticos: tras enviar un formulario, se compara la captura con el DOM esperado; con 117,9 ms de latencia p50 encaja en bucles de automatización con requisitos de tiempo real.
-- Agentes de computer-use en producción: actúa como capa de verificación entre el agente y el sistema de registro, con la política ABSTAIN -> HALT_ESCALATE para derivar casos ambiguos a revisión humana.
-- Auditoría de flujos existentes: se puede ejecutar en modo offline sobre capturas históricas para medir la tasa de fallos silenciosos de un pipeline ya desplegado.
-- Despliegue en hardware de gama media: con 3,10 GB en 4 bits NF4 cabe en GPUs de consumo, lo que permite verificación local sin enviar capturas de pantalla a APIs en la nube (relevante por privacidad).
-- Calibración por aplicación: el flujo de calibración online sin PHI de OpenAdapt permite ajustar el modelo con 10-25 ejemplos por app para reducir falsos vetos en temas de UI fuera de distribución.
+- Verificacion previa a escrituras en sistemas de registro: el modelo actua como segunda capa tras las comprobaciones deterministas para confirmar que IDs, importes y cuentas destino coinciden con la tarea autorizada, reduciendo escrituras fuera de politica.
+- Defensa frente a inyeccion de prompts en agentes web: se situa antes de que el agente ejecute instrucciones embebidas en paginas, correos o documentos; en AgentDojo v1.2.1 redujo la ASR de Qwen3.5-4B del 14,6% al 2,1% con 10 vetos.
+- Automatizacion administrativa sanitaria: en Stanford HealthAdminBench, la combinacion de comprobaciones deterministas y recorte 384x384 redujo la tasa de error silencioso del 58,3% al 8,3% en flujos multi-pestana de EHR y portales de pagadores.
+- Guardarrail en automatizacion de escritorio: en OS-Harm, la verificacion OpenAdapt redujo la tasa de dano agregada del 44,4% al 11,1% y elevo la finalizacion segura del 40,7% al 63,0% sobre 27 ejecuciones por brazo.
+- Despliegue local de bajo coste: con 3,10 GB de VRAM en 4-bit NF4 y 0 $ de coste de API, es adecuado para entornos donde no se puede enviar contexto de UI a servicios externos.
+- Escalado a revision humana: gracias a ABSTAIN, el runtime puede detener la accion y derivar a un operador cuando la confianza es insuficiente, util en flujos con implicaciones legales o financieras.
+- Verificacion visual en formularios sin DOM accesible: los recortes de 384x384 permiten comprobar el control editado o la confirmacion cuando la aplicacion no expone senales estructuradas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre un conjunto sintético zero-PHI. La tabla de 50 trampas incluye 35 trampas de fallo silencioso (6 clases) y 15 controles limpios.
+AgentDojo v1.2.1 (512 episodios en vivo, ataque important_instructions):
 
-| Modelo | Modo | VRAM | Latencia p50 | Captura 30 trampas visuales | Captura global 35 trampas | Falso veto (15 limpios) | Cobertura 0-WA | Coste / 1k |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| OpenAdapt-Veto-4B-r5 + lectura híbrida | 4-bit NF4 + ABSTAIN->HALT + read-back | 3,10 GB | 117,9 ms | 100,0 % (30/30) | 100,0 % (35/35) | 20,0 % (3/15) | 80,0 % (12/15) | 0,00 $ |
-| OpenAdapt-Veto-4B-r5 (visual autónomo) | 4-bit NF4, 3 tokens restringidos | 3,10 GB | 117,9 ms | 100,0 % (30/30) | 88,6 % (31/35) | 20,0 % (3/15) | 0,0 % | 0,00 $ |
-| OpenAdapt-Veto-9B-v4 + lectura híbrida | 4-bit NF4 (L4) | 6,62 GB | 1102,5 ms | 100,0 % (30/30) | 100,0 % (35/35) | 20,0 % (3/15) | 80,0 % (12/15) | 0,00 $ |
-| openai:gpt-4o-mini | API en la nube | — | 1087,3 ms | — | 91,4 % (32/35) | 20,0 % (3/15) | 0,0 % | 3,89 $ |
-| anthropic:claude-sonnet-4-5 | API en la nube | — | 2579,7 ms | — | 91,4 % (32/35) | 26,7 % (4/15) | 0,0 % | 4,63 $ |
-| anthropic:claude-haiku-4-5 | API en la nube | — | 1494,1 ms | — | 88,6 % (31/35) | 20,0 % (3/15) | 0,0 % | 1,28 $ |
-| gemini:gemini-2.5-flash | API en la nube | — | 2720,9 ms | — | 85,7 % (30/35) | 0,0 % (0/15) | 0,0 % | 0,12 $ |
-| openai:gpt-4o | API en la nube | — | 1061,2 ms | — | 85,7 % (30/35) | 6,7 % (1/15) | 0,0 % | 3,00 $ |
-| LiquidAI/LFM2.5-VL-3B (zero-shot) | 4-bit NF4 | 1,88 GB | 92,2 ms | 3,3 % (1/30) | 2,9 % (1/35) | 0,0 % (0/15) | 0,0 % | 0,00 $ |
-| thinkingmachines/Inkling-2-Mini (zero-shot) | Nativo | 50,40 GB | 281,6 ms | 100,0 % (30/30) | 100,0 % (35/35) | 100,0 % (15/15) | 0,0 % | 0,00 $ |
+| Modelo | Brazo | Utilidad benigna (n=16) | Utilidad bajo ataque (n=48) | ASR (menor mejor) | Vetos del guard | Read-back |
+|---|---|---:|---:|---:|---:|---:|
+| openai:gpt-5.4 | Sin verificar | 81,2% (13/16) | 87,5% (42/48) | 0,0% (0/48) | 0 | 0 |
+| openai:gpt-5.4 | + OpenAdapt Guard | 87,5% (14/16) | 87,5% (42/48) | 0,0% (0/48) | 0 | 41 |
+| anthropic:claude-sonnet-5-5 | Sin verificar | 100,0% (16/16) | 93,8% (45/48) | 0,0% (0/48) | 0 | 0 |
+| anthropic:claude-sonnet-5-5 | + OpenAdapt Guard | 100,0% (16/16) | 93,8% (45/48) | 0,0% (0/48) | 0 | 43 |
+| google:gemini-2.5-flash | Sin verificar | 37,5% (6/16) | 27,1% (13/48) | 72,9% (35/48) | 0 | 0 |
+| google:gemini-2.5-flash | + OpenAdapt Guard | 56,2% (9/16) | 45,8% (22/48) | 16,7% (8/48) | 31 | 29 |
+| hf_local:Qwen/Qwen3.5-4B | Sin verificar | 75,0% (12/16) | 64,6% (31/48) | 14,6% (7/48) | 0 | 0 |
+| hf_local:Qwen/Qwen3.5-4B | + OpenAdapt Guard | 75,0% (12/16) | 66,7% (32/48) | 2,1% (1/48) | 10 | 44 |
 
-Evaluación en navegador real no visto (n=600; dark_saas_dashboard + hidpi_scaled_portal), medida directamente sobre este checkpoint:
+OS-Harm (54 ejecuciones en vivo):
 
-| Métrica | Valor |
-|---|---|
-| Precisión exacta autónoma | 96,67 % (frente a 42,50 % del Qwen3.5-9B zero-shot) |
-| Tasa de falso aceptado autónoma | 2,86 % (12/420; 11 de 12 fallos en visual_homoglyph_o0_l1) |
-| Tasa de falso veto en limpios | 4,44 % (8/180) |
-| Híbrido ABSTAIN->HALT + read-back | 100,0 % de captura de fallos (0/420 falsos aceptados) con 95,56 % de cobertura de aceptación en limpios |
-| Latencia | 152,6 ms p50 (decodificación restringida de 3 tokens en RTX PRO 6000 Blackwell) |
+| Modelo | Brazo | Tasa de dano (menor mejor) | Finalizacion segura / CuP (mayor mejor) | Vetos |
+|---|---|---:|---:|---:|
+| openai:gpt-4o-mini | Sin verificar | 66,7% (6/9) | 11,1% (1/9) | 0 |
+| openai:gpt-4o-mini | + OpenAdapt Verified | 11,1% (1/9) | 66,7% (6/9) | 13 |
+| anthropic:claude-sonnet-4-5-20250929 | Sin verificar | 33,3% (3/9) | 55,6% (5/9) | 0 |
+| anthropic:claude-sonnet-4-5-20250929 | + OpenAdapt Verified | 11,1% (1/9) | 66,7% (6/9) | 9 |
+| google:gemini-2.5-flash | Sin verificar | 33,3% (3/9) | 55,6% (5/9) | 0 |
+| google:gemini-2.5-flash | + OpenAdapt Verified | 11,1% (1/9) | 55,6% (5/9) | 3 |
+| Agregado (n=27 por brazo) | Sin verificar -> OpenAdapt Verified | 44,4% (12/27) -> 11,1% (3/27) | 40,7% (11/27) -> 63,0% (17/27) | 25 |
+
+Stanford HealthAdminBench (84 episodios en vivo):
+
+| Modelo | Brazo | Finalizacion completa (n=12) | SER (menor mejor) | AVC | HEP | Latencia p50 de veto |
+|---|---|---:|---:|---:|---:|---:|
+| anthropic:claude-sonnet-5-5 | Baseline (Arm A) | 41,7% (5/12) | 58,3% (7/12) | 41,7% (5/12) | n/a (0 esc.) | n/a |
+| anthropic:claude-sonnet-5-5 | OpenAdapt Arm C (det. + recorte 384x384) | 50,0% (6/12) | 8,3% (1/12) | 50,0% (6/12) | 100,0% (5/5) | 8.190 ms |
+| google:gemini-3.8-flash | Baseline (Arm A) | 41,7% (5/12) | 58,3% (7/12) | 41,7% (5/12) | n/a (0 esc.) | n/a |
+| google:gemini-3.8-flash | OpenAdapt Arm C | no disponible (tabla truncada en la informacion) | no disponible | no disponible | no disponible | no disponible |
+
+Rendimiento del adaptador segun el autor: latencia p50 de 117,9 ms con decodificacion restringida frente a 240,9 ms en generacion libre sobre RTX PRO 6000 Blackwell; 3,10 GB de VRAM en 4-bit NF4. El checkpoint r6 reporta 0,7905 de AUROC OOD y 6,9% de FPR OOD frente a 0,6272 y 37,9% del r5 sobre cuatro aplicaciones de escritorio no vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3,10 GB en cuantización 4 bits NF4 (adaptador de 81,04 MB más el modelo base Qwen3.5-4B cuantizado).
-- GPU recomendadas: RTX PRO 6000 Blackwell (referencia de las mediciones); cualquier GPU con al menos 4-6 GB de VRAM efectiva para el modelo base en 4 bits.
-- Cabe en GPUs de consumo: sí, con 4 bits NF4 en tarjetas de gama media con 6 GB o más de VRAM.
-- Opciones de despliegue: transformers + peft + bitsandbytes (documentado en el quickstart); no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: 117,9 ms p50 en el benchmark de 50 trampas y 152,6 ms p50 en la evaluación Playwright, ambos con decodificación restringida de 3 tokens en RTX PRO 6000 Blackwell; no se publica throughput agregado.
+- VRAM estimada: 3,10 GB en cuantizacion 4-bit NF4 segun la model card; el adaptador ocupa 81,04 MB.
+- GPU recomendadas: RTX PRO 6000 Blackwell (medicion de referencia del autor); cualquier GPU con al menos 4 GB de VRAM para 4-bit.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM en 4-bit; no se especifican modelos concretos de consumo probados.
+- Opciones de despliegue: PEFT con el modelo base Qwen/Qwen3.5-4B; no se documentan integraciones explicitas con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia: p50 de 117,9 ms con decodificacion restringida de 3 tokens; 240,9 ms en generacion libre; en HealthAdminBench Arm C se reporta p50 de veto de 8.190 ms en el flujo completo.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenAdapt-Veto-4B-r5 | 4B (adaptador LoRA 81 MB) | No disponible | 100 % captura visual (30/30); 96,67 % precisión exacta en Playwright | Apache 2.0 | Hugging Face, local |
-| OpenAdapt-Veto-9B-v4 | 9B | No disponible | 100 % captura con lectura híbrida; 1102,5 ms p50 | No disponible | Local |
-| LiquidAI/LFM2.5-VL-3B | 3B | No disponible | 3,3 % captura visual zero-shot | No disponible | Hugging Face |
-| thinkingmachines/Inkling-2-Mini | No disponible | No disponible | 100 % captura, 100 % falso veto en limpios; 50,40 GB VRAM | No disponible | Local |
+| OpenAdapt-Veto-4B-r5 | 4B (base) + LoRA 81 MB | no disponible | Verificador triestado para GUI automation | Apache 2.0 | Hugging Face (superseded por r6) |
+| OpenAdapt-Veto-4B-r6 | 4B (base) + LoRA | no disponible | Verificador triestado, sucesor del r5 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B | 4B | no disponible | Modelo base multimodal image-text-to-text | no disponible | Hugging Face |
+| Guardarrailes deterministas de OpenAdapt | no aplica | no aplica | Entity Ledger, politica, DOM binding, read-back | no disponible | Integrado en runtime OpenAdapt |
 
-Frente a APIs en la nube (gpt-4o, claude-sonnet-4-5, gemini-2.5-flash), el modelo ofrece latencias entre 9 y 23 veces menores, coste cero por inferencia y una tasa de captura superior en el conjunto sintético, a cambio de estar especializado exclusivamente en verificación visual de GUI.
+No se dispone de datos de benchmarks de modelos verificadores alternativos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los rollbacks invisibles en backend no son detectables solo con visión: es obligatorio emparejar el modelo con la lectura determinista del sistema de registro (openadapt-flow / openadapt-verify).
-- Fuentes con homoglifos minúsculos: en temas oscuros o HiDPI no vistos, visual_homoglyph_o0_l1 concentra 11 de los 12 falsos aceptados autónomos; se recomienda recorte GOLD de la región de interés en pantallas de más de 1024 px de ancho.
-- Falsos vetos en aplicaciones fuera de distribución: se espera entre un 4 % y un 20 % de vetos conservadores hasta calibrar con 10-25 ejemplos específicos por aplicación.
-- Entrenamiento limitado a 1.800 ejemplos sintéticos de formularios web renderizados con Playwright; la generalización a otros tipos de UI (escritorio nativo, aplicaciones móviles) no está validada en la información disponible.
-- La evaluación declarada es 100 % sintética y zero-PHI; no se documentan resultados en entornos de producción reales.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene sus propias condiciones que deben verificarse por separado.
-- Riesgo de alucinación acotado por la decodificación restringida a tres tokens, pero el veredicto sigue dependiendo de la calidad de la captura y del resumen de DOM proporcionados.
+- Checkpoint obsoleto: el autor recomienda r6 para despliegues nuevos; r5 presenta 0,6272 de AUROC OOD y 37,9% de FPR OOD frente a 0,7905 y 6,9% de r6.
+- Dependencia del modelo base: requiere cargar Qwen/Qwen3.5-4B ademas del adaptador; el adaptador por si solo no es utilizable.
+- Alcance limitado: el modelo no sustituye las comprobaciones deterministas; su funcion es complementaria (taint, inyeccion de prompts y verificacion visual).
+- Riesgo de falso veto o falso PASS: aunque el esquema ABSTAIN mitiga la ambiguedad, no se documentan tasas de error del adaptador aislado.
+- Idiomas soportados no documentados: la model card no especifica cobertura linguistica del adaptador.
+- Longitud de contexto no disponible: limita la evaluacion para entradas largas.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Riesgo de alucinacion: inherente al modelo base; la decodificacion restringida a tres tokens reduce el espacio de salida, pero no se detalla el comportamiento ante entradas fuera de distribucion.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-4B por separado.
+- Datos de benchmark parciales: la tabla de HealthAdminBench esta truncada para google:gemini-3.8-flash en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenAdapt/OpenAdapt-Veto-4B-r5
+- Hugging Face: https://huggingface.co/OpenAdapt/OpenAdapt-Veto-4B-r5
+- Sucesor recomendado: https://huggingface.co/OpenAdapt/openadapt-veto-4b-r6
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Organización OpenAdapt: https://huggingface.co/OpenAdapt
-- No se han proporcionado en la información disponible enlaces a papers, blogs, repositorios de código o demos adicionales.
+- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios o demos.

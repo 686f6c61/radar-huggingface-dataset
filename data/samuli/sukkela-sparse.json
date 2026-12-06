@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "samuli/sukkela-sparse",
+  "slug": "samuli-sukkela-sparse",
+  "author": "samuli",
+  "url": "https://huggingface.co/samuli/sukkela-sparse",
+  "created_at": "2026-12-05T16:09:21.000Z",
+  "updated_at": "2026-12-06T18:58:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "model2vec",
+  "languages": [
+    "fi",
+    "en"
+  ],
+  "tags": [
+    "model2vec",
+    "safetensors",
+    "sparse",
+    "sparse-encoder",
+    "sentence-transformers",
+    "static-embeddings",
+    "retrieval",
+    "bm25",
+    "finnish",
+    "feature-extraction",
+    "fi",
+    "en",
+    "base_model:samuli/sukkela-33M",
+    "base_model:finetune:samuli/sukkela-33M",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1744529,
+  "parameters_human": "1.7M",
+  "storage_bytes": 7234432,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": "samuli/sukkela-33M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Belebele fi (question → passage)",
+      "metric": "nDCG@10",
+      "value": 0.942
+    },
+    {
+      "task": null,
+      "dataset": "Belebele en→fi (English question → Finnish passage)",
+      "metric": "nDCG@10",
+      "value": 0.837
+    },
+    {
+      "task": null,
+      "dataset": "Belebele fi→en (Finnish question → English passage)",
+      "metric": "nDCG@10",
+      "value": 0.846
+    },
+    {
+      "task": null,
+      "dataset": "WebFAQ fi",
+      "metric": "nDCG@10",
+      "value": 0.696
+    },
+    {
+      "task": null,
+      "dataset": "MIRACL fi (reduced corpus)",
+      "metric": "nDCG@10",
+      "value": 0.576
+    },
+    {
+      "task": null,
+      "dataset": "FSLDR fi (dev queries, 10k distractors, whole documents, first 2,048 tokens read)",
+      "metric": "nDCG@10",
+      "value": 0.533
+    },
+    {
+      "task": null,
+      "dataset": "sukkela-questions (natural)",
+      "metric": "nDCG@10",
+      "value": 0.97
+    },
+    {
+      "task": null,
+      "dataset": "sukkela-questions (keywords)",
+      "metric": "nDCG@10",
+      "value": 0.959
+    },
+    {
+      "task": null,
+      "dataset": "finna-keywords",
+      "metric": "nDCG@10",
+      "value": 0.211
+    }
+  ],
+  "sources": []
+}

@@ -2,104 +2,111 @@
 
 ## Resumen
 
-`sartajbhuvaji/prism-ads-semantic-id-tokenizer` es un tokenizador de identificadores semanticos (semantic IDs) disenado para recuperacion generativa de anuncios y productos, desarrollado por Sartaj Bhuvaji como parte del proyecto Prism. No es un modelo de lenguaje, sino un componente de tokenizacion que transforma los atributos textuales de un articulo (titulo, marca, categoria y descripcion) en una tupla corta de codigos discretos, de modo que un modelo de secuencia pueda generar articulos codigo a codigo. Los articulos similares comparten los codigos iniciales, lo que permite una generacion jerarquica y una recuperacion aproximada eficiente.
+Prism ads semantic-id tokenizer es un tokenizador de identificadores semanticos (semantic IDs) disenado para recuperacion generativa de anuncios y productos. Lo desarrolla sartajbhuvaji dentro del proyecto Prism y no es un modelo generativo, sino un componente que convierte el texto de un articulo (titulo, marca, categoria y descripcion) en una tupla corta de codigos discretos, de modo que un modelo de secuencia pueda generar articulos codigo a codigo en lugar de buscar en un indice vectorial.
 
-La arquitectura del tokenizador combina un encoder de texto denso (`BAAI/bge-base-en-v1.5`), una proyeccion PCA a 64 dimensiones y un esquema de k-means residual de 4 niveles con 256 codigos por nivel, mas un codigo de unicidad adicional para desambiguar colisiones dentro de un mismo catalogo. Se entreno sobre 1.662.865 articulos de ocho categorias del corpus Amazon 2023 (Appliances, Video Games, Musical Instruments, Baby Products, Industrial and Scientific, Grocery and Gourmet Food, Pet Supplies y Office Products).
+La version 0.2 se ajusto una sola vez sobre el texto de 27.436.639 productos de Amazon y esta pensada para aplicarse a cualquier catalogo sin reentrenamiento. Se apoya en el encoder BAAI/bge-base-en-v1.5 (sin fine-tuning), una proyeccion PCA a 64 componentes y un residual k-means de 4 niveles con 256 centroides por nivel, siguiendo el enfoque TIGER con la variante de GRID.
 
-Es relevante ahora porque representa un enfoque practico y reproducible para la recuperacion generativa en sistemas de recomendacion y publicidad, un area donde los identificadores atomicos tradicionales no escalan y los embeddings densos dificultan la generacion autorregresiva. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia actual reside en que permite asignar un ID estable a productos nuevos usando solo su texto, sin historial de interacciones, lo que simplifica la incorporacion de articulos al catalogo y habilita la recuperacion generativa en sistemas de recomendacion y publicidad. El repositorio es muy pequeno (0,0 GB) y acumula 72 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador de IDs semanticos: encoder BGE-base + proyeccion PCA + k-means residual jerarquico |
-| Parametros totales | no disponible (el tokenizador no expone un recuento de parametros; el encoder subyacente es `BAAI/bge-base-en-v1.5`) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens maximos de entrada de texto para el encoder |
-| Tipos de cuantizacion | no aplica (almacena codebooks y proyeccion en `.npy` / `.npz`) |
-| Idiomas soportados | ingles (entrenado sobre texto de productos de Amazon en ingles); otros idiomas no probados |
-| Licencia | sin licencia; publicado solo para uso educativo |
-| Formato de pesos | `config.json`, `projection.npz`, `codebooks.npy` |
-| Dimension del embedding | 768 dimensiones (BGE-base), L2-normalizado, vector [CLS] |
-| Proyeccion | 64 componentes principales (54,9 % de la varianza) |
-| Estructura de codigos | 4 niveles x 256 codigos + 1 codigo de unicidad |
-| Revision del encoder | `a5beb1e3e68b9ab74eb54cfd186867f64f240e1a` |
+| Arquitectura | Tokenizador de semantic IDs: encoder BGE-base + PCA (64 componentes) + residual k-means (4 niveles x 256 centroides) |
+| Parametros totales | No disponible (el tokenizador en si no es una red neuronal entrenada de extremo a extremo; reutiliza BAAI/bge-base-en-v1.5) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens maximos en el encoder de texto |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (el encoder base es en ingles) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (tokenizer.safetensors) + config.json |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador sigue un pipeline de cinco etapas. Primero concatena los campos disponibles del articulo en una cadena con el formato `Title: ...; Brand: ...; Category: ...; Description: ...`, omitiendo campos ausentes y excluyendo el precio. Despues genera un embedding con `BAAI/bge-base-en-v1.5` en una revision fija, tomando el vector [CLS], normalizandolo en L2 y truncando a 512 tokens. A continuacion centra el vector y lo proyecta sobre 64 componentes principales que retienen el 54,9 % de la varianza. Sobre ese espacio proyectado aplica k-means residual con 4 niveles de 256 centroides cada uno, produciendo una tupla de cuatro codigos. Finalmente, si varios articulos de un mismo catalogo comparten los cuatro codigos, anade un quinto codigo de unicidad (0, 1, 2, ...).
+El pipeline tiene cinco etapas. Primero se concatena el texto del articulo como `Title: ...; Brand: ...; Category: ...; Description: ...`, omitiendo campos ausentes y excluyendo el precio para que un mismo articulo a distinto precio reciba los mismos codigos. Despues se calcula el vector [CLS] L2-normalizado con BAAI/bge-base-en-v1.5 en la revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, truncado a 512 tokens, sin fine-tuning del encoder.
 
-El entrenamiento se realizo sobre 1.662.865 articulos provenientes de ocho subconjuntos del corpus Amazon 2023: Appliances, Video Games, Musical Instruments, Baby Products, Industrial and Scientific, Grocery and Gourmet Food, Pet Supplies y Office Products. No se documenta el uso de RLHF, DPO ni ajuste supervisado, ya que no es un modelo generativo. La innovacion principal es la combinacion de un encoder denso preentrenado con una cuantizacion jerarquica residual que preserva la similitud semantica en los codigos iniciales, permitiendo que un modelo de secuencia genere primero codigos gruesos y luego refinamientos. El tokenizador solo almacena codebooks y la proyeccion; no contiene texto de articulos ni embeddings.
+Ese embedding se centra y se proyecta sobre 64 componentes principales que explican el 53,0% de la varianza. Sobre la representacion proyectada se aplica residual k-means con 4 niveles de 256 codewords: el primer nivel agrupa los embeddings proyectados y cada nivel posterior agrupa el residuo que dejan los anteriores. Finalmente, al tokenizar un catalogo completo se anade un quinto codigo de unicidad (0, 1, 2, ...) a los articulos que comparten los 4 codigos, garantizando IDs unicos. El ajuste se hizo sobre embeddings calculados en media precision en GPU; la codificacion en precision completa en CPU produce los mismos codigos salvo en articulos casi equidistantes entre dos codewords.
+
+El diseno sigue a TIGER (arXiv:2305.05065) sustituyendo el RQ-VAE por residual k-means, como en GRID (arXiv:2507.22224). El tokenizador se ajusto una unica vez sobre texto de productos de Amazon Reviews 2023 y no utiliza historial de interacciones de usuarios.
 
 ## Capacidades
 
-- Conversion de atributos textuales de productos (titulo, marca, categoria, descripcion) a IDs semanticos discretos.
-- Asignacion de IDs a articulos nuevos a partir unicamente de su texto, sin necesidad de reentrenamiento.
-- Preservacion de similitud semantica: articulos parecidos comparten los codigos iniciales de la tupla.
-- Desambiguacion intra-catalogo mediante codigo de unicidad adicional.
+- Conversion de texto de articulo (titulo, marca, categoria, descripcion) a una tupla de 4 codigos semanticos, mas un codigo de unicidad opcional.
+- Asignacion de IDs a articulos nuevos usando solo su texto, sin historial de interacciones.
+- Preservacion de similitud: articulos parecidos comparten los codigos iniciales.
+- Independencia del precio: el mismo articulo a distinto precio recibe los mismos codigos.
+- Aplicacion directa a cualquier catalogo sin reentrenamiento.
 - Integracion con modelos de secuencia para recuperacion generativa codigo a codigo.
-- Uso como componente en pipelines de recomendacion y publicidad.
-- Interfaz de linea de comandos (`prism tokenize`) y API de Python (`SemanticIDTokenizer.from_pretrained`).
-- No soporta tool calling, agentes, vision, audio ni modo thinking: es un tokenizador, no un modelo generativo.
+- Ejecucion con librerias estandar (numpy, torch, transformers, safetensors, huggingface_hub).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; es un componente de tokenizacion, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Recuperacion generativa de anuncios en produccion: el tokenizador convierte el catalogo en tuplas de codigos que un modelo de secuencia puede generar de forma autorregresiva, sustituyendo la busqueda por vecino mas cercano sobre embeddings densos por una generacion discreta y jerarquica.
-- Sistemas de recomendacion de productos: al compartir los codigos iniciales entre articulos similares, permite construir indices jerarquicos y filtrar candidatos por prefijo de codigo antes de un reranking mas costoso.
-- Incorporacion de articulos nuevos al catalogo: un producto recien anadido recibe su ID a partir de su texto sin reentrenar el tokenizador, lo que simplifica las actualizaciones continuas de inventario.
-- Analisis de similitud de catalogo: la tasa de colision y los grupos de codigos compartidos permiten detectar duplicados, variantes de marca o agrupaciones de productos con atributos casi identicos.
-- Investigacion en recuperacion semantica: sirve como referencia reproducible para experimentar con cuantizacion residual jerarquica frente a alternativas como RQ-VAE o identificadores atomicos.
-- Prototipado de motores de busqueda publicitaria: la CLI `prism tokenize catalog.csv` permite procesar un CSV con columnas `id`, `title`, `brand`, `category` y `description` y obtener un `semantic_ids.csv` listo para alimentar un modelo de generacion.
-- Evaluacion de la calidad de representacion de un encoder: al medir la tasa de colision sobre catalogos retenidos se obtiene una senal indirecta de como el encoder agrupa articulos en el espacio proyectado.
+- Recuperacion generativa de anuncios: un modelo de secuencia entrenado con los IDs de este tokenizador genera el codigo del articulo relevante en lugar de consultar un indice vectorial, reduciendo la infraestructura de busqueda.
+- Incorporacion de productos nuevos al catalogo: al asignar el ID a partir del texto, un articulo recien listado obtiene su codigo sin esperar a acumular interacciones, lo que acelera su entrada en el sistema de recomendacion.
+- Recomendacion en frio: al no depender del historial de usuarios, el tokenizador permite construir recomendaciones para articulos sin datos de comportamiento.
+- Deduplicacion y agrupacion de catalogo: los articulos que comparten los 4 codigos pueden agruparse para detectar duplicados o variantes del mismo producto.
+- Busqueda semantica aproximada: los codigos sirven como clave de particionado para recuperar candidatos similares sin comparar embeddings completos.
+- Estandarizacion de IDs entre catalogos: al aplicarse a cualquier catalogo con el mismo ajuste, facilita un espacio de identificadores comun para sistemas que agregan fuentes distintas.
+- Analisis de solapamiento de surtido: comparar los codigos de dos catalogos permite medir que categorias y productos se solapan.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica tasas de colision, definidas como la proporcion de articulos cuyos 4 codigos se comparten con otro articulo antes de anadir el codigo de unicidad. Es una metrica proxy: la recall de recuperacion con este tokenizador no se ha medido.
+Los resultados se obtuvieron con un generador estilo TIGER de aproximadamente 4,9M de parametros, entrenado en cada benchmark de Amazon 2014 con los IDs de este tokenizador frente a IDs ajustados en el propio catalogo (3 niveles mas codigo de unicidad, forma de TIGER). Test set, leave-one-out, todos los usuarios, beam search con 20 haces, una semilla. Los datos de entrenamiento del tokenizador incluyen las categorias de estos catalogos y entre el 51% y el 60% de sus articulos (por ASIN).
+
+| Catalogo | Pasos de entrenamiento | Recall@10, IDs por catalogo | Recall@10, v0.1 | Recall@10, este tokenizador | Cambio | NDCG@10, IDs por catalogo | NDCG@10, este tokenizador |
+|---|---|---|---|---|---|---|---|
+| Beauty | 50k | 0,0541 | 0,0428 | 0,0513 | -5% | 0,0280 | 0,0274 |
+| Sports | 120k | 0,0321 | 0,0216 | 0,0267 | -17% | 0,0158 | 0,0137 |
+| Toys | 50k | 0,0482 | 0,0336 | 0,0409 | -15% | 0,0238 | 0,0218 |
+
+Tasas de colision (porcentaje de articulos cuyos 4 codigos se comparten con otro articulo, antes del codigo de unicidad):
 
 | Catalogo | En datos de entrenamiento | Articulos | Tasa de colision | Grupo mayor | Codigos usados por nivel |
 |---|---|---|---|---|---|
-| Contenido de entrenamiento | si | 1.662.865 | 0,227 | 222 | 256 / 256 / 256 / 256 |
-| Amazon 2014 beauty | no | 12.101 | 0,1297 | 16 | 136 / 240 / 244 / 252 |
-| Amazon 2014 sports | no | 18.357 | 0,1036 | 16 | 212 / 254 / 253 / 253 |
-| Amazon 2014 toys | no | 11.924 | 0,0606 | 13 | 176 / 247 / 252 / 253 |
+| Contenido de entrenamiento | si | 27.436.639 | 0,4909 | 4289 | 256 / 256 / 256 / 256 |
+| Amazon 2014 beauty | su categoria | 12.101 | 0,0867 | 13 | 121 / 250 / 251 / 252 |
+| Amazon 2014 sports | su categoria | 18.357 | 0,1117 | 14 | 201 / 254 / 253 / 254 |
+| Amazon 2014 toys | su categoria | 11.924 | 0,0609 | 13 | 155 / 254 / 253 / 253 |
 
-Los numeros provienen de `results/tokenizer/a23-8-L4.json` en el repositorio Prism. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de recall de recuperacion en la informacion disponible.
+En estos catalogos, los IDs de este tokenizador dan entre un 5% y un 17% menos Recall@10 que los IDs ajustados por catalogo, y entre un 20% y un 24% mas Recall@10 que la version v0.1. Una tasa de colision baja no implica por si sola buena recuperacion, como muestra la primera tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el encoder subyacente (`BAAI/bge-base-en-v1.5`, aproximadamente 110 millones de parametros) cabe holgadamente en GPUs de consumo, y el resto del pipeline (PCA y k-means) se ejecuta en CPU.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el encoder; tambien funciona en CPU para procesamiento por lotes de catalogos.
-- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060, RTX 4090 y similares; el cuello de botella es el encoder, no el tokenizador.
-- Opciones de despliegue: paquete Python `prism` con extras `embed` y `hub`; CLI `prism tokenize`; API `SemanticIDTokenizer.from_pretrained`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles. Dependen del encoder BGE-base y del tamano del catalogo; el procesamiento es por lotes sobre CSV.
+- VRAM estimada: el tokenizador en si ocupa muy poco (repo de 0,0 GB); el coste principal es el encoder BGE-base, que en fp32 ronda los 0,4 GB de pesos y en fp16 unos 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM sirve para el encoder; para tokenizar catalogos grandes conviene una GPU de gama media o alta (RTX 3060, RTX 4090, A100, H100) por throughput.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: el codigo de ejemplo usa transformers, safetensors, numpy y huggingface_hub; el tokenizador no depende de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput: no disponible. El autor senala que la codificacion en precision completa en CPU produce los mismos codigos salvo en articulos casi equidistantes entre dos codewords.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| prism-ads-semantic-id-tokenizer | Tokenizador de IDs semanticos | no disponible (encoder BGE-base) | 512 tokens | BGE + PCA + k-means residual 4x256 | Sin licencia (solo educativo) | Hugging Face, 0 descargas |
-| RQ-VAE (Rajput et al.) | Tokenizador de IDs semanticos | no disponible | no aplica | Autoencoder residual cuantizado | Segun implementacion | Repositorios de investigacion |
-| TIGER (Rajput et al.) | Modelo generativo de recuperacion | no disponible | no disponible | IDs semanticos + transformer seq2seq | Segun implementacion | Repositorios de investigacion |
-| BGE-base-en-v1.5 | Encoder de texto | ~110 M | 512 tokens | Transformer denso | MIT (segun el modelo original) | Hugging Face |
+| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| prism-ads-semantic-id-tokenizer (v0.2) | BGE-base + PCA + residual k-means, 4 niveles | Reutiliza BGE-base | 512 tokens | No disponible | Hugging Face |
+| Tokenizador TIGER (RQ-VAE) | RQ-VAE sobre embeddings de articulo | Depende del catalogo | No disponible | No disponible | Referencia en arXiv:2305.05065 |
+| Tokenizador GRID | Residual k-means sobre embeddings | Depende del catalogo | No disponible | No disponible | Referencia en arXiv:2507.22224 |
+| v0.1 del mismo proyecto | Version anterior del tokenizador | Reutiliza BGE-base | 512 tokens | No disponible | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento (recall, NDCG) entre estas alternativas en la informacion proporcionada.
+No se dispone de datos publicos de parametros, contexto ni licencia de las alternativas TIGER y GRID en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con texto de productos de Amazon en ingles; otros idiomas y anuncios que no sean de producto no han sido probados.
-- No se ha probado en un sistema publicitario en produccion.
-- La tasa de colision no equivale a calidad de recuperacion: la recall real no se ha medido.
-- La tasa de colision en el propio conjunto de entrenamiento es alta (0,227) y el grupo mayor agrupa 222 articulos, lo que indica perdida de granularidad en categorias densas.
-- Sin licencia explicita: publicado solo para uso educativo, ya que los datos de resenas de Amazon sobre los que se ajusto no declaran licencia. No apto para uso comercial sin aclaracion legal.
-- El tokenizador almacena solo codebooks y proyeccion, sin texto ni embeddings de articulos, lo que reduce pero no elimina las implicaciones derivadas de los datos de origen.
-- Excluye el precio del texto de entrada, por lo que no captura senales de precio en los IDs generados.
-- El truncamiento a 512 tokens puede perder informacion en descripciones largas.
-- Riesgo de sesgo heredado del corpus Amazon 2023 y del encoder BGE-base, no evaluado por el autor.
-- Version 0: los catalogos de benchmark de 2014 marcados como no incluidos en entrenamiento son solo una comprobacion retenida, no una validacion exhaustiva.
+- Rendimiento inferior a IDs ajustados por catalogo: entre un 5% y un 17% menos Recall@10 en los benchmarks evaluados.
+- Tasa de colision del 49,09% en los datos de entrenamiento antes del codigo de unicidad, con un grupo mayor de 4289 articulos.
+- Dependencia del encoder BGE-base, orientado a ingles; el soporte multilingue no esta documentado.
+- El encoder no se fine-tunea, por lo que la calidad depende de la representacion generica de BGE-base.
+- Posible discrepancia de codigos entre inferencia en CPU fp32 y el ajuste original en GPU fp16 en articulos casi equidistantes entre dos codewords.
+- Licencia no disponible: conviene verificar las condiciones de uso comercial antes de desplegarlo en produccion.
+- El modelo base BAAI/bge-base-en-v1.5 tiene sus propias condiciones de licencia que deben respetarse.
+- No es un modelo generativo: no genera texto ni responde a instrucciones; solo produce codigos.
+- Los benchmarks se limitan a tres catalogos de Amazon 2014 y a una sola semilla, por lo que la generalizacion a otros dominios no esta validada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sartajbhuvaji/prism-ads-semantic-id-tokenizer
-- Repositorio Prism: https://github.com/SartajBhuvaji/prism
-- Detalles de licencias de datos: https://github.com/SartajBhuvaji/prism/blob/main/data/LICENSES.md
-- Encoder base: https://huggingface.co/BAAI/bge-base-en-v1.5
+- Modelo base: https://huggingface.co/BAAI/bge-base-en-v1.5
+- Dataset: https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023
+- TIGER (paper): https://arxiv.org/abs/2305.05065
+- GRID (paper): https://arxiv.org/abs/2507.22224
+- Paper adicional referenciado en los tags: https://arxiv.org/abs/2403.03952

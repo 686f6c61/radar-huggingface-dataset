@@ -2,95 +2,94 @@
 
 ## Resumen
 
-MagicEightBall GGUF es un artefacto de decision determinista empaquetado en un contenedor GGUF con una arquitectura personalizada denominada `magiceightball`. No es un modelo de lenguaje neuronal: no contiene pesos de transformer, sino una tabla de decision I8 de 128 bytes que codifica una respuesta booleana, una categoria y una accion propuesta para cada una de las 128 asignaciones de hechos posibles. Lo desarrolla el usuario de Hugging Face chadstthomas y se publica como complemento de un modelo nativo, una variante ONNX y una version FP32 densa del mismo sistema.
+MagicEightBall GGUF es un artefacto de decisión determinista empaquetado en formato GGUF con una arquitectura propia denominada `magiceightball`. No es un modelo de lenguaje neuronal: se trata de una tabla de decisión I8 de 1.024 bytes que codifica 128 asignaciones de hechos y devuelve una respuesta booleana, una categoría y una acción propuesta a partir de una política de soporte fija. Lo publica el usuario chadstthomas en Hugging Face, con origen en el modelo nativo de tablinum.
 
-El problema que resuelve es acotado y explicito: evaluar una politica de soporte fija sobre texto de entrada y devolver un resultado estructurado (`may_route`, `category`, `action`) que el llamante debe revisar. El runner de CPU incluido acepta hasta 131.072 tokens del tokenizer Needle 3 de Cactus Compute, reempaquetado sin perdida y distribuido bajo Apache-2.0. El contenedor GGUF completo ocupa 1.024 bytes, lo que lo convierte en un caso extremo de despliegue en el borde.
+Su relevancia es acotada pero concreta: demuestra cómo empaquetar un motor de reglas mínimo en un contenedor GGUF y evaluarlo con un runner de CPU propio, sin dependencia de `llama.cpp`. El runner incluido acepta documentos de hasta 131.072 tokens del tokenizador Needle 3 (reempaquetado sin pérdida, licencia Apache-2.0), lo que permite aplicar la política sobre entradas de texto largas.
 
-Su relevancia actual es mas documental y de ingenieria que de capacidad: demuestra un patron de empaquetado de reglas deterministas en formato GGUF con verificacion reproducible (128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el limite exacto y rechazo a 131.073 tokens). No debe confundirse con un LLM y no es compatible con `llama.cpp`, ya que carece de loader para su arquitectura.
+El modelo está pensado exclusivamente para inglés y para un dominio de soporte al cliente (por ejemplo, clasificación de facturación). No genera texto libre ni razona: localiza frases declaradas en la política y emite la acción como dato para revisión humana. Cualquier evaluación como modelo generativo sería un error de categoría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `magiceightball` personalizada; tabla de decision I8 con un byte empaquetado por asignacion de hechos |
-| Parametros totales | 128 (segun safetensors; corresponde a 128 entradas de tabla, no a pesos neuronales) |
+| Arquitectura | `magiceightball` (tabla de decisión I8 empaquetada en GGUF; no es un transformer) |
+| Parametros totales | 128 (asignaciones de hechos; el dato de safetensors reporta 128) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | hasta 131.072 tokens Needle 3 en el runner de CPU incluido; rechazo verificado a 131.073 tokens |
-| Tipos de cuantizacion | no disponible (el artefacto es una tabla I8 de 1.024 bytes; existen variantes ONNX de 192 bytes y FP32 densa de 1.832 bytes) |
-| Idiomas soportados | en |
-| Licencia | MIT para reglas de decision y runner; Apache-2.0 para el tokenizer Needle 3 reempaquetado (campo `license: other`, `license_name: mit-and-apache-2.0`) |
-| Formato de pesos | GGUF (contenedor con arquitectura propia, sin loader en `llama.cpp`); tambien ONNX y FP32 en repos separados |
+| Tipos de cuantizacion | no disponible (tabla I8 de 1 byte por asignación; no hay variantes de cuantización) |
+| Idiomas soportados | en (inglés) |
+| Licencia | MIT (reglas de decisión y runner) y Apache-2.0 (tokenizador Needle 3 reempaquetado) |
+| Formato de pesos | GGUF (`model.gguf`, 1.024 bytes); también existen variantes ONNX (192 bytes) y FP32 densa (1.832 bytes) en repos separados |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El sistema implementa un motor de reglas determinista: una tabla de decision I8 almacena un byte empaquetado por cada una de las 128 asignaciones de hechos, y el runner de CPU incluido evalua esa tabla contra el texto de entrada tokenizado con Needle 3. La salida es triple: un booleano `may_route`, una categoria (por ejemplo `billing`) y una accion propuesta (por ejemplo `review_billing`), que el llamante recibe como dato para revision humana.
+La arquitectura es un motor de reglas determinista, no una red neuronal. El contenedor GGUF almacena una tabla de decisión I8 con un byte empaquetado por cada una de las 128 asignaciones de hechos. La evaluación consiste en localizar las frases declaradas por la política en el texto de entrada y resolver la tabla para producir tres salidas: un booleano (`may_route`), una categoría (por ejemplo `billing`) y una acción propuesta (por ejemplo `review_billing`).
 
-La innovacion tecnica no esta en el aprendizaje sino en el empaquetado y la verificacion. El contenedor GGUF de 1.024 bytes aloja la tabla y los metadatos; el tokenizer compartido, el runner y el material grafico se distribuyen por separado y tienen tamanos propios. La verificacion en CPU cubre las 128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el limite exacto de contexto y el rechazo a 131.073 tokens, con informe en `verification.json` y sumas de comprobacion en `SHA256SUMS.txt`. El comportamiento es sensible a negaciones explicitas: anadir `Do not route.` cambia la respuesta a `false` y vacia la accion, manteniendo la categoria `billing`.
+No hay entrenamiento en el sentido habitual: no se reportan tokens de entrenamiento, composición de dataset ni fases de RLHF o DPO. La verificación publicada cubre las 128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el límite exacto y el rechazo a 131.073 tokens, con informe en `verification.json`. El tokenizador Needle 3 se incorpora como componente separado (Apache-2.0) y el runner de CPU se distribuye junto al modelo.
 
 ## Capacidades
 
-- Clasificacion booleana de elegibilidad de enrutamiento (`may_route`) sobre texto de entrada.
-- Asignacion de categoria a partir de frases declaradas en la politica (por ejemplo `billing`).
-- Propuesta de accion estructurada (`review_billing`) devuelta como dato para revision.
-- Procesamiento de documentos largos: hasta 131.072 tokens Needle 3 con el runner de CPU incluido.
-- Reconocimiento de negaciones explicitas que anulan el enrutamiento.
-- Rechazo controlado de entradas que exceden el limite de contexto (verificado a 131.073 tokens).
-- Sin soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Multilingue: solo ingles (`en`).
+- Evaluación de una política de soporte fija con salida booleana, categoría y acción propuesta.
+- Detección de frases declaradas en la política, incluidas negaciones explícitas como "Do not route." que invierten la decisión y vacían la acción.
+- Procesamiento de documentos largos: hasta 131.072 tokens Needle 3 en el runner de CPU incluido, con rechazo controlado por encima del límite.
+- Ejecución determinista en CPU, sin GPU ni `llama.cpp` (no existe cargador para esta arquitectura en `llama.cpp`).
+- Salida estructurada apta para revisión humana: la acción se entrega como dato, no se ejecuta.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre.
+- Multilingüismo: solo inglés.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el runner evalua el texto del ticket contra la politica fija y devuelve `may_route`, `category` y `action`, de modo que el sistema de ticketing puede preclasificar y derivar a revision humana sin coste de inferencia neuronal.
-- Pre-filtro determinista antes de un LLM: colocar MagicEightBall delante de un modelo generativo para descartar o etiquetar consultas con una regla auditable de 1.024 bytes, reduciendo llamadas al modelo grande en los casos que la politica ya resuelve.
-- Despliegue en el borde con recursos minimos: el contenedor de 1.024 bytes y el runner de CPU permiten ejecutar la politica en dispositivos sin GPU, con verificacion reproducible incluida en el repositorio.
-- Cumplimiento y auditoria de reglas: al ser una tabla I8 con 128 asignaciones verificadas una a una, el comportamiento es inspeccionable y reproducible, lo que facilita revisiones de cumplimiento frente a cajas negras neuronales.
-- Gestion de disputas de facturacion: el ejemplo de la model card (`Duplicate charge. Review authorized.`) devuelve `billing` y `review_billing`, un patron directamente aplicable a flujos de reclamaciones con reglas de negocio fijas.
-- Pruebas de integracion de pipelines: los 128 fixtures de texto corto y los documentos en el limite exacto sirven como suite de regresion para validar tokenizadores y capas de preprocesado en un pipeline mayor.
-- Referencia de empaquetado GGUF: util para ingenieros que quieran estudiar como se declara una arquitectura personalizada en GGUF y como se distribuye un runner especifico cuando `llama.cpp` no tiene loader.
+- Triaje de tickets de facturación: el runner evalúa el texto del ticket y devuelve `category=billing` con `action=review_billing`, de modo que el sistema de soporte enruta el caso a la cola adecuada sin intervención manual.
+- Filtro previo a un LLM generativo: usar MagicEightBall como guardarraíl determinista que decide si un mensaje entra en un flujo automatizado (`may_route=true`) o se deriva a revisión humana, reduciendo coste y latencia frente a un modelo grande.
+- Cumplimiento de políticas de negocio: codificar reglas de elegibilidad o de escalado como frases declaradas y verificar cada solicitud contra la tabla I8, con trazabilidad completa gracias al informe de verificación.
+- Procesamiento de documentos largos: aplicar la política sobre contratos o transcripciones de hasta 131.072 tokens con el runner de CPU, sin necesidad de infraestructura GPU.
+- Despliegue en entornos con recursos mínimos: el contenedor de 1.024 bytes y el runner de CPU permiten ejecutar la política en dispositivos embebidos o en el borde de la red, incluida la ejecución física en Intel NCS1 según la página del modelo nativo.
+- Pruebas de regresión de políticas: los 128 fixtures de texto corto y los documentos en el límite exacto sirven como suite de verificación reproducible en CI para detectar cambios no deseados en la política.
+- Prototipado de arquitecturas GGUF personalizadas: sirve como referencia mínima para empaquetar motores de reglas en GGUF con un lector propio, útil para equipos que diseñan formatos de artefactos de decisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta verificacion funcional: 128 asignaciones de hechos superadas, 128 fixtures de texto corto, dos documentos en el limite exacto y rechazo a 131.073 tokens. Los tiempos de ejecucion en CPU y en Intel NCS1 se remiten a la pagina del modelo nativo, sin cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta verificación funcional: 128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el límite exacto y rechazo a 131.073 tokens, todo superado en CPU. Las comparativas de tamaño entre formatos son: ONNX 192 bytes, GGUF 1.024 bytes, FP32 densa 1.832 bytes.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el runner incluido es de CPU y el contenedor GGUF ocupa 1.024 bytes.
-- GPU recomendadas: ninguna; no hay ruta de ejecucion en GPU documentada para esta arquitectura.
-- GPU de consumo: irrelevante, el sistema cabe en cualquier entorno con Python y las dependencias `numpy`, `sentencepiece` y `gguf`.
-- Despliegue: `python portable_runtime.py model.gguf --text "..."` desde el directorio con los ficheros descargados. No hay soporte en `llama.cpp`, vLLM, TGI ni Ollama, ya que la arquitectura `magiceightball` carece de loader en esas herramientas.
-- Latencia y throughput: no disponible en la informacion proporcionada; la model card remite a la comparativa de runtimes de la pagina del modelo nativo.
+- VRAM: no aplica; la ejecución es en CPU y el contenedor pesa 1.024 bytes.
+- GPU recomendadas: ninguna; no se requiere aceleración gráfica.
+- GPU de consumo: irrelevante para este artefacto, ya que no hay inferencia neuronal.
+- Dependencias del runner: `numpy`, `sentencepiece` y `gguf` (instalables con `pip`).
+- Opciones de despliegue: `portable_runtime.py` incluido en el repositorio (lector de CPU propio); no hay soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numérica; la model card enlaza a una comparativa de tiempos de ejecución en CPU y NCS1 en la página del modelo nativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MagicEightBall GGUF | 128 entradas de tabla | 131.072 tokens (Needle 3) | GGUF propio, ONNX, FP32 | MIT + Apache-2.0 | Motor de reglas determinista, sin loader en `llama.cpp` |
-| MagicEightBall ONNX | no disponible | no disponible | ONNX (192 bytes) | MIT + Apache-2.0 | Misma politica en formato ONNX |
-| MagicEightBall FP32 | no disponible | no disponible | FP32 denso (1.832 bytes) | MIT + Apache-2.0 | Variante densa de referencia |
-| MagicEightBall nativo | no disponible | no disponible | Nativo (Intel NCS1) | MIT + Apache-2.0 | Ejecucion fisica en NCS1 y packs sectoriales |
+| MagicEightBall GGUF | Motor de reglas I8 en GGUF | 128 asignaciones de hechos | 131.072 tokens (runner CPU) | MIT + Apache-2.0 | Hugging Face |
+| MagicEightBall ONNX (tablinum) | Motor de reglas en ONNX | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| MagicEightBall FP32 (tablinum) | Motor de reglas denso FP32 | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de modelos comparables de terceros en la informacion proporcionada; las alternativas listadas son variantes del mismo sistema publicadas por el mismo autor.
+No se dispone de datos para comparar con modelos de lenguaje de la misma categoría, porque no existe una categoría equivalente: los artefactos comparables son las otras variantes de formato del mismo motor de reglas publicadas por tablinum.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre ni razona; solo evalua una politica fija y devuelve un resultado estructurado.
-- Cobertura limitada a 128 asignaciones de hechos; cualquier caso fuera de la tabla no produce categoria ni accion.
-- Solo ingles; no hay soporte multilingue.
-- Sin loader en `llama.cpp` ni en otras herramientas estandar; es obligatorio usar el runner de CPU incluido para esta arquitectura.
-- Riesgo de alucinacion no aplicable en el sentido neuronal, pero si de falsos positivos o negativos si el texto de entrada activa frases de la politica de forma no prevista; la propia model card insiste en que la accion se devuelve como dato para revision.
-- La licencia es mixta: MIT para reglas y runner, Apache-2.0 para el tokenizer Needle 3 reempaquetado; conviene revisar `LICENSE` y `NOTICE.txt` antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa por parte de la comunidad.
-- El campo `pipeline` no esta disponible y la fecha de creacion registrada (2026-11-21) no permite inferir madurez ni soporte a largo plazo.
+- No es un modelo de lenguaje: no genera texto, no razona y no responde preguntas abiertas; solo evalúa la política fija declarada.
+- Dependencia total de las frases de la política: entradas parafraseadas fuera de las frases declaradas no producen categoría ni acción, como reconoce la model card para solicitudes no relacionadas.
+- Solo inglés; no hay soporte multilingüe.
+- No existe cargador en `llama.cpp` para la arquitectura `magiceightball`; es obligatorio usar el lector de CPU incluido.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos negativos por falta de coincidencia de frases.
+- La acción propuesta se entrega como dato para revisión; no debe ejecutarse automáticamente sin validación.
+- La licencia combina MIT (reglas y runner) y Apache-2.0 (tokenizador Needle 3); conviene revisar `LICENSE` y `NOTICE.txt` antes de uso comercial.
+- Trazabilidad limitada: 69 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni publicación de benchmarks de rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chadstthomas/MagicEightBall-GGUF
-- Modelo nativo (NCS1 y packs sectoriales): https://huggingface.co/chadstthomas/MagicEightBall
-- Variante ONNX: https://huggingface.co/chadstthomas/MagicEightBall-ONNX
-- Variante FP32: https://huggingface.co/chadstthomas/MagicEightBall-FP32
-- Comparativa de runtimes: https://huggingface.co/chadstthomas/MagicEightBall#runtime-comparison
-- Comparativa de tamanos: https://huggingface.co/chadstthomas/MagicEightBall#size-comparisons
-- Informe de verificacion: `./verification.json` (en el repositorio)
+- Modelo nativo (NCS1 y packs de industria): https://huggingface.co/tablinum/MagicEightBall
+- Variante ONNX: https://huggingface.co/tablinum/MagicEightBall-ONNX
+- Variante FP32: https://huggingface.co/tablinum/MagicEightBall-FP32
+- Comparativa de tiempos de ejecución CPU y NCS1: https://huggingface.co/tablinum/MagicEightBall#runtime-comparison
+- Comparativa de tamaños: https://huggingface.co/tablinum/MagicEightBall#size-comparisons
+- Informe de verificación: `./verification.json` (en el repositorio)
 - Licencia: `./LICENSE` (en el repositorio)
-- Procedencia del tokenizer: `./NOTICE.txt` (en el repositorio)
-- Sumas de comprobacion: `./SHA256SUMS.txt` (en el repositorio)
+- Procedencia del tokenizador: `./NOTICE.txt` (en el repositorio)
+- Sumas de verificación: `./SHA256SUMS.txt` (en el repositorio)

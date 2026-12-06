@@ -49,6 +49,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Semantic parsing (intent and slots)",
+      "dataset": "MASSIVE en-US",
+      "metric": "Exact frame match",
+      "value": 64.8
+    }
+  ],
   "sources": []
 }

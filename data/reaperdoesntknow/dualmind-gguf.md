@@ -2,52 +2,51 @@
 
 ## Resumen
 
-DualMind-GGUF es la version cuantizada en formato GGUF del modelo DualMind, un modelo de lenguaje de 1.700 millones de parametros desarrollado por Convergent Intelligence LLC (Research Division) y publicado por el usuario reaperdoesntknow en Hugging Face. El modelo implementa una arquitectura de razonamiento de "doble cognicion": genera un razonamiento libre en un bloque `<explore>`, lo somete a una autocrítica adversarial en un bloque `<examine>` y, finalmente, sintetiza una respuesta limpia en un bloque `<response>`. Esta estructura convierte el razonamiento en un proceso dialectico interno dentro de unos pesos compartidos.
+DualMind-GGUF es la versión cuantizada en formato GGUF de DualMind, un modelo de lenguaje de 1.700 millones de parámetros (2.031.739.904 parámetros reales en safetensors) desarrollado por Convergent Intelligence LLC: Research Division. El modelo implementa una arquitectura de razonamiento de doble cognición: genera un razonamiento libre, lo somete a una autocrítica adversarial y sintetiza una respuesta final a partir de ese diálogo interno. El objetivo es trasladar a un único conjunto de pesos lo que normalmente requeriría varios modelos en un esquema de debate o dialéctica multi-modelo.
 
-El modelo se deriva de la cadena de destilacion Qwen3-1.7B → DistilQwen3 (uncensored) → Disctil (refinado con DISC) → TKD desde Qwen3-30B-A3B-Thinking → DualMind SFT sobre el dataset LogicInference_OA. Esta version GGUF esta pensada para inferencia local en CPU y GPUs de gama baja (a partir de 6 GB de VRAM), con cuatro niveles de cuantizacion (F16, Q8_0, Q5_K_M y Q4_K_M) compatibles con llama.cpp, Ollama y LM Studio.
+La relevancia de esta publicación reside en su enfoque de destilación de conocimiento: el modelo deriva de una cadena que parte de Qwen3-1.7B, pasa por DistilQwen3 (sin censura) y Disctil (refinado con DISC), incorpora destilación de conocimiento desde Qwen3-30B-A3B-Thinking y termina con un SFT sobre el dataset LogicInference_OA. El resultado es un modelo compacto pensado para despliegue en CPU o en GPUs de 6 GB, con licencia Apache 2.0 y compatibilidad con llama.cpp, Ollama y LM Studio.
 
-Su relevancia actual reside en la propuesta de "inteligencia convergente" del autor: obtener capacidades de razonamiento y autocorreccion en un modelo pequeno mediante destilacion estructurada y un bucle interno de critica, en lugar de escalar el numero de parametros. La licencia Apache 2.0 facilita su adopcion comercial y su experimentacion.
+Esta ficha cubre específicamente la variante GGUF, que ofrece cuatro cuantizaciones (F16, Q8_0, Q5_K_M y Q4_K_M) con tamaños que van de 3,4 GB a 1,1 GB. El modelo base en safetensors está disponible por separado en el repositorio DualMind.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-1.7B) con bucle de razonamiento explicito explore/examine/response |
-| Parametros totales | 2.031.739.904 (segun safetensors del modelo base); la model card indica 1.7B |
+| Arquitectura | Transformer decoder-only derivado de Qwen3-1.7B con esquema de razonamiento dual (explore/examine/response) |
+| Parametros totales | 2.031.739.904 (~1,7B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | F16, Q8_0, Q5_K_M, Q4_K_M |
-| Idiomas soportados | ingles (en) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el modelo base se distribuye en SafeTensors/BF16) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only derivado de Qwen3-1.7B. Su rasgo diferencial es la arquitectura de "doble cognicion", que estructura la generacion en tres fases etiquetadas: `<explore>` para razonamiento sin restricciones, derivacion y especulacion; `<examine>` para autocrítica adversarial y deteccion de errores; y `<response>` para la sintesis final a partir del dialogo interno. Segun el autor, se trata de "dialecticas multi-modelo colapsadas en pesos compartidos".
+El modelo se construye sobre Qwen3-1.7B, un transformer decoder-only, y añade un esquema de razonamiento estructurado en tres fases que el modelo aprende a emitir mediante etiquetas propias: una fase de exploración libre (derivación y especulación), una fase de examen adversarial (detección de errores y autocrítica) y una fase de respuesta (síntesis limpia del diálogo interno). La model card describe esta arquitectura como "dialéctica multi-modelo colapsada en pesos compartidos".
 
-La cadena de entrenamiento documentada es: Qwen3-1.7B → DistilQwen3 (variante sin censura) → Disctil (refinada con DISC) → destilacion de conocimiento desde Qwen3-30B-A3B-Thinking (TKD) → SFT de DualMind sobre el dataset LogicInference_OA. El autor menciona fundamentos matematicos propios (calculo de discrepancia y destilacion topologica del conocimiento) documentados en la model card del modelo base y en papers con DOI. Esta version GGUF preserva, segun el autor, las "fronteras estructurales" aprendidas durante el entrenamiento independientemente de la precision de la cuantizacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+La cadena de entrenamiento documentada es: Qwen3-1.7B → DistilQwen3 (sin censura) → Disctil (refinado con DISC) → destilación de conocimiento desde Qwen3-30B-A3B-Thinking → SFT de DualMind sobre el dataset LogicInference_OA. La model card menciona fundamentos matemáticos (Discrepancy Calculus, Topological Knowledge Distillation) que informan el pipeline de entrenamiento; según el autor, las fronteras estructurales detectadas por DISC quedan fijadas en los pesos y se preservan tras la cuantización. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en varios pasos mediante el bucle interno explore → examine → response.
-- Autocrítica y deteccion de errores dentro del propio proceso de generacion (fase `<examine>`).
-- Razonamiento logico y matematico, con enfasis en tareas de inferencia logica (entrenado sobre LogicInference_OA).
-- Generacion de codigo: no se documenta de forma explicita en la informacion disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: el bucle interno de razonamiento es compatible con flujos multi-paso, aunque no se documenta integracion con frameworks de agentes.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidad especial: modo de "pensamiento" estructurado con etiquetas `<explore>`, `<examine>` y `<response>`.
-- Vision y audio: no disponibles.
+- Generación de texto conversacional en inglés.
+- Razonamiento estructurado en tres fases (exploración, autocrítica y respuesta) mediante etiquetas internas propias.
+- Razonamiento matemático y demostraciones formales, con entrenamiento específico sobre LogicInference_OA.
+- Autocrítica y detección de errores dentro del propio proceso de razonamiento.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte explícito de agentes o razonamiento multi-paso más allá del bucle interno explore/examine/response.
+- Capacidades multilingües limitadas al inglés según el campo `language` de la model card.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Razonamiento logico y matematico local: el modelo esta entrenado sobre LogicInference_OA y su bucle explore/examine le permite abordar demostraciones y derivaciones paso a paso en equipos sin GPU dedicada, gracias a las cuantizaciones Q4_K_M (1,1 GB) y Q5_K_M (1,3 GB).
-- Despliegue en edge y dispositivos con recursos limitados: con Q4_K_M (~1,1 GB) cabe en CPU y en GPUs de 6 GB de VRAM, lo que permite ejecutar razonamiento asistido en portatiles, mini-PC o entornos embebidos mediante llama.cpp u Ollama.
-- Prototipado de pipelines de autocorreccion: la separacion explicita entre `<explore>` y `<examine>` permite inspeccionar y filtrar el razonamiento intermedio, util para construir verificadores o sistemas de doble pasada en investigacion.
-- Educacion y tutoria de logica: el modelo puede mostrar su derivacion y su critica interna, lo que facilita generar explicaciones paso a paso para ejercicios de logica y matematicas.
-- Experimentacion en destilacion de conocimiento: al ser un modelo pequeno con linaje documentado (Qwen3-1.7B → DistilQwen3 → Disctil → DualMind), sirve como banco de pruebas para estudiar tecnicas de destilacion y autocrítica.
-- Asistentes de analisis offline: en entornos sin conectividad, la version GGUF permite ejecutar un asistente de razonamiento en local con Ollama o LM Studio, manteniendo los datos en el dispositivo.
-- Evaluacion comparativa de tecnicas de razonamiento: util para investigadores que quieran contrastar el enfoque de doble cognicion frente a modelos de razonamiento estandar del mismo tamano.
+- Despliegue en dispositivos de borde: con la cuantización Q4_K_M (1,1 GB) el modelo cabe en CPU y en GPUs de 6 GB, lo que permite ejecutar razonamiento local sin conexión en portátiles y equipos de gama baja.
+- Asistencia en demostraciones matemáticas: el bucle explore/examine/response está entrenado sobre LogicInference_OA, por lo que encaja en tareas de derivación formal donde la autocrítica reduce errores de paso.
+- Prototipado rápido con Ollama: el modelo ya está publicado como `reaperdoesntrun/DualMinded-1.7B`, lo que permite integrarlo en flujos de experimentación con un solo comando.
+- Filtrado y verificación de razonamientos: la fase de examen adversarial puede usarse para detectar inconsistencias en cadenas de razonamiento generadas por otros sistemas, como paso de validación previo a la respuesta final.
+- Educación y tutoría técnica en inglés: el modelo puede explicar pasos intermedios de una derivación mostrando el proceso de exploración y crítica, útil en entornos de aprendizaje.
+- Investigación sobre destilación de conocimiento: al estar documentada la cadena completa de destilación (Qwen3-1.7B → DistilQwen3 → Disctil → TKD → SFT), sirve como caso de estudio reproducible para experimentos de destilación en modelos pequeños.
+- Evaluación de cuantizaciones: al ofrecer cuatro niveles (F16, Q8_0, Q5_K_M, Q4_K_M), permite medir la degradación de calidad del razonamiento estructurado según la precisión, un caso práctico para estudiar robustez de pesos cuantizados.
 
 ## Benchmarks y rendimiento
 
@@ -55,48 +54,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB (Q4_K_M), 1,3 GB (Q5_K_M), 1,8 GB (Q8_0) y 3,4 GB (F16) para los pesos; anadir overhead de contexto y runtime.
-- GPU recomendadas: cualquier GPU consumer con al menos 6 GB de VRAM para las cuantizaciones Q4_K_M y Q5_K_M; Q8_0 y F16 requieren mas margen (8 GB o mas recomendable). No se documentan requisitos para A100 o H100, innecesarios por el tamano del modelo.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama (imagen publicada `reaperdoesntrun/DualMinded-1.7B`), LM Studio y cualquier runtime compatible con GGUF.
-- Parametros de generacion recomendados por el autor: temperature 0.6, top_p 0.9, repeat_penalty 1.3 (importante para evitar bucles de enumeracion), num_predict 512–1024.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: ~3,4 GB en F16, ~1,8 GB en Q8_0, ~1,3 GB en Q5_K_M y ~1,1 GB en Q4_K_M (tamaños de archivo indicados en la model card).
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para las cuantizaciones Q4_K_M y Q5_K_M; Q8_0 requiere alrededor de 2 GB adicionales para el contexto y estados de inferencia.
+- Cabe en GPU de consumo: sí, en tarjetas de 6 GB o más (por ejemplo, RTX 3060, RTX 4060, RTX 2060) con Q4_K_M o Q5_K_M.
+- Despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DualMind-GGUF | ~1,7B (2,03B reales) | no disponible | GGUF | Apache 2.0 | Razonamiento explore/examine/response; solo ingles |
-| Qwen3-1.7B (modelo base de la cadena) | 1,7B | no disponible en esta ficha | SafeTensors, GGUF | Apache 2.0 | Modelo generalista multilingue de Alibaba |
-| Qwen3-30B-A3B-Thinking (profesor de destilacion) | 30B totales (3B activos, MoE) | no disponible en esta ficha | SafeTensors | Apache 2.0 | Modelo profesor usado para TKD; mucho mayor |
-| DualMinded-Qwen3-1.7B (variante del mismo autor) | 1,7B | no disponible | BF16, GGUF | Apache 2.0 | Entrenado con trazas de razonamiento de Opus 4.6 |
+| DualMind-GGUF | ~1,7B | no disponible | GGUF | Apache 2.0 | Hugging Face, Ollama |
+| Qwen3-1.7B (modelo base de partida) | ~1,7B | no disponible en la informacion | safetensors, GGUF | Apache 2.0 | Hugging Face |
+| Qwen3-30B-A3B-Thinking (profesor TKD) | 30B totales (MoE) | no disponible en la informacion | safetensors | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cuantitativo con estas alternativas.
+La comparación con Qwen3-1.7B es la más directa, ya que DualMind parte de él y añade el esquema de razonamiento dual mediante destilación. No se dispone de datos de rendimiento comparativo entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- No se han publicado benchmarks, por lo que el rendimiento real frente a modelos del mismo tamano no esta verificado de forma independiente.
-- Riesgo de bucles de enumeracion: el propio autor recomienda un `repeat_penalty` de 1.3 para mitigarlos, lo que sugiere una tendencia conocida a repetir listas.
-- Riesgo de alucinacion inherente a modelos de 1,7B, especialmente en tareas de conocimiento factual; el bucle de autocrítica no garantiza correccion.
-- El modelo base se describe como derivado de una variante "uncensored" (DistilQwen3), lo que puede implicar menor alineacion de seguridad en determinados temas.
-- La model card incluye afirmaciones teoricas (calculo de discrepancia, destilacion topologica) que no se acompanan de resultados empiricos en la informacion disponible.
-- El numero de parametros declarado en la model card (1,7B) difiere del recuento real de safetensors (2,03B); conviene verificar el tamano efectivo antes de dimensionar el despliegue.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los terminos del modelo base (Qwen3) y de los datasets de entrenamiento.
-- Contexto maximo no documentado: planificar el despliegue con un limite conservador hasta verificarlo.
+- Idioma: el modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de bucles de enumeración: la model card recomienda explícitamente un `repeat_penalty` de 1,3 para prevenirlos, lo que indica una tendencia conocida del modelo a repetir secuencias.
+- Alucinación: no se documentan evaluaciones de veracidad ni tasas de alucinación; al ser un modelo de 1,7B, la fiabilidad factual es limitada.
+- Sesgos: no se documentan análisis de sesgos en la información disponible.
+- Contexto: la longitud de contexto no está especificada, lo que impide planificar despliegues con ventanas largas.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece soporte documentado.
+- Formato: al ser una cuantización, la calidad puede degradarse respecto al modelo base en BF16, especialmente en Q4_K_M para tareas de razonamiento largo.
+- Madurez del ecosistema: el proyecto tiene pocas descargas y ningún "like" en el momento de la consulta, por lo que la validación por parte de la comunidad es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind-GGUF
-- Modelo base (SafeTensors): https://huggingface.co/reaperdoesntknow/DualMind
-- Variante Opus: https://huggingface.co/reaperdoesntknow/DualMinded-Qwen3-1.7B
+- Modelo GGUF: https://huggingface.co/reaperdoesntknow/DualMind-GGUF
+- Modelo base (safetensors): https://huggingface.co/reaperdoesntknow/DualMind
+- Variante entrenada con Opus: https://huggingface.co/reaperdoesntknow/DualMinded-Qwen3-1.7B
+- Variante GGUF de la anterior: https://huggingface.co/reaperdoesntknow/DualMinded-Qwen3-1.7B-GGUF
 - Variante thinking: https://huggingface.co/reaperdoesntknow/Dualmind-Qwen-1.7B-Thinking
-- Version GGUF de la variante Opus: https://huggingface.co/reaperdoesntknow/DualMinded-Qwen3-1.7B-GGUF
-- Paper de metodologia: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
-- Paper "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- Paper "Discrepancy Calculus": https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- Coleccion DualMind: https://huggingface.co/collections/reaperdoesntknow/dualmind
-- Coleccion DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen
+- Paper de metodología: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
+- Paper Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- Paper Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Colección DualMind: https://huggingface.co/collections/reaperdoesntknow/dualmind
+- Colección DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com
 - LM Studio: https://lmstudio.ai

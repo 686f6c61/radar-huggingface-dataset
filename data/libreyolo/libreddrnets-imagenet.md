@@ -2,84 +2,91 @@
 
 ## Resumen
 
-LibreDDRNets-imagenet es un espejo del checkpoint oficial DDRNet-23-slim entrenado para clasificación en ImageNet-1K, publicado por el proyecto LibreYOLO. No se trata de un modelo de lenguaje, sino de una red convolucional de clasificación de imágenes que se utiliza como backbone preentrenado para inicializar el entrenamiento de segmentación semántica en la implementación `LibreDDRNet` del mismo proyecto. El checkpoint original procede del repositorio de referencia `ydhongHIT/DDRNet` (commit `de0db317c5af4b0946231f475cf74ca4f51b8ac2`), y el archivo `DDRNet23s_imagenet.pth` se redistribuye sin modificaciones, con SHA-256 `f6d03fa29b80e2e648f89a7639eb0c6d6c088e8f70f2cba1b2872b314a5c54b6`.
+LibreDDRNets-imagenet es un espejo del checkpoint oficial DDRNet-23-slim entrenado sobre ImageNet-1K, publicado por el proyecto LibreYOLO para su uso como backbone en tareas de segmentación semántica. No se trata de un modelo nuevo: el archivo `DDRNet23s_imagenet.pth` se reproduce byte a byte desde el repositorio original de ydbongHIT/DDRNet (commit de0db317), con SHA-256 `f6d03fa29b80e2e648f89a7639eb0c6d6c088e8f70f2cba1b2872b314a5c54b6`, y se verifica en cada descarga desde el código de LibreYOLO.
 
-Su relevancia es acotada y muy específica: sirve para reproducir el flujo de entrenamiento de DDRNet para segmentación (por ejemplo, en Cityscapes) partiendo de pesos de clasificación, tal y como hace la receta original. Según la model card, el modelo reporta un error top-1 del 29,8 % en ImageNet-1K, dato atribuido al proyecto upstream. No es un modelo para inferencia de propósito general ni para tareas de lenguaje: es un artefacto de pesos orientado a pipelines de visión por computador.
+DDRNet (Deep Dual-resolution Network) es una arquitectura de CNN diseñada para segmentación semántica en tiempo real, con dos ramas de resolución (alta y baja) que intercambian información mediante módulos DAPPM y fusiones bilaterales. Esta variante "slim" (DDRNet-23-slim) se entrena primero como clasificador en ImageNet-1K y después se usa como inicialización para el entrenamiento de segmentación, siguiendo la receta del paper original.
 
-El repositorio tiene un tamaño de 0,0 GB y no registra descargas ni interacciones en el momento de la consulta. La librería asociada es `libreyolo`, y la licencia declarada es MIT, aunque con un matiz importante que el propio autor explicita: la licencia se aplica sobre una base implícita, no confirmada por el publicador original de los pesos.
+Su relevancia es práctica: permite a los usuarios de LibreYOLO obtener el backbone preentrenado con verificación de integridad criptográfica, evitando depender de enlaces de Google Drive del repositorio original. Al cargar el modelo, LibreYOLO conserva únicamente los tensores compartidos con la red de segmentación y deja DAPPM y las cabeceras de segmentación con inicialización aleatoria, tal como hace el flujo upstream. La licencia es MIT según la interpretación declarada por LibreYOLO, aunque los pesos se entrenaron con ImageNet-1K, cuyos términos son de uso no comercial para investigación y educación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DDRNet-23-slim (red convolucional con dual-resolution y DAPPM) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (clasificación de imágenes) |
-| Licencia | MIT (según interpretación implícita de LibreYOLO; ver advertencias) |
-| Formato de pesos | `.pth` (checkpoint PyTorch) |
+| Arquitectura | DDRNet-23-slim (CNN con dos ramas de resolución y módulos DAPPM) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, clasificación de imágenes) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de visión) |
+| Licencia | MIT (interpretación declarada por LibreYOLO; ver aviso) |
+| Formato de pesos | `.pth` (PyTorch, checkpoint de clasificación) |
 
 ## Arquitectura y entrenamiento
 
-DDRNet (Deep Dual-resolution Network) es una arquitectura convolucional diseñada originalmente para segmentación semántica en tiempo real, basada en dos ramas de resolución complementaria que intercambian información mediante fusiones bilaterales. La variante `-23-slim` es la versión compacta de 23 capas. En este checkpoint, la red se configura como clasificador para ImageNet-1K: se conservan las capas convolucionales compartidas con la red de segmentación y se añade una cabeza de clasificación. El módulo DAPPM (Deep Aggregation Pyramid Pooling Module) y las cabezas de segmentación no forman parte de los pesos útiles para clasificación.
+DDRNet es una red neuronal convolucional con dos ramas paralelas de distinta resolución espacial que se comunican mediante fusiones bilaterales y el módulo DAPPM (Deep Aggregation Pyramid Pooling Module) en la rama de baja resolución. La variante slim reduce el número de canales y bloques respecto a la versión completa, orientándose a inferencia en tiempo real. El modelo aquí publicado es el checkpoint de clasificación de ImageNet-1K, es decir, la red con una cabecera de clasificación, no la red de segmentación final.
 
-El entrenamiento se realizó sobre ImageNet-1K, el dataset estándar de clasificación de imágenes con 1.000 clases. La model card no detalla el número de épocas, la composición exacta del dataset ni si hubo técnicas de aumento de datos específicas más allá de lo indicado por el repositorio upstream. No se menciona RLHF, DPO ni ningún proceso de alineación, algo esperable en un modelo de visión. La innovación técnica relevante no está en este checkpoint en sí, sino en el uso previsto: servir de inicialización para el entrenamiento de segmentación, manteniendo los tensores compartidos y dejando DAPPM y las cabezas de segmentación en inicialización aleatoria, tal y como hace la receta original.
+El entrenamiento se realizó sobre ImageNet-1K (1.000 clases) siguiendo la receta del repositorio original de DDRNet. El autor reporta un top-1 error del 29,8 %. No se dispone de información sobre número de tokens, composición exacta del dataset más allá de ImageNet-1K, ni sobre etapas de RLHF o DPO (no aplicables a un clasificador de imágenes). La innovación técnica relevante es el diseño dual-resolution con intercambio de información entre ramas, que permite mantener resolución alta con coste computacional contenido.
 
 ## Capacidades
 
 - Clasificación de imágenes en 1.000 clases de ImageNet-1K.
-- Extracción de características convolucionales como backbone para tareas posteriores de visión.
-- Inicialización de entrenamiento de segmentación semántica en `LibreDDRNet`.
-- No soporta tool calling ni function calling.
+- Extracción de características como backbone para segmentación semántica (uso previsto por LibreYOLO).
+- Inicialización de entrenamiento de segmentación: conserva los tensores compartidos y deja DAPPM y cabeceras de segmentación con inicialización aleatoria.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo thinking, visión generativa, audio ni ninguna capacidad multimodal.
+- No tiene capacidades multilingües (modelo de visión).
+- No dispone de modo thinking, visión generativa ni audio.
 
 ## Casos de uso
 
-- Inicialización de segmentación semántica: el uso principal previsto es cargar estos pesos como backbone preentrenado en `LibreDDRNet` para entrenar segmentación (por ejemplo, con `cityscapes.yaml`), reproduciendo la receta upstream y acelerando la convergencia frente a un entrenamiento desde cero.
-- Baseline de clasificación en investigación: sirve como referencia reproducible para comparar el rendimiento de clasificadores ligeros en ImageNet-1K, dado que el checkpoint está fijado por SHA-256 y no se modifica.
-- Extracción de features para pipelines de visión: las capas convolucionales compartidas pueden emplearse como extractor de características en tareas downstream como detección o segmentación, aunque el proyecto no documenta esta integración de forma explícita.
-- Reproducibilidad de experimentos: al ser un espejo byte a byte con verificación de hash en `libreyolo/models/ddrnet/convert.py`, permite reproducir resultados de papers o recetas que dependan del checkpoint original sin depender de Google Drive.
-- Entrenamiento en entornos con verificación de integridad: la comprobación automática de SHA-256 en cada descarga encaja en pipelines de CI que requieren artefactos verificados.
-- Docencia y experimentación con arquitecturas dual-resolution: útil para estudiar el comportamiento de DDRNet en clasificación antes de pasar a segmentación, con un coste computacional bajo al ser la variante slim.
+- Segmentación semántica urbana: se usa como backbone preentrenado para inicializar `LibreDDRNet` y entrenar sobre Cityscapes, aprovechando las características de ImageNet para converger más rápido en escenas urbanas.
+- Segmentación en tiempo real en dispositivos con recursos limitados: la variante slim está pensada para inferencia de baja latencia, adecuada para sistemas embebidos o GPUs de gama media.
+- Clasificación de imágenes de propósito general: el checkpoint puede usarse directamente como clasificador de 1.000 clases para prototipos y evaluaciones rápidas.
+- Investigación en arquitecturas de segmentación: sirve como punto de partida reproducible y verificado por SHA-256 para comparar recetas de entrenamiento.
+- Pipelines de visión en producción con requisitos de integridad: la verificación criptográfica del checkpoint en cada descarga encaja en entornos con controles de cadena de suministro.
+- Docencia y experimentación: permite reproducir el flujo upstream (clasificación en ImageNet y posterior fine-tuning de segmentación) sin depender de enlaces externos de Google Drive.
+- Extracción de features para tareas downstream: las representaciones intermedias pueden alimentar detectores o clasificadores secundarios.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Valor | Fuente |
-|---|---|---|---|
-| ImageNet-1K | Error top-1 | 29,8 % | Model card (atribuido a upstream) |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ImageNet-1K top-1 error | 29,8 % | Reportado upstream para DDRNet-23-slim |
 
-No se han publicado en la información disponible resultados adicionales de benchmarks (top-5, throughput, latencia) ni comparativas numéricas con otros modelos.
+No se han publicado en la información disponible resultados adicionales (mIoU en Cityscapes, latencia, throughput) para este checkpoint concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser una variante slim de 23 capas, es previsible que quepa en GPUs de consumo, pero no se aporta una cifra verificable.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser una CNN slim de clasificación, se espera un consumo moderado, pero no se confirma con datos.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; por el tamaño del repo (0,0 GB) y la variante slim, es plausible, pero no se documenta.
-- Opciones de despliegue: la librería indicada es `libreyolo`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; por el diseño slim de DDRNet es plausible, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: la librería `libreyolo` (carga y entrenamiento); el checkpoint es un `.pth` de PyTorch, por lo que puede cargarse con PyTorch estándar si se conoce la definición de la red.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otros clasificadores o backbones comparables (por ejemplo, ResNet, MobileNet u otras variantes de DDRNet) con métricas que permitan una comparación rigurosa.
+| Modelo | Arquitectura | Parametros | Contexto | Top-1 error ImageNet | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LibreDDRNets-imagenet (DDRNet-23-slim) | CNN dual-resolution | no disponible | no aplica | 29,8 % | MIT (interpretación) | Hugging Face (LibreYOLO) |
+| DDRNet-23-slim original | CNN dual-resolution | no disponible | no aplica | 29,8 % | MIT (repo upstream) | GitHub y Google Drive (ydhongHIT) |
+| Otras alternativas (p. ej. ResNet-18, MobileNetV2) | CNN | no disponible en esta ficha | no aplica | no disponible | varía | varía |
+
+No se dispone de datos comparativos adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia MIT se aplica sobre una base implícita: el autor original no declaró términos separados para los pesos, y LibreYOLO lo interpreta como MIT. Es una interpretación divulgada, no una licencia confirmada por el publicador.
-- Los pesos se entrenaron con ImageNet-1K, cuyos términos de acceso son para investigación no comercial y uso educativo; esto condiciona el uso comercial aunque la licencia del repo sea MIT.
-- El modelo solo clasifica imágenes; no genera texto ni mantiene conversaciones.
-- No se documentan sesgos específicos, pero al entrenarse en ImageNet-1K hereda los sesgos de representación de ese dataset.
-- Riesgo de alucinación no aplica en el sentido habitual; sí existe riesgo de clasificaciones erróneas o sobreconfiadas en clases poco representadas.
-- No hay información sobre cuantizaciones soportadas, latencia ni requisitos de hardware verificados.
-- El checkpoint está pensado para inicializar segmentación, no como clasificador de producción; su uso directo como clasificador final no está validado por el proyecto.
-- El repositorio no registra descargas ni validación comunitaria, por lo que la fiabilidad práctica no está contrastada.
+- Es un checkpoint de clasificación, no un modelo de segmentación final: DAPPM y las cabeceras de segmentación se inicializan aleatoriamente al cargarlo.
+- La licencia MIT se aplica sobre una base implícita según la interpretación declarada por LibreYOLO; el publicador original no confirma términos separados para los pesos.
+- Los pesos se entrenaron con ImageNet-1K, cuyos términos de acceso son de uso no comercial para investigación y educación; esto puede restringir el uso comercial del modelo derivado.
+- No hay información sobre sesgos del dataset más allá de los inherentes a ImageNet-1K.
+- Riesgo de alucinación no aplica (no es un modelo generativo de texto), pero sí existe riesgo de errores de clasificación en clases poco representadas.
+- Sin soporte multilingüe ni de contexto textual.
+- No se han publicado benchmarks de segmentación ni métricas de latencia para este espejo concreto.
+- El tamaño del repositorio aparece como 0.0 GB en la información de Hugging Face, lo que podría indicar un problema de empaquetado o de metadatos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LibreYOLO/LibreDDRNets-imagenet
 - Repositorio upstream DDRNet: https://github.com/ydhongHIT/DDRNet
-- Checkpoint original (Google Drive): https://drive.google.com/file/d/1mg5tMX7TJ9ZVcAiGSB4PEihPtrJyalB4/view
-- Commit upstream referenciado: `de0db317c5af4b0946231f475cf74ca4f51b8ac2`
+- Checkpoint original (Google Drive): https://drive.google.com/file/d/1mg5tMX7TJ9ZVcAiGSB4PEihPtrJyalB4
+- Commit upstream referenciado: de0db317c5af4b0946231f475cf74ca4f51b8ac2

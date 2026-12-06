@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Qwen3-8B-speculator.dflash2-block16-H20 es un modelo borrador (draft model) de decodificación especulativa publicado por el usuario zeng164 en Hugging Face. No es un modelo de lenguaje autónomo: se trata de una cabeza borrador diseñada para acelerar la inferencia del modelo objetivo Qwen/Qwen3-8B mediante el algoritmo DFlash2, que propone varios tokens candidatos por paso que el modelo verificador valida en paralelo. Con 1.169.573.120 parámetros y un repositorio de 4,8 GB, su función es reducir la latencia de decodificación del modelo de 8B sin alterar la distribución de salida final.
+Qwen3-8B-speculator.dflash2-block16-H20 es un modelo borrador (draft model) de decodificacion especulativa publicado por el usuario zeng164 en Hugging Face. No se trata de un modelo de lenguaje autonomo, sino de una cabeza borrador disenada para acelerar la inferencia del modelo objetivo Qwen/Qwen3-8B mediante el algoritmo DFlash2. El repositorio contiene los pesos del borrador junto con los artefactos del checkpoint de entrenamiento (epoch 6, `checkpoint_best`), el estado del optimizador y del scheduler, y los comandos de entrenamiento registrados.
 
-El artefacto corresponde al checkpoint de la época 6 de entrenamiento (`checkpoint_best`) e incluye los pesos en safetensors, el estado del optimizador y del scheduler, y los ficheros de configuración necesarios para cargarlo con la librería Speculators (versión 0.9.0 registrada). La arquitectura interna es un transformer ligero de 5 capas con vocabulario reducido de 32.000 tokens, ventana deslizante de 2.048 tokens y tamaño de bloque de 16, proponiendo 15 tokens especulativos por paso.
+El modelo emplea 5 capas de borrador con un tamano de bloque de 16 y propone 15 tokens especulativos por paso. Toma estados ocultos de las capas 2, 10, 18, 26 y 34 del verificador Qwen3-8B y utiliza una ventana deslizante de 2048 tokens. Los pesos suman 1.169.573.120 parametros en formato safetensors, con un repositorio de 4,8 GB.
 
-Su relevancia es operativa: la decodificación especulativa es una de las técnicas más extendidas para abaratar la inferencia de modelos grandes en producción, y este checkpoint concreto está orientado a hardware H20 según indica el propio nombre del repositorio. Al depender de un runtime específico y de un verificador concreto, debe evaluarse como componente de un pipeline de serving, no como modelo generalista.
+Su relevancia es practica: la decodificacion especulativa permite reducir la latencia de generacion al proponer varios tokens por paso y verificarlos en paralelo contra el modelo objetivo. Este borrador concreto esta pensado para el runtime DFlash2 y la version 0.9.0 de la libreria Speculators, y no incluye tokenizer ni capacidad de generacion autonoma.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador para decodificación especulativa (DFlash2), 5 capas |
-| Parámetros totales | 1.169.573.120 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana deslizante de 2.048 tokens (configurada en el borrador) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (más estados de optimizador y scheduler en `.pt`) |
+| Arquitectura | Draft head DFlash2 sobre estados ocultos de Qwen3-8B (5 capas de borrador) |
+| Parametros totales | 1.169.573.120 |
+| Parametros activos | no disponible |
+| Longitud de contexto | Ventana deslizante de 2048 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (con `config.py` de clase custom y estados de entrenamiento en `.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cabeza borrador de 5 capas con vocabulario propio de 32.000 tokens que consume los estados ocultos del verificador Qwen3-8B en las capas 2, 10, 18, 26 y 34. Emplea el algoritmo DFlash2 con un tamaño de bloque de 16 y propone 15 tokens especulativos por paso, que el modelo objetivo valida después. Incluye un token de máscara con ID 151669 y una ventana deslizante de 2.048 tokens. El checkpoint publicado corresponde a la época 6 de entrenamiento y fue producido con la versión 0.9.0 de la librería Speculators.
+El modelo es una cabeza borrador de decodificacion especulativa basada en DFlash2. Consta de 5 capas de borrador con un vocabulario de 151936 tokens (el de Qwen3-8B) y un tamano de bloque de 16, proponiendo 15 tokens especulativos por metodo. Consume estados ocultos intermedios del verificador en las capas 2, 10, 18, 26 y 34, lo que le permite condicionar las propuestas en representaciones internas del modelo objetivo en lugar de solo en los tokens de entrada. Emplea un token de mascara con ID 151669 y una ventana deslizante de 2048.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card solo documenta los artefactos del checkpoint y los metadatos del run. El repositorio incluye el estado del optimizador y del scheduler, así como el comando de entrenamiento registrado, lo que facilita la reproducibilidad, pero no se detallan hiperparámetros ni curvas de entrenamiento más allá del fichero `val_metrics.json`.
+El checkpoint publicado corresponde al epoch 6 (`checkpoint_best`) de un entrenamiento cuyo comando y estado quedan registrados en `train_command.txt` y `training_state.json`. El repositorio incluye `optimizer_state_dict.pt` y `scheduler_state_dict.pt`, que no son necesarios para inferencia. La configuracion se ha hecho portable apuntando el verificador a `Qwen/Qwen3-8B`, y `SOURCE_SHA256SUMS` conserva los hashes del checkpoint original. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa sobre Qwen/Qwen3-8B mediante el runtime DFlash2.
-- Propuesta de hasta 15 tokens candidatos por paso con validación paralela por parte del verificador.
-- Consumo de estados ocultos intermedios del modelo objetivo en cinco capas (2, 10, 18, 26 y 34).
-- Integración con la librería Speculators mediante `SpeculatorModel.from_pretrained`.
-- No genera texto de forma autónoma: requiere el verificador Qwen3-8B y su tokenizador.
-- No soporta tool calling, agentes, visión ni audio por sí mismo; esas capacidades dependen exclusivamente del modelo objetivo.
-- Idiomas: hereda el comportamiento del verificador, aunque la etiqueta declarada es únicamente inglés.
+- Decodificacion especulativa: propone hasta 15 tokens por paso para que el verificador Qwen3-8B los valide en paralelo.
+- Aceleracion de inferencia del modelo objetivo Qwen3-8B bajo el runtime DFlash2.
+- Condicionamiento sobre estados ocultos multi-capa del verificador (capas 2, 10, 18, 26 y 34).
+- Soporte de ventana deslizante de 2048 tokens para el contexto del borrador.
+- Integracion con la libreria Speculators (version 0.9.0 registrada en el checkpoint).
+- No soporta generacion de texto autonoma, tool calling, agentes ni vision: requiere el verificador y el tokenizer de Qwen3-8B.
+- Capacidad multilingue limitada al ingles segun los metadatos del repositorio.
 
 ## Casos de uso
 
-- Serving de Qwen3-8B con baja latencia: desplegar el par borrador-verificador en un endpoint de chat para reducir el tiempo por token en comparación con la decodificación autoregresiva estándar, siempre que el runtime DFlash2 esté disponible.
-- Inferencia por lotes en hardware H20: el nombre del repositorio sugiere que el checkpoint se entrenó y validó para H20, por lo que es el escenario natural para medir su tasa de aceptación y throughput.
-- Reducción de coste por token en producción: al validar varios tokens por paso, el número de pasadas del modelo de 8B disminuye, lo que abarata el coste computacional en cargas con distribución de peticiones similar a la de validación.
-- Evaluación comparativa de algoritmos de decodificación especulativa: sirve como referencia DFlash2 frente a otras cabezas borrador (EAGLE, Medusa o variantes de DFlash) sobre el mismo verificador.
-- Investigación en decodificación especulativa: el repositorio incluye estados de entrenamiento y métricas de validación, lo que permite reproducir el run y analizar la evolución de la tasa de aceptación.
-- Prototipado de pipelines de generación de código o texto largo con Qwen3-8B: la ventana deslizante de 2.048 tokens del borrador condiciona su uso a contextos moderados, adecuados para respuestas de longitud media.
+- Servicio de inferencia de Qwen3-8B con baja latencia: desplegar el borrador junto al verificador en el runtime DFlash2 para reducir el tiempo por token en cargas interactivas, donde la decodificacion especulativa aporta mas beneficio.
+- Chatbots y asistentes en produccion: al acelerar la generacion de Qwen3-8B, permite mantener conversaciones multi-turno con menor coste por respuesta en infraestructura dedicada.
+- Generacion de codigo en pipelines: usar el borrador para acelerar la salida del modelo objetivo en tareas de autocompletado o generacion de parches, siempre que el runtime DFlash2 este integrado en el servicio.
+- Procesamiento por lotes de documentos: acelerar el resumen o la extraccion de informacion sobre textos largos con Qwen3-8B, aprovechando la ventana deslizante de 2048 del borrador.
+- Evaluacion de tecnicas de decodificacion especulativa: servir como referencia reproducible para comparar DFlash2 con otros metodos (EAGLE, Medusa, decodificacion especulativa clasica) sobre el mismo verificador.
+- Investigacion en optimizacion de inferencia: analizar el impacto del tamano de bloque 16 y de los 15 tokens propuestos en la tasa de aceptacion y el throughput en GPUs H20, hardware al que alude el nombre del repositorio.
+- Despliegue en entornos con GPU limitada: al anadir solo 1,17 mil millones de parametros al verificador, el coste de memoria adicional es acotado frente a alternativas de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un fichero `val_metrics.json` con métricas de validación del checkpoint, pero su contenido no se ha proporcionado; no se dispone de cifras de tasa de aceptación, speedup ni latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `val_metrics.json` con metricas de validacion del checkpoint, pero su contenido no se detalla en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: el repositorio ocupa 4,8 GB, pero incluye estados de optimizador y scheduler; los pesos de inferencia en safetensors son una fracción de ese tamaño (1.169 millones de parámetros, aproximadamente 2,3 GB en FP16).
-- El requisito dominante es el del verificador Qwen3-8B, que debe residir en memoria junto al borrador; en FP16 son unos 16 GB adicionales, y en cuantizaciones de 8 o 4 bits, bastante menos, aunque la cuantización del verificador puede afectar a la tasa de aceptación.
-- GPU recomendadas: H20 según el nombre del repositorio; también son candidatas A100, H100 y GPUs consumer de gama alta con suficiente VRAM para alojar ambos modelos (por ejemplo, RTX 4090 de 24 GB con verificador cuantizado).
-- Despliegue: requiere la librería Speculators (versión compatible con 0.9.0) y una implementación de serving DFlash2; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles; dependen del verificador, del número de tokens borrador aceptados, de la configuración de decodificación y de la distribución de peticiones.
+- VRAM estimada: los pesos del borrador ocupan aproximadamente 2,3 GB en fp16 (1,17 mil millones de parametros); el repositorio de 4,8 GB incluye ademas estados de optimizador y scheduler no necesarios para inferencia.
+- El borrador debe convivir en memoria con Qwen3-8B, que en fp16 requiere del orden de 16 GB de pesos, mas cache KV y overhead del runtime.
+- GPU recomendadas: el nombre del repositorio referencia H20; tambien son adecuadas A100, H100 y L40S para servir el conjunto verificador mas borrador.
+- GPU de consumo: el borrador por si solo cabria en tarjetas de 8-12 GB, pero el verificador Qwen3-8B en fp16 no cabe en GPUs de consumo de gama media; con cuantizacion del verificador (no documentada para este borrador) podria plantearse en RTX 4090 de 24 GB.
+- Opciones de despliegue: runtime DFlash2 con la libreria Speculators (version 0.9.0 o compatible); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; dependen del hardware, la revision del verificador, el numero de tokens borrador y la distribucion de peticiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zeng164/Qwen3-8B-speculator.dflash2-block16-H20 | Borrador DFlash2 para Qwen3-8B | 1.169.573.120 | Ventana deslizante de 2.048 | No disponible | Hugging Face, librería Speculators |
-| Cabezas EAGLE para Qwen3-8B | Borrador EAGLE | No disponible | No disponible | No disponible | No disponible en la información consultada |
-| Cabezas Medusa para Qwen3-8B | Borrador Medusa | No disponible | No disponible | No disponible | No disponible en la información consultada |
+| zeng164/Qwen3-8B-speculator.dflash2-block16-H20 | 1,17 B (borrador) | Ventana deslizante 2048 | Borrador especulativo DFlash2 para Qwen3-8B | no disponible | Hugging Face, 70 descargas |
+| Qwen/Qwen3-8B (modelo objetivo) | 8 B | no disponible en esta ficha | Modelo causal completo | no disponible en esta ficha | Hugging Face |
+| Otros borradores especulativos para Qwen3-8B (EAGLE, Medusa) | no disponible | no disponible | Borradores alternativos | no disponible | no disponible |
 
-No se dispone de datos verificables de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+No se dispone de datos de rendimiento comparativo entre este borrador y alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: no puede generar texto sin el verificador Qwen/Qwen3-8B y su tokenizador.
-- Dependencia estricta del runtime DFlash2 y de una versión compatible de Speculators; otros backends de serving no están soportados según la documentación.
-- La tasa de aceptación y el speedup dependen de la revisión exacta del verificador, del número de tokens borrador, de la configuración de decodificación, del hardware y de la distribución de peticiones; es imprescindible validar en el entorno real.
-- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor.
-- Idiomas: la etiqueta declara únicamente inglés; el comportamiento multilingüe dependerá del verificador.
-- Riesgo de alucinación: el borrador no decide el contenido final, pero una tasa de aceptación baja puede degradar el rendimiento sin que se detecte como error de calidad.
-- Los ficheros de estado del optimizador y del scheduler no son necesarios para inferencia y no deben tratarse como pesos del modelo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
+- No es un modelo autonomo: no puede generar texto sin el verificador Qwen3-8B y su tokenizer, y no incluye tokenizer propio.
+- Requiere el runtime DFlash2 y una version compatible de Speculators (0.9.0 registrada); no funciona con frameworks de inferencia genericos.
+- La precision y el throughput dependen de la revision del modelo objetivo, el numero de tokens borrador, la configuracion de decodificacion, el hardware y la distribucion de peticiones.
+- Idiomas: solo ingles segun los metadatos; el comportamiento en otros idiomas no esta documentado.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor o el repositorio del modelo base.
+- Riesgo de alucinacion heredado del verificador Qwen3-8B; el borrador no corrige sesgos del modelo objetivo.
+- El repositorio incluye estados de optimizador y scheduler que no deben tratarse como pesos de inferencia; su descarga aumenta el tamano a 4,8 GB.
+- El nombre del repositorio sugiere optimizacion para GPUs H20; el rendimiento en otro hardware debe validarse por separado.
+- Solo 70 descargas y ningun like en el momento de la consulta: ecosistema de validacion limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zeng164/Qwen3-8B-speculator.dflash2-block16-H20
-- Modelo base verificador: https://huggingface.co/Qwen/Qwen3-8B
-- Librería Speculators: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/zeng164/Qwen3-8B-speculator.dflash2-block16-H20
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Libreria Speculators: no disponible en la informacion proporcionada
+- Paper de DFlash2: no disponible en la informacion proporcionada
+- Repositorio de codigo del runtime: no disponible en la informacion proporcionada

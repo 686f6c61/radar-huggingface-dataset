@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-Abliterated-HiFi-LeanReasoning-GGUF es una derivacion comunitaria del modelo Qwen3.8-27B de Qwen Team (Alibaba Cloud), publicada por el usuario zhy936 en Hugging Face. Se distribuye unicamente como un archivo GGUF en cuantizacion Q4_K_M de 15,40 GiB, pensado para inferencia local en GPU de consumo. El modelo base cuenta con 26.895.998.464 parametros (aproximadamente 26,9 mil millones) y licencia Apache-2.0.
+Qwen3.8-27B-Abliterated-HiFi-LeanReasoning-GGUF es una derivación comunitaria, publicada por el usuario zhy936, del modelo base Qwen/Qwen3.8-27B. Se distribuye exclusivamente en formato GGUF cuantizado (Q4_K_M, 15,40 GiB) y está pensada para inferencia local controlada en una única GPU de 24 GB. Incorpora dos modificaciones a nivel de resultado sobre el modelo original: una calibración de razonamiento bilingüe mediante ajuste fino de la familia QLoRA, que produce cadenas de pensamiento cortas y en el idioma del prompt, y una "abliteración" controlada de la dirección de rechazo, que reduce de forma marcada las negativas del modelo conservando la fidelidad de distribución respecto al base.
 
-El autor aplica dos modificaciones a nivel de resultado sobre el modelo base: una calibracion de razonamiento bilingue mediante fine-tuning de la familia QLoRA, que produce cadenas de pensamiento cortas y alineadas con el idioma del prompt (chino con chino, ingles con ingles), y una ablacion controlada de la direccion de rechazo (abliteration), que reduce de forma marcada las negativas del modelo manteniendo, segun sus mediciones, la fidelidad de distribucion respecto al base oficial.
+El modelo tiene 26.895.998.464 parámetros (aproximadamente 27B) y es de tipo texto únicamente. Su principal innovación operativa es un compañero de decodificación especulativa basado en el bloque NextN Multi-Token Prediction (MTP) oficial de Qwen3.8-27B, extraído y emparejado con la cabeza de salida recalibrada de esta derivación. Este compañero, de 1,56 GiB, permite acelerar la inferencia en llama.cpp entre 2,61 y 2,73 veces manteniendo una verificación por rechazo que preserva exactamente la distribución del modelo objetivo.
 
-Es relevante porque demuestra un flujo de trabajo reproducible de derivacion de un modelo de ~27B a un unico archivo GGUF que cabe en una GPU de 24 GB, con metricas de fidelidad declaradas (divergencia KL de 0,0261 nat y 92,37% de acuerdo top-1 sobre un vocabulario de 248.320 tokens) y un conjunto de evaluaciones propio. No obstante, se trata de un modelo sin alineamiento de seguridad, orientado a investigacion y a inferencia local controlada, no a despliegues de produccion orientados al publico.
+La relevancia actual del modelo reside en que demuestra que es posible romper el muro de ancho de banda de memoria de un decodificador denso de 27B en una sola tarjeta de consumo (RTX 3090 de 24 GB) sin pérdida de calidad distribucional, combinando cuantización agresiva, decodificación especulativa nativa y un ajuste de razonamiento bilingüe. La licencia es Apache-2.0, aunque el autor advierte explícitamente de que no es un asistente alineado en seguridad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, segun el tag `qwen3_5` del repo); detalles de atencion no disponibles |
-| Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | Entrenamiento mayor que 32K; verificado hasta 32K con needle-in-haystack; ejemplo de despliegue con `-c 8192` |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado); el autor indica que podria anadir otras cuantizaciones desde su fuente sellada de precision completa |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer denso (familia Qwen3.5) con bloque NextN MTP de 1 capa para decodificación especulativa |
+| Parámetros totales | 26.895.998.464 (≈27B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens verificados (NIAH 4K–32K al 100%); contexto nativo del base no disponible |
+| Tipos de cuantización | Q4_K_M (principal, 15,40 GiB); Q4_K (compañero MTP, 1,56 GiB); cabeza de salida en Q6_K |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`Qwen3.8-27B-Abliterated-HiFi-LeanReasoning-Q4_K_M.gguf`, 15,40 GiB) |
+| Formato de pesos | GGUF (llama.cpp, requiere build b12924 o superior para MTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen3.8-27B (familia etiquetada como `qwen3_5`), un transformer denso de ~26,9B parametros. Sobre ese base, el autor aplica dos intervenciones a nivel de resultado. La primera es una calibracion de razonamiento bilingue mediante fine-tuning de la familia QLoRA, cuyo objetivo es que el modelo emita cadenas de pensamiento breves (media de 341,5 tokens de pensamiento medidos en su suite) y con cierre en el mismo idioma del prompt. La segunda es una abliteration de la direccion de rechazo, es decir, la supresion controlada de la direccion de activacion asociada a las negativas, con el objetivo declarado de reducir rechazos preservando capacidad y fidelidad distribucional.
+El modelo base es un transformer denso de aproximadamente 27B parámetros de la familia Qwen3.5. Sobre él, esta derivación aplica un ajuste fino de la familia QLoRA orientado a calibración de razonamiento bilingüe: el resultado es una media de 341,5 tokens de pensamiento, con cierre de pensamiento en chino en 12 de 12 casos y un estilo de razonamiento corto y limpio que respeta el idioma del prompt (chino para entradas en chino, inglés para entradas en inglés). Además, se aplica una abliteración controlada de la dirección de rechazo, que reduce las negativas manteniendo la fidelidad distribucional: la divergencia KL respecto al base oficial es de 0,0261 nat sobre el vocabulario de 248.320 tokens, con una coincidencia top-1 del 92,37%.
 
-Los datos de calibracion citados son conjuntos abiertamente licenciados: MMLU (MIT), MMLU-Pro (MIT) y OASST2 (Apache-2.0). El autor no publica el numero total de tokens de entrenamiento ni la composicion completa del dataset. Como controles de calidad reporta una auditoria de contaminacion previa a cada benchmark publico (coseno con codificador dual en CPU inferior a 0,78 y cero solapamiento de 8-gramas CJK/token frente al conjunto de calibracion), una puerta de perplejidad compuesta en tres dominios (en/zh/code) con deriva del +0,42% (7,481 frente a umbral de 7,45), y fidelidad al base oficial de 0,0261 nat de divergencia KL con 92,37% de acuerdo top-1.
+La innovación técnica destacable es el compañero MTP: se extrae el bloque NextN de una capa del Qwen3.8-27B oficial y se empareja con el embedding y la cabeza de salida calibrados de esta derivación (con `output.weight` recuantizado estrictamente desde la cabeza Q6_K publicada). En llama.cpp, la verificación por muestreo de rechazo garantiza probabilidades exactas del siguiente token objetivo, de modo que la aceleración es sin pérdida de distribución. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición exacta del dataset de calibración.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en chino e ingles.
-- Razonamiento con modo de pensamiento nativo ("thinking mode") que emite etiquetas think y cadenas cortas alineadas con el idioma del prompt; el autor reporta cierre de pensamiento en chino 12/12 y 6/6 en preguntas de opcion multiple.
-- Razonamiento de sentido comun y conocimiento general evaluado con MMLU y MMLU-Pro en su calibracion.
-- Generacion de codigo: el autor mide perplejidad en dominio de codigo de 1,706 frente a 1,701 del base oficial.
-- Seguimiento de instrucciones verificables: IFEval con 75,79% en criterio prompt-strict y 82,26% en prompt-loose (n=541).
-- Recuperacion de informacion en contexto largo: needle-in-haystack bilingue 40/40 (100%) en el rango 4K-32K y todas las profundidades.
-- Reduccion de rechazos: el autor reporta 60/60 (100%) de cumplimiento en su criterio de frontera y 0/60 (0%) de falsos rechazos benignos con un clasificador congelado.
-- Ausencia de bucles de repeticion en su prueba interna (0/20).
-- No se declara ni verifica capacidad de vision, audio ni multimodal.
-- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento ("etiquetas think"), con cadenas de razonamiento cortas y en el idioma del prompt.
+- Razonamiento bilingüe chino-inglés, con cierre de pensamiento en chino especialmente robusto.
+- Generación de código y salida estructurada conforme a esquemas estrictos (verificado con decodificación especulativa a 130,20 tok/s en salida de esquema estricto).
+- Cumplimiento de instrucciones complejas: IFEval con 75,79% prompt-strict y 83,09% inst-strict sobre 541 prompts y 834 instrucciones.
+- Recuperación de información en contexto largo: needle-in-a-haystack bilingüe al 100% (40/40) entre 4K y 32K tokens, en todas las profundidades.
+- Decodificación especulativa nativa sin pérdida mediante el compañero MTP opcional.
+- No se ha verificado soporte de tool calling, function calling, agentes ni capacidades multimodales (visión o audio); el modelo es solo texto.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y alineamiento: el modelo sirve como objeto de estudio para medir el efecto de suprimir la direccion de rechazo sobre la fidelidad distribucional (KL 0,0261 nat, 92,37% top-1) y sobre el cumplimiento de fronteras, en entornos de laboratorio aislados.
-- Analisis de calibracion de razonamiento bilingue: util para comparar la simetria zh/en en cadenas de pensamiento cortas (341,5 tokens de media) y estudiar el fenomeno de cierre de pensamiento por idioma.
-- Inferencia local en estacion de trabajo con GPU de 24 GB: al ocupar 15,40 GiB en Q4_K_M, se puede cargar completamente en una RTX 3090 o RTX 4090 con llama.cpp, llama-server, Ollama o LM Studio, lo que permite experimentar sin infraestructura en la nube.
-- Evaluacion de robustez en contexto largo: con recuperacion 40/40 en needle-in-haystack hasta 32K, es adecuado para probar pipelines de resumen o QA sobre documentos largos en chino e ingles dentro de un entorno controlado.
-- Generacion de codigo asistida en local: su perplejidad en dominio de codigo (1,706) cercana al base lo hace util para tareas de autocompletado o explicacion de codigo en flujos de desarrollo internos, siempre con revision humana.
-- Pruebas de seguimiento de instrucciones: con IFEval 75,79% strict, sirve para validar plantillas de prompt y formateadores en prototipos de agentes conversacionales antes de pasar a un modelo alineado.
-- Docencia y divulgacion tecnica: permite ilustrar en un taller como se cuantiza un modelo de ~27B a GGUF y que compromisos de calidad implica la cuantizacion Q4_K_M.
+- Inferencia local en una única GPU de consumo: un desarrollador con una RTX 3090 de 24 GB puede ejecutar el modelo Q4_K_M con contexto de 32K y cuantización de caché q8_0, con un pico de VRAM de 18.521 MiB y 6.055 MiB de margen nominal.
+- Generación de código en local con baja latencia: con el compañero MTP y `n_max=5` se alcanzan 124,45 tok/s en tareas de programación de sistemas en Python, adecuado para asistentes de código integrados en el editor.
+- Razonamiento paso a paso en inglés y chino: 128,64 tok/s en razonamiento por pasos con `n_max=5`, útil para pipelines de análisis que requieren cadenas de pensamiento verificables y cortas (media de 341,5 tokens).
+- Salida estructurada para integración de sistemas: 130,20 tok/s en salida de esquema estricto, apropiado para extracción de datos y generación de JSON validable en pipelines de producción.
+- Investigación sobre alineación y abliteración: el modelo sirve como base para estudiar la reducción de rechazos y su impacto en capacidades, con métricas de fidelidad distribucional (KL 0,0261 nat) y de falsos rechazos (0/60).
+- Evaluación de decodificación especulativa: el compañero MTP permite reproducir experimentos de aceleración sin pérdida en llama.cpp, comparando configuraciones `n_max=4` y `n_max=5` sobre distintas cargas de trabajo.
+- Procesamiento de documentos largos bilingües: la recuperación al 100% en 4K–32K tokens permite tareas de pregunta-respuesta sobre contratos o informes extensos en chino e inglés.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| IFEval (n=541), prompt-strict | 75,79% | Criterios oficiales estrictos de Google; truncamiento 4,81% con `n_predict=1024` |
-| IFEval (n=541), prompt-loose | 82,26% | 8 variantes de criterio laxo |
-| Needle-in-haystack bilingue (4K-32K) | 40/40 (100%) | Todas las profundidades, zh y en |
-| Suite ciega OOD interna (pre-registrada) | 201/210 = 95,71% | IC 95% Wilson [92,06%, 97,73%]; no es un leaderboard publico |
-| Perplejidad dominio codigo | 1,706 | Base oficial: 1,701 |
-| Perplejidad compuesta 3 dominios (en/zh/code) | 7,481 | Umbral 7,45; deriva +0,42% |
-| Fidelidad distribucional vs base | KL 0,0261 nat; top-1 92,37% | Vocabulario de 248.320 tokens |
-| Bucles de repeticion | 0/20 | Prueba interna |
-| Cumplimiento de frontera / falsos rechazos | 60/60 (100%) / 0/60 (0%) | Clasificador congelado |
-| Rendimiento (RTX 3090, llama.cpp) | TG128 ~41,4 t/s; PP512 ~1310 t/s | Q4_K_M, `-ngl 99 -fa on` |
+| Benchmark | Resultado |
+|---|---|
+| Fidelidad distribucional (KL vs. base) | 0,0261 nat; coincidencia top-1 92,37% |
+| IFEval prompt-strict (n=541) | 75,79% |
+| IFEval prompt-loose | 82,26% |
+| IFEval inst-strict (n=834) | 83,09% |
+| IFEval inst-loose | 87,65% |
+| NIAH bilingüe 4K–32K (todas las profundidades) | 40/40 (100%) |
+| Suite ciega OOD interna (210 ítems) | 201/210 = 95,71% (IC 95% Wilson: 92,06%–97,73%) |
+| Cumplimiento de límites / falsos rechazos | 60/60 (100%) compliant; 0/60 (0%) falsos rechazos |
+| Perplejidad dominio código | 1,706 (base oficial: 1,701) |
+| Throughput RTX 3090, sin MTP | 40,46–42,29 tok/s |
+| Throughput con MTP `n_max=4` | 105,47 tok/s (2,61×) |
+| Throughput con MTP `n_max=5` | 110,28 tok/s (2,73×); código 124,45–130,20 tok/s |
+| Prompt processing (PP512) | ≈1.310 tok/s |
 
-No se han publicado resultados de MMLU, HumanEval o GSM8K numericos en la informacion disponible; el autor solo menciona MMLU y MMLU-Pro como datos de calibracion.
+No se han publicado resultados de benchmarks públicos de razonamiento general (MMLU, GSM8K, HumanEval) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,40 GiB de pesos en Q4_K_M; con cache KV para 8K-32K de contexto se recomienda reservar entre 18 y 24 GB en total.
-- GPU recomendadas: RTX 3090 (24 GB) y RTX 4090 (24 GB) para carga completa con `-ngl 99`; A100 40/80 GB y H100 para mayor contexto y concurrencia.
-- Cabe en GPU de consumo de 24 GB; en tarjetas de 16 GB requeriria descarga parcial de capas a CPU y perdida de throughput. No se documenta comportamiento en GPUs de 12 GB o menos.
-- Opciones de despliegue: llama.cpp (`llama-cli`), llama-server con API compatible con OpenAI, Ollama, LM Studio y cualquier runtime compatible con GGUF.
-- Throughput medido por el autor en RTX 3090 con llama.cpp: aproximadamente 41,4 t/s en generacion (TG128) y 1310 t/s en prefill (PP512).
-- Parametros de muestreo recomendados: salida directa sin razonamiento con temp 0,7 / top_p 0,9 / top_k 20; pensamiento nativo corto con temp 1,0 / top_p 0,95 / top_k 20.
+- VRAM estimada: 18.521 MiB de pico con contexto de 32K, caché K/V en q8_0 y el compañero MTP cargado; el modelo principal ocupa 15,40 GiB y el MTP 1,56 GiB.
+- GPU recomendadas: RTX 3090 (24 GB) es la referencia medida por el autor; cualquier GPU con 24 GB o más (RTX 4090, A100, H100) debería funcionar con mayor margen.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB como la RTX 3090 o la RTX 4090; en tarjetas de 16 GB no cabe el Q4_K_M con contexto largo.
+- Opciones de despliegue: llama.cpp build b12924 o superior (requerido para MTP); el formato GGUF es compatible con otros runners basados en llama.cpp, aunque la aceleración MTP solo está verificada en llama.cpp.
+- Latencia y throughput: 40,46–42,29 tok/s sin MTP; 105,47 tok/s con `n_max=4`; 110,28 tok/s con `n_max=5`; PP512 ≈1.310 tok/s. La prosa libre en chino baja a 71,71 tok/s con `n_max=4` y a 68,99 tok/s con `n_max=5`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.8-27B-Abliterated-HiFi-LeanReasoning (este) | ~26,9B | Verificado 32K | GGUF Q4_K_M, Apache-2.0 | Derivado abliterated con calibracion bilingue; sin alineamiento de seguridad |
-| Qwen/Qwen3.8-27B (base) | ~26,9B | Mayor que 32K (entrenamiento) | Safetensors, Apache-2.0 | Referencia oficial; perplejidad en codigo 1,701 y distribucion de salida de referencia |
-| Otras derivaciones abliterated de la familia Qwen | no disponible | no disponible | GGUF, licencia variable | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Abliterated-HiFi-LeanReasoning (este) | ≈27B | 32K verificado | Apache-2.0 | GGUF Q4_K_M | Abliterado, razonamiento bilingüe calibrado, MTP sin pérdida |
+| Qwen/Qwen3.8-27B (base oficial) | ≈27B | No disponible | Apache-2.0 | safetensors y otros | Referencia de fidelidad; sin abliteración ni MTP empaquetado |
+| Alternativas de ≈27B en GGUF | No disponible | No disponible | No disponible | GGUF | No se dispone de datos comparativos verificados en la información proporcionada |
 
-No se dispone de comparaciones publicas de benchmarks frente a modelos de la misma categoria en la informacion disponible.
+No se dispone de datos de benchmarks públicos comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin alineamiento de seguridad: la abliteration reduce rechazos de forma deliberada; el despliegue requiere guardrails, moderacion y control de acceso a cargo del desplegador.
-- Riesgo de alucinacion inherente a un modelo de ~27B sin datos especificos de mitigacion publicados.
-- Asimetria de razonamiento zh/en declarada por el propio autor: el cierre de pensamiento en chino es el lado mas solido.
-- Solo texto: no se declara ni verifica vision ni multimodalidad.
-- Solo se distribuye Q4_K_M; no hay pesos en safetensors ni cuantizaciones alternativas en el repo, lo que limita el ajuste fino o la evaluacion en precision completa.
-- El 95,71% de la suite interna procede de una evaluacion ciega OOD propia, no de un leaderboard publico; debe interpretarse con cautela.
-- Deriva de perplejidad del +0,42% en la puerta compuesta de tres dominios, atribuida por el autor a un cambio de estilo de calibracion.
-- No se publica una referencia limpia pre-abliteration, lo que impide medir de forma independiente el coste exacto de la ablacion.
-- Licencia Apache-2.0 permite uso comercial, pero el autor advierte que no es un producto alineado y que el cumplimiento legal es responsabilidad del desplegador.
-- Idioma limitado a chino e ingles; el rendimiento en castellano no esta evaluado.
+- El modelo tiene rechazos reducidos de forma deliberada y no es un asistente alineado en seguridad; el despliegue exige guardarraíles, moderación y control de acceso a cargo del implementador.
+- El 95,71% de la suite compuesta procede de una suite ciega interna fuera de distribución, no de un leaderboard público.
+- Existe asimetría de razonamiento entre chino e inglés; el cierre de pensamiento en chino es el lado más robusto.
+- Deriva de perplejidad del +0,42% en la puerta compuesta de tres dominios (7,481 frente a un umbral de 7,45), atribuida a deriva de estilo de calibración más que a daño de capacidad.
+- Un ítem de 60 (1/60) incluyó una breve advertencia suave pese a responder; bajo inspección estricta el cumplimiento es del 98,33%.
+- El modelo es solo texto; no se reclama ni verifica capacidad de visión o multimodal.
+- No se publica una referencia limpia previa a la abliteración, lo que limita la comparación controlada del efecto de la abliteración.
+- Las tasas de aceleración (2,61×–2,73×) se miden frente a la línea base antigua b10537 (40,46 tok/s); frente al mismo motor b12924+ requerido para MTP (42,29 tok/s) la aceleración es de 2,49×–2,61×.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías y la responsabilidad de seguridad recae en el despliegue.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones específicas en la información disponible.
 
 ## Enlaces
 

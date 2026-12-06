@@ -2,97 +2,92 @@
 
 ## Resumen
 
-facebook/meta-encoder es un modelo multimodal de representación publicado por Meta en Hugging Face, identificado con el pipeline de `feature-extraction`. Se trata de un encoder de aproximadamente 29.776 millones de parámetros (unos 29,78 mil millones), derivado mediante fine-tuning del modelo base meta-models/Muse-Glimmer-30B, según la etiqueta `base_model:finetune` del repositorio.
+Meta-encoder es un modelo multimodal de representación desarrollado por Facebook (Meta) y publicado en Hugging Face bajo el identificador `facebook/meta-encoder`. Se trata de un fine-tuning del modelo base `meta-models/Muse-Glimmer-30B`, orientado a tareas de extracción de características, similitud entre imagen y texto, recuperación (retrieval) y clasificación, más que a la generación de texto libre. Con 29.776.626.688 parámetros totales (aproximadamente 29,8 mil millones), se posiciona en la gama alta de modelos multimodales de representación.
 
-El modelo está orientado a tareas de representación multimodal: extracción de características, similitud entre modalidades, recuperación imagen-texto (`image-text-retrieval`), clasificación y toma de decisiones. El repositorio ocupa 59,6 GB en safetensors, lo que resulta coherente con un checkpoint en bf16/fp16 del tamaño de parámetros indicado.
+El modelo se distribuye con pesos en formato safetensors (tamaño del repositorio de 59,6 GB), licencia Apache 2.0 y acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargarlo. La etiqueta `image-text-to-text` y la pipeline `feature-extraction` indican que su función principal es producir embeddings conjuntos de imagen y texto utilizables en sistemas de búsqueda, clasificación y toma de decisiones.
 
-El acceso es restringido (gated): requiere aceptar las condiciones en Hugging Face antes de poder descargar los pesos. La licencia declarada es Apache 2.0. En el momento de redactar esta ficha el modelo acumula 11 descargas y 11 likes, y no se ha encontrado documentación técnica adicional (paper, blog de modelo o dataset) en la información disponible.
+La información pública disponible es escasa: no se han publicado idiomas soportados, detalles de arquitectura interna ni resultados de benchmarks en la documentación accesible. Esta ficha recoge exclusivamente los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que no puede confirmarse.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (encoder), según librería `transformers`; detalle de capas no disponible |
-| Parámetros totales | 29.776.626.688 (~29,78 mil millones) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el repo publica safetensors; no se confirman GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
-| Pipeline | feature-extraction |
-| Modelo base | meta-models/Muse-Glimmer-30B |
-| Tamaño del repositorio | 59,6 GB |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Arquitectura | no disponible (modelo multimodal derivado de Muse-Glimmer-30B; familia de transformer multimodal, sin confirmar) |
+| Parametros totales | 29.776.626.688 (≈29,8 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible solo permite afirmar que se trata de un encoder multimodal construido sobre la librería `transformers` y derivado del modelo meta-models/Muse-Glimmer-30B. Las etiquetas del repositorio (`image-text-to-text`, `multimodal representation`, `similarity`, `image-text-retrieval`, `classification`, `decision making`, `feature-extraction`) confirman que procesa conjuntamente imagen y texto y que su salida está pensada como representación (embeddings) más que como generación autoregresiva.
+El modelo es un fine-tuning del checkpoint `meta-models/Muse-Glimmer-30B`, según los metadatos del repositorio (`base_model:finetune`). La etiqueta `muse_glimmer` sugiere que hereda la arquitectura del modelo base, pero no se dispone de documentación pública que detalle si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) o una arquitectura híbrida. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-No se dispone de detalles sobre la composición del dataset de entrenamiento, el número de tokens vistos, la estrategia de alineación entre modalidades (por ejemplo, pérdidas contrastivas tipo CLIP o SigLIP), ni sobre si se aplicaron fases de ajuste con RLHF o DPO. Tampoco se documenta ninguna innovación técnica concreta (atención lineal, decodificación especulativa u otras) en la información proporcionada.
+La especialización declarada es la representación multimodal: las etiquetas `metaencoder`, `multimodal representation`, `similarity`, `image-text-retrieval` y `feature-extraction` apuntan a un entrenamiento orientado a alinear espacios de imagen y texto para tareas de similitud y recuperación, en lugar de a la generación autoregresiva. No se han publicado detalles sobre innovaciones técnicas (atención lineal, decodificación especulativa, pooling de embeddings, etc.) en la información disponible.
 
 ## Capacidades
 
-- Extracción de características y generación de embeddings multimodales (imagen y texto).
-- Cálculo de similitud entre pares imagen-texto y texto-texto.
-- Recuperación imagen-texto (`image-text-retrieval`), útil para búsqueda y ranking.
-- Clasificación sobre representaciones multimodales.
-- Toma de decisiones asistida por representaciones (`decision making`), según las etiquetas del repositorio.
-- Procesamiento conjunto imagen-texto (`image-text-to-text`), según las etiquetas del repositorio.
+- Extracción de características (feature extraction) de entradas multimodales imagen-texto.
+- Cálculo de similitud entre imágenes y textos, orientado a ranking y búsqueda.
+- Recuperación imagen-texto (image-text retrieval) en ambos sentidos.
+- Clasificación basada en representaciones aprendidas.
+- Toma de decisiones (decision making) asistida por embeddings, según las etiquetas del repositorio.
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
+- Integración con la librería transformers.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponible.
-- Capacidades especiales (modo de razonamiento, audio, visión): solo se confirma el componente multimodal imagen-texto por las etiquetas; no hay detalle adicional.
+- Modo thinking, visión o audio adicionales: no disponible.
 
 ## Casos de uso
 
-- Búsqueda multimodal en catálogos: usar los embeddings del modelo para indexar imágenes de producto y consultas en lenguaje natural, y recuperar los candidatos más similares mediante similitud coseno.
-- Moderación de contenido asistida: clasificar pares imagen-texto como coherentes o incoherentes para detectar publicaciones cuyo texto no corresponde a la imagen.
-- Sistemas de recomendación visual: generar representaciones de imágenes y de descripciones de usuario para alimentar un motor de recomendación basado en similitud.
-- Deduplicación y clustering de activos visuales: agrupar imágenes o vídeos por similitud de embedding para limpiar grandes almacenes de datos multimedia.
-- Búsqueda de vídeo por descripción textual: indexar fotogramas clave con el encoder y permitir consultas textuales, siempre que se valide el contexto máximo real del modelo.
-- Clasificación y enrutado en pipelines internos: usar las representaciones como entrada a clasificadores ligeros para enrutar tickets o documentos con componente visual.
-- Análisis de accesibilidad: evaluar la coherencia entre el texto alternativo y la imagen para auditar contenidos web.
-- Anotación semiautomática de datasets: precalcular embeddings para reducir el coste de etiquetado humano en tareas de recuperación y similitud.
+- Búsqueda multimodal en catálogos de producto: generar embeddings conjuntos de imágenes y descripciones para permitir consultas en lenguaje natural que recuperen productos visualmente similares; el modelo está entrenado específicamente para similitud imagen-texto.
+- Moderación de contenido asistida por representaciones: clasificar pares imagen-texto según su similitud o categoría usando las cabezas de clasificación derivadas de los embeddings, adecuado por su pipeline de feature extraction.
+- Deduplicación de datasets multimodales: calcular similitud entre pares imagen-texto para detectar duplicados o near-duplicates en corpus de entrenamiento a gran escala, aprovechando los 29,8 mil millones de parámetros para representaciones de alta fidelidad.
+- Sistemas de recomendación visual: indexar un vector por ítem y realizar búsqueda por similitud aproximada (ANN) para recomendar contenido visualmente afín al historial del usuario.
+- Anotación automática de imágenes: emparejar imágenes con textos candidatos de un vocabulario controlado mediante ranking por similitud, útil en pipelines de etiquetado semiautomático.
+- Verificación de coherencia imagen-texto en accesibilidad: comprobar que el texto alternativo de una imagen describe su contenido, usando la puntuación de similitud como señal de alarma.
+- Recuperación en archivos audiovisuales: indexar fotogramas y transcripciones para búsqueda cruzada, siempre que se confirme el soporte de contexto largo (no disponible).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones derivadas del recuento de parámetros (29,78 mil millones) y del tamaño del repositorio (59,6 GB); no son datos oficiales publicados por Meta.
-
-- VRAM estimada en bf16/fp16: aproximadamente 60 GB solo para pesos, más overhead de activaciones. Requiere GPU de 80 GB (A100, H100) o reparto multi-GPU.
-- VRAM estimada en int8/fp8: en torno a 30-35 GB de pesos; encaja con A100 40 GB de forma ajustada, o con RTX 6000 Ada 48 GB y L40S.
-- VRAM estimada en int4: en torno a 15-18 GB de pesos más overhead; podría caber en RTX 4090 24 GB o RTX 3090 24 GB, aunque no se confirma soporte oficial de cuantización a 4 bits.
-- GPU recomendadas: A100 80 GB, H100 80 GB para bf16; A100 40 GB, L40S o RTX 6000 Ada para int8; RTX 4090/3090 para int4 si existe soporte.
-- Cabe en GPU de consumo: solo en cuantización de 4 bits y con reservas; en bf16 no cabe en ninguna GPU de consumo actual.
-- Opciones de despliegue: la librería indicada es `transformers`. No se confirma compatibilidad con vLLM, TGI, llama.cpp u Ollama, ni la existencia de checkpoints GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precisión completa (FP16/BF16): aproximadamente 60 GB solo para pesos, más memoria para activaciones y buffers; se recomienda un mínimo de 80 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 30-35 GB, viable en una A100 de 40 GB o en dos RTX 4090.
+- VRAM estimada en cuantización de 4 bits: alrededor de 16-20 GB, potencialmente viable en una RTX 4090 (24 GB), aunque no se documentan pesos cuantizados oficiales.
+- GPU recomendadas: A100 80 GB, H100 80 GB para FP16; A100 40 GB o configuraciones multi-GPU para 8 bits.
+- Cabe en GPU de consumo: solo con cuantización agresiva (4 bits) y sin garantía oficial, dado que no se publican variantes GGUF.
+- Opciones de despliegue: transformers (soporte nativo declarado); vLLM, llama.cpp, Ollama y TGI no están confirmados para este checkpoint de feature extraction.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| facebook/meta-encoder | ~29,78 B | No disponible | Apache 2.0 | Gated en Hugging Face |
-| meta-models/Muse-Glimmer-30B (modelo base) | No confirmado (denominación "30B") | No disponible | No disponible | No disponible |
-| Alternativas comparables de la misma categoría | No disponible | No disponible | No disponible | No disponible |
+No se dispone de información suficiente para establecer comparaciones verificables con alternativas de la misma categoría. Los metadatos no incluyen resultados de rendimiento ni detalles de arquitectura que permitan una comparación rigurosa con otros modelos de representación multimodal.
 
-No se dispone de información suficiente sobre modelos comparables de representación multimodal de tamaño similar para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Acceso | Datos de rendimiento |
+|---|---|---|---|---|---|
+| facebook/meta-encoder | 29,8 mil millones | no disponible | apache-2.0 | gated | no disponible |
+| Alternativas de representación multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un encoder multimodal, es esperable heredar sesgos de sus datos de entrenamiento, pero no hay datos que lo confirmen.
-- Riesgo de alucinación: no aplica del mismo modo que en modelos generativos, ya que el pipeline es de extracción de características; sin embargo, en tareas de recuperación puede devolver resultados irrelevantes si los embeddings no están bien calibrados.
-- Limitaciones de contexto e idioma: se desconoce la longitud de contexto soportada y la cobertura idiomática real.
-- Restricciones de licencia: aunque la licencia declarada es Apache 2.0, el acceso al repositorio está restringido (gated) y requiere aceptar condiciones adicionales en Hugging Face; conviene revisar los términos antes de un uso comercial.
-- Falta de documentación: no se han localizado paper, blog ni ficha técnica detallada; cualquier integración en producción debería ir precedida de una evaluación propia.
-- Dependencia del base model: cualquier limitación heredada de meta-models/Muse-Glimmer-30B afecta directamente a este modelo, y dicha información tampoco está disponible.
-- Estado de adopción: con 11 descargas, no hay evidencia de uso en producción ni de validación por parte de la comunidad.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Documentación insuficiente: no se publican detalles de arquitectura, datos de entrenamiento, idiomas ni benchmarks, lo que dificulta evaluar su idoneidad para producción.
+- Riesgo de alucinación: aunque el modelo está orientado a representaciones y no a generación libre, cualquier uso generativo derivado del modelo base hereda los riesgos de alucinación de este.
+- Sesgos: no se documentan análisis de sesgo; al ser un modelo derivado de un base con datos web a gran escala, es probable que herede sesgos sociales y culturales, pero no puede confirmarse sin documentación.
+- Limitaciones de idioma y contexto: desconocidas; no debe asumirse soporte multilingüe ni una ventana de contexto concreta.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `Muse-Glimmer-30B` y del acceso gated, que pueden imponer restricciones adicionales.
+- Sin variantes cuantizadas oficiales: el despliegue en hardware de consumo requiere cuantización manual, con la consiguiente pérdida de calidad no evaluada.
+- Fecha de creación del repositorio (2026-09-30) y actualización (2026-11-12): verificar la vigencia de los metadatos antes de integrar el modelo.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/facebook/meta-encoder
-- Modelo base referenciado: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la búsqueda web realizada.
+- Hugging Face: https://huggingface.co/facebook/meta-encoder
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Paper referenciado en los tags (arXiv:2610.11316): https://arxiv.org/abs/2610.11316
+- Repositorio de transformers: https://github.com/huggingface/transformers

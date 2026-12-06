@@ -2,96 +2,92 @@
 
 ## Resumen
 
-ANFR-50 (CBAM) es una red neuronal convolucional de clasificación de imágenes publicada por el autor adcw447 en Hugging Face, derivada del artículo "An Architecture Built for Federated Learning: Addressing Data Heterogeneity through Adaptive Normalization-Free Feature Recalibration" (Siomos, Passerat-Palmbach y Tarroni, TMLR 2025). Se trata de un ResNet-50 sin normalización por activación (normalization-free) que incorpora atención de canal CBAM en cada bloque y utiliza estandarización de pesos escalada. El modelo está preentrenado en ImageNet-1k y sirve como uno de los tres backbones ANFR del paper, desde cuyos pesos arrancan los experimentos de aprendizaje federado.
+ANFR-50 (CBAM) es una red neuronal convolucional para clasificacion de imagenes desarrollada por Vasilis Siomos, Jonathan Passerat-Palmbach y Giacomo Tarroni en el contexto de su articulo sobre aprendizaje federado publicado en TMLR (2025). Se trata de una ResNet-50 modificada que elimina por completo las capas de normalizacion por activacion (normalization-free) y sustituye esa funcion por una estandarizacion de pesos escalada junto con modulos de atencion CBAM (Convolutional Block Attention Module) en cada bloque residual. El modelo esta preentrenado sobre ImageNet-1k y sirve como punto de partida para los experimentos federados del articulo.
 
-El modelo resuelve un problema específico del aprendizaje federado: la heterogeneidad de datos entre clientes hace que las capas de normalización tradicionales (BatchNorm) se comporten de forma inestable cuando las distribuciones locales difieren. Al eliminar la normalización por activación y sustituirla por una recalibración adaptativa de características mediante CBAM, el backbone es más robusto en escenarios federados no-IID. Con 28,07 millones de parámetros y una entrada de 224x224, alcanza un top-1 de 80,37 en ImageNet-1k según la Tabla 10 del paper.
+La relevancia de este checkpoint es doble. Por un lado, demuestra que es posible entrenar una ResNet-50 competitiva sin normalizacion por activacion, lo que simplifica el diseno de arquitecturas y evita problemas de estadisticas por cliente en entornos federados con datos heterogeneos. Por otro, ofrece unos pesos publicos (28,07 millones de parametros, top-1 de 80,37 en ImageNet-1k) que pueden reutilizarse como backbone en tareas de vision por computador o como base para investigacion en aprendizaje federado.
 
-Su relevancia actual es doble: por un lado, ofrece un punto de partida reproducible para investigación en federated learning con una arquitectura que no está definida de forma nativa en timm (requiere registrar el módulo); por otro, su licencia MIT y su formato safetensors facilitan su reutilización tanto en investigación como en producción. El repositorio tiene un tamaño de 0,1 GB y, en el momento de la consulta, no registra descargas ni likes.
+El modelo se distribuye en formato safetensors a traves de Hugging Face con licencia MIT, integrado en el ecosistema timm. No es un modelo de lenguaje: no genera texto ni soporta tool calling; sus capacidades se limitan a clasificacion de imagenes y extraccion de caracteristicas visuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nf_cbamresnet50` (ResNet-50 con estandarización de pesos escalada, sin normalización por activación, atención CBAM de canal en cada bloque) |
+| Arquitectura | nf_cbamresnet50 (ResNet-50 sin normalizacion por activacion, con estandarizacion de pesos escalada y atencion CBAM en cada bloque) |
 | Parametros totales | 28.073.608 (28,07 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 224x224) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 224 x 224) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de clasificación de imágenes, sin capacidades lingüísticas) |
+| Idiomas soportados | no aplica (clasificacion de imagenes; etiquetas de ImageNet-1k en ingles) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Entrada | 224x224, interpolación bicúbica, media y desviación estándar de ImageNet |
-| Top-1 ImageNet-1k | 80,37 (Tabla 10 del paper) |
-| Pesos publicados | media móvil exponencial (EMA) del entrenamiento, con decaimiento 0,9999 |
-| Librería | timm (arquitectura no nativa, requiere registro previo) |
-| Dataset | ImageNet-1k |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ResNet-50 modificado en dos ejes. Primero, se elimina la normalización por activación (no hay BatchNorm ni LayerNorm tras las convoluciones) y se sustituye por una estandarización de pesos escalada, lo que evita la dependencia de estadísticas por lote y mejora la estabilidad cuando los datos están distribuidos de forma heterogénea entre clientes. Segundo, se incorpora atención CBAM de canal en cada bloque, que recalibra las características de forma adaptativa y compensa la ausencia de normalización. El resultado es un backbone diseñado explícitamente para el régimen federado, no un ResNet-50 estándar con retoques cosméticos.
+La arquitectura es una ResNet-50 en la que se han eliminado las capas de normalizacion por activacion (BatchNorm) y se ha introducido una estandarizacion de pesos escalada, ademas de modulos CBAM de atencion por canal en cada bloque. Esta combinacion busca recalibrar caracteristicas sin depender de estadisticas por lote, algo especialmente problematico en aprendizaje federado cuando los clientes tienen distribuciones de datos heterogeneas. El modelo forma parte de la familia ANFR (Adaptive Normalization-Free Feature Recalibration) junto con otras dos variantes backbone descritas en el articulo.
 
-El entrenamiento se realizó con el script de timm sobre ImageNet-1k, usando RMSProp (variante TensorFlow), learning rate de 0,09 con batch size de 1.024, decaimiento por pasos, weight decay de 7e-6, RandAugment (`rand-m8-n2-mstd1`), mixup 0,2, drop path 0,1 y precisión mixta. Los pesos publicados corresponden a la media móvil exponencial de la ejecución con decaimiento 0,9999, que es exactamente lo que cargaron los experimentos del paper. No se especifica en la información disponible el número total de tokens ni la composición detallada del dataset más allá de ImageNet-1k, ni si hubo fases de RLHF/DPO (no aplicables a un clasificador de imágenes).
+El entrenamiento se realizo con el script de entrenamiento de timm sobre ImageNet-1k, usando RMSProp (variante TensorFlow), tasa de aprendizaje 0,09 con batch size de 1.024, decaimiento por pasos, weight decay de 7e-6, RandAugment (rand-m8-n2-mstd1), mixup 0,2, drop path 0,1 y precision mixta. Los pesos publicados corresponden a la media movil exponencial (EMA) de la ejecucion de entrenamiento con decaimiento 0,9999, que es la version que cargan los experimentos del articulo. La entrada es de 224 x 224 con interpolacion bicubica y normalizacion estandar de ImageNet.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet-1k con entrada de 224x224.
-- Extracción de características visuales para tareas de transferencia (detección, segmentación, retrieval) mediante fine-tuning.
-- Robustez frente a heterogeneidad de datos, pensada para escenarios de aprendizaje federado no-IID.
-- Recalibración adaptativa de características mediante atención CBAM de canal en cada bloque.
-- Funcionamiento sin normalización por activación, lo que simplifica el despliegue en entornos con lotes pequeños o estadísticas variables.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking, visión generativa, audio ni generación de texto.
+- Clasificacion de imagenes en las 1.000 clases de ImageNet-1k.
+- Extraccion de caracteristicas visuales como backbone convolucional para tareas posteriores (deteccion, segmentacion, clasificacion con transferencia).
+- Atencion por canal mediante CBAM en cada bloque, lo que permite recalibrar caracteristicas sin normalizacion por activacion.
+- Entrenamiento federado: los pesos estan pensados como inicializacion para experimentos de aprendizaje federado con datos heterogeneos.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision-lenguaje, audio ni otras capacidades multimodales mas alla de la vision pura.
 
 ## Casos de uso
 
-- Investigación en aprendizaje federado: el modelo sirve como backbone inicial para experimentos federados con datos no-IID, ya que su diseño sin normalización por activación evita los problemas de BatchNorm cuando las distribuciones locales difieren entre clientes.
-- Clasificación de imágenes en el borde (edge): con 28,07 M de parámetros y entrada de 224x224, es viable en dispositivos con recursos limitados, y la ausencia de normalización por activación simplifica la inferencia con lotes pequeños.
-- Transfer learning para dominios médicos o industriales: se puede afinar sobre datasets específicos partiendo de los pesos EMA publicados, aprovechando el top-1 de 80,37 en ImageNet-1k como base razonable.
-- Extracción de embeddings visuales: las características recalibradas por CBAM pueden alimentar pipelines de búsqueda por similitud o clustering de imágenes.
-- Baseline reproducible en papers: al estar el comando de entrenamiento y el código en el repositorio de GitHub, sirve como referencia para comparar arquitecturas normalization-free en federated learning.
-- Prototipado rápido con timm: una vez registrada la arquitectura, se integra en el ecosistema timm para experimentos de clasificación con `timm.create_model`.
-- Evaluación de robustez federada: útil para medir cómo afecta la heterogeneidad de datos al rendimiento de un backbone sin normalización frente a uno con BatchNorm.
+- Clasificacion de imagenes en produccion: el modelo puede desplegarse como clasificador de 1.000 clases directamente, con 28 M de parametros y una latencia baja en GPU consumer, adecuado para filtrado o etiquetado automatico de imagenes.
+- Backbone para transferencia en dominios especificos: al ser una ResNet-50, puede servir como extractor de caracteristicas congelado o afinado para clasificacion medica, industrial o de satelite, sustituyendo la cabeza final.
+- Investigacion en aprendizaje federado: los pesos son el punto de partida de los experimentos del articulo ANFR, por lo que resultan utiles para reproducir o comparar estrategias de agregacion con datos no IID.
+- Estudio de arquitecturas sin normalizacion: sirve para analizar el impacto de eliminar BatchNorm en robustez, calibracion y comportamiento frente a cambios de distribucion.
+- Deteccion y segmentacion como backbone: al integrarse en frameworks como torchvision o detectron, puede alimentar cabezas de deteccion de objetos o segmentacion semantica.
+- Prototipado rapido en timm: al registrarse como modelo de timm, puede combinarse con las utilidades de la libreria (transformaciones, fine-tuning, exportacion) para experimentos de vision en pocas lineas.
+- Sistemas de moderacion de contenido visual: clasificacion previa de imagenes en categorias amplias antes de un filtro mas especifico, gracias a su bajo coste computacional.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| ImageNet-1k top-1 | 80,37 | Tabla 10 del paper (TMLR 2025) |
+| ImageNet-1k top-1 | 80,37 | Tabla 10 del articulo (arXiv:2410.02006) |
 
-No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.), que además no aplican a un clasificador de imágenes. Tampoco se dispone de comparativas numéricas con otros backbones en la información proporcionada.
+No se han publicado en la informacion disponible otros resultados de benchmarks (top-5, throughput, latencia) ni comparaciones numericas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP32, aproximadamente 112 MB solo para pesos (28,07 M x 4 bytes), más activaciones; en FP16, unos 56 MB para pesos. Con batch pequeño, cabe holgadamente en GPUs de 4 GB o menos.
-- GPU recomendadas: cualquier GPU moderna sirve para inferencia; para entrenamiento o fine-tuning se recomiendan A100, H100, RTX 4090 o RTX 3090 por throughput.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, etc.) para inferencia; para fine-tuning conviene 8 GB o más.
-- Opciones de despliegue: timm (con registro previo de la arquitectura vía `fl_bench.networks.anfr`), exportación a ONNX o TorchScript para servir con ONNX Runtime o TensorRT. No se indica soporte nativo en vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP32: aproximadamente 112 MB solo para pesos, mas activaciones; en la practica cabe holgadamente en cualquier GPU con 2 GB o mas.
+- En FP16: alrededor de 56 MB de pesos, con margen amplio para batch sizes moderados.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para entrenamiento o fine-tuning se recomienda RTX 3090/4090, A100 o H100.
+- Cabe en GPU consumer sin problema, incluidas GPUs de gama baja y algunas integradas con suficiente memoria compartida.
+- Opciones de despliegue: timm con PyTorch (requiere registrar la arquitectura desde el repositorio de codigo), exportacion a ONNX o TorchScript, y despliegue en servidores de inferencia compatibles con ONNX Runtime o TensorRT.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Top-1 ImageNet-1k | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Top-1 ImageNet-1k | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ANFR-50 (CBAM) | 28,07 M | 224x224 | 80,37 | MIT | Hugging Face (timm, requiere registro) |
-| ResNet-50 estándar (timm) | ~25,6 M | 224x224 | ~76-80 según receta | BSD/Apache según variante | timm nativo |
-| ConvNeXt-Tiny | ~28 M | 224x224 | ~82,1 | MIT | timm nativo |
-| EfficientNet-B0 | ~5,3 M | 224x224 | ~77,7 | Apache 2.0 | timm nativo |
+| nf_cbamresnet50.anfr_in1k | 28,07 M | 224 x 224 | 80,37 | MIT | Hugging Face (timm) |
+| ResNet-50 estandar (timm) | ~25,6 M | 224 x 224 | ~80,4 (referencia habitual) | BSD-3 / Apache-2.0 segun variante | Hugging Face (timm) |
+| ConvNeXt-Tiny | ~28 M | 224 x 224 | ~82,1 (referencia habitual) | CC BY 4.0 / MIT segun variante | Hugging Face (timm) |
+| EfficientNet-B0 | ~5,3 M | 224 x 224 | ~77,7 (referencia habitual) | Apache-2.0 | Hugging Face (timm) |
 
-Nota: los valores de ResNet-50, ConvNeXt-Tiny y EfficientNet-B0 son referencias habituales de la literatura y no proceden de la información proporcionada; se incluyen solo como orientación y deben verificarse en las fuentes originales. La comparativa directa con los otros dos backbones ANFR del paper no está disponible en la información consultada.
+Nota: los valores de los modelos comparativos son referencias habituales de la literatura y no proceden de la informacion proporcionada; deben verificarse contra las model cards oficiales antes de usarse en una decision tecnica.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al entrenarse solo con ImageNet-1k, hereda los sesgos de clase, geográficos y demográficos de ese dataset; no se documentan análisis de sesgo en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
-- Limitaciones de contexto o idioma: no es un modelo de lenguaje; no procesa texto ni soporta tareas multilingües. La entrada está fijada a 224x224 con la normalización de ImageNet.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; conviene revisar los términos del paper y del repositorio de código por si añaden condiciones adicionales.
-- Caveat de producción: la arquitectura no está definida de forma nativa en timm, por lo que es obligatorio registrar el módulo (`fl_bench.networks.anfr`) antes de cargar el modelo; sin ese paso, `timm.create_model` fallará.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica poca validación comunitaria.
-- No se documentan cuantizaciones oficiales ni resultados de robustez fuera de ImageNet-1k.
+- Modelo exclusivamente de vision: no procesa texto ni mantiene conversaciones; no debe evaluarse como un LLM.
+- Entrenado unicamente en ImageNet-1k, por lo que su rendimiento fuera de ese dominio (imagenes medicas, satelite, industrial) requerira fine-tuning.
+- Riesgo de sesgo heredado de ImageNet-1k: las clases y la distribucion del dataset pueden infrarepresentar ciertas categorias, culturas o condiciones de captura.
+- No se han publicado analisis de calibracion, robustez ante corrupciones ni evaluaciones de equidad en la informacion disponible.
+- La arquitectura no esta definida en timm; es necesario importar el modulo `fl_bench.networks.anfr` del repositorio de codigo o copiar las lineas de registro, lo que anade friccion al despliegue.
+- Licencia MIT: permite uso comercial y modificacion, pero se recomienda conservar el aviso de copyright y citar el articulo original en trabajos academicos.
+- La fecha de creacion del repositorio (2026) y el bajo numero de descargas (73) sugieren un modelo de investigacion con poca validacion externa; conviene verificar los pesos antes de usarlos en produccion.
+- No hay informacion sobre cuantizacion oficial ni sobre comportamiento en precision reducida distinta de FP16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/adcw447/nf_cbamresnet50.anfr_in1k
-- Paper (OpenReview, TMLR 2025): https://openreview.net/forum?id=GtdYFLsblb
-- Repositorio de código: https://github.com/siomvas/ANFR
-- Documentación de timm: https://github.com/huggingface/pytorch-image-models
+- Hugging Face: https://huggingface.co/adcw447/nf_cbamresnet50.anfr_in1k
+- Repositorio de codigo: https://github.com/siomvas/ANFR
+- Articulo (OpenReview, TMLR 2025): https://openreview.net/forum?id=GtdYFLsblb
+- Articulo (arXiv): https://arxiv.org/abs/2410.02006

@@ -2,124 +2,129 @@
 
 ## Resumen
 
-onepass-qwen3-0.6b-lora es un adaptador LoRA en formato PEFT sobre el modelo base Qwen/Qwen3-0.6B, desarrollado por samadpls. No es un modelo generativo al uso: es un modelo de decisión tipada que, dado un texto de entrada (el "estado") y una batería de preguntas con opciones cerradas (sí/no, elegir una opción, elegir un nivel en una escala), devuelve una distribución de probabilidad sobre cada respuesta posible en un único forward pass. El resultado se lee directamente de las puntuaciones de los tokens correspondientes a las letras de cada opción, de modo que la salida nunca puede estar mal formada.
+onepass-qwen3-0.6b-lora es un adaptador LoRA en formato PEFT sobre el modelo base Qwen/Qwen3-0.6B, desarrollado por samadpls. No es un modelo generativo al uso: se trata de un modelo de decisión tipado que recibe un texto de estado y una o varias preguntas con opciones cerradas (sí/no, elegir una opción, seleccionar un nivel en una escala) y devuelve, en un único forward pass, una distribución de probabilidad sobre cada respuesta posible. La innovación central es que no genera texto libre, sino que lee las puntuaciones de los tokens correspondientes a las letras de las opciones, de modo que la salida no puede estar malformada.
 
-La relevancia del modelo está en su enfoque: en lugar de generar texto y parsearlo, calcula probabilidades calibradas para todas las preguntas a la vez. Se entrenó sobre la proporción de anotadores humanos que eligieron cada respuesta, no sobre una única etiqueta mayoritaria, lo que produce probabilidades calibradas (ECE de 0,049 en el benchmark de referencia). El adaptador entrena 20 millones de parámetros sobre un modelo de 0,6B, con un tamaño de repositorio de 0,1 GB (81 MB en fp32).
+El modelo está calibrado: se entrenó contra la proporción de anotadores humanos que eligieron cada respuesta, no contra una única etiqueta dura, lo que produce probabilidades mejor ajustadas que el modelo base. Entrena solo 20M de parámetros mediante LoRA sobre los 0.6B del modelo base, con rango 32 y alpha 64 aplicados a los módulos de atención y MLP de los 28 bloques del transformer.
 
-Está pensado para tareas de clasificación y decisión estructurada en inglés: enrutamiento de tickets, extracción de decisiones tipadas, evaluación de trazas de agentes o verificación de respuestas en pipelines RAG. Su licencia Apache-2.0 y su tamaño reducido lo hacen desplegable en hardware modesto.
+Es relevante para pipelines de clasificación y enrutamiento donde se necesita una decisión estructurada, calibrada y barata en cómputo, sin riesgo de salidas inválidas. El adaptador ocupa 81 MB en fp32 y se distribuye con licencia Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
-| Parametros totales | 0,6B (modelo base); 20M entrenados con LoRA |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en esta ficha; el autor publica una variante GGUF en samadpls/onepass-qwen3-0.6b-GGUF |
-| Idiomas soportados | ingles (en) |
+| Parámetros totales | 0.6B (modelo base); 20M entrenados con LoRA |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el autor publica una variante GGUF del modelo completo en otro repositorio) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF disponible en repositorio separado |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF disponible en el repositorio del modelo completo |
+| Rango / alpha LoRA | 32 / 64, sin dropout |
+| Módulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj (28 bloques) |
+| Tamaño del adaptador | 81 MB (fp32) |
+| Temperatura de calibración | 1.0 |
+| Datos de entrenamiento | 68.061 textos con 138.928 preguntas de 19 datasets abiertos |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-0.6B, un transformer decoder-only. La configuración LoRA usa rank 32 y alpha 64, sin dropout, y ataca los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` en los 28 bloques del modelo base. El adaptador pesa 81 MB en fp32.
+El adaptador se aplica sobre Qwen3-0.6B, un transformer decoder-only. La capa LoRA se inserta en las proyecciones de atención (q, k, v, o) y en las proyecciones MLP (gate, up, down) de los 28 bloques, con rango 32 y alpha 64 y sin dropout, sumando 20M de parámetros entrenables sobre los 0.6B del modelo base.
 
-El entrenamiento usó 68.061 textos con 138.928 preguntas procedentes de 19 conjuntos de datos abiertos, entre ellos BoolQ, MultiNLI, WANLI, PAWS, Civil Comments, Banking77, CLINC OOS, DBpedia 14, GoEmotions, HelpSteer2 y BRIGHTER. La innovación clave es el objetivo de entrenamiento: en lugar de una etiqueta única, se aprende la distribución de respuestas de los anotadores humanos, lo que da lugar a probabilidades calibradas (temperatura de calibración 1,0). El prompt coloca cada pregunta con sus opciones como letras (A, B, C...) seguidas de `Answer:`, y un marcador de posición fijo tras cada slot impide que una respuesta condicione la siguiente. El modelo se evaluó en LocalLLaMA/typed-decisions, un benchmark en el que no fue entrenado.
+El entrenamiento utiliza 68.061 textos con 138.928 preguntas procedentes de 19 datasets abiertos, entre ellos google/boolq, nyu-mll/multi_nli, alisawuffles/WANLI, google/civil_comments, google-research-datasets/paws, tals/vitaminc, PolyAI/banking77, clinc/clinc_oos, fancyzhx/dbpedia_14, google-research-datasets/go_emotions, nvidia/HelpSteer2 y brighter-dataset/BRIGHTER-emotion-intensities, además de conjuntos sintéticos de decisiones tipadas. La innovación técnica clave es el mecanismo de slots: el prompt presenta el estado y cada pregunta con sus opciones etiquetadas como letras (A, B, C...) seguidas de `Answer:`; las puntuaciones del modelo para esas letras en esa posición se convierten en probabilidades. Un placeholder fijo tras cada slot impide que una respuesta contamine la siguiente pregunta, de modo que todas las preguntas se resuelven simultáneamente en un solo paso. La calibración se realiza contra la distribución de anotaciones humanas (proporción de anotadores por opción), no contra etiquetas únicas, con temperatura de calibración 1.0.
 
 ## Capacidades
 
-- Decisión tipada en un solo paso: responde simultáneamente a múltiples preguntas de tipo sí/no, elección única y escala de niveles.
-- Salida en forma de distribución de probabilidad por opción, sin generación de texto libre y por tanto sin riesgo de formato inválido.
-- Probabilidades calibradas sobre la proporción de anotadores humanos.
-- Clasificación de texto: spam, intenciones (Banking77, CLINC OOS), temas (DBpedia 14).
-- Análisis de sentimiento, emociones y toxicidad (GoEmotions, Hate Speech Offensive, Measuring Hate Speech, Civil Comments).
-- Inferencia de relación entre frases (NLI: MultiNLI, WANLI, UNLI) y paráfrasis (PAWS).
-- Evaluación de calidad de resúmenes y de soporte de respuestas en contexto RAG (RAGTruth).
-- Decisión sobre trazas de agentes y flujos de trabajo (atención al cliente, facturas, incidentes de seguridad).
-- No soporta generación de texto libre, tool calling ni razonamiento multi-paso generativo; su función es clasificar y decidir, no conversar.
-- Solo inglés.
+- Clasificación de texto con opciones cerradas: preguntas de sí/no, elección única entre varias opciones y selección de nivel en una escala.
+- Salida de distribuciones de probabilidad calibradas por pregunta, todas resueltas en un único forward pass.
+- Soporte de múltiples preguntas simultáneas sobre el mismo texto de estado, sin que las respuestas se filtren entre sí gracias al placeholder fijo.
+- Decisiones tipadas sobre trazas de agentes, atención al cliente, facturas e incidentes de seguridad (categorías evaluadas en el benchmark).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No soporta tool calling ni function calling en el sentido habitual: no genera texto ni llamadas estructuradas, solo puntuaciones sobre opciones predefinidas.
+- No dispone de modo thinking, visión ni audio.
+- No es un modelo de razonamiento multi-step generativo; su "razonamiento" se limita a la lectura de puntuaciones en un solo paso.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de un mensaje y preguntas como "¿es un reembolso?" o "¿equipo?", el modelo devuelve probabilidades (p. ej. reembolso 0,96, equipo billing 0,98) en un único forward pass, lo que permite umbrales de confianza y derivación automática.
-- Clasificación de intenciones en asistentes conversacionales: con entrenamiento sobre Banking77 y CLINC OOS, puede etiquetar la intención del usuario entre un conjunto cerrado de opciones sin generar texto que haya que parsear.
-- Moderación de contenido: clasificación de toxicidad, odio y emociones (GoEmotions, Civil Comments, Measuring Hate Speech) con probabilidades calibradas que permiten fijar políticas de umbral.
-- Verificación de respuestas en pipelines RAG: responder a la pregunta "¿está la respuesta respaldada por el contexto?" (evaluado en RAGTruth) para filtrar alucinaciones antes de mostrar la respuesta al usuario.
-- Evaluación de calidad de resúmenes generados: puntuar resúmenes en una escala de niveles (evaluado en SummEval) para seleccionar la mejor salida entre varias candidatas.
-- Auditoría de trazas de agentes: dado el registro de un agente, responder preguntas tipadas sobre si completó la tarea, si usó una herramienta concreta o si hubo un error, útil para monitorización automatizada.
-- Procesamiento de facturas y documentos: extracción de decisiones tipadas (¿es una factura?, ¿contiene un importe?, ¿es duplicada?) a partir del texto del documento.
+- Enrutamiento de tickets de soporte: dado un mensaje de cliente, el modelo responde simultáneamente a preguntas como "¿procede reembolso?" (sí/no) y "¿qué equipo?" (billing, technical, etc.), devolviendo probabilidades calibradas que permiten umbralizar y escalar a un humano cuando la confianza es baja.
+- Moderación de contenido: clasificar comentarios con preguntas de sí/no y escalas de intensidad (por ejemplo, emociones o toxicidad) usando los datasets de civil_comments, go_emotions y measuring-hate-speech sobre los que se entrenó.
+- Clasificación de intenciones en asistentes conversacionales: elegir entre intenciones predefinidas (estilo banking77 o clinc_oos) en un único paso, con probabilidades que permiten decidir si derivar a un agente humano.
+- Verificación de respuestas en pipelines RAG: responder a la pregunta "¿está la respuesta respaldada por el contexto?" (sí/no) para filtrar alucinaciones antes de mostrar la respuesta al usuario; el modelo fue evaluado en RAGTruth.
+- Etiquetado de datos a escala: generar distribuciones de anotadores para conjuntos de entrenamiento o evaluación, aprovechando la calibración contra proporciones humanas en lugar de etiquetas duras.
+- Análisis de trazas de agentes: decidir si una traza de agente cumple ciertos criterios tipados (categoría evaluada con precisión de 0.564 en el benchmark), útil en sistemas de observabilidad y control de calidad de agentes.
+- Clasificación de facturas y documentos: preguntas cerradas sobre tipo de documento, validez o categoría (precisión de 0.614 en la categoría de facturas del benchmark).
 
 ## Benchmarks y rendimiento
 
-Evaluado sobre el split de test de 400 casos (2.000 decisiones) de LocalLLaMA/typed-decisions, con las fórmulas del script oficial del benchmark. Accuracy: mayor es mejor; KL, Brier y ECE: menor es mejor.
+Evaluado sobre el split de test de 400 casos (2.000 decisiones) de LocalLLaMA/typed-decisions, con las fórmulas del script de puntuación del propio benchmark. Accuracy: mayor es mejor; KL desde el gold, Brier y ECE: menor es mejor.
 
-| Modelo | Accuracy | KL from gold | Brier | ECE |
+| Modelo | Accuracy | KL desde gold | Brier | ECE |
 |---|---|---|---|---|
-| Qwen3-0.6B sin fine-tuning | 0,311 | 0,888 | 0,428 | 0,306 |
-| Frecuencias de etiqueta del train split (ignora la entrada) | 0,481 | 0,327 | 0,181 | 0,036 |
-| onepass 0.6B | 0,601 | 0,270 | 0,154 | 0,049 |
+| Qwen3-0.6B sin fine-tuning | 0.311 | 0.888 | 0.428 | 0.306 |
+| Frecuencias de etiquetas del split de train (ignora la entrada) | 0.481 | 0.327 | 0.181 | 0.036 |
+| onepass 0.6B | 0.601 | 0.270 | 0.154 | 0.049 |
 
-Accuracy por tipo de pregunta y por flujo de trabajo:
+Desglose por tipo de pregunta y flujo de trabajo (onepass 0.6B):
 
 | Categoría | Accuracy |
 |---|---|
-| Sí/no | 0,737 |
-| Elegir una opción | 0,518 |
-| Elegir un nivel | 0,561 |
-| Trazas de agentes | 0,564 |
-| Atención al cliente | 0,630 |
-| Facturas | 0,614 |
-| Incidentes de seguridad | 0,596 |
+| Sí/no | 0.737 |
+| Elegir una opción | 0.518 |
+| Seleccionar nivel | 0.561 |
+| Trazas de agentes | 0.564 |
+| Atención al cliente | 0.630 |
+| Facturas | 0.614 |
+| Incidentes de seguridad | 0.596 |
 
-Conjuntos humanos retenidos (nunca vistos en entrenamiento), accuracy antes → después del fine-tuning:
+Conjuntos humanos reservados (nunca vistos en entrenamiento):
 
-| Conjunto | Respuesta más común | Antes → después |
+| Conjunto | Siempre la respuesta más común | Accuracy antes → después |
 |---|---|---|
-| CondaQA (negación, sí/no) | 0,483 | 0,455 → 0,563 |
-| Cosmos QA (sentido común, elegir una) | 0,260 | 0,282 → 0,373 |
-| SummEval (calidad de resumen, nivel) | 0,651 | 0,504 → 0,265 |
-| RAGTruth (¿respuesta respaldada?, sí/no) | 0,768 | 0,704 → 0,752 |
+| CondaQA (negación, sí/no) | 0.483 | 0.455 → 0.563 |
+| Cosmos QA (sentido común, elegir una) | 0.260 | 0.282 → 0.373 |
+| SummEval (calidad de resumen, nivel) | 0.651 | 0.504 → 0.265 |
+| RAGTruth (¿respaldada la respuesta?, sí/no) | 0.768 | 0.704 → 0.752 |
 
-El autor señala que la accuracy es mixta (empeora en SummEval) pero las probabilidades mejoran en los cuatro conjuntos (el KL frente a la referencia cae en todos).
+El autor señala que la accuracy es mixta: empeora en SummEval y mejora poco en RAGTruth, aunque las probabilidades mejoran en los cuatro conjuntos (el KL desde el gold cae en todos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,6B en fp16 ocupa aproximadamente 1,2 GB; en 8 bits, del orden de 0,6 GB; en 4 bits, en torno a 0,4 GB. El adaptador LoRA añade 81 MB en fp32. Estas cifras son estimaciones a partir del tamaño de parámetros, no datos publicados por el autor.
-- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores sin problema. En entornos de servidor, A100 o H100 no son necesarias pero funcionan.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers + PEFT para el adaptador; llama.cpp u Ollama con la variante GGUF publicada por el autor (samadpls/onepass-qwen3-0.6b-GGUF); el autor no documenta soporte explícito para vLLM o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador LoRA ocupa 81 MB en fp32; hay que sumar el modelo base Qwen3-0.6B (aproximadamente 1,2 GB en fp16).
+- VRAM estimada: alrededor de 1,5-2 GB en fp16 para el modelo completo más el adaptador, con margen para el contexto y el estado de activaciones.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU para inferencia de baja latencia dado el tamaño.
+- GPU de datacenter (A100, H100) innecesarias para el tamaño del modelo, aunque permiten mayor throughput por batching.
+- Opciones de despliegue: transformers + PEFT (vía `PeftModel.from_pretrained`), y variante GGUF del modelo completo para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un único forward pass sin generación autoregresiva, la latencia por consulta es sustancialmente menor que la de un modelo generativo del mismo tamaño.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|
-| onepass-qwen3-0.6b-lora | 0,6B (20M entrenados) | no disponible | Decisión tipada calibrada, un solo forward pass | Apache-2.0 |
-| Qwen3-0.6B (base, sin fine-tuning) | 0,6B | no disponible | Generación de texto general | Apache-2.0 |
-| onepass-qwen3-1.7b-lora (mismo autor) | 1,7B | no disponible | Decisión tipada calibrada, misma metodología | Apache-2.0 |
+| onepass 0.6B (este adaptador) | 0.6B (20M LoRA) | No disponible | Decisión tipada calibrada, un solo paso | Apache-2.0 |
+| onepass 1.7B (misma familia) | 1.7B (LoRA) | No disponible | Decisión tipada calibrada, un solo paso | Apache-2.0 |
+| Qwen3-0.6B sin fine-tuning | 0.6B | No disponible | Generación de texto general | Apache-2.0 |
 
-La comparación directa con el modelo base sin fine-tuning muestra la mejora del adaptador: accuracy 0,601 frente a 0,311 y ECE 0,049 frente a 0,306 en typed-decisions. La variante de 1,7B del mismo autor no tiene resultados publicados en esta ficha. No se dispone de comparación con clasificadores dedicados de tamaño similar en la información proporcionada.
+La comparación con clasificadores BERT pequeños o modelos de clasificación dedicados no está disponible en la información proporcionada. Frente al Qwen3-0.6B base, onepass mejora la accuracy de 0.311 a 0.601 y reduce el ECE de 0.306 a 0.049 en el benchmark typed-decisions.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no soporta otros idiomas de forma fiable.
-- No es un modelo generativo: no puede mantener conversaciones, generar código ni razonar de forma abierta; su salida es siempre una distribución sobre opciones predefinidas.
-- Accuracy mixta en conjuntos retenidos: empeora respecto al baseline en SummEval (0,504 → 0,265), lo que indica que la calibración no garantiza mejor accuracy en todas las tareas.
-- Riesgo de sesgo heredado de los conjuntos de entrenamiento (Civil Comments, Hate Speech Offensive, Measuring Hate Speech, HelpSteer2), que pueden contener anotaciones subjetivas o culturalmente sesgadas.
-- Las probabilidades calibradas no eliminan el riesgo de error: en preguntas de elección única la accuracy es solo 0,518.
-- La longitud de contexto no está documentada; prompts con estados muy largos pueden degradar el rendimiento.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene validar el modelo en el dominio concreto antes de producción, dado el rendimiento desigual por tarea.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: es un proyecto reciente (creado en noviembre de 2026) sin validación comunitaria amplia.
+- Solo inglés: la model card declara únicamente el idioma inglés, sin garantías para castellano u otros idiomas.
+- Accuracy mixta en conjuntos reservados: empeora en SummEval (0.504 → 0.265) y la mejora en RAGTruth es marginal (0.704 → 0.752); no debe asumirse una mejora universal.
+- No es un modelo generativo: no produce texto libre, tool calling ni razonamiento multi-step; solo puntúa opciones predefinidas.
+- La calibración es buena pero no perfecta: ECE de 0.049, superior al 0.036 de la línea base de frecuencias de etiquetas, aunque con mejor accuracy y Brier.
+- Riesgo de sesgo heredado de los datasets de entrenamiento (civil_comments, hate_speech_offensive, measuring-hate-speech, HelpSteer2), que pueden reflejar sesgos sociales y anotaciones subjetivas.
+- Riesgo de alucinación conceptual: al no generar texto, no alucina en el sentido habitual, pero puede asignar alta probabilidad a opciones incorrectas cuando el estado de entrada está fuera de distribución.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento si se redistribuye el modelo.
+- El repositorio solo contiene el adaptador; para uso directo hay que combinar con Qwen3-0.6B y replicar el formato exacto de prompt y slots (temperatura 1.0), o usar el modelo completo y los GGUF publicados por el autor.
+- Longitud de contexto no documentada: no se especifica el límite de tokens del prompt, lo que limita la planificación en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/samadpls/onepass-qwen3-0.6b-lora
-- Modelo completo: https://huggingface.co/samadpls/onepass-qwen3-0.6b
-- Variante GGUF: https://huggingface.co/samadpls/onepass-qwen3-0.6b-GGUF
-- Variante de 1,7B: https://huggingface.co/samadpls/onepass-qwen3-1.7b-lora
+- Adaptador en Hugging Face: https://huggingface.co/samadpls/onepass-qwen3-0.6b-lora
+- Modelo completo: https://huggingface.co/samadpls/onepass-decision-qwen3-0.6b
+- Variante GGUF: https://huggingface.co/samadpls/onepass-decision-qwen3-0.6b-GGUF
+- Variante 1.7B: https://huggingface.co/samadpls/onepass-decision-qwen3-1.7b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio de código: https://github.com/samadpls/onepass
+- Código en GitHub: https://github.com/samadpls/onepass-decision-model
+- Paquete PyPI: https://pypi.org/project/onepassai/
 - Benchmark: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Repositorio de fine-tuning: https://github.com/junaiddshaukat/finetune-anywhere
 - Web del autor: https://samadpls.com

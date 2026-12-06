@@ -2,49 +2,53 @@
 
 ## Resumen
 
-vits-fi_fi-css10 es un modelo de sintesis de voz (text-to-speech) en finlandes, empaquetado en formato ONNX por Phoonnx a partir del modelo original VITS de Coqui entrenado sobre el corpus CSS10. No es un modelo de lenguaje: es un sistema TTS de extremo a extremo que convierte texto en audio, y su relevancia radica en que permite sintesis de voz en finlandes dentro del ecosistema phoonnx y OVOS sin depender del stack original de Coqui TTS en PyTorch.
+vits-fi_fi-css10 es un modelo de sintesis de voz (text-to-speech) en finlandes, empaquetado en formato ONNX por Phoonnx a partir de un modelo VITS original de Coqui. El modelo subyacente procede del release v0.8.0 de Coqui TTS, concretamente del checkpoint `tts_models--fi--css10--vits`, entrenado sobre el corpus CSS10. Su funcion es convertir texto en finlandes (`fi-FI`) en audio inteligible, con una interfaz de inferencia ligera basada en ONNX Runtime.
 
-El modelo usa la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema condicional VAE con normalizing flows, decoder HiFi-GAN y entrenamiento adversarial, que genera audio de forma directa a partir de texto sin necesidad de un vocoder separado. El repositorio ocupa 0,1 GB, lo que corresponde a un modelo pequeno orientado a inferencia en CPU o GPU modestas.
+La relevancia de este repositorio no esta en la innovacion arquitectonica (VITS es una arquitectura consolidada desde 2021), sino en el empaquetado: Phoonnx convierte el checkpoint original de PyTorch de Coqui en un grafo ONNX ejecutable sin depender del framework completo de Coqui TTS. Esto reduce la huella de dependencias y facilita el despliegue en entornos embebidos, asistentes de voz (OVOS) y pipelines ligeros. El repositorio ocupa aproximadamente 0,1 GB.
 
-Este empaquetado concreto esta pensado para su uso mediante la libreria phoonnx, que expone el modelo como voz (`coqui/fi-css10-vits`) y lo integra como plugin de TTS en OVOS. Es una pieza de infraestructura para asistentes de voz en finlandes mas que un modelo de proposito general, y su licencia BSD-3-Clause facilita su uso comercial.
+Se trata de un modelo pequeno y especializado, con un unico idioma y una unica voz, orientado a sintesis de texto a audio de proposito general en finlandes. No es un modelo de lenguaje ni soporta razonamiento, tool calling ni generacion de codigo; su ambito es exclusivamente TTS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (VAE condicional con normalizing flows, decoder HiFi-GAN y entrenamiento adversarial) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, sin ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | finlandes (fi-FI) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de texto por caracteres) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | finlandes (`fi`, `fi-FI`) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (repositorio de 0,1 GB) |
+| Entrada de texto | caracteres (graphemes) mediante `GraphemePhonemizer` de scriptconv |
+| Autor original | Coqui |
+| Empaquetado | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un encoder de texto, un prior condicional, normalizing flows para modelar la distribucion del audio, un decoder basado en HiFi-GAN y un discriminador multiple entrenado de forma adversarial junto con una perdida de reconstruccion espectral y una estimacion de alineamiento monotono (MAS). Esto permite generar waveforms directamente desde la secuencia de texto sin un vocoder externo ni un modelo acustico intermedio.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un codificador de texto, un prior variacional, un decodificador generativo basado en HiFi-GAN y un discriminador adversarial entrenado de forma conjunta. El modelo aprende directamente la distribucion del audio condicionada al texto, sin necesidad de un modelo acustico y un vocoder separados, lo que permite sintesis de alta calidad con una sola pasada. La entrada de texto se procesa a nivel de caracteres (graphemes), sin fonemizacion basada en diccionario, segun indica la model card.
 
-El modelo original fue entrenado por Coqui sobre el corpus CSS10, un conjunto de audiolibros en dominio publico con alineamientos a nivel de frase, y distribuido en el release v0.8.0 de Coqui TTS. No se dispone en la informacion proporcionada de detalles sobre el numero de horas de audio, el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de su origen en CSS10. El empaquetado de Phoonnx convierte los pesos a ONNX y anade un front-end de texto basado en `GraphemePhonemizer` de la libreria scriptconv, que normaliza el texto y lo convierte en la entrada del modelo a nivel de grafemas, sin fonemizacion linguistica especifica.
+El entrenamiento original lo realizo Coqui sobre el corpus CSS10 (Finnish), un dataset de audio de dominio publico con habla leida en finlandes. No se dispone en la informacion proporcionada del numero de tokens, horas de audio, composicion exacta del dataset ni de si se aplicaron tecnicas de RLHF o fine-tuning adicional. El repositorio de Phoonnx no reentrena el modelo: exporta el checkpoint de Coqui a ONNX y lo integra en su libreria de inferencia, con normalizacion de texto delegada a `scriptconv`.
 
 ## Capacidades
 
-- Sintesis de voz en finlandes (fi-FI) a partir de texto plano.
-- Generacion de audio WAV mediante `voice.synthesize_wav(text, wav_file)` en phoonnx.
-- Entrada basada en caracteres (grafemas) procesada por `GraphemePhonemizer` de scriptconv.
-- Integracion como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`) configurable via `mycroft.conf`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo TTS.
-- No soporta vision, audio de entrada ni modo thinking.
-- Multilingue: no; unicamente finlandes.
+- Sintesis de voz (text-to-speech) en finlandes a partir de texto plano.
+- Conversion de grafemas a audio mediante `GraphemePhonemizer`; no requiere diccionario fonetico externo.
+- Normalizacion de texto previa a la sintesis, gestionada por `scriptconv`.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Inferencia via ONNX Runtime, sin dependencia del framework completo de Coqui TTS.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking.
+- No es multilingue: unicamente finlandes.
 
 ## Casos de uso
 
-- Asistentes de voz en finlandes sobre OVOS: el modelo se selecciona como modulo TTS en `mycroft.conf` y sintetiza las respuestas del asistente en tiempo de ejecucion, aprovechando el empaquetado ONNX para despliegue ligero.
-- Lectura de contenido en aplicaciones de accesibilidad: conversion de articulos, notificaciones o mensajes de interfaz a voz en finlandes para usuarios con discapacidad visual, con un modelo de 0,1 GB que puede ejecutarse en local.
-- Generacion de avisos y anuncios pregrabados: sintesis por lotes de mensajes de transporte publico, aeropuertos o comercios en finlandes, donde la naturalidad de VITS es suficiente y el coste computacional es bajo.
-- Prototipado de interfaces conversacionales en finlandes: equipos que desarrollan un producto de voz pueden integrar esta voz para validar flujos de dialogo sin contratar un servicio TTS en la nube.
-- Sistemas embebidos y edge: al distribuirse en ONNX y ocupar 0,1 GB, puede desplegarse en dispositivos con recursos limitados donde un modelo TTS en PyTorch no seria viable.
-- Investigacion en TTS: sirve como referencia de una voz VITS en un idioma de bajos recursos y como base para comparaciones o ajuste fino en finlandes, dado que los pesos y el pipeline estan disponibles publicamente con licencia permisiva.
+- Asistentes de voz en finlandes: el modelo puede integrarse en OVOS como modulo TTS para leer respuestas del asistente, gracias al plugin `ovos-tts-plugin-phoonnx` y a la configuracion en `mycroft.conf`.
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en aplicaciones de escritorio o moviles en finlandes, con un grafo ONNX ligero que no requiere GPU.
+- Accesibilidad: conversion de texto a voz para lectores de pantalla o interfaces de accesibilidad en finlandes, con un modelo de 0,1 GB que cabe en dispositivos de bajos recursos.
+- Generacion de audio para contenido educativo: produccion de narraciones en finlandes para cursos, audiolibros o material didactico, dado que el corpus CSS10 es de habla leida.
+- Prototipado de interfaces conversacionales: validacion rapida de flujos de voz en finlandes antes de invertir en modelos TTS comerciales o de mayor calidad.
+- Pipelines de localizacion: generacion automatizada de locuciones en finlandes para videos, tutoriales o demos, integrando el modelo en un script Python con `phoonnx` y `wave`.
+- Pruebas de integracion en CI: verificacion de que el pipeline de TTS funciona en entornos sin GPU, al ser un modelo ONNX pequeno y con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano del repositorio (0,1 GB) el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer con 4 GB o mas, e incluso puede ejecutarse en CPU.
-- GPU recomendadas: no se especifican en la informacion; cualquier GPU moderna (RTX 3060 o superior, A100, H100) es sobredimensionada para este modelo.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual e incluso en CPU.
-- Opciones de despliegue: phoonnx (Python) y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documentan opciones para vLLM, llama.cpp ni TGI, que no aplican a un modelo TTS.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en CPU y en GPUs de gama baja, pero no se documentan cifras.
+- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, aunque no hay datos oficiales.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del repositorio (0,1 GB), pero no se confirma en la informacion proporcionada.
+- Opciones de despliegue: ONNX Runtime a traves de `phoonnx` (Python) y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phoonnx/vits-fi_fi-css10 | VITS | finlandes (fi-FI) | ONNX | BSD-3-Clause | Hugging Face, via phoonnx |
-| Coqui TTS tts_models--fi--css10--vits | VITS | finlandes (fi-FI) | PyTorch (checkpoint) | BSD-3-Clause | Release v0.8.0 de Coqui TTS |
-| Otras voces de la coleccion Phoonnx VITS | VITS | varios idiomas | ONNX | segun modelo | Coleccion VITS de Phoonnx en Hugging Face |
+| vits-fi_fi-css10 (este) | VITS | finlandes | no aplica | BSD-3-Clause | Hugging Face (Phoonnx) |
+| Coqui TTS fi-css10-vits (original) | VITS | finlandes | no aplica | BSD-3-Clause | GitHub Coqui TTS v0.8.0 |
+| Otros VITS de la coleccion Phoonnx | VITS | varios | no aplica | segun modelo | Hugging Face (Phoonnx) |
 
-El modelo es esencialmente el mismo que el checkpoint original de Coqui para finlandes CSS10, reempaquetado en ONNX; la diferencia practica es el formato y el runtime (phoonnx frente a Coqui TTS). No se dispone de datos de rendimiento comparativo con otras voces TTS en finlandes en la informacion proporcionada.
+La comparativa se limita al modelo original de Coqui, del que este repositorio es un empaquetado ONNX, y a otros modelos VITS empaquetados por Phoonnx. No se dispone de datos de rendimiento comparativo (MOS, latencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo unicamente de sintesis de voz: no realiza comprension de texto, razonamiento ni generacion de lenguaje.
-- Idioma limitado al finlandes (fi-FI); el texto en otros idiomas producira una pronunciacion incorrecta o fallos.
-- Entrada a nivel de grafemas sin fonemizacion linguistica, lo que puede reducir la precision en palabras extranas, siglas o numeros no normalizados correctamente por scriptconv.
-- Sesgos: no se documentan sesgos especificos, pero al entrenarse sobre audiolibros en dominio publico (CSS10) la voz y el estilo pueden estar sesgados hacia ese registro y no cubrir bien otros acentos o estilos.
-- Riesgo de alucinacion en el sentido de prosodia o pronunciacion erronea en entradas atipicas; no se documentan evaluaciones de calidad subjetiva (MOS).
-- Licencia BSD-3-Clause: permite uso comercial con atribucion y sin endoso; conviene conservar el aviso de copyright y verificar los terminos del corpus CSS10 subyacente antes de un despliegue comercial.
-- No se documentan requisitos de latencia ni limites de longitud de texto; en produccion conviene segmentar entradas largas.
-- Empaquetado de terceros (Phoonnx) sobre un modelo de Coqui descatalogado; el soporte y las actualizaciones dependen del proyecto phoonnx.
+- Modelo de un unico idioma (finlandes) y una unica voz; no soporta cambio de hablante ni multilingue.
+- Entrada basada en grafemas: la calidad puede degradarse con abreviaturas, numeros o texto no normalizado si `scriptconv` no los resuelve correctamente.
+- Riesgo de pronunciacion incorrecta en palabras extranjeras o nombres propios, al no usar diccionario fonetico.
+- No se documentan sesgos especificos, pero al entrenarse sobre CSS10 (habla leida de dominio publico) puede presentar un registro formal y poca variabilidad prosodica.
+- Licencia BSD-3-Clause: permite uso comercial con atribucion y sin endorsement; conviene revisar los terminos del corpus CSS10 y del checkpoint original de Coqui.
+- No se documentan cifras de calidad (MOS) ni latencia; para produccion conviene evaluar la inteligibilidad con muestras reales.
+- El repositorio tiene muy pocas descargas (76) y ningun like, lo que sugiere poca validacion por parte de la comunidad.
+- No apto para tareas de lenguaje, razonamiento, codigo o agentes; su ambito es exclusivamente TTS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-fi_fi-css10
-- Modelo original de Coqui TTS: https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--fi--css10--vits.zip
+- Hugging Face: https://huggingface.co/Phoonnx/vits-fi_fi-css10
+- Checkpoint original de Coqui: https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--fi--css10--vits.zip
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion de modelos VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

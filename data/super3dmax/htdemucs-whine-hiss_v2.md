@@ -2,87 +2,106 @@
 
 ## Resumen
 
-`htdemucs-whine-hiss_v2` es un modelo publicado en Hugging Face por el usuario Super3dMax bajo licencia MIT. El nombre indica que se trata de un modelo derivado de la familia HTDemucs, una arquitectura de separación de fuentes de audio basada en redes neuronales (originalmente desarrollada por Meta AI Research, aunque la autoría de esta variante concreta corresponde a Super3dMax). El sufijo "whine-hiss" sugiere que la variante está orientada a la separación o supresión de ruidos de tipo silbido (whine) y siseo (hiss), típicos de grabaciones analógicas, cintas o cadenas de señal con ruido de fondo.
+htdemucs-whine-hiss_v2 es un modelo de separación de fuentes de audio desarrollado por el usuario Super3dMax, publicado en Hugging Face bajo licencia MIT. Se trata de una variante personalizada de la arquitectura HTDemucs (hybrid spectrogram + waveform transformer Demucs) entrenada desde cero para separar sonidos sintéticos de motores y maquinaria en dos stems: "whine" (tonos armónicos dinámicos) y "hiss" (ruido de banda ancha). El modelo resuelve un problema muy específico: aislar componentes tonales y de ruido en grabaciones de motores, una tarea relevante para diagnóstico acústico, ingeniería de audio y procesado de señales.
 
-La model card publicada es prácticamente vacía: solo declara la licencia MIT y no incluye información sobre arquitectura, datos de entrenamiento, parámetros, contexto ni benchmarks. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que indica que se trata de una publicación reciente o de muy baja difusión.
+Esta es la variante de alta capacidad, con 110,1 millones de parámetros, aproximadamente 2,6 veces el modelo base de 42 M. El incremento de capacidad se concentra en el cross-transformer, el componente que rastrea armónicos que evolucionan en el tiempo. El modelo se distribuye principalmente en formato GGUF autocontenido (f16 y q8_0) para su uso con audio.cpp, además de un state dict de PyTorch para el repositorio mss-training.
 
-Por tanto, esta ficha se limita a documentar lo verificable (identificador, autor, licencia, fecha y la inferencia razonable a partir del nombre) y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Es relevante para desarrolladores que busquen modelos de restauración o separación de audio con licencia permisiva, pero debe evaluarse con cautela dada la ausencia de documentación técnica.
+La relevancia actual del modelo radica en su enfoque en datos sintéticos controlados y en su compatibilidad con runtimes de C++ sin modificaciones, lo que facilita su integración en herramientas de escritorio como el plugin de DAW SpectroCraft. No obstante, su dominio de aplicación es muy acotado: no es un modelo de propósito general y está diseñado exclusivamente para la separación de whine y hiss en mezclas sintéticas de motor.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere HTDemucs, red de separación de fuentes de audio; no confirmado por el autor) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de audio; no aplica contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de audio, no lingüístico) |
+| Arquitectura | HTDemucs (hybrid spectrogram + waveform transformer Demucs) |
+| Parámetros totales | 110.108.604 (110,1 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantización | f16, q8_0 (GGUF); fp32 (state dict PyTorch) |
+| Idiomas soportados | no disponible (modelo de audio, sin componente lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (f16, q8_0), PyTorch state dict (.pt, fp32) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El identificador del repositorio (`htdemucs-whine-hiss_v2`) apunta a HTDemucs, un modelo de separación de fuentes musicales que combina un codificador/decodificador convolucional con un transformer que opera sobre el espectrograma, y que trabaja en el dominio de la forma de onda y de la STFT. Sin embargo, esta ficha no puede confirmar que el modelo herede dicha arquitectura, ni el tamaño, ni la variante concreta.
+El modelo se basa en HTDemucs, implementado a partir de `models/demucs4ht.py` del repositorio ZFTurbo/Music-Source-Separation-Training. La configuración concreta incluye `channels=48`, `bottom_channels=768` (frente a 512 del modelo base), `t_layers=7` (frente a 5), `t_hidden_scale=4`, `nfft=4096`, representación CaC (complex-as-channels), sin iteraciones de Wiener y embeddings temporales sinusoidales. El aumento de capacidad se concentra en el cross-transformer, que es el componente encargado de rastrear armónicos que evolucionan con el tiempo.
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el número de tokens o de horas de audio, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste fino supervisado, destilación o aumentación de datos orientada a ruidos de tipo whine y hiss. Cualquier afirmación al respecto sería especulativa y no se incluye.
+El entrenamiento se realizó desde cero sobre un dataset sintético de 2.048 pistas de entrenamiento por stem y 256 canciones de validación, en WAV estéreo a 44,1 kHz con contenido mono duplicado en L/R (semilla del generador 7331). Cada mezcla es exactamente `whine + hiss`, de modo que el modelo solo debe decidir entre contenido tonal y ruido, pero sobre datos donde el contenido tonal se mueve constantemente. Se entrenó durante 300 épocas × 200 pasos = 60.000 pasos de optimizador, con batch size 2, AMP, Adam a 9e-5, `masked_loss`, EMA con momentum 0,999 (se distribuyen los pesos EMA) y aumento de sonoridad por stem en el rango ×[0,5, 1,5]. El entrenamiento se ejecutó en una única NVIDIA RTX 5070 Ti de 16 GB, con un pico medido de 11,0 GB por paso y aproximadamente 3 minutos por época (unas 15 horas en total).
+
+Una decisión técnica destacable es el uso de `depth=4` en lugar de 5 por compatibilidad con audio.cpp: con `nfft=4096 / stride=4 / kernel_size=8`, un modelo de profundidad 5 fuerza un bloque de frecuencia final vacío que el runtime estándar de audio.cpp no puede cargar, y evitarlo con `kernel_size=7` rompe la simetría de formas entre conv y conv-transpose. La profundidad 4 con un transformer ensanchado es la variante HTDemucs más grande que se convierte a un GGUF funcional sin modificar audio.cpp. Existe un checkpoint de profundidad 5 de este proyecto, pero solo funciona en PyTorch.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card.
-- Por el nombre del repositorio, se infiere una posible orientación a la separación o atenuación de ruidos de silbido (whine) y siseo (hiss) en señales de audio, pero el autor no lo confirma.
-- No hay información sobre soporte de tool calling, razonamiento multi-paso, capacidades multilingües ni modos especiales (thinking, visión, audio de entrada/salida más allá de lo que sugiera el nombre).
-- No se dispone de información sobre formatos de entrada/salida (frecuencia de muestreo, número de canales, duración máxima procesable).
+- Separación de fuentes de audio en dos stems: `whine` (contenido tonal) y `hiss` (ruido de banda ancha).
+- Separación de whines tonales dinámicos: rampas de aceleración y deceleración rápidas, lentas o escalonadas, saltos de tono casi instantáneos, subidas y bajadas de nivel, sin segmento estable de más de ~2,5 s.
+- Separación de tonos de red/AC estables con deriva lenta obligatoria (±2–8 %), pares con batido, pilas armónicas ricas con ratios aleatorios, inarmonicidad y modulación de amplitud por armónico.
+- Manejo de variantes "sucias" cuyo ruido es de banda muy estrecha y está bloqueado a las frecuencias armónicas.
+- Separación de suelos de ruido de banda ancha (blanco, rosa, marrón), bandas estáticas, barridos de banda y hiss con deriva progresiva cuya frecuencia y nivel siguen al fundamental del whine.
+- Inclusión de chasquidos y pops de arco de banda ancha cortos embebidos en el stem de hiss.
+- Procesamiento de audio estéreo a 44,1 kHz con salidas de la misma longitud que la entrada.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de audio.
 
 ## Casos de uso
 
-Dado que no hay documentación técnica, los casos de uso que se enumeran a continuación son hipótesis razonables derivadas del nombre del modelo y deben validarse empíricamente antes de usarse en producción:
-
-- Restauración de grabaciones analógicas: aplicar el modelo a cintas de casete o vinilos digitalizados para reducir siseo (hiss) y silbidos de alta frecuencia (whine), evaluando previamente la calidad subjetiva y objetiva (SNR, PESQ) en una muestra representativa.
-- Limpieza de pistas de voz para podcasting: procesar grabaciones con ruido de fondo constante antes de la mezcla final, comparando el resultado con herramientas de reducción de ruido tradicionales (spectral gating, RNNoise).
-- Preprocesado en pipelines de transcripción: reducir ruido de cadena de señal antes de pasar el audio a un sistema ASR, con el objetivo de mejorar la tasa de error de palabra en grabaciones degradadas.
-- Postproducción de bandas sonoras: separar o atenuar componentes de ruido en stems musicales, siempre que el modelo opere sobre mezclas y no solo sobre ruido aislado.
-- Archivo y preservación digital: mejorar la inteligibilidad de grabaciones históricas antes de su catalogación, documentando el proceso y conservando siempre el original sin procesar.
-- Evaluación comparativa de modelos de separación: usar este checkpoint como candidato en un banco de pruebas junto a HTDemucs original y otras alternativas, midiendo SDR, SI-SDR y métricas perceptuales.
-
-En todos los casos, la ausencia de model card obliga a realizar una validación propia antes de cualquier despliegue.
+- Diagnóstico acústico de motores: el modelo permite aislar la componente tonal (whine) del ruido de fondo (hiss) en grabaciones de motor, facilitando el análisis de armónicos y la detección de anomalías mecánicas a partir del contenido tonal dinámico.
+- Monitorización de maquinaria industrial: al separar el hiss de banda ancha del whine tonal, se puede evaluar por separado el desgaste (ruido) y el estado de componentes rotativos (tonos), con salidas WAV de la misma duración que la entrada.
+- Ingeniería de audio y postproducción: el modelo permite extraer la capa tonal de una grabación de motor para su uso en diseño sonoro, o eliminar el ruido de banda ancha de una pista conservando el contenido armónico.
+- Integración en DAW mediante el plugin SpectroCraft: el nodo HTDemucs del plugin utiliza el mismo GGUF, lo que permite a los usuarios de estudio separar stems directamente en el flujo de trabajo de producción musical o de efectos.
+- Procesado por lotes en CPU: al funcionar cómodamente en CPU con audio.cpp, el modelo es adecuado para pipelines de separación por lotes en servidores sin GPU, procesando carpetas de WAV estéreo a 44,1 kHz.
+- Investigación en separación de fuentes: el modelo sirve como referencia reproducible para experimentos con datos sintéticos controlados, dado que cada mezcla es exactamente whine + hiss y el generador es determinista (semilla 7331).
+- Evaluación de técnicas de cuantización: la equivalencia waveform a waveform entre f16 y q8_0 (correlación 1,0000 en una grabación real) lo convierte en un caso de estudio útil para analizar el impacto de la cuantización en modelos de audio pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Métrica | Resultado |
+|---|---|
+| SDR de validación (no scale-invariant, media de ambos stems) | +20,17 dB en la mejor época (época 299) |
+| Progresión SDR (época 50) | +16,7 dB |
+| Progresión SDR (época 100) | +18,5 dB |
+| Progresión SDR (época 160) | +19,4 dB |
+| Progresión SDR (época 205) | +19,8 dB |
+| Progresión SDR (época 299) | +20,2 dB |
+| Energía explicada por ambos stems (grabación real de arranque de motor de 78 s) | 97,9 % (frente a 97,7 % del modelo de 42 M) |
+| Correlación con stems del modelo de 42 M (whine) | 0,988 |
+| Correlación con stems del modelo de 42 M (hiss) | 0,992 |
+| Correlación f16 vs q8_0 (grabación real) | 1,0000 |
+
+No se han publicado resultados de benchmarks estándar (tipo MUSDB18, SiSEC o similares) en la información disponible; las métricas anteriores son de validación interna del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño real del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al ser un modelo de audio, sería necesario confirmar el formato de pesos y si existe soporte en herramientas como PyTorch, ONNX Runtime o Demucs.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento requirió un pico de 11,0 GB por paso en una RTX 5070 Ti de 16 GB, pero la inferencia en CPU es viable y es el modo recomendado por el autor.
+- GPU recomendadas: no se especifican para inferencia; el entrenamiento se realizó en una NVIDIA RTX 5070 Ti (16 GB).
+- Cabe en GPU de consumo: sí, el entrenamiento cupo en una RTX 5070 Ti de 16 GB; la inferencia con GGUF f16 (~210 MB) es muy ligera.
+- Opciones de despliegue: audio.cpp (CLI `audiocpp_cli.exe` con `--task sep --family htdemucs`, backend CPU), plugin de DAW SpectroCraft (nodo HTDemucs), PyTorch mediante `inference.py` del repositorio mss-training.
+- Latencia y throughput: no disponibles; el autor indica que "funciona cómodamente en CPU" sin cifras concretas.
+- Requisito de entrada: WAV estéreo a 44,1 kHz (duplicar mono a L=R si es necesario).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| htdemucs-whine-hiss_v2 | no disponible | no aplica | no disponible | MIT | Hugging Face (0 descargas) |
-| HTDemucs (Meta AI) | no disponible en esta ficha | no aplica | referencia habitual en separación de fuentes | MIT (según repositorio original) | GitHub / pesos públicos |
-| Demucs v3 | no disponible en esta ficha | no aplica | referencia en separación de fuentes | MIT | GitHub |
-| RNNoise | no disponible en esta ficha | no aplica | supresión de ruido en tiempo real | BSD-3-Clause | GitHub |
+| htdemucs-whine-hiss_v2 (este) | 110,1 M | no aplica (audio) | SDR validación +20,17 dB; 97,9 % energía explicada | MIT | Hugging Face (GGUF + PyTorch) |
+| htdemucs-whine-hiss (42 M, modelo base del proyecto) | 42 M | no aplica (audio) | 97,7 % energía explicada en la misma grabación; correlación 0,988/0,992 con v2 | no disponible | no disponible en la información proporcionada |
+| HTDemucs estándar (Demucs original) | no disponible | no aplica (audio) | no disponible | MIT (Demucs) | GitHub / PyTorch Hub |
 
-La comparativa es orientativa: no se dispone de métricas del modelo evaluado ni de una confirmación de que herede la arquitectura HTDemucs, por lo que la comparación debe tomarse como marco de referencia y no como una evaluación cuantitativa.
+No se dispone de datos de benchmarks comparativos con otros modelos de separación de fuentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía salvo por la licencia: no hay información sobre arquitectura, entrenamiento, datos ni evaluación, lo que impide auditar el modelo.
-- Riesgo de alucinación o artefactos: en modelos de separación de audio, un ajuste agresivo puede introducir artefactos (coloreado espectral, bombeo, pérdida de transitorios) que degraden la señal original; no se ha documentado ningún estudio al respecto.
-- Sesgos: no se han documentado sesgos, pero al no conocerse el dataset de entrenamiento no se puede descartar un sesgo hacia determinados géneros musicales, tipos de micrófono o condiciones de grabación.
-- Limitaciones de idioma: no aplica en sentido lingüístico, pero se desconoce el dominio de audio cubierto (música, voz, ruido ambiental).
-- Licencia: MIT permite uso comercial y modificación, pero el autor no ofrece garantías ni asume responsabilidad; conviene conservar el aviso de copyright original.
-- Caveat para producción: sin métricas publicadas ni model card, el modelo no debería integrarse en un pipeline crítico sin una validación propia con datos representativos del caso de uso.
-- Repositorio sin descargas ni interacciones: no hay evidencia de uso comunitario ni de mantenimiento por parte del autor.
+- Sin separación de transitorios: el modelo no tiene objetivos de click/bump; los transitorios cortos de la entrada se absorben en whine/hiss o se descartan.
+- Dominio muy restringido: entrenado exclusivamente con datos sintéticos de motor (whine + hiss); no está pensado para música, voz ni separación de fuentes general.
+- Dependencia del dataset sintético: el rendimiento en grabaciones reales fuera de la distribución del generador (semilla 7331) no está caracterizado más allá de la prueba de 78 s reportada.
+- El modelo de profundidad 5 existe pero solo funciona en PyTorch; la versión GGUF es de profundidad 4 por compatibilidad con audio.cpp.
+- La cuantización q8_0 no aporta ahorro de espacio frente a f16 en este tamaño (las normas y sesgos permanecen en float) y es waveform-equivalente, por lo que el autor recomienda f16.
+- Riesgo de alucinación no aplica en el sentido de texto, pero sí existe riesgo de separación incorrecta (fuga de contenido tonal al stem de hiss o viceversa) en mezclas que se alejen del patrón sintético entrenado.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; verificar la procedencia de los datos sintéticos si se redistribuye.
+- Requiere entrada estéreo a 44,1 kHz; no se documenta comportamiento con otras frecuencias de muestreo o configuraciones multicanal.
+- El repositorio tiene muy poca tracción (75 descargas, 0 likes) y fue creado en noviembre de 2026, por lo que la validación por parte de la comunidad es prácticamente nula.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Super3dMax/htdemucs-whine-hiss_v2
-- Repositorio original de Demucs (referencia de la familia HTDemucs): https://github.com/facebookresearch/demucs
-- Paper de HTDemucs (referencia): https://arxiv.org/abs/2111.03600
-- RNNoise (alternativa de supresión de ruido): https://github.com/xiph/rnnoise
+- Repositorio base de arquitectura y entrenamiento: https://github.com/ZFTurbo/Music-Source-Separation-Training
+- Referencia de la arquitectura HTDemucs (Demucs): https://github.com/facebookresearch/demucs
+- Runtime audio.cpp (no se proporciona URL en la información disponible)
+- Plugin SpectroCraft DAW (no se proporciona URL en la información disponible)

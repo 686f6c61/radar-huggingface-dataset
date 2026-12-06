@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Gemma3 12b Deedexp - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/anandkaman/gemma3_12b_deedexp",
-      "snippet": "Registry entry for model Gemma3 12b Deedexp; source metadata pending."
-    },
-    {
-      "title": "gemma3_12b_deedexp API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/anandkaman/gemma3_12b_deedexp",
-      "snippet": "Deploy gemma3_12b_deedexp with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    }
-  ]
+  "sources": []
 }

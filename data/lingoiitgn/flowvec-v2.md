@@ -2,58 +2,56 @@
 
 ## Resumen
 
-FlowVec-v2 es un modelo de embeddings de texto de 8.000 millones de parametros (7.567.295.488 segun los pesos safetensors) desarrollado por Lingo Labs en IIT Gandhinagar, especializado en 21 lenguas indicas. Convierte texto en vectores densos de 4096 dimensiones destinados a recuperacion de informacion, reranking, clasificacion, clustering, mineria de bitextos, similitud semantica e inferencia de lenguaje natural (NLI). Se distribuye como modelo de la libreria sentence-transformers y esta afinado a partir de FlowVec-v1.
+FlowVec-v2 es un modelo de embeddings de texto de 8.000 millones de parametros (7.567.295.488 segun los pesos en safetensors) desarrollado por Lingo Labs en el IIT Gandhinagar (Indian Institute of Technology Gandhinagar). Su proposito es mapear texto en 21 lenguas indicas a vectores densos de 4096 dimensiones para tareas de recuperacion, reranking, clasificacion, clustering, mineria de bitextos, similitud semantica e inferencia de lenguaje natural (NLI). Cubre los alfabetos bengali, devanagari, gujarati, gurmukhi, kannada, malayo, oriya, tamil, telugu, perso-arabe y ol chiki.
 
-La relevancia del modelo reside en su cobertura linguistica: abarca sistemas de escritura bengali, devanagari, gujarati, gurmukhi, kannada, malayo, odia, tamil, telugu, perso-arabico y ol chiki, lo que cubre idiomas historicamente infrarrepresentados en los modelos de embeddings multilingues dominantes. Ademas, cada tipo de tarea lleva su propia instruccion, de modo que un unico modelo sirve para busqueda, emparejamiento interlinguistico y etiquetado sin necesidad de fine-tuning adicional.
+El modelo se construye como un fine-tuning de FlowVec-v1 sobre una arquitectura Qwen3 (etiqueta `qwen3` en Hugging Face) y se distribuye en formato sentence-transformers, lo que facilita su integracion en pipelines de retrieval con `text-embeddings-inference` y endpoints compatibles. La innovacion principal es el uso de instrucciones por tarea: cada tipo de tarea (consulta de recuperacion, clasificacion, NLI, etc.) tiene su propio prompt, de modo que un unico modelo sirve para busqueda, emparejamiento cross-lingue y etiquetado sin necesidad de fine-tuning adicional.
 
-En la evaluacion MTEB(Indic, v1) realizada por el autor, FlowVec-v2 alcanza una media de 78,96 frente a 78,01 de FlowVec-v1, con mejoras notables en mineria de bitextos conversacionales (IN22ConvBitextMining, +5,21), clasificacion de shlokas sanscritas (+6,56) y clasificacion de sentimiento en urdu romanizado (+2,02). La licencia Apache 2.0 y la compatibilidad con text-embeddings-inference facilitan su despliegue en produccion.
+Es relevante ahora porque la mayoria de modelos de embeddings multilingues de gran tamano estan optimizados para ingles y lenguas europeas, con cobertura limitada o nula de lenguas indicas de bajos recursos como el bodo, el santali o el maithili. FlowVec-v2 ofrece una alternativa Apache 2.0 con evaluacion especifica en MTEB(Indic, v1) y una mejora media de +0,95 puntos sobre su predecesor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en Qwen3 (tag `qwen3`), adaptada como encoder de embeddings con cabecera de sentence-transformers |
-| Parametros totales | 7.567.295.488 (aproximadamente 7,6 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer decoder (Qwen3), adaptado a sentence-transformers para extraccion de features |
+| Parametros totales | 7.567.295.488 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, probablemente bfloat16 segun el ejemplo de uso) |
-| Idiomas soportados | 21 lenguas indicas: asames (as), bengali (bn), bodo (brx), dogri (doi), gujarati (gu), hindi (hi), kannada (kn), cachemir (ks), maithili (mai), malayalam (ml), marathi (mr), manipuri (mni), nepali (ne), odia (or), punyabi (pa), sanscrito (sa), santali (sat), sindhi (sd), tamil (ta), telugu (te), urdu (ur) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se asume bfloat16 por el ejemplo de uso) |
+| Idiomas soportados | 21 lenguas indicas: as, bn, brx, doi, gu, hi, kn, ks, mai, ml, mr, mni, ne, or, pa, sa, sat, sd, ta, te, ur |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repositorio: 15,1 GB) |
+| Formato de pesos | safetensors (repo de 15,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-FlowVec-v2 se construye sobre una arquitectura transformer de la familia Qwen3 (el tag del repositorio lo indica explicitamente) reconvertida en encoder de embeddings mediante sentence-transformers. El modelo produce representaciones de 4096 dimensiones, lo que supone una dimensionalidad alta orientada a preservar informacion semantica fina en tareas de recuperacion y reranking. El modelo base es FlowVec-v1, sobre el que se aplica un afinamiento adicional; la model card no detalla la composicion exacta del dataset de entrenamiento ni el numero de tokens utilizados.
+FlowVec-v2 es un fine-tuning de FlowVec-v1, que a su vez parte de una arquitectura Qwen3. El modelo se empaqueta con la libreria `sentence-transformers` y produce embeddings de 4096 dimensiones, un tamano considerablemente mayor que el de la mayoria de modelos de embeddings (tipicamente 768-1024 dimensiones), lo que incrementa la capacidad expresiva a costa de mayor almacenamiento y coste de busqueda vectorial. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible.
 
-La innovacion tecnica principal es el uso de instrucciones por tarea: el objeto `model.prompts` expone una instruccion especifica para cada tarea de MTEB (por ejemplo, `XQuADRetrieval-query`), y para tareas propias el autor indica el formato `prompt="Instruct: <your task>\nQuery: "`. Este enfoque permite que un mismo conjunto de pesos sirva para busqueda, emparejamiento interlinguistico y clasificacion sin fine-tuning. No se documenta en la informacion disponible si hubo RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un modelo de embeddings puro.
+La innovacion tecnica destacable es el sistema de prompts por tarea: `model.prompts` expone una instruccion para cada tarea del benchmark MTEB(Indic, v1), y el usuario puede pasar prompts personalizados con el formato `"Instruct: <your task>\nQuery: "`. Esto permite que un mismo modelo cubra recuperacion, clasificacion, clustering y NLI sin reentrenar. La evaluacion se realizo con dos ejecuciones identicas para verificar estabilidad de los resultados.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 4096 dimensiones para frases y documentos.
-- Recuperacion de informacion (retrieval) mono- e interlinguistica sobre 21 lenguas indicas.
-- Reranking de resultados de busqueda, con resultados destacados en WikipediaRerankingMultilingual (88,88).
-- Clasificacion de texto por similitud semantica (sentimiento, noticias, discurso, intencion).
-- Clustering de frases a frases (S2S), evaluado en SIB200ClusteringS2S (87,41).
-- Mineria de bitextos para corpus paralelos (IN22GenBitextMining 89,62; IN22ConvBitextMining 72,13).
-- Similitud semantica interlinguistica (IndicCrosslingualSTS 62,06).
-- Inferencia de lenguaje natural (XNLI 82,13).
-- Soporte de instrucciones por tarea mediante `prompt_name` o `prompt` personalizado.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un modelo de embeddings.
+- Generacion de embeddings de texto de 4096 dimensiones para similitud semantica y recuperacion densa.
+- Recuperacion (retrieval) monolingue y cross-lingue en 21 lenguas indicas.
+- Reranking de documentos y pasajes.
+- Clasificacion de texto (sentimiento, noticias, intenciones, discurso, shlokas sanscritas).
+- Clustering semantico (evaluado con SIB200ClusteringS2S).
+- Mineria de bitextos (IN22ConvBitextMining, IN22GenBitextMining).
+- Inferencia de lenguaje natural (XNLI).
+- Soporte de instrucciones por tarea mediante `prompt_name` o prompt personalizado.
+- No es un modelo generativo: no produce texto, solo representaciones vectoriales. No dispone de tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Busqueda semantica multilingue en India: desplegar el modelo como encoder de consultas y documentos para un motor de busqueda que cubra hindi, tamil, bengali, urdu y otras lenguas; los 4096 dimensiones y las instrucciones de retrieval (`XQuADRetrieval-query`) permiten recuperar pasajes relevantes sin traduccion intermedia.
-- Reranking de resultados en plataformas de contenidos: usar el modelo como segunda etapa de ordenacion sobre candidatos recuperados por BM25 o un retriever ligero, aprovechando su rendimiento en WikipediaRerankingMultilingual (88,88) para mejorar la precision final.
-- Moderacion de contenido y clasificacion de sentimiento: clasificar publicaciones en redes sociales en varias lenguas indicas mediante similitud con prototipos etiquetados, con resultados de 92,06 en BengaliSentimentAnalysis y 76,23 en SentimentAnalysisHindi.
-- Mineria de corpus paralelos para traduccion automatica: alinear oraciones entre lenguas indicas para construir datasets de entrenamiento de modelos de traduccion, apoyado en IN22GenBitextMining (89,62) e IN22ConvBitextMining (72,13).
-- Deduplicacion y clustering de documentos: agrupar noticias, articulos o consultas semanticamente equivalentes en un corpus multilingue usando SIB200ClusteringS2S (87,41) como referencia de calidad.
-- Enrutamiento de intenciones en asistentes conversacionales: clasificar la intencion del usuario (MTOPIntentClassification 84,75) para dirigir la conversacion al flujo adecuado, con cobertura de 21 lenguas sin necesidad de un clasificador por idioma.
-- Analisis de discurso politico y social: clasificar discursos y textos largos (HindiDiscourseClassification 43,85), util para monitorizacion de medios, aunque con margen de mejora en esta tarea concreta.
-- Sistemas de recomendacion y busqueda de productos: emparejar consultas de usuarios con descripciones de catalogo en varias lenguas indicas mediante similitud coseno sobre embeddings.
+- Busqueda semantica multilingue en India: indexar un corpus en hindi, tamil y bengali y consultar en cualquiera de las 21 lenguas con un unico espacio vectorial, gracias a la cobertura cross-lingue evaluada en IndicCrosslingualSTS (62,06).
+- Atencion al cliente en lenguas indicas: recuperar respuestas de una base de conocimiento en la lengua del usuario (incluidas lenguas de bajos recursos como el santali o el maithili) mediante embeddings de 4096 dimensiones y reranking posterior.
+- Clasificacion de noticias y moderacion de contenido: usar las instrucciones de tarea de clasificacion para etiquetar noticias por categoria o detectar discurso de odio (MultiHateClassification, 67,19) sin entrenar un clasificador desde cero.
+- Mineria de bitextos para construccion de corpus paralelos: emparejar frases entre pares de lenguas indicas con IN22ConvBitextMining (72,13) e IN22GenBitextMining (89,62) para alimentar sistemas de traduccion automatica.
+- Deduplicacion y clustering de documentos: agrupar articulos o tickets por similitud semantica usando SIB200ClusteringS2S (87,41) como referencia de calidad.
+- Reranking en pipelines RAG: reordenar los pasajes recuperados por un retriever de primera etapa con WikipediaRerankingMultilingual (88,88) antes de pasarlos a un LLM generador.
+- Analisis de sentimiento en redes sociales: clasificar tuits y textos romanizados en urdu (UrduRomanSentimentClassification, 64,01) o hindi (SentimentAnalysisHindi, 76,23).
 
 ## Benchmarks y rendimiento
 
-Resultados MTEB(Indic, v1) reportados por el autor (dos ejecuciones identicas):
+Resultados publicados por el autor en MTEB(Indic, v1), comparando FlowVec-v2 con FlowVec-v1:
 
 | Tarea | FlowVec-v1 | FlowVec-v2 | Delta |
 |---|---|---|---|
@@ -79,42 +77,40 @@ Resultados MTEB(Indic, v1) reportados por el autor (dos ejecuciones identicas):
 | XQuADRetrieval | 94,35 | 94,36 | +0,01 |
 | **Media** | 78,01 | **78,96** | |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos de embeddings indicos (por ejemplo, variantes multilingues de terceros) ni datos de latencia o throughput.
+No se han publicado en la informacion disponible comparaciones con modelos de terceros (por ejemplo, modelos multilingues de embeddings de otros proveedores) en MTEB(Indic, v1). Los unicos datos son la comparacion interna con FlowVec-v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bfloat16, el modelo ocupa aproximadamente 15 GB, por lo que se necesitan al menos 16 GB de VRAM para cargar los pesos; con cuantizacion a 8 bits o 4 bits el requisito baja a unos 8 GB o 4-5 GB respectivamente, aunque el autor no documenta cuantizaciones oficiales.
-- GPU recomendadas: A100 (40/80 GB), H100 y L40S para despliegue en servidor; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten cargar el modelo en bfloat16.
-- Cabe en GPU consumer: si en RTX 4090, RTX 3090 y A6000 (48 GB); en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) solo con cuantizacion o con offload parcial a CPU.
-- Opciones de despliegue: sentence-transformers (libreria nativa), text-embeddings-inference (el repositorio esta marcado como compatible con `text-embeddings-inference` y `endpoints_compatible`), y servidores de inferencia que acepten safetensors; no se documenta soporte GGUF ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 15-16 GB solo para los pesos (7,57 mil millones de parametros x 2 bytes), mas el overhead de activaciones y del tokenizador. En la practica, se recomienda una GPU con al menos 24 GB para trabajar con comodidad.
+- Cuantizacion: no se documentan versiones GGUF ni cuantizadas oficiales; el repo solo contiene safetensors en el formato original. La cuantizacion a 8 bits o 4 bits requeriria conversion manual y no esta validada por el autor.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16. En GPUs consumer de 16 GB (RTX 4080, 4070 Ti Super) el modelo no cabe en bfloat16 sin cuantizar.
+- Despliegue: compatible con `text-embeddings-inference` (etiqueta `text-embeddings-inference` en Hugging Face) y con `sentence-transformers`. No se mencionan soporte de vLLM, llama.cpp ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles. El tamano de 8B y la dimension de salida de 4096 implican un coste de inferencia y de almacenamiento notablemente superior al de modelos de embeddings de 0,1-0,6B, por lo que conviene evaluar el coste por consulta antes de desplegarlo a gran escala.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Dimension | Contexto | Licencia | Cobertura indic |
 |---|---|---|---|---|---|
-| FlowVec-v2 | 7,6 mil millones | no disponible | 21 lenguas indicas | Apache 2.0 | Media MTEB(Indic, v1) de 78,96; embeddings de 4096 dimensiones |
-| FlowVec-v1 | no disponible | no disponible | 21 lenguas indicas | Apache 2.0 (presumible, mismo autor) | Modelo base de v2; media MTEB(Indic, v1) de 78,01 |
-| Otros modelos de embeddings indicos o multilingues | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| FlowVec-v2 | 7,57B | 4096 | no disponible | Apache 2.0 | 21 lenguas indicas |
+| FlowVec-v1 | no disponible | no disponible | no disponible | Apache 2.0 | 21 lenguas indicas |
+| Otros modelos de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion documentada es con FlowVec-v1, su predecesor directo, sobre el que FlowVec-v2 mejora en 17 de 20 tareas evaluadas (una empate y una leve caida de 0,19 en MultiHateClassification). No hay datos disponibles para comparar con alternativas de terceros.
+La informacion proporcionada no incluye datos de modelos comparables de terceros (parametros, contexto, rendimiento ni disponibilidad), por lo que la comparativa externa queda como no disponible. La unica comparacion documentada es con FlowVec-v1, con una mejora media de +0,95 puntos en MTEB(Indic, v1).
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente de embeddings: no genera texto, no soporta tool calling, agentes, vision ni audio.
-- La model card no documenta sesgos conocidos; al entrenarse sobre datos indicos, puede heredar sesgos de los corpus de origen (por ejemplo, en tareas de sentimiento y clasificacion de hate speech, donde MultiHateClassification se situa en 67,19).
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero la similitud semantica puede producir falsos positivos en retrieval y reranking, especialmente en tareas con puntuaciones bajas como HindiDiscourseClassification (43,85) o TweetSentimentClassification (46,91).
-- La longitud de contexto no esta documentada, lo que impide planificar el truncamiento de documentos largos con certeza.
-- La cobertura se limita a 21 lenguas indicas; no esta evaluado para ingles ni otras familias linguisticas, por lo que no debe asumirse rendimiento multilingue general.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, con obligacion de conservar el aviso de licencia y atribucion; conviene revisar los terminos del modelo base Qwen3 y de FlowVec-v1.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha y fue creado en noviembre de 2026, por lo que la validacion por parte de la comunidad es practicamente inexistente.
-- Los resultados de MTEB son autoinformados por el autor (dos ejecuciones identicas); no se dispone de verificacion independiente.
+- El modelo esta especializado en lenguas indicas; su rendimiento en ingles u otras lenguas no esta documentado y probablemente sea inferior al de modelos multilingues generalistas.
+- No es un modelo generativo: no puede producir texto, responder preguntas directamente ni ejecutar tool calling. Solo genera embeddings.
+- La dimension de 4096 multiplica por 4-5 el almacenamiento de un indice vectorial frente a modelos de 768-1024 dimensiones, con el coste asociado en memoria y latencia de busqueda.
+- La tarea HindiDiscourseClassification obtiene solo 43,85 y TweetSentimentClassification 46,91, lo que indica margen de mejora en clasificacion de discurso y sentimiento en redes sociales.
+- MultiHateClassification retrocede ligeramente respecto a v1 (-0,19), por lo que para moderacion de odio conviene validar con datos propios.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes espurias en dominios muy alejados de los datos de entrenamiento; se recomienda evaluar con un conjunto de validacion propio.
+- La model card no documenta sesgos conocidos, composicion del dataset de entrenamiento ni procesos de mitigacion; esa informacion no esta disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar los terminos del modelo base Qwen3 si se redistribuye.
+- El numero de descargas (75) y likes (0) es muy bajo, lo que sugiere poca validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LingoIITGN/FlowVec-v2
-- Modelo base FlowVec-v1: https://huggingface.co/LingoIITGN/FlowVec-v1
-- Repositorio de sentence-transformers: https://github.com/UKPLab/sentence-transformers
-- Framework MTEB: https://github.com/embeddings-benchmark/mteb
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a FlowVec-v2.
+- Hugging Face: https://huggingface.co/LingoIITGN/FlowVec-v1 (modelo base) y https://huggingface.co/LingoIITGN/FlowVec-v2 (modelo)
+- Repositorio del autor en Hugging Face: https://huggingface.co/LingoIITGN
+- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.

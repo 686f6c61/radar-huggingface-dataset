@@ -58,24 +58,24 @@
       "snippet": "Créez un compte ou connectez-vous à Facebook. Connectez-vous avec vos amis, la famille et d’autres connaissances. Partagez …"
     },
     {
-      "title": "Facebook",
+      "title": "Facebook - log in or sign up",
       "url": "https://www.facebook.com/",
-      "snippet": "Connect and share with friends, family, and the world on Facebook."
+      "snippet": "Create an account or log into Facebook. Connect with friends, family and other people you know. Share photos and videos, send …"
     },
     {
       "title": "Log into Facebook",
       "url": "https://www.facebook.com/login.php/",
-      "snippet": "Email or mobile number Password"
-    },
-    {
-      "title": "Log Into Facebook",
-      "url": "https://secure.facebook.com/login/",
       "snippet": "Log into Facebook to start sharing and connecting with your friends, family, and people you know."
     },
     {
       "title": "Facebook",
       "url": "https://l.facebook.com/facebook/",
-      "snippet": "2 hours ago · 14 mutual friends and you've never spoken. At this point, the universe is begging you to say hi. To celebrate the …"
+      "snippet": "2 days ago · Filmmaker and creator Funke Akindele’s new film “The Four” tells a story about community, fellowship and banding …"
+    },
+    {
+      "title": "Sign Up for Facebook",
+      "url": "https://apps.facebook.com/r.php/",
+      "snippet": "Sign up for Facebook and find your friends. Create an account to start sharing photos and updates with people you know. It's easy to …"
     }
   ]
 }

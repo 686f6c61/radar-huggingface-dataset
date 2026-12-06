@@ -2,93 +2,101 @@
 
 ## Resumen
 
-Multilingual_E5_Base es un paquete ONNX del modelo de embeddings de texto `intfloat/multilingual-e5-base`, adaptado y redistribuido por EIDORA para su Model Zoo. No se trata de un modelo nuevo ni de un fine-tuning: EIDORA parte del checkpoint original (revision fijada en `d128750597153bb5987e10b1c3493a34e5a4502a`) y exporta el encoder a ONNX opset 17, incorporando dentro del grafo el pooling por media ponderada por attention mask y la normalizacion L2. El resultado es un artefacto de inferencia autocontenido que devuelve un vector de 768 dimensiones por texto.
+Multilingual E5 Base es un modelo de embeddings de texto multilingüe empaquetado en formato ONNX por EIDORA para su uso dentro de su plataforma de inferencia local. Se trata de una adaptación del checkpoint `intfloat/multilingual-e5-base`, un encoder basado en XLM-RoBERTa que proyecta pasajes de más de un centenar de idiomas en un espacio vectorial común de 768 dimensiones. El modelo no genera texto: su función es producir representaciones densas para búsqueda semántica, similitud entre pasajes y recuperación de información cross-lingüe.
 
-La arquitectura subyacente es XLM-RoBERTa, la base sobre la que Microsoft construyo la familia E5 multilingue mediante preentrenamiento contrastivo sobre pares de texto multilingues seguido de ajuste supervisado. El modelo original se describe en el informe tecnico de Wang et al. (2024) y esta pensado para recuperacion de informacion, similitud semantica y clustering de pasajes en varios idiomas, con una longitud maxima de secuencia de 512 tokens.
+La relevancia de esta ficha radica en que el paquete ONNX permite ejecutar el modelo con ONNX Runtime en CPU, CUDA o CoreML sin necesidad de PyTorch, lo que simplifica el despliegue en entornos de producción ligeros. El modelo base E5 fue desarrollado por Microsoft Research y entrenado con preentrenamiento contrastivo débilmente supervisado seguido de ajuste fino supervisado en conjuntos de recuperación multilingües como Mr. TyDi y MIRACL.
 
-Su relevancia practica esta en el formato: al distribuir tokenizer, grafo ONNX y contrato de ejecucion (`config.yaml`) en un unico paquete de 1,1 GB, elimina la dependencia de PyTorch en el servidor y permite desplegar embeddings multilingues sobre ONNX Runtime con `CUDAExecutionProvider` o `CPUExecutionProvider`. La licencia MIT del checkpoint original se mantiene. El repositorio no registra descargas ni likes en el momento de la consulta.
+La adaptación de EIDORA no declara entrenamiento adicional: es una conversión de formato con tokenizer empaquetado, pooling mean con máscara de atención y normalización L2. El límite de entrada es de 512 tokens por elemento, y el uso correcto exige prefijos `query: ` y `passage: ` según el tipo de texto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer), base del modelo E5 multilingue |
-| Parametros totales | no disponible (el modelo base `intfloat/multilingual-e5-base` es de escala base; el autor no publica el recuento exacto) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (maximo de secuencia; la preparacion por defecto de EIDORA trunca y rellena a 512) |
-| Tipos de cuantizacion | no disponible (el paquete distribuye `model.onnx` en float32; no se declaran variantes cuantizadas) |
-| Idiomas soportados | multilingue; la model card cita explicitamente ruso, ingles y aleman, sin lista completa |
-| Licencia | MIT (LICENSE procedente del repositorio Microsoft UniLM) |
-| Formato de pesos | ONNX (opset 17), tokenizer en `tokenizer/tokenizer.json` y configuracion en `config.yaml` |
-
-Otros datos del paquete: dimension de embedding 768, salida `float32 [batch, 768]`, similitud por coseno, pooling por media con mascara de atencion, normalizacion L2 dentro del grafo, version de paquete 1.0.0, version minima de EIDORA 0.2.6, SHA-256 del ONNX `906e235cae965554518d92c08793083acb9a531f6566aa081319db0181aba68b`.
+| Arquitectura | Transformer encoder basado en XLM-RoBERTa |
+| Parámetros totales | no disponible (el modelo base XLM-RoBERTa Base tiene aproximadamente 278 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens, incluidos tokens especiales |
+| Tipos de cuantización | no disponible (el paquete se distribuye en ONNX; no se especifican variantes cuantizadas) |
+| Idiomas soportados | multilingüe (no se detalla la lista completa; el modelo base cubre más de 100 idiomas) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (con tokenizer empaquetado en `tokenizer/`) |
+| Dimensión del embedding | 768 |
+| Pooling | mean pooling con máscara de atención |
+| Normalización | L2, comparación por similitud coseno |
+| Tensores de entrada | `input_ids` (int64, `[batch, 512]`), `attention_mask` (int64, `[batch, 512]`) |
+| Tensor de salida | `embedding` (float32, `[batch, 768]`) |
+| Execution providers | CUDA, CPU, CoreML |
+| Versión del paquete | 1.1.0 |
+| Versión mínima de EIDORA | 0.2.6 |
+| Revisión fijada del upstream | `d128750597153bb5987e10b1c3493a34e5a4502a` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer bidireccional de tipo XLM-RoBERTa. EIDORA no entrena ni ajusta nada: reutiliza los pesos del checkpoint `intfloat/multilingual-e5-base` y anade al grafo de exportacion el pooling por media ponderada por la attention mask (de modo que las posiciones de padding quedan excluidas) y la normalizacion L2 del vector resultante. La entrada ONNX son dos tensores `int64` de forma `[batch, sequence]`, `input_ids` y `attention_mask`; la salida es un unico tensor `float32 [batch, 768]`.
+El modelo es un encoder transformer de tipo XLM-RoBERTa Base. La inicialización proviene de XLM-RoBERTa Base, cuyo preentrenamiento con masked language modeling utilizó 2,5 TB de texto filtrado de CommonCrawl en 100 idiomas. Sobre esa base, E5 aplicó un preentrenamiento contrastivo débilmente supervisado con datos de mC4 filtrado, CC News, pares de traducción de NLLB, Wikipedia, Reddit filtrado, S2ORC, Stack Exchange, xP3 y datos no supervisados de Sentence-BERT. El ajuste fino supervisado empleó los splits de entrenamiento de MS MARCO, Natural Questions, TriviaQA, NLI de SimCSE, ELI5, DuReader Retrieval, KILT FEVER, KILT HotpotQA, SQuAD, Quora, Mr. TyDi y MIRACL, con datos de recuperación en 11 idiomas de Mr. TyDi y 16 de MIRACL.
 
-El entrenamiento descrito en la model card corresponde al modelo original: preentrenamiento contrastivo sobre pares de texto multilingues seguido de ajuste supervisado, segun el informe tecnico de Wang et al. (2024). No se detalla en la informacion disponible el numero de tokens, la composicion del corpus ni si hubo etapas de RLHF o DPO, algo poco habitual en modelos de embeddings. La innovacion del paquete de EIDORA es de ingenieria de despliegue, no de modelado: grafo ONNX con dimensiones dinamicas de batch y secuencia, tokenizer empaquetado y contrato de preprocesado declarativo (longitud maxima 512, padding a la derecha, truncacion a la derecha, tokens especiales activados, sin prefijos automaticos). El grafo admite secuencias dinamicas, aunque el preparador por defecto entrega tensores de 512 tokens.
+La adaptación de EIDORA no añade entrenamiento: convierte el checkpoint a ONNX, empaqueta el tokenizer y fija la preparación de entrada (padding y truncamiento a la derecha hasta 512 tokens, tokens especiales añadidos, sin prefijo ni sufijo automáticos). El pooling es mean pooling que respeta la máscara de atención y la salida se normaliza con L2. Una particularidad importante es que los prefijos E5 (`query: ` y `passage: `) no se insertan automáticamente: el usuario debe incluirlos en el texto o activar el control de preparación de prefijos, pero no ambos a la vez.
 
 ## Capacidades
 
-- Generacion de embeddings de texto: un vector normalizado de 768 dimensiones por entrada, comparable mediante similitud coseno.
-- Recuperacion multilingue: pensado para busqueda semantica y recuperacion de pasajes en varios idiomas, con convenciones de prefijo `query:` para consultas y `passage:` para documentos.
-- Similitud semantica simetrica: para tareas de comparacion directa entre textos, el autor original recomienda usar el prefijo `query:` en ambos lados.
-- Clustering y analisis exploratorio: agrupacion de pasajes, transcripciones, subtitulos y traducciones.
-- Comparacion cross-lingue: representaciones en un espacio compartido que permiten contrastar documentos en idiomas distintos.
-- Procesamiento por lotes: el grafo soporta dimension de batch dinamica.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, vision, audio ni generacion de texto: es exclusivamente un extractor de caracteristicas.
-- No aplica prefijos automaticamente: el usuario debe incluir `query:` o `passage:` en el texto de entrada cuando la tarea lo requiera.
+- Generación de embeddings de texto: una única representación de 768 dimensiones por elemento de entrada.
+- Similitud semántica cross-lingüe: comparación de pasajes en distintos idiomas dentro de un espacio vectorial compartido.
+- Recuperación de información: adecuado para búsqueda densa query-to-passage con similitud coseno.
+- Clustering y deduplicación semántica de pasajes multilingües.
+- Clasificación basada en embeddings (entrenando un clasificador ligero sobre las representaciones).
+- Procesamiento por lotes con tensores de forma `[batch, 512]`.
+- Ejecución en CPU, CUDA y CoreML mediante ONNX Runtime.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de representación, no generativo.
+- No soporta visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Busqueda semantica multilingue en bases documentales: indexar pasajes con el prefijo `passage:` y consultar con `query:`, comparando por coseno en un espacio de 768 dimensiones comun a varios idiomas; adecuado porque el encoder XLM-RoBERTa alinea representaciones entre lenguas.
-- Deduplicacion y near-duplicate detection de corpus: calcular embeddings de cada documento y agrupar por umbral de similitud coseno; el pooling con mascara y la normalizacion L2 dentro del grafo simplifican el pipeline al no requerir postprocesado.
-- Clustering de transcripciones y subtitulos: segmentar textos largos en fragmentos de hasta 512 tokens, embeberlos y aplicar clustering para organizar archivos audiovisuales o entrevistas por tematica.
-- Analisis de traducciones y control de calidad: comparar el embedding de un texto original con el de su traduccion para detectar desviaciones semanticas; la model card menciona explicitamente este uso sobre materiales de investigacion.
-- RAG ligero sobre ONNX Runtime: desplegar el recuperador en el mismo proceso que el resto del servicio sin dependencia de PyTorch, usando `CPUExecutionProvider` en nodos sin GPU o `CUDAExecutionProvider` cuando haya acelerador.
-- Filtrado y triaje previo en pipelines de anotacion: precalcular embeddings de un corpus y seleccionar candidatos por similitud antes de pasar un modelo generativo mas costoso, reduciendo el volumen de inferencia del modelo grande.
-- Analisis exploratorio de archivos historicos o periodisticos: la model card cita expresamente noticiarios historicos y material documental como dominio de interes, con la advertencia de que el modelo no fue ajustado especificamente a ese dominio.
+- Búsqueda semántica multilingüe: indexar pasajes en varios idiomas y recuperar los más relevantes para una consulta en otro idioma, usando el prefijo `query: ` en la consulta y `passage: ` en los documentos. El espacio vectorial compartido permite comparar directamente entre idiomas.
+- Atención al cliente con base de conocimiento: generar embeddings de artículos de ayuda y de las consultas de los usuarios para enrutar tickets al artículo correcto, con la ventaja de que el modelo cabe en CPU y no requiere GPU dedicada.
+- Deduplicación de catálogos: comparar descripciones de productos traducidas o ligeramente reformuladas mediante similitud coseno para detectar duplicados entre mercados lingüísticos.
+- Clustering de transcripciones y reseñas: agrupar pasajes de entrevistas, encuestas o reseñas por temática sin depender de coincidencia léxica, útil en investigación de mercado multilingüe.
+- Filtrado previo en pipelines RAG: usar el modelo como retriever denso de primera etapa antes de un reranker más costoso, aprovechando su bajo coste de inferencia en ONNX.
+- Moderación y triaje de contenido: comparar mensajes entrantes contra un conjunto de referencia de casos etiquetados para priorizar revisiones humanas.
+- Análisis de literatura científica: representar resúmenes de artículos en distintos idiomas y agruparlos por similitud temática, dado que el entrenamiento incluyó S2ORC y Stack Exchange.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de EIDORA no incluye metricas de recuperacion (nDCG, Recall@k), MTEB ni comparaciones numericas con otros modelos; solo remite al informe tecnico del modelo original para el contexto de entrenamiento.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de recuperación (nDCG, Recall@k) ni comparativas numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el paquete pesa 1,1 GB y el grafo se distribuye en float32; en la practica el modelo encaja holgadamente en GPUs de consumo, aunque el autor no publica cifras de memoria pico ni de throughput.
-- GPU recomendadas: no especificadas por el autor. Al ser un encoder de escala base, cualquier GPU con soporte CUDA y suficiente memoria para el lote y la longitud de 512 tokens es candidata; no se han publicado mediciones para A100, H100 ni RTX 4090.
-- GPU de consumo: por tamano del artefacto (1,1 GB en float32) es previsible que quepa en tarjetas consumer, pero no hay datos publicados que lo confirmen con cifras.
-- Opciones de despliegue: ONNX Runtime con `CUDAExecutionProvider` o `CPUExecutionProvider` (los unicos proveedores declarados); el paquete esta integrado en el runtime EIDORA, version minima 0.2.6. CoreML no esta declarado en esta release. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de embeddings.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo base tiene del orden de 278 M de parámetros; en fp32 ocupa aproximadamente 1,1 GB de pesos, y en fp16 alrededor de 0,55 GB. El repositorio ONNX ocupa 1,1 GB en total.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre es suficiente; A100, H100, RTX 4090 o RTX 3060 no aportan ventaja significativa frente a una GPU de gama media por el tamaño reducido del modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer con más de 2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, CoreML) es la vía nativa del paquete; el checkpoint original `intfloat/multilingual-e5-base` puede ejecutarse con sentence-transformers, Hugging Face TEI, vLLM (soporte de embeddings) o convertirse a GGUF para llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un encoder de 278 M con secuencias de 512 tokens, se espera un throughput alto en CPU y muy alto en GPU, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Formato / disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| EIDORA/Multilingual_E5_Base | no disponible (escala base XLM-R) | 512 tokens | 768 | MIT | ONNX opset 17, paquete EIDORA |
-| intfloat/multilingual-e5-base | no disponible (escala base XLM-R) | 512 tokens | 768 | MIT | Pesos originales (formato no detallado en la informacion) |
-| Otros modelos de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EIDORA/Multilingual_E5_Base (esta ficha) | ~278 M (base) | 512 tokens | Multilingüe | MIT | ONNX |
+| intfloat/multilingual-e5-base | ~278 M | 512 tokens | Multilingüe | MIT | safetensors (PyTorch) |
+| intfloat/multilingual-e5-large | ~560 M | 512 tokens | Multilingüe | MIT | safetensors (PyTorch) |
+| BAAI/bge-m3 | ~568 M | 8192 tokens | Multilingüe | MIT | safetensors (PyTorch) |
 
-La unica comparacion documentada con precision es contra el checkpoint upstream `intfloat/multilingual-e5-base`, del que este paquete es una conversion: mismos pesos, misma dimension, mismo limite de 512 tokens y misma licencia. La diferencia esta en el empaquetado (ONNX con pooling y normalizacion embebidos frente al checkpoint original) y en la ausencia de entrenamiento adicional. No se dispone de datos para comparar con alternativas de otros proveedores.
+La comparativa se limita a parámetros, contexto, licencia y formato, ya que no se dispone de métricas de rendimiento en la información proporcionada. Frente al checkpoint original, esta adaptación solo cambia el formato de despliegue (ONNX con tokenizer empaquetado) y no altera los pesos. Frente a `bge-m3`, este modelo tiene una ventana de contexto mucho menor (512 frente a 8192 tokens) y no soporta recuperación multi-vector.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto fija de 512 tokens: los documentos mas largos deben segmentarse antes de embeber, lo que puede fragmentar el significado y exigir estrategias de agregacion.
-- Dependencia de los prefijos: omitir `query:` o `passage:` degrada la calidad en recuperacion; EIDORA no los anade automaticamente.
-- Cobertura linguistica no documentada en detalle: solo se citan ruso, ingles y aleman como ejemplos; el rendimiento puede variar entre idiomas y dominios.
-- Sin ajuste especifico: el modelo no fue fine-tuneado para noticiarios historicos ni para reconocimiento de emociones; las salidas son representaciones de texto, no puntuaciones de sentimiento.
-- Sensibilidad a errores de transcripcion y traduccion: la model card advierte que estos errores se propagan a los embeddings.
-- Interpretacion de similitudes: los valores de coseno deben leerse en el contexto de la tarea y del dataset, no como umbrales universales.
-- Riesgo de sesgo y alucinacion: no se documentan evaluaciones de sesgo en la informacion disponible; al ser un extractor de caracteristicas no genera texto, por lo que el riesgo de alucinacion se limita a representaciones sesgadas heredadas del corpus de entrenamiento original.
-- Licencia: MIT, con el aviso de copyright de Microsoft UniLM incluido; no se declaran restricciones adicionales para uso comercial, pero conviene conservar la atribucion.
-- Madurez del paquete: repositorio sin descargas ni likes, creado y actualizado en la misma fecha, y dependencia de una version minima concreta del runtime EIDORA (0.2.6), lo que limita la portabilidad fuera de ese ecosistema.
-- Proveedores de ejecucion: CoreML no esta declarado; en macOS sin CUDA habria que recurrir a CPU.
+- Los resultados varían según idioma, dominio y calidad del texto; la similitud cross-lingüe no es uniforme entre pares de idiomas.
+- Los prefijos `query: ` y `passage: ` son obligatorios para el uso previsto; si se omiten o se duplican (en el texto y en el control de prefijos a la vez), la calidad de la recuperación se degrada sin aviso.
+- El truncamiento a 512 tokens descarta el final de los pasajes largos por defecto; los documentos largos deben dividirse manualmente y conservar identificadores y orden.
+- El modelo no realiza OCR, extracción de layout ni transcripción de audio; los PDFs y documentos ofimáticos deben convertirse a texto antes de la ingesta.
+- Riesgo de similitudes espurias: agrupaciones en una proyección no implican tema, significado o autoría compartidos; conviene inspeccionar los pasajes originales.
+- Sesgos heredados de los datos de entrenamiento (CommonCrawl, mC4, Reddit, CC News), que pueden reflejar desequilibrios lingüísticos y culturales.
+- El modelo no genera texto, por lo que no puede usarse para tareas generativas ni de razonamiento; tampoco soporta tool calling.
+- La licencia MIT permite uso comercial, pero el autor de la adaptación no ofrece garantías sobre los execution providers declarados: su disponibilidad depende del runtime, el sistema operativo y el hardware instalados.
+- El paquete exige EIDORA 0.2.6 o superior; fuera de esa plataforma hay que usar el checkpoint original o exportar el ONNX a otro runtime.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EIDORA/Multilingual_E5_Base
-- Checkpoint original: https://huggingface.co/intfloat/multilingual-e5-base
-- Informe tecnico de Multilingual E5: https://arxiv.org/abs/2402.05672
-- Proyecto E5 (Microsoft UniLM): https://github.com/microsoft/unilm/tree/master/e5
-- Licencia upstream: https://github.com/microsoft/unilm/blob/master/LICENSE
+- [Hugging Face: EIDORA/Multilingual_E5_Base](https://huggingface.co/EIDORA/Multilingual_E5_Base)
+- [Checkpoint original: intfloat/multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base)
+- [Revisión fijada del upstream](https://huggingface.co/intfloat/multilingual-e5-base/blob/d128750597153bb5987e10b1c3493a34e5a4502a/README.md)
+- [XLM-RoBERTa Base (datos de entrenamiento)](https://huggingface.co/FacebookAI/xlm-roberta-base#training-data)
+- [Paper de referencia: arXiv:2402.05672](https://arxiv.org/abs/2402.05672)

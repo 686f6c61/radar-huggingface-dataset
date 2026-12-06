@@ -2,131 +2,112 @@
 
 ## Resumen
 
-LLaDA2.2-mini-MLX-5bit es una conversión comunitaria del modelo de difusión discreta (dLLM) inclusionAI/LLaDA2.2-mini al formato MLX, cuantizada a 5 bits para su ejecución en Apple silicon. El modelo original es un transformer de mezcla de expertos (MoE) de 16.255.643.392 parámetros totales con aproximadamente 1.400 millones de parámetros activos por token. Su rasgo distintivo es que no genera token a token de forma autorregresiva: escribe bloques de 32 tokens en paralelo, rellenando máscaras y editando su propio borrador.
+LLaDA2.2-mini es un modelo de lenguaje de difusión (diffusion language model, dLLM) con arquitectura de mezcla de expertos (MoE) desarrollado por inclusionAI. A diferencia de los transformers autorregresivos convencionales, genera texto escribiendo bloques de 32 tokens en paralelo: parte de una máscara, rellena las posiciones de forma simultánea y refina su propio borrador mediante edición, emitiendo tokens especiales de borrado e inserción. Esta conversión concreta, publicada por m1rkocasu, adapta el modelo a Apple Silicon mediante el framework MLX con cuantización de 5 bits.
 
-La conversión la firma el usuario m1rkocasu y se publica bajo licencia Apache 2.0. El repositorio ocupa 11,2 GB en disco (unos 5,5 bits por peso, con el router en precisión completa) y declara un pico de memoria de 10,5 GiB. Funciona con `mlx-vlm` y `mlx-lm`, e incluye un `generate.py` que replica los valores de decodificación de la implementación de referencia: umbral 0,5, umbral de edición 0,0, 16 pasadas de refinamiento y bloques de 32 tokens.
+El modelo base cuenta con 16.255.643.392 parámetros totales, de los cuales aproximadamente 1.4B están activos por token gracias al enrutamiento MoE. La versión MLX ocupa 11.2 GB en disco (5.5 bits por peso de media, con el router en precisión completa) y alcanza un pico de memoria de 10.5 GiB, lo que lo hace viable en equipos Mac con memoria unificada moderada.
 
-Su relevancia es doble. Por un lado, permite ejecutar un modelo de difusión de 16B en un Mac con memoria unificada sin necesidad de CUDA. Por otro, el autor documenta un problema serio: cargar LLaDA2.2 con `mlx-vlm` sin este paquete produce respuestas incorrectas sin lanzar ningún error, porque faltan el enrutado por bloques, el muestreador con tokens `DELETE`/`INSERT` y la corrección del tokenizador tras la conversión.
+La relevancia de esta ficha radica en dos factores: por un lado, demuestra que los modelos de difusión para texto pueden ejecutarse en hardware de consumo Apple con velocidades de 53 a 91 tokens/s en código y 22 a 28 tokens/s en prosa sobre un M4 Pro; por otro, la conversión corrige tres incompatibilidades críticas de mlx-vlm con LLaDA2.2 (enrutamiento por bloque, sampler con edición y tokenizer tras la conversión) que hacían que el modelo respondiera de forma incorrecta sin lanzar errores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con decodificacion por difusion discreta en bloques |
-| Parametros totales | 16.255.643.392 (~16,26 B) |
-| Parametros activos | ~1,4 B por token (8 expertos por token, elegidos entre 48 de un total de 256) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 5 bits (5,5 bits por peso de media; el router se mantiene en precision completa). Existen variantes de 4 y 6 bits del mismo autor |
-| Idiomas soportados | no disponible (la model card no publica lista oficial; las pruebas del autor cubren ingles e italiano) |
+| Arquitectura | Mezcla de expertos (MoE) con difusión de texto por bloques (dLLM), tipo llada2_moe |
+| Parametros totales | 16.255.643.392 |
+| Parametros activos | Aproximadamente 1.4B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 5 bits (esta version); disponibles variantes de 4 y 6 bits del mismo autor |
+| Idiomas soportados | No disponible (la model card muestra ejemplos en ingles e italiano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX), requiere `custom_code` |
-| Modelo base | inclusionAI/LLaDA2.2-mini |
-| Libreria | mlx |
-| Tamano en disco | 11,2 GB |
-| Memoria pico declarada | 10,5 GiB |
-| Longitud de bloque | 32 tokens (fija, determinada por el enrutado del modelo) |
-| Capas MoE | 19 |
-| Repositorio | https://huggingface.co/m1rkocasu/LLaDA2.2-mini-MLX-5bit |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (formato MLX), libreria mlx |
+| Tamano en disco | 11.2 GB (5.5 bits por peso de media, router en precision completa) |
+| Memoria pico | 10.5 GiB |
+| Longitud de bloque | 32 tokens (fija, determinada por el enrutamiento) |
+| Pasadas de refinamiento | 16 por bloque (por defecto) |
+| Umbral de decodificacion | 0.5 (threshold), 0.0 (editing threshold) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de difusión discreta. En lugar de predecir el siguiente token de forma autorregresiva, trabaja sobre bloques de 32 tokens: parte de posiciones enmascaradas y las rellena en paralelo durante varias pasadas de refinamiento. Además de rellenar máscaras, el muestreador de la versión 2.2 reescribe tokens ya emitidos y genera tokens especiales `DELETE` e `INSERT` que encogen o amplían el borrador, con un remuestreador anti-bucle. El enrutado también es específico de 2.2: cada bloque conserva primero 48 de los 256 expertos y después cada token elige 8 entre esos 48.
+El modelo emplea una arquitectura transformer con mezcla de expertos adaptada al paradigma de difusión. En lugar de predecir el siguiente token de forma autorregresiva, LLaDA2.2-mini opera sobre bloques de 32 tokens: el bloque comienza enmascarado y el modelo rellena las posiciones en paralelo a lo largo de varias pasadas de refinamiento. Una innovación clave de la versión 2.2 es el enrutamiento por bloque: cada bloque conserva primero 48 de los 256 expertos y después cada token selecciona sus 8 expertos entre esos 48. Esto difiere del enrutamiento con limitación de grupo de la versión 2.1, que elegía expertos distintos para prácticamente cada token.
 
-La conversión a MLX añade dos archivos (`language.py` y `config.py`, derivados de la implementación de LLaDA2 incluida en mlx-vlm, con licencia MIT) más las particularidades de 2.2. Importar el paquete `llada22_mlx` hace que mlx-vlm use estas versiones en lugar de las suyas, sin modificar nada dentro de mlx-vlm instalado; los modelos LLaDA2.0 y 2.1 siguen cargando igual. Está escrito contra mlx-vlm 0.7.1 y avisa si los archivos LLaDA2 de la versión instalada difieren.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la model card proporcionada no cubre el entrenamiento del modelo base y solo describe el proceso de conversión y verificación.
+El sampler de la versión 2.2 incorpora además la capacidad de reescribir tokens ya generados, emitiendo tokens especiales DELETE e INSERT que reducen o amplían el borrador, junto con un remuestreador anti-bucle. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a MLX fue verificada capa por capa contra la implementación de referencia en PyTorch: el error en estados ocultos por capa se sitúa entre 1e-9 y 8e-7 en float32, los expertos elegidos por el router coinciden en 96 de 96 tokens en las 19 capas MoE, y el argmax de los logits en posiciones enmascaradas es idéntico al 100%.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat (`apply_chat_template`), incluyendo decodificación con temperatura configurable y modo greedy (`temperature=0.0`).
-- Generación de código: la model card reporta pruebas con funciones en Python ejecutadas contra casos de test y velocidades de 53–91 tokens/s en código sobre un M4 Pro.
-- Aritmética y cálculo exacto de números, verificado en la batería de 12 tareas del autor.
-- Salida estructurada: la batería de evaluación incluye JSON que debe parsearse al objeto esperado.
-- Generación multilingüe al menos en inglés e italiano (idiomas usados en las pruebas del autor); no hay lista oficial de idiomas.
-- Escritura por bloques de 32 tokens con refinamiento iterativo (16 pasadas por defecto) y edición del propio borrador mediante tokens `DELETE`/`INSERT`.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades de visión: no documentadas (aunque el runtime sea `mlx-vlm`, el modelo se publica con `pipeline_tag: text-generation` y naturaleza de texto).
-- Modo de pensamiento explícito: no disponible.
+- Generación de texto mediante difusión por bloques, con relleno paralelo de máscaras y refinamiento iterativo del borrador.
+- Edición del propio borrador: reescritura de tokens ya emitidos y emisión de tokens DELETE e INSERT para ajustar la longitud del texto generado.
+- Generación de código: la model card reporta velocidades de 53 a 91 tokens/s en tareas de código sobre M4 Pro.
+- Razonamiento aritmético y matemático: los ejemplos de verificación incluyen operaciones como 17 * 23.
+- Capacidad multilingüe: la batería de evaluación del autor incluye tareas en inglés e italiano.
+- Soporte de plantilla de chat conversacional (pipeline text-generation, tag conversational).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistente de código local en Mac: con 10,5 GiB de pico de memoria y 53–91 tokens/s en código sobre un M4 Pro, permite autocompletar y generar funciones sin salir del portátil ni enviar el código a un servicio externo.
-- Generación de texto offline en portátil: los 22–28 tokens/s en prosa sobre M4 Pro hacen viable redactar resúmenes, borradores y documentación en entornos sin conectividad.
-- Extracción de datos estructurados: la batería del autor valida la producción de JSON que parsea al objeto esperado, lo que encaja con pipelines de extracción de campos desde texto libre.
-- Contenido bilingüe inglés-italiano: es el par de idiomas efectivamente probado por el autor, útil para redacción y traducción asistida en esos dos idiomas, con la advertencia de que no hay cobertura oficial declarada.
-- Prototipado e investigación en modelos de difusión: los umbrales de decodificación (0,5 y 0,0), las pasadas de refinamiento (16) y la longitud de bloque (32, fija) son parámetros expuestos, lo que convierte al repositorio en un banco de pruebas para estudiar decodificación no autorregresiva.
-- Evaluación de conversiones MLX: el autor documenta la metodología de verificación capa a capa y token a token, por lo que el repositorio sirve como referencia para validar otras cuantizaciones comunitarias.
-- Despliegue en hardware Apple con memoria unificada: al no requerir CUDA, encaja en equipos de desarrollo y estaciones de trabajo Mac donde no hay GPU dedicada disponible.
-- Procesamiento por lotes tolerante a latencia: la escritura por bloques de 32 tokens reduce el coste fijo por bloque en respuestas largas, lo que favorece tareas de generación por lotes frente a interacción interactiva.
+- Asistencia de código en local sobre Apple Silicon: el modelo genera funciones completas (por ejemplo, comprobación de palíndromos) a 53-91 tokens/s en un M4 Pro, lo que permite integrarlo en editores o scripts de desarrollo sin conexión a la nube.
+- Prototipado e investigación en modelos de difusión para texto: al estar verificado capa por capa contra la implementación de referencia en PyTorch, sirve como banco de pruebas para estudiar decodificación no autorregresiva, enrutamiento por bloque y edición de borradores.
+- Generación de texto en prosa con memoria unificada limitada: con 10.5 GiB de pico, cabe en Macs de 16 GB o más y permite redactar documentos o resúmenes a 22-28 tokens/s.
+- Evaluación comparativa de cuantizaciones: el mismo autor publica variantes de 4, 5 y 6 bits, lo que facilita medir el compromiso entre calidad y huella de memoria en un mismo equipo.
+- Tareas de razonamiento aritmético acotado: los ejemplos de la model card incluyen operaciones aritméticas directas, adecuadas para asistentes de cálculo sencillo en local.
+- Experimentación multilingüe inglés-italiano: la batería de 12 tareas del autor cubre ambos idiomas con respuestas verificadas por código, útil para validar el comportamiento del modelo en entornos bilingües.
+- Despliegue educativo o de demostración: el repositorio incluye generate.py y un ejemplo en Python que funcionan con solo `pip install mlx-vlm mlx-lm`, sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card incluye una batería propia de 12 tareas comparando LLaDA2.1-mini 4-bit con LLaDA2.2-mini 4-bit y 5-bit, pero la tabla aparece truncada en el material proporcionado, por lo que no se reproducen sus cifras.
+La model card no presenta resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). El autor incluye una comparación propia con LLaDA2.1-mini sobre 12 tareas en inglés e italiano, con respuestas verificadas por código, pero la tabla de resultados aparece truncada en la información disponible y no permite extraer cifras fiables. Los únicos datos numéricos completos son de rendimiento:
 
-Sí están disponibles los resultados de verificación de la conversión frente a la implementación de referencia en PyTorch, ejecutados en float32 en ambos lados:
-
-| Prueba | Resultado |
+| Metrica | Valor |
 |---|---|
-| Error de estado oculto por capa | 1e-9 a 8e-7; como máximo 2,6 veces la diferencia entre PyTorch en CPU y PyTorch en MPS |
-| Expertos elegidos por el router | identicos en 96 de 96 tokens, en las 19 capas MoE |
-| Argmax de los logits en posiciones enmascaradas | identico, 100 % |
-| Muestreador, prompt aritmetico | mismos 167 tokens que la referencia |
-| Muestreador, prompt en italiano | mismos 104 tokens |
-| Muestreador, prompt de codigo | mismos 256 tokens |
-| Muestreador de 2.1 en su lugar | diverge en los tres prompts (tokens 67, 29 y 47) |
+| Velocidad en codigo (M4 Pro) | 53-91 tokens/s |
+| Velocidad en prosa (M4 Pro) | 22-28 tokens/s |
+| Memoria pico | 10.5 GiB |
+| Tamano en disco | 11.2 GB |
+| Error en estados ocultos por capa (float32) | 1e-9 a 8e-7 |
+| Coincidencia de expertos del router | 96 de 96 tokens en 19 capas MoE |
+| Coincidencia de argmax en logits | 100 % |
 
-Rendimiento declarado por el autor:
-
-| Escenario | Velocidad (M4 Pro) |
-|---|---|
-| Generacion de codigo | 53–91 tokens/s |
-| Prosa | 22–28 tokens/s |
-
-La velocidad se midió sobre seis respuestas largas (explicación, historia y código; entre 230 y 512 tokens cada una), donde el coste fijo de un bloque pesa menos.
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: pico declarado de 10,5 GiB para la variante de 5 bits; 11,2 GB en disco. Conviene disponer de al menos 16 GB de memoria unificada para dejar margen al sistema.
-- GPU compatibles: exclusivamente Apple silicon mediante MLX (familias M1, M2, M3 y M4, en variantes base, Pro, Max y Ultra). No hay soporte CUDA ni ROCm documentado.
-- Cabe en GPU de consumo: sí, en Mac con memoria unificada suficiente; el autor cita pruebas en M4 Pro. No se documenta ejecución en RTX 4090, A100 ni H100.
-- Opciones de despliegue: `mlx-vlm` y `mlx-lm` con el paquete `llada22_mlx` incluido en el repositorio. Se instala con `pip install -U mlx-vlm mlx-lm` y se descarga con `hf download`. Existe un `generate.py` que acepta las opciones de `mlx_vlm generate`.
-- Opciones no compatibles: LM Studio y oMLX decodifican de forma autorregresiva y no pueden ejecutar un modelo de difusión. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 53–91 tokens/s en código y 22–28 tokens/s en prosa sobre M4 Pro, según el autor.
+- VRAM o memoria unificada estimada: 10.5 GiB de pico para la versión de 5 bits; el checkpoint bf16 de referencia ocupa 30 GB y no cabe en equipos de 24 GB.
+- Hardware objetivo: Apple Silicon con MLX. Las velocidades reportadas corresponden a un M4 Pro.
+- Cabe en GPU de consumo Apple: sí, en Macs con al menos 16 GB de memoria unificada; el autor indica que el bf16 no cabe bajo el límite de GPU de un Mac de 24 GB, pero la versión cuantizada sí.
+- No se documenta compatibilidad con GPU NVIDIA (A100, H100, RTX 4090) en esta conversión concreta, que es específica de MLX.
+- Opciones de despliegue: MLX con mlx-vlm y mlx-lm; el repositorio incluye generate.py y un módulo llada22_mlx que se importa antes de cargar el modelo. Verificado con mlx-vlm 0.7.1 y 0.8.2.
+- Incompatibilidades: LM Studio y oMLX decodifican de forma autorregresiva y no pueden ejecutar un modelo de difusión.
+- Latencia y throughput: 53-91 tokens/s en código y 22-28 tokens/s en prosa sobre M4 Pro; el coste fijo por bloque es más relevante en respuestas cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LLaDA2.2-mini-MLX-5bit (este) | 16,26 B totales, ~1,4 B activos | no disponible | 5 bits | Apache 2.0 | MLX (Apple silicon) |
-| LLaDA2.2-mini-MLX-4bit (mismo autor) | 16,26 B totales, ~1,4 B activos | no disponible | 4 bits | Apache 2.0 | MLX (Apple silicon) |
-| LLaDA2.2-mini-MLX-6bit (mismo autor) | 16,26 B totales, ~1,4 B activos | no disponible | 6 bits | Apache 2.0 | MLX (Apple silicon) |
-| LLaDA2.1-mini-4bit (mlx-community) | no disponible | no disponible | 4 bits | no disponible | MLX (Apple silicon) |
-| inclusionAI/LLaDA2.2-mini (modelo base) | 16,26 B totales, ~1,4 B activos | no disponible | sin cuantizar (bf16, ~30 GB) | Apache 2.0 | PyTorch |
+| LLaDA2.2-mini MLX 5-bit (este) | 16.26B totales, ~1.4B activos | No disponible | 5 bits | Apache 2.0 | Hugging Face, MLX |
+| LLaDA2.2-mini MLX 4-bit | 16.26B totales, ~1.4B activos | No disponible | 4 bits | Apache 2.0 | Hugging Face, MLX |
+| LLaDA2.2-mini MLX 6-bit | 16.26B totales, ~1.4B activos | No disponible | 6 bits | Apache 2.0 | Hugging Face, MLX |
+| LLaDA2.1-mini 4-bit (mlx-community) | No disponible | No disponible | 4 bits | No disponible | Hugging Face, MLX |
+| inclusionAI/LLaDA2.2-mini (base) | 16.26B totales, ~1.4B activos | No disponible | bf16 | Apache 2.0 | Hugging Face, PyTorch |
 
-Nota: la model card presenta una tabla comparativa de rendimiento entre LLaDA2.1-mini 4-bit y las variantes 4 y 5 bits de LLaDA2.2, pero el material proporcionado la corta antes de mostrar los resultados, por lo que no se incluyen cifras.
+La comparativa de rendimiento entre LLaDA2.1-mini y LLaDA2.2-mini aparece en la model card pero truncada en la información disponible; no se reproducen cifras para no inventar datos.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion comunitaria, no oficial, del modelo de inclusionAI; no hay validacion por parte del equipo que entreno el modelo base.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
-- Riesgo de fallo silencioso: segun el autor, cargar LLaDA2.2-mini con `mlx-vlm` sin el paquete `llada22_mlx` produce respuestas incorrectas sin lanzar ningun error, porque faltan el enrutado por bloques y el muestreador de 2.2.
-- El tokenizador es un punto fragil: convertir el modelo reescribe `tokenizer_config.json` y elimina `trust_remote_code`; con transformers 5 el tokenizador recargado puede reconstruir el BPE solo desde el vocabulario, sin merges, y codificar un caracter por token (76 tokens en lugar de 30 en el mismo prompt), lo que provoca turnos vacios.
-- Requiere `trust_remote_code=True` para cargar la clase de tokenizador propia del modelo.
-- La longitud de bloque de 32 tokens es fija, impuesta por el enrutado, y no puede modificarse.
-- Compatibilidad de runtime limitada: no funciona en LM Studio ni oMLX, y no se documenta soporte para CUDA, vLLM, llama.cpp, Ollama o TGI.
-- Dependencia de version: el paquete se escribio contra mlx-vlm 0.7.1 y transformers 5.17; avisa si los archivos LLaDA2 de la version instalada difieren, lo que puede implicar cambios de comportamiento.
-- La model card no especifica longitud de contexto, lista de idiomas soportados, ni detalles de sesgos o datos de entrenamiento, lo que dificulta evaluar el comportamiento fuera de los casos probados.
-- En bf16 las dos implementaciones difieren algo mas y algunos expertos casi empatados cambian; el autor atribuye la discrepancia al redondeo (MLX calcula RoPE en float32 y la referencia en bf16).
-- Licencia Apache 2.0, que permite uso comercial, pero se aplica al artefacto publicado; conviene verificar la licencia del modelo base y de los archivos derivados de mlx-vlm (MIT) al redistribuir.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual para esta conversion.
+- La model card no documenta sesgos conocidos del modelo base ni del proceso de cuantización.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad para esta conversión.
+- El tokenizer es un punto frágil: si se reconvierte el modelo con transformers 5 sin los ficheros correctos, el tokenizer reconstruye el BPE sin merges y codifica un carácter por token, lo que provoca respuestas vacías. Los ficheros de tokenizer de este repositorio son los correctos y no deben regenerarse.
+- La longitud de bloque de 32 tokens es fija por el enrutamiento del modelo y no puede modificarse.
+- Requiere `trust_remote_code=True` para la clase de tokenizer propia del modelo.
+- No funciona en LM Studio ni en oMLX por su decodificación autorregresiva.
+- El módulo llada22_mlx solo está verificado contra mlx-vlm 0.7.1 y 0.8.2; con otras versiones puede avisar de diferencias en los ficheros LLaDA2 instalados.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base inclusionAI/LLaDA2.2-mini y el cumplimiento de la atribución correspondiente.
+- En bf16 las implementaciones MLX y PyTorch difieren más y algunos expertos casi empatados cambian de elección por redondeo; en float32 la coincidencia es total.
+- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no deben asumirse en producción.
+- No hay información sobre longitud de contexto ni sobre idiomas soportados oficialmente; los ejemplos se limitan a inglés e italiano.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/m1rkocasu/LLaDA2.2-mini-MLX-5bit
-- Modelo base: https://huggingface.co/inclusionAI/LLaDA2.2-mini
+- Repositorio Hugging Face de esta conversión: https://huggingface.co/m1rkocasu/LLaDA2.2-mini-MLX-5bit
 - Variante de 4 bits: https://huggingface.co/m1rkocasu/LLaDA2.2-mini-MLX-4bit
 - Variante de 6 bits: https://huggingface.co/m1rkocasu/LLaDA2.2-mini-MLX-6bit
-- Referencia comparativa de LLaDA2.1-mini 4-bit: https://huggingface.co/mlx-community/LLaDA2.1-mini-4bit
-- Resultados de busqueda web: no se ha encontrado ningun resultado relevante sobre este modelo; las busquedas devolvieron unicamente paginas de una cadena de bricolaje sin relacion con el modelo.
+- Modelo base: https://huggingface.co/inclusionAI/LLaDA2.2-mini
+- LLaDA2.1-mini 4-bit de mlx-community (referencia comparativa): https://huggingface.co/mlx-community/LLaDA2.1-mini-4bit

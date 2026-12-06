@@ -58,31 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ralriki/multilingual-e5-large-instruct-GGUF · Hugging Face",
-      "url": "https://huggingface.co/Ralriki/multilingual-e5-large-instruct-GGUF",
-      "snippet": "The multilingual-e5 family is one of the best options for multilingual embedding models. This is the GGUF version of https://huggingface.co/intfloat/multilingual-e5-large-instruct. Check out their prompt recommendations for different tasks!"
-    },
-    {
-      "title": "VelociQ8 (VelociQ8) - Hugging Face",
-      "url": "https://huggingface.co/VelociQ8",
-      "snippet": "Fast CPU inference for GGUF models on Arm and x86: embeddings, dense and MoE LLMs"
-    },
-    {
-      "title": "multilingual-e5-large-instruct-GGUF | PromptLayer Models",
-      "url": "https://www.promptlayer.com/models/multilingual-e5-large-instruct-gguf/",
-      "snippet": "The multilingual-e5-large-instruct-GGUF is a GGUF-converted version of the renowned multilingual-e5 family of embedding models, specifically designed for cross-lingual text representation."
-    },
-    {
-      "title": "multilingual-e5-large-instruct-GGUF · Model · Inferix",
-      "url": "https://inferix.co/models/Ralriki/multilingual-e5-large-instruct-GGUF",
-      "snippet": "The multilingual-e5 family is one of the best options for multilingual embedding models."
-    },
-    {
-      "title": "multilingual-e5-large-instruct: Self-Hosting & Deployment Guide",
-      "url": "https://llmapi.ai/models/intfloat-multilingual-e5-large-instruct/",
-      "snippet": "What is multilingual-e5-large-instruct? multilingual-e5-large-instruct is an open-weight embedding model that turns text into vectors for search and retrieval, published by Microsoft (intfloat) with open weights at intfloat/multilingual-e5-large-instruct."
-    }
-  ]
+  "sources": []
 }

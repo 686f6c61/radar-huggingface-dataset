@@ -2,76 +2,83 @@
 
 ## Resumen
 
-llmkat/llama es un checkpoint de Llama construido a mano cuyo objetivo no es generar lenguaje, sino servir como fixture de prueba para motores de inferencia LLM. Su salida greedy es conocida en forma cerrada: el modelo se limita a seguir una cadena de punteros sobre el propio prompt, de modo que cada token generado se puede comparar contra una respuesta esperada. Esto permite validar de forma determinista si un servidor (vLLM, SGLang, TGI, etc.) lee correctamente los bloques de KV-cache y aplica bien sus flags de servicio.
+llmkat/llama es un checkpoint de Llama construido a mano por el usuario llmkat cuyo objetivo no es generar lenguaje natural, sino servir como fixture de pruebas para motores de inferencia LLM. Su salida greedy esta definida de forma cerrada: el modelo ejecuta una persecucion de punteros sobre el propio prompt, de modo que cada token generado se puede predecir de antemano y comparar contra la respuesta conocida. Cualquier discrepancia indica un fallo en el motor de serving (por ejemplo, lectura incorrecta de un bloque de KV-cache), no una diferencia de redondeo, ya que cada token correcto gana por unos 39 nats.
 
-El modelo es extremadamente pequeno: 7.771.008 parametros totales segun los pesos safetensors, lo que lo situa muy por debajo de cualquier LLM operativo y lo hace desplegable en cualquier hardware, incluida CPU. Su interes no esta en capacidades linguisticas sino en la reproducibilidad: cada token correcto gana por aproximadamente 39 nats, de modo que un token erroneo indica un fallo real del motor (por ejemplo, lectura incorrecta de un bloque de KV-cache) y no una diferencia de redondeo.
+El modelo tiene 7.771.008 parametros totales segun los pesos safetensors, se distribuye en formato transformers/safetensors con licencia MIT y esta etiquetado para su uso con vLLM y SGLang, ademas de text-generation-inference y endpoints compatibles. El repositorio ocupa 0.0 GB, lo que confirma que se trata de un artefacto de test de tamano minimo, no de un modelo de proposito general.
 
-El autor es llmkat, un proyecto orientado a testing de motores de servicio LLM, con licencia MIT y publicado en noviembre de 2026. Es relevante ahora porque los motores de inferencia incorporan optimizaciones cada vez mas agresivas (prefix caching, paged attention, decodificacion especulativa) y necesitan pruebas de conformidad deterministas que detecten regresiones en la gestion de cache.
+Su relevancia es practica para ingenieros de plataformas de inferencia: permite validar de forma determinista el comportamiento de un servidor (prefix caching, decodificacion especulativa con el modelo draft llmkat/llama-draft, gestion de KV-cache) sin depender de metricas estadisticas ni de comparaciones aproximadas de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder-only, checkpoint construido a mano) |
+| Arquitectura | Transformer tipo Llama (checkpoint construido a mano como fixture de test) |
 | Parametros totales | 7.771.008 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un checkpoint con arquitectura Llama (transformer decoder-only) generado manualmente, no entrenado con datos linguisticos. Su comportamiento esta disenado para que la salida greedy sea conocida en forma cerrada: el modelo ejecuta una persecucion de punteros sobre el prompt, de modo que la secuencia de tokens esperada se puede calcular sin ambiguedad. No hay informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset ni procesos de RLHF o DPO, porque no existe entrenamiento en el sentido habitual.
+Se trata de un checkpoint Llama ensamblado manualmente, no entrenado con un corpus convencional. Su comportamiento esta disenado para que la salida greedy sea calculable en forma cerrada: el modelo sigue una cadena de punteros a lo largo del prompt, de manera que el siguiente token correcto es determinista y verificable. Cada token correcto presenta un margen de aproximadamente 39 nats sobre las alternativas, lo que hace que un token erroneo sea senal inequivoca de un error del motor de serving y no de una diferencia numerica.
 
-La innovacion tecnica no esta en el modelo sino en su uso como oraculo de conformidad: al fijar la salida greedy con un margen de aproximadamente 39 nats por token, cualquier discrepancia en la generacion senala un error del motor de inferencia (lectura de KV-cache, gestion de prefijos, flags de servicio) en lugar de una variacion numerica. El modelo esta pensado para ejecutarse con motores como vLLM o SGLang y verificarse con el script `check.py` del repositorio del proyecto.
+No hay informacion disponible sobre volumen de tokens de entrenamiento, composicion del dataset, RLHF, DPO ni innovaciones de atencion. El proposito del artefacto es ejercitar las funcionalidades del servidor (flags propios de vLLM y SGLang, prefix caching, decodificacion especulativa mediante el modelo draft llmkat/llama-draft con num_speculative_tokens configurable), no demostrar capacidades linguisticas.
 
 ## Capacidades
 
-- No es un modelo de lenguaje funcional: no genera texto coherente ni responde a instrucciones.
-- Salida greedy determinista y conocida en forma cerrada (persecucion de punteros sobre el prompt).
-- Verificacion de conformidad de motores de inferencia: comparacion token a token contra la respuesta esperada.
-- Prueba de lectura correcta de bloques de KV-cache (por ejemplo, con `--enable-prefix-caching` en vLLM).
-- Compatible con motores de servicio estandar (vLLM, SGLang, TGI, endpoints compatibles).
-- No dispone de tool calling, capacidades de agente, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponibles (no aplica).
+- Generacion de texto determinista limitada a la persecucion de punteros sobre el prompt; no es un modelo de lenguaje de proposito general.
+- Verificacion token a token de la salida greedy contra una respuesta conocida.
+- Prueba de prefix caching en el motor de serving (flag --enable-prefix-caching en vLLM).
+- Prueba de decodificacion especulativa usando llmkat/llama-draft como modelo draft.
+- Compatibilidad con vLLM, SGLang, text-generation-inference y endpoints compatibles.
+- No dispone de tool calling, capacidades de agente, vision, audio ni soporte multilingue documentado.
 
 ## Casos de uso
 
-- Validacion de motores de inferencia: servir el modelo con vLLM y ejecutar `check.py` contra el endpoint para comprobar que cada token coincide con la respuesta conocida; cualquier divergencia indica un fallo del motor.
-- Pruebas de prefix caching: lanzar el servidor con `--enable-prefix-caching` y verificar que la reutilizacion de prefijos no altera la salida, detectando lecturas erroneas de bloques de KV-cache.
-- Integracion continua en el desarrollo de motores: incorporar el modelo como test de conformidad en pipelines de CI para detectar regresiones tras cambios en la gestion de cache o en el scheduler.
-- Comparacion entre motores: ejecutar la misma prueba con vLLM, SGLang y TGI y contrastar que todos producen la secuencia esperada, aislando diferencias de implementacion.
-- Depuracion de configuraciones de servicio: probar combinaciones de flags (paginacion, batching, cache) y comprobar que la salida se mantiene estable, gracias al margen de 39 nats que descarta falsos positivos por redondeo.
-- Validacion de despliegues en hardware modesto: al tener 7,7 millones de parametros, la prueba se puede ejecutar en CPU o en cualquier GPU consumer, lo que facilita su inclusion en entornos de desarrollo y portatiles.
+- Validacion de motores de serving: servir el modelo con vLLM y ejecutar check.py contra el endpoint para comprobar que cada token coincide con la respuesta conocida; un fallo aisla el problema en el motor, no en el modelo.
+- Pruebas de regresion en CI/CD: integrar el script de comprobacion en pipelines para detectar regresiones en la gestion de KV-cache tras actualizar la version del servidor de inferencia.
+- Verificacion de prefix caching: activar --enable-prefix-caching y comprobar que la reutilizacion de prefijos no altera la salida determinista del modelo.
+- Validacion de decodificacion especulativa: arrancar el servidor con la configuracion de draft model y num_speculative_tokens para confirmar que el algoritmo especulativo produce exactamente los mismos tokens que la decodificacion estandar.
+- Pruebas de compatibilidad entre motores: comparar la salida de vLLM, SGLang y text-generation-inference sobre el mismo checkpoint para detectar divergencias en la implementacion de atencion o cache.
+- Banco de pruebas de infraestructura: al ser un artefacto de 0.0 GB y 7,7 millones de parametros, permite levantar entornos de prueba rapidos sin coste de GPU significativo.
+- Validacion de endpoints compatibles: comprobar que una capa de abstraccion o gateway que expone una API compatible con OpenAI devuelve los tokens esperados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es el margen de decision: cada token correcto gana por aproximadamente 39 nats frente a alternativas, lo que hace la comprobacion robusta frente a diferencias de redondeo.
+No se han publicado resultados de benchmarks en la informacion disponible. El modelo no esta disenado para tareas de calidad linguistica; su metrica de referencia es la coincidencia exacta token a token con la salida conocida, con un margen de unos 39 nats por token correcto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: minima; con 7,77 millones de parametros en safetensors el checkpoint ocupa del orden de decenas de MB, por lo que cabe holgadamente en cualquier GPU e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU consumer (por ejemplo, RTX 4090 o inferiores) es mas que suficiente, y la CPU basta para la prueba.
-- Cabe en GPU consumer: si, en cualquier modelo actual.
-- Opciones de despliegue: vLLM (documentado en la model card), SGLang, TGI y endpoints compatibles con la API de OpenAI.
-- Latencia y throughput: no disponibles; al ser un fixture de prueba, el interes esta en la correccion de la salida, no en el rendimiento.
+- VRAM estimada para inferencia: muy baja; con 7.771.008 parametros, en fp16 ocupa aproximadamente 15,5 MB de pesos, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con suficiente memoria para el runtime del motor (por ejemplo, RTX 4090, A100, H100); el cuello de botella es el propio servidor, no el modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: vLLM (con soporte de prefix caching y speculative decoding), SGLang, text-generation-inference y endpoints compatibles; el repositorio de GitHub indica instalar numpy para ejecutar el script de comprobacion.
+- Latencia y throughput: no disponibles de forma publicada; al ser un fixture de test, el interes esta en la correccion, no en el rendimiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la informacion proporcionada modelos comparables de la misma categoria (fixtures de prueba para motores de inferencia) con datos de parametros, contexto o rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| llmkat/llama | 7.771.008 | no disponible | Fixture de test para motores de serving | MIT | Hugging Face (llmkat/llama) |
+| llmkat/llama-draft | no disponible | no disponible | Modelo draft para decodificacion especulativa | MIT (segun el ecosistema llmkat) | Hugging Face (llmkat/llama-draft) |
+| Modelos Llama de proposito general | no disponible en esta ficha | no disponible | Generacion de lenguaje | no disponible | no disponible |
+
+No se dispone de informacion sobre otros fixtures de test comparables ni de datos de rendimiento de modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe usarse para generacion de texto, atencion al cliente ni ninguna tarea linguistica.
-- No dispone de datos publicados sobre sesgos, alucinacion o cobertura idiomatica porque no ha sido entrenado con corpus linguisticos.
-- Longitud de contexto y tipos de cuantizacion no documentados; conviene consultar el repositorio del proyecto antes de integrarlo.
-- Su utilidad depende de la version del motor y del script de verificacion; cambios en el formato del prompt o en la tokenizacion pueden invalidar la respuesta esperada.
-- Licencia MIT: permite uso comercial y modificacion, pero el modelo esta pensado exclusivamente como herramienta de testing.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB reportado, lo que sugiere un artefacto muy reciente o poco difundido; verificar la integridad de los pesos antes de usarlo en produccion.
+- No es un modelo de lenguaje: no debe usarse para generacion de texto, atencion al cliente ni ninguna tarea de produccion linguistica.
+- Su salida esta disenada para ser determinista y verificable; cualquier uso fuera del testing de motores carece de sentido.
+- No hay informacion sobre sesgos, alucinacion o cobertura idiomatica porque el modelo no ha sido entrenado para esas tareas.
+- La licencia MIT permite uso comercial, pero el artefacto no aporta valor fuera del ambito de pruebas de infraestructura.
+- El numero de descargas (71) y de likes (0) es bajo; se trata de un artefacto reciente (creado el 2026-11-27) y de nicho.
+- No se documentan tipos de cuantizacion ni longitud de contexto, por lo que no se puede garantizar su comportamiento con configuraciones no probadas por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/llmkat/llama
 - Repositorio del proyecto: https://github.com/sansblues/llmkat
+- Modelo draft para decodificacion especulativa: https://huggingface.co/llmkat/llama-draft

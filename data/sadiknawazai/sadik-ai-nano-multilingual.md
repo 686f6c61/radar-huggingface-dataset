@@ -2,50 +2,53 @@
 
 ## Resumen
 
-SadikAI nano multilingual es un modelo de lenguaje causal de aproximadamente 8 millones de parametros, entrenado desde cero por SadikNawazAI. Esta disenado para generacion de texto en ingles, hindi, hinglish y codigo, y se distribuye junto con una aplicacion de chat local completa que anade capas de memoria, busqueda web, matematicas, generacion de codigo, imagenes, audio y documentos ofimaticos.
+SadikAI nano multilingual es un modelo de lenguaje causal de tipo transformer entrenado desde cero por el autor independiente SadikNawazAI. Con aproximadamente 7,87 millones de parametros totales, es un modelo de escala muy reducida, orientado a continuar texto breve en ingles, hindi y hinglish, ademas de fragmentos de codigo. Se distribuye bajo licencia MIT tanto en formato de pesos PyTorch como en una build GGUF cuantizada en F32 pensada para llama.cpp y Ollama.
 
-El modelo es relevante por su enfoque de "paquete todo en uno": no solo publica los pesos, sino tambien el tokenizador BPE, un script de inferencia autonomo basado unicamente en PyTorch y una aplicacion de servidor de chat. Esto lo convierte en una pieza didactica y de prototipado rapido para entornos con recursos muy limitados, mas que en una alternativa a modelos de gran escala.
+El modelo no es un asistente instruido: es un modelo base de prediccion del siguiente token con una ventana de contexto de 256 tokens y una plantilla de prompt cruda. Su interes practico reside en su extrema ligereza (un GGUF de 32,6 MB que corre en CPU sin GPU) y en que se publica junto a una aplicacion de chat local completa que aporta capas curadas de matematicas, codigo, memoria entre sesiones, busqueda web y generacion de imagenes, audio y documentos. Es decir, el modelo de lenguaje cubre solo la generacion de texto creativo y continuacion, mientras que el resto de capacidades las resuelve el andamiaje de la aplicacion.
 
-Por su tamano (~8M de parametros) y su licencia MIT, encaja en escenarios de experimentacion, ensenanza y despliegue en dispositivos de bajisima capacidad. No obstante, la informacion publica disponible es muy escasa: no se detallan la arquitectura interna, el volumen de datos de entrenamiento ni resultados de evaluacion.
+Por su tamano y su naturaleza de modelo base, resulta relevante como ejemplo didactico de entrenamiento desde cero, como base para experimentos de continuacion de texto en entornos sin GPU y como caso de estudio de empaquetado de un modelo pequeno con su ecosistema de despliegue (Ollama, GGUF, app local). No compite en capacidades con modelos de miles de millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (causal-lm); detalles internos no disponibles |
-| Parametros totales | ~8 millones |
-| Parametros activos | no disponible (no es MoE segun la informacion publicada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, hi (y hinglish segun tags) |
+| Arquitectura | Transformer causal (decoder-only), entrenado desde cero |
+| Parametros totales | 7.866.048 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | F32 (GGUF publicado); no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en), hindi (hi), hinglish; fragmentos de codigo |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`weights.pt`) + JSON de arquitectura; tokenizador BPE (`tokenizer.json`) |
+| Formato de pesos | Checkpoint PyTorch (`weights.pt`), GGUF (`sadik-ai-nano-multilingual-f32.gguf`, 39 tensores) |
+| Vocabulario | 32.768 tokens (BPE a nivel de byte) |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal entrenado desde cero, segun indica el autor. Se acompana de un tokenizador BPE a nivel de byte con un vocabulario de 32.768 tokens. La release incluye un fichero JSON con la arquitectura y un checkpoint de inferencia en formato PyTorch (`weights.pt`), ademas de un script `generate.py` que solo requiere `torch` para muestrear texto.
+El modelo es un transformer causal decoder-only entrenado desde cero, con un tokenizador BPE a nivel de byte de 32.768 entradas de vocabulario. La model card no detalla el numero de capas, dimensiones ocultas ni cabezas de atencion, ni especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. Se menciona un archivo `DATA_SOURCES.md` con las fuentes y licencias de los datos, pero su contenido no esta incluido en la informacion disponible.
 
-No se especifican en la informacion disponible el numero de capas, dimensiones ocultas, cabezas de atencion, longitud de contexto nativa, volumen de tokens de entrenamiento, composicion exacta del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El autor menciona fuentes de datos y licencias en un fichero `DATA_SOURCES.md` del release, pero su contenido no se ha publicado en la informacion proporcionada.
+No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas. La ventana de contexto de 256 tokens y la plantilla de prompt cruda se describen explicitamente como decisiones intencionales del diseno de un modelo base de siguiente token.
 
 ## Capacidades
 
-- Generacion de texto causal: continuacion de texto, relatos y poemas, segun la model card.
-- Cobertura multilingue limitada a ingles, hindi e hinglish.
-- Generacion de codigo a traves de la capa curada de la aplicacion de chat, no necesariamente del modelo base.
-- La aplicacion de chat incluida aporta capacidades adicionales: memoria entre sesiones, busqueda de hechos en la web, resolucion de matematicas, generacion de imagenes, sintesis de voz y creacion de ficheros PDF, Word, Excel y CSV.
-- No se documenta soporte de tool calling o function calling nativo del modelo.
-- No se documenta soporte de agentes ni razonamiento multi-paso nativo.
-- No se documenta modo thinking, vision ni audio en el modelo base (la app incorpora generacion de imagenes y audio como capa externa).
+- Continuacion de texto breve en ingles, hindi y hinglish.
+- Generacion de textos creativos cortos: historias y poemas, segun la model card.
+- Continuacion de fragmentos de codigo.
+- Modelo base de prediccion del siguiente token, sin ajuste por instrucciones.
+- No soporta de forma fiable tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico por si mismo.
+- Capacidades multilingues limitadas a ingles, hindi y hinglish.
+- No dispone de modo de razonamiento (thinking), vision ni audio; las capacidades de imagen, voz y documentos descritas pertenecen a la aplicacion de chat que acompana al modelo, no al modelo de lenguaje.
 
 ## Casos de uso
 
-- Prototipado educativo de LLM: el paquete permite estudiar el ciclo completo (tokenizador, checkpoint, sampler y app) en una sola descarga de menos de 1 GB, ideal para cursos y talleres.
-- Inferencia en dispositivos de bajos recursos: con ~8M de parametros, el modelo puede ejecutarse en CPU y en GPUs integradas sin cuantizacion agresiva, lo que facilita demos en portatiles y Raspberry Pi.
-- Generacion creativa breve: continuacion de textos, relatos cortos y poemas en ingles e hindi, aprovechando el sampler incluido (`generate.py`).
-- Experimentacion con hinglish: util para probar tokenizacion y generacion en un registro linguistico poco cubierto por modelos grandes.
-- Base para fine-tuning ligero: su tamano reducido permite reentrenar o ajustar el modelo en una sola GPU consumer para tareas especificas de dominio.
-- Asistente local con la app incluida: despliegue de un chat con memoria, busqueda web y generacion de documentos ofimaticos en entornos sin conexion a servicios en la nube.
-- Pruebas de integracion de pipelines: servir el modelo mediante el servidor de chat incluido (`app/chat_server.py`) para validar flujos de前端/backend antes de migrar a modelos mayores.
+- Experimentacion educativa con entrenamiento desde cero: sirve para estudiar el ciclo completo de un transformer pequeno (tokenizador, checkpoint, exportacion a GGUF) sin necesidad de infraestructura de GPU.
+- Continuacion de texto creativo en local: dado un prompt breve en ingles o hindi, el modelo genera continuaciones de poesia o relato corto, adecuado para demos sin conexion.
+- Generacion de texto en dispositivos sin GPU: el GGUF F32 de 32,6 MB se ejecuta en CPU mediante Ollama o llama.cpp, util para entornos embebidos o de recursos muy limitados.
+- Prototipado de aplicaciones de chat locales: la release incluye `app/chat_server.py`, que anade memoria entre sesiones, busqueda web, matematicas, codigo y exportacion de PDF/Word/Excel/CSV; el modelo aporta la capa de generacion de texto.
+- Pruebas de pipelines de despliegue: permite validar flujos de publicacion en Hugging Face Hub, creacion de Modelfile de Ollama y verificacion de checksums (`SHA256SUMS`) con un artefacto minimo.
+- Base para fine-tuning de bajo coste: con menos de 8 millones de parametros, es viable reentrenarlo o ajustarlo en hardware de consumo para tareas de continuacion de dominio especifico en ingles o hindi.
+- Demostracion de limitaciones de modelos base: util en docencia para ilustrar por que un modelo sin instruccion no responde preguntas factuales ni sigue instrucciones complejas.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +56,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 para ~8M de parametros (pesos ~32 MB, mas overhead de activaciones y tokenizador).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1050, RTX 3050, RTX 4090) e incluso en GPUs integradas.
-- Opciones de despliegue: el release incluye `generate.py` (solo PyTorch) y `app/chat_server.py` (servidor de chat). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: practicamente nula en el caso del GGUF F32, que corre en CPU; el checkpoint PyTorch de ~8M parametros ocupa del orden de decenas de MB en memoria.
+- GPU recomendadas: no se requieren; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) puede ejecutarlo, pero es innecesaria.
+- Cabe en cualquier GPU consumer y en CPU sin GPU, incluido hardware de bajas prestaciones.
+- Opciones de despliegue: Ollama (`ollama run hf.co/SadikNawazAI/sadik-ai-nano-multilingual`), llama.cpp mediante el GGUF, y el script `generate.py` con PyTorch (`python generate.py --say "hello" --max-new-tokens 80`). No se documenta soporte de vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera una latencia muy baja en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| SadikAI nano multilingual | ~8M | no disponible | en, hi, hinglish | MIT | PyTorch (`weights.pt`) |
-| SmolLM-135M (Hugging Face) | 135M | 2.048 tokens | en (principalmente) | Apache 2.0 | safetensors, GGUF |
-| TinyLlama-1.1B | 1,1B | 2.048 tokens | en (principalmente) | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-0.5B | 0,5B | 32.768 tokens | multilingue amplio | Apache 2.0 | safetensors, GGUF |
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. A modo de referencia estructural, se compara con alternativas de la misma categoria de modelos muy pequenos o base:
 
-La comparativa se ofrece como referencia de categoria (modelos pequenos); no se dispone de datos de rendimiento del modelo SadikAI que permitan una comparacion cuantitativa. El modelo SadikAI es aproximadamente 17 veces menor que SmolLM-135M y 60 veces menor que Qwen2.5-0.5B.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| SadikAI nano multilingual | 7,87 M | 256 tokens | MIT | Hugging Face, GGUF, Ollama | Modelo base, sin instruccion; incluye app local |
+| Alternativas de <100M parametros | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Capacidad linguistica y de razonamiento muy limitada por su tamano (~8M de parametros); no es adecuado para tareas que requieran conocimiento factual amplio o razonamiento complejo.
-- Riesgo elevado de alucinacion en la generacion de texto, especialmente en dominios no cubiertos por el entrenamiento.
-- Cobertura multilingue restringida a ingles, hindi e hinglish; no se documenta soporte de castellano ni de otras lenguas.
-- Longitud de contexto no documentada; probablemente corta, lo que limita conversaciones multi-turno largas sin la capa de memoria de la app.
-- La generacion de codigo, matematicas, imagenes, audio y documentos depende de la aplicacion incluida (capas curadas y servicios externos), no del modelo base; conviene no atribuir esas capacidades al LLM.
-- Licencia MIT permite uso comercial, pero el autor no especifica la procedencia exacta de los datos de entrenamiento en la informacion disponible; conviene revisar `DATA_SOURCES.md` antes de un uso en produccion.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se han publicado evaluaciones independientes ni benchmarks; el rendimiento real es desconocido.
+- No es un asistente instruido: no sigue de forma fiable instrucciones complejas ni responde preguntas factuales, tal como advierte el propio autor.
+- Ventana de contexto de solo 256 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Riesgo alto de alucinacion y de texto incoherente fuera de los dominios de continuacion para los que fue entrenado.
+- Cobertura linguistica limitada a ingles, hindi y hinglish; el castellano no esta soportado.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado desde cero con datos no detallados, el riesgo de sesgos derivados del corpus es dificil de evaluar.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias de calidad ni de idoneidad para produccion.
+- Las capacidades de matematicas, codigo, busqueda web, imagen, audio y documentos provienen de la aplicacion acompanante y de capas curadas, no del modelo; no deben atribuirse al modelo de lenguaje.
+- No se documentan cuantizaciones distintas de F32, lo que limita opciones de optimizacion de memoria mas alla del propio tamano reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SadikNawazAI/sadik-ai-nano-multilingual
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- Ejecucion con Ollama: `ollama run hf.co/SadikNawazAI/sadik-ai-nano-multilingual`
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos distintos de la pagina del modelo en Hugging Face.

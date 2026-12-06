@@ -2,47 +2,50 @@
 
 ## Resumen
 
-`coqui-vits-ewe-openbible-vits` es un modelo de sintesis de voz (text-to-speech) publicado por el usuario Phoonnx, derivado del modelo `coqui/ewe-openbible-vits` del ecosistema Coqui. Se distribuye como un subconjunto extraido del repositorio agregador `Phoonnx/phoonnx-coqui-vits`, manteniendo las rutas de ficheros originales, y esta empaquetado para su uso con la libreria `phoonnx`, una implementacion basada en ONNX orientada a la inferencia ligera de modelos TTS de Coqui.
+El modelo `coqui-vits-ewe-openbible-vits` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, originalmente entrenado por Coqui y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. Está especializado en el idioma ewe (`ee`), una lengua hablada principalmente en Ghana y Togo, y se ha entrenado sobre el corpus OpenBible, un conjunto de textos bíblicos paralelos en múltiples lenguas.
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un diseno end-to-end que combina un codificador de texto, un prior normalizing flow, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta. Esta orientado a la sintesis de la lengua ewe (codigo ISO `ee`), una lengua nigerocongolesa hablada principalmente en Ghana y Togo, y fue entrenado a partir de datos del corpus OpenBible.
+El modelo resuelve el problema de la síntesis de voz para una lengua de bajos recursos, donde los sistemas TTS comerciales rara vez ofrecen cobertura. Al estar empaquetado en ONNX, permite inferencia eficiente en CPU y GPU sin depender del framework original de Coqui, lo que facilita su integración en aplicaciones de producción y en el ecosistema OVOS (Open Voice OS).
 
-Su relevancia es acotada pero concreta: cubre una lengua de bajos recursos con escasa representacion en el ecosistema TTS abierto, y lo hace en un formato ONNX que facilita el despliegue en entornos con recursos limitados. El repositorio es de tamano reducido (0,1 GB) y no registra descargas ni interacciones en el momento de la consulta.
+Su relevancia actual radica en la combinación de una licencia abierta (CC-BY-SA 4.0), un tamaño de repositorio reducido (0,1 GB) y un pipeline de uso bien definido mediante `phoonnx` y `scriptconv`, lo que lo convierte en una opción práctica para proyectos de accesibilidad, preservación lingüística y asistentes de voz en ewe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con normalizing flow y decoder generativo) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos exportados a ONNX) |
-| Idiomas soportados | ewe (codigo ISO `ee`) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX, repo de 0,1 GB) |
+| Idiomas soportados | ewe (`ee`) |
+| Licencia | CC-BY-SA 4.0 |
+| Formato de pesos | ONNX (empaquetado para `phoonnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS, un modelo end-to-end de sintesis de voz que integra en un unico sistema un codificador de texto, un prior sobre las variables latentes basado en normalizing flows, un decodificador generativo (tipicamente un decoder tipo HiFi-GAN) y un entrenamiento adversarial con discriminadores multiperiodo. Este diseno elimina la necesidad de pipelines separados de alineamiento y vocoder, y permite generar audio de forma directa a partir de la secuencia de texto.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo basado en normalizing flows y un discriminador adversarial entrenado con pérdidas de reconstrucción y de alineamiento monotónico. Este diseño permite generar audio de forma directa desde texto sin necesidad de un vocoder externo, con calidad natural y control sobre la prosodia.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni sobre si se aplicaron tecnicas de ajuste adicionales. La unica referencia disponible indica que los datos de entrenamiento provienen del corpus OpenBible para la lengua ewe. El modelo se distribuye como exportacion ONNX dentro del ecosistema `phoonnx`, lo que sugiere una conversion desde los pesos originales de Coqui para su ejecucion en runtime ONNX.
+El modelo fue entrenado originalmente por Coqui sobre el corpus OpenBible para el idioma ewe, según se desprende de la model card. No se dispone de información detallada sobre el número de horas de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o fine-tuning posterior. El empaquetado por parte de Phoonnx consiste en la conversión a ONNX y la integración con `scriptconv`, que utiliza un `GraphemePhonemizer` para normalizar el texto de entrada y convertirlo en la secuencia de caracteres que consume el modelo.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en lengua ewe.
-- Generacion end-to-end de audio sin pipeline separado de vocoder.
-- Inferencia mediante runtime ONNX a traves de la libreria `phoonnx`.
-- Integracion con el identificador de voz `coqui/ewe-openbible-vits` dentro del ecosistema phoonnx.
-- No se documentan capacidades de clonacion de voz, control de estilo, multilingueismo, tool calling ni razonamiento; se trata de un modelo TTS monoidioma.
+- Síntesis de voz a partir de texto en ewe (`ee`).
+- Entrada basada en grafemas: el front-end `GraphemePhonemizer` de `scriptconv` convierte el texto en la secuencia de entrada del modelo.
+- Generación de audio en formato WAV mediante `voice.synthesize_wav`.
+- Integración con el ecosistema OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en Python mediante `TTSModelManager` de `phoonnx`.
+- Inferencia en ONNX, lo que permite despliegue en CPU sin dependencias del framework original de Coqui.
+- No soporta tool calling, agentes, visión, audio de entrada ni modo de razonamiento (es un modelo TTS puro).
 
 ## Casos de uso
 
-- Lectura de textos religiosos en ewe: el modelo esta entrenado sobre OpenBible, por lo que su dominio mas afin es la lectura de pasajes biblicos y textos devocionales en ewe, con una prosodia ajustada a ese tipo de contenido.
-- Accesibilidad para hablantes de ewe: conversion de texto escrito a audio para personas con discapacidad visual o dificultades de lectura, desplegando el modelo ONNX en dispositivos de bajo consumo.
-- Preservacion linguistica: generacion de material audio en ewe para proyectos de documentacion y ensenanza de la lengua, aprovechando que se trata de una lengua de bajos recursos con pocos recursos TTS abiertos.
-- Locucion automatizada de contenidos breves: anuncios, avisos o mensajes cortos en ewe dentro de aplicaciones moviles o sistemas embebidos, gracias al reducido tamano del repositorio (0,1 GB) y al formato ONNX.
-- Integracion en asistentes de voz locales: uso del modelo como modulo TTS en un asistente que opere en ewe sin conexion, ejecutandose sobre CPU mediante ONNX Runtime.
-- Prototipado de sistemas de lectura de noticias o boletines en ewe: sintesis de parrafos cortos para boletines informativos locales, con la advertencia de que la calidad fuera del dominio biblico puede degradarse.
+- **Accesibilidad para hablantes de ewe**: convertir texto en voz para personas con discapacidad visual o dificultades de lectura en Ghana y Togo, usando la API de `phoonnx` para generar WAV en tiempo de ejecución.
+- **Asistentes de voz en OVOS**: integrar el modelo como voz del asistente mediante la configuración `mycroft.conf` con el plugin `ovos-tts-plugin-phoonnx`, seleccionando `coqui/ewe-openbible-vits` como voz.
+- **Preservación lingüística**: generar audiolibros o materiales educativos en ewe a partir de textos escritos, aprovechando que el corpus de entrenamiento proviene de OpenBible y cubre registro formal.
+- **Lectura de textos religiosos**: sintetizar pasajes bíblicos y materiales litúrgicos en ewe, un caso alineado con el dominio de entrenamiento del modelo.
+- **Aplicaciones móviles offline**: al estar en ONNX y con un repo de 0,1 GB, el modelo puede empaquetarse en aplicaciones móviles o de escritorio que requieran TTS sin conexión.
+- **Prototipado de pipelines TTS multilingües**: usar el modelo como una voz más dentro de un sistema que gestione varias lenguas con `phoonnx` y `scriptconv`, validando la integración antes de añadir otras voces.
+- **Investigación en TTS de bajos recursos**: servir como baseline para experimentos de síntesis en lenguas africanas con pocos datos, comparando con otros modelos VITS de la colección de Phoonnx.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,1 GB) el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; cualquier GPU moderna (RTX 3060 o superior, A100, H100) es mas que suficiente. Tambien es viable la inferencia en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: libreria `phoonnx` sobre runtime ONNX (ONNX Runtime); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada**: no disponible; el repositorio ocupa 0,1 GB, por lo que la huella de memoria es reducida y probablemente inferior a 1 GB en FP32.
+- **GPU recomendadas**: no se especifican; al ser un modelo pequeño en ONNX, cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente, y la inferencia en CPU es viable.
+- **Consumer GPU**: sí, cabe en cualquier GPU consumer e incluso en CPU.
+- **Opciones de despliegue**: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime directamente.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto/uso |
 |---|---|---|---|---|---|
-| coqui-vits-ewe-openbible-vits (este) | VITS | ewe (`ee`) | ONNX | CC-BY-SA-4.0 | Hugging Face (Phoonnx) |
-| coqui/ewe-openbible-vits | VITS | ewe (`ee`) | Coqui (original) | CC-BY-SA-4.0 | Hugging Face (Coqui) |
-| Otros modelos VITS de Coqui para lenguas de bajos recursos | VITS | segun modelo | Coqui / ONNX | variable | Hugging Face |
+| coqui-vits-ewe-openbible-vits | VITS | ewe (`ee`) | CC-BY-SA 4.0 | ONNX | TTS |
+| Otras voces VITS de la colección Phoonnx | VITS | varias lenguas | según modelo | ONNX | TTS |
+| Coqui TTS original (ewe-openbible) | VITS | ewe (`ee`) | CC-BY-SA 4.0 | checkpoint Coqui | TTS |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo soporta ewe; no se documentan otros idiomas.
-- Dominio de entrenamiento restringido a OpenBible: la calidad puede degradarse en textos fuera de ese registro (lenguaje coloquial, terminos tecnicos, nombres propios).
-- Riesgo de errores de pronunciacion y prosodia en palabras poco frecuentes o fuera de vocabulario.
-- No se documentan sesgos especificos, pero al derivar de un corpus religioso puede reflejar el estilo y las convenciones de ese material.
-- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia; conviene revisar las implicaciones para productos propietarios.
-- Repositorio sin descargas ni interacciones registradas: no hay evidencia de validacion por parte de la comunidad.
-- No se dispone de informacion sobre latencia, calidad objetiva (MOS) ni pruebas de robustez en produccion.
+- **Idioma único**: el modelo solo soporta ewe (`ee`); no es multilingüe.
+- **Dominio de entrenamiento**: al provenir de OpenBible, el registro y el vocabulario pueden estar sesgados hacia textos religiosos y formales, con cobertura limitada para lenguaje coloquial o técnico.
+- **Riesgo de alucinación acústica**: como todo modelo TTS, puede generar pronunciaciones incorrectas ante palabras fuera del vocabulario o grafías no vistas durante el entrenamiento.
+- **Licencia CC-BY-SA 4.0**: permite uso comercial, pero exige atribución y que las obras derivadas se distribuyan bajo la misma licencia; conviene revisar las implicaciones para productos que integren el modelo.
+- **Sin datos de parámetros ni benchmarks**: no se han publicado métricas objetivas (MOS, WER) ni el número de parámetros, lo que dificulta evaluar su calidad frente a alternativas.
+- **Dependencia del front-end**: el rendimiento depende de `scriptconv` y del `GraphemePhonemizer`; textos con caracteres especiales o números pueden requerir normalización adicional.
+- **Fecha de creación futura**: la model card indica fechas de creación y actualización en 2026, lo que conviene verificar antes de citar el modelo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-ewe-openbible-vits
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Modelo original de Coqui: https://huggingface.co/coqui/ewe-openbible-vits
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- [Hugging Face: Phoonnx/coqui-vits-ewe-openbible-vits](https://huggingface.co/Phoonnx/coqui-vits-ewe-openbible-vits)
+- [Repositorio upstream de Coqui TTS (modelo ewe-openbible-vits)](https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--ewe--openbible--vits.zip)
+- [Phoonnx en GitHub](https://github.com/TigreGotico/phoonnx)
+- [Scriptconv en GitHub](https://github.com/TigreGotico/scriptconv)
+- [Colección VITS de Phoonnx en Hugging Face](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)

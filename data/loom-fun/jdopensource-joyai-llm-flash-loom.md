@@ -2,109 +2,110 @@
 
 ## Resumen
 
-JoyAI-LLM-Flash es un modelo de lenguaje publicado por jdopensource en formato GGUF (concretamente la cuantización IQ4_XS). El repositorio analizado, `loom-fun/jdopensource-JoyAI-LLM-Flash-loom`, no contiene pesos nuevos ni un fine-tune: es un paquete de despliegue para el runtime Loom, un stack de inferencia orientado a GPUs AMD (ROCm) que empaqueta el checkpoint original sin modificarlo junto con un fichero `model.json` y programas `.loom`.
+JoyAI-LLM-Flash es un modelo de lenguaje publicado por el usuario `jdopensource` en Hugging Face, distribuido originalmente en formato GGUF. Sobre ese checkpoint, el usuario `loom-fun` ha generado un paquete empaquetado para el runtime Loom, un motor de inferencia orientado a GPUs AMD (en concreto, la APU Ryzen AI Max+ 395 "Strix Halo", gfx1151). El resultado es `loom-fun/jdopensource-JoyAI-LLM-Flash-loom`, que no introduce cambios en los pesos: es una envoltura en forma de programas `.loom` y un `model.json` que permiten servir el GGUF mediante `loom-serve` o a través de Lemonade.
 
-El paquete está generado y validado sobre un AMD Ryzen AI Max+ 395 ("Strix Halo"), un APU con memoria unificada, y expone el modelo mediante una API compatible con OpenAI (`/v1/chat/completions`). Su interés es práctico: permite servir el GGUF original en hardware AMD con un motor alternativo a llama.cpp, con soporte de tool calling, ventana de 131.072 tokens por petición y hasta 4 peticiones concurrentes.
+El interés de este artefacto no reside en el modelo en sí, sino en el motor: la model card documenta comparativas de rendimiento frente a llama.cpp ROCm sobre el mismo GGUF y el mismo hardware. Según esas mediciones, Loom alcanza 90,6 tok/s en decodificación de prompt corto (+24 % frente a llama.cpp), 51,9 tok/s a 32k de contexto (+47 %) y hasta 2608,9 tok/s en prefill de 2k documentos (+244 %).
 
-La información pública disponible sobre el modelo base (arquitectura, número de parámetros, datos de entrenamiento) es prácticamente nula en esta ficha; el autor del paquete no la documenta y la model card se centra en el despliegue y en las pruebas de correctitud frente a llama.cpp.
+La información pública sobre el modelo base (arquitectura, número de parámetros, datos de entrenamiento) no está disponible en la documentación proporcionada; la model card del paquete Loom solo describe el formato de despliegue, las métricas de rendimiento y las capacidades expuestas por la API. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base no documentado en la informacion proporcionada) |
+| Arquitectura | no disponible (la model card menciona que es un modelo de mezcla de expertos, "mixture-of-experts", al describir el techo de roofline) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens por peticion (segun la model card del paquete Loom) |
-| Tipos de cuantizacion | IQ4_XS (GGUF); el paquete sirve unicamente esa cuantizacion |
+| Longitud de contexto | 131.072 tokens por petición |
+| Tipos de cuantizacion | IQ4_XS (GGUF `JoyAI-LLM-Flash-IQ4_XS.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint original `JoyAI-LLM-Flash-IQ4_XS.gguf`), empaquetado como paquete Loom (`.loom` + `model.json`) |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
-| Concurrencia | 4 peticiones simultaneas |
-| Runtime | Loom (`hrx-loom[hf]==0.2.0`), backend AMDGPU/ROCm |
-| Hardware de referencia | AMD Ryzen AI Max+ 395 "Strix Halo" |
+| Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base JoyAI-LLM-Flash (tipo de transformer, posible mezcla de expertos, atencion, etc.), ni sobre el volumen o composicion de los datos de entrenamiento, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card del paquete Loom no incluye ningun dato al respecto y el repositorio de destino solo documenta el proceso de empaquetado.
+No se dispone de información sobre la arquitectura interna del modelo base JoyAI-LLM-Flash (número de capas, dimensión de atención, tipo de atención, composición del dataset, tokens de entrenamiento, si hubo RLHF o DPO). La única referencia técnica en la documentación es la mención a que se trata de un modelo de mezcla de expertos, incluida en la explicación del techo de roofline para cuatro flujos concurrentes, donde se asume que los cuatro flujos enrutan a los mismos expertos.
 
-Lo que si esta documentado es la capa de despliegue. El paquete se genera con el flujo `loom-skills` y contiene kernels compilados para el backend AMDGPU, verificados contra implementaciones de referencia (68 de 68 tests de kernel superados). El checkpoint GGUF es el original sin modificaciones, y la validacion de correctitud se hace comparando la salida greedy token a token contra una referencia de llama.cpp grabada sobre el mismo GGUF, incluyendo prompts cortos y documentos de 1k a 32k tokens. No hay cabeza MTP ni drafter publicado para este modelo, por lo que la decodificacion especulativa no esta disponible.
+El paquete Loom sí documenta detalles de su propio pipeline de generación: el checkpoint GGUF se procesa con el flujo `loom-skills` sobre una APU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y se sirve con `loom-serve` 0.3.0. La model card indica que el GGUF no incluye cabeza MTP ni drafter publicado para este modelo exacto, por lo que la decodificación especulativa no está disponible. La verificación de correctitud se realiza contra una referencia generada con llama.cpp sobre el mismo GGUF, comparando tokens greedy y top-5 log-probs en prompts cortos y documentos de 1k a 32k tokens.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Tool calling / function calling en formato OpenAI (`tools` y `tool_calls`), con bucle multi-turno validado en la prueba `agent`.
-- Ventana de contexto de 131.072 tokens por peticion.
-- Muestreo configurable: `temperature`, `top_p`, `top_k` y `seed`.
-- Concurrencia de 4 peticiones con resultados consistentes respecto a ejecuciones aisladas (prueba `consistency`).
-- No soporta modo de razonamiento o thinking, ni control de esfuerzo de razonamiento.
-- No soporta entrada de imagen ni audio.
-- No soporta decodificacion especulativa.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Tool calling / function calling con el esquema `tools` y `tool_calls` de OpenAI.
+- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`.
+- Contexto de 131.072 tokens por petición.
+- Concurrencia de hasta 4 peticiones simultáneas.
+- Límite de 4.096 tokens de salida por petición (preset `max_tokens`).
+- Modo de razonamiento / thinking: no aplicable según la model card.
+- Decodificación especulativa: no aplicable (sin cabeza MTP en el GGUF ni drafter publicado).
+- Entrada de imagen: no determinado.
+- Entrada/salida de audio: no determinado.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Servicio local de chat sobre hardware AMD Strix Halo: el paquete permite levantar un endpoint compatible con OpenAI en un APU con memoria unificada, util para prototipos y entornos de desarrollo sin GPU dedicada.
-- Procesamiento de documentos largos: con 131.072 tokens de contexto por peticion se pueden resumir o extraer informacion de contratos, informes o bases de codigo de decenas de miles de tokens en una sola pasada.
-- Asistentes con herramientas: el soporte de `tools` y `tool_calls` permite construir agentes que consulten APIs, bases de datos o sistemas internos en bucles multi-turno.
-- Evaluacion comparativa de motores de inferencia: al ser un paquete reproducible con pruebas de correctitud frente a llama.cpp, sirve para medir y validar el rendimiento de Loom en GPUs AMD antes de migrar cargas de trabajo.
-- Backend de aplicaciones de chat internas: la API estilo OpenAI facilita sustituir proveedores externos por un despliegue propio con licencia MIT.
-- Laboratorio de investigacion en hardware consumer: la cuantizacion IQ4_XS reduce el peso del modelo y permite experimentar con inferencia local en un equipo de sobremesa con APU AMD.
-- Generacion de codigo asistida en entornos con requisitos de privacidad: al ejecutarse en local, el codigo no sale de la infraestructura del usuario; la idoneidad concreta depende de la calidad del modelo base, no documentada aqui.
+- Despliegue de chat sobre hardware AMD integrado: el paquete está pensado para ejecutarse en una APU Strix Halo con 228 GB/s de ancho de banda, sin necesidad de GPU dedicada, lo que permite montar un servidor de chat local con contexto de 128k tokens.
+- Procesamiento de documentos largos: con 131.072 tokens de contexto y 2608,9 tok/s de prefill en documentos de 2k tokens (2369,9 tok/s a 8k), es adecuado para resumir contratos, informes técnicos o expedientes completos en una sola pasada.
+- Asistentes con tool calling: la API expone `tools` y `tool_calls` al estilo OpenAI, de modo que se puede integrar en orquestadores de agentes existentes (LangChain, LlamaIndex, SDK de OpenAI) sin adaptadores personalizados.
+- Servicio multiinquilino ligero: con 4 peticiones concurrentes y 153,6 tok/s agregados en decodificación, sirve para pequeños equipos internos o demos sin infraestructura de GPU dedicada.
+- Prototipado y evaluación de modelos en entornos AMD: al estar empaquetado como programas `.loom`, permite comparar el rendimiento de Loom frente a llama.cpp ROCm sobre el mismo checkpoint y hardware, útil para decidir el motor de inferencia en producción.
+- Integración en Lemonade: el comando `lemonade pull loom-fun/jdopensource-JoyAI-LLM-Flash-loom` permite desplegar el modelo en un servidor local compatible con la API de OpenAI, útil para entornos de desarrollo con restricciones de conectividad.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa Loom frente a llama.cpp ROCm, pero todas las celdas de metricas estan vacias ("—") o marcadas como "not measured" / "n/a". No se publican valores de tokens por segundo en decodificacion ni en prefill, ni margenes frente a llama.cpp, ni porcentaje de roofline. La metodologia esta descrita (mismo GGUF, mismo runner DevLab, mismas prompts, espera activa de completaciones GPU), pero sin cifras.
+Las métricas publicadas comparan Loom frente a llama.cpp ROCm `llamacpp-rocm/b1386` sobre el mismo GGUF y el mismo tipo de runner (AMD DevLab Dispatch, Strix Halo). Los valores son la mediana de 3 sesiones (2 para el caso de 4 flujos).
 
-| Metrica | llama.cpp | Loom | Margen |
+| Métrica | Loom (tok/s) | Margen vs mejor llama.cpp | % del roofline |
 |---|---|---|---|
-| Decode tok/s, prompt corto | no medido | no medido | no disponible |
-| Decode tok/s, contexto 2k | no medido | no medido | no disponible |
-| Decode tok/s, contexto 32k | no medido | no medido | no disponible |
-| Prefill tok/s, documento 1k | no medido | no medido | no disponible |
-| Prefill tok/s, documento 32k | no medido | no medido | no disponible |
-| 4 streams, decode agregado | no medido | no medido | no disponible |
+| Decode, prompt corto | 90,6 | +24 % | 71 % |
+| Decode, contexto 2k | 83,0 | +24 % | 68 % |
+| Decode, contexto 32k | 51,9 | +47 % | 74 % |
+| Prefill, documento 1k | 2387,5 | +184 % | 34 % |
+| Prefill, documento 2k | 2608,9 | +244 % | 40 % |
+| Prefill, documento 8k | 2369,9 | +449 % | 50 % |
+| Prefill, documento 16k | 1718,1 | +548 % | 49 % |
+| Prefill, documento 32k | 1167,8 | +693 % | 51 % |
+| 4 flujos, decode agregado | 153,6 | +12 % | 31 % |
+| Decodificación especulativa, tokens aceptados | n/a | n/a | n/a |
 
-Tampoco se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo se sirve en un APU con memoria unificada (Ryzen AI Max+ 395), por lo que el consumo de memoria depende del tamano del GGUF IQ4_XS, que no se detalla.
-- GPU de referencia: AMD Ryzen AI Max+ 395 "Strix Halo" (iGPU Radeon, memoria unificada).
-- Compatibilidad con GPUs consumer dedicadas: no confirmada en la informacion proporcionada; el backend es AMDGPU/ROCm.
-- Despliegue: runtime Loom (`pipx install "hrx-loom[hf]==0.2.0"`, `loom-fetch`, `loom-serve`); no se documenta soporte de vLLM, TGI, Ollama ni llama.cpp para este paquete concreto (llama.cpp se usa solo como referencia de comparacion).
-- Opciones de servicio: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de completaciones), `--pool_backing=fixed` (pool de memoria reservado por adelantado) y `--parameter_mode=preload` (carga de pesos en host).
-- Latencia y throughput: no disponibles; las filas de rendimiento de la model card estan sin medir.
+- Hardware de referencia: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W.
+- VRAM estimada: no disponible en la documentación; depende del tamaño total del GGUF IQ4_XS, que no se especifica.
+- GPU AMD Radeon AI PRO R9700 (gfx1201, 32 GB): explícitamente fuera del alcance de este paquete; el kernel MLA de decodificación no compila para RDNA4 con el SDK 0.3.0.
+- Cabe en GPU de consumo: sí, en APUs Strix Halo; no hay datos para GPUs de consumo discretas.
+- Opciones de despliegue: `loom-serve` (con `--device=amdgpu://` y `--pool_backing=fixed`) o Lemonade (`lemonade pull`).
+- Latencia y throughput: 90,6 tok/s de decodificación en prompt corto; 2608,9 tok/s de prefill en documentos de 2k; 153,6 tok/s agregados con 4 flujos concurrentes.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con modelos de la misma categoria: se desconoce el tamano, la arquitectura y el rendimiento del modelo base JoyAI-LLM-Flash. La unica comparacion documentada es de motor de inferencia, no de modelo: Loom frente a llama.cpp ROCm sobre el mismo GGUF en Strix Halo, y sus resultados numericos no se han publicado.
-
-| Aspecto | JoyAI-LLM-Flash (paquete Loom) | Alternativa |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto | 131.072 tokens | no disponible |
-| Licencia | MIT | no disponible |
-| Formato | GGUF IQ4_XS + paquete Loom | no disponible |
-| Rendimiento medido | no publicado | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Motor / formato | Notas |
+|---|---|---|---|---|---|
+| JoyAI-LLM-Flash (Loom) | no disponible | 131.072 | MIT | Loom, GGUF IQ4_XS | Objeto de esta ficha |
+| JoyAI-LLM-Flash (llama.cpp ROCm) | no disponible | 65.536 en la comparación (`-c 65536`) | MIT | llama.cpp ROCm b1386, GGUF IQ4_XS | Referencia de rendimiento: 24 % menos en decode corto, hasta 693 % menos en prefill de 32k |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo nuevo: es un empaquetado de despliegue del GGUF de jdopensource. Cualquier limitacion de calidad, sesgo o alucinacion del modelo base se hereda sin cambios.
-- No hay informacion publica sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad del modelo base.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks de calidad, no se puede estimar su fiabilidad en tareas factuales.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento adecuado en castellano.
-- Solo se sirve la cuantizacion IQ4_XS, lo que implica una perdida de precision respecto a los pesos originales en precision completa (no disponible).
-- El paquete esta atado al runtime Loom y al backend AMDGPU; no es portable a otros motores sin conversion adicional.
-- La prueba `logits` (lectura de logits en host) figura como "no evidence", y varias pruebas (`vision`, `spec`, `agent_think_off`) no son aplicables a este modelo.
-- Las metricas de rendimiento de la model card estan sin medir, por lo que no hay garantia publicada de velocidad ni de escalado con contexto largo.
-- Licencia MIT declarada por el autor del paquete; conviene verificar la licencia del checkpoint base antes de un uso comercial.
+- La documentación no describe el modelo base: se desconocen arquitectura, parámetros, datos de entrenamiento y sesgos, lo que impide evaluar su calidad real.
+- No hay benchmarks de calidad publicados (MMLU, HumanEval, GSM8G u otros); las únicas métricas son de rendimiento del motor.
+- El paquete está atado a hardware AMD Strix Halo (gfx1151); en RDNA4 (R9700) el kernel MLA no compila con el SDK 0.3.0.
+- Solo se sirve una cuantización (IQ4_XS); no hay variantes en otros formatos ni en precisión completa.
+- Límite de 4.096 tokens de salida por petición y de 4 peticiones concurrentes con el preset incluido.
+- Sin decodificación especulativa: no hay cabeza MTP ni drafter publicado para este modelo.
+- No se ha determinado el soporte de imagen ni de audio.
+- Las mediciones comparativas se tomaron en sesiones distintas (llama.cpp el 2026-11-24, Loom el 2026-12-01) y con runners que difieren entre sesiones, según admite la propia model card.
+- Licencia MIT: permite uso comercial, pero conviene verificar la licencia del modelo base `jdopensource/JoyAI-LLM-Flash-GGUF`, que no se detalla en la documentación.
+- Riesgo de alucinación: no cuantificado en la información disponible.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/loom-fun/jdopensource-JoyAI-LLM-Flash-loom
-- Modelo base (GGUF): https://huggingface.co/jdopensource/JoyAI-LLM-Flash-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
+- Paquete Loom en Hugging Face: https://huggingface.co/loom-fun/jdopensource-JoyAI-LLM-Flash-loom
+- Modelo base GGUF: https://huggingface.co/jdopensource/JoyAI-LLM-Flash-GGUF
+- Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Flujo loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade (servidor local): https://lemonade-server.ai/docs/guide/install/
+- Ejecución DevLab de referencia para llama.cpp: https://github.com/loom-fun/loom-skills/actions/runs/45330254276
+- Ejecución DevLab de referencia para Loom: https://github.com/loom-fun/loom-skills/actions/runs/46729645701

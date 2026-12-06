@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "shaktilabs/ShaktiSQL-3B-Encoded",
+  "slug": "shaktilabs-shaktisql-3b-encoded",
+  "author": "shaktilabs",
+  "url": "https://huggingface.co/shaktilabs/ShaktiSQL-3B-Encoded",
+  "created_at": "2026-12-06T12:45:55.000Z",
+  "updated_at": "2026-12-06T12:49:18.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-to-sql",
+    "sqlite",
+    "qlora",
+    "research",
+    "en",
+    "base_model:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 119801528,
+  "storage_human": "120 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

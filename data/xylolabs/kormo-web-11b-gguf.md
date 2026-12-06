@@ -2,55 +2,54 @@
 
 ## Resumen
 
-KORMo-Web-11B-GGUF es la version cuantizada en formato GGUF del modelo KORMo-Web-11B, desarrollado por Xylolabs a partir del modelo base KORMo-VL/KORMo-Web-11B. Se trata de un modelo multimodal de tipo image-text-to-text orientado especificamente a tareas de agente web y control de interfaces graficas (GUI-agent, web-agent), es decir, interpretar capturas de pantalla de paginas web y aplicar razonamiento sobre ellas para ejecutar acciones. El repositorio ofrece los pesos convertidos y cuantizados para su uso con llama.cpp en CUDA, Metal o CPU.
+KORMo-Web-11B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal KORMo-Web-11B, desarrollado por Xylolabs a partir del modelo base KORMo-VL/KORMo-Web-11B. Se trata de un modelo de vision-lenguaje especializado en tareas de agente web y GUI (interaccion con interfaces graficas y paginas web), empaquetado para su ejecucion con llama.cpp en CUDA, Metal o CPU. Con 10.756.624.384 parametros (aproximadamente 10,76 mil millones) y licencia Apache 2.0, esta pensado para despliegues locales y en produccion sin dependencia de infraestructura propietaria.
 
-El modelo cuenta con 10.756.624.384 parametros (aproximadamente 11B) y esta publicado bajo licencia Apache 2.0, lo que permite uso comercial. Soporta los idiomas coreano (ko) e ingles (en). La distribucion incluye ocho cuantizaciones del modelo de texto (desde Q8_0 hasta IQ3_M) y dos variantes del proyector de vision (mmproj en F16 y Q8_0), ademas de una matriz de importancia (imatrix) para las cuantizaciones de tipo IQ.
+El modelo resuelve el problema de automatizar la comprension y operacion de entornos web: dado un pantallazo de una pagina o interfaz, puede describirla, razonar sobre ella y ejecutar acciones de agente. La distribucion GGUF incluye ocho niveles de cuantizacion (desde Q8_0 de 11,44 GB hasta IQ3_M de 4,98 GB) y un proyector de vision separado (mmproj) en F16 y Q8_0, lo que permite ajustar el consumo de memoria al hardware disponible.
 
-La relevancia de esta publicacion radica en que permite ejecutar un agente web multimodal de 11B en hardware de consumo (por ejemplo, una RTX 4090 con 24 GB) manteniendo una fidelidad alta respecto al modelo en BF16: la cuantizacion Q8_0 alcanza un 98,30% de top-1 en WikiText-2 y la Q4_K_M un 94,06%, segun los datos del autor.
+Su relevancia actual radica en que combina capacidades multimodales y de agente web en un tamano que cabe en GPUs de consumo (RTX 4090/3090 con 24 GB) y en equipos con memoria unificada (Mac Studio, DGX Spark), con contexto configurable hasta 128K tokens en configuraciones de alta memoria. La model card reporta metricas de fidelidad de cuantizacion (KL y top-1 frente a BF16) y velocidades medidas, lo que facilita la seleccion del archivo segun el hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal image-text-to-text; el autor no detalla la arquitectura interna) |
-| Parametros totales | 10.756.624.384 (aprox. 11B) |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; pesos en formato GGUF para llama.cpp) |
+| Parametros totales | 10.756.624.384 (aprox. 10,76 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 128K segun la tabla de hardware del autor; 32K en RTX 4090/3090 y 64K en RTX 5090 |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M (texto); mmproj F16 y Q8_0 (vision) |
+| Longitud de contexto | hasta 128K tokens en configuraciones de alta memoria (32K en RTX 4090/3090; 64K en RTX 5090) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M; proyector de vision en F16 y Q8_0 |
 | Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Formato de pesos | GGUF (un archivo por cuantizacion con modelo de texto, tokenizador y plantilla de chat; mmproj separado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base KORMo-Web-11B en la informacion proporcionada. Los metadatos lo clasifican como modelo multimodal image-text-to-text con pipeline de vision-lenguaje, y el repositorio incluye un proyector de vision separado (mmproj), lo que indica una arquitectura del tipo vision encoder mas modelo de lenguaje con proyector multimodal. El parche `llava-onevision.patch` sugiere que el proyector de vision sigue el esquema de Llava-OneVision.
+No se dispone en la informacion proporcionada de detalles sobre la arquitectura interna del modelo base (tipo de transformer, atencion, composicion del dataset de entrenamiento, numero de tokens ni si se aplicaron tecnicas de RLHF/DPO). La model card de esta distribucion GGUF se centra en el proceso de cuantizacion y en las instrucciones de ejecucion, no en la arquitectura del modelo original.
 
-Tampoco se detallan los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) ni innovaciones tecnicas especificas del entrenamiento. Lo que si documenta el autor es el proceso de cuantizacion: conversion de los pesos a GGUF y generacion de cuantizaciones con matriz de importancia (imatrix) para las variantes IQ, con evaluacion de fidelidad frente a BF16 mediante divergencia KL y precision top-1 sobre WikiText-2, un conjunto de chat y un conjunto held-out. El modelo incorpora un modo de razonamiento (thinking) activado por defecto, desactivable mediante `enable_thinking:false` en los kwargs de la plantilla de chat.
+Lo que si se documenta es el proceso de cuantizacion: se generaron ocho variantes mediante cuantizacion con imatrix (se incluye el archivo `KORMo-Web-11B.imatrix.gguf` de 13,23 MB), y se reportan metricas de divergencia KL y precision top-1 frente al modelo BF16 sobre WikiText-2, un conjunto de chat y un conjunto held-out. El proyector de vision se distribuye por separado en F16 (871,52 MB) y Q8_0 (592,85 MB). Para ejecutar la parte visual es necesario aplicar el parche `llava-onevision.patch` sobre el commit `e4b620af19f02960dea7a3a81de7c5805aa3a333` de llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: procesa imagenes (capturas de pantalla) junto con instrucciones de texto.
-- Comprension de paginas web e interfaces graficas: orientado a tareas de agente web y GUI (tags gui-agent y web-agent).
-- Modo de razonamiento (thinking) activado por defecto, con opcion de respuesta directa.
-- Conversacion multi-turno (tag conversational) con plantilla de chat incluida en cada archivo GGUF.
-- Capacidades multilingues limitadas a coreano e ingles.
-- Inferencia local via llama.cpp en CUDA, Metal o CPU.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de audio: no disponible.
+- Generacion de texto y razonamiento multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text) para describir y razonar sobre contenido visual.
+- Agente web y GUI: etiquetado como `gui-agent` y `web-agent`, orientado a interpretar interfaces y paginas web para automatizar acciones.
+- Modo de razonamiento (thinking) activado por defecto: el modelo "piensa" antes de responder; puede desactivarse con `--chat-template-kwargs '{"enable_thinking":false}'` para respuestas directas.
+- Soporte bilingue: coreano e ingles.
+- Integracion con llama.cpp: compatible con `llama-server` y `llama-mtmd-cli` para servir el modelo con vision.
+- Plantilla de chat incluida en cada archivo GGUF, lo que facilita el uso conversacional multi-turno.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, audio ni otros modos adicionales.
 
 ## Casos de uso
 
-- Automatizacion de navegacion web: el modelo puede recibir capturas de pantalla de una pagina y decidir el siguiente paso (clic, relleno de formularios, extraccion de datos), aprovechando su naturaleza de web-agent y su contexto de hasta 128K para mantener el historial de la sesion.
-- Testing automatizado de interfaces: integrado en pipelines de QA, el modelo interpreta capturas de la UI y verifica que los elementos esperados esten presentes o que el flujo visual sea correcto.
-- Asistentes de accesibilidad: describir el contenido de una pagina web a partir de una imagen y guiar al usuario en la realizacion de tareas, con la ventaja de ejecutarse localmente en una GPU de consumo.
-- Extraccion de informacion de documentos y pantallas: dado que procesa image-text-to-text, puede transcribir y estructurar datos visibles en capturas (tablas, formularios) en coreano o ingles.
-- Agentes de escritorio o RPA ligera: control de aplicaciones mediante interpretacion visual de la pantalla, desplegable en estaciones de trabajo con una RTX 4090 usando la cuantizacion Q8_0 a 32K de contexto.
-- Prototipado e investigacion en agentes multimodales: al ser Apache 2.0 y ejecutable con llama.cpp, sirve para experimentar con pipelines de agentes web sin depender de APIs externas ni de hardware de centro de datos.
-- Despliegue en entornos con requisitos de privacidad: al correr en local (CPU, Metal o CUDA), las capturas de pantalla no salen del equipo, lo que resulta adecuado para datos sensibles.
+- Automatizacion de navegacion web: dado un pantallazo de una pagina, el modelo la describe y razona sobre los elementos para guiar acciones de un agente web, aprovechando su especializacion en tareas GUI.
+- Testing de interfaces de usuario: analisis automatico de capturas de pantalla para detectar elementos, validar layouts o generar descripciones de estado de la UI en pipelines de QA.
+- Asistentes de accesibilidad: descripcion de contenido visual de paginas web para usuarios con discapacidad visual, con salida en coreano o ingles.
+- Extraccion de informacion de capturas: procesamiento de imagenes de documentos o pantallas para transcribir y estructurar contenido textual.
+- Despliegue local en estaciones de trabajo: con Q4_K_M (6,56 GB) cabe en GPUs de consumo y permite prototipar agentes web sin enviar datos a la nube.
+- Servicio de inferencia en produccion con llama.cpp: `llama-server` con `--jinja` y contexto de 32K permite atender conversaciones multi-turno con imagenes en infraestructura propia.
+- Investigacion en agentes multimodales: base cuantizada para experimentar con razonamiento visual y planificacion sobre entornos web en hardware asequible.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de fidelidad de la cuantizacion frente a BF16 (divergencia KL y precision top-1) sobre WikiText-2, un conjunto de chat y un conjunto held-out:
+La model card no reporta resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Si se publican metricas de fidelidad de cuantizacion frente a BF16:
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -63,41 +62,42 @@ El autor no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, 
 | Q3_K_M | 5,31 GB | 0,051346 | 89,69% | 0,070909 | 90,91% | 0,038036 | 90,66% |
 | IQ3_M | 4,98 GB | 0,085897 | 87,25% | 0,127902 | 87,67% | 0,067227 | 88,11% |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+Velocidad medida en un Mac mini M4 de 32 GB con llama-bench 0.9.0 (b12110), Metal, archivo Q4_K_M:
+
+| Hardware | Runtime | Archivo | Prompt processing | Generacion | Contexto |
+|---|---|---|---|---|---|
+| Mac mini M4, 32 GB | llama-bench 0.9.0, Metal | Q4_K_M | pp512: 156,77 ± 0,12 tok/s | tg128: 15,16 ± 0,06 tok/s | profundidad 0 tokens |
+| Mac mini M4, 32 GB | llama-bench 0.9.0, Metal | Q4_K_M | pp512: 133,67 ± 0,08 tok/s | tg128: 13,64 ± 0,06 tok/s | profundidad 4096 tokens |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 4,98 GB (IQ3_M) y 11,44 GB (Q8_0) para el modelo de texto, mas 0,59 GB (mmproj Q8_0) o 0,87 GB (mmproj F16) para el proyector de vision.
-- GPU recomendadas segun el autor: RTX 4090 / RTX 3090 (24 GB) con Q8_0 a 32K de contexto; RTX 5090 (32 GB) con Q8_0 a 64K; RTX 6000 Ada, 2 x 24 GB, H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con Q8_0 a 128K.
-- Cabe en GPU de consumo: si; una RTX 4090 o 3090 ejecuta la Q8_0 completa con 32K de contexto, y las cuantizaciones Q4 o IQ3 dejan margen para contextos mayores o GPUs con menos memoria.
-- Plataformas unificadas: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256/512 GB) con Q8_0 a 128K.
-- Opciones de despliegue: llama.cpp (`llama-server` y `llama-mtmd-cli`) con CUDA, Metal o CPU. Requiere aplicar `llava-onevision.patch` sobre el commit `e4b620af19f02960dea7a3a81de7c5805aa3a333` de llama.cpp para habilitar el proyector de vision. El modelo base es compatible con endpoints (tag endpoints_compatible).
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: desde 4,98 GB (IQ3_M) hasta 11,44 GB (Q8_0) solo para el modelo de texto; anadir 0,59 GB (mmproj Q8_0) o 0,87 GB (mmproj F16) si se usa vision.
+- GPU recomendadas segun la model card: RTX 4090/3090 (24 GB) con Q8_0 y contexto 32K; RTX 5090 (32 GB) con contexto 64K; RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con contexto 128K.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q8_0 (32K) o RTX 5090 (64K); con cuantizaciones menores (Q4_K_M, 6,56 GB) cabe en GPUs de 8-12 GB.
+- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB), Mac Studio M5 Ultra (256/512 GB) con contexto 128K.
+- Opciones de despliegue: llama.cpp (compilado con `-DGGML_CUDA=ON` para NVIDIA, Metal en Apple Silicon o CPU), mediante `llama-server` y `llama-mtmd-cli`; requiere aplicar `llava-onevision.patch` en el commit indicado para la parte de vision.
+- Latencia y throughput medidos: en Mac mini M4 de 32 GB con Q4_K_M, 15,16 tok/s de generacion a profundidad 0 y 13,64 tok/s a profundidad 4096; prompt processing de 156,77 tok/s (pp512) a profundidad 0 y 133,67 tok/s a profundidad 4096. No se reportan mediciones en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa fiable. Como referencia estructural, se trata de un modelo multimodal de ~11B en formato GGUF con licencia Apache 2.0, lo que lo situa en la categoria de modelos vision-lenguaje ejecutables en local; sin embargo, no se aportan cifras de rendimiento frente a alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|
-| KORMo-Web-11B-GGUF | ~11B | hasta 128K | Apache 2.0 | GGUF | solo metricas de cuantizacion |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos de rendimiento del modelo base ni de modelos alternativos de la misma categoria, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo se posiciona en el segmento de modelos vision-lenguaje de aproximadamente 11 B de parametros con licencia Apache 2.0 y distribucion GGUF para llama.cpp; no obstante, no se aportan parametros, contexto ni benchmarks de alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo coreano e ingles; el rendimiento en castellano no esta documentado y probablemente sea limitado.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
-- Alucinacion: no se aportan datos sobre tasas de alucinacion; al tratarse de un modelo de agente web que interpreta capturas, los errores de percepcion visual pueden propagarse a acciones incorrectas.
-- Contexto: aunque la tabla del autor menciona hasta 128K, el contexto util real no esta validado con benchmarks; en GPUs de 24 GB el autor recomienda limitarse a 32K.
-- Dependencia de un parche de llama.cpp: la vision requiere aplicar `llava-onevision.patch` sobre un commit concreto; otras versiones o forks pueden no funcionar sin adaptacion.
-- Modo thinking por defecto: incrementa la latencia y el consumo de tokens; es necesario desactivarlo explicitamente para respuestas directas.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor solo indica que convirtio y cuantizo los pesos; conviene revisar la licencia y condiciones del modelo base KORMo-VL/KORMo-Web-11B.
-- Madurez: el repositorio tiene 0 likes y pocas actualizaciones (ultima el 2026-12-03); no hay evidencia de validacion independiente en produccion.
+- Idiomas limitados: solo se declaran coreano e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir descripciones inexactas de imagenes o contenido web; conviene validar sus salidas en tareas de agente.
+- Dependencia de un parche especifico de llama.cpp: la vision requiere `llava-onevision.patch` sobre el commit `e4b620af19f02960dea7a3a81de7c5805aa3a333`; otras versiones pueden no ser compatibles.
+- Perdida de fidelidad en cuantizaciones bajas: IQ3_M cae a 87,25% de top-1 en WikiText-2 frente a 98,30% de Q8_0; para produccion se recomienda Q5_K_M o superior.
+- Modo thinking activado por defecto: incrementa la latencia; debe desactivarse explicitamente si se requieren respuestas directas.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar el archivo LICENSE del repositorio y las condiciones del modelo base.
+- El repositorio no registra likes (0) y la informacion sobre el modelo base es escasa; conviene contrastar con la model card original de KORMo-VL/KORMo-Web-11B.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/Xylolabs/KORMo-Web-11B-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/KORMo-Web-11B-GGUF
 - Modelo base: https://huggingface.co/KORMo-VL/KORMo-Web-11B
 - Licencia: https://huggingface.co/Xylolabs/KORMo-Web-11B-GGUF/blob/main/LICENSE
 - llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/e4b620af19f02960dea7a3a81de7c5805aa3a333
-- Repositorio de Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Parche de vision: https://huggingface.co/Xylolabs/KORMo-Web-11B-GGUF/resolve/main/llava-onevision.patch
+- Repositorio Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Ergo-IQ2_S-GGUF es una cuantización GGUF de tipo IQ2_S calibrada con importance matrix (imatrix) del modelo Amazon Ergo, un transformer de mezcla de expertos (MoE) desarrollado por Amazon FMR. El modelo base cuenta con 1,105 billones de parámetros totales y 55.000 millones de parámetros activos, distribuidos en 64 capas con 256 expertos enrutados más un experto compartido, y una ventana de contexto de 1 millón de tokens. Esta versión cuantizada la publica el usuario Firworks y está pensada para ejecutarse en llama.cpp sobre hosts con menos de 512 GB de RAM de sistema.
+Ergo-IQ2_S-GGUF es una cuantización GGUF de tipo IQ2_S calibrada con importance matrix (imatrix) del modelo Amazon Ergo, un transformer de mezcla de expertos (MoE) desarrollado por Amazon FMR. El modelo base cuenta con 1,1 billones de parámetros totales, 55.000 millones de parámetros activos, 64 capas, 256 expertos enrutados más un experto compartido y una ventana de contexto de 1 millón de tokens. Esta versión cuantizada reduce el checkpoint original en mxfp8 a aproximadamente 361 GB distribuidos en 9 fragmentos GGUF, pensada para ejecutarse en hosts con menos de 512 GB de RAM de sistema.
 
-El interés de esta ficha radica en que permite ejecutar un modelo de escala billonaria en hardware de CPU convencional (o en configuraciones con poca VRAM), a costa de una cuantización muy agresiva de 2,5625 bits por peso en los expertos enrutados. La receta de precisión mixta mantiene en Q4_K, Q6_K o F32 las partes sensibles (cabecera de salida, embeddings, atención, expertos compartidos, routers y normas), de modo que el 98,3 % de los parámetros (unos 346,7 GB) queda en IQ2_S y el resto conserva mayor fidelidad.
+El problema que resuelve esta ficha es concreto: hacer viable la inferencia de un modelo de escala billón de parámetros en hardware sin GPUs de gran capacidad, mediante cuantización agresiva a 2,5625 bits por peso en los expertos enrutados (que concentran el 98,3% de los parámetros) manteniendo en mayor precisión las capas críticas para la estabilidad de logits (cabeza de salida en Q6_K, atenciones y expertos compartidos en Q4_K, routers y normas en F32).
 
-El resultado ocupa aproximadamente 361 GB repartidos en 9 shards GGUF, con una perplejidad verificada de 3,2706 ± 0,27149 sobre `calibration_datav3.txt` con caché KV en FP16. Es relevante ahora porque demuestra que un MoE de 1,1 billones de parámetros puede servirse en un solo host de CPU con llama.cpp, aunque con un throughput muy limitado (2,07 tokens/s en generación según la referencia del autor).
+La relevancia actual radica en que es una de las primeras cuantizaciones verificadas end-to-end en llama.cpp de un modelo MoE de esta magnitud, con perplejidad medida (3,2706 ± 0,27149 sobre calibration_datav3.txt con caché KV FP16) y con soporte de decodificación especulativa mediante el modelo borrador Ergo-dspark, que eleva el throughput en CPU de 2,0 a 3,2 tokens por segundo. Está orientada a generación de texto y código en inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida sliding-window (3:1, SWA de 512 tokens + 16 capas globales) |
-| Parámetros totales | 1.105.550.933.760 (1,1 billones) |
-| Parámetros activos | 55.000 millones (55B) |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantización | IQ2_S (imatrix) en expertos enrutados; Q6_K (imatrix) en cabecera de salida; Q4_K (imatrix) en atención, expertos compartidos y capa densa 0; Q4_K en embeddings; F32 en routers, biases, normas y escalas residuales |
+| Arquitectura | Transformer MoE con atención híbrida de ventana deslizante (3:1 SWA de 512 tokens + 16 capas globales) |
+| Parametros totales | 1.105.550.933.760 (1,1 billones) |
+| Parametros activos | 55.000 millones |
+| Longitud de contexto | 1.000.000 tokens (ventana nativa del modelo base); verificado en esta cuantización a 65.536 tokens |
+| Tipos de cuantizacion | IQ2_S (expertos enrutados, imatrix), Q6_K (cabeza de salida, imatrix), Q4_K (embeddings, atenciones, expertos compartidos, capa densa 0), F32 (routers, biases, normas, escalas residuales) |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Amazon Ergo Open Weight License (license: other) |
-| Formato de pesos | GGUF (9 shards, 1.149 tensores) |
+| Licencia | Amazon Ergo Open Weight License (amazon-ergo-open-weight-license) |
+| Formato de pesos | GGUF (9 fragmentos split, 1.149 tensores, ~361 GB / 336,41 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Amazon Ergo es un transformer de mezcla de expertos con 64 capas, 256 expertos enrutados y 1 experto compartido, con 55B parámetros activos de un total de 1,1 billones. Emplea una atención híbrida de ventana deslizante en proporción 3:1: la mayoría de capas usan SWA de 512 tokens y 16 capas son globales, lo que reduce drásticamente el coste de la caché KV (unos 4,3 GiB en FP16 para 65.536 tokens de contexto). El RoPE utiliza un `freq_base` de 1.000.000,0, coherente con el theta de la SWA.
+El modelo base Amazon Ergo es un transformer de mezcla de expertos con 64 capas, 256 expertos enrutados más un experto compartido y 55.000 millones de parámetros activos sobre un total de 1,1 billones. Emplea una atención híbrida con proporción 3:1 entre ventana deslizante de 512 tokens y capas globales (16 capas globales), lo que reduce drásticamente el coste de la caché KV: a 65.536 tokens de contexto con caché FP16 ocupa solo unos 4,3 GiB. El RoPE theta configurado es 1.000.000,0, coherente con el uso de SWA.
 
-Esta ficha corresponde a la cuantización, no al entrenamiento del modelo base. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos no están disponibles en la información proporcionada. Lo que sí se documenta es el proceso de cuantización: la imatrix se generó con una pasada forward completa de las 64 capas sobre `Amazon-FMR/Ergo-mxfp8` con 65.536 tokens (128 × 512) de `calibration_datav3.txt`, con una perplejidad de calibración de origen de 5,0981. Se cuantizó desde el checkpoint mxfp8 para evitar la doble cuantización MXFP4 → IQ2_S, y los pesos no enrutados se mantuvieron nativamente en BF16/F32. La verificación se realizó en `llama.cpp` master con el PR #33485 fusionado, sin necesidad de `--override-kv`.
+Esta cuantización concreta se generó a partir del checkpoint Amazon-FMR/Ergo-mxfp8 (no desde MXFP4, para evitar la doble cuantización) y se calibró con una importance matrix de 764 MiB y 383 entradas de tensor, obtenida de un forward pass completo de 64 capas sobre 65.536 tokens (128 × 512) de calibration_datav3.txt, con perplejidad de calibración de 5,0981 en el modelo fuente. La receta de precisión mixta mantiene los expertos enrutados en IQ2_S (2,5625 bpw, ~346,7 GB), la cabeza de salida en Q6_K (~1,76 GB), embeddings en Q4_K (~1,21 GB), atenciones y expertos compartidos en Q4_K (~10,5 GB) y routers, biases y normas en F32 (~1,1 GB). Incluye metadatos compatibles con upstream (nombre de tensor `ffn_post_shexp_norm.weight`) y requiere un build de llama.cpp con el PR #33485 fusionado en master.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat Jinja nativa (`--jinja`).
-- Razonamiento multi-paso y cadena de pensamiento (chain-of-thought), verificado en la model card con generación coherente.
-- Generación de código, con verificación de código Python exacto según el autor.
-- Etiquetas think para modos de razonamiento, según la plantilla nativa del modelo base.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible para esta cuantización.
-- Capacidades de agente y razonamiento multi-paso: el modelo base está orientado a coding y conversación, pero no se detallan en la model card.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto conversacional y razonamiento multi-paso con cadena de pensamiento verificada en vivo.
+- Generación de código Python exacta, verificada durante la validación de la cuantización.
+- Modelo especializado en coding según los tags del repositorio, con soporte de plantilla de chat Jinja nativa (`--jinja`).
+- Capacidad multilingüe limitada al inglés según la model card.
+- Ventana de contexto de hasta 1 millón de tokens en el modelo base, con caché KV muy eficiente gracias a la atención híbrida SWA.
+- Decodificación especulativa compatible mediante el modelo borrador Ergo-dspark (3,24B parámetros), con tasas de aceptación del 86,7%–90,5% en código.
+- Soporte de inferencia en llama.cpp vía llama-cli y llama-server, incluyendo despliegue en CPU multi-socket con numactl.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling explícito ni function calling.
 
 ## Casos de uso
 
-- Inferencia de un modelo de 1,1 billones de parámetros en un único host de CPU: con menos de 512 GB de RAM de sistema y llama.cpp, se puede servir el modelo sin GPUs de gran memoria, útil para experimentación e investigación en entornos con hardware limitado.
-- Evaluación de cuantizaciones extremas: sirve como referencia para estudiar el impacto de IQ2_S con imatrix en un MoE de gran escala, comparando perplejidad (3,2706) frente al checkpoint de origen (5,0981 en calibración).
-- Generación de código en pipelines por lotes: el modelo produce código Python verificado y puede integrarse en tareas de generación offline donde el throughput no sea crítico.
-- Razonamiento con contexto largo: la ventana de 1M tokens y la caché KV reducida (4,3 GiB en FP16 a 65.536 tokens) permiten analizar documentos extensos o repositorios completos en una sola pasada.
-- Prototipado de asistentes conversacionales en inglés: la plantilla Jinja y el soporte de llama-server permiten levantar un endpoint HTTP compatible con la API de OpenAI.
-- Investigación sobre atención híbrida SWA: el modelo permite medir el comportamiento de la ventana deslizante 3:1 en tareas de recuperación de información a larga distancia.
-- Despliegue en clústeres NUMA de doble socket: con `numactl --interleave=all` se reparten los 336 GiB de pesos entre controladores de memoria, un escenario realista para laboratorios con servidores Xeon antiguos.
+- Generación de código en pipelines de CI/CD: el modelo produce código Python verificado y puede integrarse en flujos de revisión automática o generación de parches, aprovechando su especialización en coding y la plantilla Jinja nativa para formatear prompts de sistema.
+- Asistencia a desarrolladores en entornos con RAM abundante y sin GPU: un host con menos de 512 GB de RAM puede servir el modelo con llama-server, ofreciendo un asistente de código local sin dependencia de la nube.
+- Procesamiento de repositorios completos: con contexto de hasta 1 millón de tokens en el modelo base y caché KV de solo ~4,3 GiB a 65.536 tokens, es adecuado para tareas de análisis de codebases extensas, resumen de documentación o respuesta a preguntas sobre múltiples ficheros.
+- Razonamiento multi-paso con cadena de pensamiento: útil para depuración guiada, explicación de trazas de error o planificación de refactorizaciones, gracias a la coherencia de razonamiento verificada en la release.
+- Despliegue en clústeres CPU de bajo coste: con 2,07 t/s en generación y 8,74 t/s en prefill sobre 2× Intel Xeon E5-2690 v3, encaja en entornos batch donde el throughput no es crítico pero sí el coste por token.
+- Aceleración con decodificación especulativa: combinando con Ergo-dspark-Q4_K_M se alcanza un +60% de velocidad sin pérdida, adecuado para servir código en producción sobre CPU con latencia aceptable.
+- Investigación y evaluación de modelos MoE a gran escala: permite estudiar el comportamiento de un MoE de 1,1T en hardware asequible, con perplejidad reproducible y calibración imatrix documentada.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Condiciones |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| Perplejidad (FP16 KV, 2 chunks / 1.024 tokens) | 3,2706 ± 0,27149 | `llama-perplexity`, `calibration_datav3.txt`, `-c 512 -b 512 -fa on` |
-| Perplejidad chunk 1 (FP16 KV) | 4,3186 | misma configuración |
-| Perplejidad chunk 1 (KV q8_0) | 4,3449 ± 0,59503 | misma configuración |
-| Perplejidad de calibración del origen | 5,0981 | `Amazon-FMR/Ergo-mxfp8` |
-| Prefill `pp512` | 8,74 t/s | 2× Intel Xeon E5-2690 v3, DDR4, dual-NUMA, `-t 32 --poll 50 -fa on` |
-| Generación `tg32` | 2,07 t/s | misma configuración |
+| Perplejidad (FP16 KV cache) | 3,2706 ± 0,27149 | calibration_datav3.txt, 1.024 tokens, `-c 512 -b 512 -fa on` |
+| Perplejidad (q8_0 KV cache) | 4,3449 ± 0,59503 | chunk 1 |
+| Perplejidad de calibración (modelo fuente) | 5,0981 | Amazon-FMR/Ergo-mxfp8, 65.536 tokens |
+| Prefill (pp512) | 8,74 t/s | 2× Intel Xeon E5-2690 v3, DDR4, dual-NUMA interleaved, `-t 32 --poll 50 -fa on` |
+| Generación (tg32) | 2,07 t/s | mismas condiciones |
+| Generación con Ergo-dspark-Q4_K_M | 3,2 t/s (+60%) | aceptación 86,7%–90,5% en código, CPU-only |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica directamente; el modelo está pensado para RAM de sistema. Los pesos ocupan unos 361 GB (336,41 GiB) en disco y en memoria.
-- RAM de sistema recomendada: menos de 512 GB, con margen para el sistema operativo y la caché KV.
-- GPU recomendadas: no disponibles; la verificación del autor es CPU-only. Para uso con GPU haría falta un conjunto de GPUs con al menos 361 GB de VRAM agregada, algo no documentado.
-- ¿Cabe en GPU de consumo? No. Ni siquiera en una RTX 4090 (24 GB) ni en configuraciones multi-GPU convencionales.
-- Opciones de despliegue: llama.cpp (requiere el PR #33485 fusionado en master), `llama-server`, `llama-cli`, `llama-perplexity`. No se documenta soporte para vLLM, TGI u Ollama.
-- Latencia y throughput: 8,74 t/s de prefill y 2,07 t/s de generación en el hardware de referencia (2× Xeon E5-2690 v3). En hosts con más núcleos o memoria más rápida el rendimiento podría ser superior, pero no hay datos.
-- Caché KV: unos 4,3 GiB en FP16 para 65.536 tokens gracias a la SWA 3:1.
+- VRAM/RAM estimada para inferencia: ~361 GB (336,41 GiB) de pesos en RAM de sistema; diseñado para hosts con menos de 512 GB de RAM.
+- Caché KV: ~4,3 GiB a 65.536 tokens con FP16, gracias a la atención híbrida SWA; el modelo base soporta hasta 1M de contexto.
+- GPU recomendadas: no se documentan en la información disponible; la verificación se realizó íntegramente en CPU.
+- Cabe en GPU consumer: no de forma práctica, dado el tamaño de 361 GB; requiere múltiples GPUs de gran capacidad o CPU.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server) con PR #33485 fusionado; soporta `--jinja`, `-fa on` y decodificación especulativa con `--spec-type draft-dspark`.
+- Latencia y throughput estimados: 8,74 t/s en prefill y 2,07 t/s en generación sobre 2× Xeon E5-2690 v3; 3,2 t/s con decodificación especulativa.
+- En hosts dual-socket se recomienda `numactl --interleave=all` para repartir los 336 GiB entre ambos controladores de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ergo-IQ2_S-GGUF (esta ficha) | 1,1 B / 55B | 1M | GGUF IQ2_S | Amazon Ergo Open Weight License | Hugging Face, llama.cpp |
-| Amazon-FMR/Ergo-mxfp8 | 1,1 B / 55B | 1M | MXFP8 | Amazon Ergo Open Weight License | Hugging Face |
-| Amazon-FMR/Ergo | 1,1 B / 55B | 1M | safetensors | Amazon Ergo Open Weight License | Hugging Face |
-
-No se dispone de datos de benchmarks de modelos comparables de la misma categoría en la información proporcionada, por lo que la comparación de rendimiento no está disponible.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (MoE de billón de parámetros con cuantización GGUF) con datos de parámetros, contexto, rendimiento y licencia que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Cuantización muy agresiva: los expertos enrutados están en IQ2_S (2,5625 bpw), lo que introduce pérdida de calidad frente al checkpoint mxfp8; la perplejidad de 3,2706 no es directamente comparable con la de origen (5,0981 en un conjunto distinto).
-- Solo inglés: el campo `language` declara únicamente `en`; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluación específica de factualidad en la información disponible.
-- Sesgos: no documentados en la model card; se desconoce la composición del dataset de entrenamiento.
-- Licencia restrictiva: la Amazon Ergo Open Weight License no es una licencia de código abierto estándar; es necesario revisar los términos para uso comercial.
-- Requiere una versión específica de llama.cpp (PR #33485 fusionado); versiones anteriores no cargarán el modelo.
-- Throughput muy bajo en CPU (2,07 t/s), no apto para aplicaciones interactivas en tiempo real sin hardware de gama alta.
-- La verificación se limita a razonamiento y generación de Python; no hay pruebas de tool calling ni de agentes.
-- El repo ocupa 723,3 GB, aunque el conjunto de shards cargable es de unos 361 GB; hay que prever espacio en disco suficiente.
+- Idiomas: solo inglés; no hay soporte multilingüe documentado.
+- Licencia: Amazon Ergo Open Weight License, con posibles restricciones para uso comercial; es necesario revisar el texto completo en el enlace de licencia antes de desplegar en producción.
+- Riesgo de alucinación: inherente a los modelos generativos; la cuantización IQ2_S a 2,5625 bpw puede degradar la fidelidad en comparación con el checkpoint original en mxfp8, aunque la perplejidad medida (3,2706) es baja.
+- Requisito de build específico: necesita llama.cpp con el PR #33485 fusionado en master; builds anteriores no cargarán el modelo.
+- Caché KV del modelo borrador: al usar Ergo-dspark es obligatorio pasar `-ctkd bf16 -ctvd bf16`, ya que las proyecciones V de la capa 4 desbordan la caché FP16 por defecto (>65.504).
+- Rendimiento en CPU: 2,07 t/s en generación es bajo para aplicaciones interactivas; el uso en producción requiere decodificación especulativa o aceptar latencias altas.
+- Hardware: 361 GB de pesos exigen hosts con gran cantidad de RAM; no es viable en estaciones de trabajo convencionales.
+- Contexto verificado: aunque el modelo base soporta 1M de tokens, la verificación de esta cuantización se realizó a 65.536 tokens; no se documenta el comportamiento a contextos mayores.
+- Sesgos: no se documentan sesgos específicos en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Firworks/Ergo-IQ2_S-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Firworks/Ergo-IQ2_S-GGUF
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo
-- Checkpoint de origen de la cuantización: https://huggingface.co/Amazon-FMR/Ergo-mxfp8
+- Checkpoint fuente de la cuantización: https://huggingface.co/Amazon-FMR/Ergo-mxfp8
+- Modelo borrador para decodificación especulativa: https://huggingface.co/Firworks/Ergo-dspark-GGUF
 - Licencia: https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md
-- PR de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33485
+- PR de llama.cpp con soporte de Ergo: https://github.com/ggml-org/llama.cpp/pull/33485

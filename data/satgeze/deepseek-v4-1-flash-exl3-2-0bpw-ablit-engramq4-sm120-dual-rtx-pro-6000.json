@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Diki app : r/learnpolish - Reddit",
-      "url": "https://www.reddit.com/r/learnpolish/comments/pnzyjl/diki_app/",
-      "snippet": "Sep 14, 2021 · Diki app Hey, is this the best quick translator for mobile (EN - PL and vice-versa)? It can translate words depending on …"
-    },
-    {
-      "title": "TWERKCOMPILATION - Reddit",
-      "url": "https://www.reddit.com/r/TWERKCOMPILATION/about/",
-      "snippet": "r/TWERKCOMPILATION: Twerking compilation videos 🍆🍆🍑🍑🍑 #followin youtube"
-    },
-    {
-      "title": "①.この部屋は水も出「1.なくて 2.ないで」、電気も使えません。",
-      "url": "https://zh.hinative.com/questions/27355002",
-      "snippet": "①.この部屋は水も出「1.なくて 2.ないで」、電気も使えません。 中国の教科書に「なくてとないでは並列を表す時に意味はほぼ同 …"
-    },
-    {
-      "title": "all subreddits • r/all",
-      "url": "https://www.reddit.com/r/all-do/",
-      "snippet": "Reddit gives you the best of the internet in one place. Get a constantly updating feed of breaking news, fun stories, pics, memes, and …"
-    },
-    {
-      "title": "ahoylistnet - Reddit",
-      "url": "https://www.reddit.com/r/ahoylistnet/",
-      "snippet": "We made a simple index site that lists streaming, anime, torrent, live TV, sports, music, ebook, and other piracy-related sites in one …"
-    }
-  ]
+  "sources": []
 }

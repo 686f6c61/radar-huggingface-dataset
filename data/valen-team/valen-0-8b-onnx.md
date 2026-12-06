@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Valen-0.8B-ONNX es la variante en formato ONNX del modelo Valen-0.8B, desarrollado por Valen-Team. Se trata de un modelo multimodal de 0,8 mil millones de parámetros orientado a la toma de decisiones estructuradas: clasificación de tickets, cribado de imágenes, etiquetado de vídeo y decisiones de tipo sí/no con probabilidades asociadas. El modelo acepta texto, imagen y vídeo como entradas y devuelve categorías, probabilidades y puntuaciones en lugar de texto libre, lo que lo hace adecuado para integrarse en flujos de trabajo automatizados.
+Valen-0.8B-ONNX es la variante en formato ONNX de Valen-0.8B, un modelo multimodal (texto, imagen y vídeo) de 0,8 mil millones de parámetros desarrollado por Valen-Team. Su propósito no es la generación libre de texto, sino la toma de decisiones estructurada: devuelve categorías, probabilidades sí/no y puntuaciones para tareas como enrutado de tickets, cribado de imágenes o etiquetado de vídeo. Esta orientación a la salida estructurada lo diferencia de los modelos conversacionales de propósito general.
 
-La relevancia de esta variante ONNX radica en su despliegue sin GPU: la inferencia en Python utiliza ONNX Runtime sin requerir PyTorch ni Transformers, y también puede embeberse en aplicaciones Node.js mediante un SDK JavaScript. El modelo base Valen-0.8B se distribuye bajo licencia Apache 2.0 y soporta inglés y chino. El repositorio ocupa 10,4 GB e incluye componentes de visión además de los pesos de texto.
+La versión ONNX está pensada para desplegarse en CPU mediante ONNX Runtime (sin PyTorch ni Transformers) o para incrustarse en aplicaciones Node.js, con procesamiento local y funcionamiento offline una vez descargados los pesos. El repositorio ocupa 10,4 GB e incluye los componentes de visión; el peso FP32 completo declarado es de 3,505 GB y el pico de RSS en CPU para texto se mide en 2,76 GiB, excluyendo visión.
 
-Según la model card, existe una versión posterior, Valen-Decision-1.5-0.8B-ONNX, publicada como sucesora. El modelo está pensado para prototipos locales y equipos de sobremesa: el pico de RSS medido en CPU Linux para texto es de 2,76 GiB, y la descarga FP32 completa es de 3,505 GB.
+Es relevante ahora porque cubre un nicho poco atendido: modelos pequeños, multimodales y con salida determinista para automatización de flujos, ejecutables sin GPU. La model card indica además que existe una versión más reciente, Valen-Decision-1.5-0.8B-ONNX, lo que conviene tener en cuenta antes de adoptarlo en un proyecto nuevo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal con soporte de texto, imagen y vídeo; código personalizado, requiere `trust_remote_code`) |
-| Parametros totales | 0,8 mil millones (0.8B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo multimodal texto-imagen-vídeo; familia valen_qwen) |
+| Parámetros totales | 0,8B (aproximadamente 800 millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F32 y Q8_0 (variantes nativas/GGUF cualificadas); ONNX q8-mlp; Q4/Q5 de GGUF no superaron los controles de calidad |
+| Tipos de cuantización | ONNX q8-mlp (variante cuantizada); F32; los pesos nativos admiten F32 y Q8_0 cualificados; Q4/Q5 de GGUF no superaron los controles de calidad |
 | Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (variante del modelo base Valen-0.8B; también existen nativo y GGUF) |
+| Formato de pesos | ONNX (con variante WebGPU para navegador); la familia también ofrece GGUF y pesos nativos |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del transformer ni la composición del dataset de entrenamiento. El modelo se presenta como multimodal, con procesamiento de texto, imagen y vídeo, y está especializado en producir salidas estructuradas (categorías, probabilidades sí/no y puntuaciones) en lugar de generación de texto libre. El repositorio incluye código personalizado (`custom_code`), por lo que la carga requiere confiar en código remoto.
+La información disponible no detalla la arquitectura interna más allá de las etiquetas de la familia `valen_qwen` y del pipeline `image-text-to-text`, que confirma entrada multimodal de imagen y texto con salida de texto. El modelo se presenta como multimodal con soporte de vídeo, aunque la model card advierte que los GGUF precompilados 0.1.0 no compilan soporte directo de vídeo y que las pruebas históricas de vídeo con compilación desde fuente no cualifican el paquete precompilado. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-No se han publicado en la información proporcionada datos sobre número de tokens de entrenamiento, composición del corpus, ni sobre etapas de RLHF o DPO. La model card menciona dos formatos de petición soportados, "Decisions" y "SystemOne", y señala que las variantes GGUF Q4/Q5 no superaron los controles de calidad, recomendándose únicamente F32 y Q8_0 para el runtime GGUF. Tampoco se indica compatibilidad con llama.cpp u Ollama oficiales sin modificar.
+La innovación destacable no está en la arquitectura sino en el formato de interacción: el modelo admite dos formatos de petición, Decisions y SystemOne, orientados a producir salidas estructuradas (categorías, probabilidades y puntuaciones) en lugar de texto libre. La distribución ONNX permite ejecución en CPU con ONNX Runtime sin dependencia de PyTorch o Transformers, y existe una variante WebGPU para aplicaciones de navegador. La model card menciona además controles de calidad por variante de precisión, con solo F32 y Q8_0 recomendados.
 
 ## Capacidades
 
-- Toma de decisiones estructuradas sobre texto, imagen y vídeo: devuelve categorías, probabilidades sí/no y puntuaciones.
-- Clasificación y enrutamiento de tickets de soporte.
-- Cribado de imágenes de producto.
-- Etiquetado y clasificación de vídeo.
-- Soporte de dos formatos de petición: "Decisions" y "SystemOne".
-- Inferencia local en CPU mediante ONNX Runtime, sin PyTorch ni Transformers.
-- Despliegue embebido en aplicaciones Node.js mediante SDK JavaScript.
-- Variante WebGPU para aplicaciones de navegador (0.8B WebGPU).
-- Procesamiento local de las entradas, con funcionamiento offline desde caché una vez descargado el modelo.
-- Idiomas: inglés y chino.
+- Toma de decisiones multimodal sobre texto, imagen y vídeo, con salida de categorías, probabilidades sí/no y puntuaciones.
+- Salida estructurada mediante los formatos de petición Decisions y SystemOne.
+- Procesamiento de imagen para cribado y clasificación.
+- Etiquetado y clasificación de vídeo (con las salvedades de la model card sobre el paquete GGUF precompilado).
+- Ejecución local offline una vez descargados los pesos, con procesamiento local de las entradas.
+- Despliegue en CPU mediante ONNX Runtime y en Node.js mediante el SDK de JavaScript.
+- Variante WebGPU para ejecución en navegador (solo 0.8B).
+- Soporte de inglés y chino.
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso ni modo thinking.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo clasifica el texto entrante en categorías y devuelve probabilidades, lo que permite derivar automáticamente cada ticket al equipo adecuado según umbrales de confianza configurables.
-- Cribado de imágenes de producto: se usa para aceptar o rechazar imágenes en catálogos de e-commerce aplicando políticas de incertidumbre sobre las puntuaciones devueltas, tal como se documenta en el cookbook oficial.
-- Etiquetado de vídeo: clasificación de clips con categorías y puntuaciones para moderación o catalogación, ejecutable en CPU sin GPU.
-- Servicio Python en CPU: despliegue de un microservicio de decisión con ONNX Runtime, sin dependencias de PyTorch, adecuado para entornos con recursos limitados (pico de RSS de 2,76 GiB para texto).
-- Integración en aplicaciones Node.js: embebido de la inferencia directamente en el backend JavaScript mediante el SDK oficial, evitando un servicio separado.
-- Prototipado local sin GPU: evaluación de flujos de decisión en equipos de sobremesa antes de escalar a los modelos 2B o 4B.
-- Aplicaciones de navegador: uso de la variante WebGPU del 0.8B para inferencia en cliente sin backend.
-- Decisiones en juegos y entornos estructurados: la model card incluye una demostración de decisiones en Sokoban.
+- Enrutado de tickets de soporte: el modelo recibe el texto del ticket y devuelve la categoría y una puntuación de confianza, lo que permite asignarlo automáticamente a un equipo. La model card incluye un tutorial específico de ticket routing en su Cookbook.
+- Cribado de imágenes de producto: se envían imágenes a la API local y el modelo devuelve decisiones de aceptación o rechazo con probabilidad, útil en pipelines de moderación o control de calidad de catálogo.
+- Etiquetado de vídeo: clasificación de clips con categorías predefinidas para indexación de archivos o generación de metadatos, siempre que se use una variante con soporte de vídeo cualificado.
+- Servicio Python en CPU sin GPU: despliegue de una API interna con ONNX Runtime en hardware convencional, con un pico de RSS de texto de 2,76 GiB para el modelo 0.8B.
+- Inferencia incrustada en aplicaciones Node.js: uso del SDK de JavaScript para clasificar entradas dentro de una aplicación web o servicio backend sin infraestructura adicional.
+- Aplicaciones de navegador con WebGPU: la variante 0.8B permite ejecutar el modelo en el cliente, procesando las entradas localmente sin enviarlas a un servidor.
+- Prototipado rápido sin descarga de pesos: la API HTTP gratuita y la demo web permiten evaluar el comportamiento del modelo antes de comprometerse con el despliegue local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card únicamente aporta métricas de memoria medidas en CPU Linux para la entrada de texto (excluyendo visión): pico de RSS de 2,76 GiB para el 0.8B, 5,98 GiB para el 2B y 14,74 GiB para el 4B. También indica que las cifras de tamaño de descarga no equivalen a requisitos de RAM y que no se promete rendimiento no medido.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a las evaluaciones del modelo nativo Valen-4B para comparar resultados entre tamaños, pero no incluye cifras en esta ficha. Sí se aportan métricas de memoria medidas: pico de RSS en CPU para texto de 2,76 GiB (0.8B), 5,98 GiB (2B) y 14,74 GiB (4B), excluyendo visión.
 
 ## Requisitos de hardware
 
-- VRAM: no requerida para la ruta ONNX en CPU; para GPU se menciona Python ONNX CUDA como opción de despliegue, sin cifras de VRAM publicadas.
-- Memoria RAM en CPU: pico de RSS de 2,76 GiB para texto en el 0.8B; imágenes, vídeo y entradas largas requieren más memoria.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no se aportan datos específicos; el modelo está diseñado principalmente para CPU y navegador.
-- Despliegue: ONNX Runtime (Python, sin PyTorch ni Transformers), SDK JavaScript para Node.js, variante WebGPU para navegador, Python ONNX CUDA para GPU, runtime GGUF personalizado para servicios C++ en Linux CPU y SGLang/vLLM para despliegue nativo en GPU.
-- Latencia y throughput: no disponible.
-- Descarga FP32 completa: 3,505 GB (incluye componentes de visión).
+- VRAM: no se especifica requisito de VRAM; el modelo está diseñado para ejecución en CPU sin GPU.
+- Memoria RAM: pico de RSS en CPU para texto de 2,76 GiB en el 0.8B; imágenes, vídeo y entradas más largas requieren más memoria.
+- GPU recomendadas: no disponibles; la model card menciona despliegue en GPU mediante plugins nativos o Python ONNX CUDA, sin listar modelos concretos.
+- GPU de consumo: no se documenta compatibilidad específica con RTX 4090 u otras tarjetas de consumo.
+- Despliegue: SDK de Python (`valen-sdk[onnx]` 0.2.0) con ONNX Runtime, SDK de JavaScript para Node.js, variante WebGPU para navegador; para servicios C++ en Linux se ofrece GGUF con el runtime propio de Valen; para GPU, pesos nativos con plugins o SGLang/vLLM según la guía de versiones.
+- Latencia y throughput: no se publican cifras medidas; la model card indica explícitamente que no se promete rendimiento no medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formatos | Licencia | Notas |
-|---|---|---|---|---|---|
-| Valen-0.8B-ONNX | 0,8B | no disponible | ONNX (también nativo y GGUF) | Apache 2.0 | Multimodal de decisión estructurada, CPU-first |
-| Valen-2B-ONNX | 2B | no disponible | ONNX | Apache 2.0 (según modelo base) | Misma familia, mayor presupuesto de memoria (5,98 GiB RSS en texto) |
-| Valen-4B-ONNX | 4B | no disponible | ONNX | Apache 2.0 (según modelo base) | Misma familia, orientado a estaciones de trabajo (14,74 GiB RSS en texto) |
-| Valen-Decision-1.5-0.8B-ONNX | 0,8B | no disponible | ONNX | no disponible | Versión sucesora recomendada por el autor |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparación más directa posible es dentro de la propia familia Valen:
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a modelos de otras familias.
+| Modelo | Parámetros | Descarga FP32 | Pico RSS CPU (texto) | Licencia |
+|---|---|---|---|---|
+| Valen-0.8B-ONNX | 0,8B | 3,505 GB | 2,76 GiB | Apache 2.0 |
+| Valen-2B-ONNX | 2B | 8,948 GB | 5,98 GiB | Apache 2.0 |
+| Valen-4B-ONNX | 4B | 18,253 GB | 14,74 GiB | Apache 2.0 |
+
+Para alternativas de otros desarrolladores con la misma tarea (clasificación multimodal con salida estructurada): no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en decisiones estructuradas; no está pensado como generador de texto libre general.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- Longitud de contexto no especificada, lo que impide planificar entradas largas con garantías.
-- Las variantes GGUF Q4/Q5 no superaron los controles de calidad; solo F32 y Q8_0 están cualificadas para ese runtime.
-- No se reclama compatibilidad con llama.cpp u Ollama oficiales sin modificar.
-- El paquete GGUF precompilado 0.1.0 no compila soporte directo de vídeo; las pruebas de vídeo con compilación desde fuente no cualifican el paquete precompilado.
-- Requiere `trust_remote_code` por el código personalizado del repositorio, lo que implica revisar el código antes de ejecutarlo en producción.
-- Las cifras de memoria publicadas son picos de texto en CPU Linux y excluyen visión; imágenes y vídeo consumen más.
-- Existe una versión posterior (Valen-Decision-1.5-0.8B-ONNX) que el autor recomienda como punto de partida.
-- Riesgo de alucinación y sesgos: no documentado en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las notas de licencia de medios y procedencia citadas en el cookbook.
+- El modelo está orientado a decisiones estructuradas, no a generación libre de texto conversacional; usarlo como chatbot general no es su propósito declarado.
+- Solo soporta inglés y chino; no se documenta soporte de castellano.
+- No se especifica la longitud de contexto, lo que dificulta planificar entradas largas.
+- Los GGUF Q4 y Q5 no superaron los controles de calidad; solo se recomiendan F32 y Q8_0 en las variantes cualificadas.
+- El paquete GGUF precompilado 0.1.0 no compila soporte directo de vídeo; las pruebas de vídeo históricas con compilación desde fuente no cualifican el binario precompilado.
+- No se declara soporte en llama.cpp u Ollama oficiales sin modificaciones.
+- Existe una versión más reciente (Valen-Decision-1.5-0.8B-ONNX) recomendada por el propio autor, por lo que esta versión puede quedar desactualizada.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al tratarse de un modelo de clasificación, los errores se manifestarán como categorías o probabilidades incorrectas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las notas de licencia de los componentes de visión y de los medios de ejemplo citadas en el Cookbook.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Valen-Team/Valen-0.8B-ONNX
 - Modelo base: https://huggingface.co/Valen-Team/Valen-0.8B
-- Versión sucesora: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B-ONNX
+- Versión más reciente: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B-ONNX
 - Variante 2B: https://huggingface.co/Valen-Team/Valen-2B-ONNX
 - Variante 4B: https://huggingface.co/Valen-Team/Valen-4B-ONNX
-- Evaluaciones nativas: https://huggingface.co/Valen-Team/Valen-4B#evaluation
-- Demo web y API gratuita: https://valen-team.github.io/
-- Cookbook oficial: https://valen-team.github.io/cookbook/
-- Guía de elección de versión: https://valen-team.github.io/docs/valen/choosing/
-- Validación y rendimiento: https://valen-team.github.io/cookbook/validation/
-- SDK Python: https://github.com/valen-team/valen-sdk-python
-- SDK JavaScript: https://github.com/valen-team/valen-sdk-js
+- Evaluaciones del modelo nativo: https://huggingface.co/Valen-Team/Valen-4B#evaluation
+- SDK de Python: https://github.com/valen-team/valen-sdk-python
+- SDK de JavaScript: https://github.com/valen-team/valen-sdk-js
 - Repositorio del proyecto: https://github.com/Valen-Team/Valen
+- Demo web y API gratuita: https://valen-team.github.io/
+- Cookbook: https://valen-team.github.io/cookbook/
+- Guía de selección de versión: https://valen-team.github.io/docs/valen/choosing/
+- Validación y rendimiento: https://valen-team.github.io/cookbook/validation/

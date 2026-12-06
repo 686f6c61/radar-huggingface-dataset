@@ -1,0 +1,127 @@
+{
+  "schema": 2,
+  "id": "christianengel/rerank-mini-68m",
+  "slug": "christianengel-rerank-mini-68m",
+  "author": "christianengel",
+  "url": "https://huggingface.co/christianengel/rerank-mini-68m",
+  "created_at": "2026-12-06T13:10:10.000Z",
+  "updated_at": "2026-12-06T13:11:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "onnx",
+    "safetensors",
+    "gguf",
+    "modernbert",
+    "text-classification",
+    "reranker",
+    "cross-encoder",
+    "information-retrieval",
+    "rag",
+    "ettin",
+    "long-context",
+    "llama.cpp",
+    "transformers.js",
+    "text-ranking",
+    "en",
+    "base_model:jhu-clsp/ettin-encoder-68m",
+    "base_model:quantized:jhu-clsp/ettin-encoder-68m",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 68407809,
+  "parameters_human": "68.4M",
+  "storage_bytes": 1046097452,
+  "storage_human": "1.0 GB",
+  "context_length": 8192,
+  "base_model": "jhu-clsp/ettin-encoder-68m",
+  "formats": [
+    "gguf",
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Standard Full BEIR (5 Tasks, 2,321 Queries, BM25 Top-100)",
+      "dataset": "BEIR (SciFact, NFCorpus, FiQA2018, TREC-COVID, SCIDOCS)",
+      "metric": "Mean NDCG@10",
+      "value": 0.4807
+    },
+    {
+      "task": "Standard Full BEIR (5 Tasks, 2,321 Queries, BM25 Top-100)",
+      "dataset": "BEIR (SciFact, NFCorpus, FiQA2018, TREC-COVID, SCIDOCS)",
+      "metric": "SciFact NDCG@10",
+      "value": 0.7526
+    },
+    {
+      "task": "Standard Full BEIR (5 Tasks, 2,321 Queries, BM25 Top-100)",
+      "dataset": "BEIR (SciFact, NFCorpus, FiQA2018, TREC-COVID, SCIDOCS)",
+      "metric": "NFCorpus NDCG@10",
+      "value": 0.3433
+    },
+    {
+      "task": "Standard Full BEIR (5 Tasks, 2,321 Queries, BM25 Top-100)",
+      "dataset": "BEIR (SciFact, NFCorpus, FiQA2018, TREC-COVID, SCIDOCS)",
+      "metric": "FiQA2018 NDCG@10",
+      "value": 0.3654
+    },
+    {
+      "task": "Standard Full BEIR (5 Tasks, 2,321 Queries, BM25 Top-100)",
+      "dataset": "BEIR (SciFact, NFCorpus, FiQA2018, TREC-COVID, SCIDOCS)",
+      "metric": "TREC-COVID NDCG@10",
+      "value": 0.7554
+    },
+    {
+      "task": "Standard Full BEIR (5 Tasks, 2,321 Queries, BM25 Top-100)",
+      "dataset": "BEIR (SciFact, NFCorpus, FiQA2018, TREC-COVID, SCIDOCS)",
+      "metric": "SCIDOCS NDCG@10",
+      "value": 0.187
+    },
+    {
+      "task": "Locked 13-Dataset Reranking (BEIR + Code + 8K Long-Context)",
+      "dataset": "rerank-mini Locked 13-Dataset Suite",
+      "metric": "Overall Macro NDCG@10",
+      "value": 0.6623
+    },
+    {
+      "task": "Locked 13-Dataset Reranking (BEIR + Code + 8K Long-Context)",
+      "dataset": "rerank-mini Locked 13-Dataset Suite",
+      "metric": "NanoBEIR Mean NDCG@10",
+      "value": 0.6123
+    },
+    {
+      "task": "Locked 13-Dataset Reranking (BEIR + Code + 8K Long-Context)",
+      "dataset": "rerank-mini Locked 13-Dataset Suite",
+      "metric": "Code Mean NDCG@10",
+      "value": 0.6492
+    },
+    {
+      "task": "Locked 13-Dataset Reranking (BEIR + Code + 8K Long-Context)",
+      "dataset": "rerank-mini Locked 13-Dataset Suite",
+      "metric": "Long-Context (4K-8K) Mean NDCG@10",
+      "value": 0.7255
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "fatimauswa/pulmolens-densenet-121",
+  "slug": "fatimauswa-pulmolens-densenet-121",
+  "author": "fatimauswa",
+  "url": "https://huggingface.co/fatimauswa/pulmolens-densenet-121",
+  "created_at": "2026-12-06T17:27:05.000Z",
+  "updated_at": "2026-12-06T17:27:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PulmoLens: A Framework Combining Visual Reasoning for ...",
+      "url": "http://go/v1/AQV4dprW1mWlaxWbIAHnzSdUwW3XcsAYodh0yD84gjDxp9MZsBoDH8E8U9XD8BpSsBxKZXqtq3N82p4rm6mYI8hKN8DK8t2iC5szM5gXSiyk0R0N9kvzM_52fRnOtzmXjrH3QQ_4_P3QXr0klVw3G7cvyKWscNjp-Nbi7GAyMr3NQvPjbtEFogEjQB3dAqtmB_DdTuyn1aKFws8cqbTAJAX0BBM_6Z0sdoBbFbUB1McA",
+      "snippet": "The deep learning component is implemented using · PoTorch, where DenseNet121 serves as the core CNN model."
+    }
+  ]
+}

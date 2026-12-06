@@ -2,50 +2,49 @@
 
 ## Resumen
 
-simi-i1-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo Stanley03/simi, un modelo de lenguaje de aproximadamente 8.950 millones de parametros (8,95B) publicado bajo licencia Apache 2.0. Las cuantizaciones han sido generadas por mradermacher, un conocido creador de quants de la comunidad, empleando el metodo imatrix (importance matrix) para preservar mejor la calidad en tasas de compresion bajas. El modelo base deriva, segun la propia model card, de Qwen3.5-9B, y esta marcado con las etiquetas heretic, uncensored, decensored y abliterated, lo que indica que ha sido modificado para eliminar los mecanismos de rechazo y censura del modelo original.
+simi-i1-GGUF es la version cuantizada en formato GGUF del modelo Stanley03/simi, un modelo de lenguaje de aproximadamente 8.950 millones de parametros (8,95 B) segun los pesos en safetensors. La cuantizacion la firma mradermacher, un conocido publicador de quants para la comunidad, y esta pensada para ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. El modelo base deriva, segun la propia model card, de Qwen3.5-9B (la licencia enlazada apunta al repositorio de Qwen), y ha sido sometido a un proceso de "abliteration" o decensurado, como indican las etiquetas heretic, uncensored, decensored y abliterated.
 
-El modelo se distribuye exclusivamente en formato GGUF, pensado para su uso con llama.cpp y herramientas compatibles como Ollama o LM Studio, y esta orientado a inferencia local en hardware de consumo. La model card menciona que se trata de un modelo de vision, aunque los ficheros mmproj (proyector multimodal) se alojan en el repositorio estatico separado, no en este. El idioma declarado es unicamente ingles.
+El interes de esta ficha reside en dos factores. Primero, la disponibilidad de un abanico muy amplio de cuantizaciones (desde IQ1_S de 3,0 GB hasta Q6_K de 7,5 GB) generadas con imatrix, lo que permite ajustar el equilibrio entre calidad y VRAM. Segundo, su naturaleza de modelo "uncensored" orientado a casos donde el filtrado excesivo del modelo base resulta un obstaculo. La model card es escasa en detalles tecnicos: no documenta contexto, datos de entrenamiento ni benchmarks.
 
-La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo de ~9B en GPUs de consumo con cuantizaciones que van desde ~3,1 GB (IQ1_M) hasta ~7,5 GB (Q6_K), con la advertencia de que las variantes mas agresivas degradan notablemente la calidad.
+Conviene subrayar que la informacion disponible procede casi exclusivamente de la model card del cuantizador (mradermacher), que apenas describe el modelo en si. Los datos sobre arquitectura, entrenamiento y rendimiento del modelo base Stanley03/simi no estan publicados en la informacion proporcionada y se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B, segun license_link de la model card) |
-| Parametros totales | 8.953.803.264 (~8,95B) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3.5-9B; detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (8,95 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q6_K (mas fichero imatrix) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (mas archivo imatrix) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Stanley03/simi mas alla de su vinculacion con Qwen3.5-9B, indicada en el enlace de licencia de la model card. Se trata, por tanto, de un transformer decoder-only de aproximadamente 8,95B parametros. Las etiquetas heretic, decensored y abliterated sugieren que el modelo ha pasado por un proceso de abliteracion (eliminacion de direcciones de activacion asociadas al rechazo) y ajuste orientado a eliminar la censura, aunque no se documentan los detalles del dataset ni del procedimiento.
+No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la documentacion proporcionada. La model card del cuantizador solo indica que se trata de un modelo derivado de Stanley03/simi, que a su vez referencia Qwen3.5-9B en su licencia, y que ha pasado por un proceso de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) que da lugar a las etiquetas heretic, uncensored y decensored.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). Lo unico verificable es el proceso de cuantizacion: mradermacher ha generado quants con imatrix (importance matrix) a partir de un fichero imatrix propio, lo que mejora la preservacion de calidad frente a cuantizaciones estaticas equivalentes en tamano.
+Las cuantizaciones de mradermacher se han generado con imatrix (importance matrix), un metodo que pondera la cuantizacion segun la importancia de cada peso estimada a partir de datos de calibracion. Esto permite que las cuantizaciones de baja tasa de bits (IQ2, IQ3) conserven mas calidad que las cuantizaciones estaticas equivalentes. El repositorio incluye tanto el archivo imatrix como las cuantizaciones resultantes. Se desconoce el numero de tokens de entrenamiento, la composicion del dataset y si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte multi-turno.
-- Razonamiento y respuesta a instrucciones (el sufijo "i1" en los quants hace referencia al formato de cuantizacion imatrix, no a un modo de razonamiento especifico).
-- Capacidad multimodal de vision declarada por el autor de los quants, con ficheros mmproj alojados en el repositorio estatico (mradermacher/simi-GGUF), no en este.
-- Comportamiento sin censura (uncensored/abliterated): no aplica rechazos por contenido, lo que permite respuestas directas en dominios que el modelo original filtraria.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Generacion de texto conversacional en ingles (etiqueta conversational en el repositorio).
+- Respuestas sin filtrado de rechazo (abliterated/uncensored), orientado a contenido que el modelo base rechazaria.
+- Capacidad multimodal: la model card indica explicitamente que es un modelo de vision, con archivos mmproj (si existen) alojados en el repositorio estatico mradermacher/simi-GGUF.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta language.
+- Modo "thinking": no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con la cuantizacion Q4_K_M (~5,8 GB) el modelo cabe en GPUs de 8 GB VRAM, permitiendo ejecutar un modelo de ~9B en equipos de gama media mediante llama.cpp u Ollama.
-- Prototipado de chatbots sin restricciones de contenido: el caracter abliterated lo hace adecuado para entornos de investigacion donde se necesita estudiar el comportamiento del modelo sin capas de rechazo, por ejemplo en analisis de sesgos o red teaming controlado.
-- Generacion de texto creativo y narrativa: la ausencia de censura permite explorar generos y tematicas que los modelos alineados rechazan, util en escritura de ficcion y guiones.
-- Despliegue en entornos con recursos limitados: las variantes IQ2/IQ3 (3-5 GB) permiten ejecucion en CPU o GPUs con poca VRAM, a costa de menor calidad, para tareas de generacion sencilla.
-- Experimentacion academica con cuantizacion: el fichero imatrix incluido permite a investigadores generar sus propias cuantizaciones y estudiar el impacto de la compresion en la calidad.
-- Procesamiento de imagenes (si se descargan los mmproj del repo estatico): tareas basicas de descripcion de imagenes o VQA en ingles, aunque la documentacion al respecto es minima.
-- Fine-tuning o evaluacion comparativa de modelos abliterated: como punto de referencia para medir diferencias de comportamiento frente al Qwen3.5-9B original.
+- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (5,8 GB) o Q4_K_S (5,5 GB) permiten ejecutar el modelo en GPUs de 8-12 GB de VRAM con llama.cpp u Ollama, manteniendo una calidad razonable.
+- Experimentacion con modelos sin censura: util para investigadores que estudian el comportamiento de modelos abliterated frente a sus versiones originales, comparando tasas de rechazo y calidad de respuesta.
+- Generacion creativa de ficcion y guiones: al no aplicar filtros de rechazo, resulta adecuado para narrativa adulta o temas sensibles donde el modelo base bloquearia la generacion.
+- Prototipado rapido en entornos con recursos limitados: las cuantizaciones IQ2/IQ3 (3-5 GB) permiten probar el modelo en portatiles con GPU integrada o CPU, a costa de cierta perdida de calidad.
+- Analisis de imagenes en local: si se dispone del archivo mmproj del repositorio estatico, el modelo puede procesar entradas visuales junto con texto en pipelines de vision-lenguaje.
+- Fine-tuning ligero sobre los pesos GGUF: aunque el formato GGUF no es ideal para entrenamiento, las cuantizaciones Q5/Q6 sirven como referencia para evaluar la degradacion tras cuantizar antes de desplegar en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: IQ1_M ~3,1 GB; IQ2_M ~3,8 GB; IQ3_M ~4,6 GB; IQ4_XS ~5,4 GB; Q4_K_M ~5,8 GB; Q6_K ~7,5 GB (mas overhead de contexto y KV cache).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090 para las variantes de mayor calidad; A100/H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, desde GPUs de 6-8 GB con cuantizaciones IQ3/IQ4; las variantes Q6_K requieren ~8-10 GB efectivos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF. No se indica soporte para vLLM o TGI en formato GGUF nativo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia (segun cuantizacion):
+  - IQ1_S: ~3,0 GB de pesos; ~4 GB de VRAM total con contexto moderado.
+  - IQ2_M / Q2_K: ~3,8-4,0 GB de pesos; ~5 GB de VRAM total.
+  - IQ3_M / Q3_K_M: ~4,6-4,8 GB de pesos; ~6 GB de VRAM total.
+  - Q4_K_M: ~5,8 GB de pesos; ~7-8 GB de VRAM total.
+  - Q5_K_M: ~6,6 GB de pesos; ~8-9 GB de VRAM total.
+  - Q6_K: ~7,5 GB de pesos; ~9-10 GB de VRAM total.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones altas; A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, desde una RTX 3060 12 GB (Q4-Q6) hasta GPUs de 8 GB con cuantizaciones IQ3 o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa generalizada, por lo que requeririan los pesos safetensors del modelo base.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| simi-i1-GGUF (este) | ~8,95B | no disponible | Apache 2.0 | GGUF (i1/imatrix) | Abliterated, vision declarada, solo ingles |
-| Stanley03/simi (base) | ~8,95B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
-| mradermacher/simi-GGUF | ~8,95B | no disponible | Apache 2.0 | GGUF estatico | Quants estaticos y mmproj del mismo modelo |
-| Qwen3.5-9B (referencia) | ~9B | no disponible | Apache 2.0 | safetensors | Modelo original alineado, del que deriva la licencia |
+| simi-i1-GGUF (este) | 8,95 B | no disponible | apache-2.0 | GGUF | Abliterated, vision segun model card |
+| Stanley03/simi (base) | 8,95 B | no disponible | apache-2.0 | safetensors | Modelo original sin cuantizar |
+| Qwen3.5-9B | ~9 B | no disponible | apache-2.0 | safetensors | Referencia de licencia; modelo base de la familia |
+| mradermacher/simi-GGUF | 8,95 B | no disponible | apache-2.0 | GGUF | Cuantizaciones estaticas del mismo modelo |
+
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas. La comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: no aplica rechazos de seguridad, lo que lo hace inadecuado para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo elevado de alucinacion y de generar contenido danino, sesgado o inexacto, especialmente en las cuantizaciones mas agresivas (IQ1, IQ2, Q2_K).
-- Idioma limitado al ingles; no se garantiza un rendimiento correcto en castellano u otros idiomas.
-- La longitud de contexto no esta documentada; no debe asumirse la del Qwen3.5-9B original sin verificacion.
-- La capacidad de vision requiere descargar los ficheros mmproj del repositorio estatico, no incluidos aqui; la documentacion sobre su uso es escasa.
-- La licencia Apache 2.0 permite uso comercial, pero el caracter abliterated puede incumplir politicas de plataformas o normativas sectoriales; conviene revisar el caso de uso.
-- Cuantizaciones por debajo de Q4 presentan degradacion notable de calidad segun las propias notas del autor ("mostly desperate", "very low quality").
-- No hay benchmarks publicados que permitan validar el rendimiento real frente a alternativas.
+- El proceso de abliteration puede degradar capacidades de razonamiento y coherencia respecto al modelo original; no hay benchmarks que cuantifiquen esta perdida.
+- Riesgo elevado de alucinacion y de generar contenido danino o inexacto al haberse eliminado los mecanismos de rechazo.
+- Idiomas: solo ingles etiquetado; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto desconocida; no se debe asumir la ventana del modelo base sin verificacion.
+- Las cuantizaciones IQ1 e IQ2 (3,0-4,0 GB) degradan notablemente la calidad; la propia model card las describe como "for the desperate" o "very low quality".
+- Licencia apache-2.0 permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado por un modelo sin filtros.
+- El repositorio pesa 111,7 GB por incluir todas las cuantizaciones; conviene descargar solo el archivo GGUF necesario.
+- La model card no documenta el proceso de entrenamiento ni la procedencia exacta de los datos, lo que dificulta auditar sesgos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/simi-i1-GGUF
 - Modelo base: https://huggingface.co/Stanley03/simi
-- Quants estaticos y mmproj: https://huggingface.co/mradermacher/simi-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#simi-i1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/simi-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#simi-i1-GGUF
 - Licencia de referencia (Qwen3.5-9B): https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

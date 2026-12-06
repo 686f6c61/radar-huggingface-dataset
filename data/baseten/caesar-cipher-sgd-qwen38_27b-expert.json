@@ -55,29 +55,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or …"
+      "title": "The platform for inference, training, and execution | Baseten",
+      "url": "https://www.baseten.co/",
+      "snippet": "The open frontier is built on Baseten Baseten brings inference, training, and execution together on one platform to power the fastest …Read more"
     },
     {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/features",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or …"
+      "title": "Meet the engineers behind Baseten",
+      "url": "https://www.baseten.co/about-us/",
+      "snippet": "Baseten engineers work on the hardest problems in AI inference and infrastructure. Model development, serving, orchestration, …Read more"
     },
     {
-      "title": "Introducing ChatGPT - OpenAI",
-      "url": "https://openai.com/index/chatgpt/",
-      "snippet": "Nov 30, 2022 · We’ve trained a model called ChatGPT which interacts in a conversational way. The dialogue format makes it …"
+      "title": "Baseten | Inference, Training and Sandboxes for Open Models",
+      "url": "https://baseten.pro/",
+      "snippet": "Baseten runs open and custom AI models in production: dedicated inference, model APIs, training and agent sandboxes on multi …Read more"
     },
     {
-      "title": "Nouveau : ChatGPT - OpenAI",
-      "url": "https://openai.com/fr-FR/index/chatgpt/",
-      "snippet": "Nov 30, 2022 · Nous avons entraîné un modèle capable d’interagir de manière conversationnelle. Son nom ? ChatGPT. Cette …"
+      "title": "Baseten overview - Baseten",
+      "url": "https://docs.baseten.co/overview",
+      "snippet": "Baseten is a platform for model inference and training. Call hosted models through OpenAI-compatible and Anthropic-compatible …Read more"
     },
     {
-      "title": "ChatGPT - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/ChatGPT",
-      "snippet": "ChatGPT accelerated the ongoing AI boom, a period marked by rapid investment and public attention toward the field of artificial …"
+      "title": "Baseten - LinkedIn",
+      "url": "https://www.linkedin.com/company/baseten",
+      "snippet": "At Baseten we provide all the infrastructure you need to deploy and serve ML models performantly, scalably, and cost-efficiently. Get …Read more"
     }
   ]
 }

@@ -2,109 +2,100 @@
 
 ## Resumen
 
-`staccs/lecore-deepseek-v4-flash-hrr` es un overlay del modelo base `deepseek-ai/DeepSeek-V4-Flash-0731` (licencia MIT) desarrollado por el usuario `staccs`. El repositorio no contiene el modelo completo, sino un parche de memoria incrustada: 64 filas no utilizadas de `embed.weight` (índices 128000–128063) que actúan como una "agenda de direcciones" en pesos, junto con un archivo de configuración `lecore.json`. El resto de los 48 shards permanece idéntico al modelo stock.
+lecore-deepseek-v4-flash-hrr es un overlay de pesos publicado por el usuario staccs sobre el modelo base deepseek-ai/DeepSeek-V4-Flash-0731. No se trata de un modelo nuevo ni de un reentrenamiento: el repositorio contiene un unico shard parcheado (model-00001-of-00048.safetensors, correspondiente a embed.weight) con 64 filas de embedding previamente sin usar (indices 128000-128063), mas un fichero de configuracion lecore.json. Los otros 47 shards permanecen intactos respecto al modelo base con licencia MIT.
 
-La propuesta real del proyecto es un gateway de inferencia llamado leCore que añade memoria persistente al modelo sin retraining: un sidecar holográfico (HRR, holographic reduced representations) que almacena corpus externos y los recupera en tiempo de servicio mediante Okapi BM25 léxico. El contexto largo se resuelve por *spill* automático (volcado de tokens a memoria externa y reinyección de un fragmento recuperado), no ampliando la ventana de atención. Esto permite a la API anunciar hasta 128.000.000 de tokens de contexto "utilizables" mientras el transformer atiende solo a una fracción.
+El valor anadido no esta en los pesos, sino en el gateway leCore que el autor expone como API compatible con OpenAI en https://lecore-front.fly.dev/v1, con identificador de modelo deepseek-v4-flash. Ese gateway implementa un sidecar de memoria basado en representaciones holograficas (HRR/VSA) y en recuperacion lexica Okapi BM25 sobre fragmentos de unos 600 caracteres, que permite "vincular" corpus externos y consultarlos sin que el transformer atienda esos tokens. La atencion del modelo, segun la propia model card, no esta modificada.
 
-La relevancia del modelo radica en que aborda el problema del coste de memoria en LLMs: en lugar de pagar tokens de atención por todo un corpus, se liga el corpus una vez y cada pregunta consume solo el fragmento recuperado. Según las pruebas del autor, un corpus de 99 millones de palabras (Wikipedia) se recupera con 938 tokens de GPU por consulta en 9,6 segundos. El proyecto es experimental y no ha sido sometido a benchmarks estándar.
+Es relevante ahora porque ejemplifica un patron de despliegue (memoria externa tipo sidecar sobre un modelo abierto) que reduce el coste por consulta en cargas de corpus grandes, aunque las cifras publicadas por el autor son dificiles de verificar de forma independiente y el repositorio tiene un uso muy bajo (69 descargas, 0 likes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek-V4-Flash-0731 (transformers, atencion sin modificar) + gateway leCore con sidecar HRR y recuperacion BM25 |
-| Parametros totales | no disponible (el repo solo contiene el overlay de embed, 1,1 GB; el modelo base completo no se publica en este repositorio) |
-| Parametros activos | no disponible (no se confirma si el modelo base es MoE) |
-| Longitud de contexto | 32768 tokens nativos (segun pruebas del autor); vLLM `max_model_len` 131072; la API anuncia 128.000.000 via spill (no atencion) |
-| Tipos de cuantizacion | fp8 |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer (DeepSeek V4 Flash) con atencion sin modificar; overlay de embeddings y sidecar HRR/BM25 externo en el gateway |
+| Parametros totales | no disponible en la informacion proporcionada |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131072 tokens en vLLM (max_model_len); 32768 tokens en el despliegue citado en la model card; 128000000 tokens declarados por GET /v1/models como contexto usable del cliente via spill y bind |
+| Tipos de cuantizacion | fp8 (etiqueta del repo); resto no disponible |
+| Idiomas soportados | en (ingles) segun la model card; no se listan otros |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-
-Nota: la model card presenta valores inconsistentes de `max_model_len` (32768 en la prueba de needle, 131072 en la tabla de superficies). Se reportan ambos tal como aparecen en la documentacion del autor.
+| Formato de pesos | safetensors (48 shards, 1 parcheado) + lecore.json; transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `DeepSeek-V4-Flash-0731` sin modificaciones de atencion ni retraining. El autor declara explicitamente que no se reentreno el modelo y que las tarjetas de agentes (SWE, Terminal-Bench, DeepSWE) no se re-ejecutaron. El unico cambio en disco es un shard parcheado (`model-00001-of-00048.safetensors`) que anade 64 filas de `embed.weight` en los indices 128000–128063, descritas como una "agenda de direcciones" de una instalacion anterior. Estas filas no almacenan el corpus.
+El modelo base es un transformer de la familia DeepSeek V4 en variante Flash. El overlay no introduce cambios en la atencion ni en el resto de la red: sustituye un unico shard de embeddings y anade metadatos de configuracion. No hay evidencia en la informacion disponible de entrenamiento adicional, RLHF, DPO ni ampliacion de contexto mediante fine-tuning.
 
-La innovacion principal esta en el gateway leCore, no en los pesos. El sistema de memoria consta de tres mecanismos:
-
-- **Spill automatico**: cuando el prompt excede la ventana de atencion, el gateway vuelca el exceso a un sidecar y reinyecta solo el fragmento recuperado. En la prueba de needle con ~98k tokens, vLLM atendio solo 2090 tokens.
-- **Recuperacion lexica**: en tiempo de servicio se usa Okapi BM25 sobre fragmentos de ~600 caracteres. La model card corrige una version anterior que afirmaba recuperacion VSA/HRR pura.
-- **Brazo VSA/HRR de respaldo**: el encoder holografico (DIM 1024, `bind(NAME)`/`bind(CODE)`, IDF por hoja, k ≤ 0,1·D) actua solo cuando BM25 no esta disponible o el corpus supera capacidad. El propio codigo fuente lo anota como "el brazo VSA denso muerto". La segunda etapa semantica (`SEMANTIC_STAGE`, bge cuantizado) esta desactivada en produccion.
-
-No se documenta entrenamiento con RLHF, DPO ni datos de preentrenamiento del modelo base.
+La innovacion declarada es externa al modelo. El gateway leCore implementa un sidecar que combina: (1) recuperacion lexica Okapi BM25 sobre fragmentos de aproximadamente 600 caracteres, que es la ruta activa en produccion desde la correccion del 2026-08-15; (2) un codificador VSA/HRR con dimension 1024, IDF por hoja y k <= 0.1*D, que actua como brazo de reserva ("dead dense-VSA arm" segun el codigo del servidor) cuando BM25 no esta disponible o el corpus excede el limite; y (3) una etapa densa con bge cuantizado (SEMANTIC_STAGE) que esta desactivada por defecto y tambien en produccion. El flujo consiste en vincular un corpus (POST /v1/hrr/bind), recuperar el fragmento relevante y inyectarlo en el prompt, de modo que el transformer solo procesa la porcion recuperada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (pipeline `text-generation`).
-- Memoria persistente entre turnos sin reinyectar historial: con *sticky* activado, el modelo recuerda datos de turnos anteriores aunque el campo `messages` este vacio.
-- Contexto largo por spill: la API acepta cuerpos HTTP de hasta ~9,8M tokens (~32 MiB) y anuncia `context_length` de 128.000.000; el transformer solo atiende a la fraccion recuperada.
-- Recuperacion de informacion sobre corpus externos mediante BM25 lexico, con opcion de ligar el corpus via `POST /v1/hrr/bind` y consultar con la cabecera `X-HRR-Context`.
-- Compatibilidad con la API de OpenAI (`/v1/chat/completions`, `/v1/models`), integrable en clientes como Cursor.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion proporcionada.
+- Generacion de texto y razonamiento heredados del modelo base DeepSeek V4 Flash.
+- Memoria persistente entre turnos mediante el sidecar: la model card reporta 5/5 recuperaciones de un nonce frente a 0/5 del modelo base sin contexto pegado, y 3/3 frente a 0/3 en pruebas de tres hechos a lo largo de un hilo.
+- Recuperacion sobre corpus externos de gran tamano: el autor cita un caso de 99 millones de palabras (Wikipedia) con 33 items y un consumo de 938 gpu_tokens en 9,6 s.
+- Spill automatico de prompts largos: un prompt de unos 98k tokens se deriva al sidecar y vLLM procesa 2090 tokens, recuperando un needle colocado mas alla de los 32k.
+- Compatibilidad con clientes OpenAI (Cursor y cualquier SDK con Base URL configurable).
+- Aislamiento de sesiones mediante cabeceras opcionales X-HRR-Context y X-HRR-Thread.
+- Capacidades de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Multilingue: solo se declara ingles.
 
 ## Casos de uso
 
-- **Asistentes con memoria persistente**: un chatbot puede recordar datos dichos en turnos anteriores sin que el cliente reenvie el historial completo. El gateway mantiene el estado con *auto-sticky* activado por defecto, lo que reduce coste de tokens y latencia en conversaciones largas.
-- **RAG sobre corpus grandes**: se puede ligar un corpus (por ejemplo, Wikipedia completa, 99M palabras) mediante `POST /v1/hrr/bind` y consultar con preguntas puntuales. Cada consulta consume solo el fragmento recuperado (938 tokens de GPU en la prueba del autor), no el corpus entero, lo que abarata la operacion frente a reinyectar todo el texto.
-- **Procesamiento de documentos muy largos**: prompts de ~98k tokens que exceden la ventana nativa de 32k se procesan via spill automatico. El gateway recupera el fragmento relevante y el modelo atiende solo a ~2k tokens, evitando el fallo o el coste de una ventana ampliada.
-- **Bases de conocimiento empresariales**: ligar manuales, normativas o documentacion interna en fragmentos y consultarlos con preguntas en lenguaje natural, aprovechando la recuperacion BM25 para localizar pasajes exactos.
-- **Persistencia de contexto en integraciones de terceros**: clientes que no envian la cabecera `X-HRR-Context` (como Cursor) siguen beneficiandose del spill automatico, lo que permite usar el modelo como backend de memoria sin cambios en el cliente.
-- **Experimentos de investigacion en memoria holografica**: el repositorio y el codigo fuente (PR #4 en GitHub) sirven como referencia para estudiar sidecars HRR, recuperacion BM25 en tiempo de servicio y overlays de pesos sin retraining.
+- Atencion al cliente con memoria de conversacion: el sidecar conserva hechos mencionados en turnos anteriores y los reinyecta sin reenviar el historial completo, lo que reduce el coste por turno en conversaciones largas.
+- Analisis de documentacion corporativa extensa: se vincula un conjunto de manuales o politicas internas una sola vez y cada consulta factura unicamente el fragmento recuperado, en lugar de cargar el corpus entero en el prompt.
+- Asistentes sobre base de conocimiento tipo enciclopedia: el caso citado de 99 millones de palabras con 33 items encaja en busquedas factuales sobre corpus que no caben en ninguna ventana de contexto convencional.
+- Procesamiento de expedientes o contratos largos: el spill automatico permite enviar prompts de decenas de miles de tokens a un despliegue con max_model_len de 32768 sin que el cliente tenga que trocear manualmente.
+- Integracion en IDE o editor de codigo: al ser compatible con la API de OpenAI, puede configurarse como endpoint en Cursor u otros clientes que ya hablan ese protocolo.
+- Evaluacion de arquitecturas de memoria externa: util como banco de pruebas para comparar recuperacion lexica (BM25) frente a aproximaciones vectoriales en cargas de recuperacion aumentada.
+- Prototipado de agentes con estado entre pasos: la cabecera X-HRR-Thread permite aislar ejecuciones de laboratorio y mantener contexto entre llamadas sucesivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente pruebas propias del autor, medidas en el mismo hardware y con el mismo overlay, comparando el comportamiento con y sin *sticky* (vanilla Flash equivale a *sticky* desactivado). Estos datos no son comparables con benchmarks publicados de otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las tarjetas de agente (SWE, Terminal-Bench, DeepSWE) no se volvieron a ejecutar y que la comparacion de capacidad usa temperaturas y configuraciones distintas entre brazos, por lo que no constituye una comparacion controlada. Los unicos datos citados son de memoria y coste:
 
-| Prueba | Vanilla Flash (sticky off) | leCore (sticky on) | Resultado |
-|---|---|---|---|
-| Cita de nonce en turno vacio (`messages` sin historial) | 0/5 | 5/5 | Mejora |
-| Tres datos a traves de un hilo, luego pregunta sin historial | 0/3 | 3/3 | Mejora |
-| Prompt de ~98k tokens con needle mas alla de 32k | 400 s / rechaza >32k | Recuperado; vLLM atendio 2090 tokens | Mejora |
-| Wikipedia BIND + ASK (99M palabras, 33 items) | no aplica | 9,6 s, `usage.gpu_tokens=938` | Funciona |
-
-Nota: la prueba de 1.000 millones de palabras (1B-word BIND) no se completo; el sistema fallo alrededor de 12M palabras. El autor advierte de no citar ese dato.
+| Metrica | Modelo base (sticky off) | Overlay (sticky on) |
+|---|---|---|
+| Recuperacion de nonce sin pegar contexto | 0/5 | 5/5 |
+| Tres hechos en un hilo sin historial en messages | 0/3 | 3/3 |
+| Prompt de 98k tokens con needle mas alla de 32k | error 400 / rechazo | recuperado (2090 tokens vistos por vLLM) |
+| Corpus de 99M palabras, 33 items | no aplica | hecho recuperado, 938 gpu_tokens, 9,6 s |
+| Corpus de 1000M palabras | no aplica | no completado (fallo alrededor de 12M palabras) |
 
 ## Requisitos de hardware
 
-- **GPU recomendadas**: 2×H200 o 2×RTX PRO 6000 Blackwell para el worker de inferencia, segun la configuracion de despliegue del autor.
-- **VRAM estimada**: la carga del modelo completo requiere ~156 GB (primera carga tras el cold start). No se especifica la VRAM minima por GPU.
-- **GPU de consumo**: no se indica compatibilidad con GPUs de consumo (RTX 4090, etc.). Dado el tamaño de carga (~156 GB en fp8), no cabe en una sola GPU de consumo actual.
-- **Opciones de despliegue**: el gateway se sirve via `https://lecore-front.fly.dev/v1` (compatible OpenAI); el backend usa vLLM. El worker tiene *scale-to-zero*: tras inactividad, la primera peticion tarda minutos en cargar el modelo.
-- **Latencia y throughput**: en la prueba de Wikipedia (99M palabras), una consulta tardo 9,6 s y consumio 938 tokens de GPU. No se publican cifras de throughput en tokens/segundo.
+- VRAM estimada: la model card menciona una carga de aproximadamente 156 GB para el worker en frio, coherente con un modelo en fp8 sobre 2 GPU.
+- GPU recomendadas segun el autor: 2x H200 o 2x RTX PRO 6000 Blackwell, con el worker en scale-to-zero y volumen fijado a la region CA-MTL-3.
+- GPU de consumo: no hay indicacion de que quepa en una sola GPU consumer; el repositorio de 1,1 GB solo contiene el overlay, no los pesos completos.
+- Opciones de despliegue: transformers y vLLM para el modelo base; el acceso practico es la API compatible con OpenAI del gateway leCore. No se documentan recetas para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: arranque en frio de varios minutos tras inactividad; el caso de 99M palabras reporta 9,6 s por consulta. No hay datos de throughput sostenido.
 
 ## Comparativa con modelos similares
 
-La unica comparativa con datos disponibles es contra el propio modelo base, `DeepSeek-V4-Flash-0731` (vanilla), segun las pruebas del autor. No se dispone de datos contrastados de otros modelos de contexto largo o memoria persistente en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Memoria externa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lecore-deepseek-v4-flash-hrr | no disponible (base V4 Flash) | 32768-131072 en atencion; 128M declarados via sidecar | Si (BM25 + HRR) | MIT | Repo HF + API propia |
+| deepseek-ai/DeepSeek-V4-Flash-0731 | no disponible | no disponible | No | MIT | Pesos abiertos |
+| Otros modelos con RAG externo (soluciones genericas) | variable | limitado a la ventana del modelo | Si, mediante recuperacion vectorial | variable | variable |
 
-| Aspecto | DeepSeek-V4-Flash-0731 (vanilla) | leCore-deepseek-v4-flash-hrr |
-|---|---|---|
-| Ventana de atencion | 32768 tokens (segun prueba del autor) | 32768 nativos; spill hasta 128M anunciado |
-| Memoria entre turnos sin historial | No (0/5 nonce cite) | Si (5/5 con sticky) |
-| Recuperacion de corpus externos | No | Si (BM25 + sidecar HRR) |
-| Retraining o ajuste | no | no (solo overlay de embed) |
-| Licencia | MIT | MIT |
-| Disponibilidad | Repositorio oficial DeepSeek | API publica + repo de overlay |
-
-Alternativas de la misma categoria (modelos con memoria externa o contexto largo) no estan cubiertas por los datos disponibles; se indica "no disponible" para una comparativa cuantitativa con ellas.
+La comparacion con alternativas concretas de la misma categoria no esta disponible en la informacion proporcionada; el unico contraste documentado es contra el propio modelo base.
 
 ## Limitaciones y advertencias
 
-- **Sin retraining ni validacion de agentes**: el autor declara que no se reentreno el modelo y que las tarjetas de agentes (SWE, Terminal-Bench, DeepSWE) no se re-ejecutaron. No hay evidencia de mejora en tareas de razonamiento o codigo.
-- **El overlay no contiene el corpus**: las 64 filas de `embed.weight` son una agenda de direcciones, no almacenan Wikipedia ni ningun documento. La recuperacion depende del sidecar en la API en vivo.
-- **El brazo VSA/HRR es codigo muerto en produccion**: la recuperacion real es BM25 lexico; el encoder holografico es el brazo de respaldo y el codigo fuente lo anota como "el brazo VSA denso muerto". La segunda etapa semantica (bge) esta desactivada.
-- **Limites de corpus**: la prueba de 1B palabras fallo alrededor de 12M palabras. El autor advierte explicitamente de no citar ese dato como valido.
-- **Cold start lento**: el worker es *scale-to-zero*; la primera peticion tras inactividad puede tardar minutos en cargar ~156 GB, y puede fallar si no hay GPUs disponibles en el pool (problema de colocacion, no de autenticacion).
-- **Discrepancias en la documentacion**: la model card reporta `max_model_len` como 32768 en una prueba y 131072 en la tabla de superficies; no se aclara cual es el valor correcto en produccion.
-- **Riesgo de alucinacion**: no documentado especificamente, pero al ser un LLM generativo sin validacion de hechos, las respuestas sobre corpus recuperados deben verificarse.
-- **Idiomas**: no se especifican los idiomas soportados; la documentacion esta en ingles y las pruebas se realizaron en ese idioma.
-- **Uso comercial**: la licencia MIT permite uso comercial, pero el despliegue depende de la API publica del autor, cuyas condiciones de servicio y disponibilidad no estan documentadas en este repositorio.
+- La recuperacion en produccion es lexica (BM25), no semantica: consultas parafraseadas o con vocabulario distinto al del corpus pueden fallar donde un recuperador denso acertaria.
+- El brazo VSA/HRR esta descrito en el propio codigo del servidor como "dead dense-VSA arm" y solo se activa como reserva; la etapa densa con bge esta desactivada.
+- El limite practico del corpus vinculado esta alrededor de 12 millones de palabras; el caso de 1000 millones de palabras no se completo y el autor pide no citarlo.
+- El contexto de 128 millones de tokens es un dato del cliente (spill y bind), no de la atencion; el transformer sigue limitado a 32768 o 131072 tokens segun despliegue.
+- No hay evidencia de reentrenamiento ni de mejora en razonamiento, codigo o tareas de agente; las tarjetas SWE, Terminal-Bench y DeepSWE no se volvieron a ejecutar.
+- El repositorio solo contiene el overlay de embeddings, no los pesos completos: descargarlo no proporciona un modelo funcional por si solo.
+- El servicio depende de un worker scale-to-zero en una region concreta; si no hay GPU disponibles, las peticiones esperan o fallan, lo que el autor atribuye a colocacion y no a autenticacion.
+- Riesgo de alucinacion: no se documenta evaluacion especifica; al inyectar fragmentos recuperados, un fallo de recuperacion puede producir respuestas confiadas sin respaldo en el corpus.
+- Idiomas: solo se declara ingles; el comportamiento en castellano no esta verificado.
+- Licencia MIT en los pesos del overlay, pero el uso del gateway implica dependencia de un servicio externo operado por el autor, con las implicaciones de disponibilidad y privacidad que ello conlleva.
+- Cifras de rendimiento y memoria proceden del propio autor y no se han verificado de forma independiente; el repositorio tiene un uso muy bajo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/lecore-deepseek-v4-flash-hrr
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
-- API publica (endpoint OpenAI-compatible): https://lecore-front.fly.dev/v1
-- Pull request con las pruebas comparativas: https://github.com/staccDOTsol/leCore/pull/4
-- Prueba de chat de usuario regular: https://huggingface.co/staccs/lecore-deepseek-v4-flash-hrr/blob/main/hf-user-test.md
+- API publica leCore: https://lecore-front.fly.dev/v1
+- Prueba de chat para usuario final: https://huggingface.co/staccs/lecore-deepseek-v4-flash-hrr/blob/main/hf-user-test.md
+- Pull request citado en la model card: https://github.com/staccDOTsol/leCore/pull/4

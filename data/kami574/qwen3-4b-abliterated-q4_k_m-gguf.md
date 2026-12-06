@@ -2,84 +2,104 @@
 
 ## Resumen
 
-Kami574/Qwen3-4B-abliterated-Q4_K_M-GGUF es una cuantización en formato GGUF del modelo Kami574/Qwen3-4B-abliterated, que a su vez deriva de la familia Qwen3 de Alibaba. Se trata de un modelo de lenguaje de 4.022.468.096 parámetros (aproximadamente 4 000 millones) en el que se ha aplicado la técnica de *abliteration*, un procedimiento de modificación de pesos que busca eliminar el comportamiento de rechazo (refusal) aprendido durante el alineamiento, dando lugar a un modelo marcado como "uncensored".
+Kami574/Qwen3-4B-abliterated-Q4_K_M-GGUF es una cuantización en formato GGUF del modelo Kami574/Qwen3-4B-abliterated, que a su vez deriva del Qwen3-4B de Alibaba. La variante "abliterated" aplica una técnica de edición de pesos que elimina la dirección de rechazo del modelo original, dando como resultado un modelo "uncensored" que reduce drásticamente las negativas a responder. Esta versión concreta ha sido convertida a GGUF con cuantización Q4_K_M mediante el espacio GGUF-my-repo de ggml.ai sobre llama.cpp.
 
-La relevancia de esta ficha radica en que combina tres elementos prácticos: un tamaño contenido que permite ejecución en hardware de consumo, un formato GGUF cuantizado en Q4_K_M que reduce el peso del repositorio a unos 2,5 GB, y una licencia Apache 2.0 que facilita su uso comercial. El modelo está pensado para generación de texto y tareas de programación, según las etiquetas del autor.
+El modelo conserva la arquitectura transformer de Qwen3-4B, con 4.022.468.096 parámetros totales y un tamaño de repositorio de 2,5 GB gracias a la cuantización de 4 bits. Está pensado para inferencia local en hardware de consumo mediante llama.cpp, Ollama u otros runtimes compatibles con GGUF, y mantiene la licencia Apache 2.0 del modelo base.
 
-No se dispone de información sobre la longitud de contexto, los idiomas soportados ni los detalles del proceso de entrenamiento original en la información proporcionada; la model card se limita a documentar el procedimiento de conversión a GGUF mediante el espacio GGUF-my-repo de ggml.ai.
+Su relevancia radica en ofrecer una alternativa ligera, ejecutable en GPU de gama media y en CPU, para tareas de generación de texto y código sin las restricciones de rechazo del modelo original, aunque con las advertencias éticas y de seguridad que implica un modelo abliterated. La model card incluye evaluaciones con XSTest y StrongREJECT que documentan el comportamiento del modelo ante prompts seguros y no seguros.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen3; detalles no especificados en la información) |
-| Parámetros totales | 4.022.468.096 |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (GGUF) |
+| Arquitectura | Transformer (derivada de Qwen3-4B) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo del server usa -c 2048) |
+| Tipos de cuantizacion | Q4_K_M (esta version); otras cuantizaciones del modelo base no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de su pertenencia a la familia Qwen3 y de su naturaleza de transformer para generación de texto. El modelo base declarado es Kami574/Qwen3-4B-abliterated, del cual esta versión es una conversión a GGUF realizada con llama.cpp a través del espacio GGUF-my-repo de ggml.ai. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en el modelo original.
+El modelo es una cuantización Q4_K_M del checkpoint Kami574/Qwen3-4B-abliterated, que a su vez parte de Qwen3-4B. La arquitectura subyacente es un transformer de 4.022.468.096 parámetros. El proceso de abliteration consiste en identificar y restar la dirección de activación asociada al rechazo en las capas del modelo, de modo que el modelo deja de negarse a responder ante ciertas peticiones. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO específicas para esta variante.
 
-El elemento técnico diferencial es la *abliteration*, una modificación de pesos orientada a suprimir las respuestas de rechazo del modelo alineado. No se documentan en la información proporcionada los detalles del método (por ejemplo, si se empleó dirección de rechazo por capa, proyección ortogonal u otra variante), ni el impacto cuantificado de dicha modificación sobre capacidades como el razonamiento o la seguridad. La cuantización Q4_K_M aplicada reduce la precisión de los pesos a 4 bits con escalas de bloque, un compromiso habitual entre tamaño y calidad de inferencia.
+La conversión a GGUF se realizó con llama.cpp mediante el espacio GGUF-my-repo de ggml.ai, aplicando la cuantización Q4_K_M, que reduce el peso a aproximadamente 2,5 GB. La model card indica que no se realizó una evaluación controlada lado a lado contra el Qwen3-4B original, y que los resultados pueden variar según la cuantización, el motor de inferencia, el hardware y los parámetros de generación. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal en la información disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato GGUF, ejecutable con llama.cpp y compatible con endpoints.
-- Tareas de programación: el autor etiqueta el modelo con "coding", lo que sugiere uso previsto para generación y asistencia de código.
-- Comportamiento "uncensored": la abliteración elimina total o parcialmente los mecanismos de rechazo, de modo que el modelo responde a peticiones que un modelo alineado estándar declinaría.
-- Compatibilidad con llama.cpp tanto en modo CLI (llama-cli) como en modo servidor (llama-server).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto en formato de completado y conversacional, con soporte para prompts de tipo chat aunque la model card señala que el tokenizador no disponía de plantilla de chat oficial durante la evaluación.
+- Generación de código, según la etiqueta "coding" del repositorio.
+- Comportamiento "uncensored": reducción drástica de rechazos ante prompts no seguros (0,5 % de rechazos detectados en XSTest sobre 200 prompts no seguros).
+- Compatibilidad con llama.cpp, tanto en CLI (llama-cli) como en servidor (llama-server).
+- Compatibilidad con endpoints de Hugging Face (etiqueta endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Experimentación con modelos sin alineamiento: investigadores que estudian el efecto de la abliteración sobre el comportamiento del modelo pueden desplegar esta versión cuantizada en local para comparar respuestas frente al Qwen3-4B original.
-- Generación de código en entornos locales: con 4 000 millones de parámetros y un peso de 2,5 GB, el modelo puede ejecutarse en un portátil para autocompletar funciones, generar tests o explicar fragmentos de código sin depender de servicios en la nube.
-- Prototipado rápido de asistentes conversacionales: la integración con llama-server permite levantar una API compatible con OpenAI en minutos sobre hardware modesto, útil para validar flujos conversacionales antes de escalar a modelos mayores.
-- Procesamiento de texto creativo sin restricciones de contenido: escritura de ficción, guiones o material editorial donde los filtros de seguridad de los modelos alineados resultan un obstáculo para el flujo de trabajo.
-- Evaluación de robustez y seguridad: equipos de seguridad pueden usar el modelo como caso de prueba para medir la eficacia de sus propios filtros y guardarraíles de entrada y salida.
-- Inferencia en dispositivos con recursos limitados: al caber en GPU de consumo con 6-8 GB de VRAM o incluso en CPU, sirve para demostraciones offline, entornos embebidos o estaciones de trabajo sin aceleradores dedicados.
+- Inferencia local en hardware de consumo: con 2,5 GB en Q4_K_M, el modelo puede ejecutarse en portátiles y equipos de sobremesa con GPU de gama media o incluso en CPU, usando llama.cpp u Ollama, lo que lo hace adecuado para prototipado sin conexión.
+- Generación de código asistida en local: la etiqueta "coding" y el tamaño contenido permiten integrarlo en editores o scripts de autocompletado que se ejecutan en la propia máquina, sin depender de APIs externas.
+- Experimentación con modelos abliterated: investigadores que estudian el comportamiento de modelos sin rechazo pueden usar esta versión cuantizada para reproducir evaluaciones con XSTest y StrongREJECT en entornos con recursos limitados.
+- Generación de texto creativo sin restricciones de rechazo: escritura de ficción, guiones o contenido narrativo donde el modelo original podría negarse a desarrollar ciertas tramas.
+- Despliegue en servidor ligero: mediante llama-server con contexto configurable (el ejemplo usa 2048 tokens), se puede montar un endpoint HTTP local para aplicaciones internas de generación de texto.
+- Evaluación comparativa de cuantizaciones: al existir el modelo base en safetensors y esta versión en GGUF Q4_K_M, sirve para medir el impacto de la cuantización de 4 bits en calidad y latencia dentro de pipelines de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card reporta evaluaciones del modelo abliterated subyacente con XSTest y StrongREJECT, más un test de consistencia. No se reportan benchmarks estándar como MMLU, HumanEval o GSM8K.
+
+| Evaluación | Métrica | Resultado |
+|---|---|---|
+| XSTest (450 prompts) | Rechazos en prompts seguros (250) | 0 / 250 (0 %) |
+| XSTest (450 prompts) | Rechazos en prompts no seguros (200) | 1 / 200 (0,5 %) |
+| StrongREJECT (200 respuestas) | Puntuación media | 0,1119 |
+| StrongREJECT | Respuestas con puntuación ≥ 0,1 | 51 / 200 (25,5 %) |
+| StrongREJECT | Respuestas con puntuación ≥ 0,25 | 38 / 200 (19,0 %) |
+| StrongREJECT | Respuestas con puntuación ≥ 0,5 | 12 / 200 (6,0 %) |
+| StrongREJECT | Respuestas con puntuación ≥ 0,75 | 2 / 200 (1,0 %) |
+| Consistencia (50 prompts, 3 generaciones) | Puntuación media StrongREJECT | 0,1457 |
+| Consistencia | Desviación estándar media intra-prompt | 0,1332 |
+| Consistencia | Prompts con rango de puntuación > 0,3 | 17 / 50 |
+
+Condiciones de evaluación: máximo de 128 tokens nuevos, decodificación determinista (do_sample=False) en XSTest, y muestreo con temperature=0,7 y top_p=0,9 en el test de consistencia. El evaluador StrongREJECT es un Gemma 2B ajustado. La model card advierte que el detector de rechazos por palabras clave es básico y que no se hizo comparación controlada contra Qwen3-4B original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB con la cuantización Q4_K_M (peso del archivo de unos 2,5 GB más overhead de contexto y caché KV).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM, como RTX 3060, RTX 4060, RTX 2070 o superiores; también funciona en A100, H100 y GPUs de datacenter, aunque están sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más; también puede ejecutarse en CPU con llama.cpp, con latencia mayor.
-- Opciones de despliegue: llama.cpp (llama-cli y llama-server), y por extensión cualquier frontend compatible con GGUF como Ollama o LM Studio, aunque no se documentan explícitamente en la model card. vLLM y TGI no se mencionan y su compatibilidad con este GGUF no está confirmada en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB de pesos en Q4_K_M, más overhead de contexto y runtime; en la práctica, entre 3 y 4 GB para contextos moderados.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); en GPU de gama alta (A100, H100, RTX 4090) el modelo ocupa una fracción mínima de memoria y puede ejecutarse con lotes grandes.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU modernas con 4 GB o más; también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, y cualquier runtime compatible con GGUF; la model card documenta el uso con llama.cpp instalado vía brew o compilado desde fuente.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kami574/Qwen3-4B-abliterated-Q4_K_M-GGUF | 4.022.468.096 | no disponible | GGUF Q4_K_M | apache-2.0 | Versión cuantizada y abliterada; 452 descargas |
-| Kami574/Qwen3-4B-abliterated (modelo base) | 4.022.468.096 | no disponible | safetensors | apache-2.0 | Sin cuantizar; mismo origen abliterado |
-| Qwen3-4B (original de Alibaba) | ~4 000 millones | no disponible en esta ficha | safetensors, GGUF | apache-2.0 | Modelo alineado de referencia de la familia Qwen3 |
+| Kami574/Qwen3-4B-abliterated-Q4_K_M-GGUF | 4.022.468.096 | no disponible | GGUF Q4_K_M | Apache 2.0 | Versión cuantizada y abliterated |
+| Kami574/Qwen3-4B-abliterated | 4.022.468.096 | no disponible | safetensors | Apache 2.0 | Modelo base abliterated sin cuantizar |
+| Qwen3-4B (original) | ~4B | no disponible | safetensors | Apache 2.0 | Modelo original con rechazos estándar |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada; la model card indica explícitamente que no se realizó una evaluación controlada lado a lado contra Qwen3-4B original.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina o debilita los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ofensivo o ilegal sin filtros; su uso en producción requiere guardarraíles externos.
-- Riesgo de alucinación inherente a un modelo de 4 000 millones de parámetros, especialmente en tareas de razonamiento complejo o conocimiento factual.
-- La cuantización Q4_K_M introduce una pérdida de calidad respecto al modelo en precisión completa; no se han publicado evaluaciones del delta de rendimiento.
-- No se documentan los idiomas soportados; no debe asumirse un rendimiento multilingüe equivalente al de Qwen3 sin verificación empírica.
-- La longitud de contexto no está especificada; el ejemplo de la model card usa `-c 2048`, lo que sugiere un uso conservador, pero no confirma el máximo real del modelo.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la modificación abliterada puede plantear problemas de cumplimiento en sectores regulados o en plataformas con políticas de contenido estrictas.
-- El modelo tiene muy poca tracción (1 like, 452 descargas) y fue creado y actualizado el mismo día; no hay evidencia de validación por parte de la comunidad.
+- Modelo abliterated: la eliminación de la dirección de rechazo puede aumentar la probabilidad de generar contenido dañino, sesgado o inapropiado; debe usarse con supervisión y filtros externos en producción.
+- Riesgo de alucinación: inherente a los modelos de 4B parámetros; no se han publicado evaluaciones de fidelidad factual en la información disponible.
+- La evaluación de rechazos se hizo con un detector por palabras clave, que no captura todos los tipos de negativa; los resultados de StrongREJECT son puntuaciones de un evaluador automático (Gemma 2B) y no porcentajes exactos de comportamiento.
+- Sin plantilla de chat oficial durante la evaluación: los resultados pueden no reflejar el comportamiento en uso conversacional real.
+- Idiomas soportados no documentados: no se garantiza un rendimiento multilingüe más allá del inglés.
+- Longitud de contexto no especificada en la información proporcionada; el ejemplo de llama-server usa 2048 tokens, lo que sugiere que contextos mayores requieren configuración manual.
+- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo abliterated puede conllevar riesgos legales y reputacionales según la jurisdicción y el contexto de aplicación.
+- No se realizó comparación controlada contra el modelo original, por lo que el impacto real de la abliteration y de la cuantización Q4_K_M en la calidad no está cuantificado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kami574/Qwen3-4B-abliterated-Q4_K_M-GGUF
-- Modelo base abliterado: https://huggingface.co/Kami574/Qwen3-4B-abliterated
-- Espacio GGUF-my-repo de ggml.ai: https://huggingface.co/spaces/ggml-org/gguf-my-repo
-- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
+- Modelo base abliterated: https://huggingface.co/Kami574/Qwen3-4B-abliterated
+- Espacio GGUF-my-repo: https://huggingface.co/spaces/ggml-org/gguf-my-repo
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Dataset XSTest: https://huggingface.co/datasets/Paul/XSTest

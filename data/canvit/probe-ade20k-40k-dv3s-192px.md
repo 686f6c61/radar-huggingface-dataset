@@ -2,107 +2,91 @@
 
 ## Resumen
 
-`canvit/probe-ade20k-40k-dv3s-192px` no es un modelo generativo ni un modelo de lenguaje: es una sonda lineal (*linear probe*) de segmentación semántica entrenada sobre características congeladas de DINOv3 ViT-S/16 a 192 píxeles. El autor es el equipo de CanViT (Berreby, Du, Durand y Krishna) y se publica como referencia de "visión pasiva" dentro del paper *CanViT: Toward Active-Vision Foundation Models* (NeurIPS 2026), cuyo objetivo es construir modelos de visión activa que perciben una escena mediante una secuencia de vistazos y la memorizan en un lienzo global.
+`canvit/probe-ade20k-40k-dv3s-192px` es una sonda lineal (linear probe) de segmentación semántica entrenada sobre características congeladas de DINOv3 ViT-S/16 a 192 píxeles de resolución, evaluada sobre el conjunto ADE20K (150 clases). No es un modelo generativo ni un transformer completo: es un cabezal de segmentación ligero que consume los parches de características que produce DINOv3 y devuelve logits por clase y por parche. Lo desarrolla el equipo de CanViT (Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna), en el contexto del paper «CanViT: Toward Active-Vision Foundation Models» presentado en NeurIPS 2026.
 
-El problema que resuelve es acotado pero útil: ofrecer una línea base reproducible que mide cuánta información semántica de ADE20K (150 clases de `scene_parse_150`) es linealmente separable en las características de un backbone congelado. Sirve, por tanto, para comparar contra CanViT y para diagnosticar la calidad de las representaciones de DINOv3 ViT-S/16 sin necesidad de reentrenar el backbone.
+Su relevancia es metodológica: sirve como referencia pasiva de visión para comparar contra CanViT, un modelo de visión activa que observa la escena mediante una secuencia de «glimpses» y la reconstruye en un lienzo global. La sonda aísla la calidad de las características de DINOv3 en una tarea densa (segmentación) bajo un protocolo de probing estandarizado, de modo que cualquier mejora atribuible a la arquitectura activa de CanViT pueda medirse contra una línea base reproducible.
 
-Técnicamente es minúsculo: el repositorio declara 59.286 parámetros reales en safetensors, un tamaño de repo de 0,0 GB y una entrada de 192 × 192 píxeles. La sonda se compone de dropout, BatchNorm y una convolución 1 × 1 que proyecta los 384 canales de los parches (rejilla de 12 × 12) a las 150 clases del dataset. Se entrenó durante 40.000 pasos con batch de 16, por lo que el sufijo `40k` del nombre hace referencia a los pasos de entrenamiento, no a un tamaño de modelo.
+El modelo es extremadamente pequeño (59.286 parámetros según el safetensors del repositorio) y su licencia es MIT, aunque las características subyacentes de DINOv3 están sujetas a la DINOv3 License de Meta. El repositorio tiene 70 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Sonda lineal sobre características congeladas: dropout + BatchNorm + convolución 1 × 1 (384 → 150 clases) |
-| Parámetros totales | 59.286 (dato real de safetensors) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica: no es un modelo de lenguaje; entrada de imagen fija de 192 × 192 píxeles |
-| Tipos de cuantización | No disponible; el repositorio solo publica safetensors y no documenta versiones cuantizadas |
-| Idiomas soportados | No aplica: modelo de segmentación de imágenes, no procesa texto |
-| Licencia | MIT |
-| Formato de pesos | safetensors (cargable con `canvit-pytorch >= 0.2`) |
-| Modelo base | `facebook/dinov3-vits16-pretrain-lvd1689m` (congelado, no se entrena) |
-| Tarea (pipeline) | `image-segmentation` (segmentación semántica, 150 clases) |
-| Dataset de entrenamiento | `scene_parse_150` (ADE20K) |
-| Resolución de entrada | 192 × 192 píxeles (rejilla de parches 12 × 12, dimensión 384) |
-| Librería | `canvit-pytorch` |
-| Tamaño del repositorio | 0,0 GB |
-| Descargas / likes | 8 / 0 |
-| Fecha de creación / actualización | 2026-03-15 / 2026-09-26 |
+| Arquitectura | Sonda lineal sobre DINOv3 ViT-S/16 congelado: dropout + BatchNorm + convolución 1×1 |
+| Parámetros totales | 59.286 (solo la sonda; el extractor DINOv3 ViT-S/16 se carga por separado) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de imagen fija de 192×192 px, parches de 16 px → rejilla 12×12) |
+| Tipos de cuantización | no disponible (entrenado en bfloat16 autocast; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | MIT (la sonda); DINOv3 License para el extractor DINOv3 subyacente |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La sonda recibe las características de parches del backbone DINOv3 ViT-S/16 aplicado a imágenes de 192 píxeles, reorganizadas como un tensor `[1, 12, 12, 384]`, y produce logits `[1, 150, 12, 12]` mediante una convolución 1 × 1. La mayor parte de los 59.286 parámetros corresponde a esa proyección (384 × 150 = 57.600 pesos), más los parámetros de normalización. Es, por tanto, una cabeza de clasificación por píxel de coste despreciable frente al backbone: no hay decodificador convolucional, ni atención, ni módulo de refinamiento multi-escala.
+La sonda es un cabezal mínimo: dropout (p=0.1), BatchNorm y una convolución 1×1 que proyecta las 384 dimensiones de cada parche DINOv3 ViT-S/16 a 150 clases de ADE20K. Las características del extractor permanecen congeladas durante todo el entrenamiento; solo se optimizan los 59.286 parámetros del cabezal. La entrada es una imagen RGB de 192×192 px, que DINOv3 convierte en una rejilla de 12×12 parches de 384 dimensiones.
 
-El entrenamiento sigue el protocolo de *probing* del paper de CanViT: 40.000 pasos, batch de 16, optimizador AdamW con learning rate máximo de 0,0003, weight decay de 0,001, *warmup* lineal de 1.500 pasos seguido de decaimiento coseno, dropout de 0,1 y autocast en bfloat16. La aumentación se limita a recortes aleatorios con escala entre 0,5 y 2 y volteos horizontales. El backbone permanece congelado en todo momento, de modo que la sonda mide la linealidad de las representaciones preexistentes y no las modifica.
-
-El repositorio mantiene compatibilidad hacia atrás: los ficheros correspondientes a `canvit-pytorch` 0.1 residen en la revisión `canvit-pytorch-0.1` y requieren pasar `revision="canvit-pytorch-0.1"` a `from_pretrained` cuando se usa una versión anterior a 0.2.
+El entrenamiento se realizó durante 40.000 pasos con batch size 16, optimizador AdamW (learning rate máximo 0,0003, weight decay 0,001), warmup lineal de 1.500 pasos seguido de decaimiento coseno, y precisión bfloat16 con autocast. La aumentación sigue las transformaciones de segmentación de DINOv3: scale jitter de factor 0,5 a 2, recortes aleatorios de 512 px con rechazo por ratio de clase, volteos horizontales con probabilidad 0,5 y distorsión fotométrica. Los pesos publicados corresponden al paso 30.000, seleccionado por mIoU en el split de validación de ADE20K, no al paso final.
 
 ## Capacidades
 
-- Segmentación semántica densa sobre 150 clases de ADE20K (`scene_parse_150`), con una etiqueta por píxel de la rejilla de 12 × 12.
-- Extracción de mapas de logits por clase (`[1, 150, 12, 12]`), utilizables como base para postprocesado propio.
-- Evaluación diagnóstica de las características de DINOv3 ViT-S/16 mediante *linear probing*, sin ajustar el backbone.
-- Inferencia en CPU, tal y como muestra el ejemplo de la model card (`torch.device("cpu")`).
-- Ejecución reproducible del protocolo completo de entrenamiento a partir de los hiperparámetros documentados.
-- No soporta *tool calling*, ni *function calling*, ni razonamiento multi-paso, ni agentes: es un modelo exclusivamente visual.
-- No tiene capacidades multilingües, ni generación de texto, ni código, ni matemáticas, ni visión-lenguaje.
-- No realiza segmentación de instancias, panóptica, profundidad ni detección de cajas; solo etiquetado semántico por píxel.
-- No admite resolución de entrada distinta de 192 píxeles sin cambios en el preprocesado y en la rejilla de parches.
+- Segmentación semántica densa sobre 150 clases de ADE20K a partir de una imagen de 192×192 px.
+- Extracción de logits por parche: la salida tiene forma `[1, 150, 12, 12]`, es decir, una distribución de clase por cada parche de 16×16 px.
+- Reutilización de características DINOv3 ViT-S/16, lo que permite integrar la sonda en pipelines que ya cargan el extractor.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión general, audio ni otras modalidades.
+- Funciona como referencia pasiva («passive-vision reference») para comparativas controladas contra modelos de visión activa como CanViT.
 
 ## Casos de uso
 
-- Referencia pasiva para evaluar CanViT: la sonda funciona como *baseline* de visión pasiva frente al modelo de visión activa del mismo paper, de modo que cualquier mejora atribuida a la política de vistazos puede medirse contra esta línea base fija.
-- Auditoría de representaciones de DINOv3 ViT-S/16: si un proyecto valora usar este backbone como extractor congelado, la sonda mide de forma directa cuánta semántica de escena es linealmente accesible a 192 píxeles antes de invertir en ajuste fino.
-- Segmentación semántica de escenas interiores y urbanas en prototipos: las 150 clases de ADE20K cubren elementos como suelo, pared, techo, mobiliario, vehículos, vegetación o personas, suficiente para un primer etiquetado denso en demostradores.
-- Preetiquetado para curación de datasets: al ejecutarse en CPU y con solo 59.286 parámetros en la cabeza, permite generar máscaras preliminares a bajo coste que después se corrigen manualmente, reduciendo el tiempo de anotación.
-- Percepción en robótica o *embodied AI* de bajo consumo: el coste computacional se concentra en el backbone ViT-S/16 sobre imágenes pequeñas, por lo que puede integrarse en pipelines embarcados con GPU modesta o CPU para tareas de navegación basadas en semántica de escena.
-- Docencia y replicación de experimentos: los hiperparámetros (40.000 pasos, batch 16, AdamW, lr 0,0003, warmup de 1.500 pasos, dropout 0,1) están documentados de forma completa, lo que permite reproducir el entrenamiento como ejercicio de *probing* supervisado.
-- Comparación controlada entre backbones: la colección del autor incluye variantes del mismo protocolo con otros backbones (por ejemplo, la versión con DINOv3 ViT-B a 192 píxeles), lo que permite aislar el efecto del tamaño del backbone manteniendo la cabeza de segmentación.
+- Evaluación comparativa de extractores de visión: la sonda permite medir la calidad de las características de DINOv3 ViT-S/16 en segmentación semántica bajo un protocolo fijo, útil para comparar checkpoints o variantes del extractor sin reentrenar un decodificador completo.
+- Línea base en investigación de visión activa: sirve como referencia pasiva contra la que se mide CanViT en el paper, de modo que un investigador puede reproducir la comparación con el mismo protocolo de probing.
+- Prototipado rápido de segmentación de escenas interiores y exteriores: al ser un cabezal de 59.286 parámetros, se puede cargar y ejecutar en CPU para experimentos exploratorios sobre las 150 clases de ADE20K.
+- Validación de pipelines de preprocesado: al aceptar únicamente imágenes de 192×192 px, es útil para comprobar que el redimensionado, la normalización y el troceado en parches de un pipeline de inferencia producen las formas esperadas.
+- Docencia y demostraciones de linear probing: el modelo ilustra de forma compacta cómo evaluar representaciones congeladas con un cabezal mínimo y un protocolo de entrenamiento documentado paso a paso.
+- Integración en sistemas de anotación asistida: los logits por parche pueden usarse para preetiquetar regiones de una imagen antes de la revisión humana, siempre que el dominio se parezca al de ADE20K.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe el protocolo de entrenamiento, pero no incluye métricas de segmentación (mIoU, *pixel accuracy* ni *mean accuracy*) para este *checkpoint*, ni comparaciones numéricas frente a otras sondas o modelos supervisados. No se deben asumir cifras procedentes del paper sin verificarlas en la fuente original.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el checkpoint publicado (paso 30.000) se seleccionó por mIoU en el split de validación de ADE20K, pero no se proporciona el valor numérico de esa métrica ni comparaciones con otras sondas o modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio no publica cifras. Como estimación propia (no confirmada por el autor), el conjunto formado por la sonda y el backbone DINOv3 ViT-S/16 en bfloat16 a 192 × 192 ocupa bastante menos de 1 GB de VRAM, y el coste dominante es el contexto de CUDA, no los pesos.
-- GPU recomendadas: cualquier GPU con al menos unos pocos gigabytes de memoria. El ejemplo oficial se ejecuta directamente en CPU, por lo que no hay requisito de GPU para inferencia puntual.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (serie RTX 30/40, por ejemplo). A100 o H100 no aportan ventaja para un modelo de este tamaño salvo por procesamiento por lotes a gran escala.
-- Opciones de despliegue: PyTorch con `canvit-pytorch >= 0.2` y el paquete de transformaciones asociado (`canvit_pytorch.preprocess`, `canvit_pytorch.probes.SegmentationProbe`, `canvit_pytorch.teacher.load_teacher`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que son runtimes orientados a modelos de lenguaje y no aplican a esta arquitectura.
-- Latencia y throughput: no disponibles. Dependen casi por completo del backbone ViT-S/16 y del hardware, no de la sonda.
-- Nota de compatibilidad: con `canvit-pytorch < 0.2` es necesario cargar la revisión `canvit-pytorch-0.1`.
+- VRAM estimada para la sonda: inferior a 1 GB; los 59.286 parámetros ocupan unos 0,24 MB en bfloat16 o float32.
+- VRAM para el extractor DINOv3 ViT-S/16: aproximadamente 1-2 GB en bfloat16 para inferencia por lotes pequeños, dependiendo del tamaño de lote y de la implementación.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son suficientes y en la mayoría de casos sobredimensionadas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna; también es viable en CPU para inferencia puntual, como muestra el ejemplo de la model card con `torch.device("cpu")`.
+- Opciones de despliegue: la librería `canvit-pytorch>=0.2` junto con `transformers` para cargar DINOv3; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La información disponible no incluye métricas de segmentación, por lo que la comparación se limita a aspectos estructurales y de licencia.
+| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `canvit/probe-ade20k-40k-dv3s-192px` | 59.286 (sonda) + DINOv3 ViT-S/16 | Imagen 192×192 px | Segmentación semántica ADE20K (150 clases) | MIT (sonda); DINOv3 License (extractor) | Hugging Face, 70 descargas |
+| Sondas ADE20K sobre otros extractores (p. ej. DINOv2 ViT-S/14) | no disponible | no disponible | Segmentación semántica ADE20K | depende del extractor | no disponible en la información proporcionada |
+| CanViT (modelo de visión activa del mismo equipo) | no disponible | no disponible | Visión activa con secuencia de glimpses | no disponible | checkpoints en `huggingface.co/canvit` |
 
-| Modelo | Backbone | Resolución | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `canvit/probe-ade20k-40k-dv3s-192px` | DINOv3 ViT-S/16 congelado | 192 px | 59.286 | No aplica | MIT | Hugging Face (`canvit`) |
-| `canvit/probe-ade20k-40k-dv3b-192px` | DINOv3 ViT-B/16 congelado | 192 px | No disponible | No aplica | No disponible en la información recogida | Hugging Face (`canvit`) |
-| `facebook/dinov3-vits16-pretrain-lvd1689m` | Backbone base, sin cabeza de segmentación | No disponible | No disponible | No aplica | No disponible en la información recogida | Hugging Face (`facebook`) |
-| Modelos de segmentación supervisados de propósito general (por ejemplo, familias tipo SegFormer o Mask2Former) | Diversas | Diversas | Muy superiores | No aplica | Diversas | No se dispone de datos comparativos en la información proporcionada |
+No se dispone de datos numéricos de rendimiento para establecer una comparación cuantitativa con alternativas; la comparativa anterior es meramente estructural.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: es una sonda lineal específica de ADE20K con 150 clases fijas. No puede segmentar categorías fuera de ese vocabulario ni reentrenarse sin acceso al dataset.
-- Resolución fija de 192 × 192 píxeles y salida en una rejilla de 12 × 12, lo que implica máscaras de baja resolución espacial; objetos pequeños pueden perderse o quedar mal delimitados.
-- La calidad final está acotada por el backbone congelado: la sonda no puede superar la información linealmente accesible en las características de DINOv3 ViT-S/16.
-- Riesgo de sesgo heredado del dataset `scene_parse_150` (ADE20K): predominio de escenas interiores y urbanas de determinadas regiones geográficas, con posibles desequilibrios entre clases frecuentes y raras.
-- Riesgo de error en clases minoritarias y en fronteras entre categorías visualmente próximas, algo característico de las cabezas lineales sin decodificador.
-- Licencia MIT, que permite uso comercial y modificación, pero se recomienda revisar también las condiciones del modelo base `facebook/dinov3-vits16-pretrain-lvd1689m`, ya que la licencia del *backbone* puede imponer restricciones adicionales.
-- El repositorio no documenta cuantizaciones, por lo que no cabe esperar ficheros GGUF ni integraciones con runtimes de inferencia de lenguaje.
-- Advertencia de versionado: cargar la revisión equivocada con `canvit-pytorch < 0.2` provoca fallos de carga; hay que usar `revision="canvit-pytorch-0.1"` en ese caso.
-- Popularidad muy baja (8 descargas, 0 likes) y ausencia de métricas publicadas: antes de usarlo en producción conviene validar el rendimiento real sobre el dominio objetivo.
+- La sonda solo produce segmentación a 192×192 px y con una rejilla de 12×12 parches; la resolución espacial de salida es muy baja y requiere postprocesado para máscaras de alta resolución.
+- Está entrenada exclusivamente sobre ADE20K (150 clases de escenas), por lo que su vocabulario y dominio son limitados; no generaliza a clases fuera de ese conjunto.
+- Depende de la versión del extractor DINOv3 ViT-S/16 y de la API de `canvit-pytorch`; la model card advierte que con `canvit-pytorch<0.2` hay que pasar `revision="canvit-pytorch-0.1"` a `from_pretrained`.
+- La licencia MIT cubre solo la sonda; el uso del extractor DINOv3 está sujeto a la DINOv3 License de Meta, que puede imponer restricciones adicionales para uso comercial.
+- No se documentan sesgos específicos ni tasas de alucinación, pero al ser un modelo discriminativo de visión no genera texto y el riesgo de alucinación lingüística no aplica; sí puede producir segmentaciones erróneas en escenas fuera de distribución.
+- No hay métricas publicadas de mIoU en la información disponible, lo que impide estimar su calidad absoluta sin ejecutar una evaluación propia.
+- El modelo tiene un uso muy específico (investigación y evaluación de representaciones); no está pensado como componente de producción para segmentación de propósito general.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/canvit/probe-ade20k-40k-dv3s-192px
-- Colección de sondas ADE20K sobre DINOv3 (PyTorch): https://huggingface.co/collections/canvit/dinov3-ade20k-segmentation-probes-pytorch
-- Variante con backbone DINOv3 ViT-B a 192 px: https://huggingface.co/canvit/probe-ade20k-40k-dv3b-192px
-- Organización del autor en Hugging Face (todos los checkpoints): https://huggingface.co/canvit
-- Modelo base: https://huggingface.co/facebook/dinov3-vits16-pretrain-lvd1689m
-- Paper (arXiv, resumen): https://arxiv.org/abs/2603.22570
-- Paper (PDF): https://arxiv.org/pdf/2603.22570
+- Hugging Face: https://huggingface.co/canvit/probe-ade20k-40k-dv3s-192px
+- Modelo base DINOv3 ViT-S/16: https://huggingface.co/facebook/dinov3-vits16-pretrain-lvd1689m
+- Paper en OpenReview (NeurIPS 2026): https://openreview.net/forum?id=cnV9GA4pKU
+- arXiv: https://arxiv.org/abs/2603.22570
 - Código: https://github.com/m2b3/CanViT
 - Página del proyecto: https://m2b3.github.io/CanViT/
+- Checkpoints del proyecto: https://huggingface.co/canvit
+- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
+- Dataset ADE20K (scene_parse_150): https://huggingface.co/datasets/zhoubolei/scene_parse_150

@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "Sristi101/banglabert-text-jepa-fake-news",
+  "slug": "sristi101-banglabert-text-jepa-fake-news",
+  "author": "Sristi101",
+  "url": "https://huggingface.co/Sristi101/banglabert-text-jepa-fake-news",
+  "created_at": "2026-12-06T18:20:49.000Z",
+  "updated_at": "2026-12-06T18:39:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "pytorch",
+    "bengali",
+    "bangla",
+    "fake-news-detection",
+    "text-classification",
+    "jepa",
+    "text-jepa",
+    "banglabert",
+    "misinformation",
+    "bn",
+    "base_model:csebuetnlp/banglabert",
+    "base_model:finetune:csebuetnlp/banglabert",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 441372566,
+  "storage_human": "441 MB",
+  "context_length": null,
+  "base_model": "csebuetnlp/banglabert",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Bengali Fake News Detection",
+      "dataset": "BanglaFakeNews2025 (Balanced Test Split, n=800)",
+      "metric": "Accuracy (Mean, 3 seeds)",
+      "value": 0.9742
+    },
+    {
+      "task": "Bengali Fake News Detection",
+      "dataset": "BanglaFakeNews2025 (Balanced Test Split, n=800)",
+      "metric": "Macro-F1 (Mean, 3 seeds)",
+      "value": 0.9742
+    },
+    {
+      "task": "Bengali Fake News Detection",
+      "dataset": "BanglaFakeNews2025 (Balanced Test Split, n=800)",
+      "metric": "Matthews Correlation Coefficient (Mean, 3 seeds)",
+      "value": 0.949
+    },
+    {
+      "task": "Bengali Fake News Detection",
+      "dataset": "BanglaFakeNews2025 (Balanced Test Split, n=800)",
+      "metric": "ROC-AUC (Mean, 3 seeds)",
+      "value": 0.9911
+    }
+  ],
+  "sources": [
+    {
+      "title": "New Multilingual Feature In SharePoint Modern Sites",
+      "url": "https://www.c-sharpcorner.com/blogs/new-multilingual-feature-in-sharepoint-modern-sites",
+      "snippet": "May 5, 2021 · Some exciting news for SharePoint Modern site users, Microsoft has added a very interesting and most-needed …Read more"
+    }
+  ]
+}

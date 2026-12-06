@@ -2,84 +2,85 @@
 
 ## Resumen
 
-`kkalyfo/geopres-jina-embeddings-v2-small-en-128` no es un modelo de lenguaje, sino una proyección lineal entrenada con la librería GeoPres que reduce de 512 a 128 dimensiones los embeddings producidos por `jinaai/jina-embeddings-v2-small-en`. El artefacto consiste en una matriz `W` de 128 x 512 que se aplica sobre la salida del codificador congelado, sin volver a entrenar ni modificar el backbone. El objetivo es preservar las distancias euclídeas por pares entre embeddings originales tras la reducción, de modo que la búsqueda vectorial y el almacenamiento se abaraten sin degradar de forma significativa la geometría del espacio.
+GeoPres projection: jina-embeddings-v2-small-en → 128 dimensiones es un artefacto de reducción de dimensionalidad publicado por el usuario kkalyfo. No es un modelo de lenguaje ni un encoder de texto autónomo: es una matriz lineal `W` de 128 x 512 entrenada con la herramienta GeoPres para proyectar los embeddings de 512 dimensiones producidos por el backbone `jinaai/jina-embeddings-v2-small-en` a un espacio de 128 dimensiones, preservando las distancias euclídeas por pares entre vectores.
 
-El proyecto lo publica el usuario `kkalyfo` bajo la librería `geopres` y se acompaña de un artículo en OpenReview titulado "On Post-Hoc Dimensionality Reduction of Text Embeddings", presentado en EACL 2027. Es relevante ahora porque la reducción post-hoc de embeddings es una vía barata de recortar costes de indexación y memoria en sistemas RAG y motores de búsqueda semántica: reduce el tamaño de los vectores un 75 % (de 512 a 128 componentes) manteniendo, según el autor, las relaciones de distancia.
+El propósito es reducir el coste de almacenamiento y de cómputo en bases de datos vectoriales y pipelines de búsqueda semántica sin reentrenar el encoder original. Al tratarse de una única multiplicación de matrices, la inferencia es prácticamente gratuita en comparación con el backbone, que permanece congelado y no se distribuye en este repositorio (el tamaño del repo es de 0,0 GB, coherente con un fichero de pesos de 128 x 512).
 
-El repositorio tiene un tamaño declarado de 0.0 GB y no incluye los pesos del backbone, que debe descargarse por separado desde su propio repositorio. No se han publicado descargas ni likes, y la model card es muy escueta: no detalla datos de entrenamiento, hiperparámetros de la proyección ni métricas de evaluación.
+El trabajo se asocia al artículo "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027) y al paquete `geopres` disponible en PyPI. Es relevante para equipos que ya operan con embeddings de Jina y quieren recortar el espacio ocupado por sus índices vectoriales manteniendo la geometría del espacio original, aunque la información pública del repositorio es muy escasa y no incluye métricas de calidad de la proyección.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyección lineal post-hoc (matriz W de 128 x 512) sobre un backbone transformer congelado (jina-embeddings-v2-small-en) |
-| Parametros totales | No disponible (el artefacto es una matriz de 65.536 valores; el backbone no se incluye) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del backbone, no declarada aquí) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (la model card no los declara; el backbone es de propósito general) |
-| Licencia | No disponible |
-| Formato de pesos | Pesos de la librería `geopres` (no se especifica safetensors ni GGUF); el backbone se distribuye aparte |
+| Arquitectura | Proyección lineal post-hoc (matriz W de 128 x 512) sobre embeddings congelados de `jinaai/jina-embeddings-v2-small-en` |
+| Parametros totales | 65.536 pesos en la matriz de proyección (128 x 512); el backbone no se incluye |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del backbone, no documentada en este repositorio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el backbone es un modelo en inglés según su nombre) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (repo de 0,0 GB; se carga mediante la librería `geopres`) |
 
 ## Arquitectura y entrenamiento
 
-La pieza entrenada es una transformación lineal `W` de 128 x 512 que mapea embeddings de 512 dimensiones a 128. El backbone `jinaai/jina-embeddings-v2-small-en` permanece congelado y no forma parte del repositorio: la inferencia consiste en una única multiplicación de matrices tras obtener el embedding original. El criterio de entrenamiento declarado es la preservación de distancias euclídeas por pares entre los embeddings de origen, es decir, un objetivo geométrico de tipo preservación de distancias (el nombre GeoPres sugiere "geometric preservation").
+La pieza central es una transformación lineal aprendida que mapea un vector de 512 dimensiones a uno de 128. Según la model card, la matriz se entrena con GeoPres para preservar las distancias euclídeas por pares entre los embeddings originales de Jina, es decir, el objetivo de optimización es de tipo geométrico (preservación de la estructura métrica del espacio de embeddings) y no una reconstrucción supervisada por tarea.
 
-No se especifican en la información disponible el volumen de datos de entrenamiento, la composición del corpus, el número de tokens utilizados, ni si hubo etapas de ajuste adicionales. Tampoco se detallan hiperparámetros como la tasa de aprendizaje, el optimizador o el número de épocas. La model card advierte que la entrada debe calcularse con el mismo pooling, normalización y prefijos que los datos de entrenamiento, lo que implica que la proyección es sensible a la configuración exacta del codificador.
+El backbone `jinaai/jina-embeddings-v2-small-en` permanece congelado y no forma parte de este repositorio. La model card advierte que la entrada debe calcularse con el mismo pooling, normalización y prefijos que los datos de entrenamiento, lo que implica que la proyección solo es válida para embeddings generados exactamente con esa configuración. No se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste adicional más allá del entrenamiento de la matriz.
 
 ## Capacidades
 
-- Reducción de dimensionalidad de embeddings de texto de 512 a 128 componentes mediante una multiplicación de matrices.
-- Preservación de distancias euclídeas por pares entre los embeddings originales, según el criterio de entrenamiento declarado.
-- Dos modos de uso: codificación y reducción en un solo paso (`GeoPres.embed`) o proyección de embeddings ya calculados (`Projection.project`), sin descargar el backbone en el segundo caso.
-- Compatible con embeddings generados externamente (TEI, bases de datos vectoriales, trabajos por lotes) siempre que procedan del backbone indicado y con el mismo preprocesado.
-- No realiza generación de texto, razonamiento, código, matemáticas, visión ni tool calling: es exclusivamente un componente de transformación de representaciones.
-- No se declaran capacidades multilingües propias; dependen del backbone subyacente.
+- Reducción de dimensionalidad de embeddings de texto de 512 a 128 dimensiones mediante una única multiplicación de matrices.
+- Preservación de distancias euclídeas por pares entre vectores, orientada a mantener la calidad de búsquedas por similitud tras la compresión.
+- Dos modos de uso: codificar texto y reducir en un solo paso (`GeoPres.embed`) o proyectar embeddings ya calculados en otro sistema (`Projection.project`).
+- Proyección desacoplada del backbone: no requiere descargar ni ejecutar el modelo de Jina si los embeddings ya existen (por ejemplo, procedentes de TEI, una base de datos vectorial o un proceso por lotes).
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: es un componente de infraestructura de recuperación.
+- Capacidades multilingües: no disponible; el nombre del backbone indica inglés.
 
 ## Casos de uso
 
-- Indexación vectorial de bajo coste en sistemas RAG: proyectar los embeddings de 512 a 128 dimensiones antes de insertarlos en una base de datos vectorial reduce el almacenamiento y el ancho de banda de búsqueda aproximadamente un 75 %, manteniendo las distancias relativas entre documentos.
-- Búsqueda semántica a gran escala: aplicar la matriz sobre embeddings ya calculados permite migrar un índice existente sin reencodificar el corpus, solo reproyectando los vectores almacenados.
-- Deduplicación y clustering de documentos: con vectores de 128 dimensiones las operaciones de similitud y agrupamiento son más rápidas en CPU y caben mejor en memoria, lo que facilita procesar lotes grandes.
-- Sistemas con restricciones de memoria en el borde: en despliegues donde el índice debe residir en dispositivos con RAM limitada, la reducción a 128 componentes permite almacenar más vectores por unidad de memoria.
-- Pipelines de recuperación en dos etapas: usar los vectores reducidos para un primer filtrado rápido y reservar el embedding completo de 512 dimensiones para la reordenación final de los candidatos.
-- Evaluación comparativa de técnicas de reducción: sirve como referencia reproducible para medir la pérdida de calidad de recuperación frente a otras alternativas (PCA, quantización de producto) sobre el mismo backbone.
+- Compactación de índices vectoriales: proyectar un índice existente de embeddings de Jina de 512 a 128 dimensiones reduce el almacenamiento en un factor de 4 y acelera la búsqueda por similitud en bases de datos vectoriales, aplicando `Projection.project` sobre los vectores ya almacenados.
+- Búsqueda semántica de bajo coste en producción: usar `GeoPres.embed` para generar directamente vectores de 128 dimensiones en el pipeline de indexación, manteniendo coherencia geométrica con el espacio original.
+- Sistemas de recuperación aumentada (RAG) con presupuesto de memoria ajustado: sustituir los embeddings de 512 dimensiones por la versión proyectada en el índice, reduciendo la huella de memoria en el servicio de recuperación sin reentrenar el encoder.
+- Migración incremental de infraestructura: proyectar lotes de embeddings históricos calculados con TEI u otro servidor de inferencia, sin necesidad de redesplegar el backbone, para homogeneizar el índice a 128 dimensiones.
+- Deduplicación y clustering de documentos a gran escala: las distancias euclídeas preservadas permiten agrupar documentos con métricas de similitud sobre vectores de menor dimensión, abaratando el cálculo de matrices de distancias.
+- Prototipado y evaluación de arquitecturas de recuperación: comparar la calidad de recuperación con 128 frente a 512 dimensiones usando la misma base de embeddings, gracias a que la proyección es una operación barata y reversible en el flujo de experimentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la proyección en sí requiere memoria despreciable (una matriz de 128 x 512 en coma flotante de 32 bits ocupa unos 256 KB); el consumo real lo determina el backbone `jina-embeddings-v2-small-en`, cuyos requisitos no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible para el backbone; la proyección puede ejecutarse en CPU sin problema.
-- Cabe en cualquier GPU de consumo e incluso en CPU para el paso de proyección; el coste de codificación depende del backbone.
-- Opciones de despliegue: la librería `geopres` (clases `GeoPres` y `Projection`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; por la naturaleza del artefacto, la proyección añade una única multiplicación de matrices por lote de embeddings.
+- VRAM estimada para inferencia: despreciable; la matriz de proyección ocupa unos 256 KB en precisión de 32 bits (65.536 pesos) y la operación es una multiplicación de matrices.
+- GPU recomendadas: no se requiere GPU para la proyección; puede ejecutarse en CPU sin impacto apreciable. Si se usa el modo `GeoPres.embed`, el coste dominante es el del backbone de Jina, no la proyección.
+- Cabe en cualquier GPU consumer e incluso en entornos sin acelerador, siempre que los embeddings de entrada ya estén calculados.
+- Opciones de despliegue: paquete `geopres` de PyPI (`pip install geopres`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput estimados: no disponibles de forma publicada; por la naturaleza de la operación (una multiplicación 512 x 128 por vector) se espera un coste muy inferior al de la codificación con el backbone.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimensiones de salida | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kkalyfo/geopres-jina-embeddings-v2-small-en-128 | Proyección lineal post-hoc | 128 (desde 512) | No disponible | No disponible | Hugging Face, librería `geopres` |
-| jinaai/jina-embeddings-v2-small-en | Modelo de embeddings (backbone) | 512 | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| PCA / reducción lineal clásica sobre el mismo backbone | Método estadístico | Configurable (p. ej. 128) | No aplica | Depende de la implementación | Amplia (scikit-learn, etc.) |
+| Modelo | Tipo | Dimension de salida | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| kkalyfo/geopres-jina-embeddings-v2-small-en-128 | Proyección lineal post-hoc | 128 | 65.536 (matriz) | no disponible | no disponible | Hugging Face, 73 descargas |
+| jinaai/jina-embeddings-v2-small-en | Encoder de texto (backbone) | 512 | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Alternativas de reducción (PCA, Matryoshka) | Reducción post-hoc o entrenada | variable | variable | no aplica | variable | no disponible |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada.
+No se dispone de datos públicos de rendimiento de este artefacto que permitan una comparación cuantitativa con alternativas; la comparativa se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- La proyección solo es válida para embeddings de `jinaai/jina-embeddings-v2-small-en` calculados con el mismo pooling, normalización y prefijos que los datos de entrenamiento; cualquier desviación en el preprocesado invalida la preservación de distancias.
-- No es un modelo generativo ni un codificador autónomo: no puede usarse sin el backbone para producir embeddings desde texto.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; conviene contactar con el autor antes de integrarlo en producción.
-- No se publican métricas de evaluación (recuperación, preservación de distancias, comparación con el espacio original), por lo que la pérdida de calidad tras la reducción no puede cuantificarse a priori.
-- El repositorio no incluye los pesos del backbone ni documenta el proceso de entrenamiento de la matriz, lo que limita la reproducibilidad.
-- Riesgo de alucinación y sesgos: no aplica directamente al ser un transformador de representaciones, pero los sesgos del backbone subyacente se propagan a los vectores reducidos.
-- El modelo es muy reciente y sin adopción registrada (0 descargas, 0 likes), por lo que no hay evidencia de uso en producción.
+- Solo es válido para embeddings generados por `jinaai/jina-embeddings-v2-small-en` con el mismo pooling, normalización y prefijos que los datos de entrenamiento; cualquier desviación invalida la preservación de distancias.
+- La licencia no está declarada en el repositorio, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de integrarlo en producción.
+- No se publican métricas de calidad de la proyección (por ejemplo, correlación de distancias o degradación en tareas de recuperación), por lo que el impacto en la calidad de búsqueda es desconocido.
+- El backbone no se incluye en el repositorio; el usuario debe obtenerlo por separado y asumir su propia licencia y requisitos.
+- El nombre del backbone sugiere un modelo orientado a inglés; no hay información sobre comportamiento multilingüe.
+- Riesgo de sesgos y alucinación: no aplica directamente a la proyección, pero se hereda cualquier sesgo presente en los embeddings del backbone.
+- El repositorio tiene un tamaño de 0,0 GB y muy poca actividad (73 descargas, 0 likes), lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kkalyfo/geopres-jina-embeddings-v2-small-en-128
+- Hugging Face: https://huggingface.co/kkalyfo/geopres-jina-embeddings-v2-small-en-128
 - Backbone: https://huggingface.co/jinaai/jina-embeddings-v2-small-en
-- Repositorio de GeoPres: https://github.com/konstantinoskalyfommatos/geopres
-- Artículo (EACL 2027): https://openreview.net/forum?id=vAWo3CIzqp
+- Paper (OpenReview, EACL 2027): https://openreview.net/forum?id=vAWo3CIzqp
+- Código: https://github.com/konstantinoskalyfommatos/geopres
+- Paquete PyPI: https://pypi.org/project/geopres/

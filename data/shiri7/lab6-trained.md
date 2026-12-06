@@ -2,108 +2,104 @@
 
 ## Resumen
 
-`shiri7/lab6-trained` es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de `distilbert-base-uncased`, la variante destilada de BERT desarrollada originalmente por Hugging Face. Lo publica el usuario `shiri7` bajo licencia Apache 2.0 y se enmarca en un contexto claramente academico o de laboratorio (el nombre "lab6" sugiere una practica de curso), sin documentacion adicional sobre el dataset, la tarea concreta ni los usos previstos.
+lab6-trained es un modelo de clasificación de texto obtenido mediante fine-tuning de distilbert-base-uncased, publicado por el usuario shiri7 en Hugging Face. Se trata de un modelo encoder-only de tipo DistilBERT con 66.958.086 parámetros, entrenado para una tarea de clasificación de texto cuyo dataset no se especifica en la model card. El modelo se distribuye con licencia Apache 2.0 y pesos en formato safetensors, y es compatible con Transformers y con Text Embeddings Inference.
 
-Tecnicamente es un transformer encoder de tipo BERT con 66.958.086 parametros (aproximadamente 67 millones), 6 capas y tokenizador WordPiece en ingles, entrenado durante 2 epocas con AdamW y scheduler lineal sobre un dataset no especificado. Alcanza un 86,77 % de accuracy y un F1 weighted de 0,8682 en el conjunto de evaluacion declarado por el autor, aunque el F1 macro (0,6751) revela un desequilibrio notable entre clases.
+El modelo resuelve una tarea de clasificación concreta (posiblemente multiclase, a juzgar por la brecha entre accuracy y F1 macro) y presenta resultados moderados en el conjunto de evaluación: accuracy de 0,8730, F1 macro de 0,6490 y F1 weighted de 0,8666. La diferencia entre F1 macro y F1 weighted sugiere un desequilibrio de clases en el dataset de evaluación, con clases minoritarias peor clasificadas.
 
-Su relevancia practica es limitada: no hay benchmarks publicados, no se documenta el dominio de aplicacion y el repositorio no tiene descargas ni interacciones. Resulta util unicamente como referencia de un fine-tuning de DistilBERT para clasificacion o como punto de partida para reproducir el experimento, no como modelo listo para produccion.
+Su relevancia es limitada fuera del contexto académico o de laboratorio del que parece provenir (el nombre "lab6" sugiere un ejercicio de laboratorio). No obstante, al estar basado en DistilBERT, es un modelo ligero y rápido, adecuado para tareas de clasificación de bajo coste computacional y despliegue en CPU o GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (DistilBERT, 6 capas) |
+| Arquitectura | Transformer encoder-only (DistilBERT, destilado de BERT) |
 | Parametros totales | 66.958.086 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion dinamica via PyTorch/ONNX, no documentado por el autor) |
-| Idiomas soportados | no disponible (el modelo base es unicamente en ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT base opera tipicamente con 512 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantizacion no documentada) |
+| Idiomas soportados | no disponible (el modelo base es uncased en ingles; idiomas de entrenamiento no documentados) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66,9 millones de parametros que destila el conocimiento de BERT-base reduciendo el numero de capas a la mitad. La cabeza de clasificacion se anade sobre la representacion del token `[CLS]`, tal como es habitual en tareas de clasificacion de secuencias con modelos BERT.
+El modelo es un fine-tuning de distilbert-base-uncased, un transformer encoder-only de 6 capas y 66 millones de parámetros, destilado de BERT-base. La arquitectura emplea atención bidireccional y está orientada a tareas de comprensión del lenguaje, no a generación autoregresiva. El modelo se entrena con un cabezal de clasificación sobre la representación del token [CLS].
 
-El entrenamiento se realizo con los siguientes hiperparametros: learning rate 5e-05, batch size de 8 en entrenamiento y evaluacion, 2 epocas (1094 pasos totales), semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, y scheduler lineal. No se especifica el dataset, el numero de clases, la composicion de los datos ni si hubo tecnicas adicionales como data augmentation o class weighting. La model card indica explicitamente "More information needed" en las secciones de descripcion, usos previstos y datos de entrenamiento. Las versiones de framework declaradas son Transformers 5.14.1, PyTorch 2.9.1+cu128, Datasets 5.0.0 y Tokenizers 0.22.2.
+Los hiperparámetros de entrenamiento documentados son: learning rate de 5e-05, batch size de 8 (tanto en entrenamiento como en evaluación), semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y 2 épocas. El entrenamiento se realizó con Transformers 5.14.1, PyTorch 2.9.1+cu128, Datasets 5.0.0 y Tokenizers 0.22.2. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en clasificación encoder-only). Tampoco se especifica ninguna innovación técnica adicional.
 
 ## Capacidades
 
-- Clasificacion de texto: el pipeline declarado es `text-classification`, con una cabeza entrenada para asignar etiquetas a secuencias de entrada.
-- Generacion de texto: no soportada (modelo encoder-only).
-- Razonamiento, matematicas y codigo: no soportados de forma nativa.
-- Tool calling / function calling: no soportado.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingues: no documentadas; el modelo base es exclusivamente en ingles.
-- Vision, audio, thinking mode: no soportados.
-- Compatibilidad con text-embeddings-inference y endpoints: indicada en los tags del repositorio.
+- Clasificación de texto: tarea principal del modelo, con un cabezal de clasificación sobre la representación del encoder.
+- Comprensión del lenguaje: al derivar de DistilBERT, puede capturar relaciones semánticas y contextuales en el texto de entrada.
+- Inferencia ligera: 66 millones de parámetros permiten ejecución rápida en CPU y GPUs de consumo.
+- Compatibilidad con Text Embeddings Inference: el modelo está etiquetado como compatible con TEI, lo que facilita su despliegue como servicio.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso, al ser un encoder-only.
+- Capacidades multilingües: no documentadas; el modelo base es uncased en inglés.
+- No dispone de modo de razonamiento (thinking), visión ni audio.
 
 ## Casos de uso
 
-- Clasificacion de tickets de soporte: dado que el modelo tiene una cabeza de clasificacion entrenada, podria reutilizarse o reentrenarse para etiquetar incidencias por categoria, siempre que el dominio coincida con el dataset original (desconocido).
-- Filtrado de contenido en pipelines de moderacion: un encoder de 67 millones de parametros permite inferencia de baja latencia en CPU y puede integrarse como clasificador binario o multiclase en un sistema de moderacion.
-- Analisis de sentimiento en resenas: el tamano reducido permite desplegarlo en entornos con recursos limitados, aunque el idioma de trabajo seria el ingles.
-- Clasificacion de documentos en lotes: con 67 millones de parametros y pesos safetensors de 0,8 GB, es viable procesar grandes volumenes en CPU sin GPU dedicada.
-- Base para experimentos academicos: sirve como punto de partida reproducible para practicas de fine-tuning con DistilBERT, dado que se documentan hiperparametros y resultados de validacion.
-- Etiquetado semiautomatico de datasets: puede usarse para preetiquetar grandes corpus en ingles y revisar manualmente solo los casos de baja confianza, acelerando la anotacion.
-- Deteccion de spam o toxicidad en foros en ingles: el modelo puede adaptarse con un fine-tuning adicional sobre datos propios, aprovechando su bajo coste computacional.
+- Clasificación de tickets de soporte: el modelo puede asignar categorías a mensajes de usuarios en un pipeline de atención al cliente, aprovechando su bajo coste de inferencia para procesar grandes volúmenes.
+- Moderación de contenido: clasificación de textos en categorías predefinidas (spam, ofensivo, etc.) en entornos con recursos limitados, dado su tamaño reducido.
+- Análisis de sentimiento: si el dataset de entrenamiento lo permite, puede adaptarse a clasificación de polaridad en reseñas o comentarios.
+- Filtrado de documentos: clasificación de documentos entrantes en un sistema de gestión documental para enrutarlos al departamento correspondiente.
+- Detección de intenciones en chatbots: clasificación de la intención del usuario en un asistente conversacional simple, con latencia baja en CPU.
+- Prototipado académico: servir como punto de partida para experimentos de fine-tuning en tareas de clasificación con datasets pequeños, gracias a su licencia permisiva y su ligereza.
+- Etiquetado automático a gran escala: procesamiento por lotes de corpus de texto para preetiquetar datos antes de una revisión humana.
 
 ## Benchmarks y rendimiento
 
-La model card declara los siguientes resultados sobre el conjunto de evaluacion (no se especifica el dataset):
+Los resultados declarados por el autor en el conjunto de evaluación son los siguientes:
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluacion) | 0,5867 |
-| Accuracy | 0,8677 |
-| F1 macro | 0,6751 |
-| F1 weighted | 0,8682 |
+| Loss | 0,5870 |
+| Accuracy | 0,8730 |
+| F1 macro | 0,6490 |
+| F1 weighted | 0,8666 |
 
-Evolucion durante el entrenamiento:
+Evolución durante el entrenamiento:
 
-| Epoca | Paso | Validation loss | Accuracy | F1 macro | F1 weighted |
+| Epoca | Step | Validation loss | Accuracy | F1 macro | F1 weighted |
 |---|---|---|---|---|---|
-| 1 | 547 | 0,5670 | 0,8519 | 0,6911 | 0,8532 |
-| 2 | 1094 | 0,5867 | 0,8677 | 0,6751 | 0,8682 |
+| 1.0 | 547 | 0,4970 | 0,8571 | 0,5884 | 0,8556 |
+| 2.0 | 1094 | 0,5870 | 0,8730 | 0,6490 | 0,8666 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible. El model-index del repositorio esta vacio.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El model-index del autor no contiene resultados adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,27 GB solo para pesos (67 M parametros x 4 bytes), mas activaciones; en la practica cabe holgadamente en cualquier GPU con 2 GB o mas.
-- VRAM estimada en fp16: alrededor de 0,14 GB para pesos.
-- GPU recomendadas: no requiere GPU dedicada; funciona correctamente en CPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es mas que suficiente.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo, incluidos portatiles con GPU integrada.
-- Opciones de despliegue: `transformers` con pipeline `text-classification`, Text Embeddings Inference (TEI, indicado en los tags), ONNX Runtime, TorchServe o cualquier servidor compatible con Hugging Face Endpoints.
-- Latencia y throughput: no disponibles; no se han publicado mediciones. Para un encoder de 6 capas y 67 M parametros se espera latencia de milisegundos por muestra en CPU moderna, pero no hay datos oficiales.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (66 millones de parámetros, aproximadamente 268 MB de pesos); en fp16 o cuantizado, considerablemente menos.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; funciona sin problemas en GTX 1650, RTX 3060, RTX 4090, A100 o H100, aunque el hardware de gama alta no aporta ventajas significativas por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: Transformers (pipeline de text-classification), Text Embeddings Inference (etiquetado como compatible), ONNX Runtime, y potencialmente TorchServe o FastAPI con el pipeline de Transformers.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU para secuencias cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| shiri7/lab6-trained | 66,9 M | no disponible | Apache 2.0 | Fine-tuning de laboratorio, sin benchmarks publicos |
-| distilbert-base-uncased | 66,9 M | 512 tokens | Apache 2.0 | Modelo base oficial de Hugging Face, ampliamente validado en GLUE |
-| bert-base-uncased | 110 M | 512 tokens | Apache 2.0 | Modelo base original, mayor precision a mayor coste |
-| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 tokens | Apache 2.0 | Fine-tuning oficial para analisis de sentimiento, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lab6-trained | 66,9 M | no disponible | Clasificacion de texto | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased | 66,9 M | 512 tokens (tipico) | Modelo base (MLM) | Apache 2.0 | Hugging Face |
+| bert-base-uncased | 110 M | 512 tokens | Modelo base (MLM) | Apache 2.0 | Hugging Face |
+| roberta-base | 125 M | 512 tokens | Modelo base (MLM) | MIT | Hugging Face |
 
-La comparacion con `distilbert-base-uncased` es la mas directa: `lab6-trained` es una especializacion del mismo, pero carece de la documentacion, benchmarks y validacion comunitaria del modelo base. Frente a `bert-base-uncased`, ofrece menor coste computacional a cambio de menor capacidad. No se dispone de datos para comparar rendimiento con alternativas como RoBERTa o DeBERTa.
+La comparación directa con modelos de clasificación específicos no está disponible, ya que no se documenta la tarea ni el dataset de entrenamiento. Frente a su modelo base, lab6-trained añade un cabezal de clasificación entrenado, pero no se dispone de métricas comparables con alternativas de la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento desconocido: la model card no especifica la tarea, el numero de clases ni el dominio, lo que impide evaluar la validez del modelo fuera de su contexto original.
-- F1 macro bajo (0,6751) frente a accuracy alta (0,8677): indica un fuerte desequilibrio de clases y un rendimiento pobre en las clases minoritarias.
-- Idioma: el modelo base es exclusivamente en ingles; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificaciones erroneas con alta confianza en entradas fuera de distribucion.
-- Sesgos: al derivar de `distilbert-base-uncased`, hereda los sesgos presentes en los corpus web en ingles utilizados para preentrenar el modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye "tal cual".
-- Sin validacion externa: cero descargas y cero likes en Hugging Face; no hay evidencia de uso en produccion ni de evaluacion independiente.
-- Longitud de contexto: no confirmada en la model card; se asume el limite de 512 tokens de DistilBERT, pero no esta documentado.
-- Fecha de creacion futura (2026-11-10): el repositorio presenta metadatos anomalos que sugieren un entorno de pruebas o un error de registro.
+- Dataset de entrenamiento no documentado: se desconoce la composición, el dominio y el equilibrio de clases, lo que impide evaluar su generalización.
+- Brecha entre accuracy y F1 macro (0,8730 frente a 0,6490): indica posible desequilibrio de clases y bajo rendimiento en clases minoritarias.
+- Riesgo de alucinación: no aplica en sentido estricto al ser un clasificador, pero puede producir etiquetas erróneas con alta confianza en entradas fuera de distribución.
+- Idiomas: no se documentan los idiomas soportados; el modelo base es uncased en inglés, por lo que el rendimiento en castellano es incierto.
+- Contexto: no se documenta la longitud máxima; DistilBERT base suele limitarse a 512 tokens, lo que restringe entradas largas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo parece un ejercicio de laboratorio sin validación en producción.
+- Sin información sobre sesgos: no se documentan evaluaciones de sesgo ni de robustez.
+- Model card incompleta: secciones de descripción, usos previstos y datos de entrenamiento marcadas como "More information needed".
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shiri7/lab6-trained
 - Modelo base: https://huggingface.co/distilbert-base-uncased
-- Documentacion de DistilBERT (paper): https://arxiv.org/abs/1910.01108
-- Documentacion de Transformers para clasificacion de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Documentación de Transformers: https://huggingface.co/docs/transformers
+- Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference

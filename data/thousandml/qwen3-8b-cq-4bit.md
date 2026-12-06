@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Qwen3-8B-CQ-4bit es una versión cuantizada en 4 bits del modelo Qwen3-8B-Base de Alibaba (equipo Qwen), publicada por el usuario thousandml en Hugging Face. El modelo base pertenece a la tercera generación de la familia Qwen, una serie de modelos de lenguaje causales densos y MoE orientados a razonamiento, código, matemáticas y diálogo multilingüe. La cuantización reduce drásticamente los requisitos de memoria: el repositorio ocupa 6,0 GB frente a los aproximadamente 16 GB del modelo original en precisión completa.
+Qwen3-8B-CQ-4bit es una version cuantizada a 4 bits del modelo denso Qwen3-8B de Alibaba Qwen, publicada por thousandml mediante su esquema propietario CQ (una variante de cuantizacion de solo pesos que no requiere datos de calibracion). El modelo base conserva la arquitectura transformer densa de Qwen3 con modos de razonamiento conmutables (thinking y non-thinking), pero las capas lineales se almacenan en 4 bits mientras embeddings, normalizaciones y capa de salida permanecen en 16 bits.
 
-El objetivo de esta variante es permitir la ejecución de Qwen3-8B en hardware de consumo, manteniendo las capacidades del modelo base: generación de texto conversacional, razonamiento lógico y soporte de más de 100 idiomas. La familia Qwen3 destaca por el cambio fluido entre modo de pensamiento (thinking mode) y modo directo (non-thinking mode) dentro de un mismo modelo.
+La relevancia de esta ficha esta en el formato de despliegue: reduce el peso del modelo a aproximadamente 6 GB de repositorio, lo que permite servirlo en GPUs de consumo con vLLM mediante un plugin propietario (`--quantization cq`). Ademas, thousandml ofrece GCMP, un sustituto de LoRA que entrena adaptadores sobre la base congelada en 4 bits y permite servir multiples adaptadores desde un unico servidor vLLM.
 
-Cabe señalar que el modelo base es Qwen3-8B-Base, es decir, la versión preentrenada sin el post-entrenamiento de alineación completo de la variante instruct, lo que puede afectar al comportamiento en diálogo y al seguimiento de instrucciones. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones relevantes.
+Es importante senalar que el numero de parametros que muestra el Hub (1.244.967.936) no corresponde al tamano real del modelo, sino al recuento de tensores empaquetados en 4 bits; el modelo subyacente es Qwen3-8B, de aproximadamente 8.200 millones de parametros. La licencia de los pesos es Apache 2.0, pero las herramientas de inferencia y entrenamiento de thousandml tienen su propia licencia y requieren una comprobacion de licencia en los kernels nativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (Causal LM), GQA |
-| Parametros totales | 8,2B (base); 1.244.967.936 parametros en safetensors tras la cuantizacion de 4 bits |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN |
-| Tipos de cuantizacion | 4 bits (variante CQ) |
-| Idiomas soportados | Mas de 100 idiomas y dialectos (segun la familia Qwen3; no especificado en la model card de esta version) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (Qwen3), cuantizado con CQ de thousandml |
+| Parametros totales | ~8.200 millones (modelo base Qwen3-8B); el Hub reporta 1.244.967.936 tensores empaquetados en 4 bits |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B, no confirmada aqui) |
+| Tipos de cuantizacion | CQ 4-bit en capas lineales; embeddings, norms y capa de salida en 16-bit; matrices con error superior a -22 dB (NMSE) se mantienen en 16-bit |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (pesos); Training Factory y componentes CQ/GCMP bajo licencia propia |
+| Formato de pesos | safetensors (libreria transformers; servible con vLLM y plugin CQ) |
 
 ## Arquitectura y entrenamiento
 
-Qwen3-8B es un modelo transformer causal denso de 8,2B de parametros (6,95B sin embeddings), con 36 capas y atencion agrupada de consultas (GQA) con 32 cabezas de consulta y 8 de clave-valor. Esta configuracion reduce el ancho de banda de la cache KV y mejora la eficiencia en inferencia con contextos largos. El contexto nativo es de 32.768 tokens, ampliable a 131.072 mediante escalado de frecuencia YaRN.
+El modelo es una cuantizacion post-entrenamiento de Qwen3-8B, un transformer denso con atencion por cabezas y modos de razonamiento conmutables (thinking y non-thinking) en el modelo original. thousandml no reentrena el modelo: aplica su esquema CQ, que cuantiza a 4 bits las capas lineales sin necesidad de datos de calibracion. Tras la cuantizacion, cada matriz se valida y, si su error normalizado de error cuadratico medio supera el umbral de -22 dB, se conserva en 16 bits y se carga automaticamente, lo que actua como mecanismo de proteccion de calidad por capa.
 
-El modelo base fue entrenado en dos etapas (preentrenamiento y post-entrenamiento) sobre un corpus multilingue masivo, aunque la model card de esta cuantizacion no detalla el numero exacto de tokens. La familia Qwen3 incorpora como innovacion destacada el modo de pensamiento conmutable, en el que el modelo genera un bloque `<think>...</think>` con razonamiento intermedio antes de la respuesta final.
-
-Esta version concreta aplica una cuantizacion de 4 bits etiquetada como CQ (la model card referencia los articulos arXiv 2309.00071 y 2505.09388, probablemente relacionados con la tecnica de cuantizacion empleada). No se ha publicado informacion sobre el metodo exacto de calibracion ni sobre perdidas de calidad asociadas a la cuantizacion.
+No se dispone de informacion sobre el dataset de entrenamiento original de Qwen3-8B en la documentacion proporcionada, ni sobre si thousandml realizo ajuste fino adicional. La innovacion tecnica destacable es el ecosistema de despliegue: el plugin CQ para vLLM y los adaptadores GCMP (sustituto de LoRA con menos parametros entrenables) que permiten fine-tuning sobre la base congelada en 4 bits y servir varios adaptadores simultaneamente desde un unico servidor, seleccionandolos por nombre en cada peticion.
 
 ## Capacidades
 
-- Generacion de texto conversacional y completado de texto (pipeline text-generation).
-- Razonamiento logico y matematico en modo thinking, con bloque de razonamiento intermedio delimitado por `<think>...</think>`.
-- Cambio entre modo thinking y non-thinking mediante el parametro `enable_thinking` en el chat template.
-- Soporte de mas de 100 idiomas y dialectos, con capacidad de instruccion multilingue y traduccion (heredado del modelo base Qwen3).
-- Capacidades de agente y uso de herramientas externas en ambos modos, segun las caracteristicas de la familia Qwen3.
-- Generacion de codigo, al igual que el resto de la familia Qwen3.
-- Al ser una version basada en Qwen3-8B-Base (no instruct), el seguimiento de instrucciones puede ser inferior al de la variante oficial Qwen/Qwen3-8B.
+- Generacion de texto y conversacion multi-turno (heredadas de Qwen3-8B).
+- Razonamiento con modo thinking conmutable y modo non-thinking, segun la model card del base.
+- Generacion de codigo y matematicas (capacidades del base Qwen3-8B; no verificadas en esta cuantizacion).
+- Soporte de tool calling y function calling a traves de la API compatible con OpenAI de vLLM.
+- Fine-tuning con adaptadores GCMP sobre la base cuantizada en 4 bits.
+- Servicio multi-adaptador: multiples adaptadores GCMP servidos desde un mismo proceso vLLM.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Chatbots y asistentes conversacionales en local: con 6 GB de pesos, el modelo cabe en GPUs de consumo para dialogo multi-turno en castellano y otros idiomas.
-- Razonamiento matematico y logico offline: el modo thinking permite resolver problemas paso a paso sin depender de servicios en la nube.
-- Generacion y asistencia de codigo en entornos con recursos limitados: puede integrarse en editores locales tipo LM Studio o continuaciones de codigo privadas.
-- Prototipado de agentes: compatible con frameworks de agentes gracias al soporte de tool calling de la familia Qwen3, util para experimentacion sin coste de API.
-- Procesamiento de documentos largos: con contexto ampliable a 131.072 tokens mediante YaRN, permite resumir y analizar documentos extensos.
-- Traduccion y tareas multilingues: aprovechando el soporte de mas de 100 idiomas del modelo base.
-- Despliegue en endpoints economicos: el formato 4 bits reduce el coste de VRAM por instancia en servicios de inferencia.
+- Despliegue en GPU de consumo: con unos 6 GB de pesos, el modelo cabe en tarjetas de 8-12 GB de VRAM y permite servir un LLM de 8B en estaciones de trabajo o portatiles con GPU, usando vLLM y el plugin CQ.
+- Fine-tuning especializado de bajo coste: entrenar adaptadores GCMP sobre la base congelada en 4 bits para dominios concretos (soporte, legal, documentacion interna) sin necesidad de reentrenar el modelo completo ni disponer de GPUs de gran memoria.
+- Servicio multi-tenant con adaptadores: un unico servidor vLLM con varios adaptadores GCMP permite atender a distintos clientes o tareas seleccionando el adaptador por peticion, reduciendo el coste de infraestructura frente a un despliegue por cliente.
+- Prototipado rapido de asistentes conversacionales: la API compatible con OpenAI permite integrar el modelo en aplicaciones existentes sin cambios de codigo, con modo thinking para tareas de razonamiento y modo non-thinking para respuestas rapidas.
+- Generacion de codigo en pipelines internos: el soporte de tool calling via vLLM permite integrar el modelo en flujos de CI/CD o asistentes de desarrollo con contexto gestionado por la aplicacion.
+- Investigacion en cuantizacion: el esquema CQ con validacion por matriz (-22 dB) y el ecosistema GCMP son utiles para estudiar el impacto de la cuantizacion 4-bit en calidad y para comparar con otros esquemas (GPTQ, AWQ, bitsandbytes).
+- Educacion y experimentacion: el bajo peso del repositorio (6 GB) facilita descargar y ejecutar el modelo en entornos academicos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al blog oficial de Qwen3 para evaluaciones del modelo base (Qwen3-8B), pero no existen mediciones especificas de esta cuantizacion CQ de 4 bits, por lo que no se pueden garantizar las mismas puntuaciones que el modelo en precision completa.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad (MMLU, HumanEval, GSM8K, etc.) ni comparaciones con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6-7 GB solo para los pesos (el repositorio ocupa 6,0 GB), mas memoria para la cache KV, que crece con la longitud de contexto. Con contexto largo puede ser necesario mas VRAM o cuantizacion de la cache KV.
-- GPUs recomendadas: cualquier GPU con 8 GB o mas de VRAM es suficiente para el modelo cuantizado (RTX 3060, RTX 4060 Ti, RTX 4070). Para contextos muy largos o batches grandes, se recomiendan GPUs con 16-24 GB (RTX 4090, A100).
-- Cabe en GPUs de consumo: si, a diferencia del modelo original en FP16 (~16 GB), esta version de 4 bits funciona en GPUs de 8 GB.
-- Opciones de despliegue: transformers (se requiere version 4.51.0 o superior; versiones anteriores lanzan `KeyError: 'qwen3'`), vLLM (>= 0.8.5), SGLang (>= 0.4.6.post1), llama.cpp, Ollama, LM Studio, MLX-LM y KTransformers. Nota: al ser una cuantizacion no estandar en formato safetensors, la compatibilidad con runtimes concretos debe verificarse caso por caso.
-- Latencia y throughput: no disponible. Como referencia, un modelo denso de 8B en 4 bits suele alcanzar decenas de tokens por segundo en GPUs de consumo, pero no hay mediciones publicadas para esta version.
+- VRAM estimada: aproximadamente 6 GB para los pesos en 4 bits, mas overhead de KV cache y activaciones; se recomienda un minimo de 8-12 GB de VRAM para contexto moderado.
+- GPU recomendadas: NVIDIA con soporte de vLLM (A100, H100, L40S, RTX 4090, RTX 3090, RTX 4080, etc.).
+- GPU de consumo: si, el modelo cabe en tarjetas de 8 GB o mas (RTX 3060 Ti/4060 Ti en adelante), aunque el contexto util dependera de la VRAM restante para KV cache.
+- Despliegue: vLLM con el plugin CQ (imagen Docker `thousandml/cq:4bit-main` o instalacion via Training Factory). En Windows con WSL2 se requiere `VLLM_WSL2_ENABLE_PIN_MEMORY=1`.
+- Fine-tuning: Training Factory con adaptadores GCMP sobre la base congelada en 4 bits; los kernels nativos requieren comprobacion de licencia de ThousandML (gratuita en acceso anticipado).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia |
-|---|---|---|---|---|
-| thousandml/Qwen3-8B-CQ-4bit | 8,2B (base) | 32.768 (131.072 con YaRN) | 4 bits (CQ) | Apache 2.0 |
-| Qwen/Qwen3-8B (oficial) | 8,2B | 32.768 (131.072 con YaRN) | BF16 | Apache 2.0 |
-| Meta-Llama-3-8B-Instruct | 8B | 8.192 | FP16 | Llama 3 Community |
-| Mistral-7B-Instruct-v0.3 | 7,2B | 32.768 | FP16 | Apache 2.0 |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-8B-CQ-4bit | ~8,2B (4-bit) | no disponible | CQ 4-bit (plugin propietario) | Apache 2.0 (pesos) | Hugging Face + vLLM con plugin |
+| Qwen/Qwen3-8B (base) | ~8,2B | no disponible | BF16/FP16 | Apache 2.0 | Hugging Face, vLLM, transformers |
+| Qwen3-8B en GPTQ/AWQ (terceros) | ~8,2B | no disponible | GPTQ/AWQ 4-bit | Apache 2.0 | Hugging Face, vLLM nativo |
+| Qwen3-8B en GGUF (llama.cpp) | ~8,2B | no disponible | Q4_K_M y similares | Apache 2.0 | Hugging Face, llama.cpp/Ollama |
 
-Frente a Llama-3-8B, Qwen3-8B ofrece un contexto nativo mucho mayor y modo de razonamiento; frente a Mistral-7B, aporta capacidades thinking y soporte multilingue mas amplio. La principal diferencia con el Qwen3-8B oficial es que esta variante parte del modelo Base (no instruct) y aplica una cuantizacion de terceros sin evaluacion publicada.
+La diferencia principal frente a alternativas de cuantizacion es el ecosistema: CQ requiere un plugin especifico de thousandml y una comprobacion de licencia en los kernels, mientras que GPTQ, AWQ y GGUF funcionan con vLLM y llama.cpp estandar. No hay datos de calidad comparativa publicados para evaluar si CQ preserva mejor la precision que esos esquemas.
 
 ## Limitaciones y advertencias
 
-- Al basarse en Qwen3-8B-Base y no en la variante instruct, el modelo puede mostrar comportamiento menos alineado en dialogo y seguimiento de instrucciones.
-- No existen evaluaciones publicadas de esta cuantizacion: la degradacion de calidad respecto al modelo en precision completa es desconocida.
-- En modo thinking no se debe usar decodificacion greedy, segun la documentacion de Qwen3, ya que puede provocar degradacion de rendimiento y repeticiones infinitas; se recomienda Temperature=0,6, TopP=0,95, TopK=20 y MinP=0.
-- Como todo LLM, puede alucinar contenido falso, especialmente en hechos y citas; el riesgo es mayor al tratarse de un modelo base sin alineacion completa.
-- Los parametros en safetensors (1,24B) reflejan el almacenamiento cuantizado, no el numero real de parametros del modelo (8,2B), lo que puede confundir al cargar el modelo con librerias que asuman precision completa.
-- Requiere transformers >= 4.51.0 para funcionar con la arquitectura qwen3.
-- La popularidad del repositorio es muy baja (30 descargas y 1 like en el momento de la ficha), por lo que carece de validacion comunitaria; para produccion se recomienda priorizar el modelo oficial Qwen/Qwen3-8B.
-- Licencia Apache 2.0: sin restricciones relevantes para uso comercial.
+- No hay benchmarks publicados: se desconoce la degradacion de calidad frente al Qwen3-8B original.
+- Dependencia de un plugin propietario: la inferencia requiere el plugin CQ de thousandml y los kernels nativos hacen comprobacion de licencia; esto limita la portabilidad y crea dependencia de un proveedor.
+- El recuento de parametros del Hub es enganoso (1,24B frente a ~8,2B reales) por el empaquetado 4-bit; no debe usarse para estimar requisitos de hardware.
+- Idiomas soportados no documentados en esta ficha; hereda los del base, pero no se confirma.
+- Longitud de contexto no documentada en la informacion proporcionada.
+- Riesgo de alucinacion inherente a los LLM de 8B, agravado por la cuantizacion 4-bit en tareas de razonamiento largo.
+- Sesgos conocidos del modelo base Qwen3-8B no documentados aqui.
+- Licencia: los pesos son Apache 2.0, pero Training Factory y los componentes CQ/GCMP tienen licencia propia; revisar antes de uso comercial.
+- Comunidad muy pequena (74 descargas, 1 like) y fecha de creacion futura en los metadatos (2026), lo que sugiere poca validacion externa.
+- El despliegue en Windows requiere WSL2 y ajustes adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thousandml/Qwen3-8B-CQ-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Modelo oficial Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Blog oficial de Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
-- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
-- Demo de chat: https://chat.qwen.ai/
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE
-- Articulo arXiv referenciado: https://arxiv.org/abs/2309.00071
-- Articulo arXiv referenciado: https://arxiv.org/abs/2505.09388
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio Training Factory: https://github.com/thousandml/training-factory
+- Licencia de Training Factory: https://github.com/thousandml/training-factory/blob/main/LICENSE.md
+- Issues de soporte: https://github.com/thousandml/training-factory/issues
+- Contacto: contact@thousandml.com

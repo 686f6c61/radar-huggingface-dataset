@@ -2,85 +2,98 @@
 
 ## Resumen
 
-`karlygaw/kazakh-profanity-xlmr` es un modelo de clasificación de texto publicado en Hugging Face por el usuario karlygaw. Por su identificador y su arquitectura, se trata de un ajuste fino (fine-tuning) de XLM-RoBERTa orientado a la detección de lenguaje obsceno o profano en kazajo. El modelo cuenta con 278.045.186 parámetros, lo que corresponde a la variante base de XLM-RoBERTa, y se distribuye en formato safetensors dentro de un repositorio de 1,1 GB.
+Kazakh-profanity-xlmr es un clasificador binario de texto especializado en la deteccion de lenguaje obsceno en kazajo, desarrollado por el autor independiente karlygaw. Se trata de un fine-tuning de XLM-RoBERTa-base sobre resenas reales del dataset KazSAnDRA (ISSAI), y resuelve un problema concreto: las herramientas de moderacion existentes estan mayoritariamente entrenadas para ingles o ruso, y no cubren bien el kazajo ni el cambio de codigo ruso-kazajo habitual en comentarios informales.
 
-La relevancia del modelo es acotada pero específica: cubre una tarea de moderación de contenido en una lengua de bajos recursos como el kazajo, para la que existen pocos recursos públicos de clasificación de toxicidad. Al estar basado en XLM-RoBERTa, hereda la tokenización multilingüe del modelo original y es compatible con el ecosistema `transformers` y con Text Embeddings Inference, lo que facilita su despliegue como servicio de clasificación.
+El modelo devuelve una etiqueta (0 = sin obscenidad, 1 = obscenidad presente) junto con la probabilidad asociada, aplicando un umbral de decision de 0,70 calibrado sobre el conjunto de validacion. Con 278 millones de parametros y una longitud maxima de 128 tokens, esta disenado para comentarios y resenas cortas, no para documentos largos.
 
-No obstante, la model card está generada automáticamente y no contiene información sustantiva: no se documentan datos de entrenamiento, métricas, licencia ni idiomas soportados. Cualquier evaluación rigurosa del modelo requiere, por tanto, validación empírica por parte del usuario antes de llevarlo a producción.
+Su relevancia practica es acotada pero clara: cubre un hueco linguistico poco atendido en moderacion de contenido, con licencia MIT y un coste de inferencia muy bajo. No obstante, el propio autor advierte que el conjunto de datos esta enriquecido artificialmente con obscenidades (33 % de positivos), por lo que el rendimiento en un flujo real de resenas sera sustancialmente peor en terminos de falsos positivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa, según el tag `xlm-roberta`) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-base) con cabeza de clasificacion de secuencias |
 | Parametros totales | 278.045.186 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa base admite hasta 512 tokens, dato no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | no disponible (por el nombre del modelo, se orienta al kazajo; no confirmado) |
-| Licencia | no disponible |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128 tokens (max_len configurado en `inference_config.json`) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | kazajo (kk), con manejo de obscenidades en ruso dentro de texto kazajo (code-switching) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
+| Umbral de decision | 0,70 (calibrado en validacion) |
+| Etiquetas | 0 = sin obscenidad, 1 = obscenidad presente |
+| Tamano del repositorio | 1,1 GB |
+| Libreria | transformers |
+| Compatibilidad de despliegue | text-embeddings-inference, endpoints compatibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en XLM-RoBERTa, un transformer encoder con atención bidireccional preentrenado de forma multilingüe sobre corpus filtrados de CommonCrawl (según el paper referenciado en los tags, arXiv:1910.09700). Sobre esa base, el autor ha añadido una cabeza de clasificación de texto, presumiblemente binaria (contenido profano frente a no profano), aunque el número exacto de etiquetas no se especifica en la información disponible.
+El modelo parte de FacebookAI/xlm-roberta-base, un encoder transformer multilingue con 278 millones de parametros, al que se anade una cabeza de clasificacion binaria (`AutoModelForSequenceClassification`). El fine-tuning se realizo con AdamW, learning rate 2e-5, weight decay 0,01, 10 % de warm-up, batch size 32, 3 epocas, longitud maxima 128 y semilla 42, sobre una unica GPU T4.
 
-No hay datos publicados sobre el conjunto de entrenamiento: se desconoce el volumen de ejemplos, la procedencia del corpus en kazajo, el proceso de anotación, si hubo aumento de datos o si se aplicaron técnicas de balanceo de clases. Tampoco se documentan hiperparámetros, régimen de precisión ni duración del entrenamiento. La model card es la plantilla automática de Hugging Face sin rellenar, por lo que toda la sección de detalles de entrenamiento aparece como "[More Information Needed]".
+Los datos proceden del dataset KazSAnDRA (resenas de aplicaciones, CC BY 4.0), que no incluye etiquetas de obscenidad. El autor genero las etiquetas mediante un lexico de raices obscenas, verificadas con una auditoria manual (60/60 de precision sobre una muestra aleatoria), y muestreo negativos del mismo dominio, incluyendo negativos dificiles. El conjunto final tiene 6.728 ejemplos (2.239 positivos, 4.489 negativos), divididos en 4.714 de entrenamiento, 1.015 de validacion y 999 de prueba. Todos los ejemplos son reales, ninguno sintetico. Como preprocesamiento, telefonos, enlaces, correos y menciones se sustituyen por `<PHONE>`, `<URL>`, `<EMAIL>` y `<USER>`.
+
+La innovacion tecnica es limitada por diseno: no hay RLHF, DPO ni decodificacion especulativa, al tratarse de un clasificador. El aspecto mas cuidado es la construccion del conjunto de etiquetas y la calibracion del umbral sobre validacion, ademas del tratamiento explicito del code-switching ruso-kazajo.
 
 ## Capacidades
 
-- Clasificación de texto: tarea principal del modelo, orientada a detectar lenguaje obsceno o profano.
-- Especialización lingüística: por el identificador, está dirigido al kazajo, aunque la model card no lo confirma explícitamente.
-- Compatibilidad con el pipeline `text-classification` de `transformers`.
-- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints de Hugging Face (tag `endpoints_compatible`), lo que permite desplegarlo como servicio HTTP.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales: es un encoder de clasificación, no un modelo generativo.
-- Capacidades multilingües: no confirmadas; al derivar de XLM-RoBERTa podría procesar otros idiomas, pero no hay evidencia de que el ajuste fino generalice fuera del kazajo.
+- Clasificacion binaria de obscenidad en texto kazajo corto (comentarios y resenas).
+- Deteccion de obscenidades en ruso embebidas en texto kazajo (code-switching).
+- Salida de probabilidad calibrada, lo que permite ajustar el umbral segun la politica de moderacion.
+- Manejo de texto con telefonos, URLs, correos y menciones mediante tokens especiales de preprocesamiento.
+- Inferencia rapida en CPU o GPU de gama baja gracias a su tamano (278 M de parametros) y a la longitud maxima de 128 tokens.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es exclusivamente un clasificador de texto.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas kazajas: el modelo puede puntuar cada mensaje entrante y activar un flujo de revisión cuando la probabilidad de contenido profano supere un umbral configurable. Su tamaño (278 M de parámetros) permite procesar lotes grandes con baja latencia en CPU o GPU modesta.
-- Filtrado de reseñas y foros de producto: integrado en un pipeline de preprocesado, descarta o marca reseñas con lenguaje soez antes de que lleguen a los sistemas de análisis de sentimiento o a los paneles de reputación.
-- Detección de toxicidad en comunidades de videojuegos: aplicado sobre el chat de partidas en kazajo, permite a los operadores de la comunidad aplicar sanciones automáticas o avisos, con revisión humana de los casos límite.
-- Enriquecimiento de datasets para investigación sociolingüística: el modelo sirve para etiquetar grandes corpus de texto kazajo y estudiar la distribución de lenguaje profano por registro, canal o región.
-- Prefiltrado en pipelines de anotación humana: reduce el volumen de textos que los moderadores deben revisar manualmente, priorizando los que el modelo clasifica con alta confianza como profanos.
-- Moderación previa en sistemas de atención al cliente: antes de enrutar un mensaje a un agente o a un modelo generativo, el clasificador puede bloquear o marcar mensajes ofensivos, evitando que lleguen a sistemas posteriores.
+- Moderacion de comentarios en plataformas kazajas: el modelo filtra comentarios y resenas antes de su publicacion, derivando los casos positivos a revision humana. Es adecuado por su bajo coste y su cobertura del cambio de codigo ruso-kazajo.
+- Prefiltrado en colas de moderacion: con un umbral ajustable, se puede subir el umbral (por ejemplo, 0,85) para reducir falsos positivos y usar el modelo como primera etapa de un pipeline con revision manual posterior.
+- Analisis de resenas de aplicaciones moviles: dado que el 99 % de los positivos del entrenamiento son resenas de apps, el modelo encaja bien en la monitorizacion de tiendas de aplicaciones en kazajo.
+- Investigacion sociolinguistica: permite cuantificar la presencia de obscenidad y de code-switching ruso en corpus de resenas kazajas, siempre con validacion humana de los resultados.
+- Enrutado de tickets de soporte: clasificar mensajes de usuarios para separar los que contienen lenguaje obsceno y priorizar su gestion por equipos especializados.
+- Filtrado previo en datasets de entrenamiento: detectar y excluir ejemplos con obscenidad al construir corpus kazajos para otros modelos, con la cautela de que las etiquetas del propio modelo son ruidosas.
+- Prototipado y demos: el Space publico y el bajo requisito de hardware permiten integrarlo rapidamente en pruebas de concepto de moderacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en el conjunto de prueba (n = 999, umbral 0,70, clase obscenidad):
+
+| Metrica | Valor |
+|---|---|
+| Precision | 0,945 |
+| Recall | 0,928 |
+| F1 | 0,936 |
+
+Matriz de confusion (filas reales, columnas predichas): TN 648, FP 18, FN 24, TP 309.
+
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos (278 M de parámetros × 4 bytes), más el overhead de activaciones y del tokenizador; en la práctica, entre 2 y 3 GB.
-- En fp16: aproximadamente 0,56 GB para pesos; el modelo completo cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU moderna sirve; para alto throughput, una T4, L4, A10G o RTX 4090 son suficientes. No requiere A100 ni H100 salvo para despliegues de muy alta concurrencia.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con 4 GB de VRAM o más (GTX 1650, RTX 3050, RTX 4060, etc.). También funciona en CPU con latencias aceptables para volúmenes moderados.
-- Opciones de despliegue: `transformers` con pipeline de clasificación, Text Embeddings Inference (soportado por tag), Hugging Face Inference Endpoints, y exportación a ONNX Runtime para inferencia optimizada en CPU.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en fp32 (coincide con el tamano del repositorio); menos de 1 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entreno en una T4. Funciona tambien en CPU con latencia aceptable para lotes pequenos.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
+- Opciones de despliegue: transformers (`AutoModelForSequenceClassification`), text-embeddings-inference y endpoints compatibles; no se documenta soporte especifico para vLLM, llama.cpp u Ollama, que no son adecuados para este tipo de clasificador.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo y la longitud maxima de 128 tokens, se espera un throughput alto en GPU y moderado en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| karlygaw/kazakh-profanity-xlmr | 278 M | no disponible | Clasificación de profanidad en kazajo | no disponible | Hugging Face |
-| xlm-roberta-base (FacebookAI) | 278 M | 512 tokens | Modelo base multilingüe | MIT | Hugging Face |
-| Modelos de toxicidad multilingües (p. ej. ajustes de XLM-R para Jigsaw) | ~278 M | 512 tokens | Detección de toxicidad multilingüe | variable según autor | Hugging Face |
-
-La comparación directa con alternativas específicas para kazajo no es posible con la información disponible: no se conocen otros clasificadores públicos de profanidad en kazajo documentados en la información proporcionada. El modelo base XLM-RoBERTa sirve como referencia arquitectónica, pero no como sustituto funcional sin un ajuste fino equivalente.
+No se dispone de datos de benchmarks ni de comparaciones directas con otros clasificadores de obscenidad en kazajo en la informacion proporcionada. Como referencia estructural, el modelo se basa en XLM-RoBERTa-base (278 M de parametros, contexto de 512 tokens en su version original, licencia MIT), pero el fine-tuning limita la longitud efectiva a 128 tokens. No se conocen alternativas publicas equivalentes para kazajo con las que comparar parametros, contexto, rendimiento y licencia; por tanto, la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un clasificador de lenguaje profano, es probable que herede sesgos del corpus de anotación (posibles falsos positivos en registros coloquiales, dialectos o reapropiación de términos).
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza, especialmente en textos ambiguos, ironía o sarcasmo.
-- No hay información sobre el dominio de entrenamiento, por lo que se desconoce su comportamiento en textos formales, literarios o de redes sociales.
-- Licencia no disponible: no se puede asumir uso comercial permitido. Es imprescindible contactar con el autor o verificar la licencia antes de cualquier despliegue en producción.
-- Idiomas soportados no confirmados: aunque el nombre sugiere kazajo, no hay garantía de que el ajuste fino funcione en otras lenguas turcas o en el propio kazajo escrito en distintos alfabetos (cirílico frente a latino).
-- Sin métricas publicadas: no se puede estimar precisión, recall ni F1 sin una evaluación propia sobre un conjunto de validación representativo.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- Las etiquetas se generaron con un lexico, por lo que son ruidosas y parcialmente circulares: parte de los "errores" del modelo son errores de etiqueta, y el modelo puede depender de las palabras del lexico.
+- El conjunto de datos esta enriquecido con obscenidades (33 % de positivos); en un flujo real de resenas la obscenidad es mucho mas rara, por lo que cabe esperar muchos mas falsos positivos que los que sugiere la precision de prueba.
+- Aproximadamente el 99 % de los positivos son resenas de aplicaciones; las resenas de productos fisicos estan apenas cubiertas.
+- Rendimiento mas debil en escritura latina, letras estiradas y palabras poco frecuentes; el estilo de chat informal se aprende en parte como senal.
+- Los insultos leves sin obscenidad se excluyeron del conjunto de datos, por lo que su comportamiento ante ellos es indefinido.
+- Esta pensado para asistir a moderadores humanos, no para sustituirlos; se recomienda revision humana de los positivos.
+- La licencia MIT permite uso comercial, pero el dataset de origen (KazSAnDRA) es CC BY 4.0 y debe atribuirse adecuadamente.
+- Riesgo de alucinacion no aplica como tal al ser un clasificador, pero si existe riesgo de clasificaciones erroneas con alta confianza en dominios no cubiertos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/karlygaw/kazakh-profanity-xlmr
-- Paper de XLM-RoBERTa (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact#compute
-- Paper de Lacoste et al. (2019) sobre estimación de emisiones: https://arxiv.org/abs/1910.09700
+- Repositorio GitHub (codigo, notebooks, preparacion de datos y documentacion): https://github.com/karlygaw/kazakh-profanity
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/karlygaw/KazProSpace
+- Dataset KazSAnDRA: https://huggingface.co/datasets/issai/kazsandra
+- Modelo base XLM-RoBERTa: https://huggingface.co/FacebookAI/xlm-roberta-base

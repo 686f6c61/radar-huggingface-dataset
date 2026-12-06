@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "IAPP - International Association of Privacy Professionals",
-      "url": "https://iapp.org/",
-      "snippet": "The IAPP is a policy neutral, not-for-profit association founded in 2000 with a mission to define, promote and improve the professions …"
-    },
-    {
-      "title": "IAPP",
-      "url": "https://prod.iapp.org/",
-      "snippet": "The IAPP is a policy neutral, not-for-profit association founded in 2000 with a mission to define, promote and improve the professions …"
-    },
-    {
-      "title": "Certification | IAPP",
-      "url": "https://iapp.org/certify",
-      "snippet": "The IAPP offers six distinct CIPP designation concentrations, demonstrating mastery in privacy laws, regulations and frameworks for …"
-    },
-    {
-      "title": "International Association of Privacy Professionals - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/International_Association_of_Privacy_Professionals",
-      "snippet": "The IAPP is a vendor- and policy-neutral organization that's been around since 2000, billing itself as \"the world's largest global …"
-    },
-    {
-      "title": "MyIAPP",
-      "url": "https://myiapp.org/",
-      "snippet": "Manage your IAPP account"
-    }
-  ]
+  "sources": []
 }

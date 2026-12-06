@@ -2,91 +2,89 @@
 
 ## Resumen
 
-GPT T1 Mini es el modelo de lenguaje del dispositivo Tawkeed T1 Mini, el miembro de menor tamano de la familia GPT T1 desarrollada por Tawkeed (tawkeed.ai). Se trata de un modelo denso de 27.781.427.952 parametros (27,8B) con arquitectura hibrida de atencion lineal y atencion completa, disenado para ejecutarse en una unica GPU NVIDIA RTX PRO 4500 Blackwell (32 GB) o RTX PRO 5000 Blackwell (48 GB). Acepta entrada de texto e imagenes y declara una longitud de contexto de 262.144 tokens.
+GPT T1 Mini es un modelo de lenguaje multimodal (texto e imagen) publicado por Tawkeed bajo licencia Apache 2.0, concebido como el motor lingüístico del dispositivo Tawkeed T1 Mini, equipado con una única GPU NVIDIA RTX PRO 4500 o 5000 Blackwell (32 o 48 GB de memoria). No se trata de un entrenamiento propio: los pesos son una copia byte a byte del build NVFP4 de NVIDIA sobre Qwen/Qwen3.8-27B, fijado en la revisión `482ca0f3832238542f8f5295dde86b5f22711d80` del repositorio `nvidia/Qwen3.8-27B-NVFP4`. El único contenido original del repositorio es la model card.
 
-El modelo se presenta como un derivado de Qwen/Qwen3.8-27B. Es importante senalar que el repositorio actual de Hugging Face contiene, segun la propia model card, los pesos originales en BF16 de Qwen3.8-27B sin modificar (unos 55,6 GB), que superan la memoria de la GPU del dispositivo. La build cuantizada a 4 bits especifica para el dispositivo, quantizada por Tawkeed, aun no se ha publicado. Por tanto, lo disponible hoy es material fuente para cuantizacion o pesos ejecutables en hardware con suficiente VRAM, no una version optimizada para el T1 Mini.
+El modelo subyacente es un transformer denso de 27.800 millones de parámetros según la model card, con una arquitectura híbrida de atención lineal y atención completa, y una ventana de contexto de 262.144 tokens. El recuento real de parámetros en los ficheros safetensors asciende a 18.164.649.200, una discrepancia que conviene tener en cuenta al planificar el despliegue. La cuantización es mixta: NVFP4 (4 bits) en las capas MLP y la cabeza de salida, y FP8 en las capas de atención, lo que da un repositorio de 21,9 GB.
 
-La relevancia del proyecto radica en su enfoque de despliegue en hardware de borde con una sola GPU de 32-48 GB, combinando una ventana de contexto muy amplia con capacidad multimodal. La licencia Apache-2.0 facilita el uso comercial, si bien la ausencia de benchmarks propios y de pesos especificos publicados limita de momento la evaluacion practica del modelo.
+Su relevancia actual es doble. Por un lado, ejemplifica el patrón de empaquetado de modelos para hardware de borde con memoria limitada, empleando formatos de precisión reducida nativos de Blackwell. Por otro, forma parte de una familia de tres modelos (gpt-t1-mini, gpt-t1 y gpt-t1-max) que cubre desde 32 GB hasta 384 GB de VRAM. Tawkeed anuncia un post-entrenamiento futuro en árabe dialectal saudí, aún no publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atencion hibrida (lineal y completa); etiquetado como qwen3_5 |
-| Parametros totales | 27.781.427.952 (27,8B) |
+| Arquitectura | Transformer denso con atención híbrida (lineal y completa) |
+| Parametros totales | 27,8 B según model card; 18.164.649.200 en safetensors |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BF16 (pesos actuales); build a 4 bits anunciada por Tawkeed, no publicada |
-| Idiomas soportados | Arabe (ar) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16); repositorio de 55,6 GB |
+| Tipos de cuantizacion | NVFP4 (4 bits) en MLP y cabeza de salida; FP8 en capas de atención |
+| Idiomas soportados | Árabe (ar) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (build NVFP4 de NVIDIA, generado con modelopt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer densa con un esquema hibrido de atencion que combina capas de atencion lineal con capas de atencion completa, segun la model card. Esta combinacion suele buscar un equilibrio entre eficiencia computacional en contextos largos y calidad de recuperacion de informacion. El pipeline declarado es image-text-to-text, lo que implica un codificador o proyector multimodal que permite procesar imagenes ademas de texto.
+La arquitectura es un transformer denso que combina capas de atención lineal con capas de atención completa, un esquema habitual para reducir el coste computacional y de memoria en contextos largos sin renunciar a la recuperación exacta de información. El modelo procesa entradas de texto e imagen, lo que lo sitúa en la categoría image-text-to-text. La ventana de contexto declarada es de 262.144 tokens.
 
-Los pesos publicados corresponden a los originales en BF16 de Qwen/Qwen3.8-27B, sin modificaciones por parte de Tawkeed. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o variantes de atencion mas alla de la mencion hibrida. La model card indica que la build cuantizada a 4 bits reemplazara a los pesos actuales en el repositorio.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO, ya que la model card no los detalla y el repositorio no incluye documentación técnica propia. La innovación técnica destacable es la cuantización: NVIDIA aplica NVFP4 a las capas MLP y a la cabeza de salida, y FP8 a la atención, un reparto que preserva mayor precisión en los mecanismos de atención, más sensibles a la cuantización agresiva. El hardware de referencia empleado por NVIDIA para validar el build es GB300. Tawkeed no ha publicado ningún proceso de post-entrenamiento propio; el anuncio de ajuste en árabe saudí queda pendiente de publicación en el mismo repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe e ingles.
-- Procesamiento de imagenes junto con texto (image-text-to-text), lo que habilita descripcion visual, respuesta a preguntas sobre imagenes y tareas multimodales.
-- Razonamiento y comprension de contexto largo gracias a una ventana de 262.144 tokens.
-- Capacidad potencial de generacion de codigo y matematicas heredada del modelo base Qwen3.8-27B, aunque no se documenta explicitamente en la model card.
-- Soporte multilingue limitado a arabe e ingles segun los metadatos declarados.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico multi-paso.
-- No se documenta un modo de razonamiento explicito (thinking mode) ni capacidades de audio.
+- Generación de texto conversacional en árabe e inglés.
+- Procesamiento de imágenes junto con texto (pipeline image-text-to-text), lo que permite describir, interpretar o razonar sobre contenido visual.
+- Razonamiento multi-turno con ventanas de hasta 262.144 tokens, adecuado para documentos largos o historiales extensos.
+- Capacidades de código y matemáticas heredadas del modelo base Qwen3.8-27B, aunque no documentadas de forma específica en esta ficha.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Modo de razonamiento explícito con etiquetas think: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Atencion al cliente en arabe e ingles: el modelo puede mantener conversaciones multi-turno con un contexto de 262.144 tokens, lo que permite conservar historiales extensos y documentacion de referencia en una sola ventana sin truncamientos agresivos.
-- Analisis de documentos e imagenes escaneadas: al aceptar entrada image-text-to-text, puede extraer y resumir informacion de capturas, formularios o diagramas acompanados de instrucciones textuales.
-- Despliegue en estaciones de trabajo con una sola GPU: pensado para el dispositivo Tawkeed T1 Mini con una RTX PRO 4500 o 5000 Blackwell, encaja en escenarios de inferencia local en oficina o laboratorio sin infraestructura de centro de datos.
-- Asistencia sobre bases de conocimiento extensas: la ventana de 262.144 tokens permite incluir manuales tecnicos o contratos completos como contexto para responder consultas concretas.
-- Prototipado multimodal en investigacion: al estar bajo Apache-2.0 y en formato safetensors compatible con transformers, sirve como base para experimentos de vision-lenguaje y para generar builds cuantizadas propias.
-- Generacion y revision de contenido bilingue arabe-ingles: util para localizacion, redaccion tecnica y traduccion asistida en entornos corporativos que operan en ambos idiomas.
-- Fuente para cuantizacion a 4 bits: el repositorio actual, con los pesos BF16 originales, puede emplearse como material de partida para producir versiones comprimidas destinadas a hardware con VRAM limitada.
+- Asistente conversacional en dispositivo local: el modelo está dimensionado para ejecutarse en una sola GPU de 32 o 48 GB dentro del dispositivo Tawkeed T1 Mini, lo que permite desplegar un asistente con contexto de 262.144 tokens sin depender de la nube.
+- Análisis de documentos largos con imágenes: informes, contratos o manuales que combinan texto y figuras pueden procesarse en una única pasada gracias a la ventana de contexto y a la entrada multimodal.
+- Atención al cliente bilingüe árabe-inglés: la cobertura declarada de ambos idiomas encaja con mercados del Golfo, aunque la calidad en árabe dialectal aún no está validada por el autor.
+- Procesamiento de imágenes en el borde: al ejecutarse en hardware Blackwell local, resulta apto para tareas de inspección visual o extracción de información de capturas y fotografías en entornos con requisitos de privacidad.
+- Prototipado de agentes con contexto extenso: la ventana de 262.144 tokens permite mantener historiales de herramientas y resultados intermedios sin truncamiento agresivo, siempre que se valide el soporte real de function calling.
+- Evaluación de cuantización NVFP4 en producción: sirve como referencia práctica para medir el impacto de NVFP4 más FP8 frente al modelo original en tareas reales sobre GPUs Blackwell.
+- Despliegue en estaciones de trabajo con una sola GPU: equipos con RTX PRO 4500 o 5000 Blackwell pueden alojar el modelo completo en 21,9 GB de pesos, lo que simplifica la infraestructura frente a alternativas de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el modelo aún no se ha medido en un dispositivo T1 Mini.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 55,6 GB solo para los pesos, mas memoria adicional para cache KV y activaciones; requiere por tanto GPUs de 80 GB o configuraciones multi-GPU para ejecucion comoda.
-- VRAM estimada para la build a 4 bits anunciada: en torno a 14-16 GB para los pesos, compatible con la GPU de 32 GB del dispositivo T1 Mini; no publicada aun.
-- GPU objetivo del dispositivo: una NVIDIA RTX PRO 4500 Blackwell (32 GB) o RTX PRO 5000 Blackwell (48 GB).
-- GPU recomendadas para los pesos BF16 actuales: A100 80 GB, H100 80 GB, H200 o configuraciones multi-GPU.
-- En GPU de consumo: los pesos BF16 no caben en tarjetas como RTX 4090 (24 GB); seria necesaria cuantizacion a 4 bits, aun no disponible en el repositorio.
-- Opciones de despliegue: la model card remite a las instrucciones de servicio de Qwen/Qwen3.8-27B; al ser pesos compatibles con transformers y safetensors, son aplicables stacks como vLLM o TGI con soporte para la arquitectura del modelo base.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 21,9 GB solo para los pesos; hay que añadir memoria para caché KV y activaciones, por lo que se recomienda un margen de varios GB.
+- GPU de referencia del dispositivo: una NVIDIA RTX PRO 4500 Blackwell (32 GB) o RTX PRO 5000 Blackwell (48 GB).
+- Hardware de validación de NVIDIA para el build NVFP4: GB300.
+- GPU de consumo: no se especifica compatibilidad con GeForce; NVFP4 requiere soporte de arquitectura Blackwell, por lo que las RTX 40xx y anteriores no pueden ejecutar este formato sin reconvertir los pesos.
+- Opciones de despliegue: transformers según la librería declarada; vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible, y llama.cpp no soporta NVFP4 de forma nativa.
+- Latencia y throughput: no disponibles; el autor no ha publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad de pesos |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GPT T1 Mini (tawkeed-sa) | 27,8B denso | 262.144 | Texto e imagen | Apache-2.0 | BF16 de Qwen3.8-27B; build 4 bits pendiente |
-| Qwen/Qwen3.8-27B (base) | 27,8B denso | 262.144 | Texto e imagen | Apache-2.0 | Completa (origen de los pesos) |
-| GPT T1 (tawkeed-sa) | Qwen3.5-122B-A10B (MoE) | No disponible | No disponible | Apache-2.0 | No disponible en la informacion |
-| GPT T1 Max (tawkeed-sa) | Qwen3.5-397B-A17B (MoE) | No disponible | No disponible | Apache-2.0 | No disponible en la informacion |
+| GPT T1 Mini (tawkeed-sa) | 27,8 B (18,16 B en safetensors) | 262.144 | NVFP4 + FP8 | Apache 2.0 | Hugging Face, 69 descargas |
+| Qwen/Qwen3.8-27B | 27,8 B | 262.144 | Original en BF16/FP16 | Apache 2.0 | Hugging Face (modelo base) |
+| nvidia/Qwen3.8-27B-NVFP4 | 27,8 B | 262.144 | NVFP4 + FP8 | Apache 2.0 | Hugging Face (origen idéntico de los pesos) |
 
-En la practica, GPT T1 Mini es funcionalmente identico a Qwen/Qwen3.8-27B en su estado actual, ya que los pesos no han sido modificados. La diferenciacion llegara con la build a 4 bits especifica para el dispositivo T1 Mini.
+La comparación relevante es directa: GPT T1 Mini no difiere de `nvidia/Qwen3.8-27B-NVFP4` salvo en la model card. Frente al Qwen3.8-27B original, la diferencia es la cuantización, que reduce el tamaño a 21,9 GB a cambio de una posible pérdida de precisión no cuantificada públicamente. No se dispone de datos de rendimiento para establecer comparaciones de calidad.
 
 ## Limitaciones y advertencias
 
-- Los pesos publicados son los originales de Qwen3.8-27B en BF16 y no caben en la GPU del dispositivo T1 Mini; no constituyen todavia una version lista para produccion en ese hardware.
-- No se han publicado benchmarks propios ni evaluaciones de la build cuantizada, por lo que el rendimiento real en el dispositivo es desconocido.
-- Idiomas declarados limitados a arabe e ingles; el rendimiento en castellano u otras lenguas no esta documentado y puede degradarse.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, sin documentacion de mitigaciones especificas por parte de Tawkeed.
-- No se documentan sesgos conocidos, datos de entrenamiento ni procesos de alineamiento, lo que dificulta evaluar riesgos eticos y de seguridad.
-- Aunque la licencia es Apache-2.0, conviene revisar el archivo LICENSE del repositorio y las obligaciones de atribucion respecto al modelo base Qwen.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia; se trata de una publicacion muy reciente y sin validacion comunitaria.
-- La ausencia de soporte documentado de tool calling o comportamiento agentico limita su uso en pipelines automatizados complejos.
+- Los pesos no son un entrenamiento propio: cualquier limitación del modelo base Qwen3.8-27B se hereda íntegramente, incluidos sesgos y riesgos de alucinación.
+- El ajuste en árabe dialectal saudí está anunciado pero no publicado; la calidad en árabe se limita a la del modelo base.
+- Discrepancia entre los 27,8 B declarados y los 18,16 B de los safetensors: conviene verificar el recuento real antes de dimensionar infraestructura.
+- El modelo no ha sido medido en el dispositivo T1 Mini, según reconoce el autor; no hay datos de latencia ni de calidad en producción.
+- La cuantización NVFP4 más FP8 puede degradar tareas sensibles a la precisión numérica, como matemáticas o código, sin que existan evaluaciones publicadas.
+- El formato NVFP4 restringe el despliegue a hardware Blackwell; no es portable a GPUs anteriores sin reconversión.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda conservar el fichero LICENSE y la atribución a Qwen y NVIDIA.
+- El repositorio tiene un historial mínimo (69 descargas, 0 likes) y una única revisión documentada; no hay garantías de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tawkeed-sa/gpt-t1-mini
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- GPT T1: https://huggingface.co/tawkeed-sa/gpt-t1
-- GPT T1 Max: https://huggingface.co/tawkeed-sa/gpt-t1-max
+- Build NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
+- Familia GPT T1: https://huggingface.co/tawkeed-sa/gpt-t1 y https://huggingface.co/tawkeed-sa/gpt-t1-max
 - Sitio del autor: https://tawkeed.ai

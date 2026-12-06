@@ -43,5 +43,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "mevAuction: a Multiple-Winner Auction System",
+      "url": "https://blog.mev.io/posts/mevAuction-system",
+      "snippet": "Feb 9, 2024 · The current blockspace auction standard is mev-boost from Flashbots, where only one winner is selected per block. …"
+    }
+  ]
 }

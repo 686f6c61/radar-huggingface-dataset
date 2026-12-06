@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AwakeningOS (AwakeningOS) - Hugging Face",
-      "url": "https://huggingface.co/AwakeningOS",
-      "snippet": "Small language models, efficient LLM architectures, home-GPU training, open-source model development, and AI-assisted architecture research."
-    },
-    {
-      "title": "GitHub - AwakeningOS/AwakeningOS: Add 4 consciousness primitives to any ...",
-      "url": "https://github.com/AwakeningOS/AwakeningOS",
-      "snippet": "AwakeningOS is an experimental research scaffold that extends any transformer-like LLM with 4 structural primitives inspired by cognitive science, geometry, and mechanistic interpretability:"
-    },
-    {
-      "title": "AwakeningOS · GitHub",
-      "url": "https://github.com/AwakeningOS/",
-      "snippet": "A 747M-parameter Japanese-centred dense research language model designed for full pre-training on a single 24 GB GPU. Python 2"
-    },
-    {
-      "title": "visionOS 27 Beta 5 Locks In M5-Only Siri Voice: M2 Vision Pro Hits ...",
-      "url": "https://www.techtimes.com/articles/324008/20260811/visionos-27-beta-5-locks-m5-only-siri-voice-m2-vision-pro-hits-hardware-ceiling.htm",
-      "snippet": "M2 Vision Pro owners receive the same Siri AI experience powered by the 3-billion-parameter AFM 3 Core model, which supports Visual Intelligence and the 3D orb interface but not voice personalization."
-    },
-    {
-      "title": "Raspberry AI, which uses AI to turn fashion designer sketches into ...",
-      "url": "https://www.techmeme.com/250113/p26",
-      "snippet": "Raspberry AI, which uses AI to turn fashion designer sketches into realistic images and has ~70 clients including Under Armour, raised an a16z-led $24M Series A — The world of fashion is moving at a faster pace each year. Most retailers introduce new styles each season …"
-    }
-  ]
+  "sources": []
 }

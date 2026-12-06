@@ -2,50 +2,51 @@
 
 ## Resumen
 
-LEMON (Learning Embeddings from Morphology Of Nuclei) es un modelo fundacional de visión por computador especializado en morfología nuclear para patología computacional. Se trata de un Vision Transformer pequeño (ViT-S/8) entrenado de forma auto-supervisada con MoCo v3 sobre aproximadamente 10 millones de imágenes de células individuales extraídas de unas 10.000 laminas del repositorio TCGA. El modelo genera embeddings de 384 dimensiones a partir de recortes de 40x40 píxeles a resolución de 0,25 um/píxel (aumento 40x), pensados para representar la morfología del núcleo celular.
+LEMON es un backbone de extracción de características basado en Vision Transformer (ViT-Small) especializado en morfología nuclear de células individuales para patología computacional. Lo desarrolla el equipo de Loïc Chadoutaud, Alice Blondel, Hana Feki, Jacqueline Fontugne, Emmanuel Barillot y Thomas Walter, y esta versión concreta la publica el usuario 1aurent en Hugging Face como conversión al formato de `timm`. El modelo resuelve el problema de obtener representaciones densas y transferibles de núcleos celulares a partir de imágenes de microscopio de muy baja resolución espacial (40x40 píxeles), un regimen donde los modelos de visión generalistas rinden mal.
 
-El modelo original fue desarrollado por Loïc Chadoutaud, Alice Blondel, Hana Feki, Jacqueline Fontugne, Emmanuel Barillot y Thomas Walter, y publicado en arXiv (2603.25802, 2026). Esta ficha concreta corresponde a un port a formato nativo de timm realizado por el usuario 1aurent, con los pesos remapeados 1:1 de forma bit-idéntica respecto al checkpoint original de MoCo v3. El repositorio ocupa 0,1 GB y contiene 21.378.816 parámetros.
+La relevancia actual del modelo radica en su naturaleza de *foundation model* de dominio: se ha preentrenado de forma auto-supervisada con MoCo v3 sobre aproximadamente 10 millones de recortes de células individuales extraídos de cerca de 10.000 portaobjetos del consorcio TCGA. Con solo 21,7 millones de parámetros y un tamaño de repositorio de 0,1 GB, es un modelo ligero pensado para servir como extractor de *embeddings* aguas arriba de clasificadores, pipelines de segmentación o análisis morfológico cuantitativo.
 
-Su relevancia radica en que ofrece un extractor de características ligero y específico para histología, reutilizable como backbone en tareas downstream de patología digital (clasificación de tejidos, segmentación, recuperación de células similares) sin necesidad de reentrenar desde cero. Al estar en formato timm, se integra directamente con el ecosistema `timm.create_model` y `hf-hub`.
+Arquitectónicamente es un ViT-Small con parches de 8x8 píxeles sobre entradas de 40x40x3, lo que produce una rejilla de 5x5 tokens por imagen. Su licencia MIT y su integración nativa en `timm` facilitan su adopción tanto en investigación como en productos comerciales de patología digital.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer pequeño (ViT-S/8), patch size 8, embed dim 384, depth 12, 12 heads, MLP ratio 4, qkv bias, LayerNorm (eps 1e-6) |
-| Parametros totales | 21.378.816 |
+| Arquitectura | Vision Transformer (ViT-Small), backbone de extracción de características |
+| Parametros totales | 21.378.816 (21,7 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija 3x40x40, ampliable por interpolación de pos-embed) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización no documentada por el autor) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 40x40x3 con parches 8x8x3) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión completa; compatible con cuantización posterior vía timm/PyTorch) |
 | Idiomas soportados | no aplica (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato nativo timm) |
+| Formato de pesos | safetensors (cargable con `timm.create_model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ViT-S/8 estándar: 12 bloques transformer con dimensión de embedding 384, 12 cabezas de atención, MLP con ratio 4, sesgo en las proyecciones qkv y LayerNorm con epsilon 1e-6. La entrada es de 40x40 píxeles con parches de 8x8, lo que produce 25 parches más el token CLS (26 tokens en total). Se usa embedding posicional absoluto aprendido para entradas de 40x40 y el pooling global se realiza sobre el token CLS. El modelo admite entradas mayores (por ejemplo 224x224) mediante interpolación del pos-embed cuando `model.dynamic_img_size = True`.
+El modelo es un Vision Transformer de tamaño *small* con parcheado de 8x8 píxeles y resolución de entrada de 40x40 píxeles. Esto genera una secuencia muy corta de tokens (25 parches más el token de clase), lo que explica su bajo coste computacional pese a mantener la estructura transformer estándar con atención global. La cabeza de clasificación se sustituye por una proyección de características, de modo que la salida es un vector de *embedding* por imagen de entrada.
 
-El preentrenamiento se realizó con MoCo v3, un método auto-supervisado contrastivo, sobre aproximadamente 10 millones de imágenes de células individuales de 40x40 píxeles a 0,25 um/píxel (aumento 40x), extraídas de cerca de 10.000 laminas de TCGA. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste supervisado posterior; el modelo se distribuye como backbone con `num_classes=0`. La innovación principal es la especialización en morfología nuclear a escala celular con un backbone muy ligero, y el port a timm preserva los pesos de forma bit-idéntica.
+El entrenamiento es auto-supervisado mediante MoCo v3 (contrastivo con memoria de cola), sobre aproximadamente 10 millones de recortes de células individuales de 40x40 píxeles provenientes de unas 10.000 láminas TCGA. No se dispone de información sobre el número exacto de tokens vistos, la composición detallada del dataset, ni sobre fases posteriores de ajuste supervisado o preferencias. La innovación principal es el dominio de preentrenamiento: representaciones especializadas en morfología nuclear, un objetivo distinto al de los ViT preentrenados en ImageNet, que se traduce en *embeddings* más útiles para tareas de patología celular.
 
 ## Capacidades
 
-- Extracción de embeddings de 384 dimensiones a partir de recortes de células individuales de 40x40 píxeles.
-- Representación de morfología nuclear para patología computacional (histología, análisis de núcleos celulares).
-- Aprendizaje auto-supervisado (MoCo v3) que permite usar el backbone como extractor de características congelado.
-- Soporte de entradas de mayor resolución mediante interpolación del embedding posicional (`dynamic_img_size`).
-- Integración nativa con timm y con el Hub de Hugging Face (`timm.create_model('hf-hub:...')`).
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un modelo de visión.
-- No dispone de modo de razonamiento (thinking), visión general, audio ni otras modalidades.
+- Extracción de *embeddings* de imágenes de células individuales (40x40x3) para tareas aguas abajo.
+- Representaciones auto-supervisadas especializadas en morfología nuclear y textura celular.
+- Uso como backbone congelado o ajustable en clasificación, clustering y recuperación por similitud.
+- Integración directa con `timm` para carga, transformaciones y evaluación.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- Sin capacidades multilingües (modelo puramente visual).
+- Sin modo *thinking*, visión generalista ni audio: su alcance es el análisis de recortes celulares de patología.
 
 ## Casos de uso
 
-- Clasificación de subtipos tumorales: usar los embeddings CLS de 384 dimensiones como entrada a un clasificador lineal o MLP entrenado sobre un dataset etiquetado de patología, aprovechando que el backbone ya captura morfología nuclear.
-- Recuperación de células similares (retrieval): indexar los embeddings de millones de recortes celulares en una base vectorial para buscar morfologías parecidas y apoyar el análisis exploratorio de cohortes.
-- Segmentación y detección asistida: emplear el backbone como extractor de características en un pipeline de segmentación de núcleos, dado que trabaja a escala celular con resolución de 0,25 um/píxel.
-- Control de calidad de preparaciones histológicas: detectar recortes celulares atípicos o artefactos comparando la distancia de sus embeddings frente a una distribución de referencia.
-- Agrupamiento no supervisado de poblaciones celulares: aplicar clustering (k-means, UMAP) sobre los embeddings para descubrir subpoblaciones morfológicas sin etiquetas.
-- Investigación traslacional en TCGA: reutilizar el modelo sobre las mismas laminas de origen para estudiar asociaciones entre morfología nuclear y variables clínicas o genómicas.
-- Prototipado rápido en entornos con recursos limitados: al tener solo 21,4 millones de parámetros (0,1 GB), cabe en GPU de consumo y permite iterar en cuadernos sin infraestructura pesada.
+- Clasificación de tipos celulares: usar los *embeddings* del modelo como entrada a un clasificador lineal o MLP entrenado con anotaciones de patólogo, aprovechando que las representaciones ya capturan morfología nuclear.
+- Detección de atipia y grading tumoral: extraer características de cada núcleo segmentado en una lámina y agregarlas por región para predecir grado histológico, con un coste de cómputo muy bajo (21,7 M de parámetros).
+- Recuperación de células similares (*retrieval*): indexar *embeddings* en una base vectorial para buscar núcleos morfológicamente parecidos dentro de un cohorte, útil en control de calidad y revisión de casos.
+- Agrupamiento no supervisado de poblaciones celulares: aplicar clustering sobre los vectores de características para descubrir subtipos morfológicos sin etiquetas, un flujo habitual en análisis exploratorio de tejidos.
+- Preentrenamiento de pipelines de patología computacional: inicializar un backbone con pesos LEMON y ajustarlo con pocos datos etiquetados, reduciendo la dependencia de grandes conjuntos anotados.
+- Control de calidad de segmentación: comparar la distribución de *embeddings* de núcleos segmentados frente a una referencia para detectar artefactos de tinción, desenfoque o errores de segmentación.
+- Análisis de cohorts TCGA a gran escala: procesar millones de recortes celulares con un modelo ligero que cabe en una sola GPU consumer, permitiendo estudios morfológicos masivos.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 21,4 millones de parámetros en fp32 ocupa aproximadamente 85 MB de pesos, y en fp16 unos 43 MB. La VRAM real depende del tamaño de lote y de la resolución de entrada.
-- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes se recomienda A100 o H100, aunque el modelo es lo bastante pequeño para GPUs de consumo.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-4 GB de VRAM (por ejemplo RTX 3060, RTX 4090) para lotes moderados.
-- Opciones de despliegue: timm (nativo), PyTorch, Hugging Face Hub vía `timm.create_model('hf-hub:...')`; el formato safetensors es compatible con los pipelines estándar de PyTorch. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI (son frameworks orientados a modelos de lenguaje).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para lotes pequeños; el modelo pesa unos 85 MB en precisión completa.
+- GPU recomendadas: cualquier GPU moderna; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo es tan pequeño que la GPU no suele ser el cuello de botella.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM; también puede ejecutarse en CPU para lotes moderados.
+- Opciones de despliegue: `timm` + PyTorch (vía nativa), exportación a ONNX o TorchScript, y servicio con FastAPI o TorchServe. No aplica vLLM, llama.cpp ni Ollama, al no ser un modelo generativo de texto.
+- Latencia y throughput estimados: no disponibles de forma oficial; por el tamaño del modelo y la secuencia de 25 tokens, se espera un throughput muy alto en GPU, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LEMON (este port, ViT-S/8) | 21,4 M | 40x40 px (ampliable por interpolación) | MIT | Hugging Face (timm) |
-| LEMON original (`aliceblondel/LEMON`) | no disponible en la información | 40x40 px | MIT | Hugging Face (checkpoint MoCo v3) |
-| Otros modelos fundacionales de patología (p. ej. UNI, Virchow, Hibou) | no disponible en la información | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Entrada | Preentrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LEMON (este modelo) | 21,7 M | 40x40x3, parche 8 | MoCo v3 sobre ~10 M células TCGA | MIT | Hugging Face (`1aurent/vit_small_patch8_224.lemon`) |
+| ViT-Small ImageNet (timm) | ~22 M | 224x224x3, parche 16 | Supervisado en ImageNet | Apache 2.0 / MIT según variante | Hugging Face / timm |
+| CTransPath / backbones de patología | no disponible | no disponible | Auto-supervisado en parches de tejido | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+La comparación con backbones de patología a nivel de tejido no es directa: LEMON opera sobre recortes celulares de 40x40 píxeles, no sobre parches de tejido de 224x224. Frente a un ViT-Small de ImageNet, la diferencia clave es el dominio de preentrenamiento y la resolución de entrada, no el tamaño del modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de visión: no procesa texto ni mantiene conversaciones; no debe usarse como modelo generativo.
-- Entrenado sobre células individuales de 40x40 píxeles a 0,25 um/píxel; usarlo con otras escalas, tinciones o modalidades de imagen puede degradar la calidad de los embeddings.
-- El preentrenamiento usa laminas de TCGA, lo que puede introducir sesgos de dominio (distribución de tejidos, tinciones y poblaciones de pacientes del repositorio).
-- Riesgo de que los embeddings no generalicen a laboratorios con protocolos de tinción o escáneres distintos a los de TCGA.
-- No se documentan evaluaciones de sesgo, robustez ni calibración en la información disponible.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datos de origen (TCGA) y citar el paper original.
-- El port es de un tercero (1aurent); aunque los pesos son bit-idénticos, la responsabilidad del mantenimiento recae en ese repositorio.
-- No se documenta cuantización ni despliegue en frameworks de servido de alto rendimiento; para producción habría que validar latencia y throughput por cuenta propia.
+- Modelo de visión sin capacidades lingüísticas: no genera texto, no razona y no admite instrucciones.
+- Entrenado exclusivamente con recortes de 40x40 píxeles: no debe usarse con imágenes de otra resolución sin el redimensionado adecuado, y su rendimiento fuera del dominio celular es incierto.
+- Sesgos potenciales derivados del dataset TCGA: sobrerrepresentación de ciertos tipos tumorales, protocolos de tinción y centros; puede generalizar mal a otras cohortes o técnicas de tinción.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de *embeddings* poco informativos en imágenes fuera de distribución (artefactos, necrosis, mala calidad).
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las condiciones de los datos TCGA originales si se redistribuyen derivados.
+- El modelo card no documenta métricas de validación ni protocolos de evaluación; para producción se recomienda validar en el dominio concreto antes de desplegar.
+- Repositorio con muy pocas descargas y sin *likes*: ecosistema limitado, poca validación comunitaria y soporte reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1aurent/vit_small_patch8_224.lemon
-- Modelo original y pesos: https://huggingface.co/aliceblondel/LEMON
+- Hugging Face: https://huggingface.co/1aurent/vit_small_patch8_224.lemon
+- Modelo original: https://huggingface.co/aliceblondel/LEMON
 - Paper LEMON: https://arxiv.org/abs/2603.25802
-- DOI del paper: https://doi.org/10.48550/arXiv.2603.25802
-- Repositorio timm: https://github.com/huggingface/pytorch-image-models
+- Repositorio HistoSSLscaling (imagen de ejemplo): https://github.com/owkin/HistoSSLscaling
+- Documentación de timm: https://github.com/huggingface/pytorch-image-models

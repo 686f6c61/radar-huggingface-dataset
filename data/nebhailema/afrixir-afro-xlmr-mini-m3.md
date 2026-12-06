@@ -2,110 +2,118 @@
 
 ## Resumen
 
-AfriXIR M3 es un modelo de recuperación de información (retriever) multilingüe especializado en ocho lenguas africanas: amárico, hausa, oromo, shona, somalí, suajili, tigriña y yoruba. Lo desarrolla el usuario nebhailema y se construye mediante fine-tuning de Davlan/afro-xlmr-mini, un encoder XLM-RoBERTa compacto de 117,6 millones de parámetros y 12 capas con tamaño oculto de 384. El modelo sigue la arquitectura BGE-M3, de modo que un único encoder produce simultáneamente embeddings densos, pesos léxicos dispersos y vectores por token ColBERT.
+AfriXIR M3 retriever es un modelo de recuperacion de informacion (retrieval) multilingue especializado en ocho lenguas africanas: amharico, hausa, oromo, shona, somali, swahili, tigrinya y yoruba. Lo desarrolla el usuario nebhailema y parte de `Davlan/afro-xlmr-mini`, un encoder XLM-RoBERTa de 117,6 millones de parametros con tamano oculto de 384 y 12 capas. Sobre esa base se aplica el esquema de embedding BGE-M3, que permite obtener en una sola pasada tres representaciones complementarias de cada texto: un vector denso (CLS, 384 dimensiones, normalizado L2), pesos lexicos dispersos sobre un vocabulario de 250.002 tokens y vectores ColBERT por token (384 dimensiones) para interaccion tardia con MaxSim.
 
-Su relevancia radica en que aborda un vacío concreto: la recuperación de pasajes en lenguas africanas de bajos recursos, donde los retrievers multilingües genéricos rinden de forma desigual. Al ofrecer tres modos de representación en un mismo modelo, permite combinar búsqueda densa, léxica y multi-vector sin desplegar tres sistemas distintos. La ventana de contexto es de 512 tokens y la salida densa y ColBERT es de 384 dimensiones, mientras que la cabeza dispersa emite pesos sobre un vocabulario de 250.002 tokens.
+El modelo resuelve el problema de la busqueda semantica y la recuperacion de pasajes en lenguas africanas de bajos recursos, donde los retrievers multilingues genericos suelen rendir muy por debajo de lo que logran en ingles u otras lenguas mayoritarias. Al combinar senal densa, lexica y de interaccion por token, permite hibridar estrategias de recuperacion sin necesidad de desplegar varios modelos.
 
-El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors, con un repositorio de aproximadamente 0,5 GB. Está pensado para pipelines de búsqueda y generación aumentada por recuperación (RAG) en contextos lingüísticos africanos, y su tamaño reducido facilita el despliegue en infraestructura modesta.
+Es relevante ahora porque la mayoria de los sistemas RAG y de busqueda semantica estan optimizados para un punado de idiomas, y este modelo cubre un hueco concreto con una licencia permisiva (Apache 2.0) y un tamano que cabe en cualquier GPU de consumo. Conviene senalar que, segun la evaluacion publicada en su propia model card, el rendimiento denso del modelo queda por debajo de los retrievers E5 afinados sobre el mismo corpus, por lo que su interes principal reside en las capacidades hibridas y ColBERT mas que en la recuperacion densa pura.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer), cabecera BGE-M3 con salidas densa, dispersa y ColBERT |
-| Parámetros totales | 117.640.704 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantización | no disponible |
+| Arquitectura | XLM-RoBERTa (encoder transformer) con cabeceras BGE-M3: densa CLS, dispersa lineal y ColBERT |
+| Parametros totales | 117.640.704 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud maxima de secuencia) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | am, ha, om, sn, so, sw, ti, yo |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Dimensión de embedding denso | 384 |
-| Dimensión de vectores ColBERT | 384 |
-| Vocabulario de la cabeza dispersa | 250.002 tokens |
-| Función de similitud | coseno (densa y ColBERT), producto escalar (dispersa) |
-| Modalidad | texto |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Davlan/afro-xlmr-mini, un encoder XLM-RoBERTa con 12 capas y tamaño oculto de 384, y le añade la estructura de cabeceras de BGE-M3. La cabeza densa toma el token CLS, lo normaliza en L2 y se compara por similitud coseno. La cabeza dispersa es una proyección lineal de 384 a 1 que asigna un peso léxico a cada token del vocabulario, comparado por producto escalar. La cabeza ColBERT es una proyección lineal de 384 a 384 que genera un vector por token, comparado mediante MaxSim. Las tres representaciones se obtienen de una sola pasada del encoder.
+El modelo es un `XLMRobertaModel` con tamano oculto de 384 y 12 capas, es decir, la variante mini de Afro-XLM-R. Sobre el encoder se anaden tres cabeceras segun el esquema BGE-M3: una densa que toma el token CLS y lo normaliza L2 para similitud coseno; una dispersa consistente en una capa `Linear(384, 1)` que asigna un peso lexico a cada token del vocabulario de 250.002 palabras, comparada por producto escalar; y una ColBERT con `Linear(384, 384)` que produce vectores por token y se puntua con MaxSim. La dimensionalidad de salida de las cabeceras densa y ColBERT es de 384.
 
-El fine-tuning se realizó sobre el dataset AfriXIR, compuesto por consultas y pasajes en las ocho lenguas cubiertas. La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron etapas de RLHF o DPO; esa información no está disponible. La innovación principal es la unificación de recuperación densa, léxica y multi-vector en un encoder de pequeña escala adaptado a lenguas africanas, lo que permite elegir o combinar modos de recuperación según el tipo de consulta.
+El ajuste fino se realizo sobre el dataset AfriXIR, un corpus de recuperacion de pasajes en las ocho lenguas indicadas. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO; esos datos figuran como no disponibles. La innovacion tecnica principal es la herencia del diseno multi-representacion de BGE-M3, que permite obtener embeddings densos, lexicos y de interaccion tardia con un unico encoder, reduciendo el coste de desplegar un sistema hibrido de recuperacion.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes para similitud semántica y extracción de características.
-- Recuperación densa mediante embedding CLS normalizado de 384 dimensiones con similitud coseno.
-- Recuperación léxica dispersa mediante pesos por token sobre un vocabulario de 250.002 entradas.
-- Recuperación multi-vector tipo ColBERT con vectores por token y comparación MaxSim.
-- Indexación y búsqueda de pasajes en ocho lenguas africanas dentro de un mismo espacio de representación.
-- Soporte de consultas y corpus multilingües con el mismo encoder.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de representación, no generativo.
-- No dispone de modo de pensamiento, visión ni audio.
+- Generacion de embeddings densos de 384 dimensiones para busqueda semantica por similitud coseno.
+- Generacion de pesos lexicos dispersos sobre un vocabulario de 250.002 tokens, utiles para recuperacion lexica y para hibridar con busqueda densa.
+- Generacion de vectores ColBERT por token (384 dimensiones) para reranking por interaccion tardia con MaxSim.
+- Recuperacion de pasajes (passage retrieval) en ocho lenguas africanas.
+- Similitud semantica entre frases y extraccion de caracteristicas.
+- Codificacion separada de consultas y corpus (`encode_queries` y `encode_corpus`).
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Capacidad multilingue limitada a los ocho idiomas declarados; no cubre vision ni audio.
 
 ## Casos de uso
 
-- Búsqueda documental en suajili y hausa: indexar un corpus de noticias o documentos administrativos con los embeddings densos y recuperar pasajes relevantes ante consultas de usuario, aprovechando la ventana de 512 tokens por pasaje.
-- RAG sobre corpus en amárico y tigriña: usar el modelo como recuperador previo a un LLM generativo, de modo que el generador reciba pasajes pertinentes en la lengua del usuario en lugar de contexto irrelevante.
-- Recuperación híbrida en somalí y oromo: combinar la salida dispersa (pesos léxicos) con la densa para consultas que mezclan términos específicos y paráfrasis, ya que la cabeza dispersa obtiene un recall@5 medio de 0,7598 frente al 0,6501 de la densa.
-- Reordenación con ColBERT: emplear los vectores por token para reordenar los primeros candidatos de un retriever denso, un patrón habitual en pipelines de dos etapas con presupuesto de latencia ajustado.
-- Búsqueda en centros de documentación multilingües: desplegar un único índice que cubra las ocho lenguas y permita consultas cruzadas entre ellas sin mantener un modelo por idioma.
-- Filtrado y deduplicación de datasets: calcular similitud entre pares de frases para eliminar duplicados o seleccionar ejemplos diversos en la construcción de corpus de entrenamiento en lenguas africanas.
-- Sistemas de preguntas frecuentes en yoruba y shona: emparejar preguntas de usuarios con respuestas predefinidas mediante similitud coseno sobre embeddings de 384 dimensiones, con un coste de inferencia bajo.
+- Busqueda semantica en swahili, hausa o yoruba: el modelo codifica consultas y corpus en el mismo espacio de 384 dimensiones y permite recuperar pasajes relevantes por similitud coseno, cubriendo idiomas que los retrievers genericos tratan deficientemente.
+- RAG sobre documentacion localizada en lenguas africanas: se indexa un corpus con `encode_corpus` y se recuperan los pasajes mas relevantes para alimentar a un LLM generativo, con la ventaja de disponer de senal densa y lexica en un solo modelo.
+- Recuperacion hibrida: combinando los pesos dispersos (producto escalar) con los densos (coseno) se compensan los fallos de cada estrategia, algo especialmente util en lenguas con morfologia rica o variacion ortografica.
+- Reranking de precisión: los vectores ColBERT permiten reordenar los primeros 50 candidatos de un retriever denso con MaxSim, mejorando la precision en la parte alta del ranking.
+- Deduplicacion y clustering de documentos multilingues: los embeddings densos normalizados sirven para agrupar noticias o registros en amharico, somali o tigrinya por similitud.
+- Moderacion y clasificacion de contenido por similitud: comparar textos entrantes contra un conjunto de referencia etiquetado mediante embeddings densos.
+- Busqueda en catalogos y bases de conocimiento de bajos recursos: con un modelo de 117 millones de parametros el coste de indexacion es bajo y puede ejecutarse en CPU para volumenes moderados.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados de recuperación de pasajes sobre el corpus completo de AfriXIR, con la media ponderada por consultas (`avg`) entre las ocho lenguas. Se incluyen las filas del propio modelo en sus tres modos, junto con los mejores competidores de la tabla.
+La model card publica resultados de recuperacion de pasajes sobre el corpus completo de AfriXIR. Se reproduce la tabla de recall@5 y nDCG@10 para los retrievers densos, incluyendo el promedio ponderado por consultas (`avg`).
 
-| Modelo | Modo | recall@5 (avg) | recall@10 (avg) |
-|---|---|---|---|
-| AfriXIR M3 | denso | 0,6501 | no disponible en la información proporcionada |
-| AfriXIR M3 | disperso | 0,7598 | no disponible en la información proporcionada |
-| AfriXIR M3 | multi-vector | 0,8246 | no disponible en la información proporcionada |
-| afrixir-e5-large | denso | 0,8738 | no disponible en la información proporcionada |
-| afrixir-e5-base | denso | 0,8629 | 0,9042 |
-| afrixir-multivector-e5-base | multi-vector | 0,8789 | no disponible en la información proporcionada |
-| afrixir-e5-base-reranker | reranker | 0,8853 | no disponible en la información proporcionada |
+Recall@5:
 
-Por lengua, el modo multi-vector de AfriXIR M3 alcanza 0,8649 en shona (el mejor valor de esa columna en recall@5), 0,9184 en tigriña y 0,8485 en amárico. El modo disperso llega a 0,8367 en tigriña y 0,7826 en amárico. El modo denso es el más flojo de los tres y queda por debajo de los retrievers densos basados en e5 en todas las lenguas. La tabla de recall@10 de la model card está truncada en la información disponible, por lo que no se pueden extraer valores completos para este modelo.
+| Modelo | am | ha | om | sn | so | sw | ti | yo | avg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| dense mini | 0.7805 | 0.6940 | 0.5643 | 0.6270 | 0.6637 | 0.7081 | 0.7755 | 0.6024 | 0.7233 |
+| e5-small | 0.8741 | 0.8014 | 0.7418 | 0.8162 | 0.8088 | 0.8451 | **0.8571** | 0.7359 | 0.8379 |
+| e5-base | 0.8886 | 0.8691 | 0.7810 | 0.8000 | 0.8526 | 0.8738 | **0.8571** | **0.7590** | 0.8629 |
+| e5-large | **0.8948** | **0.8809** | **0.7974** | **0.8324** | **0.8841** | **0.8993** | 0.7755 | 0.7550 | **0.8738** |
+| M3 dense (este modelo) | 0.7067 | 0.6264 | 0.4630 | 0.5892 | 0.5894 | 0.6488 | 0.7551 | 0.5231 | 0.6501 |
+
+nDCG@10:
+
+| Modelo | am | ha | om | sn | so | sw | ti | yo | avg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| dense mini | 0.7129 | 0.5933 | 0.4881 | 0.5533 | 0.5709 | 0.6234 | 0.6532 | 0.5160 | 0.6464 |
+| e5-small | 0.8086 | 0.7077 | 0.6464 | 0.7233 | 0.7270 | 0.7653 | **0.7810** | 0.6609 | 0.7635 |
+| e5-base | 0.8264 | 0.7661 | 0.6851 | 0.7362 | 0.7691 | 0.7929 | 0.7583 | **0.6855** | 0.7897 |
+| e5-large | **0.8294** | **0.7962** | **0.7089** | **0.7499** | **0.8061** | **0.8147** | 0.7093 | 0.6677 | **0.7997** |
+| M3 dense (este modelo) | 0.6340 | 0.5278 | 0.4034 | 0.5053 | 0.5045 | 0.5699 | 0.6650 | 0.4406 | 0.5734 |
+
+En recall@10 los promedios son 0.7820 (dense mini), 0.8844 (e5-small), 0.9042 (e5-base), 0.9131 (e5-large) y 0.7112 (M3 dense). En MRR@10 la model card solo muestra la fila de dense mini (avg 0.6464 aproximado segun los valores parciales disponibles); el resto de filas no aparece completa en la informacion proporcionada. No se han publicado resultados de las cabeceras dispersa y ColBERT de este modelo en la informacion disponible. Los resultados indican que la cabeza densa de este modelo rinde por debajo de los E5 afinados sobre el mismo corpus, incluido el propio `dense mini` en la mayoria de idiomas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos, más memoria para activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- En fp16 o bf16 el modelo ocupa alrededor de 0,25 GB, por lo que es viable en GPUs de consumo muy modestas.
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4060, RTX 4090) es suficiente; para indexación a gran escala se recomienda A100 o H100 por throughput agregado, no por requisito de memoria.
-- Cabe en CPU para volúmenes moderados de indexación y consulta, aunque con mayor latencia.
-- Opciones de despliegue: FlagEmbedding, que es la vía documentada por el autor mediante `M3Embedder`; al ser un encoder XLM-RoBERTa estándar con cabeceras, también puede servirse con frameworks de inferencia de sentence-transformers o con servidores de embeddings compatibles.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp32 el modelo ocupa aproximadamente 0,47 GB de pesos; en fp16 unos 0,24 GB. Con activaciones y buffers para lotes moderados, menos de 1 GB en fp16 y alrededor de 1,5 GB en fp32.
+- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4060 o superior es mas que suficiente. A100 y H100 solo tienen sentido para indexacion masiva en paralelo.
+- Cabe holgadamente en GPU de consumo, incluidas GTX 1650 o RTX 3050 con 4 GB, y puede ejecutarse en CPU para volumenes pequenos o moderados.
+- Opciones de despliegue: FlagEmbedding (el metodo documentado por el autor, con `M3Embedder`), ademas de `sentence-transformers`, Hugging Face Transformers y, para la parte densa, `txtai` o `faiss` como indice vectorial. Para la senal dispersa y ColBERT conviene usar FlagEmbedding, que implementa las tres cabeceras.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo (117 M de parametros, contexto de 512), se espera un throughput alto en GPU y aceptable en CPU, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | recall@5 (avg) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AfriXIR M3 (multi-vector) | 117,6 M | 512 | 0,8246 | Apache 2.0 | Hugging Face |
-| afrixir-multivector-e5-base | no disponible | no disponible | 0,8789 | no disponible | Hugging Face |
-| afrixir-e5-base (denso) | no disponible | no disponible | 0,8629 | no disponible | Hugging Face |
-| afrixir-e5-base-reranker | no disponible | no disponible | 0,8853 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Recall@5 (avg) | nDCG@10 (avg) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AfriXIR M3 (este modelo) | 117,6 M | 512 | 0.6501 | 0.5734 | Apache 2.0 | Hugging Face |
+| afrixir-afro-xlmr-mini (dense mini) | no disponible | 512 | 0.7233 | 0.6464 | no disponible | Hugging Face |
+| afrixir-e5-small | no disponible | no disponible | 0.8379 | 0.7635 | no disponible | Hugging Face |
+| afrixir-e5-base | no disponible | no disponible | 0.8629 | 0.7897 | no disponible | Hugging Face |
+| afrixir-e5-large | no disponible | no disponible | 0.8738 | 0.7997 | no disponible | Hugging Face |
 
-La comparación se limita a los modelos evaluados en la misma tabla de AfriXIR. AfriXIR M3 destaca por ofrecer tres modos de recuperación en un solo encoder de 117,6 M de parámetros con licencia Apache 2.0, mientras que los sistemas basados en e5 obtienen mejores cifras de recall en modo denso y multi-vector. No se dispone de datos de parámetros ni de contexto de los modelos e5 comparados en la información proporcionada.
+Los cuatro modelos comparables pertenecen al mismo autor y estan afinados sobre el mismo dataset AfriXIR, por lo que la comparacion es directa en la tarea. En recuperacion densa pura, los E5 superan a este M3; la ventaja de este ultimo es la disponibilidad de senales dispersa y ColBERT en un unico encoder, cuyo rendimiento no se publica en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modo denso rinde claramente por debajo de los retrievers e5 en todas las lenguas evaluadas (0,6501 frente a 0,8629 de media en recall@5); usarlo en solitario puede degradar la calidad de recuperación.
-- La ventana de 512 tokens limita el tamaño de los pasajes indexables; documentos largos deben trocearse y gestionarse con estrategias de agregación.
-- La cobertura lingüística se restringe a las ocho lenguas declaradas; el comportamiento en otras lenguas africanas o en variantes dialectales no está documentado.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni evaluación cualitativa de los embeddings; al ser un modelo de representación, el riesgo de alucinación se traslada al generador que consuma los pasajes recuperados.
-- El modelo tiene un volumen de descargas muy bajo (2 en el momento de la consulta) y no consta validación externa independiente, lo que aconseja evaluarlo en el dominio objetivo antes de producción.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Davlan/afro-xlmr-mini y del dataset AfriXIR antes de redistribuir derivados.
-- La información sobre cuantización disponible es inexistente; no se documentan versiones GGUF ni ONNX.
+- El rendimiento denso es inferior al de los retrievers E5 afinados sobre el mismo corpus en todos los idiomas y metricas publicadas; no debe elegirse solo por su cabeza densa.
+- La model card no publica resultados de las cabeceras dispersa y ColBERT, por lo que su calidad real en produccion no esta validada con datos.
+- Ventana de contexto limitada a 512 tokens: los pasajes mas largos deben truncarse o dividirse, con el riesgo de perder informacion.
+- Solo cubre ocho lenguas africanas; fuera de ellas el comportamiento no esta evaluado.
+- Riesgo de sesgo derivado del corpus AfriXIR, cuya composicion no se detalla; puede infrarrepresentar variedades dialectales o registros informales.
+- Al ser un modelo de retrieval, puede recuperar pasajes lexicamente similares pero semanticamente irrelevantes; conviene validar con un conjunto propio antes de desplegar.
+- No es un modelo generativo: no debe usarse para responder preguntas directamente, solo para recuperar.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar la atribucion y revisar las condiciones del modelo base `Davlan/afro-xlmr-mini`.
+- El modelo se creo en noviembre de 2026 y cuenta con 74 descargas y 0 likes; la comunidad de validacion es practicamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nebhailema/afrixir-afro-xlmr-mini-m3
+- Dataset AfriXIR: https://huggingface.co/datasets/nebhailema/AfriXIR
 - Modelo base: https://huggingface.co/Davlan/afro-xlmr-mini
-- Dataset de entrenamiento: https://huggingface.co/datasets/nebhailema/AfriXIR
 - Paper de BGE M3-Embedding: https://arxiv.org/abs/2402.03216
-- Documentación de FlagEmbedding: https://github.com/FlagOpen/FlagEmbedding
-- Retriever denso relacionado: https://huggingface.co/nebhailema/afrixir-afro-xlmr-mini
-- Reranker relacionado: https://huggingface.co/nebhailema/afrixir-afro-xlmr-mini-reranker
-- Modelo multi-vector relacionado: https://huggingface.co/nebhailema/afrixir-multivector-mini
+- Documentacion de FlagEmbedding: https://github.com/FlagOpen/FlagEmbedding
+- Retriever denso mini del mismo autor: https://huggingface.co/nebhailema/afrixir-afro-xlmr-mini
+- Retriever e5-small del mismo autor: https://huggingface.co/nebhailema/afrixir-e5-small
+- Retriever e5-base del mismo autor: https://huggingface.co/nebhailema/afrixir-e5-base
+- Retriever e5-large del mismo autor: https://huggingface.co/nebhailema/afrixir-e5-large

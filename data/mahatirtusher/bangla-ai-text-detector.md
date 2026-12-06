@@ -2,64 +2,101 @@
 
 ## Resumen
 
-El modelo `MahatirTusher/bangla-ai-text-detector` es un clasificador que, según su nombre, está diseñado para distinguir texto bengalí generado por inteligencia artificial del escrito por humanos. Fue publicado por el usuario MahatirTusher en Hugging Face con licencia MIT, aunque la model card es prácticamente vacía y no incluye descripción técnica alguna. El repositorio no ha recibido descargas ni valoraciones, lo que sugiere que se trata de un proyecto reciente o sin difusión.
+BanglaTuring es un modelo de clasificación de secuencias diseñado para detectar texto generado por IA en bengalí (bangla). Lo desarrolla MahatirTusher y se distribuye bajo licencia MIT. Parte de BanglaBERT (`csebuetnlp/banglabert`), un modelo ELECTRA preentrenado de forma nativa en bengalí por el equipo de BUET, y se afina con aprendizaje contrastivo supervisado (SupCon) para separar representaciones de texto sintético y texto humano. Cuenta con 110,6 millones de parámetros y está pensado para tareas de moderación de contenido, verificación de autoría y detección de noticias falsas en entornos de habla bengalí.
 
-La información pública disponible es muy limitada: no se especifican arquitectura, parámetros, contexto, idiomas soportados ni método de entrenamiento. Los resultados de búsqueda web apuntan a un proyecto de código abierto similar en GitHub (`mee0011/Bangla-AI-Text-Detector`) que utiliza un modelo fine-tuned de BanglaBERT, pero no se confirma que el modelo de Hugging Face sea el mismo o esté relacionado directamente. Dada la ausencia de datos técnicos en la model card, la ficha se limita a reflejar lo que se sabe y marca el resto como no disponible.
+El problema que aborda es concreto: los modelos multilingües genéricos (mBERT, XLM-RoBERTa) fragmentan el bengalí en subtokens arbitrarios y tienden a sobreajustarse a plantillas de formato superficiales de cada generador. Este modelo emplea un vocabulario bengalí específico de 32.000 tokens que preserva raíces morfológicas y flexiones gramaticales, lo que mejora la sensibilidad ante variaciones estilísticas reales.
 
-## Especificaciones técnicas
+Su relevancia actual radica en la resistencia al cambio de generador: el entrenamiento con SupCon agrupa las representaciones de texto sintético de varios modelos frontera (ChatGPT, Claude, DeepSeek, Gemini, Grok) en una misma región del espacio latente, de modo que conserva capacidad de detección ante modelos no vistos durante el entrenamiento. Además, aplica escalado de temperatura (T = 1,8816) para calibrar las probabilidades y evitar falsas certezas del 99,9 % que perjudican a escritores humanos.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | ELECTRA (BanglaBERT), clasificador de secuencias |
+| Parametros totales | 110.618.882 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (en los ejemplos de inferencia se trunca a 256 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre sugiere bengalí, no confirmado) |
-| Licencia | mit |
-| Formato de pesos | no disponible |
+| Idiomas soportados | bengalí (bn) |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
+| Tarea | text-classification (2 clases: Human / AI) |
+| Tamano del repositorio | 0,9 GB |
+| Calibracion | Temperature Scaling (T = 1,8816) |
+| Descargas / likes | 79 / 2 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo, los datos de entrenamiento ni las técnicas de optimización utilizadas. La model card únicamente indica la licencia MIT. Según la búsqueda web, existe un proyecto similar en GitHub que emplea una versión fine-tuneada de BanglaBERT, pero no hay confirmación de que este modelo de Hugging Face utilice la misma base. Tampoco se documentan innovaciones técnicas ni el número de tokens empleados.
+La base es BanglaBERT, un transformer encoder con arquitectura ELECTRA preentrenado en corpus bengalíes y con un vocabulario dedicado de 32.000 tokens. Sobre ese encoder se añade una cabeza de clasificación de dos clases (humano frente a IA). El ajuste fino emplea aprendizaje contrastivo supervisado (SupCon), que en lugar de optimizar únicamente la entropía cruzada empuja las representaciones de texto sintético hacia un "manifiesto universal de IA" y aleja las de prosa humana, mejorando la generalización a generadores no vistos.
+
+Los datos de entrenamiento combinan texto humano bengalí con texto generado por cinco familias de modelos frontera: ChatGPT (GPT-5.6 Luna), Claude (Sonnet 4), DeepSeek (DeepSeek-V4), Gemini (Gemini 3.1 Pro) y Grok (Grok 4.1). La validación se realizó con el esquema Leave-One-Generator-Out (LOGO), reteniendo por completo un generador en cada iteración para medir la transferencia cruzada. No se especifica en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del corpus. Como innovación destacable, el escalado de temperatura posterior al entrenamiento calibra las probabilidades de salida para que reflejen verosimilitudes empíricas.
 
 ## Capacidades
 
-- No hay información publicada sobre las capacidades específicas del modelo.
-- Por su nombre, se asume que está orientado a clasificar texto en bengalí como humano o generado por IA, pero no hay confirmación oficial.
-- No se ha documentado soporte para tool calling, agentes, vision, audio u otras funcionalidades.
+- Clasificación binaria de texto bengalí en las etiquetas Human y AI.
+- Detección de texto generado por modelos frontera actuales (ChatGPT, Claude, DeepSeek, Gemini, Grok).
+- Resistencia al cambio de generador: mantiene sensibilidad ante modelos de IA no incluidos en el entrenamiento (validación LOGO).
+- Probabilidades calibradas mediante temperature scaling, con umbral de decisión ajustable según el modo de operación.
+- Evaluación de certeza basada en el margen respecto al umbral (Very High, High, Moderate).
+- Integración directa con la pipeline `text-classification` de Hugging Face Transformers.
+- Soporte de inferencia en PyTorch con `AutoTokenizer` y `AutoModelForSequenceClassification`.
+- Endpoints compatibles (tag `endpoints_compatible`).
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-No se dispone de información en la model card para definir casos de uso concretos. Basándose en el nombre del modelo y el proyecto GitHub asociado, podría emplearse hipotéticamente para:
-
-- Detección de contenido generado por IA en plataformas de texto bengalí (por ejemplo, redes sociales o foros).
-- Verificación de autenticidad de artículos o publicaciones en bengalí.
-- Auditorías académicas para identificar trabajos generados automáticamente.
-
-Estos usos son especulativos y no están respaldados por documentación oficial. Sin más datos, no se puede confirmar su idoneidad ni su rendimiento real.
+- Moderación de contenido en foros y redes bengalíes: clasificar publicaciones sospechosas de ser generadas por IA para aplicar revisiones humanas o etiquetas de transparencia, usando el umbral ajustable para equilibrar falsos positivos y falsos negativos.
+- Verificación de autoría en medios académicos y periodísticos: detectar si un artículo o ensayo en bengalí ha sido producido por un LLM antes de su publicación, con probabilidades calibradas que respaldan la decisión editorial.
+- Detección de noticias falsas: el tag `fake-news-detection` indica su uso previsto en pipelines que combinan señales de autoría sintética con verificación factual; el modelo aporta la componente de "texto generado por máquina".
+- Filtrado de spam y contenido automatizado: integrar el clasificador en un servicio de ingesta que marque cuentas o mensajes con alta probabilidad de IA para limitar campañas de spam a escala.
+- Investigación sobre presencia de IA en corpus bengalíes: analizar grandes colecciones de texto (por ejemplo, artículos de Wikipedia en bengalí o tuits) y cuantificar la proporción de contenido sintético.
+- Plataformas educativas: detectar entregas de trabajos generados por IA en bengalí, con umbral conservador para minimizar acusaciones injustas a estudiantes humanos.
+- Auditoría de datasets de entrenamiento: filtrar ejemplos sintéticos en corpus recopilados para entrenar otros modelos bengalíes y evitar contaminación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre MMLU, HumanEval, GSM8K ni otras métricas para este modelo.
+| Metrica | Resultado |
+|---|---|
+| Precision en distribucion (in-distribution) | 98,50 % |
+| Recall en IA de generador no visto (cross-generator) | 95,04 % |
+| Especificidad sobre texto humano | 95,99 % |
+| Transferencia zero-shot externa | 98,03 % de precision |
+
+Los resultados proceden de validación cruzada Leave-One-Generator-Out y de conjuntos externos independientes. No se proporcionan comparaciones numéricas con modelos alternativos en la información disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de VRAM, GPUs recomendadas, opciones de despliegue o latencia. Sin datos de arquitectura y tamaño, no es posible estimar el hardware necesario.
+- VRAM estimada para inferencia: alrededor de 0,5 GB en fp32 para los 110,6 millones de parámetros, más el overhead de activaciones; muy por debajo de 2 GB en la práctica.
+- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4090, A100 o H100 ejecutan el modelo con holgura. También funciona en CPU para volúmenes moderados.
+- Cabe en cualquier GPU de consumo, incluidas las integradas y las de portátiles con poca memoria.
+- Opciones de despliegue: Hugging Face Transformers (pipeline `text-classification`), TorchScript/ONNX para producción, y endpoints compatibles de Hugging Face. No se documenta soporte específico de vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; con 256 tokens de entrada y 110 millones de parámetros, la inferencia por muestra es del orden de milisegundos en GPU, pero es una estimación no verificada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas de la misma categoría. No hay datos sobre parámetros, rendimiento o arquitectura que permitan una comparación objetiva.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BanglaTuring (este modelo) | 110,6 M | no disponible | Deteccion de texto IA en bengalí | MIT | Hugging Face |
+| BanglaBERT (`csebuetnlp/banglabert`) | ~110 M | 512 | Modelo base bengalí (NLU) | MIT | Hugging Face |
+| mBERT | ~178 M | 512 | Multilingüe generico | Apache 2.0 | Hugging Face |
+| XLM-RoBERTa base | ~278 M | 512 | Multilingüe generico | MIT | Hugging Face |
+
+La comparación con mBERT y XLM-RoBERTa es relevante porque son las alternativas habituales para clasificación multilingüe, pero ninguno está especializado en detección de texto IA ni en bengalí. BanglaBERT es el modelo base del que deriva este clasificador y no incluye la cabeza de detección. No se dispone de resultados de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene información técnica, lo que limita su uso en producción sin una evaluación previa.
-- No se han documentado sesgos ni riesgos de alucinación, pero al ser un modelo de detección, es probable que tenga falsos positivos/negativos, aunque no hay datos que lo confirmen.
-- La licencia MIT permite uso comercial y modificación, pero no hay garantía de calidad ni soporte.
-- El modelo tiene 0 descargas y 0 likes, lo que sugiere que no ha sido probado por la comunidad.
+- Solo cubre bengalí; no es aplicable a otros idiomas.
+- Es un clasificador binario, no un generador: no produce texto, no razona y no soporta herramientas ni agentes.
+- La detección de texto IA es intrínsecamente probabilística; el modelo puede fallar ante texto humano muy formal o ante texto sintético editado manualmente.
+- Riesgo de falsos positivos sobre escritores humanos, especialmente en registros académicos o creativos; el umbral de decisión debe calibrarse según el coste del error.
+- Aunque el entrenamiento con SupCon busca resistencia al cambio de generador, los generadores futuros pueden evadir la detección; la validación LOGO solo cubre los modelos conocidos.
+- No se documentan sesgos específicos del corpus de entrenamiento; la información disponible no detalla la composición demográfica o temática de los datos.
+- La longitud máxima de entrada no se especifica; los ejemplos truncan a 256 tokens, por lo que textos más largos requieren segmentación.
+- Licencia MIT: permite uso comercial sin restricciones, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes de BanglaBERT.
+- El modelo tiene pocas descargas (79) y likes (2), lo que indica adopción limitada y escasa validación independiente por la comunidad.
 
 ## Enlaces
 
-- [Hugging Face: MahatirTusher/bangla-ai-text-detector](https://huggingface.co/MahatirTusher/bangla-ai-text-detector)
-- [GitHub: mee0011/Bangla-AI-Text-Detector](https://github.com/mee0011/Bangla-AI-Text-Detector) (proyecto relacionado, no confirmado como el mismo modelo)
-- [Bengali.AI](https://www.bengali.ai/) (plataforma de recursos lingüísticos, no directamente vinculada al modelo)
+- Modelo en Hugging Face: https://huggingface.co/MahatirTusher/bangla-ai-text-detector
+- Modelo base BanglaBERT: https://huggingface.co/csebuetnlp/banglabert
+- Documentación de la tarea text-classification: https://huggingface.co/tasks/text-classification

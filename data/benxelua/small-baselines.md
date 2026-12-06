@@ -2,79 +2,88 @@
 
 ## Resumen
 
-SMALL-Baselines es un repositorio de pesos e infraestructura de inferencia para cuatro arquitecturas de mejora de imágenes en condiciones de baja luminosidad (low-light image enhancement, LLIE): Retinexformer, CPGA-Stable, CIDNet y FusionNet. Lo publica el usuario Benxelua en Hugging Face y su función no es la de un modelo generativo de lenguaje, sino la de un paquete reproducible de checkpoints entrenados con tres tamanos de recorte (256, 512 y 1024 píxeles) para tareas de image-to-image sobre pares de imágenes de baja luz y referencia.
+SMALL-Baselines es un repositorio de checkpoints y codigo de inferencia para modelos de mejora de imagenes en condiciones de baja luminosidad (low-light image enhancement). Lo publica el usuario Benxelua en Hugging Face y no se trata de un modelo de lenguaje, sino de un paquete de pesos preentrenados para cuatro arquitecturas de vision: Retinexformer, CPGA-Stable, CIDNet y FusionNet. El objetivo es servir de linea base reproducible sobre el conjunto de datos SMALL, un dataset de imagenes de movil capturadas con multiples dispositivos.
 
-El repositorio incluye 12 checkpoints de mejor validación, código fuente de las arquitecturas e inferencia, y un fichero `config.json` que documenta los ajustes declarados en la sección 5.2 del manuscrito asociado. Según la model card, el paquete proporciona únicamente código de inferencia, no un pipeline de entrenamiento, y los checkpoints se conservan tal y como se generaron originalmente.
+El repositorio incluye 12 checkpoints correspondientes a la mejor validacion de cada combinacion de modelo y tamano de recorte de entrenamiento (256, 512 y 1024 pixeles). El tamano total del repo es de 0,3 GB, lo que es coherente con modelos ligeros de restauracion de imagen. La licencia no esta declarada y el autor remite explicitamente a los terminos de los autores originales de cada arquitectura.
 
-Su relevancia actual radica en que agrupa en un único artefacto de 0,3 GB varias líneas base de LLIE con recortes de distinto tamano, lo que facilita comparaciones controladas entre arquitecturas sin necesidad de reentrenar. No obstante, el repositorio carece de licencia declarada, de idiomas soportados y de resultados de benchmarks publicados en la información disponible, lo que limita su uso directo en producción.
+Es relevante para investigadores que trabajen en fotografia computacional y procesamiento de imagen de bajo coste, porque ofrece un punto de partida concreto y verificable (hashes SHA-256 en `checkpoints.csv`) para comparar tecnicas de enhancement sobre el dataset SMALL. No es un modelo generativo de texto ni soporta instrucciones en lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cuatro arquitecturas de image-to-image para LLIE: Retinexformer, CPGA-Stable, CIDNet y FusionNet |
+| Arquitectura | Cuatro arquitecturas de vision: Retinexformer, CPGA-Stable, CIDNet y FusionNet |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch, presumiblemente fp32/fp16) |
-| Idiomas soportados | no disponible (no aplica, tarea de imagen) |
-| Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch), checkpoints en `weights/<modelo>/crop<256|512|1024>/best.pt` |
+| Longitud de contexto | no aplica (modelo de imagen a imagen) |
+| Tipos de cuantizacion | no disponible; pesos en punto flotante PyTorch (`.pt`) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible; se remite a las licencias de los autores originales |
+| Formato de pesos | checkpoints PyTorch (`.pt`), cargables con `torch.load` |
 
 ## Arquitectura y entrenamiento
 
-El paquete agrupa cuatro arquitecturas distintas de mejora de imagen en baja luminosidad. Retinexformer es una red basada en el modelo Retinex con atención transformer para estimar la iluminación y restaurar la reflectancia. CPGA-Stable y CIDNet corresponden a variantes de redes con módulos de agregación de contexto y preservación de color, mientras que FusionNet sigue un esquema de fusión multi-escala. No se dispone en la información proporcionada de detalles sobre el número de parámetros, la composición exacta del dataset de entrenamiento ni el número de épocas, más allá de que se emplearon recortes de 256, 512 y 1024 píxeles y de que el dataset de referencia está alojado en Mendeley Data (vnz4gcw8wk/1).
+El paquete agrupa cuatro familias de modelos de restauracion de imagen. Retinexformer es una red basada en el modelo Retinex que estima iluminacion y reflectancia para corregir la exposicion; CPGA-Stable incorpora modulos de atencion con agregacion de contexto; CIDNet y FusionNet son redes de fusion y mejora de imagen que combinan caracteristicas multi-escala. Todas operan como modelos image-to-image: reciben una imagen de baja luminosidad y devuelven una version mejorada con las mismas dimensiones de entrada.
 
-La model card indica que el `config.json` recoge los ajustes declarados en la sección 5.2 del manuscrito y que se ofrece como documentación, no como registro de ejecución original. El paquete incluye código de inferencia en `source/` con un script `infer.py` que permite seleccionar modelo, checkpoint, imagen de entrada y dispositivo (CPU o CUDA), conservando las dimensiones originales de la imagen mediante padding temporal que se elimina tras la inferencia. No se documentan técnicas de RLHF, DPO ni decodificación especulativa, ya que no aplican a esta tarea.
+Los checkpoints se entrenaron sobre el dataset SMALL (Smartphone Multi-Device Dataset for Low-Light Image Enhancement, Mendeley Data v2, DOI 10.17632/vnz4gcw8wk.2) con tres tamanos de recorte: 256, 512 y 1024 pixeles. El repositorio no incluye pipeline de entrenamiento, solo codigo de inferencia y los pesos. El `config.json` reproduce los ajustes declarados en la seccion 5.2 del manuscrito y se ofrece como documentacion, no como registro de ejecucion original. El autor advierte que la carga estricta de los 12 checkpoints se verifico localmente, pero eso no garantiza la reproduccion de todos los resultados de benchmark.
 
 ## Capacidades
 
-- Mejora de imágenes en condiciones de baja luminosidad mediante image-to-image.
-- Cuatro arquitecturas seleccionables: Retinexformer, CPGA-Stable, CIDNet y FusionNet.
-- Tres tamanos de recorte de entrenamiento por arquitectura (256, 512, 1024), lo que permite evaluar el efecto del tamano de parche.
-- Inferencia en CPU y GPU (`--device cpu` o `--device cuda`).
-- Preservación de las dimensiones originales de la imagen de entrada mediante padding temporal eliminado tras la inferencia.
-- Procesamiento de pares baja luz/referencia con transformaciones espaciales idénticas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Mejora de imagenes con poca luz (low-light image enhancement) mediante mapeo image-to-image.
+- Preservacion de las dimensiones originales de la imagen, con padding temporal eliminado tras la inferencia (multiplos de 32 para FusionNet y de 8 para los demas modelos).
+- Ejecucion en GPU (`--device cuda`) o CPU (`--device cpu`).
+- Cuatro arquitecturas seleccionables mediante el argumento `--model`: `Retinexformer`, `CPGA-Stable`, `CIDNet` y `FusionNet`.
+- Doce checkpoints disponibles, uno por combinacion de modelo y recorte (256, 512, 1024).
+- Verificacion de integridad mediante hashes SHA-256 listados en `checkpoints.csv`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision.
 
 ## Casos de uso
 
-- Comparación de líneas base en investigación LLIE: cargar los 12 checkpoints y evaluar cada arquitectura con los tres recortes sobre un mismo conjunto de validación para medir el efecto del tamano de parche y de la arquitectura.
-- Reproducción de resultados de manuscrito: usar `config.json` como referencia de los ajustes declarados en la sección 5.2 y contrastar los checkpoints con los resultados publicados.
-- Preprocesado para pipelines de visión nocturna: aplicar Retinexformer o CIDNet a imágenes de cámaras de vigilancia con poca luz antes de pasarlas a un detector o clasificador.
-- Mejora de fotografía móvil en post-proceso: integrar el script `infer.py` en una etapa offline que normalice la iluminación de imágenes capturadas con poca luz.
-- Restauración de imágenes médicas o científicas de baja exposición: emplear FusionNet o CPGA-Stable para mejorar el contraste preservando el color antes de análisis posteriores.
-- Docencia y formación: usar el paquete como ejemplo práctico de comparación de arquitecturas de image-to-image con distintos recortes de entrenamiento.
-- Prototipado rápido en CPU: ejecutar la inferencia con `--device cpu` para validar la viabilidad de la mejora en entornos sin GPU antes de escalar.
+- Fotografia movil nocturna: el modelo se aplica como postproceso sobre capturas de movil con poca luz para aumentar luminosidad y reducir ruido, usando el checkpoint de recorte 512 como compromiso entre calidad y coste.
+- Preprocesado para pipelines de vision por computador: mejorar imagenes oscuras antes de pasarlas a detectores o clasificadores, ya que las redes de deteccion pierden precision con baja exposicion.
+- Videovigilancia: aplicar enhancement fotograma a fotograma a grabaciones nocturnas para facilitar la inspeccion humana o el analisis automatico.
+- Reproduccion de investigacion: servir de linea base verificable para comparar nuevas tecnicas de enhancement sobre el dataset SMALL, con hashes que garantizan la identidad de los pesos.
+- Restauracion de patrimonio fotografico digitalizado: mejorar imagenes historicas subexpuestas manteniendo la resolucion original gracias al padding dinamico.
+- Evaluacion comparativa de arquitecturas: al incluir cuatro modelos y tres tamanos de recorte, permite medir el efecto del tamano de entrenamiento sobre la calidad final en un mismo dataset.
+- Prototipado en CPU: al soportar `--device cpu`, permite validar el pipeline en equipos sin GPU antes de desplegar en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que los 12 checkpoints pasaron una carga estricta localmente, lo cual no establece la reproducción de todos los resultados de benchmark del manuscrito.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona una "lightweight benchmark table" regenerable mediante los drivers de validacion historicos, pero no incluye cifras concretas en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura concreta y del tamano de la imagen de entrada, no solo del recorte de entrenamiento.
-- GPU recomendadas: no disponibles en la información proporcionada; el script admite cualquier dispositivo CUDA.
-- Compatibilidad con GPU de consumo: no confirmada; el repositorio pesa 0,3 GB, lo que sugiere que los checkpoints son manejables en GPUs de consumo, pero no se especifica VRAM mínima.
-- Opciones de despliegue: inferencia mediante `source/infer.py` con PyTorch (CPU o CUDA). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a esta tarea).
+- VRAM estimada: no disponible con precision; el repo pesa 0,3 GB, por lo que los checkpoints individuales son ligeros y caben holgadamente en GPU de consumo.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA (RTX 3060 o superior es suficiente por el tamano del repo); tambien A100 o H100 si se procesan lotes grandes.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4-8 GB de VRAM, aunque el dato exacto no esta publicado.
+- Opciones de despliegue: script de inferencia propio (`source/infer.py`) con PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de imagen).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de LLIE (por ejemplo, Zero-DCE, KinD, URetinex-Net o SCI) que permitan una comparación rigurosa de parámetros, contexto, rendimiento, licencia y disponibilidad.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SMALL-Baselines (este repo) | Paquete de 4 arquitecturas de enhancement | no disponible | no aplica | no disponible | Hugging Face, 69 descargas |
+| Retinexformer (original) | Enhancement basado en Retinex | no disponible | no aplica | segun autores originales | Repo oficial de los autores |
+| CIDNet (original) | Enhancement con fusion de caracteristicas | no disponible | no aplica | segun autores originales | Repo oficial de los autores |
+| FusionNet (original) | Fusion multi-escala | no disponible | no aplica | segun autores originales | Repo oficial de los autores |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican términos de uso comercial; el repositorio indica que no reemplaza las licencias de los autores originales y que los avisos de terceros se conservan en `third_party/` cuando están disponibles.
-- Sin benchmarks publicados: no se puede verificar el rendimiento real frente a las cifras del manuscrito; la carga estricta de checkpoints no equivale a reproducción de resultados.
-- No es un pipeline de entrenamiento: solo se ofrece código de inferencia, lo que impide reentrenar o ajustar los modelos con este paquete.
-- `config.json` es documentación, no un registro de ejecución: los ajustes pueden no coincidir exactamente con los runs originales.
-- Sin idiomas soportados ni parámetros declarados: la ficha no puede caracterizar el modelo en términos de tamano o cobertura lingüística.
-- Riesgo de artefactos y alucinaciones visuales: como todo modelo de image-to-image, puede introducir colores o texturas no presentes en la escena original, especialmente en zonas muy oscuras.
-- Advertencia de transformaciones: la model card exige aplicar transformaciones espaciales idénticas a ambas imágenes de un par baja luz/referencia; ignorarlo invalida la evaluación.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
+- La licencia no esta declarada; el autor remite a los terminos de los autores originales de cada arquitectura, por lo que el uso comercial requiere verificar cada licencia por separado.
+- No es un modelo de lenguaje: no procesa texto, instrucciones ni dialogos.
+- El repositorio incluye codigo de inferencia, no pipeline de entrenamiento; no es posible reentrenar desde este paquete.
+- La verificacion de carga de los checkpoints no garantiza la reproduccion exacta de todos los benchmarks del manuscrito, segun advierte el propio autor.
+- El `config.json` es documentacion derivada del manuscrito, no un registro de las ejecuciones originales.
+- Riesgo de artefactos o sobrecorreccion en imagenes con fuentes de luz muy dispares o ruido de sensor extremo; no hay evaluacion publicada al respecto.
+- El dataset SMALL esta orientado a imagenes de movil; el rendimiento puede degradarse en otros dominios (camaras profesionales, imagenes sinteticas).
+- No se documentan sesgos demograficos ni geograficos, pero al ser un dataset de dispositivos concretos puede no generalizar a todas las camaras.
+- El padding temporal exige dimensiones compatibles (multiplos de 32 o 8 segun el modelo); imagenes de otros tamanos se rellenan y recortan, lo que puede introducir bordes si el padding no es suficiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Benxelua/SMALL-Baselines
-- Dataset de referencia (Mendeley Data): https://data.mendeley.com/datasets/vnz4gcw8wk/1
+- Repositorio Hugging Face: https://huggingface.co/Benxelua/SMALL-Baselines
+- Dataset SMALL (Mendeley Data v2): https://doi.org/10.17632/vnz4gcw8wk.2
+- DOI del repositorio: https://doi.org/10.57967/hf/11898
