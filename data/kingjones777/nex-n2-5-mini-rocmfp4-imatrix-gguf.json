@@ -59,31 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Smart Robotics | Data Annotation | Stardust AI",
-      "url": "https://stardust.ai/en-US/scenario/robot/",
-      "snippet": "Become an expert in data annotation and data strategy in the field of intelligent robotics! We understand the challenges of model …"
-    },
-    {
-      "title": "Smart Robotics AI-Powered Data Solutions | Stardust AI",
-      "url": "https://stardust.ai/en-US/scenario/smart-robotics/",
-      "snippet": "Explore how Stardust AI leverages data analytics to enhance smart robotics. Discover innovative AI-driven data solutions for …"
-    },
-    {
-      "title": "Astribot",
-      "url": "https://www.astribot.com/",
-      "snippet": "As a leading AI robotics company, our vision is to empower billions of people with AI robotic partners, and our mission is to promote …"
-    },
-    {
-      "title": "杭州星尘机器人 - 四足机器人、智能AI机器人、人形机器人研发制造、 …",
-      "url": "https://en.stardustsai.com/",
-      "snippet": "Hangzhou Stardust Robot Co., Ltd. is a leading intelligent robot enterprise in China. With products at its core, the company has built …"
-    },
-    {
-      "title": "Intelligent AI Robots-Hangzhou Stardust Robot Co., Ltd.",
-      "url": "http://en.stardustsai.com/Product.aspx?typeid=1",
-      "snippet": "杭州星尘机器人有限公司是领先的智能机器人解决方案提供商，专注于四足机器人、智能AI交互机器人及人形机器人的研发、制造与销 …"
-    }
-  ]
+  "sources": []
 }

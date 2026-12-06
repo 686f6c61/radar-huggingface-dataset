@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 96,
+  "downloads_30d": 98,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,5 +41,21 @@
   "renamed_to": "Phoonnx/vits-sl_si-artur-espeak",
   "renamed_at": "2026-11-17T04:04:06.458Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Terry Fisher - President at Fishers True Value Hardware Inc ... - LinkedIn",
+      "url": "https://www.linkedin.com/in/terry-fisher-01671038",
+      "snippet": "View Terry Fisher’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Gary Fisher - President at Fishers Management Services Inc ... - LinkedIn",
+      "url": "https://www.linkedin.com/in/gary-fisher-9a976210",
+      "snippet": "View Gary Fisher’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "John Fisher - president at fishers loft inn | LinkedIn",
+      "url": "https://ca.linkedin.com/in/john-fisher-24695612",
+      "snippet": "View John Fisher’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
 }

@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Binade/Llama-3.2-3B-Instruct es un empaquetado del modelo Llama 3.2 3B Instruct de Meta que aplica el formato de compresión sin pérdida Binade, desarrollado por Guy Shafir. El resultado ocupa 4,31 GB en lugar de los 6,43 GB del checkpoint BF16 original, reduciendo el coste de almacenamiento a 10,731 bits por peso en los tensores empaquetados. La particularidad clave es que la compresión es bit a bit: al descomprimir se recuperan exactamente los mismos pesos y las salidas generadas son idénticas a las del modelo BF16 original, no simplemente aproximadas.
+Binade/Llama-3.2-3B-Instruct es una versión empaquetada con compresión sin pérdida del modelo Meta Llama 3.2 3B Instruct, publicada por el desarrollador Guy Shafir bajo la organización Binade. No se trata de un modelo nuevo ni de un ajuste fino: es el checkpoint original de Meta (concretamente la copia de unsloth/Llama-3.2-3B-Instruct) recomprimido con la herramienta Binade, que reduce el peso en disco de 6,43 GB a 4,31 GB (10,731 bits por peso frente a 16 en BF16) manteniendo cada tensor restaurable bit a bit.
 
-A diferencia de la cuantización tradicional (que sacrifica precisión a cambio de tamaño), Binade codifica el exponente de cada peso por su rango de frecuencia y conserva íntegros el signo y la mantisa. Esto resuelve un problema real en inferencia local: reducir el footprint en disco y en memoria sin alterar el comportamiento del modelo, algo especialmente relevante en Apple Silicon, donde la memoria unificada es un recurso compartido.
+La relevancia de esta ficha no está en las capacidades del modelo —que son las de Llama 3.2 3B Instruct— sino en la técnica de compresión: Binade codifica el exponente de cada peso por su rango de frecuencia y conserva signo y mantisa, de modo que los kernels decodifican los pesos dentro de las propias multiplicaciones matriciales y acumulan los productos en el mismo orden que los kernels BF16 del framework. El resultado son logits y tokens generados idénticos bit a bit al modelo original, no solo aproximados.
 
-El modelo base conserva las capacidades de Llama 3.2 3B Instruct: un transformer decoder optimizado para diálogo, generación de texto y asistencia con herramientas, con licencia Llama 3.2 Community License. La ejecución requiere la librería `binade` (con soporte MLX para Apple Silicon y CUDA 12 en Linux).
+El modelo base es un transformer decoder-only de 3.505.737.075 parámetros con ventana de contexto de 128.000 tokens (según la especificación de Llama 3.2), orientado a generación de texto y conversación. Esta distribución concreta acumula 284 descargas y 0 likes, y su utilidad principal es el despliegue con ahorro de memoria y disco en Apple Silicon y CUDA sin sacrificar exactitud numérica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Llama 3.2), empaquetado con formato Binade 2 |
-| Parametros totales | 3.505.737.075 (según safetensors; el modelo base Llama 3.2 3B tiene 3,21 B de parámetros) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredado del modelo base Llama 3.2 3B Instruct) |
-| Tipos de cuantizacion | Ninguna: compresión sin pérdida a 10,731 bits/peso (equivalente BF16 restaurado); el Hub lo etiqueta como 8-bit por almacenar los bytes empaquetados como uint8 |
-| Idiomas | no disponible (el modelo base soporta oficialmente inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
-| Licencia | Llama 3.2 Community License (el formato Binade es Apache-2.0) |
-| Formato de pesos | Safetensors empaquetados con Binade (uint8); desempaquetables a BF16 bit a bit |
+| Arquitectura | Transformer decoder-only (Llama 3.2 3B Instruct, empaquetado con Binade) |
+| Parámetros totales | 3.505.737.075 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (especificación de Llama 3.2; no verificada en esta ficha) |
+| Tipos de cuantización | Empaquetado Binade de 10,731 bits por peso (sin pérdida); BF16 original restaurable; el Hub lo etiqueta como 8-bit por almacenarse en tensores uint8 |
+| Idiomas soportados | no disponible en la información proporcionada |
+| Licencia | Llama 3.2 Community License (Copyright © Meta Platforms, Inc.); Binade es Apache-2.0 |
+| Formato de pesos | safetensors empaquetados (formato Binade 2), restaurables a BF16 safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Llama 3.2 3B Instruct, un transformer decoder autorregresivo de Meta con la arquitectura estándar de la familia Llama 3 (atención agrupada por consultas, RoPE, normalización RMSNorm). Sobre él, este repositorio no modifica la arquitectura ni los pesos: aplica el formato Binade, un esquema de compresión sin pérdida que explota la distribución no uniforme de los exponentes en punto flotante BF16. Cada exponente se codifica por su rango de frecuencia (los valores más frecuentes reciben códigos más cortos), mientras que el signo y la mantisa se mantienen intactos.
+La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only denso de 3.505.737.075 parámetros, con atención por grupos (GQA) y entrenamiento conversacional por parte de Meta. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de RLHF o DPO aplicadas por Meta.
 
-La clave de la exactitud bit a bit está en los kernels de decodificación: Binade decodifica los pesos dentro del propio producto matricial y suma los productos en exactamente el mismo orden que los kernels BF16 nativos del framework (MLX). De este modo, los logits y los tokens generados coinciden con los del modelo original. Los datos de entrenamiento del modelo base no se detallan en la model card de este repositorio; corresponden a los de Llama 3.2 3B Instruct de Meta (preentrenamiento multilingüe más alineación con SFT y RLHF/DPO, según la documentación oficial de Meta).
+La innovación técnica de esta distribución es el empaquetado Binade. Cada peso se codifica separando el exponente (codificado por rango de frecuencia) del signo y la mantisa, que se conservan intactos. Los kernels de Binade decodifican los pesos dentro de los productos matriciales y suman los productos en el mismo orden que los kernels BF16 del framework, lo que garantiza que los logits coincidan exactamente con los del modelo original. Las comprobaciones publicadas incluyen la comparación de 254 tensores sin ninguna diferencia de valor, la verificación de hash SHA-256 de los 2 ficheros restaurados frente a los del repositorio de unsloth, 16.352 posiciones de WikiText-2 con logits bit-idénticos en Apple M4 Max, y 32 generaciones greedy de 128 tokens idénticas en tokens y log-probabilidades. Como contraste, la cuantización MLX de 8 bits solo coincide en 0 de 16.352 posiciones (98,0 % de acuerdo en argmax).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Razonamiento general, redacción y resumen heredados de Llama 3.2 3B Instruct.
-- Generación y comprensión de código a nivel de modelo de 3B.
-- Soporte de tool calling / function calling (capacidad nativa de Llama 3.2 Instruct).
-- Salidas bit-idénticas al modelo BF16 original: tokens y log-probabilidades exactamente iguales, verificado en 32 generaciones greedy de 128 tokens.
-- Restauración lossless del checkpoint BF16 original con `binade unpack`.
-- Ejecución con kernels fusionados de prompt en GPU de Apple Silicon (M3/M4) y en NVIDIA verificadas (RTX PRO 6000, L4, A100).
-- Capacidades multilingües: las del modelo base Llama 3.2 (no disponibles datos específicos en esta model card).
+- Generación de texto conversacional multi-turno, heredada de Llama 3.2 3B Instruct.
+- Razonamiento y respuesta a instrucciones en formato chat (chat template de Llama 3.2).
+- Generación de código y matemáticas a nivel de un modelo de 3B (no se aportan benchmarks específicos).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible; Llama 3.2 3B Instruct es un modelo solo de texto.
+- Restauración exacta del checkpoint BF16 original mediante `binade unpack`, con verificación de hash.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon con memoria ajustada: al ocupar 4,31 GB en lugar de 6,43 GB, cabe con más holgura en la memoria unificada de Macs con 8-16 GB, dejando espacio para el KV cache y otras aplicaciones, sin penalización de calidad.
-- Despliegues que exigen reproducibilidad exacta: como las salidas son bit-idénticas al BF16 original, es adecuado para entornos de evaluación, tests de regresión o auditoría donde una cuantización estándar invalidaría las comparaciones.
-- Reducción de costes de almacenamiento y transferencia: un 33 % menos de descarga y de espacio en disco respecto al checkpoint BF16, útil para granjas de inferencia que replican el modelo en muchos nodos.
-- Experimentación y comparación de métodos de compresión: el repositorio publica verificaciones de exactitud (254 tensores comparados, 0 diferencias) que lo hacen útil como referencia frente a cuantizaciones con pérdida como MLX 8-bit (que en los tests solo alcanzó un 98,0 % de acuerdo de argmax).
-- Asistentes conversacionales y chatbots ligeros: el modelo base está instruido para diálogo multi-turno, y la inferencia vía mlx-lm es directa con pocas líneas de código.
-- Prototipado de agentes con tool calling en portátiles Mac: soporta la plantilla de chat de Llama 3.2 Instruct y las capacidades de herramientas del modelo base sin degradación numérica.
+- Despliegue en Apple Silicon con ahorro de memoria: cargar el modelo empaquetado con `binade.mlx.r4.load` reduce el espacio en disco y en memoria unificada de 6,43 GB a 4,31 GB manteniendo salidas idénticas al BF16, lo que permite ejecutar el 3B en Macs con 16 GB de RAM con más margen.
+- Inferencia en CUDA con requisitos de memoria ajustados: en GPUs NVIDIA verificadas (RTX PRO 6000, L4, A100) los kernels fusionados de prompt evitan reconstruir los pesos BF16, útil para servir el modelo en instancias con VRAM limitada.
+- Evaluación reproducible y auditoría: al ser bit-idéntico al checkpoint de unsloth, sirve como referencia para comparar el impacto de otras cuantizaciones (por ejemplo, MLX 8-bit) sobre los logits y las generaciones.
+- Prototipado de asistentes conversacionales: con 3B parámetros y contexto largo, es adecuado para chatbots de dominio acotado en entornos de desarrollo y pruebas donde el coste de inferencia importa.
+- Generación de código asistida en local: el modelo base soporta instrucciones de programación; el empaquetado permite integrarlo en flujos de desarrollo en portátiles Apple Silicon sin depender de la nube.
+- Archivado y distribución de checkpoints: el formato permite almacenar y transportar el modelo con un 33 % menos de bytes y restaurarlo byte a byte, lo que simplifica la gestión de artefactos en pipelines de MLOps.
+- Verificación de integridad en producción: `binade unpack --check` valida el SHA-256 de cada fichero restaurado, útil como control de cadena de suministro antes de desplegar pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Dado que los pesos y las salidas son bit-idénticos al modelo BF16 original, el rendimiento en benchmarks debería coincidir exactamente con el de meta-llama/Llama-3.2-3B-Instruct.
-
-Datos de verificación publicados en la model card:
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de exactitud del empaquetado, no de calidad del modelo:
 
 | Comprobación | Resultado |
 |---|---|
-| Tensores desempaquetados comparados con el checkpoint original | 254 tensores, 0 valores diferentes |
-| Logits en 16.352 posiciones de WikiText-2 (Apple M4 Max, vs BF16) | 16.352 / 16.352 bit-idénticos |
-| 32 generaciones greedy de 128 tokens (Apple M4 Max) | 32 / 32 idénticas (tokens y log-probabilidades) |
-| Cuantización MLX 8-bit (comparación) | 0 / 16.352 posiciones idénticas, acuerdo de argmax 98,0 % |
+| Tensores desempaquetados y comparados con el original | 254 tensores, 0 valores distintos |
+| Ficheros restaurados con SHA-256 verificado | 2 / 2 ficheros |
+| Logits en 16.352 posiciones de WikiText-2 (M4 Max) frente a BF16 | 16.352 / 16.352 bit-idénticos |
+| 32 generaciones greedy de 128 tokens (M4 Max) | 32 / 32 idénticas (tokens y log-probabilidades) |
+| Cuantización MLX 8-bit (referencia) | 0 / 16.352 posiciones idénticas; 98,0 % de acuerdo en argmax |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: al menos 4,31 GB solo para los pesos; en la práctica se recomiendan 8 GB de memoria unificada o VRAM para dejar margen al KV cache y al contexto (con 128k tokens el KV cache puede crecer considerablemente).
-- Apple Silicon: kernels fusionados de prompt verificados en GPUs M3 y M4 (probado en M4 Max).
-- NVIDIA: kernels verificados en RTX PRO 6000, L4 y A100 con CUDA 12. En otras GPUs, los prompts reconstruyen los pesos BF16, lo cual es exacto pero más lento.
-- Sí cabe en GPUs de consumo: una RTX 4090 (24 GB) o incluso GPUs de 8 GB lo acomodan con holgura; en Apple Silicon, Macs con 8 GB o más de memoria unificada.
-- Despliegue: vía `pip install binade` (Apple Silicon) o `pip install "binade[cuda]"` (Linux + CUDA 12), con MLX 0.32.2 y mlx-lm 0.31.3 instalados automáticamente. No se menciona soporte nativo de vLLM, llama.cpp, Ollama o TGI; no disponible.
-- Latencia y throughput: no disponibles datos concretos; la model card indica que en GPUs NVIDIA no verificadas la reconstrucción BF16 de los pesos hace el prompt más lento.
+- VRAM estimada: 4,31 GB para los pesos empaquetados; al restaurar a BF16, 6,43 GB.
+- GPUs verificadas con kernels fusionados de prompt: NVIDIA RTX PRO 6000, L4 y A100. En otras GPUs los prompts reconstruyen los pesos BF16 (exacto pero más lento).
+- Apple Silicon: kernels fusionados de prompt en GPUs M3 y M4; el resto de chips Apple ejecutan la ruta de reconstrucción.
+- Cabe en GPUs de consumo: sí, en tarjetas con al menos 8 GB de VRAM para el empaquetado (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070) y en Macs con memoria unificada de 16 GB o más.
+- Opciones de despliegue: `binade` (con extra `cuda` para Linux + CUDA 12), que instala MLX 0.32.2 y mlx-lm 0.31.3; también es posible restaurar el checkpoint BF16 y usar vLLM, llama.cpp, Ollama o TGI con el modelo original.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Compresion | Exactitud de salida | Contexto | Licencia |
+| Modelo | Parámetros | Contexto | Formato / compresión | Licencia | Notas |
 |---|---|---|---|---|---|
-| Binade/Llama-3.2-3B-Instruct | 3,21 B (3,50 G en safetensors) | Binade sin pérdida, 4,31 GB (10,731 bits/peso) | Bit-idéntica al BF16 | 128k | Llama 3.2 Community |
-| meta-llama/Llama-3.2-3B-Instruct | 3,21 B | BF16, 6,43 GB | Referencia | 128k | Llama 3.2 Community |
-| unsloth/Llama-3.2-3B-Instruct (BF16) | 3,21 B | BF16, 6,43 GB | Idéntica (mismos pesos byte a byte) | 128k | Llama 3.2 Community |
-| Llama-3.2-3B-Instruct con MLX 8-bit | 3,21 B | Cuantización con pérdida, ~2 GB aprox. | No exacta (98,0 % acuerdo de argmax en los tests) | 128k | Llama 3.2 Community |
-
-La alternativa MLX 8-bit ocupa menos espacio, pero altera las salidas; Binade ofrece el punto intermedio de comprimir un tercio manteniendo exactitud total.
+| Binade/Llama-3.2-3B-Instruct | 3.505.737.075 | 128.000 (spec Llama 3.2) | Binade 10,731 bits/peso, sin pérdida | Llama 3.2 Community | Salidas bit-idénticas al BF16 |
+| meta-llama/Llama-3.2-3B-Instruct | 3.505.737.075 | 128.000 | BF16 safetensors (6,43 GB) | Llama 3.2 Community | Modelo original de Meta |
+| unsloth/Llama-3.2-3B-Instruct | 3.505.737.075 | 128.000 | Safetensors BF16 | Llama 3.2 Community | Copia byte a byte usada como fuente por Binade |
+| Cuantización MLX 8-bit del mismo modelo | 3.505.737.075 | 128.000 | 8 bits, con pérdida | Llama 3.2 Community | 98,0 % de acuerdo en argmax; no idéntico |
 
 ## Limitaciones y advertencias
 
-- La exactitud bit a bit está ligada a los kernels de MLX; cualquier cambio de versión puede requerir reverificación. Requiere MLX 0.32.2 y mlx-lm 0.31.3.
-- En GPUs NVIDIA no verificadas (distintas de RTX PRO 6000, L4 y A100), los prompts reconstruyen los pesos BF16: el resultado es exacto pero más lento.
-- La exactitud solo ha sido probada en generación de texto; otros modos (por ejemplo, uso extendido de herramientas complejas) no están verificados explícitamente.
-- El Hub etiqueta el repositorio como 8-bit y cuenta los parámetros por bytes (uint8), lo que puede inducir a confusión: los pesos son los BF16 completos.
-- Sesgos y riesgo de alucinación: los heredados de Llama 3.2 3B Instruct; al ser un modelo de 3B, su capacidad de razonamiento es limitada frente a modelos mayores y puede alucinar en preguntas de conocimiento factual.
-- Licencia: uso sujeto a la Llama 3.2 Community License de Meta y su política de uso aceptable, con restricciones para productos con más de 700 millones de usuarios activos mensuales. La librería Binade en sí es Apache-2.0.
-- Repositorio de reciente creación (octubre de 2026) con pocas descargas (498) y sin comunidad de validación externa todavía.
-- No hay soporte documentado para runtimes estándar (vLLM, llama.cpp, Ollama): el despliegue queda ligado al ecosistema Binade/MLX.
+- El modelo hereda los sesgos y riesgos de alucinación de Llama 3.2 3B Instruct; la compresión no los modifica ni los mitiga.
+- La exactitud bit a bit está ligada a los kernels de MLX y a las versiones MLX 0.32.2 y mlx-lm 0.31.3; otras versiones o backends pueden romper la garantía.
+- La exactitud se ha probado en generación de texto; no se ha verificado en otras modalidades o tareas.
+- En GPUs NVIDIA no verificadas (fuera de RTX PRO 6000, L4 y A100) los prompts reconstruyen los pesos BF16, lo que es exacto pero más lento.
+- El Hub etiqueta el repositorio como 8-bit y cuenta los parámetros por bytes (tensores uint8), lo que puede inducir a error: los pesos son BF16 completos restaurables.
+- Uso comercial sujeto a la Llama 3.2 Community License y a la política de uso aceptable de Meta; Binade es Apache-2.0, pero los pesos no.
+- Idiomas soportados no documentados en esta ficha; conviene consultar la model card de Meta para el detalle multilingüe.
+- El repositorio tiene 284 descargas y 0 likes, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Binade/Llama-3.2-3B-Instruct
+- Repositorio Hugging Face: https://huggingface.co/Binade/Llama-3.2-3B-Instruct
 - Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Copia empaquetada de origen (unsloth): https://huggingface.co/unsloth/Llama-3.2-3B-Instruct
-- Repositorio Binade (código): https://github.com/GuyShafir/binade
+- Copia de unsloth usada como fuente: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct
+- Repositorio de Binade: https://github.com/GuyShafir/binade
 - Paper de Binade: https://github.com/GuyShafir/binade/blob/main/paper/binade.pdf
-- Verificación de roundtrip: https://github.com/GuyShafir/binade/blob/main/results/Llama-3.2-3B-Instruct/roundtrip_v2.md
-- Verificación de exactitud a escala: https://github.com/GuyShafir/binade/blob/main/results/Llama-3.2-3B-Instruct/exactness_scale.md
+- Resultados de roundtrip: https://github.com/GuyShafir/binade/blob/main/results/Llama-3.2-3B-Instruct/roundtrip_v2.md
+- Resultados de exactitud: https://github.com/GuyShafir/binade/blob/main/results/Llama-3.2-3B-Instruct/exactness_scale.md
+- Fichero de repack: https://github.com/GuyShafir/binade/blob/main/repack.json
+- Árbol de ficheros de unsloth con hashes: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct/tree/006f5dcd1393c3add266de40994ba96225e9689d

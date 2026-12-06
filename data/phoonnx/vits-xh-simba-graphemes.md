@@ -2,112 +2,109 @@
 
 ## Resumen
 
-`Phoonnx/vits-xh-simba-graphemes` es una voz de síntesis de voz (text-to-speech) en xhosa (idioma `xh`) empaquetada para la librería phoonnx. Se trata de una conversión a ONNX del modelo `UBC-NLP/Simba-TTS-xho`, desarrollado por UBC-NLP a partir de MMS-TTS de Meta. La conversión y el empaquetado los realiza TigreGotico (bajo el identificador Phoonnx) y no alteran los pesos originales; únicamente los exportan a formato ONNX y generan copias cuantizadas en int8.
+vits-xh-simba-graphemes es una voz de síntesis de voz (text-to-speech) para el idioma xhosa (código ISO `xh`), publicada por Phoonnx a partir del modelo UBC-NLP/Simba-TTS-xho desarrollado por UBC-NLP. El modelo original se ha convertido a formato ONNX para su uso con la librería phoonnx, un motor de TTS ligero orientado a asistentes de voz y despliegues en dispositivos de recursos limitados.
 
-El modelo emplea una arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) en su variante de transformers, con una única hablante y una frecuencia de muestreo de 16 kHz. Una característica destacable es que funciona a nivel de grafemas: no requiere fonemizador ni G2P, lee directamente los caracteres del texto, lo que simplifica el despliegue pero limita el control fonético fino.
+La arquitectura es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) en su variante implementada en transformers, con una única hablante y una frecuencia de muestreo de 16 kHz. El modelo consume directamente los caracteres del texto (grafemas) sin fonemizador intermedio, lo que simplifica el pipeline pero limita el control fonético.
 
-Su relevancia práctica es acotada pero clara: cubre la síntesis de voz en xhosa, un idioma de bajos recursos con escasa cobertura TTS, y lo hace con un grafo ONNX de 114,3 MB en fp32 y 38,5 MB en int8, con un RTF medido de 0,110 en fp32 sobre CPU de escritorio. La licencia efectiva queda restringida por su ascendencia MMS-TTS (CC BY-NC 4.0), por lo que no admite uso comercial.
+El repositorio incluye pesos en fp32 (114,3 MB de grafo) y copias int8 (38,5 MB) generadas con cuantización dinámica de onnxruntime. Es relevante para proyectos que necesitan TTS en xhosa dentro del ecosistema OVOS/Mycroft, aunque su licencia efectiva restringe el uso comercial por herencia del modelo base MMS-TTS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variante transformers), end-to-end TTS |
+| Arquitectura | VITS (transformers) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada por grafemas) |
-| Tipos de cuantizacion | fp32 y int8 (quantize_dynamic de onnxruntime, pesos QInt8) |
+| Longitud de contexto | no disponible (TTS por frase; sin ventana de contexto definida) |
+| Tipos de cuantizacion | fp32, int8 (cuantizacion dinamica con onnxruntime 1.32.0, pesos QInt8) |
 | Idiomas soportados | xhosa (`xh`) |
-| Licencia | CC BY 4.0 en la conversion; uso comercial no permitido por ascendencia MMS-TTS (CC BY-NC 4.0) |
-| Formato de pesos | ONNX (`<graph>.onnx` en fp32 y `<graph>_int8.onnx`) |
+| Licencia | CC BY 4.0 (con restriccion de uso comercial por herencia de MMS-TTS, CC BY-NC 4.0) |
+| Formato de pesos | ONNX (`.onnx` fp32 e `_int8.onnx`) |
 | Frecuencia de muestreo | 16000 Hz |
 | Hablantes | 1 |
-| Entrada de texto | grafemas (caracteres); sin fonemizador |
-| Puntuacion | no registrada en la config; phoonnx la elimina antes de sintetizar |
-| Tamano del grafo | 114,3 MB (fp32) / 38,5 MB (int8) |
+| Entrada de texto | Caracteres (grafemas), sin fonemizador |
+| Puntuacion | No registrada en la config; phoonnx elimina la puntuacion antes de sintetizar |
 | Tamano del repo | 0,2 GB |
-| Modelo base | UBC-NLP/Simba-TTS-xho (relacion: quantized) |
-| Dataset de entrenamiento | UBC-NLP/SimbaBench |
-| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS en su implementacion de transformers: un modelo generativo end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos y un discriminador adversarial durante el entrenamiento. La inferencia produce directamente la forma de onda a 16 kHz, sin vocoder externo separado. El modelo es mono-hablante y opera sobre grafemas, de modo que el texto se consume carácter a carácter sin conversion a fonemas.
+El modelo sigue la arquitectura VITS, un sistema end-to-end de TTS que combina un encoder de texto, un prior variacional, un decoder basado en flujo normalizador y un discriminador adversarial multiperiodo durante el entrenamiento. La implementación concreta es la disponible en la librería transformers, adaptada por UBC-NLP para xhosa. La entrada es directamente la secuencia de caracteres del texto, sin fonemizador, lo que constituye una decisión de diseño deliberada para simplificar el despliegue en idiomas con recursos limitados.
 
-El entrenamiento original lo realizo UBC-NLP sobre el dataset `UBC-NLP/SimbaBench` y el modelo resultante se publica como `UBC-NLP/Simba-TTS-xho`. Segun la model card, UBC-NLP hizo fine-tuning desde MMS-TTS (`facebook/mms-tts`). No se detalla en la informacion disponible el numero de tokens, la composicion exacta del corpus ni si se aplicaron etapas de RLHF o DPO (no procede en un TTS). La conversion a ONNX la realizo TigreGotico sin modificar los pesos; las copias int8 se generaron con `onnxruntime.quantization.quantize_dynamic` (onnxruntime 1.32.0) y pesos QInt8.
+El entrenamiento se realizó sobre el dataset UBC-NLP/SimbaBench. El modelo original UBC-NLP/Simba-TTS-xho fue afinado por UBC-NLP a partir de MMS-TTS (facebook/mms-tts), un sistema multilingüe de Meta. No se dispone de información sobre el número de tokens, horas de audio, composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a ONNX realizada por TigreGotico no altera los pesos; las copias int8 sí los cuantizan dinámicamente.
 
 ## Capacidades
 
-- Sintesis de voz en xhosa a partir de texto plano, con salida WAV a 16 kHz.
-- Entrada por grafemas: no necesita fonemizador ni diccionario de pronunciacion, lo que reduce dependencias en produccion.
-- Modelo mono-hablante: una unica voz, sin seleccion de hablante.
-- Eliminacion automatica de puntuacion por parte de phoonnx antes de la sintesis.
-- Ejecucion en CPU: el RTF medido (0,110 en fp32 con 4 hilos) permite sintesis mas rapida que tiempo real sin GPU.
-- Variante int8 para despliegues con restricciones de memoria (38,5 MB de grafo, 249,2 MB de RSS pico).
-- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo TTS.
+- Síntesis de voz en xhosa a partir de texto escrito en grafemas.
+- Generación de audio a 16 kHz en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Ejecución en CPU sin GPU, con grafos ONNX de 114,3 MB (fp32) o 38,5 MB (int8).
+- Integración con el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Soporte de cuantización int8 para despliegues con restricciones de memoria.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo puramente TTS).
+- No soporta visión, audio de entrada ni modo thinking.
+- Capacidad multilingüe limitada exclusivamente al xhosa.
 
 ## Casos de uso
 
-- Lectura de contenido en xhosa para aplicaciones de accesibilidad: el modelo convierte articulos o notificaciones en audio a 16 kHz, y su ejecucion en CPU permite integrarlo en dispositivos sin GPU.
-- Asistentes de voz locales en OVOS: mediante `ovos-tts-plugin-phoonnx` se selecciona la voz en `mycroft.conf`, de modo que un asistente domestico puede responder en xhosa sin conexion a servicios en la nube.
-- Señalizacion y anuncios en transporte o espacios publicos: frases cortas sintetizadas en tiempo real con un RTF de 0,110 en fp32, adecuado para avisos repetidos en kioscos o paneles.
-- Prototipado de interfaces conversacionales en xhosa: al no requerir fonemizador, el pipeline se reduce a texto y ONNX, lo que acelera la experimentacion en entornos de investigacion.
-- Generacion de material educativo audio en xhosa: lectura de lecciones o vocabulario con una voz unica y consistente, aprovechando el bajo consumo de memoria (249,2 MB de RSS pico en int8).
-- Pruebas de calidad y evaluacion TTS en idiomas de bajos recursos: el modelo sirve como referencia cuantizada para comparar enfoques de sintesis en xhosa dentro de trabajos academicos.
-- Despliegue en entornos con memoria limitada: la variante int8 de 38,5 MB cabe en dispositivos embebidos o contenedores pequenos, siempre que el uso no sea comercial.
+- Asistentes de voz para xhosa en OVOS/Mycroft: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar esta voz en `mycroft.conf` y sintetizar respuestas del asistente en tiempo real con un RTF de 0,110 en fp32 sobre CPU de escritorio.
+- Lectura de contenido en aplicaciones de accesibilidad: el modelo convierte texto en audio para usuarios con discapacidad visual que consumen contenido en xhosa, con un rendimiento de 10,2 a 12,1 caracteres por segundo.
+- Sistemas de anuncios públicos o kioscos en regiones de Sudáfrica: despliegue en hardware de bajo coste gracias al grafo int8 de 38,5 MB y un pico de RSS de 249,2 MB.
+- Prototipado de interfaces conversacionales en xhosa: permite validar flujos de voz sin depender de servicios en la nube, ejecutando el modelo localmente en una CPU AMD Ryzen 5 7600 con 4 hilos.
+- Generación de audiolibros o contenido educativo en xhosa: síntesis por frases con limpieza de puntuación previa por parte de phoonnx, adecuada para narración de textos largos divididos en oraciones.
+- Investigación en TTS de bajos recursos: sirve como referencia cuantizada de un modelo VITS para un idioma africano, permitiendo comparar fp32 frente a int8 en términos de RTF y calidad de longitud de audio.
+- Integración en pipelines de CI para pruebas de regresión de audio: el método de QA del autor (comprobación de longitud y silencio, sin ASR) puede replicarse para validar conversiones ONNX de otras voces.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de calidad (MOS, WER, MCD). Los unicos datos cuantitativos son las comprobaciones de control de calidad y las mediciones de rendimiento realizadas por el autor de la conversion:
+Los datos de QA publicados por el autor miden rendimiento en CPU (AMD Ryzen 5 7600, 6 núcleos, 4 hilos, mediana de 3 ejecuciones):
 
 | Metrica | fp32 | int8 |
 |---|---|---|
-| Resultado del control de calidad | pass | pass |
+| Resultado del id check | falla | falla (por el resultado fp32) |
 | Caracteres por segundo | 10,2 a 12,1 | no disponible |
-| Longitud, int8 / fp32 | no aplica | 0,89 a 1,03 |
+| Longitud int8 / fp32 | no aplica | 0,89 a 1,03 |
 | Tamano del grafo | 114,3 MB | 38,5 MB |
-| RSS pico | 305,9 MB | 249,2 MB |
+| Pico de RSS | 305,9 MB | 249,2 MB |
 | RTF (mediana de 3, 4 hilos) | 0,110 | 0,367 |
 
-Medido en un AMD Ryzen 5 7600 de 6 nucleos. El metodo de control de calidad no emplea ASR: verifica longitud y ausencia de silencio sobre 3 frases de FLORES-200 devtest. No se han publicado resultados de benchmarks de calidad subjetiva u objetiva en la informacion disponible.
+El id check compara los ids de token que phoonnx alimenta al modelo con los del tokenizer de transformers del repositorio upstream sobre 9 textos FLORES-200. Falla en 2 de 9 textos porque un `;` o `:` dentro de una frase divide la oración en dos llamadas al modelo (scriptconv PR 293), y en 4 textos adicionales un guion dentro de una palabra llega al modelo como espacio (scriptconv PR 292). No se han publicado resultados de benchmarks estándar (MOS, WER, MCD) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU mediante ONNX Runtime.
-- Memoria RAM: RSS pico de 305,9 MB en fp32 y 249,2 MB en int8.
-- GPU: no se documenta soporte ni requisitos de GPU; las mediciones son sobre CPU (AMD Ryzen 5 7600).
-- Consumer GPU: no procede; el modelo esta pensado para ejecucion en CPU y cabe holgadamente en cualquier equipo de escritorio o dispositivo embebido.
-- Opciones de despliegue: phoonnx (`pip install --pre phoonnx`) y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS.
-- Latencia y throughput: RTF de 0,110 en fp32 (sintesis aproximadamente 9 veces mas rapida que tiempo real) y 0,367 en int8 con 4 hilos; entre 10,2 y 12,1 caracteres por segundo en fp32.
+- VRAM estimada para inferencia: no aplica, el modelo se ejecuta en CPU con ONNX Runtime; el pico de RSS medido es de 305,9 MB en fp32 y 249,2 MB en int8.
+- GPU recomendadas: no se requiere GPU; el autor solo documenta ejecución en CPU (AMD Ryzen 5 7600). No hay datos de rendimiento en GPU.
+- Cabe en cualquier GPU consumer y en dispositivos de bajos recursos: el grafo int8 de 38,5 MB permite despliegue en Raspberry Pi o sistemas embebidos con suficiente RAM.
+- Opciones de despliegue: phoonnx (librería nativa), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, y ONNX Runtime directamente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput: RTF de 0,110 en fp32 y 0,367 en int8 (menor es mejor; RTF < 1 implica síntesis más rápida que tiempo real). El int8 es paradójicamente más lento en este hardware pese a ocupar menos memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Muestreo | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Phoonnx/vits-xh-simba-graphemes | VITS (transformers) | xh | 16 kHz | CC BY 4.0 con restriccion no comercial por ascendencia | ONNX fp32/int8 | Conversion cuantizada; entrada por grafemas |
-| UBC-NLP/Simba-TTS-xho | VITS (transformers) | xh | no disponible | CC BY 4.0 (con restriccion no comercial por MMS-TTS) | no disponible | Modelo original del que deriva esta conversion |
-| facebook/mms-tts (familia) | VITS | multilingue (incluye xh) | 16 kHz | CC BY-NC 4.0 | no disponible | Modelo base del que UBC-NLP hizo fine-tuning |
+| Phoonnx/vits-xh-simba-graphemes | no disponible | no aplica | xh | CC BY 4.0 (uso comercial restringido) | ONNX fp32/int8 | Conversion cuantizada de Simba-TTS-xho |
+| UBC-NLP/Simba-TTS-xho | no disponible | no aplica | xh | CC BY 4.0 (base MMS-TTS CC BY-NC 4.0) | safetensors/transformers | Modelo upstream original |
+| facebook/mms-tts | no disponible | no aplica | multilingue (incluye xh) | CC BY-NC 4.0 | varios | Modelo base del que deriva Simba-TTS-xho |
 
-No se dispone en la informacion proporcionada de otros modelos TTS especificos para xhosa con los que comparar parametros, contexto o rendimiento.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Restriccion comercial: aunque la conversion se publica como CC BY 4.0, el modelo deriva de MMS-TTS (`facebook/mms-tts`), con licencia CC BY-NC 4.0, por lo que el uso comercial de esta voz no esta permitido.
-- Una sola hablante: no hay seleccion de voz ni control de estilo o emocion.
-- Entrada por grafemas sin fonemizador: la pronunciacion depende de la correspondencia grafema-fonema aprendida; no hay control fonetico explicito y los errores de pronunciacion no son corregibles mediante transcripcion fonetica.
-- Puntuacion no registrada en la config y eliminada por phoonnx: se pierde informacion de prosodia asociada a comas, interrogaciones y pausas.
-- Cobertura linguistica limitada a xhosa; no es multilingue.
-- Riesgo de alucinacion acustica y artefactos en entradas fuera de dominio o muy largas; el control de calidad documentado se limita a 3 frases de FLORES-200 y verifica solo longitud y ausencia de silencio, sin evaluacion de inteligibilidad mediante ASR.
-- La variante int8 presenta un RTF notablemente peor que fp32 (0,367 frente a 0,110), por lo que la ganancia en memoria no se traduce en velocidad.
-- Sin datos publicados de MOS, WER ni MCD: la calidad subjetiva no esta cuantificada.
-- Requiere credito a UBC-NLP al usar la voz, segun los terminos indicados por el autor de la conversion.
+- Restricción de uso comercial: aunque la licencia declarada es CC BY 4.0, el modelo deriva de MMS-TTS (CC BY-NC 4.0), por lo que el uso comercial no está permitido según la model card.
+- El id check falla en 2 de 9 textos de prueba por el tratamiento de `;` y `:` (división de frase) y en 4 textos por guiones convertidos en espacios; esto puede producir síntesis incorrecta en textos con esa puntuación.
+- Sin fonemizador: la entrada es puramente grafémica, lo que puede degradar la pronunciación en palabras con ortografía ambigua del xhosa.
+- La puntuación no está registrada en la config y phoonnx la elimina antes de sintetizar, por lo que no se modela prosodia basada en puntuación.
+- Riesgo de alucinación acústica y artefactos en frases largas o fuera de dominio; el QA del autor no usa ASR, solo comprueba longitud y silencio, por lo que no se valida la inteligibilidad.
+- Calidad int8: el RTF empeora de 0,110 a 0,367 y la longitud de audio varía entre 0,89 y 1,03 respecto a fp32, lo que puede afectar a la naturalidad.
+- Una sola hablante y una sola frecuencia de muestreo (16 kHz), sin control de prosodia, emoción ni velocidad.
+- Cobertura lingüística exclusiva de xhosa; no soporta code-switching ni otros idiomas.
+- Sesgos: no documentados, pero al entrenarse sobre SimbaBench puede reflejar la distribución demográfica y dialectal de ese corpus.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-xh-simba-graphemes
-- Modelo original: https://huggingface.co/UBC-NLP/Simba-TTS-xho
+- Modelo upstream: https://huggingface.co/UBC-NLP/Simba-TTS-xho
 - Dataset de entrenamiento: https://huggingface.co/datasets/UBC-NLP/SimbaBench
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
 - TigreGotico: https://tigregotico.pt
-- Modelo base de MMS-TTS: https://huggingface.co/facebook/mms-tts
+- PR 293 de scriptconv (division por `;` y `:`): https://github.com/TigreGotico/scriptconv/pull/293
+- PR 292 de scriptconv (guiones): https://github.com/TigreGotico/scriptconv/pull/292
+- Modelo base MMS-TTS: https://huggingface.co/facebook/mms-tts

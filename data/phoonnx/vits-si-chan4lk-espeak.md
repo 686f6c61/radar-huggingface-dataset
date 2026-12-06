@@ -2,106 +2,101 @@
 
 ## Resumen
 
-`vits-si-chan4lk-espeak` es una voz de síntesis de habla (text-to-speech) en idioma cingalés (sinhala, código `si`) construida sobre la arquitectura VITS en su variante Piper. El modelo original fue entrenado por el usuario `chan4lk` y publicado como `chan4lk/piper-tts-sinhala`; esta ficha corresponde a la conversión a formato ONNX realizada por TigreGotico Lda para su motor de inferencia `phoonnx`, manteniendo la misma licencia MIT.
+vits-si-chan4lk-espeak es una voz de síntesis de texto a voz (TTS) en cingalés (si) desarrollada por Phoonnx (TigreGotico Lda) a partir del modelo Piper de chan4lk. Se trata de una conversión a formato ONNX del modelo original `chan4lk/piper-tts-sinhala`, pensada para su uso con la librería phoonnx y, por extensión, con el ecosistema de asistentes de voz OVOS.
 
-La relevancia del modelo es acotada pero clara: cubre una combinación de idioma (cingalés) y formato (ONNX, ligero, con variantes int8) para la que existen pocas opciones abiertas. Con un grafo de 63,5 MB en fp32 y 19,3 MB en int8, y un pico de memoria de 278,8 MB / 242,1 MB respectivamente, está pensado para despliegue en entornos con recursos limitados, incluidos dispositivos de borde o asistentes de voz integrados en OVOS.
+El modelo emplea la arquitectura VITS en su variante Piper, un sistema TTS neuronal de extremo a extremo que sintetiza audio a partir de fonemas IPA generados por espeak-ng. Trabaja a una frecuencia de muestreo de 22050 Hz, es monoaltavoz y acepta como entrada fonemas espeak para el idioma cingalés, además de puntuación de cláusula.
 
-No se trata de un modelo de lenguaje generativo, sino de un sistema TTS de un solo hablante, con entrada fonémica (fonemas espeak-ng en alfabeto IPA) y salida de audio a 22.050 Hz. No dispone de benchmarks de calidad perceptual publicados; la validación disponible se limita a comprobaciones automáticas de duración y silencio.
+Su relevancia práctica radica en que ofrece una voz TTS abierta y ligera (63,5 MB en fp32, 19,3 MB en int8) para un idioma con pocos recursos como el cingalés, con licencia MIT y compatible con despliegue en CPU. La conversión no altera los pesos originales; las copias int8 los cuantizan dinámicamente para reducir el tamaño y el consumo de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variante Piper) |
+| Arquitectura | VITS (Piper) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | fp32 (grafo original) e int8 (cuantización dinámica con `onnxruntime.quantization.quantize_dynamic`, pesos QInt8) |
-| Idiomas soportados | cingalés (`si`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (TTS, no modelo de lenguaje) |
+| Tipos de cuantizacion | fp32 (original) e int8 (cuantización dinámica con onnxruntime.quantization.quantize_dynamic, pesos QInt8) |
+| Idiomas soportados | cingalés (si) |
 | Licencia | MIT |
 | Formato de pesos | ONNX (`<graph>.onnx` y `<graph>_int8.onnx`) |
-| Frecuencia de muestreo | 22.050 Hz |
-| Hablantes | 1 |
-| Entrada de texto | fonemas espeak-ng, alfabeto IPA |
-| Fonemizador | espeak-ng, idioma `si` |
-| Puntuación | no registrada en la configuración; phoonnx elimina la puntuación antes de la síntesis |
-| Tamano del repositorio | 0,1 GB |
-| Tamano de grafo | 63,5 MB (fp32) / 19,3 MB (int8) |
-| Pico de RSS | 278,8 MB (fp32) / 242,1 MB (int8) |
-| RTF (mediana de 3, 4 hilos) | 0,022 (fp32) / 0,067 (int8) |
-| Datos de entrenamiento | no registrados en la ficha original (el upstream menciona OpenSLR Sinhala) |
+| Frecuencia de muestreo | 22050 Hz |
+| Numero de hablantes | 1 (monoaltavoz) |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Fonetizador | espeak-ng, idioma si |
+| Puntuacion | coma, punto, exclamación, interrogación, dos puntos y punto y coma (, . ! ? : ;) |
+| Tamano del grafo | 63,5 MB (fp32), 19,3 MB (int8) |
+| Pico de RSS | 278,8 MB (fp32), 242,1 MB (int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea VITS, un modelo generativo de extremo a extremo para síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador de audio y un discriminador adversarial en el entrenamiento. La variante Piper es una implementación optimizada de VITS orientada a inferencia ligera y despliegue en CPU, con un fonemizador externo (espeak-ng) que convierte el texto en secuencias de fonemas IPA antes de la síntesis.
+La arquitectura es VITS en la variante Piper, un modelo generativo de extremo a extremo que combina un codificador de texto, un decodificador acústico y un vocoder en un único grafo. La entrada no es texto en bruto sino fonemas IPA producidos por espeak-ng para el idioma cingalés, lo que exige disponer de espeak-ng en el entorno de inferencia. La salida es audio mono a 22050 Hz.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables habitualmente en TTS). La ficha upstream menciona el corpus OpenSLR Sinhala como fuente de datos, pero no se registran métricas de entrenamiento ni checkpoints en este repositorio. La conversión a ONNX no altera los pesos originales; las copias int8 los cuantizan dinámicamente. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento lo realizó chan4lk en el modelo original `chan4lk/piper-tts-sinhala`, del cual esta ficha es una conversión cuantizada. La model card indica que el corpus OpenSLR Sinhala es la fuente de datos de entrenamiento, aunque el número de horas, tokens o composición exacta del dataset no está registrado. No se documentan fases de RLHF ni DPO, algo esperable en un sistema TTS. La conversión a ONNX no modifica los pesos; las copias int8 se generan con cuantización dinámica de onnxruntime 1.32.0 y se validan con una comprobación de audio finito, no silencioso y con longitud entre 0,8 y 1,25 veces la de la versión fp32.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en cingalés a partir de texto en escritura sinhala.
-- Conversión texto a fonemas mediante espeak-ng (idioma `si`) y síntesis a partir de la secuencia IPA.
-- Salida de audio WAV a 22.050 Hz, un solo hablante.
-- Inferencia en CPU con latencia muy baja (RTF de 0,022 en fp32 y 0,067 en int8 sobre AMD Ryzen 5 7600).
-- Variantes cuantizadas int8 para reducir huella de memoria y tamaño en disco.
-- Integración con el motor `phoonnx` y con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
+- Síntesis de voz en cingalés a partir de texto, con fonemización mediante espeak-ng.
+- Salida de audio WAV mono a 22050 Hz.
+- Soporte de puntuación de cláusula (, . ! ? : ;) para controlar el fraseo; phoonnx 1.96.1a1 y posteriores la conservan en la síntesis.
+- Dos variantes de precisión: fp32 para máxima calidad y int8 para menor tamaño y menor consumo de memoria.
+- Integración con la librería phoonnx y con el plugin `ovos-tts-plugin-phoonnx` para asistentes OVOS.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Asistentes de voz en cingalés para OVOS: el modelo se integra como plugin TTS (`ovos-tts-plugin-phoonnx`) y permite dotar a un asistente doméstico de respuestas habladas en sinhala con una huella de memoria inferior a 300 MB.
-- Lectura de contenido en aplicaciones móviles o de escritorio: la variante int8 (19,3 MB de grafo, 242 MB de pico de RSS) cabe en dispositivos con recursos ajustados y permite narrar texto sinhala sin conexión.
-- Accesibilidad para personas con discapacidad visual: conversión de documentos y notificaciones en cingalés a audio en tiempo real gracias al RTF de 0,022 en fp32 (unas 45 veces más rápido que el tiempo real en la CPU de referencia).
-- Sistemas de anuncios y avisos automatizados: generación de mensajes de voz pregrabados o dinámicos para transporte, comercio o administración pública en Sri Lanka, con licencia MIT que facilita su uso comercial.
-- Prototipado de investigación en TTS de bajos recursos: al ser una conversión ONNX ligera de un modelo Piper, sirve como base para experimentos de fonemización, cuantización o evaluación de calidad en idiomas de bajos recursos.
-- Integración en pipelines de CI/CD para generación de audio de prueba: el bajo coste computacional y la naturaleza determinista de la inferencia permiten generar muestras de audio en tests automatizados sin GPU.
-- Servicios de lectura de noticias o blogs: síntesis por lotes de artículos en sinhala con un throughput alto en CPU, adecuado para generar versiones en audio de contenidos web.
+- Asistentes de voz en cingalés: integración como motor TTS en OVOS mediante `ovos-tts-plugin-phoonnx`, configurando la voz `piper_community/chan4lk/piper-tts-sinhala` en `mycroft.conf`, para respuestas habladas en entornos domésticos o de escritorio.
+- Lectura de contenidos en cingalés: conversión de artículos, noticias o documentación a audio para accesibilidad o consumo pasivo, aprovechando la baja latencia del modelo en CPU.
+- Sistemas de anuncios y avisos automatizados: generación de mensajes hablados en aplicaciones de transporte, comercio o servicios públicos dirigidos a hablantes de cingalés.
+- Prototipado de interfaces de voz: uso de la variante int8 en equipos modestos para iterar rápidamente en el diseño de flujos conversacionales sin depender de servicios en la nube.
+- Educación y aprendizaje de idiomas: reproducción de frases en cingalés con pronunciación fonética controlada por espeak, útil para materiales didácticos.
+- Despliegue en dispositivos de borde: el grafo int8 de 19,3 MB y un pico de RSS de 242,1 MB permiten ejecutar la síntesis en hardware limitado, como Raspberry Pi o mini-PC, sin GPU.
+- Generación de audio para pruebas de pipelines de voz: creación de corpus sintéticos de audio en cingalés para evaluar sistemas ASR o de diálogo.
 
 ## Benchmarks y rendimiento
 
-La ficha del modelo no incluye benchmarks de calidad perceptual (MOS, WER, etc.). La validación publicada consiste en comprobaciones automáticas de duración y silencio sobre tres frases de FLORES-200 devtest, sin ASR:
+La model card incluye una validación de calidad (QA) sin ASR, basada en comprobación de longitud y silencio, sobre 3 frases de FLORES-200 devtest, medida en un AMD Ryzen 5 7600 de 6 núcleos:
 
-| Comprobacion | fp32 | int8 |
+| Metrica | fp32 | int8 |
 |---|---|---|
-| Resultado | pass | pass |
+| Resultado QA | pasa | pasa |
 | Caracteres por segundo | 13,5 a 14,4 | no disponible |
-| Longitud int8 / fp32 | no disponible | 0,92 a 1,00 |
-| Tamano de grafo | 63,5 MB | 19,3 MB |
+| Longitud int8 / fp32 | no aplica | 0,92 a 1,00 |
+| Tamano del grafo | 63,5 MB | 19,3 MB |
 | Pico de RSS | 278,8 MB | 242,1 MB |
 | RTF (mediana de 3, 4 hilos) | 0,022 | 0,067 |
 
-Medido en un AMD Ryzen 5 7600 de 6 núcleos. El RTF se define como tiempo de síntesis dividido por la duración del audio. No se han publicado resultados de benchmarks de calidad de voz en la información disponible.
+El RTF es el tiempo de síntesis dividido por la duración del audio; valores inferiores a 1 indican síntesis más rápida que tiempo real. No se han publicado resultados de benchmarks estándar (MOS, WER con ASR, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para inferencia en CPU con ONNX Runtime.
+- VRAM: no aplica; el modelo se ejecuta en CPU con ONNX Runtime.
 - Memoria RAM: pico de RSS de 278,8 MB en fp32 y 242,1 MB en int8.
-- GPU recomendadas: no se documentan; el modelo no requiere GPU y la ficha solo reporta mediciones en CPU.
-- Cabe en cualquier CPU de consumo moderna; la medición de referencia usa un AMD Ryzen 5 7600 con 4 hilos.
-- Opciones de despliegue: `phoonnx` (con `pip install --pre phoonnx`), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime directamente. Requiere espeak-ng instalado (`apt install espeak-ng`) o el port espyak incluido en `phoonnx[espeak]`, con la advertencia de que algunos fonemas de espyak difieren de espeak-ng y pueden producir pronunciaciones incorrectas.
-- Latencia y throughput: RTF de 0,022 (fp32) y 0,067 (int8) con 4 hilos en la CPU de referencia; aproximadamente 13,5 a 14,4 caracteres por segundo en fp32.
+- GPU: no es necesaria; no se documenta soporte GPU en la información disponible.
+- Cabe en cualquier equipo de consumo: el grafo int8 de 19,3 MB y el fp32 de 63,5 MB son aptos para Raspberry Pi, mini-PC y portátiles básicos.
+- Despliegue: phoonnx (con espeak-ng instalado o el port espyak mediante `phoonnx[espeak]`), plugin `ovos-tts-plugin-phoonnx` para OVOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: RTF de 0,022 en fp32 y 0,067 en int8 con 4 hilos en Ryzen 5 7600, es decir, síntesis entre 15 y 45 veces más rápida que tiempo real en ese hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `Phoonnx/vits-si-chan4lk-espeak` (este) | VITS (Piper) | cingalés | ONNX fp32/int8 | MIT | Conversión de `chan4lk/piper-tts-sinhala` |
-| `chan4lk/piper-tts-sinhala` | VITS (Piper) | cingalés | no disponible en la información | MIT | Modelo upstream del que deriva esta conversión |
-| Otras voces Piper comunitarias | VITS (Piper) | varios | ONNX | MIT (habitual) | No se dispone de datos concretos en la información proporcionada |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Phoonnx/vits-si-chan4lk-espeak | VITS (Piper) | cingalés | 63,5 MB fp32 / 19,3 MB int8 | MIT | ONNX | Conversión cuantizada del modelo Piper de chan4lk |
+| chan4lk/piper-tts-sinhala | VITS (Piper) | cingalés | no disponible | MIT | Piper | Modelo original upstream, sin conversión ONNX documentada |
+| Otras voces Piper comunitarias | VITS (Piper) | varios | variable | variable | ONNX/Piper | El ecosistema Piper ofrece voces para decenas de idiomas con el mismo esquema de despliegue |
 
-No se dispone de información suficiente para comparar parámetros, contexto o rendimiento con alternativas concretas de la misma categoría. La comparación más directa es con el modelo upstream, del que esta ficha es una conversión cuantizada sin cambios en los pesos.
+No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo hablante y un solo idioma (cingalés); no soporta otros idiomas ni cambio de voz.
-- Entrada fonémica: requiere espeak-ng o espyak; con espyak algunas palabras pueden pronunciarse incorrectamente por diferencias en los fonemas.
-- La puntuación no está registrada en la configuración y phoonnx la elimina antes de la síntesis, lo que puede afectar a la prosodia en textos con puntuación significativa.
-- No hay benchmarks de calidad perceptual publicados; la validación se limita a comprobaciones de duración y silencio sobre tres frases, insuficiente para garantizar calidad en producción.
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí de pronunciaciones incorrectas o artefactos de audio en texto fuera de dominio.
-- No se documentan sesgos específicos, aunque al entrenarse con el corpus OpenSLR Sinhala puede reflejar las características demográficas y de grabación de dicho corpus.
-- Licencia MIT: permite uso comercial y modificación, pero se debe acreditar a `chan4lk` como autor del modelo original.
-- La cuantización int8 reduce el tamaño y el pico de memoria, pero el RTF empeora (0,067 frente a 0,022); conviene elegir la variante según el compromiso latencia/memoria.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; ecosistema y mantenimiento limitados.
+- Modelo monoaltavoz y monoidioma: solo sintetiza cingalés y una única voz; no admite cambio de hablante ni otros idiomas.
+- Dependencia de espeak-ng: la fonemización se realiza con espeak-ng; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Calidad no evaluada con ASR: la validación se limita a comprobar que el audio no es silencioso y que su duración es coherente; no hay métricas de inteligibilidad ni de naturalidad (MOS).
+- Datos de entrenamiento no registrados: se desconoce el volumen y la composición exacta del corpus, lo que dificulta evaluar sesgos o cobertura dialectal.
+- Riesgo de pronunciación incorrecta en palabras fuera del dominio de entrenamiento o con grafías poco frecuentes.
+- Licencia MIT: permite uso comercial y modificación, pero se debe atribuir a chan4lk como autor original del modelo y a TigreGotico Lda por la conversión.
+- La cuantización int8 introduce una ligera degradación de calidad y aumenta el RTF (0,067 frente a 0,022), aunque mantiene la longitud del audio dentro del rango aceptable.
+- No apta para tareas de comprensión, razonamiento o generación de texto; es exclusivamente un motor TTS.
 
 ## Enlaces
 

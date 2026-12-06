@@ -2,93 +2,94 @@
 
 ## Resumen
 
-`prototypeguru/math-solution-models` no es un modelo entrenado desde cero, sino un repositorio de distribucion que empaqueta dos modelos de terceros para su uso offline en una aplicacion Android llamada Math Solution App. El pack "Question Reader" contiene UniMERNet-small, un modelo de reconocimiento de formulas matematicas en imagenes convertido de PyTorch a ONNX y cuantizado a INT8 (209 MB). El pack "AI Solver" contiene DeepSeek-R1-Distill-Qwen-1.5B en formato GGUF con cuantizacion Q4_K_M (1117 MB), sin modificaciones respecto al original.
+`prototypeguru/math-solution-models` es un repositorio agregador que empaqueta los tres modelos que consume una aplicación Android de resolución de problemas matemáticos (Math Solution App), con inferencia totalmente offline en el dispositivo. No se trata de un modelo entrenado por el autor, sino de una recopilación de pesos convertidos y cuantizados de terceros: un detector de fórmulas (Pix2Text MFD 1.5), un lector de expresiones manuscritas/impresas (UniMERNet-small en ONNX INT8) y un generador de soluciones basado en DeepSeek-R1-Distill-Qwen-1.5B en GGUF Q4_K_M.
 
-El paquete resuelve un caso de uso concreto: reconocimiento optico de formulas matematicas (OCR especializado) seguido de resolucion razonada del problema, todo ejecutandose en el dispositivo sin conexion a red. La relevancia es practica: demuestra un pipeline on-device completo con dos runtimes distintos (ONNX Runtime para vision y llama.cpp para generacion de texto) y checksums SHA-256 verificables en `models.json`.
+El dato de parámetros totales del repo (1.777 millones) corresponde en la práctica al componente lingüístico, un transformer decoder-only de la familia Qwen2.5 con 1.500 millones de parámetros, más los componentes de visión de los dos modelos OCR. El contexto del modelo generador es de 32.768 tokens según la arquitectura Qwen2.5 subyacente, aunque la model card no lo declara explícitamente.
 
-El tamano total del repositorio es de 1,3 GB y los pesos declarados en safetensors suman 1.777.088.000 parametros, cifra que corresponde al modelo de lenguaje subyacente (Qwen-1.5B) y no a un modelo propio del autor. No hay informacion sobre pipeline, idiomas soportados ni resultados de evaluacion propios.
+El interés del repositorio es práctico: muestra un pipeline completo de reconocimiento de fórmulas más razonamiento matemático que cabe en un teléfono Android moderno, con formatos ONNX Runtime y llama.cpp, checksums SHA-256 verificados y licencias permisivas (MIT y Apache-2.0) compatibles con uso comercial. Es relevante para desarrolladores que quieran replicar una app de tutoría matemática sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos modelos independientes: UniMERNet-small (vision, encoder + decoder con KV cache) y DeepSeek-R1-Distill-Qwen-1.5B (transformer decoder-only) |
-| Parametros totales | 1.777.088.000 (safetensors); el pack de vision no declara recuento de parametros |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (UniMERNet-small, pesos); Q4_K_M (DeepSeek-R1-Distill-Qwen-1.5B, GGUF) |
-| Idiomas soportados | no disponible |
-| Licencia | Mixta: MIT (DeepSeek-R1-Distill-Qwen-1.5B) y Apache-2.0 (UniMERNet-small); campo `license: other` con `license_name: mixed-mit-apache-2.0` |
-| Formato de pesos | ONNX (pack de vision) y GGUF (pack de lenguaje) |
+| Arquitectura | Pipeline de tres componentes: detector de fórmulas (Pix2Text MFD 1.5, basado en detección de objetos), reconocedor de expresiones (UniMERNet-small, encoder ViT + decoder transformer con KV cache) y generador de texto (DeepSeek-R1-Distill-Qwen-1.5B, transformer decoder-only) |
+| Parametros totales | 1.777.088.000 (según safetensors del repo; incluye los tres componentes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens para el modelo generador (arquitectura Qwen2.5 subyacente; no declarado en la model card) |
+| Tipos de cuantizacion | INT8 (UniMERNet-small ONNX), Q4_K_M (DeepSeek-R1-Distill-Qwen-1.5B GGUF), FP32/FP16 para Pix2Text MFD según el repo original |
+| Idiomas soportados | no disponible (el modelo generador Qwen2.5 es multilingüe, pero la model card no lo especifica) |
+| Licencia | Mixta MIT + Apache-2.0 (`mixed-mit-apache-2.0`); textos completos en `licenses/` |
+| Formato de pesos | ONNX (INT8) para los componentes OCR, GGUF (Q4_K_M) para el generador |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo. Agrupa dos artefactos ya existentes. UniMERNet-small, de OpenDataLab, es un modelo de reconocimiento de formulas matematicas con arquitectura encoder-decoder; el autor lo ha convertido de PyTorch a ONNX, separando encoder y decoder con KV cache, y ha aplicado cuantizacion de pesos a INT8. Segun la model card, la salida se verifico contra el modelo original, aunque no se detalla la metodologia ni el conjunto de validacion empleado.
+El repositorio no entrena ningún modelo: agrega artefactos de terceros. Pix2Text MFD 1.5 (breezedeus, MIT) es un detector de fórmulas matemáticas basado en detección de objetos que localiza regiones con expresiones en una imagen de página. UniMERNet-small (OpenDataLab, Apache-2.0) es un reconocedor de expresiones matemáticas con encoder visual y decoder transformer con caché KV, convertido de PyTorch a ONNX e cuantizado a INT8 verificando que la salida coincide con el original. DeepSeek-R1-Distill-Qwen-1.5B (DeepSeek, MIT) es un distillado de DeepSeek-R1 sobre Qwen2.5-1.5B, entrenado con datos de razonamiento de R1 y capaz de generar cadenas de pensamiento con etiquetas think antes de la respuesta final.
 
-DeepSeek-R1-Distill-Qwen-1.5B, de DeepSeek, es un transformer decoder-only destilado a partir de DeepSeek-R1 sobre la base de Qwen-1.5B, con entrenamiento orientado a razonamiento (cadenas de pensamiento). En este repositorio se distribuye en GGUF Q4_K_M sin modificaciones. No se aportan datos sobre tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones tecnicas adicionales mas alla de la conversion ONNX y la cuantizacion INT8 del pack de vision.
+La innovación del paquete es de ingeniería de despliegue: pipeline OCR a texto LaTeX más generación de solución, todo en el dispositivo, con `models.json` que lista cada pack, fichero, tamaño y checksum SHA-256 para verificar integridad. Los tamaños son 80 MB (detector), 209 MB (lector INT8) y 1117 MB (generador GGUF), totalizando unos 1,4 GB, coherentes con el tamaño del repo (1,3 GB).
 
 ## Capacidades
 
-- Reconocimiento de formulas matematicas en imagenes (UniMERNet-small), incluyendo notacion matematica compleja manuscrita o impresa.
-- Generacion de texto y razonamiento paso a paso (DeepSeek-R1-Distill-Qwen-1.5B), heredado del entrenamiento de destilacion de DeepSeek-R1.
-- Resolucion de problemas matematicos como caso de uso principal del pipeline combinado.
-- Ejecucion completamente offline en dispositivo movil, sin llamadas a red.
-- Integracion via ONNX Runtime (vision) y llama.cpp (lenguaje).
-- Verificacion de integridad mediante SHA-256 declarado en `models.json`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible de forma explicita; el modelo de lenguaje es de razonamiento por destilacion, pero no se documenta orquestacion.
-- Capacidades multilingues: no disponible.
-- Vision, audio, thinking mode: solo vision para OCR de formulas; no se documenta audio ni modo thinking explicito.
+- Reconocimiento de fórmulas matemáticas en imágenes (detección de regiones y transcripción a LaTeX).
+- Lectura de expresiones impresas y manuscritas mediante UniMERNet-small.
+- Generación de soluciones paso a paso con razonamiento explícito (etiquetas think) gracias al distillado de R1.
+- Razonamiento matemático de nivel escolar y preuniversitario, aritmética, álgebra y problemas verbales.
+- Generación de texto conversacional (el repo está etiquetado como `conversational`).
+- Inferencia 100 % offline en Android mediante ONNX Runtime y llama.cpp.
+- Verificación de integridad de los pesos mediante SHA-256.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente multi-paso: no disponible.
+- Soporte multilingüe explícito: no disponible en la model card.
+- Visión de propósito general: no; solo OCR de fórmulas.
 
 ## Casos de uso
 
-- Digitalizacion de apuntes y libros de texto: la app captura una foto de una formula, UniMERNet-small la transcribe a LaTeX y el resultado se muestra o se pasa al solver, todo sin conexion.
-- Tutoria matematica offline: DeepSeek-R1-Distill-Qwen-1.5B genera explicaciones paso a paso de ejercicios resueltos, util en entornos sin cobertura de red (aulas rurales, examenes).
-- Verificacion de ejercicios en apps educativas: el pipeline reconoce el enunciado y produce una solucion razonada que el estudiante puede contrastar.
-- Prototipado de pipelines on-device: sirve como referencia para combinar ONNX Runtime y llama.cpp en una misma aplicacion Android con checksums verificables.
-- Investigacion sobre cuantizacion en movil: permite comparar calidad de UniMERNet INT8 frente al original y de Qwen-1.5B en Q4_K_M en hardware real.
-- Distribucion reproducible de modelos: el `models.json` con tamanos y SHA-256 facilita auditorias de integridad en despliegues corporativos o educativos.
-- Asistencia a personas con discapacidad visual: lectura en voz alta de formulas transcritas y resolucion guiada del problema.
+- Tutor matemático offline en Android: la app detecta la fórmula en una foto, la transcribe con UniMERNet y genera la solución con el modelo GGUF, sin conexión ni coste de API.
+- Digitalización de apuntes y cuadernos: el detector Pix2Text localiza cada fórmula de una página y el lector la convierte a LaTeX para exportar a Markdown o LaTeX.
+- Corrección automática de ejercicios: el pipeline transcribe el enunciado y la respuesta del alumno y el generador compara y explica el error paso a paso.
+- Asistencia en entornos con conectividad limitada o requisitos de privacidad: al ejecutarse en el dispositivo, las imágenes no salen del teléfono, lo que encaja en aulas, examen o contextos regulados.
+- Prototipado de apps educativas: sirve como referencia de pipeline OCR + LLM pequeño con formatos ONNX y GGUF y checksums, reutilizable en otras verticales (física, química).
+- Investigación sobre modelos pequeños de razonamiento: permite estudiar el comportamiento de un distillado de R1 de 1.5B en tareas matemáticas con recursos muy limitados.
+- Generación de datasets de fórmulas: el pipeline puede procesar lotes de imágenes para producir pares imagen-LaTeX a escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión del OCR ni de exactitud matemática del generador; solo indica que la salida de UniMERNet-small convertido a ONNX se verificó contra el modelo original.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el pack de vision ocupa 209 MB en disco (INT8) y el de lenguaje 1117 MB (Q4_K_M); en ejecucion, la RAM necesaria sera superior al tamano de los pesos, pero no se proporcionan cifras exactas.
-- GPU recomendadas: no disponible; el diseno es on-device para Android, no para servidores con A100/H100.
-- GPU de consumo: no se documenta soporte para RTX 4090 ni similares; el objetivo es CPU/NPU movil.
-- Opciones de despliegue: ONNX Runtime para UniMERNet-small y llama.cpp para el GGUF; tambien podria ejecutarse el GGUF con Ollama u otros frontends compatibles con llama.cpp.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: unos 1,4 GB de almacenamiento para los tres packs; en ejecución, el generador Q4_K_M ocupa aproximadamente 1,1 GB de RAM y los componentes ONNX INT8 suman unos 300 MB adicionales.
+- Cabe en smartphones Android de gama media-alta con 4 GB o más de RAM; es el destino principal del repo.
+- En escritorio cabe en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) con amplio margen; incluso en CPU con llama.cpp.
+- Despliegue: ONNX Runtime para los componentes OCR y llama.cpp para el GGUF. vLLM y TGI no aplican al GGUF; para el modelo base se podría usar vLLM con los pesos originales de DeepSeek-R1-Distill-Qwen-1.5B.
+- Latencia y throughput: no disponible; no se publican mediciones en la model card.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| prototypeguru/math-solution-models | 1.777 M (LLM) + vision | no disponible | ONNX + GGUF | MIT + Apache-2.0 | Pipeline OCR de formulas + razonamiento on-device |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1.500 M | no disponible en esta ficha | safetensors, GGUF | MIT | Razonamiento matematico destilado |
-| opendatalab/UniMERNet | no disponible | no disponible | PyTorch | Apache-2.0 | Reconocimiento de formulas matematicas |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (segun documentacion publica de Qwen) | safetensors, GGUF | Apache-2.0 | Instrucciones generales, sin destilacion de razonamiento |
+| prototypeguru/math-solution-models | 1.777 M (pipeline) | 32.768 (generador) | ONNX + GGUF | MIT + Apache-2.0 | OCR de fórmulas + solución matemática on-device |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.500 M | 32.768 | safetensors, GGUF | MIT | Razonamiento matemático general |
+| Qwen2.5-Math-1.5B | 1.500 M | 4.096 (típico) | safetensors | Apache-2.0 | Matemáticas especializado |
+| UniMERNet (base) | no disponible | no disponible | PyTorch | Apache-2.0 | Reconocimiento de expresiones matemáticas |
 
-La comparativa refleja que este repositorio no aporta un modelo nuevo, sino un empaquetado reproducible de dos modelos existentes con cuantizaciones especificas.
+La ventaja del paquete es la integración de OCR y generación en un solo despliegue offline; sus alternativas cubren solo una de las dos mitades del problema.
 
 ## Limitaciones y advertencias
 
-- No es un modelo original: cualquier evaluacion de calidad debe hacerse sobre UniMERNet-small y DeepSeek-R1-Distill-Qwen-1.5B por separado.
-- No se documentan sesgos conocidos ni evaluaciones de alucinacion; el modelo de lenguaje de 1.5B es propenso a errores en razonamiento matematico complejo.
-- Longitud de contexto e idiomas soportados no declarados: no se puede garantizar cobertura multilingue ni conversaciones largas.
-- La licencia es mixta y requiere revisar `licenses/` para uso comercial; el campo `license: other` impide asumir MIT o Apache-2.0 de forma global.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion comunitaria; la verificacion de salida del pack ONNX la declara el propio autor.
-- La fecha de creacion (2026-11-18) es futura respecto a la mayoria de referencias; conviene confirmar la procedencia de los artefactos antes de usarlos en produccion.
-- Orientado a Android on-device; no hay soporte documentado para servidores, vLLM o TGI.
-- La cuantizacion INT8 del modelo de vision y Q4_K_M del LLM introducen perdida de precision no cuantificada en la model card.
+- No es un modelo entrenado por el autor: la calidad depende íntegramente de los modelos de terceros y de sus versiones fijadas.
+- El generador de 1.5B tiene capacidad limitada para matemáticas avanzadas (cálculo, demostraciones); es adecuado para nivel escolar, no universitario.
+- Riesgo de alucinación en pasos intermedios y en la transcripción LaTeX cuando la imagen es de baja calidad.
+- El OCR puede fallar con manuscritos muy irregulares, notación no estándar o tablas y matrices complejas.
+- La model card no declara idiomas soportados; el uso en castellano no está verificado.
+- Licencia mixta: conviene revisar `licenses/` antes de uso comercial; los tres componentes son MIT o Apache-2.0, pero el empaquetado se declara como `other`.
+- Sin soporte declarado de tool calling ni de agentes; no apto para pipelines que requieran function calling.
+- El repo tiene muy poca tracción (95 descargas, 0 likes) y fue creado en noviembre de 2026; no hay garantía de mantenimiento.
+- El rendimiento en dispositivos concretos no está documentado; la latencia real dependerá del SoC y de la RAM disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/prototypeguru/math-solution-models
-- Licencias del repositorio: https://huggingface.co/prototypeguru/math-solution-models/tree/main/licenses
-- UniMERNet (OpenDataLab, GitHub): https://github.com/opendatalab/unimernet
-- DeepSeek-R1-Distill-Qwen-1.5B (modelo base del pack AI Solver): no se proporciona enlace directo en la informacion disponible
-- Documentacion de llama.cpp: no disponible en la informacion proporcionada
-- Documentacion de ONNX Runtime: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/prototypeguru/math-solution-models
+- Licencias del paquete: https://huggingface.co/prototypeguru/math-solution-models/tree/main/licenses
+- UniMERNet (OpenDataLab): https://github.com/opendatalab/unimernet
+- Pix2Text MFD 1.5: https://huggingface.co/breezedeus/pix2text-mfd-1.5
+- DeepSeek-R1-Distill-Qwen-1.5B: no disponible en la información proporcionada (referenciado en la model card como modelo de DeepSeek, MIT)

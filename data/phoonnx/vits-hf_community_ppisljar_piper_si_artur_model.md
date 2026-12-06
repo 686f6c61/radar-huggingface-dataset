@@ -2,87 +2,95 @@
 
 ## Resumen
 
-`Phoonnx/vits-hf_community_ppisljar_piper_si_artur_model` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, distribuido en formato ONNX y empaquetado para su uso con la librería `phoonnx`, un motor de inferencia de voz del ecosistema de TigreGotico. El modelo proviene de una carpeta concreta (`hf_community__ppisljar__piper_si_artur__model`) del repositorio agregador `Phoonnx/phoonnx-vits`, que reúne voces Piper convertidas a ONNX. Por el nombre de la carpeta, se trata de una voz Piper derivada del trabajo de `ppisljar`, identificada como `si_artur`, presumiblemente una voz en esloveno.
+El modelo `Phoonnx/vits-hf_community_ppisljar_piper_si_artur_model` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por el proyecto Phoonnx en formato ONNX para su uso con su libreria de inferencia TTS. El modelo original fue entrenado por el usuario ppisljar bajo el identificador `ppisljar/piper_si_artur`, y esta version es un reempaquetado que anade la integracion con el ecosistema Phoonnx y su cadena de procesamiento de texto.
 
-El modelo resuelve el problema de convertir texto en audio de forma local y ligera: al estar exportado a ONNX y pesar alrededor de 0,1 GB en el repositorio, está pensado para inferencia en CPU o GPU de gama baja dentro de aplicaciones de escritorio, asistentes embebidos o pipelines de accesibilidad. Su relevancia es práctica más que investigadora: aporta una voz concreta a un catálogo de TTS reproducible y de licencia permisiva (MIT), lo que facilita su integración en productos.
+El modelo esta especializado en la sintesis de voz en esloveno (codigo `sl-SI`) y utiliza fonemas en alfabeto IPA generados mediante espeak-ng como entrada de texto. Esto lo hace adecuado para aplicaciones de sintesis de voz en esloveno dentro de entornos que ya utilizan el stack Phoonnx, especialmente en el contexto de asistentes de voz basados en OVOS (Open Voice OS).
 
-La información publicada es muy escasa: la model card no documenta idioma, arquitectura interna, datos de entrenamiento ni métricas de calidad. La ficha siguiente refleja únicamente lo que consta en la información disponible y marca explícitamente como "no disponible" todo aquello que el autor no ha especificado.
+La relevancia de este modelo radica en su caracter de recurso especializado para un idioma con poca representacion en el ecosistema TTS open source, empaquetado para un runtime ONNX ligero. No obstante, se trata de un modelo de nicho con un volumen de descargas muy bajo (98 descargas) y sin datos publicados de benchmarks o evaluacion de calidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variante Piper, exportada a ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantización | no disponible (distribución en ONNX; el repo pesa ~0,1 GB) |
-| Idiomas soportados | no disponible en la model card (el identificador `si` sugiere esloveno, sin confirmación oficial) |
-| Licencia | MIT |
-| Formato de pesos | ONNX (librería `phoonnx`) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en formato ONNX) |
+| Idiomas soportados | esloveno (`sl-SI`) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | ONNX |
+| Tamano del repositorio | 0,1 GB |
+| Entrada de texto | Fonemas espeak en alfabeto IPA |
+| Libreria de inferencia | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normales y un discriminador adversarial para el entrenamiento, junto con un generador de duración estocástico. Las voces Piper son variantes optimizadas de VITS pensadas para inferencia rápida y ligera, con un front-end fonético basado en espeak-ng. El modelo aquí distribuido es la exportación ONNX de una de esas voces, manteniendo las rutas de ficheros del repositorio de origen.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial multi-periodo para el entrenamiento. El modelo genera formas de onda de audio directamente a partir de fonemas, sin necesidad de un vocoder separado. Esta version concreta se distribuye en formato ONNX, lo que permite su ejecucion en multiples plataformas sin dependencia de frameworks de deep learning completos.
 
-No se dispone de información sobre el número de tokens o horas de audio empleadas en el entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste posteriores (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas específicas más allá de la propia conversión a ONNX para su uso con `phoonnx`. El repositorio de origen (`Phoonnx/phoonnx-vits`) es un espejo agregador de voces Piper de terceros, y la licencia se hereda por subcarpeta del proyecto original.
+No se dispone de informacion sobre el numero de parametros, el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino. El modelo original fue entrenado por ppisljar y posteriormente reempaquetado por Phoonnx. La entrada de texto se procesa mediante `scriptconv`, que normaliza el texto y lo convierte a fonemas IPA usando espeak-ng (o la implementacion espyak como alternativa).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada, generando audio en formato waveform.
-- Inferencia mediante ONNX, ejecutable con la librería `phoonnx` (https://github.com/TigreGotico/phoonnx).
-- Diseñado para despliegue ligero: el repositorio ocupa aproximadamente 0,1 GB.
-- Voz concreta identificada como `si_artur` (presumiblemente eslovena, según el prefijo `si`), sin confirmación documental.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
-- No se documentan capacidades multilingües; cada voz Piper está típicamente especializada en un único idioma.
-- No se documenta modo "thinking" ni capacidades especiales adicionales.
+- Sintesis de voz en esloveno (`sl-SI`) a partir de texto escrito.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Procesamiento de texto con normalizacion y conversion a fonemas IPA via espeak-ng.
+- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador mediante phoonnx.js (segun la documentacion del proyecto).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (es un modelo TTS puro).
+- No soporta otros idiomas distintos del esloveno.
 
 ## Casos de uso
 
-- Lectura de textos en aplicaciones de accesibilidad: el modelo puede convertir artículos, notificaciones o documentos en audio para usuarios con discapacidad visual, gracias a su formato ONNX ligero que permite ejecución local sin depender de servicios en la nube.
-- Asistentes de voz embebidos: al pesar ~0,1 GB y ejecutarse vía ONNX, puede integrarse en dispositivos de gama baja o aplicaciones de escritorio para respuestas habladas en tiempo real.
-- Generación de audiolibros o pódcasts automatizados: permite sintetizar grandes volúmenes de texto por lotes con una voz consistente, usando el motor `phoonnx` para orquestar la inferencia.
-- Sistemas de anuncios y megafonía: útil para generar avisos pregrabados o dinámicos en entornos como transporte, comercio o edificios públicos, donde se requiere una voz clara y reproducible.
-- Pruebas de integración en pipelines TTS: sirve como voz de referencia dentro de proyectos que evalúan distintas voces Piper convertidas a ONNX, al formar parte de un catálogo organizado por carpetas.
-- Localización de contenidos para esloveno: si se confirma el idioma, podría emplearse para doblar o narrar contenido dirigido a audiencias eslovenas en aplicaciones educativas o de ocio.
-- Prototipado rápido de interfaces conversacionales: desarrolladores que necesiten una voz funcional sin entrenar su propio modelo pueden usar esta exportación directamente con `phoonnx`.
+- Asistentes de voz en esloveno: el modelo puede integrarse en OVOS como modulo TTS para proporcionar respuestas habladas en esloveno en asistentes domesticos o aplicaciones de voz.
+- Lectura de textos en esloveno: sintesis de articulos, documentos o notificaciones para aplicaciones de accesibilidad o lectura automatizada.
+- Sistemas de anuncios automatizados: generacion de locuciones en esloveno para transporte publico, aeropuertos o comercios, gracias a la inferencia ligera en ONNX.
+- Prototipado rapido de interfaces de voz: al ejecutarse en CPU con ONNX y un tamano de repositorio de 0,1 GB, permite iterar rapidamente en el desarrollo de aplicaciones de voz sin infraestructura GPU.
+- Integracion en aplicaciones web: mediante phoonnx.js, el modelo puede ejecutarse en el navegador para sintesis de voz en esloveno sin backend.
+- Generacion de contenido audiovisual: produccion de narraciones en esloveno para videos, podcast o materiales educativos donde se requiera voz sintetica.
+- Pruebas de integracion continua: validacion de pipelines TTS en esloveno dentro de flujos de CI/CD para aplicaciones de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del repositorio (~0,1 GB) es plausible que requiera menos de 1 GB, pero no está documentado.
-- GPU recomendadas: no disponible; los modelos VITS/Piper suelen ejecutarse en CPU sin problema, pero el autor no especifica requisitos.
-- Compatibilidad con GPU de consumo: probable en cualquier GPU moderna e incluso en CPU, dado el tamaño reducido, aunque no confirmado por el autor.
-- Opciones de despliegue: la librería `phoonnx` (https://github.com/TigreGotico/phoonnx) y, por el formato ONNX, potencialmente ONNX Runtime u otros entornos compatibles con ONNX; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de un modelo ONNX de 0,1 GB, se espera que funcione en CPU sin GPU.
+- GPU recomendadas: no se requieren GPU para inferencia; cualquier CPU moderna deberia ser suficiente.
+- Cabe en GPU consumer: si, aunque no es necesario; el modelo es muy ligero.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamaño | Idiomas | Licencia | Formato |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Tamano |
 |---|---|---|---|---|---|
-| Phoonnx/vits-hf_community_ppisljar_piper_si_artur_model | VITS (Piper) | ~0,1 GB (repo) | no disponible | MIT | ONNX |
-| Otras voces de Phoonnx/phoonnx-vits | VITS (Piper) | variable por voz | variable por voz | según subcarpeta | ONNX |
-| Piper TTS (rhasspy/piper) | VITS | variable por voz | múltiples | MIT (mayoritariamente) | ONNX |
-| Coqui TTS (VITS y otros) | VITS / otros | variable | múltiples | MPL-2.0 / otras | varios |
+| `Phoonnx/vits-hf_community_ppisljar_piper_si_artur_model` | VITS | esloveno (sl-SI) | cc-by-4.0 | ONNX | 0,1 GB |
+| `ppisljar/piper_si_artur` (upstream) | VITS | esloveno (sl-SI) | cc-by-4.0 | Piper | no disponible |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | variable | ONNX | variable |
 
-La comparación se limita a alternativas del mismo ecosistema (Piper/VITS) porque no se dispone de datos de rendimiento de este modelo concreto que permitan contrastarlo con sistemas TTS de mayor escala.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el idioma soportado; el identificador `si` sugiere esloveno, pero no está confirmado oficialmente.
-- No hay información sobre sesgos, calidad de la voz, naturalidad ni robustez ante textos complejos.
-- Riesgo de alucinación o pronunciación incorrecta inherente a los sistemas TTS, especialmente con nombres propios, siglas o números; no cuantificado por el autor.
-- La licencia MIT se hereda del repositorio de origen, pero la propia model card advierte que otras voces del mismo repositorio tienen licencias distintas ("Licenses follow the originals per subfolder"); conviene verificar la carpeta concreta antes de un uso comercial.
-- El modelo no define identificadores de voz propios en `phoonnx`; según la model card, "Voices of other repositories use these files", lo que implica una integración indirecta y posible dependencia de otros repositorios.
-- No se documentan limitaciones de longitud de texto, aunque los modelos VITS/Piper suelen procesar fragmentos cortos y requieren segmentación previa.
-- Ausencia total de métricas de calidad (MOS, WER) que permitan evaluar su idoneidad en producción.
+- Modelo especializado exclusivamente en esloveno (`sl-SI`); no soporta otros idiomas.
+- Requiere espeak-ng instalado para la generacion de fonemas; sin el, la calidad de sintesis puede degradarse.
+- La implementacion alternativa espyak puede producir fonemas distintos a espeak-ng, causando errores de pronunciacion en algunas palabras.
+- No se dispone de informacion sobre sesgos en la voz generada ni sobre la diversidad de hablantes del dataset de entrenamiento.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero la sintesis puede producir pronunciaciones incorrectas en palabras fuera del vocabulario de entrenamiento.
+- La licencia cc-by-4.0 permite uso comercial con atribucion; es necesario citar al autor original (ppisljar) y respetar los terminos de la licencia.
+- Volumen de descargas muy bajo (98) y ausencia de likes, lo que sugiere poca validacion por parte de la comunidad.
+- No hay datos publicados sobre calidad de sintesis (MOS, intelligibility) ni benchmarks objetivos.
+- El modelo esta empaquetado para phoonnx; su uso fuera de este ecosistema requiere conversion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_ppisljar_piper_si_artur_model
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Motor phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en la licencia): https://github.com/michsethowusu/kasanoma
+- [Hugging Face: Phoonnx/vits-hf_community_ppisljar_piper_si_artur_model](https://huggingface.co/Phoonnx/vits-hf_community_ppisljar_piper_si_artur_model)
+- [Modelo upstream: ppisljar/piper_si_artur](https://huggingface.co/ppisljar/piper_si_artur)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Repositorio phoonnx.js](https://github.com/TigreGotico/phoonnx.js)
+- [Demo de phoonnx.js](https://tigregotico.pt/demo)
+- [Coleccion VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)

@@ -26,13 +26,13 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 81,
+  "likes": 1,
+  "downloads_30d": 955,
   "trending_score": 0,
   "parameters": 55964637075,
   "parameters_human": "55.96B",
-  "storage_bytes": 88583260052,
-  "storage_human": "88.6 GB",
+  "storage_bytes": 30434453445,
+  "storage_human": "30.4 GB",
   "context_length": null,
   "base_model": "Duckets/Qwen4-35B-A3B-MLX-mxfp4, RadixArk/Qwen4-35B-A3B-Dflash2",
   "formats": [

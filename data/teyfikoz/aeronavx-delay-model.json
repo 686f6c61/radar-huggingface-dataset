@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "teyfikoz/aeronavx-delay-model",
+  "slug": "teyfikoz-aeronavx-delay-model",
+  "author": "teyfikoz",
+  "url": "https://huggingface.co/teyfikoz/aeronavx-delay-model",
+  "created_at": "2026-12-05T21:09:46.000Z",
+  "updated_at": "2026-12-05T21:09:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "aeronavx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "aeronavx",
+    "onnx",
+    "aviation",
+    "delay-prediction",
+    "tabular",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 806239,
+  "storage_human": "806239 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "than born became states including american - Stanford University",
+      "url": "https://downloads.cs.stanford.edu/nlp/data/jiwei/data/vocab_wiki.txt",
+      "snippet": "... model remained countries completed studies sports academy middle coach paul ... delay eighteen mythology fat goddess liga armstrong circular grande ..."
+    },
+    {
+      "title": "AeroFlux: From Flight Delay Prediction to a Cyber-Physical ...",
+      "url": "http://go/v1/AWSF1iXvwjiVaxR95AGXfYFWPPRAanKSYLWkmrSMgaGeeg1e6FX2_mx9KXSqmbwoc0XuxIZCLoH4Xp6htZZZOlYv8-E9R9ptJILasnrmfg1cIiTMdgvP6BrEosp57xwuv0SDbNOBYe9ZZl_keu5mFdBfMGNin-wezzJrdNWjhMFsSwYz1tqSl4vd8_CrRmRCLWFHJxU-YfAkRaVemMZ6YP2e4FMT6G7kw50QCA",
+      "snippet": "Unlike single-flight models, AeroFlux encodes the full operational history of the aircraft, capturing the cascading nature of delay propagation across the network."
+    }
+  ]
+}

@@ -2,48 +2,53 @@
 
 ## Resumen
 
-glowtts-coqui-tr-common-voice-glow-tts es un modelo de sintesis de voz (text-to-speech) publicado por Phoonnx en Hugging Face, extraido como subcarpeta del repositorio agregado `Phoonnx/phoonnx-glowtts`. Se trata de un modelo GlowTTS, la arquitectura de sintesis acustica no autorregresiva basada en normalizing flows desarrollada originalmente por Coqui, adaptada al turco y entrenada presumiblemente sobre el corpus Common Voice. El modelo se distribuye en formato ONNX para su uso dentro del ecosistema phoonnx, una libreria de inferencia TTS orientada a voces empaquetadas y desplegables.
+Glow-TTS para turco (`tr-TR`) empaquetado en formato ONNX por Phoonnx a partir del modelo original de Coqui (`tts_models--tr--common-voice--glow-tts`, release v0.6.1). No es un modelo de lenguaje, sino un sistema de síntesis de voz texto-a-audio basado en la arquitectura Glow-TTS, un modelo de flujo generativo que transforma texto en espectrogramas mel y delega la generación de la forma de onda a un vocoder HiFi-GAN (`hifigan-tr_tr-common`). El repositorio pesa aproximadamente 0,1 GB.
 
-El modelo resuelve la conversion de texto a mel-espectrograma en turco, un idioma con relativamente pocos recursos TTS de calidad comparado con ingles o espanol. Su relevancia es practica: permite a desarrolladores anadir sintesis de voz en turco a aplicaciones mediante ONNX Runtime, sin depender de frameworks pesados de entrenamiento. El repositorio ocupa apenas 0,1 GB, lo que sugiere un modelo compacto adecuado para despliegue en CPU o GPUs modestas.
+Su relevancia es práctica: permite ejecutar TTS en turco de forma local y sin dependencias de servicios en la nube, mediante la librería `phoonnx` y su integración con el ecosistema OVOS (Open Voice OS). El modelo está entrenado sobre el corpus Common Voice en turco y usa una entrada puramente a nivel de grafemas (caracteres), sin fonemización compleja, lo que simplifica el pipeline.
 
-La informacion publicada es muy limitada: la model card es practicamente un stub que solo indica la licencia (`other`), la libreria (`phoonnx`) y el identificador de voz (`coqui-tr-common-voice-glow-tts`). No se documentan parametros, contexto, composicion del dataset ni resultados de evaluacion.
+La licencia declarada es MIT, lo que facilita su uso comercial y su redistribución. El modelo tiene un interés limitado para investigadores en IA generativa de texto, pero es relevante para desarrolladores que necesiten un motor TTS ligero, determinista y de bajo coste computacional para turco en asistentes de voz o aplicaciones de accesibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (normalizing flows, no autorregresiva, text-to-speech) |
+| Arquitectura | Glow-TTS (modelo de flujo normalizador para síntesis texto-a-espectrograma) + vocoder HiFi-GAN |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; cuantizacion no documentada) |
-| Idiomas soportados | turco (inferido del identificador `coqui-tr-common-voice`) |
-| Licencia | other (sin licencia concreta nombrada en la model card) |
-| Formato de pesos | ONNX |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada a nivel de caracteres) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | turco (`tr-TR`) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (empaquetado para `phoonnx`); vocoder HiFi-GAN asociado |
+| Entrada de texto | caracteres (grafemas) mediante `GraphemePhonemizer` de `scriptconv` |
+| Vocoder | `hifigan-tr_tr-common` |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria | `phoonnx` (Python; plugin `ovos-tts-plugin-phoonnx` para OVOS) |
 
 ## Arquitectura y entrenamiento
 
-GlowTTS es una arquitectura de sintesis acustica que combina un encoder de texto con una red de normalizing flows (Glow) para transformar una distribucion latente en mel-espectrogramas, evitando la generacion autorregresiva y permitiendo sintesis paralela. La variante Coqui de GlowTTS incorpora un duration predictor para alineamiento implicito, lo que simplifica el pipeline frente a modelos tipo Tacotron.
+Glow-TTS es un modelo de flujo generativo (normalizing flow) que aprende una correspondencia biyectiva entre la distribución de espectrogramas mel y una distribución latente gaussiana, condicionada por la representación del texto. A diferencia de los modelos autorregresivos tipo Tacotron, permite síntesis paralela y por tanto inferencia rápida y determinista. La alineación texto-audio se obtiene mediante búsqueda monotónica (monotonic alignment search) durante el entrenamiento, sin necesidad de alineamientos explícitos.
 
-No hay informacion publicada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset (aunque el nombre sugiere Common Voice turco), ni sobre si se aplicaron tecnicas de fine-tuning adicionales. Tampoco se documentan innovaciones tecnicas especificas de esta instancia. El modelo se exporta a ONNX para inferencia via phoonnx, lo que implica que la grafo computacional esta congelado para despliegue.
+El modelo original fue entrenado por Coqui sobre el corpus Common Voice en turco. La model card no detalla el número de tokens, horas de audio, ni si se aplicaron técnicas de ajuste fino adicionales. La entrada es a nivel de caracteres (grafemas turcos), sin conversión fonética, lo que reduce la complejidad del front-end pero puede limitar la precisión en palabras con pronunciación irregular. El vocoder HiFi-GAN asociado convierte el espectrograma mel en forma de onda; `phoonnx` lo descarga automáticamente junto con la voz.
 
 ## Capacidades
 
-- Sintesis de voz en turco a partir de texto de entrada, generando mel-espectrogramas que requieren un vocoder externo para producir audio final.
-- Inferencia no autorregresiva, lo que permite sintesis paralela y latencias potencialmente bajas.
-- Integracion con la libreria phoonnx mediante el identificador de voz `coqui-tr-common-voice-glow-tts`.
-- Ejecucion via ONNX Runtime, compatible con CPU y GPU.
-- No se documentan capacidades de control de prosodia, emocion, multi-hablante ni clonacion de voz.
-- No soporta tool calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
+- Síntesis de voz texto-a-audio en turco (`tr-TR`).
+- Entrada a nivel de caracteres (grafemas), sin fonemización explícita.
+- Generación de espectrogramas mel seguida de vocoderización HiFi-GAN.
+- Ejecución local en CPU o GPU mediante ONNX Runtime (a través de `phoonnx`).
+- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Normalización de texto delegada a `scriptconv` (`GraphemePhonemizer`).
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un motor TTS.
 
 ## Casos de uso
 
-- Locucion de contenido en turco para blogs o articulos: el modelo permite convertir texto en audio para audiolibros o versiones leidas de articulos tecnicos, usando el pipeline phoonnx con un vocoder compatible.
-- Accesibilidad web: integracion en aplicaciones que necesiten leer contenido en turco para usuarios con discapacidad visual, aprovechando el bajo tamano del modelo (0,1 GB) para despliegue en servidor modesto.
-- Anuncios y avisos automatizados en turco: generacion de locuciones para sistemas de megafonia o notificaciones, donde la latencia de un modelo no autorregresivo como GlowTTS es ventajosa.
-- Prototipado rapido de interfaces de voz: al estar en ONNX y empaquetado en phoonnx, permite montar una demo TTS en turco sin entrenamiento previo ni infraestructura GPU dedicada.
-- Preprocesado para sistemas de subtitulado o doblaje: generacion de pistas de voz sintetica en turco para pruebas de pipelines de audio antes de contratar locucion humana.
-- Investigacion en TTS de bajos recursos: servir como linea base GlowTTS en turco para comparar con modelos más modernos (VITS, FastSpeech 2) en experimentos academicos.
+- Asistentes de voz locales en turco: integrar la voz `coqui-tr-common-voice-glow-tts` en OVOS o en un asistente propio para leer respuestas generadas por un LLM en turco, con inferencia en local y sin coste por petición.
+- Accesibilidad y lectura de pantalla: convertir texto de aplicaciones, documentos o notificaciones a audio en turco para usuarios con discapacidad visual, aprovechando el tamaño reducido del modelo (~0,1 GB) para ejecutarlo en dispositivos modestos.
+- Sistemas de anuncios y avisos automatizados: generar mensajes de voz dinámicos (transporte, comercio, domótica) en turco, donde la síntesis paralela de Glow-TTS ofrece baja latencia.
+- Audiolibros y contenido pregrabado por lotes: sintetizar grandes volúmenes de texto turco en pipelines offline, con salida WAV mediante `voice.synthesize_wav`.
+- Prototipado de interfaces conversacionales: disponer de una voz turca funcional y ligera para pruebas de UX de chatbots o IVR antes de invertir en voces comerciales.
+- Investigación en TTS: usar el modelo como línea base reproducible (licencia MIT, pesos ONNX) para comparar con voces neuronales más modernas en turco o para estudiar el impacto del front-end a nivel de grafemas.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; por el tamano del repo (0,1 GB) se espera un modelo compacto que cabe holgadamente en GPUs consumer de gama baja (4-6 GB) e incluso en CPU.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (RTX 3060, RTX 4090, A100, H100); el cuello de botella probablemente sea el vocoder, no el modelo acustico.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 4 GB de VRAM, aunque el dato no esta confirmado.
-- Opciones de despliegue: ONNX Runtime (via phoonnx); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la model card; por el tamaño del repositorio (~0,1 GB) y la arquitectura Glow-TTS + HiFi-GAN, la inferencia es viable en CPU sin GPU dedicada.
+- GPU recomendadas: no especificadas por el autor; cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) puede acelerar la inferencia, aunque no es requisito.
+- GPU de consumo: el modelo está pensado para ejecutarse en entornos de bajos recursos; cabe en cualquier equipo con unos cientos de MB de RAM disponibles.
+- Despliegue: `phoonnx` (Python) con ONNX Runtime; plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Idioma | Arquitectura | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| glowtts-coqui-tr-common-voice-glow-tts | no disponible | no aplica | no disponible | other | Hugging Face (Phoonnx) |
-| Coqui TTS (GlowTTS original) | no disponible | no aplica | no disponible | MPL-2.0 (Coqui) | GitHub / PyPI |
-| VITS (variantes turcas comunitarias) | no disponible | no aplica | no disponible | variable | Hugging Face (comunidad) |
-| Piper TTS (voces turcas) | no disponible | no aplica | no disponible | MIT (Piper) | GitHub / Hugging Face |
+| Phoonnx glowtts-coqui-tr-common-voice-glow-tts | Turco (`tr-TR`) | Glow-TTS + HiFi-GAN | ~0,1 GB | MIT | ONNX |
+| Coqui `tts_models--tr--common-voice--glow-tts` (original) | Turco | Glow-TTS + HiFi-GAN | no disponible | MIT | Checkpoint PyTorch |
+| Otras voces Glow-TTS empaquetadas por Phoonnx (colección) | Varios | Glow-TTS + HiFi-GAN | variable | MIT (según origen) | ONNX |
 
-La comparacion cuantitativa no es posible con la informacion disponible; solo se puede contrastar la familia arquitectonica (GlowTTS frente a VITS o Piper) y el formato de distribucion (ONNX frente a checkpoints PyTorch).
+No se dispone de datos de benchmarks que permitan comparar el rendimiento objetivo frente a alternativas como VITS o modelos TTS neuronales más recientes en turco.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica una licencia concreta (`other`), lo que impide confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de usarlo en produccion.
-- No hay informacion sobre sesgos del dataset de entrenamiento (presumiblemente Common Voice turco), que puede reflejar desequilibrios de acento, genero o registro.
-- Riesgo de artefactos y errores de pronunciacion en palabras poco frecuentes, nombres propios y numeros, habitual en modelos GlowTTS entrenados con corpus limitados.
-- La calidad final del audio depende del vocoder utilizado; el modelo solo genera mel-espectrogramas, no audio.
-- No se documentan limitaciones de contexto ni de idioma, pero el identificador sugiere que solo esta entrenado para turco.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- Fecha de creacion registrada como 2026-11-14, dato anomalo que conviene verificar antes de citar el modelo.
+- Solo soporta turco (`tr-TR`); no es multilingüe.
+- Entrada a nivel de grafemas: puede producir pronunciaciones incorrectas en palabras extranjeras, siglas o excepciones ortográficas del turco.
+- Calidad de voz dependiente del corpus Common Voice (audio de voluntarios, posible ruido y desequilibrio de hablantes); no se documenta control de hablante ni emociones.
+- No se publican métricas objetivas (MOS, WER) ni benchmarks; la evaluación cualitativa queda a cargo del usuario.
+- Riesgo de artefactos o prosodia plana en textos largos o con puntuación atípica; conviene dividir el texto en frases.
+- Licencia MIT declarada por el upstream Coqui; verificar la procedencia de los datos de Common Voice para usos comerciales concretos.
+- Modelo sin mantenimiento aparente por parte de Coqui (proyecto archivado); el empaquetado depende de Phoonnx y de `scriptconv`.
+- No apto para clonación de voz ni para síntesis expresiva; es un TTS de propósito general y determinista.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-tr-common-voice-glow-tts
-- Repositorio agregado de voces: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-tr-common-voice-glow-tts
+- Modelo original de Coqui (release v0.6.1): https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--tr--common-voice--glow-tts.zip
+- Vocoder HiFi-GAN asociado: https://huggingface.co/Phoonnx/hifigan-tr_tr-common
+- Colección Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv

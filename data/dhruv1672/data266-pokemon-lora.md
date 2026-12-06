@@ -2,113 +2,128 @@
 
 ## Resumen
 
-`dhruv1672/data266-pokemon-lora` es un adaptador LoRA para Stable Diffusion 1.5 desarrollado por Dhruv Patel (Team 28) como parte del curso DATA 266, Lab 2, Parte 2. Se trata de un ajuste fino de las capas de atencion del UNet de Stable Diffusion 1.5 orientado a generar ilustraciones con estetica de Pokemon, entrenado sobre el conjunto `reach-vb/pokemon-blip-captions` con leyendas generadas por BLIP. No es un modelo de lenguaje: es un adaptador de difusion texto-a-imagen que se carga sobre el checkpoint base `stable-diffusion-v1-5/stable-diffusion-v1-5`.
+data266-pokemon-lora es un adaptador LoRA para Stable Diffusion 1.5 desarrollado por Dhruv Patel (Team 28) como parte del laboratorio DATA 266. Se trata de un ajuste fino ligero que modifica las capas de atencion del UNet de Stable Diffusion 1.5 para especializarlo en la generacion de ilustraciones con estilo Pokemon. No es un modelo de lenguaje ni un modelo de razonamiento: es un adaptador de difusion texto-a-imagen que se carga sobre los pesos congelados del modelo base.
 
-La version publicada es la v2.0, resultado de un barrido sistematico sobre rango (4 a 128) y alpha, con 4000 pasos de entrenamiento, decaimiento coseno, EMA y min-SNR. El run final seleccionado es `lora_r16_a16`, con 3.188.736 parametros entrenables, elegido entre los dos finalistas por menor KID en el conjunto de test (0,02923 frente a 0,03787 del r4_a4 y 0,06483 del modelo base). El repositorio ocupa 0,2 GB e incluye los distintos runs del barrido accesibles mediante subcarpetas.
+El adaptador resuelve el problema de la especializacion estilistica con un coste computacional minimo: el run final (lora_r64_a64) entrena 12.754.944 parametros sobre un UNet de aproximadamente 860 millones, es decir, en torno al 1,5 % del total. El repositorio ocupa 0,4 GB e incluye varios runs de un barrido sistematico sobre rango y alpha, lo que lo convierte en un ejemplo didactico de experimentacion reproducible con LoRA.
 
-Su relevancia es limitada y acotada: se trata de un trabajo academico con 833 imagenes de entrenamiento tras limpieza, sin evaluacion humana completa en el momento de la publicacion y con restricciones de licencia que impiden el uso comercial. Resulta util como referencia metodologica de ajuste fino de LoRA en difusion y como ejemplo de barrido de hiperparametros con metricas KID y CLIP, mas que como modelo de produccion.
+Es relevante ahora por dos motivos. Primero, documenta de forma transparente un proceso completo de seleccion de hiperparametros con metricas objetivas (KID, CLIP score, LPIPS) y evaluacion humana a ciegas. Segundo, expone con honestidad las limitaciones tipicas de los adaptadores entrenados con captions automaticas cortas: buena captura de estilo, control de prompt moderado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA sobre UNet de Stable Diffusion 1.5 (difusion latente, transformer convolucional) |
-| Parametros totales | 3.188.736 parametros entrenables (run final `lora_r16_a16`); el modelo base SD 1.5 no se contabiliza en el adaptador |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo texto-a-imagen; prompt de hasta 77 tokens por el tokenizador CLIP de SD 1.5) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en el formato nativo de diffusers; el base admite fp16 y cuantizaciones de la comunidad) |
-| Idiomas soportados | no disponible (las leyendas de entrenamiento estan en ingles) |
-| Licencia | CreativeML OpenRAIL-M (heredada del modelo base); el dataset declara CC-BY-NC-SA-4.0 |
-| Formato de pesos | safetensors de diffusers (adaptadores LoRA, revisiones `v2.0` y subcarpetas `runs/<run>`) |
+| Parametros totales | 12.754.944 parametros entrenables en el run final (lora_r64_a64); el modelo base SD 1.5 tiene aproximadamente 860 M en el UNet |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen); el encoder de texto CLIP admite hasta 77 tokens |
+| Tipos de cuantizacion | no disponible en la model card; el ejemplo usa float16 |
+| Idiomas soportados | no disponible; las captions de entrenamiento estan en ingles |
+| Licencia | CreativeML OpenRAIL-M (heredada del modelo base) |
+| Formato de pesos | safetensors de diffusers (adaptadores LoRA), cargables con `load_lora_weights` |
+| Modelo base | stable-diffusion-v1-5/stable-diffusion-v1-5 (revision 451f4fe16113) |
+| Resolucion de entrenamiento | 512 px |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA sobre las capas de atencion del UNet de Stable Diffusion 1.5, fijado en la revision `451f4fe16113` y resuelto a 512 px. Cada run del barrido entrena durante 4000 pasos con batch efectivo 4 x 1, optimizador AdamW, learning rate 0,0001 con decaimiento coseno tras 200 pasos de warm-up, EMA con decaimiento 0,999, min-SNR con gamma 5,0, caption dropout de 0,1, volteo horizontal y precision mixta. Los pesos publicados son los de EMA. La configuracion exacta esta en `experiment.yaml`.
+El adaptador aplica descomposicion de bajo rango (LoRA) sobre las capas de atencion del UNet de Stable Diffusion 1.5, manteniendo congelados los pesos originales. El run publicado en la etiqueta v2.1 corresponde a lora_r64_a64: rango 64, alpha 64, con 12.754.944 parametros entrenables. El barrido completo explora rangos [4, 8, 16, 32, 64, 128] y distintas combinaciones de alpha, con ocho runs registrados en la model card.
 
-El barrido cubre rangos [4, 8, 16, 32, 64, 128] y distintos valores de alpha. Los resultados de validacion muestran que el rango 4 con alpha 4 obtiene el mejor KID (0,03969) y que el r16_a16 queda ligeramente por detras (0,05003) pero con mejor CLIP (30,966 frente a 31,587 del r4_a4 en validacion). Los runs de rango alto (32, 64, 128) degradan el KID de forma monotona (hasta 0,09436 en r128_a128) sin mejora proporcional de CLIP. El coste computacional es bajo: entre 0,22 y 0,27 GPU-horas por run y un pico de 6,87 a 7,44 GiB en A100-SXM4-40GB con PyTorch limitado a 15 GiB.
+Todos los runs comparten configuracion: 4000 pasos, batch efectivo 4x1, optimizador AdamW, learning rate 0,0001 con decaimiento coseno tras 200 pasos de calentamiento, EMA con decaimiento 0,999, min-SNR gamma 5.0, caption dropout 0.1, volteo horizontal y precision mixta. Los pesos publicados son los del EMA. El dataset es `reach-vb/pokemon-blip-captions` en la revision 3790f29981f7: 833 imagenes tras limpieza, divididas en 685 de entrenamiento, 64 de validacion y 84 de prueba con semilla 266; las copias recoloreadas de una misma ilustracion se mantienen en el mismo lado de la particion para evitar fuga de datos.
 
-Los datos provienen de `reach-vb/pokemon-blip-captions` en la revision `3790f29981f7`: 833 imagenes tras limpieza, divididas en 685 de entrenamiento, 64 de validacion y 84 de test (semilla 266). Las copias recoloreadas del mismo artwork se mantienen en el mismo lado del split para evitar fuga de datos.
+La innovacion metodologica destacable no esta en la arquitectura sino en el protocolo: barrido sistematico con seleccion por KID en validacion, verificacion en test con 20 prompts fijos y dos semillas, y evaluacion humana a ciegas con 25 pares contra el modelo base y tres evaluadores. La version v2.0 se descarto porque las imagenes bloqueadas por el safety checker se puntuaban como si fueran muestras validas, sesgando el ranking hacia rangos altos.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con estetica de ilustracion Pokemon sobre Stable Diffusion 1.5.
-- Control de estilo mediante prompt en ingles; el adaptador aprende principalmente el estilo de dibujo mas que el control preciso de contenido.
-- Compatible con el pipeline `StableDiffusionPipeline` de diffusers mediante `load_lora_weights`.
-- Seleccion de runs del barrido mediante `revision="v2.0"` y `subfolder="runs/<run name>"`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
-- No soporta vision ni audio de entrada; es un modelo de generacion visual.
-- Capacidades multilingues: no disponibles; el texto de entrenamiento esta en ingles.
+- Generacion de imagenes texto-a-imagen con estilo de ilustracion Pokemon sobre Stable Diffusion 1.5.
+- Transferencia de estilo: reproduce paletas, contornos y acabado propios del arte Pokemon.
+- Composicion de criaturas nuevas a partir de descripciones textuales breves en ingles.
+- Compatibilidad con el ecosistema diffusers: carga mediante `load_lora_weights`, con soporte de revisiones y subcarpetas por run.
+- Posibilidad de combinar con otros LoRA o con el modelo base para modular la intensidad del estilo.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No tiene capacidades multilingues verificadas; las captions de entrenamiento estan en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Prototipado de arte conceptual con estetica Pokemon: util para generar bocetos rapidos de criaturas sobre fondo blanco, que es el dominio exacto de entrenamiento (una criatura, fondo blanco), con 30 pasos DDIM y guidance 7.5.
-- Docencia y practicas de ajuste fino de difusion: el repositorio incluye el barrido completo con hiperparametros, metricas y configuracion, lo que lo convierte en material de referencia para ensenar LoRA, EMA, min-SNR y evaluacion con KID y CLIP.
-- Experimentacion con barridos de rango y alpha: permite reproducir la comparativa entre runs (r4_a4, r8_a8, r16_a16, r32_a32, r64_a64, r128_a128) cargando cada subcarpeta y midiendo KID/CLIP con los mismos prompts y semillas.
-- Generacion de assets para proyectos no comerciales de fan art: dado que la licencia del dataset es CC-BY-NC-SA-4.0 y los personajes pertenecen a sus titulares, solo es apto para coursework y uso no comercial.
-- Comparacion de tecnicas de regularizacion en difusion: el uso de min-SNR gamma 5.0, caption dropout 0.1 y EMA permite estudiar su efecto sobre KID y diversidad (LPIPS) en un conjunto pequeno y controlado.
-- Base para experimentos de destilacion o merge de LoRAs: al ser un adaptador pequeno (3,2 M parametros en el run final), se puede combinar con otros adaptadores de estilo para estudiar interacciones, siempre dentro de los limites de licencia.
+- Prototipado de arte conceptual para videojuegos: generar bocetos de criaturas con estetica Pokemon para iterar rapidamente sobre direccion artistica antes de encargar ilustracion final.
+- Docencia y experimentacion con LoRA: el repositorio incluye configuracion exacta, barrido de hiperparametros y metricas, lo que lo convierte en material de referencia para ensenar ajuste fino eficiente en difusion.
+- Generacion de assets para proyectos personales no comerciales: avatares, ilustraciones para mods o fan art, dado que la licencia y los derechos de los personajes restringen el uso comercial.
+- Investigacion en evaluacion de modelos generativos: los resultados de KID, CLIP score y LPIPS con protocolo fijo permiten reproducir comparaciones metodologicas.
+- Pruebas de pipelines de inferencia con adaptadores: util para validar integraciones de diffusers, gestion de revisiones y carga selectiva de subcarpetas en entornos de CI.
+- Generacion de variaciones estilisticas controladas: combinando el adaptador con prompts y semillas fijas se pueden producir conjuntos coherentes de imagenes para estudios de percepcion visual.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion del barrido (imagenes de validacion unicamente):
+Resultados de validacion del barrido (solo imagenes de validacion):
 
-| Run | Rango | Alpha | Parametros entrenables | GPU-horas | Pico GPU (GiB) | val_kid | val_clip |
-|---|---|---|---|---|---|---|---|
-| lora_r4_a4 | 4 | 4 | 797.184 | 0,2262 | 6,874 | 0,03969 | 31,587 |
-| lora_r4_a8 | 4 | 8 | 797.184 | 0,2279 | 6,874 | 0,04085 | 33,18 |
-| lora_r16_a16 | 16 | 16 | 3.188.736 | 0,2305 | 6,928 | 0,05003 | 30,966 |
-| lora_r64_a64 | 64 | 64 | 12.754.944 | 0,2223 | 7,15 | 0,05143 | 30,055 |
-| lora_r8_a8 | 8 | 8 | 1.594.368 | 0,2717 | 6,892 | 0,05355 | 31,244 |
-| lora_r32_a32 | 32 | 32 | 6.377.472 | 0,2201 | 7,001 | 0,06099 | 30,517 |
-| lora_r128_a128 | 128 | 128 | 25.509.888 | 0,2221 | 7,443 | 0,09436 | 29,468 |
-| lora_r4_a2 | 4 | 2 | 797.184 | 0,2266 | 6,874 | 0,21961 | 25,198 |
+| Run | Rango | Alpha | Parametros entrenables | GPU-horas | Pico GPU (GiB) | val_kid | val_clip | val_flagged | Finalista |
+|---|---|---|---|---|---|---|---|---|---|
+| lora_r128_a128 | 128 | 128 | 25.509.888 | 0,2221 | 7,443 | 0,01655 | 31,856 | 19 | Si |
+| lora_r64_a64 | 64 | 64 | 12.754.944 | 0,2223 | 7,150 | 0,01805 | 31,733 | 13 | Si |
+| lora_r4_a4 | 4 | 4 | 797.184 | 0,2262 | 6,874 | 0,02197 | 32,841 | 9 | No |
+| lora_r128_a64 | 128 | 64 | 25.509.888 | 0,2333 | 7,443 | 0,02242 | 27,641 | 42 | No |
+| lora_r8_a8 | 8 | 8 | 1.594.368 | 0,2717 | 6,892 | 0,02490 | 32,810 | 11 | No |
+| lora_r32_a32 | 32 | 32 | 6.377.472 | 0,2201 | 7,001 | 0,02517 | 32,349 | 13 | No |
+| lora_r16_a16 | 16 | 16 | 3.188.736 | 0,2305 | 6,928 | 0,02523 | 32,484 | 11 | No |
+| lora_r128_a256 | 128 | 256 | 25.509.888 | 0,2340 | 7,443 | 0,03134 | 32,999 | 6 | No |
 
-Resultados en test (20 prompts fijos, semillas 0 y 1, DDIM 30 pasos, guidance 7.5):
+Resultados en test (20 prompts fijos, semillas 0 y 1, DDIM 30 pasos, guidance 7,5):
 
-| Modelo | kid | kid_std | clip_score | lpips_diversity | nsfw_flags |
-|---|---|---|---|---|---|
-| base | 0,06483 | 0,00832 | 33,22 | 0,8412 | 0 |
-| lora_r4_a4 | 0,03787 | 0,0069 | 32,011 | 0,7861 | 2 |
-| lora_r16_a16 | 0,02923 | 0,00552 | 31,865 | 0,782 | 2 |
+| Modelo | kid | kid_std | clip_score | lpips_diversity | nsfw_flags | Imagenes puntuadas |
+|---|---|---|---|---|---|---|
+| base | 0,06483 | 0,00832 | 33,22 | 0,8412 | 0 | 40 |
+| lora_r128_a128 | 0,02356 | 0,00590 | 32,024 | 0,7496 | 5 | 35 |
+| lora_r64_a64 | 0,02031 | 0,00574 | 31,686 | 0,7487 | 6 | 34 |
 
-El KID se calcula con solo 20 imagenes generadas por modelo, por lo que es ruidoso. La evaluacion humana a ciegas no estaba terminada en el momento de la publicacion de esta version.
+Evaluacion humana a ciegas (25 pares, modelo final frente a base, mismo prompt y semilla, orden aleatorizado):
+
+| Evaluador | Prefiere el modelo final: estilo | Prefiere el modelo final: ajuste al prompt |
+|---|---|---|
+| Dhruv | 22 / 25 | 14 / 25 |
+| Rishitha | 18 / 25 | 18 / 25 |
+| Evaluador 3 (externo) | 19 / 25 | 14 / 25 |
+| Todos | 59 / 75 (78,7 %) | 46 / 75 (61,3 %) |
+
+El KID se calcula con un maximo de 20 imagenes generadas por modelo, por lo que es ruidoso. Las imagenes bloqueadas por el safety checker se contabilizan en `nsfw_flags` y se excluyen de todas las metricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador anade un coste marginal sobre Stable Diffusion 1.5; el entrenamiento se midio con un pico de 6,87 a 7,44 GiB en A100-SXM4-40GB con PyTorch limitado a 15 GiB.
-- GPU recomendadas para entrenamiento: NVIDIA A100-SXM4-40GB (configuracion usada en el barrido); cualquier GPU con al menos 8 GiB para inferencia en fp16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GiB o mas (RTX 3060 Ti, RTX 3070, RTX 4060 Ti 16 GB, RTX 4090) ejecutando SD 1.5 en fp16.
-- Opciones de despliegue: `diffusers` con `StableDiffusionPipeline` y `load_lora_weights`; tambien es compatible con WebUI de Automatic1111 y ComfyUI mediante carga de LoRA, aunque no se documenta explicitamente en la model card.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el coste de entrenamiento fue de 0,22 a 0,27 GPU-horas por run.
+- VRAM para inferencia: el modelo base SD 1.5 en float16 ocupa aproximadamente 4 GB; el adaptador anade unos 25 MB en el run final (12,75 M parametros a 16 bits). Con el pipeline completo en diffusers se recomienda un minimo de 6-8 GB.
+- Entrenamiento: el pico maximo registrado en el barrido fue de 7,44 GiB, medido en NVIDIA A100-SXM4-40GB con PyTorch limitado a 15 GiB. Cabe en GPUs de 16 GB.
+- GPUs recomendadas: A100 o H100 para entrenamiento por lotes; RTX 4090, RTX 3090, RTX 4080 o RTX 4070 Ti para inferencia y ajuste fino ligero.
+- Cabe en GPUs de consumo: si, desde una RTX 3060 de 12 GB en adelante con comodidad; en 8 GB funciona la inferencia en float16.
+- Opciones de despliegue: diffusers (metodo documentado), Automatic1111, ComfyUI y cualquier frontend que cargue LoRA en formato diffusers o safetensors compatible. No se documenta soporte nativo en llama.cpp, Ollama ni vLLM, que no aplican a difusion.
+- Latencia y throughput: no disponibles en la model card; el coste de GPU-horas de entrenamiento fue de aproximadamente 0,22 h por run.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| dhruv1672/data266-pokemon-lora (r16_a16) | LoRA sobre SD 1.5 | 3.188.736 entrenables | 512 px, prompt 77 tokens | CreativeML OpenRAIL-M (dataset CC-BY-NC-SA-4.0) | Hugging Face, 0 descargas |
-| dhruv1672/data266-pokemon-lora-r4 | LoRA sobre SD 1.5 (v1.0) | 797.184 entrenables | 512 px, prompt 77 tokens | CreativeML OpenRAIL-M | Hugging Face |
-| dhruv1672/data266-pokemon-lora-r16 | LoRA sobre SD 1.5 (v1.0) | 3.188.736 entrenables | 512 px, prompt 77 tokens | CreativeML OpenRAIL-M | Hugging Face |
-| stable-diffusion-v1-5/stable-diffusion-v1-5 | Modelo base de difusion | no disponible en la informacion | 512 px, prompt 77 tokens | CreativeML OpenRAIL-M | Hugging Face |
+| Modelo | Tipo | Parametros | Base | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| data266-pokemon-lora (este) | LoRA de estilo | 12,75 M entrenables | SD 1.5 | 512 px | CreativeML OpenRAIL-M | Hugging Face |
+| data266-pokemon-lora-r4 | LoRA de estilo | 797.184 entrenables | SD 1.5 | 512 px | CreativeML OpenRAIL-M | Hugging Face (mismo autor) |
+| data266-pokemon-lora-r16 | LoRA de estilo | 3.188.736 entrenables | SD 1.5 | 512 px | CreativeML OpenRAIL-M | Hugging Face (mismo autor) |
+| Stable Diffusion 1.5 (base) | Difusion texto-a-imagen | aproximadamente 860 M (UNet) | — | 512 px | CreativeML OpenRAIL-M | Hugging Face |
 
-No se dispone de comparacion con otros LoRA de estilo Pokemon en la informacion proporcionada; los unicos terminos de comparacion son los runs del propio barrido y el modelo base.
+No se dispone de datos de benchmarks comparativos frente a otros adaptadores de estilo Pokemon de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las leyendas son generadas por maquina y cortas, por lo que el adaptador aprende mejor el estilo de dibujo que el control preciso del prompt.
+- Las captions son automaticas (BLIP) y cortas, por lo que el adaptador aprende mejor el estilo que el control preciso del prompt; la evaluacion humana lo confirma (61,3 % de preferencia en ajuste al prompt frente a 78,7 % en estilo).
 - Las imagenes de entrenamiento muestran una sola criatura sobre fondo blanco; escenas, multiples personajes y prompts fuera de dominio tienden a ese aspecto.
-- El KID se calcula con solo 20 imagenes por modelo y es ruidoso; la evaluacion humana a ciegas no estaba terminada al publicar la version.
-- El run final r16_a16 tiene peor KID en validacion (0,05003) que el r4_a4 (0,03969); la seleccion se hizo por KID en test, con posible sobreajuste a ese conjunto.
-- Se detectaron 2 flags NSFW en las generaciones de los adaptadores (frente a 0 del base) con el safety checker activado.
-- Licencia: hereda CreativeML OpenRAIL-M del base, pero el dataset declara CC-BY-NC-SA-4.0 y los personajes pertenecen a sus titulares; solo apto para coursework y uso no comercial.
-- Riesgo de alucinacion visual y de reproduccion de memorias del dataset: la model card menciona una comprobacion de vecino mas cercano contra las imagenes de entrenamiento en el notebook, pero no se publican resultados.
-- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento ni capacidades multilingues.
-- Idioma de prompt efectivo: ingles; no se documenta soporte de otros idiomas.
+- Riesgo de sobreajuste estilistico: el adaptador puede forzar la estetica Pokemon incluso cuando el prompt pide otro estilo.
+- El KID se calcula con un maximo de 20 imagenes por modelo, lo que introduce alta varianza en las metricas.
+- El safety checker de Stable Diffusion bloqueo entre 5 y 6 de las 40 imagenes de test del modelo final, lo que reduce la muestra efectiva y senala cierto riesgo de contenido marcado.
+- Licencia: el adaptador hereda CreativeML OpenRAIL-M, pero el dataset declara CC-BY-NC-SA-4.0 y los personajes son propiedad de sus titulares. El uso comercial queda restringido; el autor lo limita explicitamente a trabajo de curso no comercial.
+- No hay verificacion de sesgos demograficos ni de idioma; el modelo solo se ha evaluado con prompts en ingles.
+- La evaluacion humana usa 25 pares juzgados por tres personas, con dos miembros del equipo entre ellos; los 75 juicios no son 75 pares independientes.
+- No se documentan cuantizaciones ni formatos GGUF; el uso previsto es float16 sobre diffusers.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dhruv1672/data266-pokemon-lora
-- Adaptador v1.0 rango 4: https://huggingface.co/dhruv1672/data266-pokemon-lora-r4
-- Adaptador v1.0 rango 16: https://huggingface.co/dhruv1672/data266-pokemon-lora-r16
-- Dataset de entrenamiento: https://huggingface.co/datasets/reach-vb/pokemon-blip-captions
+- Run r4: https://huggingface.co/dhruv1672/data266-pokemon-lora-r4
+- Run r16: https://huggingface.co/dhruv1672/data266-pokemon-lora-r16
 - Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Dataset de entrenamiento: https://huggingface.co/datasets/reach-vb/pokemon-blip-captions
 - Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
+- Documentacion de diffusers para LoRA: https://huggingface.co/docs/diffusers/using-diffusers/loading_adapters

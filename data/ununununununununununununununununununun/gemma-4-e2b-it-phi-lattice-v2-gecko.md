@@ -2,92 +2,98 @@
 
 ## Resumen
 
-`gemma-4-e2b-it-phi-lattice-v2-gecko` es un artefacto de pesos cuantizados publicado en Hugging Face por el usuario `ununununununununununununununununununun`, derivado del modelo base `google/gemma-4-E2B-it`. No se trata de un modelo entrenado desde cero, sino de un empaquetado en 4 bits (denominado "gecko") de las capas lineales del *language model*, manteniendo en BF16 los embeddings, el módulo PLE y las capas de normalización. El repositorio ocupa 6,5 GB e incluye un archivo `gemma4_e2b_phi_gecko_v2_packed_4bit.pt` junto con informes de evaluación en formato JSON.
+`gemma-4-e2b-it-phi-lattice-v2-gecko` es una cuantizacion de 4 bits del modelo multimodal `google/gemma-4-E2B-it` de Google, publicada por el usuario anonimo `ununununununununununununununununununun` en Hugging Face. No es un modelo nuevo entrenado desde cero, sino una tecnica de compresion bautizada como "phi-lattice v2" que almacena cada peso lineal del modelo en dos flujos aditivos (un flujo base de 4 bits y un residuo de 3 bits) que se suman en tiempo de carga. El objetivo es reducir el espacio en disco y en VRAM manteniendo una calidad cercana al modelo original en BF16.
 
-La relevancia del artefacto es fundamentalmente práctica: propone un formato de cuantización selectiva (solo lineales del LM, dejando intactas las partes sensibles a la precisión) y un cargador propio (`phi_loader`) que valida el formato mediante un *format gate* estricto antes de materializar los pesos en BF16 en memoria. La model card reporta una perplejidad de referencia de 16,63 para el modelo base BF16 sobre 6 textos de evaluación, pero el propio autor indica que la evaluación del pack cuantizado arroja una PPL de aproximadamente 72.774 sobre textos en bruto, un valor que sugiere que el pipeline de evaluación del pack no está todavía alineado con el de la referencia.
+La propuesta es relevante porque demuestra que una cuantizacion de 7,25 bits por peso en las capas lineales, combinada con embeddings en 8,25 bits, puede conservar practicamente intactas las metricas de razonamiento del modelo base. Segun los datos de la model card, la perdida frente a BF16 en HellaSwag y MMLU queda dentro de un error estandar, mientras que el peso total de la parte cuantizada es del 55% del modelo original (5374 MiB frente a 9770 MiB).
 
-El modelo hereda la arquitectura y capacidades del Gemma 4 E2B instruct original, pero la información publicada no detalla parámetros totales, longitud de contexto ni idiomas soportados. Se trata de un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, sin licencia declarada y sin pipeline asignado, por lo que su uso en producción requiere verificación adicional por parte del integrador.
+El modelo hereda las capacidades multimodales del base: procesa imagen, texto y audio (torres de vision y audio sin cuantizar, en BF16). La licencia declarada es Apache 2.0, aunque conviene verificar las condiciones del modelo base de Google antes de un uso comercial. El repositorio ocupa 14,1 GB e incluye el checkpoint empaquetado, el residuo de 3 bits, el loader y kernels Triton.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de `google/gemma-4-E2B-it`); no se detalla en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (base: Gemma 4 E2B), cuantizado con phi-lattice v2 |
+| Parametros totales | no disponible (el modelo base es `google/gemma-4-E2B-it`) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits selectivo ("gecko") en lineales del language model; embeddings, PLE y normas en BF16; modo de carga `unrolled_bf16` |
+| Tipos de cuantizacion | Lineales: 4 bits (gecko) + 3 bits (residuo) = 7,25 bits/peso; embeddings: 4+4 bits = 8,25 bits/peso; normas, torre de vision y torre de audio en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch) empaquetado: `gemma4_e2b_phi_gecko_v2_packed_4bit.pt`; carga mediante `phi_loader.load_gemma4_from_packed_4bit` |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.pt` (checkpoint PyTorch empaquetado) + loader Python; requiere el checkpoint base en BF16 de Google |
+| Tamano del repo | 14,1 GB (4,36 GiB de descarga + 9,77 GiB del base) |
+| SQNR frente a BF16 | 32,86 dB en lineales; 39,11 / 39,18 dB en embeddings |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no documenta un proceso de entrenamiento propio: es una transformación de pesos del modelo `google/gemma-4-E2B-it`. La innovación técnica declarada es el esquema de cuantización "gecko", que aplica 4 bits únicamente a las capas lineales del *language model* y preserva en BF16 los embeddings, el módulo PLE y las capas de normalización. Esta decisión es coherente con la práctica habitual de mantener en mayor precisión las partes del modelo más sensibles a la cuantización (embeddings y normas), aunque la model card no aporta métricas que cuantifiquen la degradación respecto al BF16.
+El modelo no se entrena: es una transformacion post-entrenamiento del checkpoint `google/gemma-4-E2B-it`. La tecnica "phi-lattice v2" descompone cada uno de los 276 pesos lineales del modelo de lenguaje en dos flujos: un flujo base de 4 bits (denominado "gecko", publicado sin modificar) y un segundo flujo de 3 bits que captura el residuo exacto `R = W_bf16 − unpack(stream1)`. Ambos flujos se descomprimen y se suman en tiempo de carga, lo que eleva el SQNR de 19,13 dB a 32,86 dB. Los embeddings `embed_tokens` y `embed_tokens_per_layer` usan una variante de "cashback" de 4+4 bits con SQNR en torno a 39 dB.
 
-El repositorio incluye tres filas de evaluación: la fila A corresponde al modelo base `google/gemma-4-E2B` en BF16 con PPL 16,63 sobre 6 textos de evaluación (`evals/phase1/gemma4_e2b_bf16_ppl.json`); la fila B valida el cargador y compara el formato contra el pack (`evals/gemma4_e2b_row_b_loader.json`); la fila "pack IT" reporta una PPL de aproximadamente 72.774 sobre textos en bruto (`evals/gemma4_e2b_gecko_pack_report.json`). El autor indica explícitamente que el archivo `*_cashback_packed_4bit.pt` (gecko + cashback embed) todavía no está disponible. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO, ya que el artefacto no entrena, solo reempaqueta.
+Las normas del modelo de lenguaje, la torre de vision y la torre de audio se mantienen en BF16 sin cuantizar. La construccion se valido previamente en `gemma-3-270m-it` y `Qwen3-4B-Instruct-2507`, segun la model card. El repositorio incluye kernels Triton (`phi_lut_gemm_2stream.py`) para el modo `low_vram_4bit` y un fallback en PyTorch. No se documentan datos de entrenamiento propios, ya que el modelo hereda los del base.
 
 ## Capacidades
 
-- Hereda las capacidades del modelo base `google/gemma-4-E2B-it` (generación de texto instruct), aunque la model card no las enumera.
-- Carga validada mediante un *format gate* estricto (`format_gate_strict_load == "ok"`) que verifica la integridad del empaquetado antes de materializar los pesos.
-- Modo de carga `unrolled_bf16`, que expande el pack 4 bits a BF16 en memoria del dispositivo indicado (`cuda` en el ejemplo).
-- Tokenizer compatible con `google/gemma-4-E2B-it` mediante `AutoTokenizer.from_pretrained`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento conversacional, heredados del modelo base Gemma 4 E2B instruct.
+- Procesamiento de imagen y texto (`image-text-to-text`), con torre de vision en BF16 sin cuantizar.
+- Procesamiento de audio, con torre de audio en BF16 sin cuantizar.
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Tool calling y function calling: no documentado en esta ficha; depende de las capacidades del base.
+- Razonamiento multi-paso y uso como agente: no documentado en esta ficha.
+- Carga con `transformers` mediante un loader standalone (`phi_loader.py`) sin codigo de cuantizador.
 
 ## Casos de uso
 
-- Evaluación de esquemas de cuantización selectiva: el artefacto sirve como referencia para medir el impacto de cuantizar solo las lineales del LM manteniendo embeddings y normas en BF16, comparando la PPL del pack contra la del base BF16 (16,63).
-- Investigación sobre formatos de empaquetado propietarios: el cargador `phi_loader` y el *format gate* permiten estudiar cómo validar artefactos de pesos antes de cargarlos en memoria, un patrón útil en pipelines de distribución de modelos.
-- Reproducción de experimentos de perplejidad: los JSON de evaluación incluidos (`evals/phase1/...`, `evals/gemma4_e2b_row_b_loader.json`, `evals/gemma4_e2b_gecko_pack_report.json`) permiten reproducir y auditar las métricas declaradas por el autor.
-- Desarrollo de tooling de carga de modelos cuantizados: el ejemplo de `load_gemma4_from_packed_4bit` con `mode="unrolled_bf16"` y `device="cuda"` sirve como plantilla para integrar este formato en frameworks propios.
-- Pruebas de integración con el ecosistema Gemma: al usar el tokenizer de `google/gemma-4-E2B-it`, el artefacto puede insertarse en pipelines existentes que ya consumen el modelo base, sustituyendo únicamente la capa de carga de pesos.
-- Estudio de degradación por cuantización: la discrepancia entre la PPL de referencia (16,63) y la del pack (~72.774) es un caso de estudio sobre cómo los pipelines de evaluación deben alinearse antes de extraer conclusiones sobre calidad.
+- Despliegue en GPU de gama media: el checkpoint cuantizado ocupa 5374 MiB frente a 9770 MiB en BF16, lo que permite ejecutar el modelo en tarjetas con 8-10 GB de VRAM manteniendo la calidad del base.
+- Evaluacion de tecnicas de cuantizacion: sirve como referencia reproducible para comparar phi-lattice v2 con GGUF `Q8_0` o `Q4_K_M` en tareas de razonamiento (HellaSwag, MMLU).
+- Investigacion en compresion de modelos multimodales: al mantener las torres de vision y audio en BF16, permite estudiar el impacto de cuantizar solo el modelo de lenguaje.
+- Prototipado de asistentes multimodales: al conservar vision y audio, se puede usar en demos de descripcion de imagenes o transcripcion con contexto de texto.
+- Servicio de inferencia con presupuesto de memoria ajustado: el modo `low_vram_4bit` con kernels Triton reduce el pico de VRAM frente a la carga en BF16.
+- Validacion de pipelines de carga: el repo incluye informes de paridad del loader (`loader_parity.json`, `repack_report.json`) utiles para verificar integraciones en produccion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Fuente |
-|---|---|---|
-| PPL base BF16 (`google/gemma-4-E2B`) | 16,63 (6× EVAL_TEXTS) | `evals/phase1/gemma4_e2b_bf16_ppl.json` |
-| Format gate del cargador | `ok` (strict load) | `evals/gemma4_e2b_row_b_loader.json` |
-| PPL pack IT (gecko) | ~72.774 sobre textos en bruto | `evals/gemma4_e2b_gecko_pack_report.json` |
+Datos de `lm-eval` 0.4.13 sobre una L4, batch 8, transformers 5.24.1, con `<bos>` explicito:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La comparación directa entre la PPL de referencia y la del pack no es concluyente porque, según la propia model card, se calculan sobre conjuntos de textos distintos (6 textos de evaluación frente a textos en bruto).
+| Tarea | Metrica | BF16 base | gecko 4-bit + embed cashback | Este repo (lineal cashback 3 bit) | GGUF Q8_0 |
+|---|---|---:|---:|---:|---:|
+| HellaSwag (10.042) | acc_norm | 57,83% ± 0,49 | 55,39% ± 0,50 | 57,50% ± 0,49 | 57,79% ± 0,49 |
+| HellaSwag (10.042) | acc | 45,13% ± 0,50 | 43,46% ± 0,49 | 44,73% ± 0,50 | 45,05% ± 0,50 |
+| MMLU (14.042) | acc | 57,56% ± 0,40 | 54,45% ± 0,40 | 57,43% ± 0,40 | 57,74% ± 0,40 |
+
+Frente a BF16, la perdida es de −0,33 / −0,40 / −0,13 puntos, dentro de un error estandar en cada metrica. El residuo de 3 bits recupera +2,11 puntos en HellaSwag `acc_norm` y +2,98 en MMLU respecto a la variante gecko-only. No se midio una columna GGUF `Q6_K` / `Q4_K_M` en este harness. GSM8K e IFEval se cubren en un piloto semantico separado (200 items, juez DeepSeek-V3.2) cuyos resultados estan en el dataset `Semantic-results-gemma-phi-lattice`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio pesa 6,5 GB en disco; el modo `unrolled_bf16` expande el pack a BF16 en memoria, por lo que el consumo de VRAM será sustancialmente mayor que el tamaño del archivo y dependerá del número de parámetros del modelo base (no documentado).
-- GPU recomendadas: no disponibles en la información proporcionada. El ejemplo de la model card usa `device="cuda"` sin especificar modelo de GPU.
-- Compatibilidad con GPU de consumo: no confirmada; requiere verificar el tamaño real del modelo base `google/gemma-4-E2B-it` y el pico de memoria del modo `unrolled_bf16`.
-- Opciones de despliegue: el artefacto depende de `phi_loader` (cargador propio del autor) y de PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: la parte cuantizada ocupa 5374 MiB; el modelo completo en BF16 son 9770 MiB. Con el loader en modo `unrolled_bf16` se reconstruye el modelo en BF16, por lo que el pico de VRAM se acerca al del base.
+- GPU recomendadas: L4 (usada en los benchmarks), A100, H100 para el modo BF16; RTX 4090 (24 GB) suficiente para el modelo completo.
+- GPU de consumo: cabe en tarjetas con 10-12 GB si se usa el modo `low_vram_4bit` con los kernels Triton; en 8 GB el margen es ajustado.
+- Opciones de despliegue: loader propio (`phi_loader.py`) con `transformers`; kernels Triton (`phi_lut_gemm_2stream.py`) o fallback PyTorch. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `gemma-4-e2b-it-phi-lattice-v2-gecko` | no disponible | no disponible | 4 bits selectivo (gecko) + BF16 en embed/PLE/norms | no disponible | Hugging Face, 0 descargas |
-| `google/gemma-4-E2B-it` (base) | no disponible | no disponible | BF16 original | no disponible en la información | Hugging Face (referenciado) |
-| `google/gemma-4-E2B` (base no instruct) | no disponible | no disponible | BF16 original | no disponible en la información | Hugging Face (referenciado) |
-
-No se dispone de datos suficientes para comparar con alternativas de cuantización equivalentes (por ejemplo, variantes GGUF/AWQ/GPTQ del mismo modelo base) porque la información proporcionada no las menciona.
+| Este repo (phi-lattice v2) | base Gemma 4 E2B | no disponible | apache-2.0 | `.pt` + loader | 7,25 bits/peso en lineales, 8,25 en embeddings |
+| GGUF Q8_0 del mismo base | base Gemma 4 E2B | no disponible | apache-2.0 | GGUF | 4814,5 MiB solo LM; HellaSwag 57,79 / MMLU 57,74 |
+| `gemma-3-270m-it-phi-lattice-v2-cashback` | 270M | no disponible | apache-2.0 | `.pt` + loader | Validacion previa de la misma tecnica |
+| `qwen3-4b-instruct-2507-phi-lattice-v2-cashback` | 4B | no disponible | apache-2.0 | `.pt` + loader | Validacion previa de la misma tecnica |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación comunitaria.
-- Sin licencia declarada: no se puede asumir uso comercial permitido; hay que verificar la licencia del modelo base `google/gemma-4-E2B-it` y la del artefacto derivado por separado.
-- La PPL del pack (~72.774) no es directamente comparable con la del base (16,63) porque se calculan sobre conjuntos de textos distintos; el autor no reporta una comparación controlada.
-- El archivo `*_cashback_packed_4bit.pt` (gecko + cashback embed) no está disponible, según la propia model card.
-- Dependencia de un cargador no estándar (`phi_loader`): no se documenta compatibilidad con frameworks de inferencia habituales, lo que limita su portabilidad.
-- El modo `unrolled_bf16` expande el pack a BF16 en memoria, lo que puede anular parte del ahorro de VRAM esperado de una cuantización a 4 bits.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas específicas del artefacto; deben evaluarse sobre el modelo base.
-- No se especifican parámetros totales ni longitud de contexto, lo que impide estimar con precisión los requisitos de hardware en producción.
+- Requiere descargar el checkpoint base de Google (9,77 GiB) ademas del repo, lo que duplica el coste de almacenamiento frente a un GGUF autocontenido.
+- El loader esta pensado para `transformers`; no hay integracion con vLLM, llama.cpp, Ollama ni TGI, lo que limita el despliegue en produccion a gran escala.
+- Las torres de vision y audio no se validaron en esta version: la model card indica que se probaron solo para la version anterior.
+- No se midieron GSM8K ni IFEval en el harness principal; los resultados semanticos usan un juez externo y 200 items, lo que reduce la robustez estadistica.
+- El autor es anonimo y el modelo tiene 0 likes y 106 descargas, por lo que no hay validacion comunitaria independiente.
+- Riesgo de alucinacion y sesgos: heredados del modelo base Gemma 4 E2B, no documentados en esta ficha.
+- Licencia Apache 2.0 declarada, pero conviene verificar los terminos del modelo base de Google antes de uso comercial.
+- La fecha de creacion (2026-11-25) y el nombre del autor sugieren un contexto de publicacion no verificado; tratar los datos de benchmarks como procedentes de la model card del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ununununununununununununununununununun/gemma-4-e2b-it-phi-lattice-v2-gecko
-- Modelo base referenciado: `google/gemma-4-E2B-it` (no se proporciona URL directa en la información disponible)
-- Modelo base de evaluación: `google/gemma-4-E2B` (no se proporciona URL directa en la información disponible)
-- Informes de evaluación citados en el repo: `evals/phase1/gemma4_e2b_bf16_ppl.json`, `evals/gemma4_e2b_row_b_loader.json`, `evals/gemma4_e2b_gecko_pack_report.json` (rutas internas del repositorio, no enlaces web)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Validacion previa en gemma-3-270m-it: https://huggingface.co/ununununununununununununununununununun/gemma-3-270m-it-phi-lattice-v2-cashback
+- Validacion previa en Qwen3-4B: https://huggingface.co/ununununununununununununununununununun/qwen3-4b-instruct-2507-phi-lattice-v2-cashback
+- Dataset GSM8K-Semantic: https://huggingface.co/datasets/ununununununununununununununununununun/GSM8K-Semantic
+- Dataset IFEval-Semantic: https://huggingface.co/datasets/ununununununununununununununununununun/IFEval-Semantic
+- Resultados semanticos: https://huggingface.co/datasets/ununununununununununununununununununun/Semantic-results-gemma-phi-lattice

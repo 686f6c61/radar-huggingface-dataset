@@ -2,47 +2,55 @@
 
 ## Resumen
 
-`glowtts-coqui-it-mai_female-glow-tts` es un modelo de sintesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de una de las voces empaquetadas dentro del repositorio agregador `Phoonnx/phoonnx-glowtts`, distribuida como un subdirectorio independiente con el identificador de voz `coqui-it-mai_female-glow-tts`. El nombre sugiere una voz femenina en italiano derivada del ecosistema Coqui TTS y exportada al formato ONNX para su uso con la libreria phoonnx, un runtime de TTS basado en ONNX mantenido en el repositorio `TigreGotico/phoonnx`.
+Glow-TTS Coqui italiano (voz mai_female) es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura Glow-TTS desarrollada originalmente por Coqui. El modelo toma texto en italiano como entrada (a nivel de caracteres, sin fonemizacion intermedia en esta variante) y genera audio de voz femenina. La version publicada en Hugging Face por Phoonnx es un empaquetado en formato ONNX del modelo original de Coqui para su uso con la libreria phoonnx, orientada a entornos embebidos y asistentes de voz como OVOS.
 
-El modelo se publica como artefacto de inferencia listo para produccion, no como un modelo entrenado desde cero con una model card descriptiva. La informacion disponible es minima: no se documentan parametros, arquitectura detallada, datos de entrenamiento ni resultados de evaluacion. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un modelo TTS compacto de tipo GlowTTS en formato ONNX.
+El modelo resuelve el problema de la sintesis de voz offline en italiano con un consumo de recursos reducido, lo que lo hace adecuado para dispositivos con recursos limitados y para integraciones en asistentes de voz de codigo abierto. Su tamano de repositorio de 0,1 GB y su formato ONNX facilitan el despliegue en CPU sin necesidad de GPU.
 
-Su relevancia es limitada pero practica: sirve como una voz concreta dentro de un catalogo de voces TTS preentrenadas para el runtime phoonnx, util para quien necesite sintesis de voz en italiano con una voz femenina sin depender de frameworks pesados. No obstante, la ausencia de documentacion tecnica y de una licencia clara condiciona seriamente su adopcion en entornos comerciales.
+La relevancia actual radica en que permite incorporar TTS en italiano en pipelines de asistentes de voz open source (OVOS/Mycroft) con licencia Apache 2.0, aunque se trata de un modelo de la generacion anterior (Coqui TTS v0.6.1) y no de los sistemas neuronales mas recientes. No se dispone de informacion sobre el numero de parametros ni sobre el contexto en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (modelo generativo normalizing flow para TTS, segun el tag `glowtts`) |
+| Arquitectura | Glow-TTS (flow-based, no autorregresiva) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS; la entrada es texto de longitud variable) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible en la model card; el identificador de voz sugiere italiano (`it`) |
-| Licencia | other (sin licencia concreta especificada) |
-| Formato de pesos | ONNX (tag `onnx`, libreria `phoonnx`) |
+| Longitud de contexto | no disponible (no aplica; entrada a nivel de caracteres) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | italiano (it) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX |
+| Entrada de texto | caracteres (graphemes) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El tag `glowtts` indica que el modelo sigue la arquitectura GlowTTS, un sistema de sintesis de voz basado en normalizing flows que transforma una distribucion latente en un espectrograma mel, tipicamente acoplado a un vocoder para generar la forma de onda final. Este tipo de arquitectura es no autorregresiva y permite sintesis rapida y paralelizable. El modelo se distribuye en formato ONNX, lo que facilita su despliegue con runtimes de inferencia ligeros como el que ofrece phoonnx.
+Glow-TTS es un modelo de sintesis de voz no autorregresivo basado en normalizing flows y alineamiento monotono, propuesto por Kim et al. (2020). A diferencia de los modelos autorregresivos como Tacotron 2, Glow-TTS genera el mel-espectrograma en paralelo, lo que reduce la latencia de inferencia. En esta variante concreta, la entrada de texto se realiza a nivel de caracteres (graphemes) mediante el `GraphemePhonemizer` de la libreria scriptconv, sin conversion a fonemas.
 
-No se dispone de informacion sobre el conjunto de datos de entrenamiento, el numero de horas de audio, el idioma exacto, el hablante de origen, ni sobre si se aplicaron tecnicas de ajuste fino o evaluacion perceptual (MOS). La model card se limita a indicar que el modelo proviene del repositorio agregador `Phoonnx/phoonnx-glowtts` y que conserva las rutas de archivo originales. Tampoco se documentan innovaciones tecnicas adicionales ni variantes de decodificacion.
+El modelo original fue entrenado por Coqui y publicado en su release v0.6.1 de TTS. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables habitualmente a TTS). La version de Hugging Face es unicamente un reempaquetado a ONNX del checkpoint original, sin reentrenamiento.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto de entrada, generando audio en el idioma asociado a la voz.
-- Voz femenina identificada como `mai_female`, presumiblemente en italiano segun el sufijo `coqui-it`.
-- Inferencia mediante ONNX, compatible con el runtime phoonnx.
-- Integracion como una voz concreta dentro de un catalogo de voces de phoonnx, seleccionable por identificador (`coqui-it-mai_female-glow-tts`).
-- No se documentan capacidades de clonacion de voz, control de emocion, prosodia avanzada, tool calling ni razonamiento multi-paso (no aplicables a un modelo TTS).
+- Sintesis de voz (text-to-speech) en italiano a partir de texto escrito.
+- Voz femenina concreta (mai_female).
+- Entrada a nivel de caracteres (graphemes), sin fonemizacion explicita.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Integracion con el asistente de voz OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en CPU en formato ONNX, sin requerir GPU.
+- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de vision o audio de entrada.
+- No es un modelo multilingue: solo italiano.
 
 ## Casos de uso
 
-- Lectura de articulos o contenido web en italiano: el modelo puede convertir texto en audio para aplicaciones de accesibilidad o lectura por voz, aprovechando su formato ONNX para ejecucion en servidor o en dispositivos con recursos limitados.
-- Asistentes de voz embebidos: al ser un modelo compacto (repo de ~0,1 GB) y en ONNX, puede integrarse en aplicaciones de escritorio o moviles que necesiten una voz femenina italiana sin depender de servicios en la nube.
-- Generacion de audiolibros o podcasts automatizados: sintesis por lotes de texto largo en italiano con una voz consistente, siempre que se valide la calidad perceptual de forma previa.
-- Sistemas de navegacion o anuncios por voz: lectura de instrucciones o mensajes cortos en italiano, donde la latencia baja de un modelo no autorregresivo como GlowTTS resulta ventajosa.
-- Prototipado de interfaces conversacionales: uso como voz de relleno en demos de asistentes o chatbots en italiano antes de invertir en una voz comercial con licencia clara.
-- Pruebas de integracion con el runtime phoonnx: validacion de pipelines TTS dentro del ecosistema phoonnx, ya que el modelo se distribuye especificamente para esa libreria.
+- Asistentes de voz open source: integracion en OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz `coqui-it-mai_female-glow-tts` en `mycroft.conf` para respuestas habladas en italiano.
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en italiano en sistemas embebidos o Raspberry Pi, gracias al bajo consumo de recursos del formato ONNX y al tamano reducido del modelo (0,1 GB).
+- Accesibilidad: conversion de texto a voz para personas con discapacidad visual en aplicaciones de escritorio o moviles con soporte italiano.
+- Generacion de locuciones para contenido educativo: produccion de audio en italiano para cursos, audiolibros o materiales didacticos de forma offline.
+- Sistemas de megafonia o anuncios automatizados: generacion de avisos hablados en italiano en estaciones, comercios o edificios.
+- Prototipado rapido de interfaces de voz: uso de la API de phoonnx para generar muestras de audio en pruebas de concepto de aplicaciones conversacionales en italiano.
+- Kioscos interactivos: respuestas habladas en italiano en terminales de informacion sin conexion a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del repositorio (~0,1 GB) y la naturaleza de GlowTTS, es probable que quepa en GPUs con pocos GB de VRAM e incluso en CPU, pero no hay datos confirmados.
-- GPU recomendadas: no disponible. Un modelo de este tamano podria ejecutarse en GPUs consumer (por ejemplo, RTX 3060 o superiores) o incluso en CPU, pero no se documenta.
-- Compatibilidad con GPU consumer: probable por el tamano, si bien no confirmado.
-- Opciones de despliegue: runtime phoonnx (libreria declarada); al ser ONNX, potencialmente tambien ONNX Runtime, aunque no se documenta soporte explicito.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ejecutarse en ONNX en CPU, no requiere VRAM dedicada.
+- GPU recomendadas: no aplica para el uso previsto; el modelo esta disenado para inferencia en CPU.
+- Cabe en GPU consumer: si, aunque no es su uso tipico; puede ejecutarse en cualquier GPU compatible con ONNX Runtime.
+- Opciones de despliegue: libreria phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; el modelo ONNX puede ejecutarse con ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Arquitectura | Idiomas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| glowtts-coqui-it-mai_female-glow-tts | no disponible | no aplica | other (sin especificar) | ONNX | Voz femenina italiana dentro del catalogo phoonnx |
-| Otras voces de Phoonnx/phoonnx-glowtts | no disponible | no aplica | other | ONNX | Mismo runtime y formato; varian idioma y hablante |
-| Coqui TTS (modelos originales) | variable | no aplica | MPL-2.0 en el codigo; licencias variables por modelo | PyTorch, ONNX | Ecosistema de origen; este modelo parece derivado de el |
-| Piper TTS | variable (modelos compactos) | no aplica | MIT (mayoria) | ONNX | Alternativa ligera en ONNX para TTS en dispositivos |
+| Glow-TTS Coqui it mai_female (este modelo) | Glow-TTS | Italiano | ONNX | Apache 2.0 | Hugging Face (Phoonnx) |
+| Coqui TTS it mai_female original | Glow-TTS | Italiano | Checkpoint Coqui | Apache 2.0 | GitHub Coqui releases v0.6.1 |
+| Otros modelos Glow-TTS de la coleccion Phoonnx | Glow-TTS | Varios | ONNX | Apache 2.0 | Hugging Face (coleccion Phoonnx) |
 
-La comparacion es aproximada: no se dispone de datos de rendimiento ni de parametros para este modelo concreto, por lo que la tabla se limita a aspectos de formato, licencia y ecosistema.
+No se dispone de datos de rendimiento comparativo (benchmarks) en la informacion proporcionada para establecer comparaciones cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia es `other` sin especificar terminos, lo que impide determinar si el uso comercial esta permitido; es un riesgo legal relevante para produccion.
-- No se documenta el idioma oficial ni el hablante de origen mas alla de lo que sugiere el identificador de voz (`coqui-it-mai_female`), por lo que la cobertura linguistica real es incierta.
-- Ausencia total de datos de evaluacion (MOS, inteligibilidad, WER) impide valorar la calidad de sintesis.
-- Riesgo de artefactos, prosodia incorrecta o pronunciacion defectuosa en textos fuera del dominio de entrenamiento, no cuantificado.
-- Posibles sesgos derivados del corpus de voz original (genero, acento, registro), no documentados.
-- El modelo se distribuye como artefacto dentro de un repositorio agregador; cambios en el repositorio padre podrian afectar a la disponibilidad o a las rutas de los archivos.
-- Sin informacion sobre el vocoder asociado ni sobre el pipeline completo de inferencia, lo que puede complicar su integracion fuera de phoonnx.
-- No apto para clonacion de voz ni control expresivo segun la informacion disponible.
+- Modelo de la generacion Coqui TTS v0.6.1, anterior a los sistemas neuronales de sintesis de voz mas recientes; la calidad de voz puede ser inferior a la de modelos actuales.
+- Entrada a nivel de caracteres (graphemes) sin fonemizacion, lo que puede afectar a la pronunciacion de palabras ambiguas o extranjeras en italiano.
+- Unicamente soporta italiano; no es multilingue.
+- No se dispone de informacion sobre sesgos de generacion (por ejemplo, sesgos de genero o acento) en la documentacion proporcionada.
+- Riesgo de artefactos o pronunciaciones incorrectas en textos con numeros, abreviaturas o simbolos no normalizados por scriptconv.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo original de Coqui y de los datasets de entrenamiento subyacentes.
+- El modelo esta empaquetado para la libreria phoonnx; su uso fuera de ese ecosistema requiere cargar el ONNX directamente con ONNX Runtime y gestionar el preprocesado de texto manualmente.
+- No dispone de funcionalidades de agente, tool calling ni razonamiento; es exclusivamente un modelo TTS.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-it-mai_female-glow-tts
-- Repositorio agregador de voces: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Runtime phoonnx (GitHub): https://github.com/TigreGotico/phoonnx
+- Modelo original Coqui (release v0.6.1): https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--it--mai_female--glow-tts.zip
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

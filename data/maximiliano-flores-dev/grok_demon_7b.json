@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Webmail Login - IONOS Mail",
-      "url": "https://mail.ionos.de/login",
-      "snippet": "Webmail Login: Lesen Sie online Ihre E-Mails aus den E-Mail-Konten von Hosting-Verträgen."
-    },
-    {
-      "title": "IONOS Mail - Apache2 Debian Default Page: It works",
-      "url": "https://mail.ionos.de/index.html",
-      "snippet": "This is the default welcome page used to test the correct operation of the Apache2 server after installation on Debian systems. If you …"
-    }
-  ]
+  "sources": []
 }

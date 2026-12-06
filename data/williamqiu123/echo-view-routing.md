@@ -2,105 +2,93 @@
 
 ## Resumen
 
-echo-view-routing (`C2_ens_v1`) es un sistema de clasificación y segmentación temporal de vistas en ecocardiografía, desarrollado por WilliamQiu123 y publicado bajo la licencia académica de Cedars-Sinai. El modelo recibe una grabación de ecocardiograma y asigna una de cinco vistas (PLAX, PSAX, A4C, A5C o SC4C); para flujos más largos que concatenan varias grabaciones, además detecta los puntos de cambio entre vistas. Resuelve un problema de enrutamiento previo al análisis clínico: etiquetar automáticamente qué vista contiene cada fragmento de un estudio ecocardiográfico.
+EchoRouter es un sistema de clasificacion y segmentacion temporal de vistas en ecocardiografia, desarrollado por WilliamQiu123 y publicado bajo la licencia academica de Cedars-Sinai. El modelo recibe una grabacion de ecocardiograma y la etiqueta con una de cinco vistas estandar (PLAX, PSAX, A4C, A5C o SC4C); para secuencias mas largas que concatenan varias grabaciones, ademas detecta los puntos de cambio entre vistas. Opcionalmente puede marcar como "uncertain" los tramos de baja confianza.
 
-Técnicamente es un modelo de clasificación de vídeo basado en MViTv2-S de torchvision, con una proyección de 512 dimensiones, un segundo stem de entrada que marca el fotograma solicitado y una cabeza lineal de cinco clases, con 34,6 millones de parámetros. Se despliega como un ensemble de tres semillas entrenadas de forma independiente cuyas probabilidades se promedian. El modelo opera sobre ventanas de 16 fotogramas (1,6 s) a 10 fps, con una predicción cada 0,5 s, y una segmentación de flujo mediante un decodificador de change-point basado en divergencia Jensen-Shannon.
+Tecnicamente es un ensemble de tres semillas de entrenamiento de una misma red MViTv2-S (34,6 millones de parametros) con una proyeccion de 512 dimensiones, un segundo stem de entrada que marca el frame solicitado y una cabeza lineal de cinco clases. Cada prediccion se emite cada 0,5 s y lee 16 frames consecutivos (1,6 s) a 10 fps, en escala de grises y recorte central de 224x224.
 
-Es relevante porque parte del encoder de vídeo EchoPrime y añade una etapa de aumento de datos agresivo (zoom, desplazamiento, rotación, mapas de niveles de gris, ganancia, desenfoque, ruido y bordes) que mejora la generalización entre fabricantes: el modelo se entrena solo con datos de Philips y se evalúa con datos de GE. No se usó MIMIC-IV-Echo para entrenar la red, solo para decisiones de receta y de ensamblado.
+Su relevancia radica en que aborda una tarea clinica concreta (el enrutado automatico de vistas en ecocardiografia) sobre datos publicos (EV9V) y con una evaluacion de segmentacion reportada, sin entrenamiento con MIMIC. El repositorio ocupa 1,3 GB e incluye los pesos del ensemble y utilidades de verificacion por SHA-256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MViTv2-S (torchvision) con proyección 512-d, segundo stem de entrada y cabeza lineal de 5 clases; ensemble de 3 semillas |
-| Parametros totales | 34,6 millones por red (ensemble de 3 redes) |
+| Arquitectura | MViTv2-S (torchvision) con proyeccion 512-d, segundo stem de frame solicitado y cabeza lineal de 5 clases |
+| Parametros totales | 34,6 millones (por red; el ensemble son tres semillas) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana de 16 fotogramas (1,6 s) a 10 fps; predicción cada 0,5 s |
+| Longitud de contexto | no aplica; ventana de 16 frames (1,6 s) a 10 fps por prediccion |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen médica, sin procesamiento de lenguaje) |
-| Licencia | cedars-sinai-academic-software-license (solo investigación académica y sin ánimo de lucro) |
-| Formato de pesos | safetensors |
-| Entrada | vídeo a 10 fps, lado corto redimensionado a 256 px, recorte central 224 × 224, escala de grises, sin enmascarado ni corrección de intensidad |
-| Clases de salida | PLAX, PSAX, A4C, A5C, SC4C |
-| Dataset de entrenamiento | split de entrenamiento de EV9V: 3.364 grabaciones de un hospital, máquinas Philips |
-| Tamaño del repo | 1,3 GB |
+| Idiomas soportados | no disponible (modelo de vision, sin salida de texto) |
+| Licencia | cedars-sinai-academic-software-license (solo investigacion academica y sin animo de lucro) |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La red es un encoder de vídeo MViTv2-S de torchvision con una proyección a 512 dimensiones y una cabeza lineal de cinco clases. Cada predicción consume 16 fotogramas consecutivos (1,6 s) centrados en el instante solicitado, y un segundo stem de entrada marca explícitamente el fotograma de referencia. La vista de una grabación completa se obtiene promediando las probabilidades de ventana y tomando la clase con mayor probabilidad. Para la segmentación de flujos, cada muestra a 0,1 s toma la probabilidad de la ventana más cercana y un decodificador de change-point corta donde la divergencia Jensen-Shannon entre 0,7 s a cada lado supera el umbral 0,1738 (configurado en `decoder.json`).
+La red es un encoder de video MViTv2-S de torchvision adaptado: se anade un segundo stem de entrada que codifica el frame solicitado, una proyeccion a 512 dimensiones y una cabeza lineal de cinco clases. El ensemble promedia las probabilidades de tres semillas. La vista de una grabacion completa se obtiene promediando las probabilidades de ventana y tomando la clase mayoritaria. La segmentacion de streams muestrea cada 0,1 s, asigna a cada muestra la probabilidad de la ventana mas cercana y aplica un decodificador de change-points basado en divergencia Jensen-Shannon sobre 0,7 s a cada lado, con umbral 0,1738 (configurado en `decoder.json`).
 
-El entrenamiento parte del encoder de vídeo publicado de EchoPrime y se organiza en tres etapas sobre el split de entrenamiento de EV9V (3.364 grabaciones de un único hospital con máquinas Philips). La etapa 1 entrena el modelo de ventana con entropía cruzada; la etapa 2 añade una penalización de suavizado entre ventanas vecinas (truncated log-probability smoothing de MS-TCN, peso 0,15); la etapa 3 continúa 1.500 actualizaciones con el mismo objetivo y un aumento de entrada agresivo (zoom, desplazamiento, rotación, mapas de niveles de gris, ganancia, desenfoque, ruido y bordes). Según el autor, la etapa 3 es la que hace usable el modelo con grabaciones de otro fabricante. No se usó ningún registro de MIMIC-IV-Echo, etiquetado o no, para entrenar la red; los datos de MIMIC se emplearon, con etiquetas de otro clasificador, para elegir entre recetas de entrenamiento (372 pacientes) y para decidir el ensamblado de las tres semillas (866 pacientes adicionales).
+El entrenamiento uso exclusivamente el split de entrenamiento del dataset publico EV9V: 3.364 grabaciones de cinco vistas, de adultos de 20 a 68 anos en el First Affiliated Hospital of Chengdu Medical College, con equipos Philips CVX y EPIQ 7C. Se desarrollo en tres etapas: (1) entrenamiento del modelo de ventana con entropia cruzada; (2) continuacion con una penalizacion de suavizado entre ventanas vecinas (truncated log-probability smoothing de MS-TCN, peso 0,15); (3) 1.500 updates adicionales con aumento de datos agresivo (zoom, desplazamiento, rotacion, mapas de niveles de gris, ganancia, desenfoque, ruido y bordes). No se uso MIMIC-IV-Echo para entrenar; se emplearon 3.105 grabaciones de 369 pacientes con etiquetas de otro clasificador solo para decisiones de receta y seleccion del ensemble.
 
 ## Capacidades
 
-- Clasificación de vista en ecocardiografía entre cinco clases: PLAX, PSAX, A4C, A5C y SC4C.
-- Salida de probabilidad por clase y medida de acuerdo entre las tres semillas del ensemble.
-- Segmentación temporal de flujos largos: detecta dónde acaba una vista y empieza la siguiente, con marcas de inicio, fin, vista y probabilidad media.
-- Lectura de DICOM cine, archivos de vídeo o carpetas de fotogramas mediante `echoview.read_recording`.
-- Procesamiento en escala de grises a 10 fps con recorte central 224 × 224, sin enmascarado ni corrección de intensidad.
-- Verificación de integridad de los pesos mediante SHA-256 antes de considerarlos el sistema de referencia.
-- Herramientas de línea de comandos: `echoview selfcheck`, `echoview classify`, `echoview segment` y `echoview evaluate`.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni capacidades multilingües.
+- Clasificacion de vista de ecocardiograma en cinco clases: PLAX, PSAX, A4C, A5C y SC4C.
+- Segmentacion temporal de streams que concatenan varias grabaciones, detectando puntos de cambio entre vistas.
+- Modo de incertidumbre: los tramos de baja confianza se etiquetan como "uncertain" con `--uncertain`.
+- Lectura densa opcional (`--read-every 0.1` o `0.2`) que aumenta la resolucion temporal a costa de mas computo.
+- Entrada flexible: DICOM cine, archivo de video o carpeta de frames.
+- Salida con probabilidad y acuerdo entre las tres semillas del ensemble.
+- Verificacion de integridad de pesos por SHA-256 antes de considerarse sistema de referencia.
+- Capacidades multilingues: no disponible (modelo de vision sin salida de texto).
 
 ## Casos de uso
 
-- Enrutamiento previo al análisis clínico: clasificar cada grabación de un estudio ecocardiográfico por vista antes de pasarla a los módulos de medida o de interpretación, evitando que un pipeline reciba una vista que no espera.
-- Segmentación de estudios concatenados: dividir un flujo que une varias grabaciones de una misma exploración en fragmentos por vista, usando el decodificador de change-point con umbral 0,1738.
-- Control de calidad de adquisiciones: detectar grabaciones cuya vista asignada tiene baja probabilidad o bajo acuerdo entre semillas y marcarlas para revisión manual.
-- Indexación y búsqueda de archivos ecocardiográficos: etiquetar automáticamente grandes volúmenes de grabaciones para permitir búsquedas por vista (por ejemplo, recuperar todos los A4C de una cohorte).
-- Investigación retrospectiva: filtrar cohortes por vista en estudios observacionales, con la salvedad de que la licencia restringe el uso a investigación académica y sin ánimo de lucro.
-- Validación cruzada entre fabricantes: usar el modelo, entrenado solo con máquinas Philips, para etiquetar grabaciones de GE u otros fabricantes en tareas de armonización de datos.
-- Preetiquetado para anotación: generar etiquetas de vista y segmentos como punto de partida para que un experto las revise, reduciendo el coste de anotación.
+- Enrutado automatico de estudios en un PACS o visor clinico: el modelo etiqueta cada grabacion con su vista (PLAX, PSAX, A4C, A5C, SC4C) para organizar y filtrar estudios antes de la lectura del cardiologo, aprovechando su clasificacion por grabacion completa.
+- Segmentacion de examenes concatenados: cuando un estudio reune varias grabaciones en un unico stream, el decodificador de change-points identifica donde termina una vista y empieza la siguiente, lo que permite dividir automaticamente el flujo en clips etiquetados.
+- Control de calidad de adquisiciones: las grabaciones o tramos marcados como "uncertain" con `--uncertain` pueden dirigirse a revision manual, ya que senalan partes debiles del stream.
+- Preprocesado para pipelines de investigacion: la salida CSV de `classify` y `segment` sirve como etiquetado previo para estudios retrospectivos sobre cohorts de ecocardiografia.
+- Analisis de cohorts con EV9V u otros datos academicos: al estar entrenado solo con EV9V y evaluado con segmentacion F1 reportada, es adecuado para experimentos reproducibles en entorno academico.
+- Integracion en herramientas de anotacion: la API de Python (`echoview.load()`, `classify`, `segment`) permite incorporar la clasificacion y segmentacion en interfaces de revision o en scripts de curacion de datos.
 
 ## Benchmarks y rendimiento
 
-| Datos | Medida | Resultado |
+| Datos | Metrica | Resultado |
 |---|---|---|
-| EV9V, mitades de desarrollo, flujos construidos con grabaciones etiquetadas | F1 de segmentación con solapamiento al 50%, mitad de selección | 0,959 |
-| EV9V, mitades de desarrollo, flujos construidos con grabaciones etiquetadas | F1 de segmentación con solapamiento al 50%, mitad de calibración | 0,984 |
-| EV9V, benchmark de test congelado, 120 flujos de 4 a 8 fragmentos | F1 de segmentación con solapamiento al 50% | 0,909 (IC 95%: 0,883–0,934) |
-| EV9V, benchmark de test congelado, 800 grabaciones individuales | exactitud y macro-F1 | 98,1% y 0,956 |
-| MIMIC-IV-Echo, 9.341 grabaciones de 1.001 pacientes (máquinas GE) | coincidencia con la tabla de otro clasificador, media sobre PLAX_LV, PSAX_non_zAV y A4C_general | 95,8% (95,2–96,3) |
-| MIMIC-IV-Echo, 1.139 flujos de 988 pacientes | F1 de segmentación con solapamiento al 50% frente a esa tabla | 0,882 (0,870–0,894) |
-| MIMIC-IV-Echo, flujos, contando A5C como A4C | F1 de segmentación con solapamiento al 50% | 0,935 (0,925–0,943) |
+| EV9V, mitades de desarrollo (selection half) | F1 de segmentacion al 50% de solapamiento | 0,959 |
+| EV9V, mitades de desarrollo (calibration half) | F1 de segmentacion al 50% de solapamiento | 0,984 |
+| EV9V, benchmark de test congelado, 120 streams de 4 a 8 fragmentos | F1 de segmentacion al 50% de solapamiento | 0,909 (intervalo de confianza del 95% truncado en la informacion disponible) |
 
-Advertencias del autor sobre estas cifras: las filas de MIMIC miden acuerdo entre dos modelos, no exactitud, porque MIMIC-IV-Echo no tiene etiquetas de vista de un lector y la referencia es la salida de otro clasificador que no tiene clases A5C ni SC4C. Los pacientes de MIMIC de esas filas no participaron en la formación del sistema, y un ensemble mayor de seis modelos puntuó 0,009 más en flujos, pero el proyecto mantuvo el de tres semillas. El benchmark de test de EV9V no está intacto: rondas anteriores del proyecto se evaluaron sobre él. El acuerdo con MIMIC descansa en el aumento de la etapa 3: en 8.033 grabaciones de 866 pacientes distintos de MIMIC, el modelo de etapa 2 coincidió con el otro clasificador en el 84,7% y las semillas individuales de etapa 3 en el 94,6%.
+En la lectura densa opcional (`--read-every 0.1`), los cortes quedan a 0,085 s del cambio de vista (frente a 0,153 s del sistema publicado) y 784 de 800 grabaciones individuales se leen correctamente (frente a 785), una diferencia que la propia model card califica como indistinguible de ninguna.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 34,6 millones de parámetros por red y tres redes en el ensemble, el peso en precisión completa ronda los 400 MB, pero el consumo real depende del tamaño de lote y del pipeline de vídeo.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño del modelo es probable que quepa en GPU de consumo, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: paquete `echoview` instalable desde `git+https://github.com/WilliamQiuzy/echo-view-routing`, con API de Python (`echoview.load`, `classify`, `segment`) y CLI (`echoview classify`, `echoview segment`, `echoview selfcheck`, `echoview evaluate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
-- Verificación de integridad: el código comprueba cada archivo de pesos contra su SHA-256 antes de declarar el resultado como sistema de referencia.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 34,6 millones de parametros por red y tres semillas en el ensemble, los requisitos son moderados, pero no se publican cifras.
+- GPU recomendadas: no disponible; el modelo usa PyTorch y torchvision, por lo que cabria esperar ejecucion en GPU consumer, pero no se confirma.
+- Cabe en GPU consumer: no confirmado en la informacion disponible.
+- Opciones de despliegue: paquete Python `echoview` (instalacion via `pip install "git+https://github.com/WilliamQiuzy/echo-view-routing"`), con CLI (`echoview selfcheck`, `classify`, `segment`) y API de Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; la lectura densa a 0,1 s se describe como "cinco veces el trabajo" de la lectura estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parámetros | Contexto / ventana | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| echo-view-routing (C2_ens_v1) | Clasificación de vista y segmentación temporal en ecocardiografía | 34,6 M por red (ensemble de 3) | 16 fotogramas (1,6 s) a 10 fps | Cedars-Sinai Academic Software License | Pesos en Hugging Face, código en GitHub |
-| EchoPrime (encoder base) | Codificación de vídeo ecocardiográfico para múltiples tareas | no disponible | no disponible | EchoPrime Academic Software License | Pesos publicados por el proyecto EchoPrime |
-| Clasificador de vista de referencia de MIMIC-IV-Echo | Clasificación de vista (PLAX_LV, PSAX_non_zAV, A4C_general) | no disponible | no disponible | no disponible | Usado como referencia en la evaluación del autor; no se detalla su disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EchoRouter | 34,6 M por red (ensemble de 3) | 16 frames (1,6 s) por prediccion | Cedars-Sinai Academic Software License | Pesos en Hugging Face, codigo en GitHub |
+| EchoPrime (encoder base) | no disponible | no disponible | Academic Software License | Encoder publicado del que parte EchoRouter |
+| Alternativas de clasificacion de vistas en eco | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar rendimiento numérico con alternativas de la misma categoría; la única comparación publicada es la del propio autor contra el clasificador de referencia de MIMIC-IV-Echo, en términos de acuerdo entre modelos y no de exactitud.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: Cedars-Sinai Academic Software License, solo para investigación académica y sin ánimo de lucro; el uso comercial no está permitido.
-- Los pesos derivan del encoder de EchoPrime y heredan su licencia académica.
-- El modelo se entrenó únicamente con 3.364 grabaciones de un solo hospital y máquinas Philips; la generalización a otros fabricantes depende del aumento de la etapa 3 y se midió solo como acuerdo con otro clasificador, no contra lectores humanos.
-- Las cifras de MIMIC-IV-Echo no son exactitud: son acuerdo con la salida de otro clasificador que carece de las clases A5C y SC4C, por lo que la evaluación de esas dos clases en datos de GE es limitada.
-- El benchmark de test de EV9V se usó en rondas anteriores del proyecto, por lo que no es un conjunto intacto.
-- Riesgo de alucinación en el sentido de asignar una vista con alta confianza a una grabación ambigua o de baja calidad; el autor expone la probabilidad y el acuerdo entre semillas, que conviene revisar.
-- Sin datos publicados sobre sesgos demográficos, de fabricante o de protocolo de adquisición más allá de la comparación Philips–GE.
-- No procesa texto ni lenguaje: los campos de idiomas y de capacidades multilingües no aplican.
-- No hay información sobre cuantización, latencia, throughput ni requisitos de VRAM, lo que dificulta planificar despliegues en producción.
-- La reproducibilidad está acotada: `echoview evaluate` reproduce exactamente la fila de desarrollo, pero el autor indica que los logits difieren de los del código de investigación en la comparación del 2026-11-17.
+- Licencia restrictiva: solo investigacion academica y sin animo de lucro; el uso comercial no esta permitido.
+- Entrenado exclusivamente con EV9V (3.364 grabaciones, Philips CVX y EPIQ 7C); el rendimiento en otros fabricantes o protocolos no esta cuantificado en la informacion disponible.
+- El dataset de entrenamiento no aporta sexo, diagnostico ni medida de acuerdo entre lectores, lo que limita el analisis de sesgos.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de clasificacion erronea o de segmentacion incorrecta en grabaciones atipicas o de baja calidad.
+- La lectura densa (`--read-every 0.1` o `0.2`) no es el sistema publicado y su mejora en precision de cortes no se distingue estadisticamente de ninguna en la exactitud por grabacion.
+- El modo "uncertain" depende de umbrales fijados en desarrollo; su calibracion en datos externos no esta reportada.
+- No hay soporte declarado de texto ni multilingue; es un modelo puramente de vision sobre video de ecocardiografia.
+- Entrada limitada a escala de grises, 10 fps, recorte central 224x224; no hay enmascaramiento ni correccion de intensidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WilliamQiu123/echo-view-routing
-- Código: https://github.com/WilliamQiuzy/echo-view-routing
-- Licencia (EchoPrime): https://github.com/echonet/EchoPrime/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/WilliamQiu123/echo-view-routing
+- Codigo: https://github.com/WilliamQiuzy/echo-view-routing
+- Licencia EchoPrime: https://github.com/echonet/EchoPrime/blob/main/LICENSE
 - Dataset EV9V: https://huggingface.co/datasets/bgx666/EV9V

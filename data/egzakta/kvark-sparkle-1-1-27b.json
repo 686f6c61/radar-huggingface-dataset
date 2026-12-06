@@ -5,7 +5,7 @@
   "author": "Egzakta",
   "url": "https://huggingface.co/Egzakta/Kvark-Sparkle-1.1-27B",
   "created_at": "2026-11-10T08:16:22.000Z",
-  "updated_at": "2026-11-10T09:53:30.000Z",
+  "updated_at": "2026-12-05T11:53:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -60,7 +60,7 @@
     {
       "task": null,
       "dataset": "GPQA Diamond",
-      "metric": "accuracy (4 seeds",
+      "metric": "accuracy (4 seeds, thinking on, FP8)",
       "value": 88.3
     },
     {

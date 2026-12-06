@@ -45,21 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Certen | The Control Layer of Digital Finance",
-      "url": "https://certen.io/",
-      "snippet": "Certen is the control layer of digital finance: one hierarchy of authorities for the stablecoins and tokenized assets you issue, the …Read more"
-    },
-    {
-      "title": "Certen — AI Compliance Infrastructure for F&B Manufacturing",
-      "url": "https://getcerten.com/",
-      "snippet": "Certen is purpose-built for food & beverage manufacturers — from mid-size plants to multi-facility operations. Whether you produce …Read more"
-    },
-    {
-      "title": "CERTEN Technical Whitepaper v7",
-      "url": "https://certen.io/Public/docs/Certen_Technical_Whitepaper.pdf",
-      "snippet": "CERTEN provides the infrastructure to meet this requirement: declare governance rules once, enforce them cryptographically on …Read more"
-    }
-  ]
+  "sources": []
 }

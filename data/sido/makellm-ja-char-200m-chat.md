@@ -2,95 +2,101 @@
 
 ## Resumen
 
-makellm-ja-char-200m-chat es un modelo de lenguaje japonés de tipo GPT-2 entrenado desde cero por Tsutomu Uchida (Sido), con un tokenizador a nivel de carácter y sin BPE ni SentencePiece. El modelo base tiene unos 209,5 millones de parámetros (216.981.504 según los pesos publicados) y está afinado como chatbot con una persona concreta: una estudiante de secundaria japonesa (JK, *joshi kousei*) de registro coloquial, con jerga juvenil y temas escolares. Se distribuye únicamente en formato GGUF (F16) y está pensado para ejecutarse en local con Ollama o llama.cpp.
+makellm-ja-char-200m-chat es un modelo de lenguaje conversacional en japones desarrollado por Tsutomu Uchida (Sido) bajo el identificador Sido/makellm-ja-char-200m-chat. Se trata de un GPT-2 de estilo clasico entrenado desde cero (from-scratch) con un tokenizador a nivel de caracter (character-level), sin BPE ni SentencePiece, con aproximadamente 209,5 millones de parametros y una ventana de contexto de 512 caracteres. El modelo ha sido afinado para conversacion con una persona concreta: una estudiante de secundaria japonesa (JK, joshi kousei) de tono desenfadado y coloquial.
 
-La relevancia del modelo es fundamentalmente didáctica y experimental: todo el pipeline (preprocesado, preentrenamiento, destilación del chat y conversión a GGUF) está escrito a mano, sin pesos preentrenados de Hugging Face ni tokenizador subword. El preentrenamiento se hizo con unos 6.170 millones de caracteres de texto japonés limpio (CC-100, Wikipedia y Aozora Bunko) sobre una APU AMD Ryzen AI MAX+ 395 con ROCm, y el ajuste conversacional se destiló a partir de unas 40.000 conversaciones generadas con Gemma 4.
+El interes tecnico del modelo no reside en su rendimiento bruto, sino en su enfoque: todo el pipeline (preprocesado, preentrenamiento, destilacion para el chat y conversion a GGUF) esta escrito a mano, sin pesos preentrenados de Hugging Face ni tokenizadores de subpalabras. El preentrenamiento se realizo sobre unos 6.170 millones de caracteres de texto japones limpio (CC-100, Wikipedia y Aozora Bunko), y el ajuste conversacional se hizo por destilacion de conversaciones generadas con Google Gemma 4 (licencia Apache 2.0).
 
-Conviene subrayar que no es un asistente: el propio autor advierte que el modelo no tiene conocimiento factual, no calcula y no sigue instrucciones. Reproduce la forma y el registro del chat informal japonés, pero no responde preguntas de conocimiento. Su contexto es de solo 512 caracteres y su vocabulario es de 7.283 tokens de un solo carácter Unicode.
+Es relevante como ejemplo reproducible y educativo de un modelo de chat japones de bajo coste, ejecutable en hardware de consumo (incluso en una APU AMD Ryzen AI MAX+ 395 con ROCm), y como caso de estudio de tokenizacion a nivel de caracter en produccion. No obstante, el propio autor advierte que es un modelo de "atmosfera" sin conocimiento factual, sin aritmetica y sin seguimiento de instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only), posiciones absolutas aprendidas, pre-LayerNorm, cabeza con pesos atados, GELU exacta (erf) |
-| Parametros totales | 216.981.504 (~209,5 M según la model card) |
+| Arquitectura | GPT-2 de estilo clasico, a nivel de caracter (posiciones absolutas aprendidas, pre-LayerNorm, cabeza con pesos compartidos, GELU exacta) |
+| Parametros totales | ~209,5 M (216.981.504 segun safetensors) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 caracteres (512 filas en los embeddings posicionales) |
-| Tipos de cuantizacion | F16 en el repositorio; el autor no publica otras variantes |
-| Idiomas soportados | japonés (ja) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | GGUF (F16, ~415 MB); repo de 0,4 GB |
-
-Otros datos técnicos: n_layer=16, n_embd=1024, n_head=16 (dimensión de cabeza 64); vocabulario de 7.283 tokens a nivel de carácter (7.280 caracteres + 3 tokens especiales `<|user|>`, `<|bot|>`, `<|end|>`). Entrenado en AMD Ryzen AI MAX+ 395 / Radeon 8060S (gfx1151, RDNA 3.5) con PyTorch y ROCm.
+| Longitud de contexto | 512 caracteres (512 filas de embeddings posicionales) |
+| Tipos de cuantizacion | GGUF F16 (unico formato publicado en el repo) |
+| Idiomas soportados | japones (ja) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | GGUF (F16, ~415 MB) |
+| Capas / dimension / cabezas | n_layer=16 / n_embd=1024 / n_head=16 (dim de cabeza 64) |
+| Vocabulario | 7.283 tokens a nivel de caracter (7.280 caracteres + 3 especiales) |
+| Tokens especiales | etiquetas user, bot y end |
+| Tamano del repo | 0,7 GB |
+| Hardware de entrenamiento | AMD Ryzen AI MAX+ 395 / Radeon 8060S (gfx1151, RDNA 3.5) con PyTorch ROCm |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estilo GPT-2 con normalización previa a cada bloque, embeddings posicionales absolutos aprendidos, GELU exacta y pesos atados entre embedding de entrada y cabeza de salida. La peculiaridad principal es el tokenizador: un token equivale a un carácter Unicode, sin merges ni segmentación subword. En el GGUF el tokenizador se declara como `llama` (SPM) pero el vocabulario contiene solo tokens de un carácter, de modo que no se activa ninguna fusión; el espacio ASCII (U+0020) se aliasa a U+2581 (▁) por requisito de SPM, y los tres tokens especiales son de tipo CONTROL, se segmentan de forma atómica y se ocultan en la salida.
+La arquitectura es un transformer decoder-only de estilo GPT-2 con 16 capas, dimension de embedding de 1024 y 16 cabezas de atencion. Usa embeddings posicionales absolutos aprendidos (limitados a 512 posiciones), pre-LayerNorm, cabeza de salida con pesos compartidos con el embedding de entrada y activacion GELU exacta (erf). La innovacion principal es el tokenizador: cada token corresponde a un unico caracter Unicode, sin merges de subpalabras. En GGUF el tokenizador se declara como modelo SPM de llama.cpp, con el espacio ASCII (U+0020) mapeado a U+2581 para cumplir el requisito de SPM, y los tres tokens especiales son de tipo CONTROL (se segmentan de forma atomica y se ocultan en la salida).
 
-El preentrenamiento usó unos 6.170 millones de caracteres de una mezcla japonesa limpiada internamente («cleancc3»): CC-100 japonés (`range3/cc100-ja`) como fuente principal, Wikipedia japonesa (`wikimedia/wikipedia`) y Aozora Bunko (`globis-university/aozorabunko-clean`). La limpieza incluyó normalización NFKC, eliminación de puntos de código de control, formato, uso privado y no asignados, y eliminación de ruido web. El autor indica que el modelo base está deliberadamente infraentrenado respecto a su tamaño por el presupuesto de cómputo de una sola APU. El ajuste conversacional se hizo con unas 40.000 conversaciones destiladas de Gemma 4 (licencia Apache 2.0), generadas en local y filtradas por ratio de japonés, OOV, deduplicación con MinHash/LSH, longitud y eliminación de marcadores de plantilla. El formato es `<|user|>…<|bot|>…<|end|>` con la pérdida aplicada solo a la respuesta (fine-tuning enmascarado); la mejor pérdida de validación enmascarada fue 1,0571.
+El preentrenamiento uso aproximadamente 6.170 millones de caracteres de una mezcla japonesa limpiada (CC-100 japones como fuente principal, Wikipedia japonesa y Aozora Bunko), con normalizacion NFKC y eliminacion de caracteres de control, formato, uso privado y no asignados, ademas de ruido web. Segun el autor, la base esta deliberadamente infraentrenada respecto a su tamano por el presupuesto de computo en una sola APU. El ajuste conversacional se hizo sobre unas 40.000 conversaciones destiladas de Google Gemma 4 (Apache 2.0), filtradas por ratio de japones, OOV, deduplicacion con MinHash/LSH, longitud y eliminacion de marcadores. El formato es el de las etiquetas user, bot y end, con la perdida aplicada solo a la parte de respuesta (finetuning enmascarado) en bf16 con SDPA; la mejor perdida de validacion enmascarada fue 1,0571.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés coloquial, con registro juvenil y jerga («めっちゃ», «やばい», «神», «〜じゃん»).
-- Reproducción de una persona concreta (estudiante de secundaria) con temas de escuela, clubes, idols, cafeterías y aperitivos.
-- Conversación multiturno de formato corto mediante los tokens `<|user|>`, `<|bot|>` y `<|end|>`.
-- Tokenización a nivel de carácter, lo que evita problemas de vocabulario OOV en japonés.
+- Generacion de texto conversacional en japones coloquial con una persona de estudiante de secundaria (tono energico, argot como "めっちゃ", "やばい", "神").
+- Reproduccion del registro y la forma de la conversacion informal japonesa (temas escolares, actividades de club, idols, cafes, aperitivos).
+- Conversacion multiturno dentro de la ventana de 512 caracteres.
 - No dispone de tool calling ni function calling.
-- No dispone de razonamiento multi-paso ni capacidades de agente.
-- No dispone de visión, audio ni modo de razonamiento explícito.
-- Multilingüismo: solo japonés; no se documenta soporte de otros idiomas.
+- No soporta razonamiento multi-paso ni uso como agente.
+- No sigue instrucciones (no genera listas, no respeta restricciones de formato, no juega a shiritori).
+- Sin capacidades de vision, audio ni modo de razonamiento explicito.
+- Multilingue: no; solo japones.
 
 ## Casos de uso
 
-- Experimentación educativa con tokenizadores a nivel de carácter: sirve para estudiar cómo afecta prescindir de BPE en japonés, comparando perplejidad y coherencia con modelos subword del mismo tamaño.
-- Prototipado de personajes conversacionales en local: el modelo permite montar un chatbot de persona concreta con Ollama en minutos, útil para validar guiones y registro antes de invertir en un modelo mayor.
-- Pruebas de pipelines de inferencia GGUF: al ser un GGUF F16 de ~415 MB con plantilla Jinja embebida, es un banco de pruebas ligero para verificar integraciones con llama.cpp, Ollama y LM Studio.
-- Demos de chat en dispositivos de gama baja: su tamaño permite ejecutarlo en CPU o en GPUs de consumo modestas, adecuado para talleres y demostraciones sin infraestructura dedicada.
-- Investigación sobre destilación de datos conversacionales: el autor documenta el proceso de generación, filtrado y enmascarado de pérdida, lo que lo convierte en una referencia reproducible para estudiar destilación a pequeña escala.
-- Generación de diálogo de relleno para prototipos de videojuegos o narrativa interactiva en japonés, donde el tono importa más que la exactitud factual.
-- Evaluación de sesgos y filtración de persona en modelos pequeños: útil para medir hasta qué punto un ajuste por destilación de role-play introduce apelativos no deseados («お父さん», «先生», «先輩»).
+- Prototipado de chatbots de compania o role-play en japones: el modelo genera respuestas naturales y en personaje para demos y pruebas de concepto de interfaces conversacionales, sin coste de inferencia relevante.
+- Educacion e investigacion sobre tokenizacion a nivel de caracter: sirve para estudiar el efecto de vocabularios de caracteres frente a BPE en modelos pequenos, con un pipeline completo reproducible y documentado.
+- Pruebas de integracion en Ollama y llama.cpp: el repo incluye Modelfile y plantilla Jinja, lo que permite validar flujos de despliegue local de GGUF en entornos de desarrollo.
+- Generacion de dialogos sinteticos de estilo japones informal: util para aumentar datasets de conversacion con registro JK en tareas de aumento de datos, siempre con revision humana.
+- Demostraciones en hardware de consumo: al ocupar ~415 MB en F16 y caber en CPU/APU, permite exhibir inferencia de un modelo GPT-2 japones en portatiles o mini-PC sin GPU dedicada.
+- Benchmarking de herramientas de inferencia: su naturaleza de juguete controlado permite comparar latencia y comportamiento entre Ollama, llama.cpp y LM Studio con un modelo de referencia minimo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la mejor pérdida de validación enmascarada del ajuste conversacional (1,0571) y el volumen de datos de preentrenamiento (~6,17 mil millones de caracteres), sin métricas estándar como MMLU, JGLUE, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion enmascarada del ajuste conversacional: 1,0571.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF F16 ocupa ~415 MB; con overhead de contexto y runtime, menos de 1 GB en la práctica.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; el autor entrenó en una APU AMD Ryzen AI MAX+ 395 (Radeon 8060S, RDNA 3.5) con ROCm, lo que confirma viabilidad en hardware integrado.
-- Cabe en GPU de consumo: sí, en cualquier modelo con 2 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.), y también en CPU.
-- Opciones de despliegue: Ollama (con el `Modelfile` incluido), llama.cpp (`llama-cli` con `--jinja`), LM Studio. No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. El contexto máximo práctico es de 512 tokens; parámetros recomendados: `num_ctx 512`, `temperature 0.7`, `top_k 40`, `repeat_penalty 1.1`.
+- VRAM estimada: ~415 MB en F16 (GGUF), por lo que cabe en cualquier GPU consumer con mas de 1 GB libre; tambien funciona en CPU.
+- GPU recomendadas: cualquier GPU AMD con ROCm (el autor entreno en Radeon 8060S), NVIDIA GTX/RTX desde 8 GB, o incluso iGPU; no requiere A100 ni H100.
+- Cabe en GPU consumer: si, en cualquier RTX o Radeon moderna, y en APUs.
+- Opciones de despliegue: Ollama (con el Modelfile incluido), llama.cpp (llama-cli con --jinja), LM Studio (deteccion automatica de la plantilla Jinja), y cualquier runtime compatible con GGUF.
+- Parametros recomendados: num_ctx 512, temperature 0.7, top_k 40, repeat_penalty 1.1.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia muy baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tokenizador | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| makellm-ja-char-200m-chat | ~209,5 M | 512 caracteres | Carácter (7.283) | CC BY-SA 4.0 | GGUF en Hugging Face |
-| makellm-ja-char-200m-normal-chat | ~209,5 M (misma base) | 512 caracteres | Carácter | no disponible en la información | GGUF en Hugging Face |
-| makellm-ja-char-75m-chat | ~82,2 M | no disponible | Carácter | no disponible en la información | Hugging Face |
+| makellm-ja-char-200m-chat | ~209,5 M | 512 caracteres | ja | cc-by-sa-4.0 | GGUF F16 |
+| makellm-ja-char-200m-normal-chat (mismo autor) | ~209,5 M | 512 caracteres | ja | no disponible | no disponible |
+| GPT-2 original (OpenAI) | 124 M / 355 M / 774 M | 1024 tokens | en (multilingue limitado) | MIT | safetensors, GGUF |
+| Modelos japoneses pequenos tipo llm-jp o rinna | cientos de millones a miles de millones | variable | ja | variable | safetensors |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos ni frente a alternativas de otros autores; la información proporcionada no incluye benchmarks. La comparación se limita, por tanto, a parámetros, contexto, licencia y formato de distribución.
+La comparacion con modelos japoneses de subpalabras no es directa: makellm usa tokenizacion a nivel de caracter y esta infraentrenado, por lo que su coherencia y conocimiento factual son inferiores a cualquier modelo japones entrenado con BPE y corpus mayores. Su ventaja es la reproducibilidad del pipeline y el coste minimo de despliegue.
 
 ## Limitaciones y advertencias
 
-- Modelo solo conversacional: no tiene conocimiento factual (preguntado por la capital de Japón responde con charla, no «Tokio»), no hace aritmética y no sigue instrucciones ni formatos.
-- Filtración de persona: al destilarse de conversaciones de role-play, ocasionalmente se dirige a un «お父さん», «先生» o «先輩» implícito.
-- Base pequeña e infraentrenada: coherencia limitada a larga distancia y contexto de solo 512 caracteres.
-- Tokenizador personalizado: es imprescindible usar el `Modelfile` incluido; un `ollama run hf.co/...` directo no funciona correctamente.
-- Diferencia numérica en GELU: llama.cpp y Ollama usan GELU con aproximación tanh en la ruta GPT-2, mientras el modelo se entrenó con GELU exacta (erf), lo que introduce una pequeña discrepancia en inferencia.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribución, pero obliga a compartir las obras derivadas bajo la misma licencia (copyleft). Conviene revisar la compatibilidad si se integra en productos propietarios.
-- Los datos de chat derivan de Gemma 4 (Apache 2.0), lo que según el autor permite publicar el modelo con atribución; no se detalla el cumplimiento de otras obligaciones de atribución.
-- Sin datos de sesgos medidos ni evaluaciones de seguridad publicadas.
+- Modelo de "atmosfera" solo conversacional: no tiene conocimiento factual (preguntado por la capital de Japon responde con charla, no con "Tokio").
+- No realiza aritmetica (por ejemplo, "1 mas 1" no se calcula).
+- No sigue instrucciones: no genera listas, no respeta formatos ni juega a shiritori.
+- Fuga de persona: al destilarse de conversaciones de role-play, ocasionalmente se dirige a un "padre", "profesor" o "senpai" implicito.
+- Base pequena e infraentrenada: coherencia limitada a largo plazo y contexto de solo 512 caracteres.
+- Diferencia numerica en inferencia: llama.cpp y Ollama usan GELU con aproximacion tanh en la ruta gpt2, mientras el modelo se entreno con GELU exacta (erf); el autor lo describe como una diferencia numerica pequena.
+- El formato de chat debe proporcionarse mediante el Modelfile incluido; un `ollama run hf.co/...` directo no funciona correctamente.
+- Mantener num_ctx en 512 o menos (los embeddings posicionales tienen 512 filas).
+- Licencia CC BY-SA 4.0: permite uso comercial con atribucion, pero obliga a compartir las obras derivadas bajo la misma licencia; conviene revisar la compatibilidad con la licencia Apache 2.0 de los datos destilados de Gemma 4.
+- Riesgo de alucinacion alto por ausencia de conocimiento factual; no apto para produccion con requisitos de exactitud.
+- Sesgos: el corpus web (CC-100) y el role-play pueden introducir estereotipos de genero y de edad asociados a la persona JK.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sido/makellm-ja-char-200m-chat
-- Perfil del autor en Hugging Face: https://huggingface.co/Sido
-- Modelos del autor: https://huggingface.co/Sido/models
-- Perfil en X del autor: https://x.com/sidodtv
-- Dataset CC-100 japonés: https://huggingface.co/datasets/range3/cc100-ja
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset Aozora Bunko: https://huggingface.co/datasets/globis-university/aozorabunko-clean
-- Licencia Apache 2.0 (Gemma 4, datos de destilación): https://www.apache.org/licenses/LICENSE-2.0
+- Perfil del autor en X: https://x.com/sidodtv
+- Dataset CC-100 japones: https://huggingface.co/datasets/range3/cc100-ja
+- Wikipedia (dataset): https://huggingface.co/datasets/wikimedia/wikipedia
+- Aozora Bunko Clean: https://huggingface.co/datasets/globis-university/aozorabunko-clean
+- Licencia Apache 2.0 (Gemma 4): https://www.apache.org/licenses/LICENSE-2.0
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Contacto del autor: uchida@mazariba.co.jp

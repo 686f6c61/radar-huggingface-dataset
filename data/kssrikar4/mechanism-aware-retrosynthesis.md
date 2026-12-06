@@ -2,82 +2,81 @@
 
 ## Resumen
 
-Mechanism-aware-retrosynthesis es un modelo publicado en Hugging Face por el usuario kssrikar4 bajo licencia GPL. Por el identificador y la ausencia de documentación adicional, se trata de un artefacto orientado a la retrosíntesis química, es decir, a la predicción de rutas de síntesis inversa (desde un producto objetivo hacia sus precursores), con un enfoque declarado como "consciente del mecanismo" de reacción. No obstante, la model card publicada no contiene más información que la línea de licencia, por lo que no es posible confirmar arquitectura, tamaño ni metodología.
+Mechanism-aware-retrosynthesis es un modelo de aprendizaje profundo especializado en retrosíntesis química, es decir, la predicción de los precursores necesarios para sintetizar una molécula objetivo. Lo desarrolla el usuario kssrikar4 y se publica bajo licencia GPL-3.0. A diferencia de los grandes modelos de lenguaje químicos, este sistema no genera SMILES de forma autoregresiva, sino que opera en un espacio latente continuo de 256 dimensiones, donde proyecta tanto el producto objetivo como los candidatos de una base de datos para resolver la predicción mediante recuperación por similitud.
 
-El repositorio no registra descargas ni interacciones, no declara pipeline de Hugging Face y no especifica idiomas soportados. La fecha de creación y actualización es la misma, lo que sugiere una publicación sin iteraciones posteriores documentadas. Cualquier evaluación técnica del modelo debe tratarse, por tanto, como provisional y basada únicamente en inferencias a partir del nombre y de la licencia.
+La arquitectura combina un proyector molecular que transforma una representación híbrida (fingerprint de Morgan de 1024 bits más 16 descriptores fisicoquímicos) en un vector latente normalizado, y un módulo recurrente basado en GRU denominado "dynamic thinking loop", que descompone la ruta sintética en pasos con un mecanismo de parada aprendido. El modelo se entrena con pérdida contrastiva InfoNCE, lo que permite un razonamiento químico rápido y sin truncamiento de secuencias.
 
-La relevancia potencial del modelo reside en el área de aplicación (planificación retrosintética asistida por IA), un campo con interés creciente en química computacional y descubrimiento de fármacos, pero la falta de documentación impide verificar si el modelo aporta alguna innovación real o si se trata de un experimento preliminar no validado.
+Con aproximadamente 2 millones de parámetros y un repositorio de 0,1 GB, es un modelo muy ligero orientado a extracción de características y recuperación, no a generación de texto. Es relevante para quienes necesitan integrar retrosíntesis en pipelines de descubrimiento de fármacos o síntesis automatizada con requisitos de latencia bajos y sin depender de infraestructura de GPU de gran escala.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | GPL |
-| Formato de pesos | no disponible |
+| Arquitectura | Híbrida: proyector MLP a espacio latente (256 dim) + módulo recurrente GRU con parada dinámica |
+| Parametros totales | 1.999.233 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada fija de 1040 dimensiones) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo químico, no lingüístico; la model card declara `en`) |
+| Licencia | GPL-3.0 |
+| Formato de pesos | safetensors (model.safetensors) + cache NPZ (preprocessed_routes_cache.npz) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre sugiere un enfoque de modelado condicionado al mecanismo de reacción, lo que en la literatura de retrosíntesis suele implicar el uso de representaciones de reacciones (por ejemplo, plantillas de transformación, grafos moleculares o secuencias SMILES) y, en algunos trabajos, mecanismos de atención sobre centros de reacción. Sin embargo, no hay confirmación de que el modelo implemente transformer, GNN, modelo híbrido ni ninguna otra familia concreta.
+El modelo se compone de dos bloques entrenables. El primero, `DynamicMolecularProjector`, recibe un vector de 1040 dimensiones (1024 bits de fingerprint de Morgan con radio 2 y 16 descriptores fisicoquímicos normalizados: peso molecular, LogP, TPSA, donadores y aceptores de enlaces de hidrógeno, enlaces rotables, fracción Csp3, anillos, heteroátomos, LabuteASA, etc.) y lo proyecta a una hipersuperficie unitaria de 256 dimensiones. El segundo, `DynamicThinkingRetroModel`, es una unidad recurrente GRU que "desenrolla" la ruta de retrosíntesis paso a paso y aprende cuándo detenerse mediante un mecanismo de halting, lo que permite manejar rutas de complejidad variable sin truncamiento.
 
-Tampoco se dispone de datos sobre el volumen de entrenamiento, la composición del corpus (por ejemplo, USPTO, Reaxys o Pistachio), la existencia de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+El entrenamiento emplea pérdida contrastiva InfoNCE para alinear en el espacio latente productos y precursores, lo que habilita la predicción por recuperación del vecino más cercano sobre una tabla de candidatos precomputada. Los conjuntos de datos declarados son PaRoutes, USPTO y open-reaction-database/ord-data. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO (no aplica en un modelo químico de este tipo). La innovación destacable es el "dynamic thinking loop" con parada aprendida y la representación híbrida fingerprint + descriptores, que evita la generación secuencial de SMILES.
 
 ## Capacidades
 
-- Predicción de rutas retrosintéticas: el nombre del modelo indica que su función prevista es proponer precursores a partir de una molécula objetivo, presumiblemente incorporando información de mecanismo de reacción.
-- Generación de transformaciones químicas: no confirmado en la documentación; se infiere del dominio de aplicación.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Modo de razonamiento mecanístico: declarado en el nombre pero sin detalles técnicos publicados.
+- Predicción de precursores de retrosíntesis a partir de un SMILES de producto objetivo, devolviendo los top-k conjuntos de precursores con puntuación de similitud.
+- Razonamiento químico en espacio latente continuo mediante recuperación por similitud coseno (espacio de 256 dimensiones normalizado).
+- Descomposición de rutas sintéticas de complejidad variable mediante el módulo recurrente con parada dinámica.
+- Extracción de características moleculares (pipeline `feature-extraction`): embeddings de 256 dimensiones para moléculas.
+- Featurización híbrida integrada: fingerprint de Morgan (radio 2, 1024 bits) más 16 descriptores fisicoquímicos.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso general fuera del bucle retrosintético.
+- Capacidades multilingües: no aplica; el modelo opera sobre representaciones químicas, no sobre texto.
+- No dispone de modo thinking textual, visión ni audio.
 
 ## Casos de uso
 
-- Planificación retrosintética en descubrimiento de fármacos: el modelo se usaría para proponer rutas desde un compuesto candidato hacia precursores comerciales o sintetizables, reduciendo el espacio de búsqueda que un químico medicinal exploraría manualmente. La idoneidad depende de una validación que no está documentada.
-- Priorización de rutas en química de proceso: en el diseño de rutas a escala industrial, el modelo podría generar candidatos que luego se filtran por coste, disponibilidad de reactivos y seguridad; el enfoque "consciente del mecanismo" sería relevante para descartar transformaciones químicamente implausibles.
-- Asistencia a la síntesis en laboratorio: integrado en un cuaderno electrónico o en una herramienta LIMS, el modelo podría sugerir precursores inmediatos para un intermedio dado, siempre con revisión humana dada la ausencia de métricas publicadas.
-- Generación de datos para entrenamiento de otros modelos: si el modelo produce rutas diversas, podría emplearse para aumentar corpus de retrosíntesis, aunque la licencia GPL condiciona la distribución de los datos derivados.
-- Docencia y formación en química orgánica: como herramienta de exploración de rutas alternativas en entornos académicos, con la advertencia de que no hay evaluación de exactitud publicada.
-- Investigación en metodologías mechanism-aware: el repositorio puede servir como punto de partida reproducible (licencia GPL) para investigadores que quieran comparar enfoques de retrosíntesis condicionados por mecanismo, aunque la falta de documentación limita su utilidad directa.
+- Planificación de síntesis en descubrimiento de fármacos: dado un SMILES de un compuesto candidato, el modelo devuelve los precursores más probables para que un químico medicinal evalúe rutas viables antes de sintetizar, gracias a la recuperación sobre una base de datos de reacciones conocidas.
+- Integración en pipelines de síntesis automatizada: el modelo puede incrustarse como módulo de extracción de características y predicción en sistemas de planificación de rutas, con inferencia rápida al no generar secuencias token a token.
+- Filtrado y priorización de librerías químicas: al proyectar moléculas a un espacio latente de 256 dimensiones, permite agrupar y recuperar compuestos con precursores similares para priorizar experimentos.
+- Búsqueda de rutas alternativas: el mecanismo de parada dinámica permite obtener rutas de distinta profundidad para el mismo producto, útil cuando una ruta convencional falla por disponibilidad de reactivos.
+- Análisis de reacciones en bases de datos: el modelo puede emplearse para enriquecer registros de USPTO u Open Reaction Database con embeddings y similitudes de precursores.
+- Prototipado e investigación en química computacional: al ser ligero (2 M de parámetros, 0,1 GB), es adecuado para experimentos académicos en entornos con GPU modesta o incluso CPU.
+- Enseñanza y demostraciones de retrosíntesis asistida por IA: su API de Python basada en RDKit permite construir demos interactivas de predicción de precursores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card declara las métricas top-k accuracy, similitud de Tanimoto y similitud coseno como métricas de evaluación, pero no incluye valores numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma que los pesos estén en formatos compatibles con estos motores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; los pesos ocupan aproximadamente 8 MB en fp32 (2 M de parámetros). La tabla de candidatos precomputada en GPU puede requerir más memoria según el tamaño de la base de datos, pero no se especifica.
+- GPU recomendadas: cualquier GPU CUDA moderna es suficiente; el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores. También funciona en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos unos pocos GB de VRAM.
+- Opciones de despliegue: inferencia directa con PyTorch y safetensors; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles. Al ser un modelo de 2 M de parámetros con una única pasada por el proyector y búsqueda por similitud, la latencia por consulta debería ser del orden de milisegundos en GPU, aunque no se proporcionan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen los parámetros, el contexto y el rendimiento del modelo. A modo orientativo, en el dominio de retrosíntesis existen trabajos publicados como Retro* , ChemCrow o los modelos basados en Transformer de retrosíntesis de IBM RXN, pero no se dispone de datos de este repositorio para contrastarlos.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mechanism-aware-retrosynthesis | no disponible | no disponible | GPL | Hugging Face (0 descargas) |
-| Alternativas de retrosíntesis publicadas | no disponible en esta ficha | no disponible | variable | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Los sistemas de retrosíntesis habituales (por ejemplo, modelos seq2seq sobre USPTO o enfoques de búsqueda en árbol) no se detallan en la información disponible, por lo que no es posible establecer una comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card solo contiene la licencia; no hay descripción de arquitectura, datos ni uso previsto.
-- Sin validación publicada: no hay benchmarks, métricas de exactitud retrosintética (top-k, diversidad de rutas) ni evaluación por expertos.
-- Riesgo de alucinación química: en modelos generativos de retrosíntesis, la ausencia de validación puede producir rutas con transformaciones no factibles o precursores inexistentes; sin datos no puede descartarse.
-- Licencia GPL: impone obligaciones de copyleft que pueden ser incompatibles con el uso comercial propietario; conviene revisar la versión exacta de la GPL y su aplicabilidad a los pesos y a las salidas.
-- Idiomas no declarados: no se especifica si el modelo procesa texto en inglés, castellano u otros idiomas.
-- Repositorio sin actividad: cero descargas y cero likes, sin actualizaciones posteriores a la creación, lo que sugiere falta de mantenimiento.
-- Reproducibilidad limitada: al desconocerse el formato de pesos y los scripts de inferencia, no puede garantizarse que el modelo sea ejecutable tal como está publicado.
+- Licencia GPL-3.0: el uso comercial implica obligaciones de copyleft; debe revisarse antes de integrarlo en productos propietarios.
+- La predicción depende de una base de datos de candidatos (`preprocessed_routes_cache.npz`); sin ella, el modelo no puede resolver la recuperación, y la calidad depende de la cobertura de dicha base.
+- Riesgo de predicciones químicamente inválidas o no viables: al ser un enfoque de recuperación por similitud, puede devolver precursores plausibles pero no sintetizables en la práctica.
+- No se documentan sesgos específicos, pero la cobertura de los datasets (PaRoutes, USPTO, ORD) condiciona el dominio químico en el que el modelo es fiable.
+- Limitaciones de idioma: no aplica, pero la model card declara `en` y no hay soporte multilingüe textual.
+- El código de uso importa `train.py` (`DynamicMolecularProjector`, `DynamicThinkingRetroModel`), que debe estar disponible en el repositorio o en el entorno del usuario; no se garantiza su disponibilidad en la información proporcionada.
+- No se han publicado métricas de rendimiento, por lo que su eficacia real frente a alternativas no está cuantificada.
+- Modelo con muy pocas descargas (102) y sin likes, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kssrikar4/Mechanism-aware-retrosynthesis
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

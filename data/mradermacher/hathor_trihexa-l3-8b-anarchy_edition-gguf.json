@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Hathor_Trihexa-L3-8B-Anarchy_Edition-GGUF",
+  "slug": "mradermacher-hathor_trihexa-l3-8b-anarchy_edition-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Hathor_Trihexa-L3-8B-Anarchy_Edition-GGUF",
+  "created_at": "2025-03-29T10:11:21.000Z",
+  "updated_at": "2026-12-05T20:52:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Nitral-Archive/Hathor_Trihexa-L3-8B-Anarchy_Edition",
+    "base_model:quantized:Nitral-Archive/Hathor_Trihexa-L3-8B-Anarchy_Edition",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 208,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820226176,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "Nitral-Archive/Hathor_Trihexa-L3-8B-Anarchy_Edition",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,102 +2,108 @@
 
 ## Resumen
 
-`AbstractPhil/gemma-4-e4b-think-symbolic-image` es un adaptador LoRA sobre `google/gemma-4-E4B-it`, el miembro de 4.000 millones de parametros efectivos de la familia Gemma 4 de Google. Lo desarrolla AbstractPhil y esta especializado en una tarea muy concreta: la descripcion simbolica y razonada de imagenes artisticas (pinturas, grabados, dibujos, fotografias y objetos de museo). El modelo no se limita a generar un caption, sino que produce una "cadena de pensamiento" estructurada por pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say) y termina con un caption, un prompt, etiquetas, una critica por profundidad y una lista de preguntas con su respuesta y su justificacion.
+Ulisse E4B v1.2 es un adaptador LoRA sobre el modelo vision-lenguaje google/gemma-4-E4B-it, desarrollado por AbstractPhil. Su funcion es mirar una imagen y producir una lectura estructurada de la misma: una cadena corta de pensamientos en lenguaje natural, un paso nombrado por linea, seguida de formulaciones (caption, prompt, etiquetas, critica por profundidad) y de las preguntas que un observador cuidadoso aun se plantearia, cada una con su respuesta y el criterio que la resuelve. Es el miembro de 4.000 millones de parametros efectivos de la linea Ulisse, la segunda familia de "thinking lookers" del autor junto a Lucia, montada sobre Gemma 4.
 
-El interes tecnico del adaptador reside en su formato de salida rigido y parseable: cada linea sigue un esquema fijo y las preguntas finales llevan una etiqueta `[record]`, `[chain]` o `[unknown]` que indica si la respuesta es un hecho de la imagen, una inferencia de la cadena o un dato desconocido. Esto lo hace adecuado para pipelines de catalogacion museistica y para investigacion sobre razonamiento visual explicito, no solo para generacion de texto libre.
+La version 1.2 traslada la receta de Lucia 4B v1.2 a Gemma 4: las mismas filas de entrenamiento, ensenadas una sola vez, con un segundo objetivo que mantiene al adaptador cerca de su modelo base. Se entreno con 91.138 filas (frente a las 20.836 de la version 1), procedentes de la parte Apache-2.0 del release 5 del dataset thought-symbolic-image-recaptioned: lecturas de fotografias DOCCI y COCO 2017, de obras de la National Gallery of Art y de especificaciones dibujadas, escritas por modelos de OpenAI, Google y DeepSeek y admitidas por revision ciega.
 
-Segun la model card, el adaptador se entrena con la misma receta y los mismos datos para todos los tamanos de la linea, y se posiciona como "el mirón mas rapido del grupo", aunque con menor profundidad que los miembros basados en Qwen. El repositorio es pequeno (0,3 GB) y la licencia es Apache 2.0.
+El modelo es relevante por su enfoque: separa explicitamente la fase de razonamiento visual (la cadena de pasos) de la fase de generacion de texto descriptivo, y anade un objetivo de regularizacion que preserva el comportamiento del modelo base en peticiones ordinarias. El repositorio es el registro de investigacion del run; la release oficial vive en AbstractPowered/lora-gemma-4-e4b-think-symbolic-image.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer multimodal Gemma 4 (vision-language) |
-| Parametros totales | 4.000 millones efectivos (modelo base); adaptador LoRA de tamano no disponible |
-| Parametros activos | no disponible (no se indica que el base sea MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer vision-lenguaje google/gemma-4-E4B-it |
+| Parametros totales | no disponible (adaptador LoRA; el base es un modelo de 4.000 millones de parametros efectivos) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Gemma 4) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA); el procesador del modelo base se conserva en el repositorio |
+| Tamano del repositorio | 0,6 GB |
+| Version de transformers requerida | 5.10 o superior |
+| Version de peft requerida | 0.18 o superior |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `google/gemma-4-E4B-it`, un modelo vision-language de la familia Gemma 4 con 4.000 millones de parametros efectivos. El adaptador es un LoRA (PEFT) que se fusiona con el base mediante `merge_and_unload()`; no existe fine-tune completo para esta linea, segun la model card. La carga requiere `transformers` 5.10 o superior y `peft` 0.18 o superior.
+El adaptador se aplica sobre Gemma 4 E4B-it, un modelo vision-lenguaje de la familia Gemma 4 con 4.000 millones de parametros efectivos. El adaptador LoRA modifica el comportamiento del modelo base para que, ante una imagen y una peticion de lectura, genere una estructura fija: primero una cadena de pensamientos con pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), luego las formulaciones (caption, prompt, etiquetas, critica) y finalmente preguntas clasificadas como [record], [chain] o [unknown].
 
-El entrenamiento se realizo sobre dos datasets del propio autor: `AbstractPhil/thought-symbolic-image-captions` y `AbstractPhil/qwen-symbolic-thinking-image-training`. La receta es comun a todos los tamanos de la linea (mismos datos, mismo formato de fila), de modo que las diferencias entre modelos reflejan su capacidad de retencion, no el entrenamiento. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO. La innovacion principal es el formato de salida: una cadena de pensamiento con pasos nombrados, un vocabulario cerrado de 16 operaciones y etiquetas de procedencia (`[record]`, `[chain]`, `[unknown]`) que permiten verificar que afirmaciones son hechos de la imagen y cuales inferencias. El modo thinking se desactiva mediante el switch de la plantilla y la decodificacion recomendada es greedy, sin system prompt.
+El entrenamiento uso 91.138 filas en una sola pasada (10.137 pasos), frente a las 20.836 filas ensenadas dos veces de la version 1. Las filas provienen del release 5 del dataset thought-symbolic-image-recaptioned (95.481 filas en total), menos 3.718 filas de fotografias COCO 2017 bajo otras licencias, 609 filas de imagenes reservadas para evaluacion y 16 filas sin almacen disponible. 30.250 filas son "long looks". Ninguna fila fue escrita por un modelo Claude ni por modelos del proyecto entrenados con filas de Claude. La innovacion principal es un segundo objetivo de entrenamiento que mantiene las elecciones de siguiente palabra del adaptador cerca de las del modelo base en peticiones ordinarias, de modo que el adaptador cambia la respuesta cuando se pide una lectura y poco mas. En peticiones ordinarias reservadas, el modelo responde 0 de 357 en el formato de lectura, frente a 62 de 357 de la version 1.
 
 ## Capacidades
 
-- Generacion de descripciones de imagenes artisticas en formato estructurado por pasos (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say).
-- Cadena de pensamiento explicita con profundidad controlable: "a quick look" (1-2 pensamientos), "a closer look" (3-5) y "a long look" (6-10).
-- Generacion de caption, prompt de estilo, etiquetas y critica por profundidad en la misma respuesta.
-- Formulacion de preguntas residuales con respuesta y justificacion etiquetada como hecho, inferencia o desconocido.
-- Clasificacion del tipo de imagen (painting, print, drawing, photograph, object) mediante el primer termino de la linea de prompt.
-- Comprension de imagenes de museo y patrimonio cultural (National Gallery of Art, Art Institute of Chicago, Cleveland, Metropolitan Museum).
-- Capacidades conversacionales heredadas del base Gemma 4 E4B-it.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada, aunque la cadena de pensamiento es multi-paso por diseno.
-- Capacidades multilingues: solo ingles declarado.
+- Generacion de cadenas de pensamiento visual estructuradas con pasos nombrados y control de profundidad (quick look: 1-2 pensamientos; closer look: 3-5; long look: 6-10).
+- Image captioning detallado con multiples formatos de salida: caption, prompt, etiquetas y critica.
+- Generacion de preguntas de seguimiento clasificadas por origen de la respuesta ([record], [chain], [unknown]).
+- Comprension de escenas fotograficas: relaciones espaciales, iluminacion, color, angulo de toma, estado de animo y significado.
+- Descripcion de obras de arte y de especificaciones dibujadas.
+- Capacidad de lectura de texto en imagen (lettering) en modo directo, con rendimiento cercano al modelo base (0,93 frente a 0,92 en 245 imagenes reservadas).
+- Conversacion multi-turno (tag conversational).
+- Capacidades heredadas del modelo base Gemma 4 E4B-it, incluyendo generacion de texto y respuesta a peticiones ordinarias.
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Catalogacion museistica automatizada: el modelo genera filas estructuradas con tipo de obra, medio, color y estado de animo que pueden insertarse directamente en un CMS o base de datos de coleccion, gracias al formato fijo y parseable de cada linea.
-- Generacion de metadatos para bancos de imagenes: produce caption, prompt de estilo y etiquetas en una sola pasada, lo que reduce el coste frente a invocar varios modelos especializados.
-- Investigacion sobre razonamiento visual: las etiquetas `[record]`, `[chain]` y `[unknown]` permiten medir la calibracion del modelo y separar percepcion de inferencia, util para estudiar alucinacion en modelos multimodales.
-- Asistencia a documentalistas y conservadores: el modelo propone preguntas residuales ("sitter identity -> unknown") que orientan la revision humana de fichas incompletas.
-- Educacion artistica: la salida por pasos (forma, luz, color, estado de animo) sirve como andamiaje para ensenar analisis formal de obras a estudiantes.
-- Preprocesado para busqueda multimodal: los prompts y etiquetas generados alimentan indices de recuperacion de imagenes por texto en colecciones digitales.
-- Moderacion y triaje de grandes volumenes de imagenes patrimoniales: al ser el miembro mas rapido de la linea, es adecuado para una primera pasada sobre lotes grandes antes de derivar casos dificiles a modelos mayores.
+- Catalogacion de patrimonio artistico: el modelo puede generar lecturas estructuradas de obras de la National Gallery of Art con pasos de composicion, luz y color, utiles para fichas de catalogo y metadatos enriquecidos.
+- Generacion de alt-text accesible: produce captions descriptivos y detallados de fotografias, con etiquetas y prompt separados, adecuados para pipelines de accesibilidad web.
+- Creacion de datasets de image captioning: su salida en formatos multiples (caption, prompt, tags) permite generar pares imagen-texto listos para entrenar otros modelos.
+- Analisis fotografico asistido: la cadena de pasos (see, light, colour, mood, form) sirve como herramienta de critica fotografica estructurada para editores o docentes.
+- Anotacion de especificaciones tecnicas dibujadas: el modelo fue entrenado con especificaciones dibujadas y puede describir diagramas tecnicos sin necesidad de imagen asociada.
+- Generacion de preguntas de verificacion: las preguntas [record]/[chain]/[unknown] permiten construir cuestionarios de comprobacion sobre el contenido de una imagen para tareas de control de calidad o formacion.
+- Moderacion y auditoria de descripciones: al mantener el comportamiento del modelo base en peticiones ordinarias, puede combinarse con flujos de texto estandar sin que el adaptador contamine las respuestas.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card comparan el adaptador con Lucia 4B (Qwen3.5 de la misma clase) y Lucia v1 (9B) sobre 60 imagenes y 40 especificaciones no vistas en entrenamiento, mas dos conjuntos externos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye metricas cualitativas de comportamiento:
 
-| Metrica | Gemma 4 E4B | Lucia 4B | Lucia v1 (9B) |
-|---|---|---|---|
-| Forma de fila, imagenes / especificaciones | 1,00 / 1,00 | 1,00 / 1,00 | 1,00 / 1,00 |
-| Dicho / respaldado, filas completas | 0,17 / 0,28 | 0,19 / 0,26 | 0,19 / 0,30 |
-| Definiciones, imagenes / especificaciones | 0,00 / 0,28 | 0,02 / 0,12 | 0,02 / 0,08 |
-| 500 imagenes reservadas: painting / print / drawing / photograph / object (de 100) | 83 / 71 / 80 / 82 / 90 | 83 / 78 / 83 / 81 / 91 | 83 / 76 / 86 / 80 / 90 |
-| 200 imagenes de museo: painting / print / drawing / photograph / object | 13 de 27 / 36 de 39 / 12 de 13 / 12 de 13 / 66 de 66 | 14 de 27 / 36 de 39 / no disponible / no disponible / no disponible | no disponible |
-
-La model card solo incluye la fila completa de Lucia 4B para el conjunto de 200 imagenes de museo; el resto de celdas de esa fila y la de Lucia v1 no aparecen en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| Filas de entrenamiento | 91.138 (una pasada, 10.137 pasos) |
+| Filas de la version 1 | 20.836 (dos pasadas, 2.724 pasos) |
+| Peticiones ordinarias respondidas en formato de lectura (reservadas) | 0 de 357 (version 1: 62 de 357) |
+| Nombrado de lettering en closer look (245 imagenes) | 91 (modelo base: 216) |
+| Nombrado de lettering en long look (245 imagenes) | 147 |
+| Nombrado de lettering en pregunta directa (245 imagenes) | 0,93 (modelo base: 0,92) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; un modelo base de 4.000 millones de parametros en bfloat16 requiere aproximadamente 8-9 GB solo para pesos, mas overhead de activaciones y del procesador de vision.
-- GPU recomendadas: no especificadas en la model card. Por tamano, una RTX 4090 (24 GB) o una A100/H100 son suficientes; el ejemplo de carga usa `device_map="cuda"` y `dtype=torch.bfloat16`.
-- Cabe en GPU de consumo: previsiblemente si en GPUs con 16 GB o mas en bfloat16, y en 8-12 GB con cuantizacion de 8 o 4 bits, aunque la informacion disponible no confirma cifras concretas.
-- Opciones de despliegue: la model card solo documenta `transformers` 5.10+ con `peft` 0.18+ y `merge_and_unload()`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card lo describe cualitativamente como "el mirón mas rapido del grupo" frente a los miembros Qwen.
+- El adaptador LoRA pesa 0,6 GB; requiere cargar el modelo base Gemma 4 E4B-it completo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; depende del modelo base Gemma 4 E4B-it.
+- No se confirma si cabe en GPU de consumo; depende del base.
+- Opciones de despliegue: transformers 5.10 o superior con peft 0.18 o superior; el procesador del modelo base se conserva en el repositorio. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponible.
+- Modo de ejecucion recomendado: thinking desactivado mediante el interruptor de la plantilla, decodificacion greedy y sin system prompt (la forma de la fila es aprendida).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato de salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Gemma 4 E4B think symbolic image | 4B efectivos + LoRA | no disponible | Cadena de 16 pasos + caption + preguntas etiquetadas | Apache 2.0 | Adaptador PEFT en Hugging Face |
-| Lucia 4B (Qwen3.5) | 4B | no disponible | Misma receta y formato | no disponible en la informacion | Miembro de la misma linea |
-| Lucia v1 (9B) | 9B | no disponible | Misma receta y formato | no disponible en la informacion | Miembro de la misma linea |
+| Ulisse E4B v1.2 (este) | LoRA sobre Gemma 4 E4B-it | no disponible | Apache-2.0 | Hugging Face | Cadena de pensamiento visual estructurada con pasos nombrados |
+| Lucia 4B v1.2 | LoRA sobre Qwen3.5-4B | no disponible | no disponible | Hugging Face | Misma receta sobre otro base; referencia directa del autor |
+| Ulisse E4B v1 | LoRA sobre Gemma 4 E4B-it | no disponible | Apache-2.0 | Tag ulisse-v1 en el mismo repo | Version anterior con 20.836 filas y sin objetivo de preservacion del base |
 
-Frente a Lucia 4B, el modelo de Gemma iguala la forma de fila y el rendimiento en clasificacion de tipo de imagen, pero queda por debajo en definiciones sobre imagenes (0,00 frente a 0,02) y en la mayoria de categorias del conjunto de 500 imagenes reservadas (por ejemplo, print 71 frente a 78). Frente a Lucia v1 (9B), la brecha es mayor en definiciones (0,00 frente a 0,02) y en drawing (80 frente a 86). La ventaja declarada es la velocidad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- El rendimiento en "definiciones" sobre imagenes es 0,00, lo que indica que el modelo no produce definiciones correctas cuando se le piden a partir de una imagen.
-- La tasa de "dicho / respaldado" en filas completas es baja (0,17 / 0,28), es decir, muchas afirmaciones no quedan respaldadas por la cadena de pensamiento.
-- Riesgo de alucinacion en la identificacion de sujetos: el propio formato incluye la etiqueta `[unknown]` para marcar datos no determinables, lo que sugiere que el modelo puede inventar identidades si no se controla.
-- El rendimiento cae en categorias concretas: painting en el conjunto de museo solo acierta 13 de 27, frente a 66 de 66 en object.
-- Depende del formato exacto de prompt y de la plantilla de chat; la model card advierte de no usar system prompt y de decodificar en greedy.
-- Requiere versiones muy recientes de `transformers` (5.10+) y `peft` (0.18+), lo que puede complicar la integracion en stacks existentes.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 tiene sus propios terminos que deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Solo soporta ingles; no se documenta capacidad multilingue.
+- Riesgo de alucinacion en la lectura de imagenes: las preguntas marcadas [unknown] indican incertidumbre, pero la cadena puede afirmar detalles no presentes.
+- El nombrado de lettering en closer look es mucho menor que el del modelo base (91 frente a 216 de 245); el modelo tiende a omitir texto leido en la imagen salvo que se le pregunte directamente.
+- El entrenamiento excluye filas escritas por modelos Claude y filas de COCO 2017 bajo licencias distintas de Attribution o sin restricciones de copyright conocidas; el comportamiento en esas imagenes no esta garantizado.
+- El adaptador esta disenado para peticiones de lectura; en peticiones ordinarias mantiene el comportamiento del base, pero no se garantiza en dominios fuera de la distribucion de entrenamiento.
+- La release oficial es AbstractPowered/lora-gemma-4-e4b-think-symbolic-image; este repositorio es el registro de investigacion y puede contener versiones intermedias.
+- Requiere versiones concretas de transformers (5.10+) y peft (0.18+); versiones anteriores pueden no cargar el adaptador.
+- No se documentan restricciones adicionales de licencia comercial mas alla de Apache-2.0, pero el uso comercial depende tambien de la licencia del modelo base Gemma 4.
+- No se documenta soporte de tool calling ni de agentes multi-paso.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/AbstractPhil/gemma-4-e4b-think-symbolic-image
+- Repositorio Hugging Face: https://huggingface.co/AbstractPhil/gemma-4-e4b-think-symbolic-image
+- Release oficial: https://huggingface.co/AbstractPowered/lora-gemma-4-e4b-think-symbolic-image
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Dataset de captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
-- Dataset de entrenamiento: https://huggingface.co/datasets/AbstractPhil/qwen-symbolic-thinking-image-training
-- Repositorio del parser, scorer y trainer: https://github.com/AbstractEyes/qwen-symbolic-thinking
+- Modelo Lucia 4B v1.2: https://huggingface.co/AbstractPhil/qwen3.5-4b-think-symbolic-image
+- Dataset thought-symbolic-image-recaptioned (release 5): https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned/tree/cac40b93d7b063aafd0cb70d3c1b1a7a100562ef
+- Dataset thought-symbolic-image-captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
+- Imagen COCO 2017 de ejemplo: https://cocodataset.org/#explore?id=376084

@@ -54,31 +54,31 @@
       "task": "Time Series Forecasting",
       "dataset": "GIFT-Eval",
       "metric": "MASE",
-      "value": 0.6522
+      "value": 0.6523
     },
     {
       "task": "Time Series Forecasting",
       "dataset": "GIFT-Eval",
       "metric": "CRPS",
-      "value": 0.4422
+      "value": 0.442
     },
     {
       "task": "Time Series Forecasting",
       "dataset": "fev-bench",
       "metric": "SQL skill score",
-      "value": 50.18
+      "value": 50.3
     },
     {
       "task": "Time Series Forecasting",
       "dataset": "fev-bench",
       "metric": "WQL skill score",
-      "value": 54.52
+      "value": 54.6
     },
     {
       "task": "Time Series Forecasting",
       "dataset": "fev-bench",
       "metric": "MASE skill score",
-      "value": 39.05
+      "value": 39.21
     }
   ],
   "sources": []

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "DrLuc/seneca-loopedlm-v3-455m",
+  "slug": "drluc-seneca-loopedlm-v3-455m",
+  "author": "DrLuc",
+  "url": "https://huggingface.co/DrLuc/seneca-loopedlm-v3-455m",
+  "created_at": "2026-12-05T20:39:30.000Z",
+  "updated_at": "2026-12-05T21:05:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "loopedlm_v3",
+    "seneca",
+    "looped-transformer",
+    "causal-lm",
+    "custom_code",
+    "text-generation",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 452265220,
+  "parameters_human": "452.3M",
+  "storage_bytes": 904550624,
+  "storage_human": "905 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

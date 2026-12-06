@@ -63,31 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Chrome 다운로드 및 설치 - 컴퓨터 - Google Chrome 고객센터",
-      "url": "https://support.google.com/chrome/answer/95346?hl=ko&co=GENIE.Platform%3DDesktop",
-      "snippet": "Chrome 설치 방법 중요:Chrome을 다운로드하기 전에 현재 사용 중인 운영체제에서 Chrome이 지원되는지 및 다른 모든 필수 시스템 …"
-    },
-    {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
-    },
-    {
-      "title": "تنزيل Chrome - مساعدة متصفح Google Chrome",
-      "url": "https://support.google.com/chrome/answer/16738344?hl=ar",
-      "snippet": "تنزيل Chrome إعداد Chrome للمرة الأولى تنزيل Chrome التالي: تسجيل الدخول إلى Chrome يمكنك تنزيل متصفّح الويب Chrome وتثبيته بدون أي رسوم، واستخدامه لتصفّح الويب. …"
-    },
-    {
-      "title": "GGUF-Models (GGUF) - Hugging Face",
-      "url": "https://huggingface.co/GGUF-Models",
-      "snippet": "GGUF is a modern file format for storing models optimized for efficient inference, particularly on consumer-grade hardware. This makes it easier for researchers, developers, and hobbyists to experiment with and deploy large language models."
-    },
-    {
-      "title": "国内普通用户怎样下载到 Chrome？ - 知乎",
-      "url": "https://www.zhihu.com/question/37455757",
-      "snippet": "推荐用户下载浏览器时怎样才能使普通被墙用户下载到 Chrome？当然百度软件什么的绝不考虑。"
-    }
-  ]
+  "sources": []
 }

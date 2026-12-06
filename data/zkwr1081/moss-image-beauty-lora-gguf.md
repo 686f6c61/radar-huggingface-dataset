@@ -2,87 +2,89 @@
 
 ## Resumen
 
-MOSS-Image Beauty LoRA GGUF es un adaptador LoRA de bajo rango para generación de imágenes texto-a-imagen, especializado en retratos de estudio y fotografía de belleza editorial. Lo publica el usuario zkwr1081 en Hugging Face como conversión a formato GGUF de los checkpoints LoRA originales de axiomofmind/Moss-image-beauty-lora, pensados para aplicarse en tiempo de inferencia sobre el modelo base axiomofmind/Moss-Image-SFT-GGUF. No es un modelo completo, sino un complemento de 37.158.912 parámetros (unos 70,9 MiB por fichero) que modifica el comportamiento del transformer de difusión base.
+MOSS-Image Beauty LoRA GGUF es un adaptador LoRA de bajo rango (rank 16, alpha 16) para el modelo de difusion texto-a-imagen MOSS-Image-SFT, empaquetado en formato GGUF F16 para su uso con stable-diffusion.cpp. Lo publica el usuario zkwr1081 como conversion de los checkpoints originales de axiomofmind/Moss-image-beauty-lora, y su funcion es especializar el modelo base en retratos cerrados de belleza editorial: iluminacion suave y dirigida, piel y cabello detallados, fondos contenidos y estetica de fotografia de moda.
 
-El adaptador está diseñado para reforzar un estilo concreto: primeros planos pulidos, iluminación suave y dirigida, detalle en piel y cabello, fondos contenidos y una estética de fotografía de belleza editorial. Se distribuye en dos variantes F16 (checkpoint primario en el paso 2000 y alternativo en el paso 1750), ambas con rango 16 y alpha 16, y con la frase disparadora `moss_beauty_style` que debe colocarse al inicio del prompt.
+El adaptador no contiene el transformer de difusion, ni el text encoder Qwen3.5-9B, ni el tokenizer, ni el VAE: es exclusivamente el conjunto de pesos LoRA (504 tensores F16, unos 70,9 MiB por checkpoint). Se aplica en tiempo de inferencia sobre una cuantizacion GGUF del modelo base, lo que permite ajustar la intensidad del adaptador sin generar un modelo fusionado por cada cuantizacion o escala.
 
-Su relevancia práctica es que permite ajustar la fuerza del adaptador sin necesidad de fusionar pesos ni regenerar una versión del modelo base por cada cuantización o escala. Está validado con stable-diffusion.cpp sobre el base en Q8_0, empleando el codificador de texto Qwen3.5-9B, el tokenizer oficial de MOSS y el VAE oficial de MOSS / FLUX.2.
+Es relevante porque demuestra el flujo de trabajo de LoRA en formato GGUF para modelos de difusion en el ecosistema stable-diffusion.cpp, una alternativa ligera a los pipelines de PyTorch. El repositorio incluye dos variantes (principal, step 2000, entrenada con 176 imagenes; alternativa, step 1750, con 149 imagenes) y una validacion controlada con semilla fija frente al modelo base sin adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer de difusión MOSS-Image |
-| Parametros totales | 37.158.912 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Arquitectura | LoRA (rank 16, alpha 16) sobre transformer de difusion MOSS-Image; adaptador, no modelo completo |
+| Parametros totales | 37.158.912 (tensores del adaptador; el modelo base no se incluye) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen); el text encoder Qwen3.5-9B tiene su propia ventana, no especificada en la informacion disponible |
 | Tipos de cuantizacion | F16 (ambos checkpoints); el base admite Q8_0 y Q4_K_S |
-| Idiomas soportados | no disponible (condicionado por el codificador de texto Qwen3.5-9B) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Idiomas soportados | no disponible (el prompt se procesa con el text encoder Qwen3.5-9B) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (504 tensores LoRA F16 por archivo) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 que se inyecta en tiempo de ejecución sobre el transformer de difusión del modelo base MOSS-Image-SFT. Consta de 504 tensores LoRA en F16 por checkpoint, con un tamaño de 70,9 MiB cada uno. No incluye el transformer de difusión base, ni el codificador de texto Qwen3.5-9B, ni el tokenizer, ni el VAE: todos ellos deben obtenerse por separado del repositorio del modelo base.
+El adaptador es un LoRA de rango 16 con alpha 16 que se inyecta en las capas objetivo del transformer de difusion MOSS-Image. Los pesos se distribuyen en 504 tensores F16 y se aplican en tiempo de ejecucion (`--lora-apply-mode at_runtime`) sobre el modelo base cuantizado, de modo que la fuerza del adaptador es ajustable mediante la etiqueta `<lora:...:escala>` sin re-fusionar pesos. El checkpoint principal se entreno con 176 imagenes y se selecciono en el step 2000; el alternativo uso un conjunto mas focalizado de 149 imagenes y se selecciono en el step 1750. No se detalla en la informacion disponible la composicion del dataset, el numero de tokens ni si hubo tecnicas de alineacion como RLHF o DPO, algo esperable en un adaptador de estilo.
 
-El checkpoint primario se entrenó sobre 176 imágenes y se seleccionó en el paso 2000; el alternativo se entrenó sobre un conjunto más focalizado de 149 imágenes y se seleccionó en el paso 1750. La frase disparadora es `moss_beauty_style`. La validación se realizó con stable-diffusion.cpp aplicando los 504 tensores LoRA sobre el base Q8_0, con resolución 1024×1024, 30 pasos, CFG 3, muestreo Euler/discrete, flow shift 5 y semilla 42, reproduciendo el comportamiento observado en las imágenes de referencia del repositorio de safetensors original.
+La innovacion practica es el empaquetado GGUF del adaptador para stable-diffusion.cpp, que permite combinarlo con distintas cuantizaciones del base (Q8_0 validado, Q4_K_S compatible por compartir arquitectura y objetivos LoRA) sin duplicar el modelo. La validacion reportada confirma que se aplican los 504 de 504 tensores en ambos adaptadores y que el comportamiento visual reproduce el de las imagenes de referencia en safetensors del repositorio original.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con estética de retrato de belleza editorial.
-- Refuerzo de primeros planos con iluminación suave y dirigida, detalle de piel y cabello y fondos contenidos.
-- Aplicación en tiempo de inferencia con fuerza del adaptador ajustable mediante la etiqueta `<lora:...:escala>`.
-- Compatibilidad con el pipeline de stable-diffusion.cpp con soporte MOSS.
-- Dos variantes de estilo seleccionables (primaria y alternativa) con la misma frase disparadora.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un adaptador de imagen, no un modelo de lenguaje.
-- Capacidades multilingües no documentadas; la condicionalidad textual depende del codificador Qwen3.5-9B.
+- Generacion de imagenes texto-a-imagen especializada en retratos cerrados y fotografia de belleza editorial.
+- Control de estilo mediante la frase disparadora `moss_beauty_style`, que debe colocarse al inicio del prompt.
+- Ajuste de intensidad del efecto mediante la escala del tag LoRA (1.0 es el valor preferido para el checkpoint alternativo; escalas menores dan condicionamiento mas sutil).
+- Iluminacion suave y dirigida, piel y cabello detallados, fondos restringidos y expresiones neutras.
+- Compatibilidad con prompts descriptivos detallados (etnia, pecas, color de ojos, prendas, tipo de luz).
+- Aplicacion en tiempo de ejecucion sobre el base cuantizado, sin modelo fusionado.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video.
 
 ## Casos de uso
 
-- Retratos de estudio para agencias y portfolios: el adaptador refuerza primeros planos pulidos con luz dirigida y detalle de piel, adecuado para generar variaciones de un mismo retrato manteniendo coherencia de estilo con la semilla fija.
-- Fotografía de belleza editorial para revistas o catálogos: la estética de fondos contenidos y luz suave encaja con maquetación editorial, y la escala del LoRA permite modular la intensidad del acabado.
-- Pruebas de concepto de dirección de arte: permite comparar el mismo prompt con y sin adaptador (y entre las dos variantes) para decidir el look final antes de una producción real.
-- Generación de avatares y retratos de perfil: la variante primaria, entrenada con 176 imágenes, ofrece un acabado consistente para imágenes cuadradas de 1024×1024.
-- Iteración de prompts en local con hardware modesto: al ser un LoRA F16 de 70,9 MiB, se carga junto al base cuantizado en stable-diffusion.cpp sin necesidad de fusionar pesos.
-- Experimentación con fuerza de condicionamiento: la escala ajustable en la etiqueta `<lora:...>` permite desde un toque sutil hasta una aplicación plena (escala 1.0 recomendada para la variante alternativa), útil para calibrar el estilo en pipelines de generación por lotes.
+- Generacion de retratos editoriales para publicaciones de moda y belleza: el adaptador impone una estetica coherente de luz suave y piel detallada, util para maquetas de revista o moodboards.
+- Pruebas de concepto de campanas publicitarias: permite iterar sobre descripciones de modelos, prendas e iluminacion con semilla fija para comparar variantes de forma reproducible.
+- Creacion de avatares y retratos de perfil estilizados: la escala LoRA ajustable permite desde un acabado sutil hasta uno marcadamente editorial segun el uso.
+- Generacion de imagenes de referencia para equipos de caracterizacion (maquillaje, peluqueria): el enfasis en piel, cabello y luz dirigida sirve como guia visual de produccion.
+- Evaluacion de pipelines de difusion en CPU/entorno ligero: al ser un adaptador GGUF de 70,9 MiB sobre stable-diffusion.cpp, es adecuado para probar flujos sin infraestructura PyTorch pesada.
+- Investigacion sobre LoRA en formato GGUF: sirve como caso de estudio reproducible de aplicacion en tiempo de ejecucion con cuantizaciones Q8_0 y Q4_K_S del mismo base.
+- Prototipado de ilustraciones de personajes con estetica fotografica de estudio, manteniendo fondos neutros que facilitan el retoque posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta una validación cualitativa controlada con stable-diffusion.cpp (504/504 tensores LoRA aplicados, misma semilla y parámetros en las tres columnas comparadas) y comparaciones visuales stock frente a adaptador, sin métricas numéricas.
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, etc.) en la informacion disponible. La validacion del autor es cualitativa y controlada: comparaciones con semilla 42, resolucion 1024x1024, 30 pasos, CFG 3, muestreo Euler/discrete y flow shift 5, sobre MOSS-Image-SFT-Q8_0, con y sin cada adaptador, en tres prompts (cabello oscuro y pecas, cuello alto negro y pecas, cuello alto de terciopelo negro). Se reporta la aplicacion de 504/504 tensores LoRA en ambos casos.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 70,9 MiB por checkpoint en F16; el requisito real lo marca el modelo base MOSS-Image-SFT más el codificador Qwen3.5-9B y el VAE.
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende de la cuantización del base (Q8_0 validado, Q4_K_S compatible) y del codificador de texto.
-- GPU recomendadas: no disponible; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada en la documentación; el uso de Q4_K_S del base sugiere que se busca reducir el consumo, pero no se aportan cifras.
-- Despliegue: stable-diffusion.cpp con soporte MOSS (compilación habilitada para MOSS), aplicando el LoRA en tiempo de ejecución con `--lora-apply-mode at_runtime`.
+- El adaptador en si ocupa unos 70,9 MiB por archivo; el requisito real lo marca el modelo base MOSS-Image-SFT en su cuantizacion elegida.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende de la cuantizacion del base (Q8_0 validado, Q4_K_S compatible) y de la resolucion (1024x1024 en la validacion).
+- GPU recomendadas: no especificadas; el flujo validado usa stable-diffusion.cpp, que soporta ejecucion en CPU y GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; la existencia de builds GGUF y de una ruta CPU sugiere viabilidad en equipos de consumo, pero no se aportan cifras.
+- Opciones de despliegue: stable-diffusion.cpp con soporte MOSS (build habilitado para MOSS), usando `sd-cli` y los wrappers de PowerShell y Bash incluidos en `examples/`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MOSS-Image Beauty LoRA GGUF (este) | LoRA GGUF sobre MOSS-Image | 37.158.912 | no aplica | Apache 2.0 | Hugging Face, 0 descargas |
-| axiomofmind/Moss-image-beauty-lora | LoRA en safetensors (origen) | no disponible | no aplica | no disponible en la informacion | Hugging Face |
-| axiomofmind/Moss-Image-SFT-GGUF | Modelo base completo en GGUF | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| MOSS-Image Beauty LoRA GGUF (este) | LoRA GGUF sobre MOSS-Image | 37,2 M (adaptador) | no aplica | apache-2.0 | Hugging Face, 105 descargas |
+| axiomofmind/Moss-image-beauty-lora | LoRA en safetensors (original) | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| MOSS-Image-SFT-GGUF (base sin adaptador) | Modelo de difusion completo en GGUF | no disponible | no aplica | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de la validacion cualitativa del autor.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autónomo: sin el transformer base MOSS-Image-SFT, el codificador Qwen3.5-9B, el tokenizer y el VAE no produce imágenes.
-- Requiere una compilación de stable-diffusion.cpp con soporte MOSS; otras herramientas (vLLM, Ollama, TGI) no aplican a este pipeline de difusión.
-- El estilo está fuertemente sesgado hacia retratos de belleza editorial; puede arrastrar ese look incluso cuando el prompt pide otra cosa, y la escala debe ajustarse para evitarlo.
-- Entrenado con conjuntos pequeños (176 y 149 imágenes), lo que limita la diversidad de sujetos, poses y condiciones de luz representadas.
-- Riesgo de sobreajuste al estilo y de degradación de la coherencia anatómica fuera del dominio de retrato.
-- Sesgos demográficos y estéticos no documentados; la composición del dataset de entrenamiento no se detalla.
-- Licencia Apache 2.0 declarada, pero la licencia y condiciones del modelo base deben verificarse por separado antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación independiente.
+- No es un modelo autonomo: requiere el transformer base MOSS-Image-SFT en GGUF, el text encoder Qwen3.5-9B, el tokenizer oficial y el VAE MOSS/FLUX.2.
+- Requiere una build de stable-diffusion.cpp con soporte MOSS; otras herramientas (vLLM, llama.cpp, Ollama, TGI) no estan indicadas para este flujo.
+- El adaptador esta sesgado hacia un unico estilo (retratos de belleza editorial); fuera de ese dominio puede degradar la fidelidad al prompt.
+- Entrenado con conjuntos pequenos (176 y 149 imagenes), lo que aumenta el riesgo de sobreajuste a composiciones y rasgos concretos.
+- Riesgo de alucinacion visual: detalles de piel, cabello o prendas pueden no corresponder al prompt, especialmente con escalas LoRA altas.
+- Solo se valido con Q8_0; Q4_K_S se declara compatible por arquitectura pero no se reporta validacion especifica.
+- La frase disparadora `moss_beauty_style` es obligatoria para activar el estilo; omitirla reduce el efecto al del base.
+- Licencia apache-2.0 para el adaptador, pero el uso comercial del conjunto depende tambien de las condiciones del modelo base y del text encoder, no detalladas aqui.
+- No hay datos de sesgos demograficos ni de rendimiento multilingue del pipeline.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/zkwr1081/Moss-image-beauty-lora-GGUF
+- Modelo base: https://huggingface.co/axiomofmind/Moss-Image-SFT-GGUF
 - LoRA original en safetensors: https://huggingface.co/axiomofmind/Moss-image-beauty-lora
-- Modelo base GGUF: https://huggingface.co/axiomofmind/Moss-Image-SFT-GGUF
 - stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp

@@ -2,48 +2,55 @@
 
 ## Resumen
 
-`Phoonnx/glowtts-coqui-uk-mai-glow-tts` es un modelo de sintesis de voz (text-to-speech) en formato ONNX, extraido del repositorio agregador `Phoonnx/phoonnx-glowtts` y publicado de forma individual por el usuario Phoonnx. Se trata de una voz concreta (identificador `coqui-uk-mai-glow-tts`) pensada para su uso con la libreria `phoonnx`, un runtime de inferencia de la organizacion TigreGotico orientado a ejecutar modelos TTS en formato ONNX. El nombre sugiere una voz en ingles britanico ("uk") de nombre "mai", construida sobre la arquitectura GlowTTS originalmente desarrollada en el ecosistema Coqui.
+GlowTTS UK MAI es un modelo de sintesis de voz (text-to-speech) en formato ONNX, empaquetado por Phoonnx a partir del modelo original `tts_models--uk--mai--glow-tts` publicado por Coqui en la version 0.6.1 de su libreria TTS. El modelo convierte texto en ucraniano (`uk-UA`) en un espectrograma mel, que posteriormente se transforma en audio mediante el vocoder Multiband-MelGAN `multiband_melgan-uk_ua-mai`, descargado automaticamente por la libreria.
 
-El modelo resuelve un problema muy acotado: proporcionar una voz preentrenada y empaquetada en ONNX que pueda cargarse directamente en `phoonnx` sin necesidad de convertir pesos ni depender del stack original de Coqui TTS (Python con PyTorch). Esto es relevante para despliegues ligeros, entornos sin GPU o pipelines donde la interoperabilidad via ONNX Runtime simplifica la integracion.
+La arquitectura subyacente es Glow-TTS, un modelo de sintesis no autorregresivo basado en normalizing flows y alineamiento monotono (MAS) que genera espectrogramas en una sola pasada, lo que se traduce en una inferencia rapida y estable en comparacion con los modelos autorregresivos tipo Tacotron. El repositorio ocupa aproximadamente 0,1 GB y esta distribuido con licencia MIT.
 
-La informacion publicada es muy escasa: la model card apenas indica la licencia (`other`, sin especificar), el pipeline (`text-to-speech`) y el identificador de voz. No se detallan parametros, contexto, idiomas soportados ni datos de entrenamiento. El tamano del repositorio es de aproximadamente 0,1 GB, coherente con un modelo TTS compacto tipo GlowTTS.
+Su relevancia actual reside en que permite desplegar TTS en ucraniano en entornos ligeros y offline: al estar exportado a ONNX y empaquetado para la libreria phoonnx, se puede integrar tanto en Python como en el ecosistema OVOS (OpenVoiceOS) mediante el plugin `ovos-tts-plugin-phoonnx`, sin depender de frameworks de deep learning pesados en tiempo de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (normalizing flow no autorregresivo para TTS) |
+| Arquitectura | Glow-TTS (normalizing flow, alineamiento monotono, no autorregresivo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada de texto de longitud variable) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; el repo no documenta variantes) |
-| Idiomas soportados | no disponible (el identificador sugiere ingles britanico, sin confirmacion oficial) |
-| Licencia | other (sin especificar en la model card) |
+| Longitud de contexto | no disponible (entrada por caracteres, sin ventana declarada) |
+| Tipos de cuantizacion | no disponible (pesos exportados a ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ucraniano (`uk-UA`) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
+| Vocoder | Multiband-MelGAN `multiband_melgan-uk_ua-mai` (ONNX, descargado por phoonnx) |
+| Entrada de texto | caracteres (front end `GraphemePhonemizer` de scriptconv) |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-GlowTTS es una arquitectura de sintesis de voz no autorregresiva basada en normalizing flows, publicada originalmente por Kim et al. (2020). A diferencia de los modelos autorregresivos tipo Tacotron, GlowTTS transforma el texto en un espectrograma mel mediante un flujo invertible condicionado por la representacion textual, lo que permite sintesis en paralelo y tiempos de inferencia reducidos. En la practica, el modelo se combina habitualmente con un vocoder (por ejemplo, HiFi-GAN) para generar la forma de onda final.
+Glow-TTS es un modelo generativo basado en normalizing flows que aprende una transformacion invertible entre la distribucion del espectrograma mel y una distribucion latente gaussiana. A diferencia de Tacotron 2, no utiliza atencion autorregresiva: emplea un alineamiento monotono con busqueda de ruta maxima (Monotonic Alignment Search, MAS) durante el entrenamiento, lo que permite generar el espectrograma completo en una sola pasada hacia adelante. Esto reduce la latencia y evita fallos tipicos de los modelos autorregresivos como repeticiones o saltos en la alineacion.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos, la composicion de hablantes ni si se aplicaron tecnicas de fine-tuning o adaptacion. La model card no incluye detalles sobre el proceso de conversion a ONNX, la version de GlowTTS de origen ni el vocoder asociado. Toda esta informacion debe considerarse no disponible.
+El modelo original fue entrenado por Coqui dentro de su suite TTS v0.6.1 sobre un corpus en ucraniano (`mai`, presumiblemente el conjunto de datos de Mykyta / MAI usado por Coqui para esta lengua). No se dispone en la informacion proporcionada del numero de tokens, horas de audio, composicion del dataset ni si se aplicaron tecnicas de RLHF o fine-tuning adicional; estos datos no estan disponibles. La innovacion practica del empaquetado de Phoonnx es la exportacion a ONNX y la integracion con un front end de grafemas (`GraphemePhonemizer`) que evita la necesidad de un diccionario fonetico externo, normalizando el texto mediante la libreria scriptconv.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech) en una unica voz identificada como `coqui-uk-mai-glow-tts`.
-- Ejecucion via ONNX Runtime a traves de la libreria `phoonnx`, lo que permite despliegue en entornos Python sin depender de PyTorch en tiempo de inferencia.
-- Generacion de audio no autorregresiva, con sintesis en paralelo por la naturaleza de GlowTTS.
-- No se documenta soporte de control de prosodia, emociones, multi-hablante ni clonacion de voz.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- Capacidades multilingues: no disponibles; el identificador apunta a una unica variedad de ingles, sin confirmacion.
+- Sintesis de voz en ucraniano (`uk-UA`) a partir de texto plano.
+- Generacion de espectrograma mel mediante Glow-TTS y conversion a waveform con el vocoder Multiband-MelGAN.
+- Entrada basada en grafemas: no requiere fonemizacion con diccionario, lo que simplifica el despliegue para texto no visto.
+- Inferencia no autorregresiva en una sola pasada, adecuada para baja latencia.
+- Ejecucion en ONNX Runtime, lo que permite despliegue en CPU y entornos embebidos.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo TTS.
+- Capacidad multilingue: limitada al ucraniano; no se documentan otras lenguas.
 
 ## Casos de uso
 
-- Lectura de articulos y blogs: el modelo puede convertir texto plano en audio para funciones de accesibilidad o versiones podcast de contenido escrito, aprovechando su formato ONNX para integrarse en backends ligeros.
-- Asistentes de voz embebidos: al ejecutarse sobre ONNX Runtime, puede desplegarse en dispositivos con recursos limitados o en contenedores sin GPU dedicada para respuestas habladas de un asistente.
-- Narracion de notificaciones y alertas: en sistemas de monitorizacion o domotica, el modelo puede sintetizar mensajes cortos en ingles britanico con baja latencia gracias a la inferencia no autorregresiva de GlowTTS.
-- Generacion de audiolibros o contenido educativo: para narracion de textos largos en una voz consistente, troceando el texto en segmentos y sintetizando por lotes.
-- Pruebas de integracion en pipelines TTS: util como voz de referencia para validar el runtime `phoonnx` en CI/CD antes de incorporar voces adicionales del repositorio agregador.
-- Prototipado de interfaces conversacionales: para demos de chatbots o IVR en ingles britanico donde se necesita una voz rapidamente integrable sin entrenamiento propio.
+- Asistentes de voz offline en ucraniano: el modelo se integra en OVOS mediante `ovos-tts-plugin-phoonnx` y permite respuestas habladas en dispositivos sin conexion, gracias a su ejecucion sobre ONNX Runtime y su tamano reducido (~0,1 GB).
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: al ser no autorregresivo y ligero, puede sintetizar mensajes cortos con baja latencia en CPU, sin necesidad de GPU.
+- Accesibilidad para personas con discapacidad visual: conversion de texto de interfaces, documentos o pantallas a voz en ucraniano dentro de lectores de pantalla o herramientas de escritorio.
+- Generacion de audiolibros o contenido narrado por lotes: el pipeline texto -> espectrograma -> vocoder permite procesar grandes volumenes de texto de forma determinista y sin dependencia de servicios en la nube.
+- Prototipado de interfaces conversacionales en ucraniano: util para desarrolladores que necesitan una voz de referencia rapida en demos y pruebas de integracion antes de invertir en modelos comerciales.
+- Sistemas de anuncios en transporte publico o comercio: sintesis de mensajes dinamicos en ucraniano en dispositivos embebidos con recursos limitados, donde un modelo ONNX pequeno es preferible a soluciones basadas en la nube.
+- Investigacion en TTS: al ser un modelo Glow-TTS reproducible con licencia MIT y pesos ONNX, sirve como linea base para experimentos de sintesis en lenguas eslavas o para comparar vocoders MelGAN frente a otros.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Por el tamano del repositorio (0,1 GB) y la naturaleza compacta de GlowTTS, es plausible que la inferencia quepa en CPU y en GPUs de gama baja, pero no hay confirmacion del autor.
-- GPU recomendadas: no disponibles. Un modelo de este tamano no requiere A100 ni H100; probablemente funciona en CPU o en GPUs consumer como GTX 1650 o superiores, sin datos oficiales.
-- Cabe en GPU consumer: muy probablemente si, dado el tamano del artefacto, aunque no esta documentado.
-- Opciones de despliegue: `phoonnx` (runtime principal), ONNX Runtime en Python; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (~0,1 GB) y la naturaleza ONNX del modelo, la huella de memoria es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060, RTX 4090, A100, H100); el modelo no requiere VRAM significativa.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime a traves de la libreria phoonnx; plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la arquitectura no autorregresiva de Glow-TTS es favorable a baja latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Notas |
-|---|---|---|---|---|
-| Phoonnx/glowtts-coqui-uk-mai-glow-tts | GlowTTS | ONNX | other (sin especificar) | Voz unica, runtime `phoonnx` |
-| Coqui TTS (modelos GlowTTS originales) | GlowTTS | PyTorch (checkpoint) | MPL 2.0 en el framework; licencia por modelo variable | Requiere stack Coqui/PyTorch |
-| Piper (voces ONNX) | VITS / variantes | ONNX | MIT en el runtime; licencia por voz variable | Runtime ligero alternativo, orientado a embebidos |
-| Kokoro TTS | StyleTTS2 / variantes | PyTorch / ONNX | Apache 2.0 (segun publicacion) | Voces mas recientes, mayor naturalidad reportada |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / entrada | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GlowTTS UK MAI (este modelo) | Glow-TTS + Multiband-MelGAN | ucraniano (uk-UA) | ONNX | MIT | caracteres | Hugging Face (Phoonnx) |
+| Coqui TTS `tts_models--uk--mai--glow-tts` | Glow-TTS + vocoder Coqui | ucraniano (uk-UA) | checkpoint PyTorch | MIT (segun lista Coqui) | caracteres | GitHub releases Coqui v0.6.1 |
+| Otros Glow-TTS de la coleccion Phoonnx | Glow-TTS + MelGAN | varias lenguas | ONNX | MIT | caracteres | Hugging Face (Phoonnx) |
 
-La comparacion es orientativa: no hay datos publicados de calidad (MOS) ni de rendimiento para este modelo concreto, por lo que no puede establecerse una comparacion cuantitativa con las alternativas.
+No se dispone de datos de benchmarks que permitan comparar rendimiento numerico con alternativas. La comparativa se limita a parametros estructurales y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como `other` sin texto asociado; no se aclaran las condiciones de uso comercial. Es imprescindible contactar con el autor o consultar el repositorio agregador antes de un uso en produccion.
-- No se documentan los datos de entrenamiento, por lo que no puede evaluarse el sesgo de la voz ni la procedencia de las muestras de audio.
-- Riesgo de alucinacion acustica: como todo modelo TTS, puede producir pronunciaciones incorrectas, artefactos o entonaciones anomalas en textos fuera de dominio o con palabras poco frecuentes.
-- Idioma: el identificador sugiere ingles britanico, pero no hay confirmacion oficial; no debe asumirse soporte de castellano ni de otras lenguas.
-- Ausencia de benchmarks: no hay metricas de calidad (MOS, WER de transcripcion inversa) publicadas.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en comunidad ni de mantenimiento activo.
-- El repositorio es una extraccion de un repositorio mayor (`Phoonnx/phoonnx-glowtts`); conviene verificar la version y coherencia de los ficheros con el runtime `phoonnx` utilizado.
+- El modelo solo sintetiza ucraniano; no es multilingue y no debe usarse con texto en otras lenguas sin esperar una calidad degradada.
+- Al ser un modelo TTS, no razona ni comprende el texto: no puede corregir errores semanticos ni manejar entradas fuera de distribucion mas alla de la normalizacion de scriptconv.
+- La entrada es por grafemas; palabras con ortografia irregular, abreviaturas o numeros dependen del front end de normalizacion y pueden pronunciarse de forma incorrecta.
+- No se documentan sesgos especificos, pero al entrenarse sobre un corpus concreto puede reflejar las caracteristicas de los hablantes y el estilo de ese dataset (no disponible).
+- Riesgo de artefactos y prosodia plana en frases largas o con puntuacion atipica, comun en modelos Glow-TTS con vocoder MelGAN.
+- La licencia MIT del modelo original se declara en la lista de modelos de Coqui; conviene verificar los terminos del corpus de entrenamiento subyacente antes de un uso comercial a gran escala.
+- El modelo depende de la libreria phoonnx y de scriptconv para el front end; cambios en esas dependencias pueden afectar a la reproducibilidad.
+- No se han publicado benchmarks ni evaluaciones de calidad (MOS) en la informacion disponible, por lo que la calidad percibida debe validarse en el caso de uso concreto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-uk-mai-glow-tts
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Runtime `phoonnx`: https://github.com/TigreGotico/phoonnx
+- Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-uk-mai-glow-tts
+- Modelo original Coqui: https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--uk--mai--glow-tts.zip
+- Vocoder: https://huggingface.co/Phoonnx/multiband_melgan-uk_ua-mai
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

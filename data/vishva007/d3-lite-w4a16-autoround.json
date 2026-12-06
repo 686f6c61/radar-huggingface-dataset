@@ -55,16 +55,5 @@
   "renamed_to": "OpenTensorLab/d3-lite-W4A16-AutoRound",
   "renamed_at": "2026-12-05T05:49:09.842Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vishva007/d3-lite-W4A16-AutoRound - Hugging Face",
-      "url": "https://huggingface.co/Vishva007/d3-lite-W4A16-AutoRound",
-      "snippet": "Vishva007 / d3-lite-W4A16-AutoRound Like 0 Zero-Shot Classification Transformers Safetensors qwen3_5 feature-extraction auto-round intel quantization 4bit decision-model multimodal vision video vllm-semantic-router custom_code 4-bit precision License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this ..."
-    },
-    {
-      "title": "Qwen3.8-27B AutoRound W4A16 on 2x RTX 3090 - GitHub",
-      "url": "https://github.com/tonyd2wild/Qwen3.8-27B-DFLASH2-AutoRound-W4A16-2x3090/tree/main",
-      "snippet": "Production-oriented Docker deployment for Vishva007/Qwen3.8-27B-W4A16-AutoRound on two 24 GB RTX 3090 GPUs. The repository supports paired 3090s with NVLink and ordinary PCIe-only pairs. It exposes an OpenAI-compatible vLLM API with compiled CUDA graphs, speculative decoding, vision, structured tool calling, and separated reasoning."
-    }
-  ]
+  "sources": []
 }

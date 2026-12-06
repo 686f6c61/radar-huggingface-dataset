@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Darwin-180B-RSI-R3-Sushi-2.5bpw es una cuantización comunitaria, creada por el usuario Cianidos, del modelo Darwin-180B-RSI-R3 publicado por FINAL-Bench. El pack original es un modelo de lenguaje multimodal (image-text-to-text) de arquitectura MoE con razonamiento y contexto largo, convertido aquí al formato Sushi K2.5 (EXL3, codebook MCG) para su ejecución local en Apple Silicon mediante el runtime Sushi 1.3.0 sobre MLX.
+Darwin-180B-RSI-R3-Sushi-2.5bpw es un pack cuantizado en formato Sushi del modelo Darwin-180B-RSI-R3, publicado por el usuario Cianidos. El modelo base lo desarrolla FINAL-Bench y se distribuye como un modelo de mezcla de expertos (MoE) con capacidades de razonamiento, vision-lenguaje y contexto largo. Esta version concreta no es un checkpoint nativo de ExLlamaV3, GGUF ni Transformers: es un pack especifico para el runtime Sushi, disenado para inferencia local en Apple Silicon con streaming de expertos desde SSD.
 
-El objetivo de esta conversión es permitir la inferencia de un modelo de escala muy grande en hardware de consumidor Apple: el pack conserva los 512 expertos por capa y el enrutado top-10 original, cuantiza los expertos enrutados a 2,5 bits por peso (tasa de código EXL3 K2.5) y el tronco denso a 8 bits afines con MLX. El autor lo ha probado en un Apple M5 Pro con 48 GiB de memoria unificada, usando streaming de expertos desde SSD.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamano en hardware de consumo Apple (probado en un M5 Pro con 48 GiB de memoria unificada), algo que seria inviable con los pesos BF16 originales. La cuantizacion combina expertos enrutados a 2,5 bits por peso (EXL3 K2.5) con un tronco denso en 8 bits (MLX affine), manteniendo los 512 expertos por capa y el enrutamiento top-10 intacto.
 
-Es relevante porque demuestra que modelos MoE masivos pueden ejecutarse localmente en Mac mediante cuantización agresiva de expertos y carga selectiva desde disco, manteniendo el contexto nativo de 262.144 tokens y las capacidades de visión. El modelo base hereda la arquitectura etiquetada como `qwen4_exp`, con licencia `qwen-community-1.0`.
+El pack incluye la tabla n-gram, los pesos de vision y la cabeza MTP nativa, y preserva el contexto nativo de 262.144 tokens. Su licencia es qwen-community-1.0, heredada del modelo base, y los idiomas declarados son ingles, coreano, chino, japones y multilingue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (etiqueta `qwen4_exp`), multimodal (vision-language), con cabeza MTP nativa y tabla n-gram |
-| Parametros totales | 24.995.626.899 en los tensores safetensors de este pack (el nombre "180B" hace referencia al modelo base completo; no disponible el desglose exacto) |
-| Parametros activos | no disponible (enrutado top-10 sobre 512 expertos por capa, segun la model card) |
-| Longitud de contexto | 262.144 tokens nativos (prompt + respuesta), RoPE nativo sin extension a 1M |
-| Tipos de cuantizacion | Expertos enrutados: EXL3 K2.5 (2,5 bpw), codebook MCG, ventana 15; tronco denso: MLX affine 8-bit, grupo 64; tabla n-gram: affine 4-bit, grupo 32; KV cache cuantizado a 8 bits |
-| Idiomas soportados | ingles, coreano, chino, japones, multilingue |
-| Licencia | other (`qwen-community-1.0`) |
-| Formato de pesos | Pack Sushi (safetensors indexado + `ngram_table.bin`); no es un checkpoint nativo ExLlamaV3, GGUF ni Transformers estandar |
+| Arquitectura | Mezcla de expertos (MoE) transformer con vision-lenguaje y cabeza MTP; cuantizacion EXL3 para expertos enrutados y MLX affine para el tronco denso |
+| Parametros totales | 24.995.626.899 (segun safetensors del repo) |
+| Parametros activos | no disponible (enrutamiento top-10 declarado, sin cifra de parametros activos) |
+| Longitud de contexto | 262.144 tokens nativos (prompt + respuesta); sin extension a 1M |
+| Tipos de cuantizacion | Expertos enrutados EXL3 K2.5 con codebook MCG y ventana 15; tronco denso MLX affine 8-bit, group size 64; tabla n-gram affine 4-bit, group size 32; KV cache cuantizable a 8 bits |
+| Idiomas soportados | en, ko, zh, ja, multilingual |
+| Licencia | qwen-community-1.0 (etiqueta `license: other`) |
+| Formato de pesos | Sushi pack (52 shards de safetensors indexados + `ngram_table.bin`); no es GGUF ni checkpoint Transformers nativo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Darwin-180B-RSI-R3, es un modelo MoE multimodal con 512 expertos por capa y enrutado top-10, cabeza de prediccion multi-token (MTP) nativa y una tabla n-gram para decodificacion asistida. El pack incluye los pesos de vision y la cabeza MTP, por lo que no requiere archivos adicionales del modelo base. La etiqueta `qwen4_exp` y la licencia `qwen-community-1.0` sugieren una base derivada de la familia Qwen, aunque la model card no detalla la arquitectura completa.
+El modelo base es un transformer de mezcla de expertos con 512 expertos por capa y enrutamiento top-10, segun los parametros de conversion descritos. Esta version cuantizada conserva todos los expertos (sin poda) y aplica EXL3 K2.5 con codebook MCG y ventana 15 a los expertos enrutados, incluyendo el banco de expertos de la cabeza MTP. El tronco denso se cuantiza en MLX affine 8-bit con group size 64. La calibracion usa la mezcla por defecto de Sushi de 65.536 tokens de prosa y codigo, con 16 expertos por lote y factorizacion de Hessiano en float64.
 
-Sobre el entrenamiento del modelo base no se proporcionan datos (numero de tokens, composicion del dataset, RLHF/DPO): no disponible. Los dos articulos de arXiv referenciados en los tags (2605.14386 y 2609.20269) no se describen en la model card.
-
-En cuanto a la cuantizacion: se uso Sushi 1.3.0 con MLX 0.32.3 y NAX activado, calibrando con la mezcla por defecto de 65.536 tokens de prosa y codigo, 16 expertos por lote y factorizacion Hessiana en float64. No se aplico poda de expertos ni ajuste fino adicional. La conversion tardo unas 3 horas y 54 minutos en el Mac de origen.
+No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo original, la composicion del dataset ni si hubo fases de RLHF o DPO. El pack incluye innovaciones tecnicas destacables: decodificacion especulativa mediante cabeza MTP nativa, tabla n-gram en disco para acelerar la generacion, y soporte de vision. La conversion se realizo con Sushi v1.3.0 sobre MLX 0.32.3 con NAX activado, y tardo aproximadamente 3 h 54 min en un M5 Pro.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento (tags `reasoning`, `conversational`).
-- Comprension multimodal: pipeline image-text-to-text, con pesos de vision incluidos en el pack (se activa con `--vision`).
-- Contexto largo nativo de 262.144 tokens (prompt + respuesta).
-- Decodificacion acelerada mediante cabeza MTP nativa (multi-token prediction) y tabla n-gram incluida.
-- Enrutado MoE top-10 sobre 512 expertos por capa, conservado integramente en la cuantizacion.
-- Multilingue: ingles, coreano, chino, japones y otros idiomas.
-- Servidor con API compatible con OpenAI (`/v1`) y con Anthropic, mas interfaz de chat y dashboard en el navegador.
-- No hay informacion en la model card sobre tool calling, function calling ni capacidades agenticas: no disponible.
+- Generacion de texto conversacional multi-turno con contexto nativo de 262.144 tokens.
+- Razonamiento de varios pasos y modo de razonamiento (etiquetas think segun los tags del modelo).
+- Procesamiento de imagen y texto (pipeline image-text-to-text) con pesos de vision incluidos en el pack.
+- Capacidades multilingues en ingles, coreano, chino, japones y otros idiomas.
+- Decodificacion especulativa mediante cabeza MTP nativa para acelerar la inferencia.
+- Aceleracion por tabla n-gram almacenada en disco.
+- API compatible con OpenAI (`/v1`) y con Anthropic en el servidor Sushi.
+- Streaming de expertos desde SSD para reducir la residencia en memoria.
+- Soporte de cache de prefijo en memoria y en disco para reutilizacion de contexto.
 
 ## Casos de uso
 
-- Chatbot local multimodal en Mac: el pack permite conversar con imagenes y texto desde un M5 Pro de 48 GiB sin dependencia de la nube, util para prototipado privado de asistentes.
-- Analisis de documentos extensos: con 262K tokens de contexto nativo puede procesar informes, contratos o bases de codigo enteros en una sola peticion, activando vision para documentos escaneados.
-- Razonamiento y resolucion de problemas: los tags de razonamiento y el modo MTP lo orientan a tareas de razonamiento multi-paso donde la generacion acelerada reduce la latencia.
-- Asistencia multilingue: cobertura de ingles, coreano, chino y japones, util para equipos que trabajan con documentacion y comunicacion en idiomas asiaticos.
-- Servidor de inferencia personal compatible con OpenAI: la API `/v1` permite integrarlo en editores, clientes de chat o scripts existentes sin cambios de codigo.
-- Experimentacion con inferencia eficiente en Apple Silicon: el pack es un caso de estudio de streaming de expertos desde SSD, cuantizacion a 2,5 bpw y reutilizacion de prefijos en disco, util para investigadores de sistemas de inferencia.
-- Procesamiento por lotes con reutilizacion de prefijos: la configuracion con `--prefix-cache-disk 100GB` permite reutilizar prefijos grandes entre peticiones en flujos repetitivos.
+- Asistente conversacional local en Apple Silicon: el modelo puede mantener dialogos multi-turno con contexto de hasta 262K tokens usando Sushi sobre un Mac con 48 GiB, adecuado para usuarios que requieren privacidad total sin enviar datos a la nube.
+- Analisis de documentos largos con imagenes: gracias a la ventana nativa de 262.144 tokens y a los pesos de vision, se pueden procesar informes extensos con graficos o capturas y hacer preguntas sobre ellos en una sola pasada.
+- Desarrollo de prototipos de agentes con API compatible: el servidor Sushi expone endpoints compatibles con OpenAI y Anthropic, lo que permite integrar el modelo en frameworks de agentes existentes sin adaptadores adicionales.
+- Investigacion en cuantizacion extrema: el pack sirve como referencia reproducible para estudiar el impacto de EXL3 K2.5 en expertos enrutados frente a otras estrategias, con parametros de calibracion documentados y hash de tokens.
+- Generacion de codigo asistida en local: la mezcla de calibracion incluye codigo y el modelo soporta razonamiento multi-paso, util para autocompletado y revision en entornos sin conexion.
+- Despliegue de bajo consumo en hardware de consumo: el streaming desde SSD con presupuesto de 22 GiB permite ejecutar un modelo de gran tamano en un solo equipo, sin GPUs de datacenter.
+- Experimentacion multilingue en asiatico oriental: los idiomas declarados (ko, zh, ja) permiten tareas de traduccion y generacion en esos idiomas sin modelos adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible. La model card advierte explicitamente que los resultados publicados por los editores del modelo original describen los modelos Darwin, no la calidad medida de esta cuantizacion.
-
-Unicos datos medidos, correspondientes al rendimiento de inferencia de este pack en un Apple M5 Pro con 48 GiB (configuracion de texto: contexto 32K, presupuesto de streaming 22 GiB, KV8, MTP nativo, sin vision): los valores concretos de tokens/segundo no se incluyen en la informacion proporcionada: no disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la tarjeta upstream describe los resultados de los publicadores originales de Darwin y no la calidad medida de esta cuantizacion. No se deben atribuir cifras de MMLU, HumanEval u otras al pack sin medicion propia.
 
 ## Requisitos de hardware
 
-- Apple Silicon con macOS 26.2 o newer (requisito de Sushi 1.3.0); probado en Apple M5 Pro con 48 GiB de memoria unificada.
-- Descarga completa de unos 77,36 GB (45,33 GB en 52 shards indexados + 32 GB de tabla n-gram en disco).
-- Configuracion de texto medida: presupuesto de residencia en RAM de 22 GiB (`--ssd-budget-gb`), contexto 32K, KV cache a 8 bits.
-- Configuracion de contexto maximo con vision: presupuesto de 28 GiB, limite de memoria cableada GPU elevado a 40 GiB mediante `sysctl iogpu.wired_limit_mb=40960` (solo en Macs de 48 GiB; se restablece al reiniciar).
-- No cabe en GPUs NVIDIA de consumidor con este formato: el pack es especifico de Sushi/MLX en Apple Silicon. No hay datos para despliegue en A100, H100 o RTX 4090: no disponible.
-- Despliegue: exclusivamente mediante Sushi 1.3.0 (`sushi serve`), con descarga via `hf download`. No compatible con vLLM, llama.cpp, Ollama ni TGI en este formato. No requiere el checkpoint BF16 original.
-- Latencia y throughput: no disponible (no se publican cifras concretas en la informacion proporcionada).
+- VRAM o memoria unificada: probado en Apple M5 Pro con 48 GiB de memoria unificada. Configuracion de texto medida con presupuesto de streaming de 22 GiB y contexto de 32K. Configuracion maxima con vision y contexto completo usa presupuesto de 28 GiB y limite de memoria cableada de GPU de 40 GiB.
+- GPU recomendadas: Apple Silicon exclusivamente (M5 Pro probado); no hay soporte documentado para GPUs NVIDIA o AMD en este formato.
+- Cabe en GPU de consumo: si, en Apple Silicon con al menos 48 GiB de memoria unificada; no se documenta funcionamiento en configuraciones menores.
+- Opciones de despliegue: Sushi v1.3.0 (runtime especifico, no compatible con vLLM, llama.cpp, Ollama ni TGI). Requiere macOS 26.2 o superior.
+- Almacenamiento: descarga completa de aproximadamente 77,36 GB decimales (72,05 GiB), incluyendo 52 shards de pesos (45,33 GB) y tabla n-gram de 32 GB.
+- Latencia y throughput: no disponibles. La conversion reporto un pico de 16,88 GB de huella fisica durante el proceso, dato que no representa el requisito de memoria de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/plataforma | Licencia |
-|---|---|---|---|---|
-| Darwin-180B-RSI-R3-Sushi-2.5bpw (este pack) | ~25 mil millones en tensores del pack (base "180B") | 262.144 | Sushi/MLX, Apple Silicon | qwen-community-1.0 |
-| Darwin-180B-RSI-R3 (base) | no disponible | 262.144 | BF16, Transformers | other (qwen-community-1.0) |
-| Qwen3-VL u otros MoE multimodales comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Darwin-180B-RSI-R3-Sushi-2.5bpw (este) | 24.995.626.899 | 262.144 | Sushi pack | qwen-community-1.0 | Hugging Face, 215 descargas |
+| FINAL-Bench/Darwin-180B-RSI-R3 (base) | no disponible | no disponible | BF16 | qwen-community-1.0 | Hugging Face |
+| Alternativas de cuantizacion para Apple Silicon | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos suficientes en la informacion proporcionada para una comparativa cuantitativa de rendimiento con alternativas de la misma categoria.
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada. La model card menciona que este pack no es una reproduccion del build EXL3 SC de scorpoon ni de las recetas oficiales de Sushi, pero no ofrece datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- La etiqueta `2.5bpw` se refiere solo a la tasa de codigo de los expertos enrutados, no a una media sobre todos los tensores ni al tamano de descarga; la perdida de calidad exacta respecto al BF16 no esta medida.
-- Solo se ha probado Sushi 1.3.0; otras versiones no estan verificadas. `sushi pull` no acepta este repositorio comunitario: hay que usar `hf download`.
-- No debe omitirse `ngram_table.bin` en la descarga, pues no es un shard safetensors y el modelo no funcionara sin el.
-- La combinacion de prompt de 262K tokens con imagenes no ha sido sometida a pruebas de esfuerzo; la configuracion de contexto maximo no es la usada en las mediciones.
-- Elevar `iogpu.wired_limit_mb` a 40 GiB puede someter a presion de memoria a macOS y otras aplicaciones; no replicarlo en Macs menores.
-- Los 16,88 GB de pico durante la conversion no son un requisito de memoria de inferencia.
-- Sesgos, riesgo de alucinacion y evaluaciones de seguridad del modelo base: no disponible en la informacion proporcionada.
-- Licencia `other` (`qwen-community-1.0`): las condiciones exactas de uso comercial deben revisarse en el archivo LICENSE del repositorio; no disponible su resumen en la model card.
-- Modelo muy nicho: 67 descargas y 1 like en el momento de la ficha, sin comunidad de soporte consolidada.
+- Formato propietario: solo funciona con Sushi 1.3.0; otras versiones no han sido probadas y no es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Plataforma restringida: requiere Apple Silicon y macOS 26.2 o superior; no hay soporte para GPUs de otros fabricantes.
+- La etiqueta `2.5bpw` se refiere unicamente a la tasa de codificacion de los expertos enrutados, no al promedio de todos los tensores ni al tamano total de descarga.
+- El ajuste `iogpu.wired_limit_mb=40960` es un parametro de sistema que puede presionar la memoria de otras aplicaciones y macOS; no debe copiarse a equipos con menos memoria.
+- Un prompt completo de 262K tokens combinado con imagenes no ha sido sometido a pruebas de estres, segun la propia model card.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni de tasas de alucinacion para esta cuantizacion.
+- Sesgos: no se dispone de informacion sobre sesgos conocidos del modelo base ni del proceso de cuantizacion.
+- Licencia qwen-community-1.0: es necesario revisar el archivo LICENSE del repositorio para confirmar las restricciones de uso comercial antes de desplegar en produccion.
+- El modelo base BF16 no es necesario para ejecutar el pack, pero debe descargarse la tabla n-gram completa (`ngram_table.bin`), que no es un shard de safetensors y puede omitirse por error.
+- La calidad de la cuantizacion no esta medida: la model card advierte que los resultados upstream no reflejan el rendimiento de este pack.
 
 ## Enlaces
 
-- Repositorio del pack cuantizado: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-2.5bpw
-- Modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3 (revision fijada: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3/tree/15495159641ac68386ccf446e34e01fb1ad86b53)
+- Repositorio Hugging Face: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-2.5bpw
+- Modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
+- Revision fijada del modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3/tree/15495159641ac68386ccf446e34e01fb1ad86b53
 - Runtime Sushi: https://github.com/beamivalice/sushi
-- Release Sushi 1.3.0: https://github.com/beamivalice/sushi/releases/tag/v1.3.0
-- Articulos arXiv referenciados en los tags: arXiv:2605.14386 y arXiv:2609.20269 (sin descripcion en la model card)
+- Release Sushi v1.3.0: https://github.com/beamivalice/sushi/releases/tag/v1.3.0
+- Paper referenciado (arXiv 2605.14386): https://arxiv.org/abs/2605.14386
+- Paper referenciado (arXiv 2609.20269): https://arxiv.org/abs/2609.20269

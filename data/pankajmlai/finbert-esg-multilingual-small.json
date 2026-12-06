@@ -68,6 +68,25 @@
   "removal_pattern": null,
   "renamed_to": "northlight-ai/finbert-esg-multilingual-small",
   "renamed_at": "2026-11-27T15:07:25.844Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "ESG topic classification",
+      "dataset": "ESG-EN (human",
+      "metric": "Macro-F1",
+      "value": 0.723
+    },
+    {
+      "task": "ESG topic classification",
+      "dataset": "esg-spanish-events (human",
+      "metric": "Macro-F1",
+      "value": 0.756
+    },
+    {
+      "task": "ESG topic classification",
+      "dataset": "twice_kr_esg_cls (Korean",
+      "metric": "Macro-F1",
+      "value": 0.55
+    }
+  ],
   "sources": []
 }

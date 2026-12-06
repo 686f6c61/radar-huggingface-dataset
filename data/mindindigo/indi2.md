@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Indi2 es un modelo publicado en Hugging Face por el usuario MindIndigo bajo licencia Apache 2.0. La model card asociada está practicamente vacía: unicamente declara la licencia, sin descripcion, sin arquitectura declarada, sin especificaciones de contexto ni datos de entrenamiento. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere una publicacion muy reciente o un artefacto de caracter experimental.
+Indi2 es un modelo de lenguaje de pequena escala (99.027.200 parametros) desarrollado por MindIndigo, un autor independiente, y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de la segunda iteracion de la familia Indi, entrenada desde cero sobre unos pocos cientos de paginas de Wikipedia en ingles y exportada a formato GGUF para inferencia local. El propio autor lo describe explicitamente como una mejora respecto a Indi1 pero "todavia no un modelo fiable", lo que sitúa el modelo en el ambito experimental y educativo mas que en el de produccion.
 
-No se dispone de informacion verificable sobre la arquitectura, el tamano de parametros, la longitud de contexto, los idiomas soportados ni el pipeline de inferencia. El identificador "Indi2" podria sugerir una segunda iteracion de un modelo previo del mismo autor, pero no hay evidencia documental que lo confirme. Cualquier evaluacion tecnica del modelo requiere inspeccionar directamente los archivos del repositorio (config.json, tokenizer, pesos) antes de considerarlo para uso en produccion.
+El modelo no dispone de arquitectura documentada en la informacion proporcionada, mas alla de los 99M de parametros confirmados en los pesos safetensors y su orientacion a texto en ingles. No se han publicado especificaciones de contexto, datos de entrenamiento detallados ni resultados de benchmarks. Su relevancia actual es limitada: sirve como ejemplo de fine-tuning minimo sobre Wikipedia y de empaquetado GGUF para despliegue en hardware muy modesto, pero no compite con modelos de proposito general.
 
-Por tanto, esta ficha recoge los pocos datos objetivos disponibles y marca explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre. Se recomienda precaucion: un repositorio sin model card sustantiva, sin benchmarks y sin historial de uso no permite validar calidad, seguridad ni idoneidad para tareas concretas.
+La ficha que sigue refleja unicamente los datos disponibles en la model card y en los metadatos de Hugging Face; los campos no documentados se marcan como "no disponible" para no inferir informacion no verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (transformer de lenguaje, no confirmado en la model card) |
+| Parametros totales | 99.027.200 |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no especificadas) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (repo de 0,4 GB); pesos originales en safetensors segun metadatos |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo hibrido con componentes de espacio de estados o cualquier otra variante. Tampoco hay datos sobre el numero de parametros, la composicion del corpus de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o ajuste supervisado.
+La model card no detalla la arquitectura interna del modelo. Los metadatos confirman 99.027.200 parametros y un repositorio de 0,4 GB, lo que es coherente con un transformer pequeno exportado a GGUF. No se especifica si emplea atencion multi-cabeza estandar, GQA u otras variantes, ni el numero de capas, dimensiones ocultas o tamano de vocabulario.
 
-La ausencia de documentacion tecnica impide evaluar innovaciones como decodificacion especulativa, atencion lineal, ventanas de contexto extendidas o estrategias de tokenizacion. Cualquier afirmacion al respecto seria especulativa y no debe tomarse como base para decisiones de ingenieria.
+El entrenamiento se realizo desde cero sobre "unos pocos cientos de paginas de Wikipedia en ingles", segun el autor. No se indica el numero de tokens, la composicion exacta del dataset, ni si hubo fases de instruccion, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato tecnico adicional es la exportacion a GGUF para uso local, lo que sugiere un pipeline de cuantizacion estandar (probablemente Q4 o similar, aunque no se confirma).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte declarado de tool calling ni function calling.
-- No consta soporte declarado para flujos de agentes o razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (thinking mode, vision, audio u otros).
+- Generacion de texto en ingles a partir de conocimiento extraido de Wikipedia.
+- Continuacion y completado de texto breve; el autor advierte que no es fiable.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documentan capacidades especiales (modo thinking, vision, audio).
+- Formato GGUF compatible con motores de inferencia locales, lo que facilita su ejecucion en CPU.
 
 ## Casos de uso
 
-- Evaluacion exploratoria en laboratorio: el modelo puede descargarse y probarse en un entorno aislado para determinar empiricamente sus capacidades, dado que no hay documentacion que las describa.
-- Pruebas de integracion con pipelines de Hugging Face: al estar alojado en el Hub, puede cargarse con las librerias habituales (transformers, entre otras) si los archivos del repositorio son compatibles, lo que permite validar su funcionamiento antes de cualquier uso real.
-- Experimentacion academica con modelos de licencia permisiva: la licencia Apache 2.0 facilita su uso en investigacion y en prototipos sin restricciones de tipo copyleft, siempre que se verifiquen previamente sus caracteristicas tecnicas.
-- Base para ajuste fino propio: si el repositorio contiene pesos completos, podria servir como punto de partida para fine-tuning, aunque la falta de datos sobre arquitectura y tokenizador obliga a inspeccionar los archivos antes de planificar el entrenamiento.
-- Comparacion de calidad en tareas genericas de texto: una vez identificado el tamano y el formato de pesos, podria emplearse en pruebas ciegas de generacion de texto frente a otros modelos, como paso previo a una evaluacion formal.
-- Docencia y demostraciones: util como ejemplo practico de publicacion de modelos en el Hub y de la importancia de una model card completa, dado el contraste entre la licencia declarada y la ausencia de documentacion tecnica.
+- Experimentacion educativa: util para estudiar el proceso completo de entrenamiento desde cero sobre un corpus pequeno y su exportacion a GGUF, sin necesidad de GPU dedicada.
+- Pruebas de pipelines GGUF: sirve como modelo de juguete para validar integraciones con llama.cpp u Ollama antes de desplegar modelos mayores.
+- Generacion de texto de relleno en prototipos: permite poblar interfaces o tests con texto en ingles sin coste de API, asumiendo baja calidad.
+- Demostracion de fine-tuning minimo: ejemplo de como un corpus de cientos de paginas produce un modelo funcional aunque limitado, util en docencia.
+- Benchmarking de infraestructura: modelo ligero para medir latencia y throughput en CPU o GPUs de gama baja.
+- Investigacion sobre sesgos de corpus Wikipedia: al entrenarse solo con Wikipedia en ingles, permite estudiar como se reflejan sesgos enciclopedicos en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -50,27 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible por la misma razon.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no confirmadas; la viabilidad de vLLM, llama.cpp, Ollama o TGI depende del formato de pesos y de la arquitectura, datos ausentes en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: inferior a 1 GB en cuantizacion de 4 bits (99M parametros); aproximadamente 0,4 GB en el repo GGUF publicado.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en GTX 1650, RTX 3060 o superiores. Tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM, e incluso en Raspberry Pi.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. vLLM y TGI no estan confirmados para este formato.
+- Latencia y throughput: no disponibles; por tamano, se espera inferencia en tiempo real incluso en CPU, aunque no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La falta de datos sobre parametros, contexto y rendimiento impide establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Indi2 (MindIndigo) | 99M | no disponible | Apache 2.0 | Hugging Face |
+| SmolLM-135M (Hugging Face) | 135M | 2.048 tokens | Apache 2.0 | Hugging Face |
+| GPT-2 small (OpenAI) | 124M | 1.024 tokens | MIT | Hugging Face |
+| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache 2.0 | Hugging Face |
+
+La comparativa se ofrece a titulo orientativo por tamano; no se dispone de datos de rendimiento de Indi2 para establecer una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay descripcion del modelo, lo que impide conocer su proposito, su arquitectura y sus condiciones de uso recomendadas.
-- Ausencia de benchmarks: no existe evidencia publicada sobre calidad, razonamiento, codigo o matematicas.
-- Riesgo de alucinacion desconocido: sin evaluaciones no puede estimarse la fiabilidad de las respuestas.
-- Idiomas no declarados: se desconoce si el modelo esta entrenado en castellano o en otras lenguas, lo que limita su uso en productos multilingues.
-- Cero descargas y cero interacciones: no hay senales de validacion por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero la licencia por si sola no garantiza la calidad ni la seguridad del modelo; conviene verificar la procedencia de los datos de entrenamiento antes de desplegarlo.
-- Fecha de creacion futura en los metadatos (2026-11-25): inconsistencia que conviene contrastar directamente en el Hub antes de confiar en los campos temporales del repositorio.
-- Recomendacion: inspeccionar config.json, tokenizer y pesos, y ejecutar una bateria propia de evaluaciones antes de cualquier uso en produccion.
+- El autor declara explicitamente que el modelo "no es fiable"; no debe usarse en produccion.
+- Entrenado solo con unos cientos de paginas de Wikipedia, lo que implica conocimiento muy limitado y alta propension a alucinaciones.
+- Solo soporta ingles; no se documentan otros idiomas.
+- No se documenta longitud de contexto, lo que impide planificar usos con entradas largas.
+- Riesgo de sesgos derivados del corpus Wikipedia en ingles (sesgo enciclopedico y de cobertura).
+- La licencia Apache 2.0 se aplica a la distribucion del modelo, pero el autor advierte que no sustituye las obligaciones de licencia del dataset de origen (Wikipedia, CC BY-SA 4.0); conviene revisar la atribucion si se redistribuye.
+- Sin benchmarks publicados, no hay evidencia cuantitativa de calidad.
+- Fecha de creacion en metadatos (2026-11-25) posterior a la redaccion habitual de fichas; verificar vigencia del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MindIndigo/Indi2
+- Hugging Face: https://huggingface.co/MindIndigo/Indi2
+- Wikipedia: https://en.wikipedia.org/
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Politica de reutilizacion de Wikipedia: https://en.wikipedia.org/wiki/Wikipedia:Reusing_Wikipedia_content

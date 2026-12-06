@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mlboydaisuke/gemma-4-E4B-CoreAI · Hugging Face",
-      "url": "https://huggingface.co/mlboydaisuke/gemma-4-E4B-CoreAI",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Gemma 4 for Apple Core AI - a mlboydaisuke Collection",
-      "url": "https://huggingface.co/collections/mlboydaisuke/gemma-4-for-apple-core-ai",
-      "snippet": "Community .aimodel bundles of Gemma 4 (E2B, E4B, 12B, 31B) for Apple Core AI on iOS 27 / macOS 27, with recipes and measured speeds."
-    }
-  ]
+  "sources": []
 }

@@ -2,112 +2,100 @@
 
 ## Resumen
 
-Lumi-VL-8B-CUA-Base4MP es un adaptador LoRA experimental desarrollado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B, orientado a tareas de GUI grounding y computer-use agents (CUA). El adaptador se entrena para localizar elementos de interfaz grafica (botones, campos, menus) en capturas de pantalla de alta resolucion (4 megapixeles), una capacidad critica para agentes que operan entornos de escritorio de forma autonoma.
+Lumi VL 8B CUA Base4MP es un adaptador LoRA experimental publicado por BH-Language-AI para el modelo base Qwen/Qwen3.5-9B, orientado a computer-use agents (CUA) y a la localizacion de elementos de interfaz grafica (GUI grounding). El modelo resuelve la tarea de identificar, a partir de una captura de pantalla, las coordenadas del elemento sobre el que debe actuar un agente automatico, un problema critico para la automatizacion de escritorio y navegador. Se trata de la etapa 7 de una cadena de entrenamiento incremental que parte del modelo base sin ajustar.
 
-El modelo se presenta como "Stage-7" de una cadena de entrenamiento incremental que parte de un base sin ajuste (2,5% de acierto) y progresa hasta el Stage-2 en produccion (64,5% en ScreenSpot-Pro con 400 muestras). Este Stage-7 alcanza un 61,75% (247/400) tras 1800 pasos de entrenamiento, todavia por debajo del modelo de produccion, y el autor lo marca explicitamente como no recomendado para produccion.
+El adaptador se entrena directamente desde el modelo base durante 1800 pasos con capturas de 4 megapixeles y alcanza un 61,75 % (247/400) en el benchmark ScreenSpot-Pro, por debajo del 64,5 % de la etapa de produccion del mismo linaje (lumi-vl-8b-cua). El autor lo marca explicitamente como experimental y no recomendado para produccion. Su interes actual es de reproducibilidad: documenta la curva de aprendizaje de la linea CUA y sirve como referencia para entender como escala el ajuste fino con resoluciones altas.
 
-La relevancia del modelo radica en su enfoque: un adaptador ligero (repo de 0,5 GB) sobre un modelo multimodal de 9,41 B de parametros con 262k de contexto, que permite experimentar con tecnicas de grounding visual sin reentrenar el modelo completo. La nomenclatura "8b" en el nombre del repo no coincide con los 9,41 B del base, lo que conviene tener en cuenta al evaluar requisitos de hardware.
+El modelo base Qwen3.5-9B aporta 9,41 mil millones de parametros, 32 capas, una dimension oculta de 4096, contexto de 262 000 tokens y capacidad multimodal de vision y texto, con pesos en bf16 de aproximadamente 18,8 GB. El adaptador LoRA en si ocupa solo 0,5 GB en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen3.5-9B |
-| Parametros totales | 9,41 B (modelo base); adaptador LoRA de tamano no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 000 tokens (heredada del base) |
-| Tipos de cuantizacion | no disponible (el base admite bf16; cuantizaciones del adaptador no especificadas) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
+| Arquitectura | Transformer multimodal (vision + texto) sobre Qwen3.5-9B con adaptador LoRA (PEFT) |
+| Parametros totales | 9,41 mil millones (modelo base); el adaptador LoRA no se especifica en la informacion disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 262 000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el modelo base admite bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (adaptador y modelo base) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Capas del base | 32 |
-| Hidden size del base | 4096 |
-| Precision del base | bf16 (~18,8 GB) |
-| Resolucion de entrada | 4 MP (4 megapixeles) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen3.5-9B, un transformer multimodal (vision + texto) de 9,41 B de parametros con 32 capas, hidden size de 4096 y ventana de contexto de 262k tokens. El adaptador modifica el comportamiento del base para la tarea especifica de GUI grounding: dada una captura de pantalla y una instruccion en lenguaje natural, predecir las coordenadas del elemento objetivo.
+El adaptador se aplica sobre Qwen3.5-9B, un transformer multimodal de 32 capas y 4096 dimensiones ocultas con capacidad de procesar imagenes y texto y un contexto de 262 000 tokens. El entrenamiento de esta etapa parte del modelo base sin ajustar (no de una etapa anterior) y se ejecuta durante 1800 pasos con capturas de pantalla a 4 megapixeles. El repositorio incluye una nota sobre una correccion del tokenizer fechada el 2026-12-05, por lo que las copias espejo del repositorio pueden no reflejarla.
 
-El entrenamiento corresponde al "Stage-7" de un ciclo incremental, con 1800 pasos sobre imagenes de 4 MP. La metrica reportada es 61,75% (247/400) sobre un conjunto de evaluacion de 400 muestras. El autor documenta una tendencia de mejora de aproximadamente +0,3 puntos por cada 100 pasos (58,3% a 600 pasos, 61,75% a 1800 pasos) y estima que necesitaria 3000+ pasos para alcanzar el 64,5% del Stage-2 en produccion. No se detalla la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales mas alla del ajuste LoRA.
+La model card reporta la curva de aprendizaje de la linea: base 2,5 %, etapa 1 39 %, etapa 2 a 2 MP 51,25 % y etapa 2 a 4 MP 64,5 %. Esta etapa 7 se situa en 58,3 % a los 600 pasos y 61,75 % a los 1800 pasos, con una tendencia estimada de unos +0,3 puntos por cada 100 pasos, lo que situaria la paridad con la etapa 2 de produccion en torno a los 3000 pasos o mas. No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el uso de RLHF o DPO ni innovaciones de decodificacion.
 
 ## Capacidades
 
-- GUI grounding: localizacion de elementos de interfaz (botones, campos de texto, menus, iconos) en capturas de pantalla de 4 MP.
-- Computer-use agents (CUA): soporte para agentes que interactuan con entornos de escritorio.
-- Procesamiento multimodal: entrada conjunta de imagen (captura de pantalla) y texto (instruccion).
-- Cobertura de aplicaciones en el conjunto de evaluacion: davinci, eviews, android, macos, autocad, windows, excel y blender.
-- Contexto largo: hereda los 262k tokens del base Qwen3.5-9B, util para historiales de interaccion extensos.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- GUI grounding: localizacion de elementos de interfaz en capturas de pantalla a alta resolucion (4 MP), devolviendo la posicion del elemento objetivo.
+- Razonamiento multimodal sobre imagenes y texto, heredado del modelo base Qwen3.5-9B.
+- Generacion de texto y comprension de instrucciones en lenguaje natural mediante plantilla de chat.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: orientado a computer-use agents, aunque la evaluacion publicada se limita a la tarea de grounding.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de interfaz: el adaptador puede localizar elementos en capturas de apps de escritorio (Windows, macOS, Android) para generar scripts de test end-to-end, aprovechando su entrenamiento especifico en estas plataformas.
-- Agentes de escritorio asistidos: integrado en un pipeline de computer-use, permite que un agente identifique el control a pulsar en cada paso; su contexto de 262k facilita mantener el historial de acciones.
-- Grounding en herramientas de diseno y CAD: con resultados medidos en autocad (14/29) y blender (33/60), puede emplearse en flujos de automatizacion de estas aplicaciones, aunque con tasa de acierto limitada.
-- Extraccion de datos de hojas de calculo: el rendimiento en excel (7/10) sugiere utilidad para localizar celdas y rangos en tareas de automatizacion de hojas de calculo.
-- Investigacion en adaptadores visuales: al ser un LoRA ligero (0,5 GB) sobre un base abierto, sirve como punto de partida para experimentos de fine-tuning de GUI grounding sin coste de reentrenamiento completo.
-- Evaluacion comparativa de estrategias de entrenamiento: la cadena documentada (base, Stage-1, Stage-2, Stage-7) permite estudiar el efecto del numero de pasos y la resolucion sobre el rendimiento de grounding.
+- Automatizacion de escritorio: un agente captura la pantalla y consulta al modelo para obtener las coordenadas del boton o campo sobre el que debe hacer clic, lo que permite operar aplicaciones nativas sin API.
+- Testing de interfaces graficas: el modelo localiza elementos por descripcion en capturas de alta resolucion y alimenta suites de pruebas visuales que verifican la presencia y posicion de controles.
+- Asistencia en aplicaciones de ofimatica y CAD: los resultados por aplicacion de la model card (Excel 7/10, AutoCAD 14/29, DaVinci 20/35) indican un uso viable en flujos acotados de estas herramientas, siempre con supervision humana.
+- Automatizacion de navegador web: localizacion de enlaces, campos y menus en paginas renderizadas a alta resolucion para agentes de scraping o rellenado de formularios.
+- Investigacion en computer-use agents: el adaptador sirve como punto de partida reproducible para experimentar con ajuste fino de grounding a 4 MP y comparar curvas de aprendizaje.
+- Generacion de datasets de anotacion: el modelo puede preetiquetar coordenadas de elementos en capturas masivas, que luego se revisan manualmente para entrenar modelos posteriores.
+- Soporte a pipelines de accesibilidad: descripcion y localizacion de controles en pantalla para herramientas de asistencia que necesitan identificar elementos visuales.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Evaluacion global (400 muestras, 4 MP) | 61,75% (247/400) |
-| davinci | 20/35 |
-| eviews | 38/40 |
-| android | 38/59 |
-| macos | 35/59 |
-| autocad | 14/29 |
-| windows | 35/66 |
-| excel | 7/10 |
-| blender | 33/60 |
+Resultados reportados en la model card sobre ScreenSpot-Pro (400 muestras a 4 MP):
 
-Cadena de progresion del ciclo de entrenamiento (segun el autor):
+| Modelo / etapa | Aciertos | Porcentaje |
+|---|---|---|
+| Modelo base sin ajustar | no disponible (2,5 % reportado en la cadena) | 2,5 % |
+| Etapa 1 | no disponible | 39 % |
+| Etapa 2 a 2 MP | no disponible | 51,25 % |
+| Etapa 2 a 4 MP (produccion) | no disponible | 64,5 % |
+| Etapa 7 a 600 pasos | no disponible | 58,3 % |
+| Etapa 7 a 1800 pasos (este modelo) | 247/400 | 61,75 % |
 
-| Etapa | Resultado |
-|---|---|
-| Base sin ajuste | 2,5% |
-| Stage-1 | 39% |
-| Stage-2 @2MP | 51,25% |
-| Stage-2 @4MP (produccion) | 64,5% |
-| Stage-7 @4MP (este modelo) | 61,75% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Desglose por aplicacion de este modelo: DaVinci 20/35, EViews 38/40, Android 38/59, macOS 35/59, AutoCAD 14/29, Windows 35/66, Excel 7/10, Blender 33/60. La cifra de 85,71 % (1355/1581) corresponde a una cascada de tres modelos (GAMA-Cascade) y no a este adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el base en bf16 ocupa aproximadamente 18,8 GB, por lo que la inferencia requiere al menos 20-24 GB de VRAM sumando el adaptador y los estados de activacion. Con cuantizacion del base a 8 bits o 4 bits (no documentada para este adaptador) podria reducirse a rangos de 10-12 GB y 6-8 GB respectivamente.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 6000 Ada para bf16 sin cuantizar. En consumer, una RTX 4090 (24 GB) podria alojar el base en bf16 con margen ajustado.
-- Consumer GPU: cabe en RTX 4090; en GPUs de 16 GB solo con cuantizacion del base.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el base Qwen3.5-9B y aplicar el LoRA. Compatible con frameworks PEFT/vLLM/TGI que soporten adaptadores LoRA; llama.cpp y Ollama requeririan fusion previa del adaptador en el base.
+- VRAM estimada: el modelo base en bf16 requiere aproximadamente 18,8 GB, a los que se suma el adaptador LoRA (0,5 GB en repositorio). En cuantizacion de 8 bits se puede estimar en torno a 10-12 GB, aunque no se publican cifras oficiales.
+- GPU recomendadas: A100 40/80 GB o H100 para inferencia en bf16 sin cuantizar; RTX 4090 (24 GB) es suficiente para bf16 del modelo base y el adaptador.
+- GPU de consumo: cabe en RTX 4090 y, con cuantizacion agresiva, en GPUs de 16 GB; no se confirma soporte en GPUs de 8 GB.
+- Despliegue: transformers con PEFT para cargar el adaptador; vLLM, TGI o llama.cpp no estan confirmados en la informacion disponible para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GUI grounding | Licencia | Estado |
+| Modelo | Parametros | Contexto | ScreenSpot-Pro (4 MP) | Licencia | Estado |
 |---|---|---|---|---|---|
-| Lumi-VL-8B-CUA-Base4MP (Stage-7) | 9,41 B (base) + LoRA | 262k | 61,75% (400 muestras, 4 MP) | no disponible | Experimental |
-| Lumi-VL-8B-CUA (Stage-2) | 9,41 B (base) + LoRA | 262k | 64,5% (400 muestras, 4 MP) | no disponible | Produccion |
-| Qwen/Qwen3.5-9B (base) | 9,41 B | 262k | 2,5% (sin ajuste) | no disponible | Base |
-
-No se dispone de datos de otros modelos de GUI grounding comparables en la informacion proporcionada.
+| lumi-vl-8b-cua-base4mp (este) | 9,41 B + LoRA | 262k | 61,75 % (247/400) | Apache-2.0 | Experimental |
+| lumi-vl-8b-cua (etapa 2) | 9,41 B + LoRA | 262k | 64,5 % (400 muestras) | Apache-2.0 | Produccion |
+| GAMA-Cascade (27B + Indeed-UI-32B + KV-Ground-8B) | cascada de tres modelos | no disponible | 85,71 % (1355/1581) | no disponible | Publicado |
+| Qwen3.5-9B (base) | 9,41 B | 262k | 2,5 % (cadena reportada) | Apache-2.0 | Base |
 
 ## Limitaciones y advertencias
 
-- Marcado explicitamente como experimental por el autor: no recomendado para produccion.
-- Rendimiento inferior al modelo de produccion (Stage-2, 64,5%) en 2,75 puntos porcentuales.
-- Rendimiento desigual por aplicacion: excel (7/10) y autocad (14/29) muestran tasas de acierto bajas; windows (35/66) y android (38/59) quedan en torno al 53-64%.
-- Requiere cargar el modelo base completo (18,8 GB en bf16) ademas del adaptador, lo que encarece el despliegue.
-- Licencia no disponible: no se puede confirmar el uso comercial del adaptador ni del base.
-- Idiomas soportados no documentados.
-- Riesgo de alucinacion de coordenadas: al tratarse de un modelo de grounding, puede predecir posiciones plausibles pero incorrectas, especialmente en interfaces no representadas en el entrenamiento.
-- Sesgos: no documentados; al depender del dataset de entrenamiento, puede presentar sesgo hacia las plataformas y aplicaciones mas representadas (eviews, android, macos).
-- La nomenclatura "8b" del repo no coincide con los 9,41 B del base, lo que puede inducir a error en la planificacion de recursos.
+- Marcado explicitamente como experimental y no recomendado para produccion por el propio autor; la version de produccion es lumi-vl-8b-cua (etapa 2).
+- Rendimiento inferior a la etapa 2 de produccion (61,75 % frente a 64,5 %); se estiman mas de 3000 pasos para alcanzarla.
+- Rendimiento desigual por aplicacion: Excel 7/10 y AutoCAD 14/29 frente a EViews 38/40, lo que limita su uso en dominios tecnicos.
+- Riesgo de alucinacion de coordenadas en capturas con elementos ambiguos o de bajo contraste; requiere validacion en produccion.
+- No se documentan sesgos conocidos ni composicion del dataset de entrenamiento.
+- Idiomas soportados no disponibles; el ejemplo de la model card esta en serbocroata.
+- Las copias espejo del repositorio (GitCode, CSDN) pueden no incluir la correccion del tokenizer del 2026-12-05; usar exclusivamente el repositorio de Hugging Face.
+- El benchmark de 85,71 % corresponde a la cascada GAMA-Cascade y no debe atribuirse a este adaptador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-base4mp
-- Modelo de produccion (Stage-2): https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
+- Modelo de produccion (etapa 2): https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
+- Cascada GAMA-Cascade: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio del benchmark cua: https://github.com/gamai-io/cua
+- DOI del benchmark ScreenSpot-Pro: https://doi.org/10.5281/zenodo.24732632
+- DOI de gama-mandate: https://doi.org/10.5281/zenodo.24732646

@@ -72,12 +72,6 @@
   "benchmarks": [
     {
       "task": "Structured Decision-Making",
-      "dataset": "Decision Index 0.3 Public (37 benchmarks)",
-      "metric": "Decision Index 0.3 Public (37/37)",
-      "value": 63.85
-    },
-    {
-      "task": "Structured Decision-Making",
       "dataset": "DecideBench v2",
       "metric": "Item Accuracy",
       "value": 84.67
@@ -87,6 +81,12 @@
       "dataset": "DecideBench v2",
       "metric": "Contrastive Pair Accuracy",
       "value": 71.11
+    },
+    {
+      "task": "Structured Decision-Making",
+      "dataset": "Decision Index 0.3 Public (37 benchmarks)",
+      "metric": "Decision Index 0.3 Public (37/37)",
+      "value": 63.89
     }
   ],
   "sources": []

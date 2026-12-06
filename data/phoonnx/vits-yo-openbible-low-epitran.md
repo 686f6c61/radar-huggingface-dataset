@@ -2,54 +2,54 @@
 
 ## Resumen
 
-`vits-yo-openbible-low-epitran` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su motor Mimic 3 y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo sintetiza audio en yoruba (`yo`) a partir de texto convertido previamente a fonemas IPA mediante Epitran.
+vits-yo-openbible-low-epitran es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su proyecto Mimic3 y empaquetado por Phoonnx en formato ONNX para su uso con la librería phoonnx. El modelo está especializado exclusivamente en yoruba (código ISO `yo`), una lengua nigero-congolesa hablada principalmente en el suroeste de Nigeria y Benín, y toma como entrada texto convertido a fonemas IPA mediante el fonemizador Epitran.
 
-El modelo resuelve el problema de la síntesis de voz en un idioma de bajos recursos como el yoruba, ofreciendo una alternativa ligera (repositorio de 0,1 GB) y ejecutable en local, sin dependencia de servicios en la nube. Su relevancia actual radica en que forma parte del ecosistema OVOS (OpenVoiceOS) y Mimic 3, lo que permite integrarlo en asistentes de voz de código abierto y en pipelines de TTS autoalojados.
+El modelo resuelve el problema de la síntesis de voz en yoruba, un idioma con escasa representación en el ecosistema TTS open source. Su empaquetado en ONNX y su integración con phoonnx y OVOS lo hacen directamente desplegable en asistentes de voz y pipelines de generación de audio sin necesidad de infraestructura de entrenamiento. Con un tamaño de repositorio de 0,1 GB, es un modelo ligero orientado a inferencia en CPU o GPU modesta.
 
-La etiqueta `low` en el nombre indica que se trata de una variante de calidad reducida del conjunto de voces `openbible` de Mycroft, orientada a un menor coste computacional y tamaño de artefacto. El modelo no es un LLM ni un modelo multimodal: es un sistema TTS acústico puro que recibe fonemas y produce formas de onda.
+La relevancia actual radica en su carácter de recurso lingüístico de bajos recursos: permite generar voz sintética en yoruba dentro de aplicaciones de accesibilidad, educación o asistentes conversacionales, con una licencia CC-BY-SA-4.0 que facilita su reutilización con atribución y compartir igual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, variacional con decoder adversarial) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada: secuencia de fonemas IPA, sin límite documentado) |
-| Tipos de cuantizacion | no disponible (pesos exportados a ONNX; no se documentan variantes cuantizadas) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
 | Idiomas soportados | yoruba (`yo`) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | Fonemas Epitran (alfabeto IPA) |
+| Entrada de texto | fonemas Epitran en alfabeto IPA |
 | Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | `phoonnx` |
-| Pipeline | text-to-speech |
+| Libreria de inferencia | phoonnx (Python y OVOS) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y de matching temporal. El modelo original fue entrenado por Mycroft AI dentro del proyecto `mimic3-voices`, en la ruta `voices/yo/openbible_low`, presumiblemente sobre el corpus Open Bible en yoruba, aunque el número exacto de horas de audio y la composición detallada del dataset no están documentados en la información disponible.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional condicionado por alineamiento monotónico, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo para el entrenamiento. Este diseño permite generar audio de forma directa desde texto sin necesidad de un modelo acústico separado ni de un vocoder externo, lo que simplifica el despliegue.
 
-La innovación principal de esta ficha no está en el entrenamiento sino en el empaquetado: Phoonnx exporta los pesos a ONNX para permitir inferencia portable en Python y en OVOS. El front-end de texto delega en `scriptconv`, que normaliza el texto y aplica el fonemizador `EpitranPhonemizer` (módulo `scriptconv.phonemizers.mul`, instalable con el extra `scriptconv[epitran]`) para convertir el texto yoruba en fonemas IPA que alimentan al modelo. No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El modelo original fue entrenado por Mycroft AI para el voice pack `openbible_low` del proyecto mimic3-voices, orientado a la lectura de texto bíblico en yoruba. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o ajuste fino posteriores. La innovación principal del empaquetado de Phoonnx es la conversión a ONNX y la integración del front-end de texto mediante scriptconv y el fonemizador Epitran, que normaliza el texto y lo transforma a fonemas IPA antes de la inferencia.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) monolingüe en yoruba a partir de texto en ese idioma.
-- Conversión de texto a fonemas IPA mediante Epitran como paso previo obligatorio.
-- Generación de audio en formato WAV mediante `voice.synthesize_wav`.
-- Integración como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`) configurable vía `mycroft.conf`.
-- Ejecución local en ONNX, sin necesidad de GPU ni servicios externos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
-- No es un modelo de propósito general: no genera texto ni código.
+- Síntesis de voz (text-to-speech) en yoruba a partir de texto escrito.
+- Conversión de texto a fonemas IPA mediante Epitran como paso previo a la síntesis.
+- Generación de audio en formato WAV a través de la API de phoonnx.
+- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en Python con la librería phoonnx y pesos ONNX.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de capacidades multimodales más allá del audio de salida.
+- Monolingüe: únicamente yoruba.
 
 ## Casos de uso
 
-- Asistentes de voz autoalojados en yoruba: el modelo se integra en OVOS como módulo TTS mediante `ovos-tts-plugin-phoonnx`, permitiendo que un asistente doméstico responda en yoruba sin enviar texto a la nube.
-- Lectura de textos y documentos en yoruba: dado un texto en `yo`, se fonemiza con Epitran y se sintetiza a WAV, útil para accesibilidad de personas con discapacidad visual en comunidades yorubáfonas.
-- Señalización y anuncios automatizados: generación de avisos pregrabados o dinámicos en yoruba para transporte, comercio o administración pública, con bajo coste de infraestructura al ser un modelo de 0,1 GB.
-- Contenido educativo y audiocontenido: producción de narraciones o material didáctico en yoruba para plataformas de aprendizaje de idiomas o preservación cultural.
-- Investigación en TTS de bajos recursos: sirve como línea base ligera para comparar técnicas de fonemización (Epitran) y empaquetado ONNX en idiomas con pocos recursos.
-- Pruebas de integración en pipelines de voz: al ser un artefacto pequeño, es adecuado para entornos de CI o prototipado rápido de sistemas de voz completos (ASR + TTS) en yoruba.
-- Preservación lingüística: generación de audio sintético en yoruba para archivos y proyectos de documentación de la lengua.
+- Accesibilidad para personas con discapacidad visual: el modelo puede leer en voz alta contenido textual en yoruba, permitiendo que hablantes de esta lengua accedan a información escrita mediante audio sintetizado.
+- Asistentes de voz en OVOS: integrado mediante `ovos-tts-plugin-phoonnx`, permite dotar de voz en yoruba a asistentes domésticos open source basados en Mycroft/OVOS.
+- Educación y alfabetización: generación de material audioeducativo en yoruba para escuelas o aplicaciones de aprendizaje de la lengua, con pronunciación fonética controlada vía Epitran.
+- Lectura de textos religiosos y literarios: el voice pack original `openbible_low` está orientado a la lectura de la Biblia en yoruba, por lo que encaja en aplicaciones de lectura devocional o de textos largos.
+- Localización de contenidos digitales: conversión de artículos, noticias o documentación escrita en yoruba a audio para distribución en pódcast o plataformas de audio.
+- Investigación en lingüística computacional: recurso de referencia para experimentos de TTS en lenguas de bajos recursos, evaluación de fonemizadores Epitran o comparación de arquitecturas VITS.
+- Prototipado de interfaces de voz: al ser un modelo ligero (0,1 GB) en ONNX, permite iterar rápidamente en demos y pruebas de concepto sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; al ser un modelo VITS de variante `low` con repositorio de 0,1 GB, se espera que quepa holgadamente en memoria de CPU y en GPUs de gama baja, pero no se documentan cifras.
-- GPU recomendadas: no disponibles; el modelo está empaquetado en ONNX y está pensado para ejecución en CPU.
-- ¿Cabe en GPU de consumo? Sí, por tamaño (0,1 GB de repositorio), aunque no se especifican modelos concretos.
-- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplican a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) se estima un consumo de memoria muy reducido, apto para CPU.
+- GPU recomendadas: no se especifican; un modelo VITS de este tamaño puede ejecutarse en CPU y en GPUs consumer modestas (por ejemplo, GTX 1650 o superiores), aunque no hay datos oficiales.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del modelo, aunque no se confirma en la información disponible.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución ONNX Runtime subyacente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano repo | Licencia | Formato |
+| Modelo | Idioma | Arquitectura | Formato | Licencia | Contexto/entrada |
 |---|---|---|---|---|---|
-| `Phoonnx/vits-yo-openbible-low-epitran` | VITS | yoruba | 0,1 GB | CC-BY-SA-4.0 | ONNX |
-| Otras voces `mimic3-voices` de Mycroft (p. ej. `openbible` en otros idiomas) | VITS | varios | no disponible | CC-BY-SA-4.0 (según upstream) | ONNX / Mimic3 |
-| Modelos TTS multilingües comerciales (p. ej. APIs en la nube) | no disponible | multilingüe | no aplica | propietaria | API |
+| vits-yo-openbible-low-epitran | yoruba | VITS | ONNX | CC-BY-SA-4.0 | fonemas Epitran (IPA) |
+| Otros voice packs mimic3-voices | varios | VITS | ONNX | variable (CC-BY-SA-4.0 en el upstream) | texto/fonemas según voice pack |
+| Modelos TTS multilingües genéricos (por ejemplo, Coqui TTS) | multilingüe | VITS / otros | varios | variable | texto directo |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La comparación se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo sintetiza yoruba; el texto de entrada debe estar en `yo` y pasar por Epitran, por lo que texto en otros idiomas o con caracteres no cubiertos puede producir fonemas incorrectos.
-- Variante `low`: la etiqueta indica calidad reducida frente a otras variantes del mismo corpus; la fidelidad acústica y la naturalidad pueden ser limitadas.
-- Dependencia del front-end: requiere `scriptconv[epitran]` y el fonemizador Epitran; un fallo en la normalización o fonemización afecta directamente a la salida de audio.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia (copyleft). Conviene revisar las implicaciones si se integra en productos propietarios.
-- No hay datos publicados de sesgos, tasas de alucinación acústica ni evaluación subjetiva (MOS), por lo que no se puede garantizar calidad en producción sin validación propia.
-- El modelo no genera texto ni razona: no debe confundirse con un LLM; su única salida es audio.
-- El repositorio tiene muy pocas descargas (17) y ningún like, lo que sugiere escasa validación por parte de la comunidad.
+- Modelo monolingüe: solo sintetiza yoruba; no admite otros idiomas ni cambio de voz.
+- Entrada restringida: requiere texto en yoruba convertido a fonemas IPA mediante Epitran; texto mal normalizado o con caracteres no soportados puede producir síntesis incorrecta.
+- Calidad y naturalidad: al ser un voice pack de tipo `low`, la calidad de audio puede ser limitada en comparación con modelos TTS modernos de mayor tamaño.
+- Sesgos: no se documentan sesgos específicos, pero el corpus de entrenamiento (texto bíblico) puede condicionar el estilo y el registro de la voz generada.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la síntesis puede producir pronunciaciones erróneas en palabras fuera del dominio de entrenamiento.
+- Restricciones de licencia: CC-BY-SA-4.0 exige atribución y compartir igual; para uso comercial es necesario revisar las condiciones y mantener la misma licencia en obras derivadas.
+- Sin datos de benchmarks ni de rendimiento publicados, lo que dificulta evaluar su calidad objetiva frente a alternativas.
+- Dependencia de la librería phoonnx (en estado pre-release, `pip install --pre phoonnx`) y del extra `scriptconv[epitran]`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-yo-openbible-low-epitran
-- Upstream (Mycroft AI, mimic3-voices): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/yo/openbible_low
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-yo-openbible-low-epitran
+- Repositorio upstream (MycroftAI mimic3-voices, voice yo/openbible_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/yo/openbible_low
 - Librería phoonnx: https://github.com/TigreGotico/phoonnx
 - Librería scriptconv: https://github.com/TigreGotico/scriptconv
 - Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
-- Repositorio mimic3-voices: https://github.com/MycroftAI/mimic3-voices

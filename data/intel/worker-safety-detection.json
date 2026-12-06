@@ -46,5 +46,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Download Intel Drivers and Software",
+      "url": "https://www.intel.fr/content/www/fr/fr/download-center/home.html",
+      "snippet": "Download new and previously released drivers including support software, bios, utilities, firmware and patches for Intel products."
+    },
+    {
+      "title": "Intel Inside - Built for AI",
+      "url": "https://www.intel.com/content/www/us/en/homepage.html",
+      "snippet": "We break barriers so builders can move faster, from prototype to global scale. That’s the power of Intel Inside®"
+    },
+    {
+      "title": "Intel® Driver & Support Assistant",
+      "url": "https://www.intel.com/content/www/us/en/support/detect.html",
+      "snippet": "The Intel® Driver & Support Assistant keeps your system up-to-date by providing tailored support and hassle-free updates for most …Read more"
+    },
+    {
+      "title": "Intel - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Intel",
+      "snippet": "Intel Corporation is an American multinational technology company headquartered in Santa Clara, California. It designs, …Read more"
+    },
+    {
+      "title": "Hardware - Intel® Industry Solution Builders",
+      "url": "https://builders.intel.com/intel-technologies/hardware",
+      "snippet": "Intel sets the industry standard for processor innovation and performance, powering laptops, desktops, workstations and servers—for …Read more"
+    }
+  ]
 }

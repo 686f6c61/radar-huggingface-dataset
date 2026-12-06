@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "jamestrichmond/coevolution-reasoning-coach",
+  "slug": "jamestrichmond-coevolution-reasoning-coach",
+  "author": "jamestrichmond",
+  "url": "https://huggingface.co/jamestrichmond/coevolution-reasoning-coach",
+  "created_at": "2026-12-05T20:59:31.000Z",
+  "updated_at": "2026-12-06T00:12:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt_oss",
+    "halo-competition",
+    "gpt-oss",
+    "reasoning",
+    "education",
+    "en",
+    "base_model:openai/gpt-oss-20b",
+    "base_model:finetune:openai/gpt-oss-20b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20914757184,
+  "parameters_human": "20.91B",
+  "storage_bytes": 43619871991,
+  "storage_human": "43.6 GB",
+  "context_length": null,
+  "base_model": "openai/gpt-oss-20b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Eric Cantona a joué le premier rôle dans un film de ... - Libération",
+      "url": "https://www.liberation.fr/international/eric-cantona-a-joue-le-premier-role-dans-un-film-de-propagande-chinois-tourne-dans-la-region-des-ouighours-20261203_PXAPSURXCFC5BLXG365MDBHBOY/",
+      "snippet": "2 days ago · Dans «Magic 7», sorti uniquement en Chine, l’ex-footballeur incarne un coach dans le Xinjiang. Il affirme ne pas avoir …Read more"
+    }
+  ]
+}

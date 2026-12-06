@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Paar English → Assamese es un modelo de traducción automática neuronal especializado en la dirección inglés → asamés, desarrollado por Udgam Labs. Se trata de un modelo MarianMT con 17,17 millones de parámetros, diseñado explícitamente para ser extremadamente ligero: el archivo int8 ocupa 17,7 MB (19,7 MB con el vocabulario) y puede ejecutarse sin conexión en una CPU convencional a unos 34 ms por frase en un solo hilo, o incluso dentro de un navegador web mediante transformers.js. Resuelve el problema de la traducción inglés-asamés en entornos con recursos muy limitados, donde los modelos de traducción multilingües de gran tamaño resultan inviables.
+Paar English → Assamese es un modelo de traducción automática neuronal especializado en la dirección inglés → asamés, desarrollado por Udgam Labs. Se trata de un modelo Marian de apenas 17,3 millones de parámetros (17.170.688 según los pesos safetensors), destilado a partir de IndicTrans2 dist-200M. Su propuesta de valor es clara: ofrecer traducción de calidad razonable en un paquete extremadamente pequeño (17,7 MB en int8, 19,7 MB con vocabulario) que funciona offline en CPU convencional e incluso en navegador mediante transformers.js.
 
-El modelo se destila a partir de IndicTrans2 (concretamente de las traducciones que produjo IndicTrans2 dist-200M), lo que le permite aprender de un corpus de alta calidad con una fracción del coste computacional. Forma parte de una familia de doce modelos de Udgam Labs para traducción del inglés a lenguas indias (hindi, bengalí, maratí, telugu, tamil, gujarati, urdu, cananeo, malabar, panyabí, odia y asamés), todos ellos con el mismo enfoque de eficiencia extrema.
+El modelo forma parte de una familia de doce traductores inglés → lenguas índicas (hindi, bengalí, maratí, telugu, tamil, guyaratí, urdu, canarés, malabar, panyabí, odia y asamés) con la misma filosofía de diseño: modelos minúsculos, desplegables en entornos sin GPU y con latencia muy baja. Según la model card, traduce una frase en aproximadamente 34 ms en un solo núcleo de un Mac mini.
 
-Su relevancia actual radica en que cubre un hueco que ni siquiera Firefox resuelve con un modelo offline de inglés a asamés, y lo hace con un coste de descarga de un orden de magnitud inferior al de alternativas como indicMT (153,8M parámetros, 169,2 MB en int8). Aunque queda por detrás de indicMT en calidad (1,51 chrF++ en FLORES+ y 2,13 en IN22-Conv), su relación tamaño/rendimiento lo hace adecuado para despliegues en dispositivos, navegadores y sistemas embebidos.
+Es relevante porque cubre un hueco práctico: Firefox no dispone de modelo inglés → asamés y las alternativas de mayor calidad como indicMT (153,8M parámetros) o IndicTrans2 dist-200M (211,8M) exigen descargas de uno o dos órdenes de magnitud superiores. Paar sacrifica entre 1,5 y 2,1 puntos de chrF++ frente a indicMT a cambio de ser aproximadamente 8,6 veces más pequeño en descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MarianMT (transformer encoder-decoder, text2text-generation) |
-| Parametros totales | 17.170.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; entradas truncadas a 127 piezas SentencePiece, salida hasta 200 tokens |
-| Tipos de cuantizacion | int8 (CTranslate2 y ONNX), fp32 (pesos originales) |
-| Idiomas soportados | inglés (en), asamés (as) |
+| Arquitectura | Marian (transformer encoder-decoder, text2text-generation) |
+| Parametros totales | 17.170.688 (17,3M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | entradas truncadas a 127 piezas SentencePiece; generación hasta 200 tokens |
+| Tipos de cuantizacion | fp32 (pesos originales), int8 (CTranslate2 y ONNX) |
+| Idiomas soportados | inglés (en) → asamés (as) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), CTranslate2 int8, ONNX int8 |
+| Formato de pesos | safetensors (transformers), CTranslate2 int8, ONNX int8 (transformers.js) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura MarianMT, un transformer encoder-decoder estándar para traducción automática, con 17,17 millones de parámetros totales. Los pesos se distribuyen en formato safetensors para su uso con la librería transformers, y se ofrecen builds optimizados en CTranslate2 int8 (para CPU) y ONNX int8 (para transformers.js en navegador y Node). La tokenización se realiza con SentencePiece, con un límite práctico de 127 piezas por frase de entrada.
+Paar es un modelo Marian estándar, la arquitectura encoder-decoder de traducción automática originalmente desarrollada por Microsoft y ampliamente adoptada en la familia Helsinki-NLP. Con 17,3M de parámetros se sitúa en la gama ultraligera, muy por debajo de los modelos de traducción multilingües habituales. Utiliza tokenización SentencePiece y decodificación greedy como configuración de referencia (la model card indica que beam search no fue evaluado).
 
-El entrenamiento se basa en destilación desde IndicTrans2 dist-200M: el modelo aprendió a partir de frases en inglés que IndicTrans2 había traducido al asamés. El corpus de referencia citado es ai4bharat/IndicCorpV2. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica principal no reside en la arquitectura, sino en la compresión extrema del modelo manteniendo una calidad competitiva: el build CTranslate2 int8 obtiene 0,00 chrF++ de diferencia respecto a los pesos fp32 en FLORES+, con un 79% de traducciones idénticas palabra por palabra, y el build ONNX int8 queda a 0,07 chrF++ de los pesos fp32 en ambos conjuntos de test.
+El entrenamiento se basa en destilación: el modelo aprendió a partir de frases en inglés que IndicTrans2 dist-200M había traducido al asamés. El dataset citado en las etiquetas es ai4bharat/IndicCorpV2. La model card no detalla el número exacto de tokens de entrenamiento, la composición del corpus ni si hubo fases de ajuste fino adicionales. La innovación principal no es arquitectónica sino de empaquetado: se ofrecen builds optimizados para CTranslate2 int8 (que según la card iguala 0,00 chrF++ respecto a fp32 en FLORES+, con un 79% de traducciones idénticas palabra por palabra) y ONNX int8 para transformers.js (dentro de 0,07 chrF++ de fp32).
 
 ## Capacidades
 
-- Traducción de texto de inglés a asamés, en escritura bengalí con caracteres asameses específicos (ৰ, ৱ).
-- Generación de texto secuencial frase a frase; requiere dividir párrafos en frases antes de la inferencia.
-- Decodificación greedy (num_beams=1) como configuración evaluada y recomendada; la búsqueda por haz (beam search) no fue probada.
-- Ejecución offline en CPU de un solo hilo (unos 34 ms por frase en un Mac mini) y en navegador web mediante transformers.js.
-- Soporte de tres vías de despliegue: transformers (Python, fp32), CTranslate2 (Python, int8, CPU) y transformers.js (JavaScript, ONNX int8, navegador o Node).
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo thinking; es un modelo puramente de traducción.
-- Capacidad multilingüe limitada a un único par de idiomas (en → as).
+- Traducción de texto inglés → asamés, una frase por entrada.
+- Salida en escritura bengalí con caracteres específicos del asamés (ৰ, ৱ).
+- Ejecución offline en CPU, sin GPU ni conexión a internet.
+- Ejecución en navegador mediante transformers.js (build ONNX int8 de 28,8 MB descargados una sola vez).
+- Integración con CTranslate2 para inferencia int8 de baja latencia.
+- Conservación razonable de números: 93,4% en FLORES+ y 92,8% en IN22-Conv (frases cuyos números sobreviven íntegros).
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es exclusivamente un traductor secuencial.
 
 ## Casos de uso
 
-- Traducción en navegador sin conexión: integrado con transformers.js, el modelo permite traducir inglés a asamés directamente en el cliente web (Firefox, Chrome, etc.) sin enviar texto a un servidor, gracias a sus 28,8 MB de archivos int8 descargados una sola vez. Es adecuado para aplicaciones de privacidad estricta o conectividad intermitente.
-- Traducción en dispositivos de gama baja o embebidos: con 17,7 MB en int8 y ejecución en un solo hilo de CPU a 34 ms por frase, puede desplegarse en Raspberry Pi, routers, televisores inteligentes o terminales de punto de venta para localización de interfaces y mensajes.
-- Localización de documentación y contenido web: traducción por lotes de frases individuales (dividiendo párrafos previamente) en pipelines de CI/CD para generar versiones en asamés de páginas de ayuda, avisos legales o menús de aplicaciones.
-- Atención al cliente automatizada en asamés: integración en chatbots o sistemas de respuesta automática que reciben consultas en inglés y deben responder en asamés, con latencia de decenas de milisegundos por frase y sin dependencia de GPU.
-- Herramientas de accesibilidad y lectura: traducción al vuelo de subtítulos, correos o notificaciones del inglés al asamés en aplicaciones de escritorio o móviles, aprovechando la velocidad de CTranslate2 int8 en CPU.
-- Investigación en traducción automática de bajos recursos: modelo de referencia para experimentos de destilación, cuantización y evaluación en lenguas indias con presupuesto computacional mínimo, dado su tamaño reducido y su licencia Apache 2.0.
-- Procesamiento por lotes de corpus: traducción masiva de frases en servidores sin GPU, con un rendimiento aproximado de 200 frases por segundo según la model card (dato parcial en la información disponible), adecuado para preprocesar datasets o generar memorias de traducción.
+- Traducción de documentación técnica al asamés: el modelo procesa frase a frase documentación en inglés y genera versiones en asamés para equipos locales, con la ventaja de ejecutarse en servidores sin GPU.
+- Traducción en el navegador para aplicaciones web: mediante transformers.js, una aplicación puede traducir contenido inglés → asamés del lado del cliente, sin enviar texto a servidores externos, lo que reduce latencia y preserva privacidad.
+- Atención al cliente en asamés: integrado en un pipeline que segmenta mensajes por frases, permite responder a usuarios asameses a partir de plantillas o respuestas generadas en inglés, con 34 ms por frase en CPU.
+- Traducción de correo y comunicaciones internas: un plugin de escritorio puede traducir correos del inglés al asamés de forma local, sin depender de APIs de nube.
+- Subtitulado y localización de contenido breve: para frases cortas (hasta 127 piezas), el modelo encaja en flujos de subtitulado donde la latencia y el tamaño del binario son críticos.
+- Aplicaciones de asistencia en campo sin conectividad: dispositivos con CPU modesta pueden incorporar el modelo int8 (17,7 MB) para traducción de instrucciones o formularios en zonas con conectividad limitada.
+- Prototipado rápido de sistemas de traducción: por su licencia Apache 2.0 y su reducido tamaño, sirve como base para experimentar con destilación o ajuste fino hacia dominios específicos.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados emplean chrF++ (mayor es mejor), con NFC en ambos lados, el mismo harness y las mismas frases para todos los sistemas. Las diferencias son pareadas con 1.000 remuestreos bootstrap e intervalo de confianza al 95%. Medición realizada entre el 3 y el 16 de noviembre de 2026. Las puntuaciones de Paar corresponden a los pesos fp32; el build int8 queda a 0,07 chrF++ de ellos.
+Resultados en chrF++ (mayor es mejor), medición del autor entre el 3 y el 16 de noviembre de 2026, con decodificación greedy para Paar, beam 5 para indicMT int8 y greedy para el modelo offline de Firefox:
 
-| Conjunto de test (frases) | Paar (17,3M) | indicMT (153,8M) | IndicTrans2 dist-200M (211,8M) |
+| Test set (frases) | Paar (17,3M) | indicMT (153,8M) | IndicTrans2 dist-200M (211,8M) |
 |---|---:|---:|---:|
 | FLORES+ devtest (1.012) | 39,90 | 41,42 (-1,51 [-1,94, -1,09]) | 42,05 |
 | IN22-Conv (1.503) | 42,57 | 44,70 (-2,13 [-2,72, -1,59]) | 42,70 |
-| IN22-Gen | 41,81 | no disponible | no disponible |
 
-Datos adicionales de rendimiento:
-- Números conservados (frases en las que sobrevive cada número): 93,4% en FLORES+ y 92,8% en IN22-Conv.
-- Tamaño: carpeta int8 de 19,7 MB; archivos ONNX int8 para navegador de 28,8 MB; indicMT int8 ocupa 169,2 MB.
-- Velocidad: aproximadamente 34 ms por frase en un hilo de CPU (CTranslate2 int8, mediana) en un Mac mini, y unas 200 frases por segundo (dato parcial en la información disponible).
+Datos adicionales de la model card:
+
+| Metrica | Valor |
+|---|---|
+| IN22-Gen | 41,81 chrF++ |
+| Conservación de números, FLORES+ | 93,4% |
+| Conservación de números, IN22-Conv | 92,8% |
+| Diferencia int8 CTranslate2 vs fp32 en FLORES+ | 0,00 chrF++ (79% de salidas idénticas) |
+| Diferencia ONNX int8 vs fp32 | ≤ 0,07 chrF++ en ambos conjuntos |
+| Latencia | ~34 ms por frase en un núcleo de Mac mini |
+| Tamaño int8 CTranslate2 | 19,7 MB (17,7 MB el modelo) |
+| Tamaño ONNX int8 para navegador | 28,8 MB |
+| Tamaño int8 de indicMT (referencia) | 169,2 MB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la práctica; el modelo está pensado para CPU. En GPU, los pesos fp32 (unos 68 MB) caben en cualquier GPU con más de 1 GB de VRAM; el build int8 requiere menos de 20 MB.
-- GPU recomendadas: no son necesarias. Cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) puede ejecutarlo, pero el diseño apunta a CPU.
-- CPU: funciona en un solo hilo de CPU convencional (medido en un Mac mini a 34 ms por frase con CTranslate2 int8). Cabe en cualquier consumer CPU, incluidos dispositivos de bajos recursos.
-- Cabe en GPU consumer: sí, en todas, aunque no es el escenario objetivo.
-- Opciones de despliegue: transformers (Python, fp32), CTranslate2 (Python, int8, CPU), transformers.js (JavaScript, ONNX int8, navegador o Node). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: aproximadamente 34 ms por frase en un hilo de CPU (CTranslate2 int8, mediana) y unas 200 frases por segundo (dato parcial). En navegador, la latencia depende del dispositivo; los archivos int8 son 28,8 MB descargados una vez.
+- VRAM: no requiere GPU; inferencia en CPU con fp32 o int8. En GPU, el modelo ocupa menos de 100 MB en fp32, por lo que cualquier tarjeta con 1 GB o más es suficiente.
+- GPU recomendadas: ninguna en particular; funciona en cualquier GPU moderna (RTX 4090, A100, H100) pero no se aprovecha su capacidad. El caso de uso natural es CPU.
+- GPU de consumo: cabe holgadamente en cualquier GPU de consumo, incluso integradas, por su tamaño de 17,3M de parámetros.
+- Opciones de despliegue: transformers (MarianMTModel), CTranslate2 (build ct2-int8), ONNX Runtime / transformers.js (build onnx int8), y potencialmente llama.cpp no aplica por no ser un modelo GGUF.
+- Latencia y throughput: ~34 ms por frase en un núcleo de Mac mini con CTranslate2 int8 según el autor; el throughput escala linealmente con núcleos disponibles al ejecutar múltiples instancias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | FLORES+ (chrF++) | IN22-Conv (chrF++) | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| Paar English → Assamese | 17,3M | entradas de 127 piezas, salida 200 tokens | 39,90 | 42,57 | Apache 2.0 | Hugging Face, CTranslate2, ONNX, transformers.js |
-| indicMT | 153,8M | no disponible | 41,42 | 44,70 | no disponible | Hugging Face (int8: 169,2 MB) |
-| IndicTrans2 dist-200M | 211,8M | no disponible | 42,05 | 42,70 | no disponible | Hugging Face |
-| Modelo offline de Firefox (en→as) | no disponible | no disponible | no disponible | no disponible | no disponible | Firefox (no existe modelo en→as según la model card) |
+| Modelo | Parametros | Contexto / uso | chrF++ FLORES+ | chrF++ IN22-Conv | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Paar en-as | 17,3M | 127 piezas de entrada | 39,90 | 42,57 | Apache 2.0 | Hugging Face, CTranslate2, ONNX, transformers.js |
+| indicMT | 153,8M | no disponible | 41,42 | 44,70 | no disponible | Hugging Face |
+| IndicTrans2 dist-200M | 211,8M | no disponible | 42,05 | 42,70 | no disponible | Hugging Face (ai4bharat) |
 
-Paar es entre 8,6 y 12 veces más pequeño que indicMT e IndicTrans2 dist-200M, con una calidad inferior de 1,51 y 2,13 chrF++ frente a indicMT en FLORES+ e IN22-Conv respectivamente, y ligeramente por debajo de IndicTrans2 dist-200M en FLORES+ (2,15 puntos) aunque por encima en IN22-Conv (0,13 puntos). Su ventaja principal es el tamaño (19,7 MB int8 frente a 169,2 MB de indicMT) y la capacidad de ejecución en navegador y CPU sin conexión.
+Paar es entre 8,6 y 12 veces más pequeño que sus alternativas directas, con una penalización de 1,5 a 2,1 puntos de chrF++ frente a indicMT y de aproximadamente 2,1 puntos frente a IndicTrans2 en FLORES+. En IN22-Conv, Paar queda por delante de IndicTrans2 dist-200M (42,57 frente a 42,70, prácticamente empatado) y por detrás de indicMT.
 
 ## Limitaciones y advertencias
 
-- Calidad inferior a modelos más grandes: queda 1,51 chrF++ por detrás de indicMT en FLORES+ y 2,13 en IN22-Conv, con intervalos de confianza pareados que no incluyen el cero.
-- Las traducciones de ejemplo de la model card son salidas sin editar, con errores incluidos, y ningún hablante nativo las ha revisado; pueden contener fallos gramaticales o de elección léxica.
-- Procesa una sola frase por entrada y trunca las entradas a 127 piezas SentencePiece; es necesario dividir párrafos en frases antes de la inferencia, lo que puede degradar la coherencia en textos largos.
-- Solo se evaluó decodificación greedy (num_beams=1); el comportamiento con beam search no está probado.
-- Modelo unidireccional (inglés → asamés) y monolingüe en el par; no soporta otras direcciones ni otros idiomas.
-- Riesgo de alucinación y de omisión o alteración de números: la tasa de números conservados es del 93,4% en FLORES+ y 92,8% en IN22-Conv, por lo que aproximadamente 1 de cada 14 frases pierde o modifica algún número.
-- No se dispone de información sobre sesgos demográficos, culturales o de género en el corpus de entrenamiento (IndicCorpV2 e IndicTrans2); se recomienda evaluación específica antes de uso en producción sensible.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero se debe conservar el aviso de licencia y no se ofrece garantía; conviene verificar las condiciones de los datos de destilación (IndicTrans2) para usos derivados.
-- El modelo no incluye mecanismos de seguridad, filtrado de contenido ni moderación; en aplicaciones de cara al usuario se requiere una capa adicional.
-- Los builds int8 introducen pequeñas diferencias: CTranslate2 int8 iguala a fp32 en FLORES+ (0,00 chrF++) con un 79% de traducciones idénticas, y ONNX int8 queda a 0,07 chrF++; no se garantiza paridad exacta en todos los casos.
+- Calidad inferior a modelos más grandes: la diferencia de 1,5–2,1 chrF++ frente a indicMT es sistemática y estadísticamente significativa según los intervalos de confianza del autor.
+- Sin revisión nativa: la model card indica explícitamente que las traducciones de ejemplo no han sido revisadas por hablantes nativos.
+- Entrada limitada: solo procesa una frase por entrada, con truncado a 127 piezas; es necesario segmentar párrafos antes de traducir.
+- Decodificación greedy como única configuración evaluada: no se probó beam search, por lo que no hay garantías de mejora con otras estrategias.
+- Riesgo de alucinación y errores en frases largas o con estructuras complejas, así como pérdida ocasional de números (entre el 6,6% y el 7,2% de frases no conservan todos los números).
+- Cobertura lingüística única: solo inglés → asamés; no traduce en sentido inverso ni a otras lenguas.
+- Sin datos publicados sobre sesgos demográficos o de dominio; el corpus IndicCorpV2 puede introducir sesgos de representación.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del dataset de destilación (IndicTrans2) si se redistribuye el modelo.
+- El modelo no incluye mecanismos de seguridad, filtrado ni moderación; en producción debe combinarse con capas externas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/udgamlabs/Paar-en-as
 - Demo en navegador (Space): https://huggingface.co/spaces/udgamlabs/Paar
-- Código y receta de fine-tuning: https://github.com/udgamlabs/paar
-- Modelos hermanos de la familia Paar: [en-hi](https://huggingface.co/udgamlabs/Paar-en-hi), [en-bn](https://huggingface.co/udgamlabs/Paar-en-bn), [en-mr](https://huggingface.co/udgamlabs/Paar-en-mr), [en-te](https://huggingface.co/udgamlabs/Paar-en-te), [en-ta](https://huggingface.co/udgamlabs/Paar-en-ta), [en-gu](https://huggingface.co/udgamlabs/Paar-en-gu), [en-ur](https://huggingface.co/udgamlabs/Paar-en-ur), [en-kn](https://huggingface.co/udgamlabs/Paar-en-kn), [en-ml](https://huggingface.co/udgamlabs/Paar-en-ml), [en-pa](https://huggingface.co/udgamlabs/Paar-en-pa), [en-or](https://huggingface.co/udgamlabs/Paar-en-or)
-- Dataset de referencia: https://huggingface.co/datasets/ai4bharat/IndicCorpV2
-- Paper citado en los tags (arXiv:2305.16307): https://arxiv.org/abs/2305.16307
+- Código y receta de ajuste fino: https://github.com/udgamlabs/paar
+- Página del producto: https://udgamlabs.com/models/paar
+- Modelos hermanos de la familia Paar: https://huggingface.co/udgamlabs/Paar-en-hi, https://huggingface.co/udgamlabs/Paar-en-bn, https://huggingface.co/udgamlabs/Paar-en-mr, https://huggingface.co/udgamlabs/Paar-en-te, https://huggingface.co/udgamlabs/Paar-en-ta, https://huggingface.co/udgamlabs/Paar-en-gu, https://huggingface.co/udgamlabs/Paar-en-ur, https://huggingface.co/udgamlabs/Paar-en-kn, https://huggingface.co/udgamlabs/Paar-en-ml, https://huggingface.co/udgamlabs/Paar-en-pa, https://huggingface.co/udgamlabs/Paar-en-or
+- Dataset citado: https://huggingface.co/datasets/ai4bharat/IndicCorpV2
+- Paper de referencia (arXiv 2305.16307): https://arxiv.org/abs/2305.16307

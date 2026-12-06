@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/John1604-GGUF",
+  "slug": "mradermacher-john1604-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/John1604-GGUF",
+  "created_at": "2025-09-16T08:38:27.000Z",
+  "updated_at": "2026-12-06T02:40:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:John1604/security-qa",
+    "base_model:John1604/John1604",
+    "base_model:quantized:John1604/John1604",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 78,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 73425331840,
+  "storage_human": "73.4 GB",
+  "context_length": 40960,
+  "base_model": "John1604/John1604",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

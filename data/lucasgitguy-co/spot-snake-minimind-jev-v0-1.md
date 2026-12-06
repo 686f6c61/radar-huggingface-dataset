@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Spot Snake MiniMind-JEV es un modelo de decision especializado en el juego Spot's Biscuit Snake, derivado mediante post-entrenamiento de cnfeichen/minimind-jev-v0.1. No es un generador de texto: la model card lo define explicitamente como un ranker que ordena los movimientos que el propio juego ya ha marcado como seguros. El modelo aprende de un dataset de decisiones (Spot Snake Decisions v0.1) a imitar a un profesor heuristico que prioriza mantener el mayor espacio abierto posible en el tablero.
+Spot Snake MiniMind-JEV es un modelo de decisión derivado de cnfeichen/minimind-jev-v0.1, ajustado por Lucasgitguy-co para seleccionar movimientos en el juego Spot's Biscuit Snake. No es un generador de texto: es un cabezal de ranking (ranker) que recibe las jugadas que el juego ya marca como seguras y las ordena según su preferencia, imitando a un profesor heurístico que maximiza el espacio libre disponible en el tablero.
 
-Tecnicamente, el repositorio contiene una cabeza de ranking entrenada (head.safetensors) montada sobre un encoder BAAI/bge-small-zh-v1.5 congelado. El modelo base MiniMind-JEV aporta la arquitectura subyacente, pero el resultado final es un componente de inferencia muy ligero (el repo completo ocupa 0,1 GB) pensado para ejecutarse junto al juego mediante un script de servicio local.
+El modelo parte del MiniMind-JEV y se post-entrena con el dataset Spot Snake Decisions, compuesto por decisiones de juego etiquetadas. El repositorio ocupa 0,1 GB e incluye un cabezal de ranking entrenado (`head.safetensors`) y un codificador BAAI/bge-small-zh-v1.5 congelado en el directorio `encoder/`. La licencia es MIT tanto para el cabezal como para el codificador y el entrenamiento nuevo.
 
-Su relevancia es acotada y muy especifica: sirve como ejemplo de post-entrenamiento de un modelo pequeno para una tarea de decision cerrada, y como pieza integrable en el ecosistema del juego Spot's Biscuit Snake. No esta pensado para uso general, ni para generacion de lenguaje, ni para tareas fuera del dominio del juego.
+Su relevancia es acotada y de nicho: demuestra un patrón de post-entrenamiento de un modelo base pequeño para una tarea de decisión concreta dentro de un juego, con métricas de acuerdo con el profesor en lugar de puntuaciones de juego. No mide tasa de victoria, puntuación ni velocidad, y el propio autor lo advierte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ranker sobre encoder BAAI/bge-small-zh-v1.5 congelado, con cabeza de ranking entrenada; base MiniMind-JEV |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; la model card indica que no hay GGUF porque llama.cpp no tiene conversor para la cabeza de ranking personalizada de MiniMind |
-| Idiomas soportados | no disponible |
-| Licencia | spot-snake-composite: MIT (cabeza MiniMind, encoder BGE) + Apache-2.0 (contribuciones nuevas), aplicadas conjuntamente |
-| Formato de pesos | safetensors (head.safetensors; encoder/ con pesos del encoder congelado) |
+| Arquitectura | Modelo base MiniMind-JEV con cabezal de ranking sobre codificador BAAI/bge-small-zh-v1.5 congelado |
+| Parametros totales | No disponible (el repositorio ocupa 0,1 GB; el cabezal es un ranker) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; sin GGUF (llama.cpp no tiene conversor para el cabezal de ranking personalizado) |
+| Idiomas soportados | No disponible (el modelo no genera texto) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (`head.safetensors`); codificador en `encoder/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no sigue el patron de un transformer generativo de uso general. La model card describe una cabeza de ranking entrenada sobre un encoder BGE-small-zh-v1.5 congelado; el modelo base es cnfeichen/minimind-jev-v0.1 (commit fa26d3e20f). La tarea es puntuar y ordenar los movimientos que el juego ya considera seguros, imitando a un profesor heuristico que maximiza el espacio abierto del tablero. Se trata, por tanto, de un aprendizaje supervisado de imitacion (behavior cloning) sobre decisiones de juego, no de un ajuste por RLHF o DPO.
+El modelo no es un transformer generativo en su uso final, sino un ranker: el codificador BGE-small-zh-v1.5 está congelado y sobre él se entrena un cabezal (`head.safetensors`) que puntúa movimientos candidatos. El modelo base es cnfeichen/minimind-jev-v0.1, fijado en el commit `fa26d3e20f`. El proceso de entrenamiento consiste en post-entrenar ese modelo para ordenar las jugadas seguras que ofrece el juego, copiando a un profesor heurístico que prioriza mantener el mayor espacio libre en el tablero.
 
-El dataset de entrenamiento es Lucasgitguy-co/spot-snake-decisions-v0.1, generado por el propio autor. La model card reporta 1.785 filas de validacion y 1.708 de test. El mejor resultado se obtuvo en la epoca 4 de 5, con un 57,70% de acuerdo con el profesor en validacion. El checkpoint seleccionado alcanza un 55,80% de acuerdo en el conjunto de test reservado, y una recarga de los ficheros guardados sobre un subconjunto de 32 filas de test da un 56,25%. La linea base del modelo sin post-entrenar era del 56,30% en validacion, de modo que la mejora marginal es de aproximadamente 1,4 puntos porcentuales en el mejor caso.
+El dataset de entrenamiento es Lucasgitguy-co/spot-snake-decisions-v0.1. Los resultados reportados se basan en 1.785 filas de validación, 1.708 filas de test reservado y una comprobación de recarga sobre 32 filas. Se entrenaron 5 épocas, con selección del mejor checkpoint según acuerdo con el profesor. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; el objetivo es imitación supervisada de un profesor heurístico.
 
 ## Capacidades
 
-- Ranking de movimientos seguros en Spot's Biscuit Snake: ordena las opciones que el juego ya ha validado como seguras.
-- Imitacion de una heuristica de profesor que prioriza el espacio abierto del tablero.
-- Integracion con el juego mediante un script de servicio local (scripts/serve.py) que expone el juego en http://127.0.0.1:8000.
-- No genera texto: la model card aclara explicitamente que la cabeza es un ranker, no un generador.
+- Ranking de movimientos seguros en Spot's Biscuit Snake: recibe las jugadas que el juego ya valida como seguras y las ordena por preferencia.
+- Imitación de un profesor heurístico que maximiza el espacio libre en el tablero.
+- No genera texto: el autor indica explícitamente que el cabezal es un ranker, no un generador.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso fuera del bucle de decision del juego.
-- Capacidades multilingues: no disponibles ni relevantes para la tarea.
-- No dispone de modo thinking, vision ni audio.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de visión, audio o modo de razonamiento.
+- No incluye puntuaciones de confianza calibradas tras el entrenamiento.
 
 ## Casos de uso
 
-- Automatizacion de partidas en Spot's Biscuit Snake: el modelo elige entre los movimientos seguros que el juego ofrece, sustituyendo la decision del jugador por la del ranker entrenado. Es adecuado porque la tarea esta acotada al conjunto cerrado de movimientos validos.
-- Evaluacion comparativa de heuristicas: al imitar a un profesor concreto, permite medir cuanto se acerca una politica aprendida a una heuristica de referencia mediante la metrica de acuerdo con el profesor.
-- Prototipado de agentes de juego: sirve como componente de decision en un pipeline mayor donde el juego mantiene las comprobaciones de colision y el modelo solo ordena opciones.
-- Docencia y experimentacion con behavior cloning: el repositorio incluye metricas, scripts y dataset generador, lo que facilita reproducir el post-entrenamiento de un modelo pequeno sobre una tarea de decision.
-- Servicio local de demostracion: el script scripts/serve.py levanta el juego con el modelo en local, util para demos sin infraestructura de GPU dedicada.
-- Base para futuros post-entrenamientos: al estar construido sobre MiniMind-JEV con una cabeza separable, puede servir de punto de partida para otras tareas de ranking en dominios cerrados.
+- Asistente de juego local: el repositorio incluye `scripts/serve.py`, que levanta el juego en `http://127.0.0.1:8000`; el modelo ordena las jugadas seguras para sugerir el siguiente movimiento al jugador.
+- Investigación sobre post-entrenamiento de modelos pequeños: sirve como ejemplo reproducible de cómo adaptar un modelo base a una tarea de decisión acotada con un dataset propio y métricas de acuerdo con un profesor.
+- Generación de datasets de decisiones: el dataset repo incluye el generador y las instrucciones paso a paso, útiles para crear datos etiquetados de juego con una heurística como profesor.
+- Evaluación de rankers sobre candidatos prevalidados: el patrón de "el juego filtra, el modelo ordena" es reutilizable en otros dominios donde existe un conjunto de acciones seguras y una heurística de referencia.
+- Baseline para comparar políticas en Spot's Biscuit Snake: el acuerdo con el profesor (55,80 % en test) sirve como referencia frente a otras políticas entrenadas sobre el mismo dataset.
+- Docencia sobre licencias y atribución: el repositorio incluye `LICENSE`, `NOTICE` y `licenses/`, lo que permite estudiar cómo se compone la atribución cuando el cabezal, el codificador y el entrenamiento tienen licencia MIT.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada es el acuerdo con el profesor (teacher agreement), que no equivale a puntuacion de juego, tasa de victoria ni velocidad.
+Los únicos datos publicados miden acuerdo con el profesor (teacher agreement), no puntuación de juego, tasa de victoria ni velocidad.
 
-| Check | Acuerdo con el profesor |
+| Comprobacion | Acuerdo con el profesor |
 |---|---|
-| Modelo base, validacion | 56,30% (1.785 filas) |
-| Mejor de 5 epocas, validacion | 57,70% (1.785 filas) |
-| Checkpoint seleccionado, test reservado | 55,80% (1.708 filas) |
-| Ficheros guardados recargados, subconjunto de test | 56,25% (32 filas) |
+| Modelo base, validacion | 56,30 % (1.785 filas) |
+| Mejor de 5 epocas, validacion | 57,70 % (1.785 filas) |
+| Checkpoint seleccionado, test reservado | 55,80 % (1.708 filas) |
+| Archivos guardados recargados, subconjunto de test | 56,25 % (32 filas) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ningun otro benchmark estandar en la informacion disponible.
+El acuerdo por época en validación fue: 56,08 %, 55,69 %, 56,47 %, 57,70 % y 57,03 %. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repo completo ocupa 0,1 GB, lo que sugiere un consumo muy bajo, pero no se especifica VRAM.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del repo (0,1 GB), aunque no se confirma en la model card.
-- Opciones de despliegue: script propio scripts/serve.py; no hay soporte GGUF ni conversion a llama.cpp por la cabeza de ranking personalizada. No se mencionan vLLM, Ollama ni TGI.
+- VRAM estimada: no disponible; el repositorio completo ocupa 0,1 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el tamaño del artefacto sugiere que una GPU de gama baja o incluso CPU es suficiente, aunque no hay datos de latencia.
+- Cabe en GPU consumer: sí, por tamaño del repositorio (0,1 GB), sin cifras oficiales de consumo.
+- Opciones de despliegue: `scripts/serve.py` del repositorio del dataset, que sirve el juego en local en el puerto 8000. No hay soporte de llama.cpp ni GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La tarea (ranking de movimientos en un juego concreto) y la arquitectura (ranker sobre encoder congelado) no encajan en las categorias habituales de comparacion de LLM. Se indica "no disponible".
+No se dispone de información sobre modelos comparables de la misma categoría (rankers de decisión para juegos concretos) en la información proporcionada. El único punto de referencia documentado es el modelo base cnfeichen/minimind-jev-v0.1, frente al que se reporta una mejora en acuerdo con el profesor (56,30 % en validación del base frente a 57,70 % del mejor checkpoint entrenado).
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Spot Snake MiniMind-JEV | No disponible (repo de 0,1 GB) | No disponible | 55,80 % de acuerdo con el profesor en test | MIT | Hugging Face |
+| cnfeichen/minimind-jev-v0.1 (base) | No disponible | No disponible | 56,30 % de acuerdo con el profesor en validación | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo ordena movimientos que el juego ya marca como seguros; es imprescindible mantener las comprobaciones de colision del propio juego.
-- El profesor es una heuristica, no un jugador optimo; igualarlo es el objetivo declarado, no superar el rendimiento humano ni el optimo.
-- Las puntuaciones de confianza no estan calibradas tras el entrenamiento.
-- No se han medido puntuacion de juego, tasa de victoria ni velocidad; el acuerdo con el profesor no es una medida de calidad de juego.
-- La mejora respecto al modelo base es marginal (de 56,30% a 57,70% en el mejor caso de validacion).
-- No hay soporte GGUF ni conversion a llama.cpp, lo que limita las opciones de despliegue estandar.
-- Licencia compuesta (MIT + Apache-2.0 aplicadas conjuntamente): es necesario revisar LICENSE, NOTICE y licenses/ antes de cualquier uso, incluido el comercial.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque el modelo no es generativo ni multilingue en el sentido habitual.
-- El modelo es de nicho y no debe emplearse fuera del dominio del juego para el que fue entrenado.
+- Solo ordena movimientos que el juego ya marca como seguros; es imprescindible mantener las comprobaciones de colisión del juego.
+- El profesor es una heurística, no un jugador óptimo; igualarlo es el objetivo declarado, no superarlo.
+- Las puntuaciones de confianza no están calibradas tras el entrenamiento.
+- No se han medido puntuación de juego, tasa de victoria ni velocidad.
+- No hay soporte de GGUF ni conversión a llama.cpp.
+- No es un generador de texto: no debe usarse para generación, tool calling ni tareas de lenguaje.
+- No se documentan sesgos conocidos ni riesgos de alucinación en el contexto de su tarea de ranking.
+- La licencia MIT permite uso comercial, pero conviene revisar `NOTICE` y `licenses/` por la atribución del codificador BGE y del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/spot-snake-minimind-jev-v0.1
-- Dataset de decisiones: https://huggingface.co/datasets/Lucasgitguy-co/spot-snake-decisions-v0.1
 - Modelo base: https://huggingface.co/cnfeichen/minimind-jev-v0.1
+- Dataset de decisiones: https://huggingface.co/datasets/Lucasgitguy-co/spot-snake-decisions-v0.1
+- Colección Spot Snake models: https://huggingface.co/collections/Lucasgitguy-co/spot-snake-models-6aec255c05f37ecf15f1fe33
 - Repositorio del juego Spot's Biscuit Snake: https://github.com/Gitguy268/spot-snake
-- Encoder BGE: BAAI/bge-small-zh-v1.5 (referenciado en la model card, sin enlace directo proporcionado)
+- Informe técnico (paper): docs/paper.md, docs/paper.pdf y docs/citation.bib dentro del repositorio del modelo
+- Índice de modelos: docs/MODEL_INDEX.md dentro del repositorio del modelo

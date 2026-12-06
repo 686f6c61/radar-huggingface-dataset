@@ -2,48 +2,49 @@
 
 ## Resumen
 
-HDFB es un modelo de lenguaje derivado de Qwen/Qwen3.8-27B mediante fine-tuning, publicado por el usuario bigfat en Hugging Face. Se trata de un modelo de tipo conversacional distribuido en formato GGUF, con 26.895.998.464 parametros totales (aproximadamente 26,9 mil millones), lo que lo situa en la categoria de modelos densos de gran tamano. El repositorio ocupa 28,6 GB y fue creado el 25 de noviembre de 2026, con una ultima actualizacion al dia siguiente.
+HDFB es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.8-27B, publicado por el usuario bigfat en Hugging Face. Se distribuye principalmente en formato GGUF, lo que lo hace apto para inferencia local con herramientas como llama.cpp u Ollama, y esta etiquetado como "not-for-all-audiences", lo que indica contenido potencialmente sensible. El autor lo describe como su primer modelo ajustado, "bastante sobreentrenado" (overcooked), y advierte que probablemente lo elimine cuando produzca una version mejor.
 
-La relevancia de este modelo es limitada desde un punto de vista practico: el propio autor lo describe en la model card como su "primer modelo fine-tuneado", advierte que "probablemente es malo" y senala que posiblemente lo elimine cuando produzca una version mejor. No se aporta informacion sobre el dataset de entrenamiento, la metodologia de ajuste, los hiperparametros ni los resultados de evaluacion. La licencia declarada es zlib, una licencia permisiva de tipo software que no esta disenada especificamente para pesos de modelos.
+El modelo cuenta con aproximadamente 26.900 millones de parametros (26.895.998.464 segun los pesos en safetensors) y un tamano de repositorio de 28,6 GB, coherente con una cuantizacion en precision reducida o con pesos en varios ficheros. No se dispone de informacion sobre la composicion del dataset de ajuste, el numero de tokens de entrenamiento ni la metodologia empleada (SFT, RLHF, DPO), mas alla de que parte del modelo base Qwen3.8-27B.
 
-Al estar construido sobre Qwen3.8-27B, hereda presumiblemente la arquitectura y parte de las capacidades del modelo base, pero no hay documentacion que confirme que caracteristicas del modelo original se conservan tras el fine-tuning. Cualquier evaluacion seria deberia realizarse empiricamente sobre los pesos publicados.
+Su relevancia es limitada y experimental: se trata de una publicacion de un autor individual, sin benchmarks publicados, sin model card detallada y con una licencia zlib poco habitual en modelos de lenguaje. Resulta util unicamente como ejemplo de fine-tune comunitario sobre una base Qwen de 27B, no como modelo de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen/Qwen3.8-27B; presumiblemente transformer denso) |
+| Arquitectura | no disponible (derivada de Qwen/Qwen3.8-27B; presumiblemente transformer decoder-only) |
 | Parametros totales | 26.895.998.464 (~26,9 mil millones) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repositorio se distribuye en este formato; niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF (el repo incluye ficheros GGUF); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | zlib |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF y safetensors (tamano del repo 28,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura. El modelo se presenta como un fine-tuning de Qwen/Qwen3.8-27B, por lo que se asume una arquitectura transformer densa con aproximadamente 27 mil millones de parametros, pero la model card no confirma ni desmiente esta suposicion ni detalla si se modifico la estructura (por ejemplo, cabezas de atencion, capas o embedding).
+No se dispone de informacion tecnica sobre la arquitectura interna del modelo mas alla de que deriva de Qwen/Qwen3.8-27B. Al tratarse de un fine-tune, cabe esperar que conserve la arquitectura del modelo base (presumiblemente un transformer decoder-only con atencion por grupos de consultas, aunque esto no se confirma en la informacion proporcionada). El autor no detalla si el ajuste se realizo mediante SFT, LoRA, QLoRA u otra tecnica, ni indica el volumen de datos, la composicion del dataset o si hubo etapas de alineacion como RLHF o DPO.
 
-Tampoco se documenta el proceso de entrenamiento: se desconoce el numero de tokens utilizados, la composicion del dataset, si se aplicaron tecnicas de RLHF, DPO o SFT supervisado, y que hiperparametros se emplearon. No se mencionan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La unica informacion aportada por el autor es que se trata de su primer modelo ajustado y que su calidad es probablemente baja.
+La unica nota tecnica relevante es la advertencia del propio autor de que el modelo esta "overcooked", es decir, sobreentrenado, lo que sugiere un ajuste excesivo sobre un dataset probablemente pequeno y poco diverso. Esto suele traducirse en sobreajuste, degradacion de capacidades generales y respuestas menos coherentes fuera del dominio de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" sugiere uso en dialogos multi-turno, aunque no hay evaluacion que lo confirme.
-- Herencia potencial del modelo base: al derivar de Qwen3.8-27B, podria conservar capacidades de razonamiento, codigo y matematicas del original, pero no hay evidencia publicada tras el fine-tuning.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno.
+- Fine-tune sobre Qwen3.8-27B: hereda potencialmente las capacidades del modelo base (razonamiento, codigo, matematicas), aunque el ajuste puede haberlas degradado.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante infraestructura de inferencia estandar de Hugging Face.
+- Formato GGUF: permite ejecucion local en CPU y GPU con llama.cpp y derivados.
+- Capacidades multilingues: no disponibles (no se especifican idiomas).
+- Tool calling, function calling y agentes: no disponible.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Experimentacion con fine-tuning: util como referencia para quienes quieran estudiar el proceso de ajuste de un modelo de ~27B y comparar resultados con el modelo base.
-- Pruebas de inferencia local en formato GGUF: permite evaluar el rendimiento de un modelo de este tamano en hardware de consumo mediante llama.cpp u Ollama.
-- Investigacion sobre degradacion tras fine-tuning: sirve como caso de estudio de como un ajuste sin documentacion puede afectar las capacidades del modelo original.
-- Prototipado interno no critico: para tareas de generacion de texto exploratorias donde la calidad no sea un requisito estricto.
-- Evaluacion comparativa de licencias: util para analizar el uso de licencias tipo software (zlib) en la distribucion de pesos de modelos.
-- Docencia y formacion: ejemplo practico de publicacion de un modelo derivado y de las advertencias que deberia incluir una model card.
+- Experimentacion con fine-tunes comunitarios: util para estudiar como un ajuste sobre Qwen3.8-27B afecta al comportamiento del modelo base, comparando respuestas antes y despues del fine-tune en tareas controladas.
+- Pruebas de inferencia local en GGUF: sirve para validar pipelines de llama.cpp u Ollama con un modelo de ~27B en cuantizacion reducida, midiendo velocidad y consumo de memoria en hardware concreto.
+- Generacion de texto creativo sin fines comerciales: dado el caracter experimental y la etiqueta de contenido sensible, puede emplearse en entornos controlados para explorar estilos de escritura.
+- Evaluacion de robustez y sobreajuste: al estar declarado como "overcooked", es un caso de estudio para analizar degradacion de capacidades tras un ajuste excesivo.
+- Docencia e investigacion sobre licencias: con licencia zlib, puede usarse como ejemplo practico de modelos con licencias permisivas poco frecuentes en el ecosistema LLM.
+- Pruebas de compatibilidad de endpoints: permite verificar el despliegue de modelos GGUF en infraestructuras compatibles con endpoints de Hugging Face en entornos de staging.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en GGUF con cuantizacion Q4_K_M, un modelo de ~27B requiere aproximadamente 16-18 GB de VRAM; en Q8_0, en torno a 28-30 GB; en FP16, unos 54 GB.
-- GPU recomendadas: para cuantizaciones bajas, una RTX 4090 (24 GB) o RTX 3090 (24 GB) podrian ser suficientes; para cuantizaciones altas o FP16, se requieren A100 (40/80 GB), H100 (80 GB) o configuraciones multi-GPU.
-- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas usando cuantizaciones de 4 bits; en GPUs de 16 GB requeriria cuantizaciones mas agresivas (Q3 o inferiores) con posible perdida de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia, aunque no se especifica cuales.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con ~26,9 mil millones de parametros, una cuantizacion Q4_K_M requeriria aproximadamente 16-17 GB de VRAM; Q5_K_M en torno a 19-20 GB; Q8_0 cerca de 29 GB; FP16 alrededor de 54 GB.
+- GPU recomendadas: para cuantizaciones Q4/Q5, una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede alojar el modelo completo; para FP16 se necesitan A100 80 GB o H100 80 GB.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 o RTX 4080 Super (16 GB) con cuantizaciones Q3/Q4 y posible offload parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag "endpoints_compatible" apunta a despliegue via Hugging Face Inference Endpoints.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| bigfat/HDFB | ~26,9B | no disponible | zlib | GGUF | Hugging Face |
-| Qwen/Qwen3.8-27B (base) | ~27B | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HDFB (bigfat) | ~26,9 mil M | no disponible | zlib | Hugging Face, GGUF | Fine-tune experimental, sin benchmarks |
+| Qwen3.8-27B (base) | ~27 mil M | no disponible | no disponible | Hugging Face | Modelo base del que deriva HDFB |
+| Modelos Qwen de ~27B oficiales | ~27 mil M | no disponible | no disponible | Hugging Face | Referencia de calidad frente al fine-tune |
 
-No se dispone de informacion suficiente para establecer una comparativa con alternativas de la misma categoria mas alla del modelo base.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Calidad no garantizada: el propio autor afirma que el modelo "probablemente es malo" y que lo eliminara cuando tenga una version mejor, lo que implica riesgo de desaparicion del repositorio.
-- Ausencia de documentacion: no hay informacion sobre dataset, metodologia, evaluacion ni idiomas, lo que impide validar su comportamiento.
-- Riesgo de alucinacion: sin evaluacion, se desconoce el grado de fiabilidad de las respuestas.
-- Sesgos desconocidos: al no documentarse los datos de entrenamiento, no es posible evaluar sesgos.
-- Limitaciones de contexto e idioma: no declaradas; se desconoce si el fine-tuning redujo la ventana de contexto o el soporte multilingue del modelo base.
-- Licencia zlib: es una licencia de software permisiva que no aborda cuestiones especificas de modelos (datos de entrenamiento, uso comercial de pesos, responsabilidad); su aplicacion a pesos de un modelo derivado de Qwen puede entrar en conflicto con los terminos del modelo base.
-- No apto para produccion: la falta de benchmarks, la advertencia del autor y la ausencia de soporte lo desaconsejan para entornos productivos.
+- Modelo declarado "overcooked" por el propio autor: riesgo alto de sobreajuste y degradacion de capacidades generales.
+- Etiqueta "not-for-all-audiences": puede generar contenido sensible o inapropiado; no apto para aplicaciones orientadas al publico general sin filtrado.
+- Sin benchmarks ni evaluacion publicada: no hay evidencia de calidad frente al modelo base.
+- El autor advierte que el modelo puede ser eliminado en cualquier momento, lo que compromete su disponibilidad a largo plazo.
+- Licencia zlib: permisiva y de uso comercial libre, pero sin garantias; conviene revisar las obligaciones de atribucion.
+- Idiomas y contexto no documentados: no se puede garantizar soporte multilingue ni ventanas de contexto largas.
+- Riesgo de alucinacion: no cuantificado; al ser un fine-tune sin alineacion documentada, el riesgo puede ser elevado.
+- Sin informacion sobre sesgos: no disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bigfat/HDFB
+- Modelo en Hugging Face: https://huggingface.co/bigfat/HDFB
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

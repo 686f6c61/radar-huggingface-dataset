@@ -2,103 +2,119 @@
 
 ## Resumen
 
-Moonshine Base Welsh es un modelo de reconocimiento automático del habla (ASR) especializado en galés, desarrollado por el usuario rebreda mediante ajuste fino de Moonshine Base de Moonshine AI. Con 61,5 millones de parámetros, es un modelo deliberadamente compacto que puede ejecutarse en CPU y que resulta aproximadamente 25 veces más pequeño que los modelos Whisper para galés de la Universidad de Bangor. Su relevancia radica en ofrecer una alternativa ligera y de licencia MIT para transcripción de voz en galés, un idioma con recursos limitados en el ecosistema ASR.
+Moonshine Base Welsh es un modelo de reconocimiento automático del habla (ASR) especializado en galés, desarrollado por el usuario rebreda a partir de Moonshine Base de Moonshine AI. Se trata de un ajuste fino mediante LoRA sobre el modelo original, seguido de un proceso de poda de cabezas de atención y reducción del vocabulario del tokenizador, orientado a obtener un reconocedor de galés extremadamente compacto que pueda ejecutarse en CPU.
 
-El modelo hereda la arquitectura y el tokenizador de Moonshine Base y se distribuye en formato safetensors compatible con la librería `transformers`. Acepta audio mono a 16 kHz de enunciados cortos y produce texto con mayúsculas y puntuación. Está pensado para integrarse en pipelines de transcripción de bajo coste, especialmente en entornos con recursos de cómputo restringidos o despliegues en el borde.
+El modelo resuelve el problema de la transcripción de voz en galés con un coste computacional muy bajo: con 53,2 millones de parámetros (versión `main`) es aproximadamente 29 veces más pequeño que los modelos Whisper de galés de la Universidad de Bangor. Está pensado para escenarios donde el despliegue en hardware modesto es prioritario frente a la precisión máxima.
 
-La ficha se basa exclusivamente en la información publicada en Hugging Face y en la model card del autor. Los resultados de benchmarks proceden del `model-index` declarado por el autor y no han sido verificados de forma independiente.
+La relevancia actual radica en su combinación de licencia MIT, tamaño reducido (106 MB de descarga) y soporte nativo en `transformers`, lo que lo hace adecuado para aplicaciones de transcripción en dispositivos con recursos limitados. El repositorio incluye tres variantes (ramas) con distintos equilibrios entre tamaño y precisión para galés e inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Moonshine (encoder-decoder para ASR, heredada de moonshine-base) |
-| Parámetros totales | 61.513.920 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el autor recomienda enunciados cortos; límite de generación de 194 tokens) |
-| Tipos de cuantización | no disponible (pesos en safetensors; no se documentan variantes GGUF u otras) |
-| Idiomas soportados | galés (cy) e inglés (en) |
+| Arquitectura | Transformer encoder-decoder (Moonshine) |
+| Parametros totales | 53,2 M (`main`); 61,5 M (`full-vocab` y `v1`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada de audio de 16 kHz mono, enunciados cortos) |
+| Tipos de cuantizacion | Pesos almacenados en fp16, cargados en fp32 por defecto; no se documentan otras cuantizaciones |
+| Idiomas soportados | Galés (cy); inglés como palabras sueltas dentro de habla galesa; inglés plano solo en `full-vocab` |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,5 GB |
+| Frecuencia de muestreo de entrada | 16 kHz mono |
+| Salida | Texto con mayúsculas y puntuación |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Moonshine Base, un modelo ASR de 61,5 millones de parámetros que mantiene la misma arquitectura y tokenizador que el modelo original. La entrada es audio mono a 16 kHz y la salida es texto con mayúsculas y puntuación. El autor no detalla en la información disponible la composición exacta del dataset de ajuste ni el número de tokens de entrenamiento, aunque los tags del repositorio citan los datasets `cymen-arfor/lleisiau-arfor`, `google/fleurs`, `techiaith/banc-trawsgrifiadau-bangor` y `techiaith/corpws-clllc-wlga`. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación.
+El modelo parte de Moonshine Base, una arquitectura transformer encoder-decoder diseñada específicamente para ASR y descrita en el paper arXiv:2410.15608. Sobre esta base se aplicó un ajuste fino con adaptadores LoRA, cuyo resultado final es la media de diez checkpoints de la ejecución de continuación (pasos 4.000 a 8.500), en lugar de un único checkpoint.
 
-La innovación técnica destacable es la propia elección de Moonshine como base: un modelo mucho más pequeño que las alternativas Whisper para galés, lo que permite inferencia en CPU. El autor documenta una práctica de decodificación relevante: limitar la longitud de salida a aproximadamente 25 tokens por segundo de audio más 10, para evitar bucles de repetición en audio conversacional. Con esta cota y 8 haces, el WER en Siarad baja de 88,3 a 81,9 sin degradar el resto de conjuntos de prueba. Los resultados de la tabla de benchmarks se midieron sin esta cota.
+El proceso de optimización posterior, sin entrenamiento adicional, incluye dos innovaciones destacables. Primero, se desactivaron cinco cabezas de auto-atención del decodificador (cabezas 0, 1 y 3 de la capa 4; cabeza 1 de la capa 2; cabeza 1 de la capa 7, contando desde 0), cuyos pesos de salida se fijan a cero (0,18% de los pesos). Estas cabezas provocaban bucles de repetición al copiar palabras previas y competir con el token de fin de texto; su eliminación redujo el WER en Siarad de 87,0 a 76,4. Las cabezas se identificaron usando únicamente datos de desarrollo y validación de Banc, nunca datos de test. Segundo, en la rama `main` se redujo la tabla de tokens de 32.768 a 12.735 entradas: se conservaron los tokens usados al menos 3 veces en las transcripciones de entrenamiento, los 256 tokens de byte (para poder deletrear cualquier palabra) y las piezas necesarias para reconstruirlos, eliminando 8,3 millones de parámetros.
+
+Los datos de entrenamiento provienen de los conjuntos Lleisiau Arfor (cymen-arfor/lleisiau-arfor), FLEURS, Banc Trawsgrifiadau Bangor y Corpws CLLLC-WLGA. No se documenta en la información disponible el número total de tokens de audio ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en galés, con salida de texto con mayúsculas y puntuación.
-- Reconocimiento de inglés hablado dentro de discurso en galés (code-switching limitado).
-- Procesamiento de audio mono a 16 kHz de enunciados cortos.
-- Decodificación con beam search (5 haces recomendados) y control de longitud de salida.
-- Integración con `transformers` mediante `MoonshineForConditionalGeneration` y `pipeline("automatic-speech-recognition")`.
-- No se documentan capacidades de tool calling, agentes, visión, audio multilingüe amplio ni modo de razonamiento.
+- Transcripción de voz a texto en galés con mayúsculas y puntuación.
+- Reconocimiento de palabras inglesas pronunciadas dentro de habla galesa.
+- Transcripción de inglés plano en la rama `full-vocab` (WER de 16,4 en FLEURS English).
+- Ejecución en CPU gracias a su tamaño reducido.
+- Entrada de audio de 16 kHz mono, orientada a enunciados cortos.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá del ASR.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripción de notas de voz y mensajes cortos en galés: el modelo procesa enunciados cortos a 16 kHz y devuelve texto puntuado, adecuado para aplicaciones de mensajería o asistentes de voz en galés.
-- Subtitulado ligero de pódcasts en galés: con un detector de actividad de voz que segmente el audio, el modelo puede transcribir segmentos de pódcast (WER de 33,3 en Banc Trawsgrifiadau Bangor) en entornos sin GPU.
-- Despliegue en el borde o en CPU: al tener 61,5 millones de parámetros y licencia MIT, puede ejecutarse en dispositivos con recursos limitados para transcripción local sin enviar audio a la nube.
-- Investigación en ASR para lenguas de bajos recursos: sirve como línea base reproducible y ligera para experimentos con galés, comparando con modelos Whisper de mayor tamaño.
-- Prototipado rápido de aplicaciones de voz en galés: la integración con `transformers` y el pipeline de ASR permiten incorporar transcripción en pocas líneas de código.
-- Transcripción de audio leído (prompts, noticias): con WER de 26,1 en Common Voice y 38,2 en FLEURS Welsh, es adecuado para audio de lectura controlada, no para conversación espontánea compleja.
-- Evaluación comparativa de modelos pequeños para galés: el autor lo presenta como el mejor modelo de una serie de experimentos con modelos ASR pequeños para galés, útil como referencia en estudios comparativos.
+- Transcripción de audio en dispositivos con recursos limitados: el modelo puede ejecutarse en CPU y con 106 MB de descarga, lo que permite integrarlo en aplicaciones de escritorio o móviles para dictado en galés sin depender de la nube.
+- Subtitulado automático de contenido en galés: adecuado para vídeos o pódcasts en galés donde se prioriza el coste bajo frente a la precisión máxima, con la posibilidad de usar `full-vocab` si hay segmentos en inglés.
+- Asistentes de voz para lenguas minoritarias: sirve como componente ASR en pipelines de comandos de voz en galés, aprovechando su licencia MIT para uso comercial.
+- Archivado y búsqueda de grabaciones: transcripción por lotes de entrevistas o material audiovisual en galés para generar índices de texto buscables, ejecutando el modelo en servidores sin GPU.
+- Prototipado rápido de aplicaciones de voz: al integrarse con `transformers` y requerir solo audio de 16 kHz mono, permite validar ideas de producto en galés con un coste de infraestructura mínimo.
+- Investigación en ASR de bajos recursos: su proceso de poda de cabezas y reducción de vocabulario documentado lo convierte en un caso de estudio reproducible para experimentos de compresión de modelos ASR.
+- Transcripción de conversaciones galesas con reservas: el WER de 76,8 en Siarad indica que no es adecuado para conversación espontánea sin revisión humana, pero puede usarse para generar borradores que un humano corrija.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` (WER y CER en %, menor es mejor; beam 5, sin cota de longitud, sin modelo de lenguaje). No verificados de forma independiente.
+Resultados declarados por el autor del modelo (no verificados):
 
-| Conjunto de prueba | Descripción | Clips | WER | CER |
-|---|---|---:|---:|---:|
-| Common Voice 27.0 Welsh, test | prompts leídos | 5.390 (split completo) | 26,1 | 9,0 |
-| FLEURS Welsh (cy_gb), test | noticias y Wikipedia leídas | 1.020 (split completo) | 38,2 | 15,8 |
-| Lleisiau Arfor, test (galés) | conversación | 1.500 | 21,5 | 11,4 |
-| Lleisiau Arfor, solo frases no vistas | conversación | 403 | 37,6 | no disponible |
-| Siarad (held out) | conversación cotidiana, code-switching | 1.500 | 88,3 | 48,8 |
-| Banc Trawsgrifiadau Bangor, test | pódcasts | 1.500 | 33,3 | 14,1 |
-| FLEURS English (en_us), test | inglés leído | 500 | 16,6 | 8,7 |
+| Conjunto de evaluacion | Metrica | Valor |
+|---|---|---|
+| Common Voice Scripted Speech 27.0 Welsh (test, 5.390 clips) | WER | 25,8 |
+| FLEURS Welsh (cy_gb test, 1.020 clips) | WER | 37,6 |
+| Lleisiau Arfor (test, 1.500 clips, todas) | WER | 20,1 |
+| Lleisiau Arfor (solo frases no vistas) | WER | 33,8 |
+| Siarad (conversacion galesa, held out, 1.500 clips) | WER | 76,8 |
+| Banc Trawsgrifiadau Bangor (test, 1.500 clips) | WER | 32,7 |
+| FLEURS English (en_us test, 500 clips) | WER | 21,0 |
 
-La media sobre Common Voice, FLEURS Welsh, Arfor y Siarad es 43,5. El autor indica que, con cota de longitud y 8 haces, el WER en Siarad baja de 88,3 a 81,9.
+Comparativa entre ramas del repositorio:
+
+| Rama | Parametros | Descarga | WER medio gales | WER ingles |
+|---|---:|---:|---:|---:|
+| `main` (recomendada) | 53,2 M | 106 MB | 40,1 | 21,0 |
+| `full-vocab` | 61,5 M | 123 MB | 39,9 | 16,4 |
+| `v1` | 61,5 M | 246 MB | 43,5 | 16,6 |
+
+El WER medio gales se calcula sobre Common Voice, FLEURS Welsh, Lleisiau Arfor y Siarad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 61,5 millones de parámetros, los pesos en precisión completa ocupan aproximadamente 0,25 GB; en fp16, alrededor de 0,12 GB. La VRAM adicional depende del tamaño del lote y de la longitud del audio.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU consumer moderna es suficiente.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM disponible; también puede ejecutarse en CPU, según indica el autor.
-- Opciones de despliegue: `transformers` (probado con la versión 5.20) mediante `MoonshineForConditionalGeneration` o `pipeline("automatic-speech-recognition")`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32; el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) acelera la inferencia.
+- Cabe en GPU consumer: sí, en todas las GPU con más de 1 GB de memoria.
+- Opciones de despliegue: `transformers` (probado con la versión 5.20), con `AutoProcessor` y `MoonshineForConditionalGeneration`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de uso: limitar `max_length` a aproximadamente 25 tokens por segundo de audio (máximo 194) para evitar generaciones excesivas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER galés (referencia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER gales | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| moonshine-base-welsh | 61,5 M | no disponible | 26,1 en Common Voice 27.0; 38,2 en FLEURS Welsh | MIT | Hugging Face (`rebreda/moonshine-base-welsh`) |
-| Whisper de Bangor University para galés | no disponible (el autor indica que es ~25 veces mayor) | no disponible | no disponible en la información | no disponible | no disponible |
-| moonshine-ai/moonshine-base | 61,5 M | no disponible | no disponible | MIT (heredada) | Hugging Face (`moonshine-ai/moonshine-base`) |
+| moonshine-base-welsh (`main`) | 53,2 M | No disponible | 40,1 (medio) | MIT | Hugging Face |
+| moonshine-base-welsh (`full-vocab`) | 61,5 M | No disponible | 39,9 (medio) | MIT | Hugging Face |
+| Modelos Whisper de gales de la Universidad de Bangor | Aproximadamente 29 veces mayor | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación de rendimiento se limita a los resultados del modelo descrito.
+La información proporcionada solo menciona los modelos Whisper de galés de Bangor University como referencia de tamaño (el modelo es unas 29 veces más pequeño), sin datos de WER ni licencia para esos modelos.
 
 ## Limitaciones y advertencias
 
-- El WER en conversación espontánea es alto: 88,3 en Siarad (held out), lo que limita su uso en audio conversacional sin segmentación y sin cota de longitud.
-- En Lleisiau Arfor, el WER sube de 21,5 a 37,6 cuando se evalúan solo frases no vistas, lo que sugiere cierto solapamiento entre prompts de entrenamiento y prueba en ese conjunto.
-- El modelo está entrenado y probado con enunciados cortos; las grabaciones largas deben segmentarse previamente, por ejemplo con un detector de actividad de voz.
-- Riesgo de bucles de repetición en audio conversacional con beam search; el autor recomienda limitar la salida a ~25 tokens por segundo de audio más 10.
-- El soporte de inglés es limitado al inglés hablado dentro de discurso en galés; no es un modelo ASR general para inglés.
-- No se documentan sesgos específicos ni evaluaciones de robustez ante acentos, ruido o dominio fuera de los conjuntos de prueba.
-- Licencia MIT: permite uso comercial, pero se hereda de Moonshine; conviene revisar las condiciones del modelo base.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- El WER en conversación espontánea es alto (76,8 en Siarad), por lo que no es fiable para transcripción de diálogos naturales sin revisión.
+- El WER medio en galés es de 40,1 en la rama `main`, lo que limita su uso en aplicaciones donde la precisión sea crítica.
+- La rama `main` es peor en inglés plano (WER 21,0 frente a 16,4 de `full-vocab`); para inglés debe usarse `full-vocab`.
+- Los resultados de benchmarks son declarados por el autor y no están verificados.
+- El modelo está entrenado para enunciados cortos; no se documenta su comportamiento con audio largo.
+- Riesgo de bucles de repetición: aunque se mitigó desactivando cinco cabezas, el autor documenta que el problema existía y podría persistir en otros casos.
+- No se documentan sesgos específicos ni riesgos de alucinación más allá de los errores propios del ASR.
+- Licencia MIT: permite uso comercial, pero se hereda de Moonshine y no se detallan restricciones adicionales.
+- Requiere audio de 16 kHz mono; otra frecuencia o canales múltiples no están soportados según la documentación.
+- El modelo se probó con `transformers` 5.20; versiones anteriores podrían no ser compatibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rebreda/moonshine-base-welsh
 - Modelo base: https://huggingface.co/moonshine-ai/moonshine-base
-- Página del proyecto y write-up: https://quickthoughts.ca/projects/welsh-asr/
-- Paper de Moonshine (arXiv:2410.15608): https://arxiv.org/abs/2410.15608
+- Página del proyecto (entrenamiento): https://quickthoughts.ca/projects/welsh-asr/
+- Paper de Moonshine: https://arxiv.org/abs/2410.15608
 - Dataset Lleisiau Arfor: https://huggingface.co/datasets/cymen-arfor/lleisiau-arfor
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
 - Dataset Banc Trawsgrifiadau Bangor: https://huggingface.co/datasets/techiaith/banc-trawsgrifiadau-bangor
-- Dataset Corpws CLLC WLGA: https://huggingface.co/datasets/techiaith/corpws-clllc-wlga
+- Dataset Corpws CLLLC-WLGA: https://huggingface.co/datasets/techiaith/corpws-clllc-wlga

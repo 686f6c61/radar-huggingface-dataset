@@ -2,92 +2,120 @@
 
 ## Resumen
 
-Phi-4-mini-instruct-SFT-ALFWorld es un checkpoint de ajuste fino supervisado (SFT) de parámetros completos sobre `microsoft/Phi-4-mini-instruct`, publicado por el usuario wayne-SFT. El modelo no es un asistente conversacional de propósito general, sino un punto de partida especializado para aprendizaje por refuerzo (RL) en el entorno ALFWorld, un benchmark de tareas de manipulación textual con acciones en lenguaje natural. Se entrenó con imitación de comportamiento (behavior cloning) sobre trayectorias expertas recogidas por el autor únicamente sobre los objetivos de entrenamiento de ALFWorld.
+Phi-4-mini-instruct-SFT-ALFWorld es un checkpoint de ajuste fino supervisado (SFT) sobre el modelo base microsoft/Phi-4-mini-instruct, desarrollado por el usuario wayne-SFT como punto de partida para experimentos de aprendizaje por refuerzo (RL) en el entorno ALFWorld. No se trata de un modelo final orientado a produccion, sino de una politica inicial deliberadamente subentrenada: el autor detuvo el entrenamiento tras 20 pasos de optimizacion de un plan de 50, buscando una tasa de exito de validacion moderada (banda objetivo del 20-30%) en lugar de una saturada.
 
-El modelo conserva la arquitectura Phi-3 de su base, con 3.836.021.760 parámetros totales en formato safetensors (fp32, 195 tensores), y una ventana de contexto que el entrenamiento limitó a 1280 tokens. El checkpoint publicado corresponde al paso global 30 de una ejecución de 50 pasos (1 época, 200 partidas expertas), con una tasa de éxito en el conjunto de desarrollo del 39,8 % (media de valid_seen 48,6 % y valid_unseen 31,0 % sobre 4 semillas de muestreo).
+El modelo resuelve una tarea muy concreta: la navegacion e interaccion en ALFWorld, un entorno textual de tareas domesticas donde el agente debe completar objetivos mediante comandos de accion. Se entrena con pares (prompt, respuesta) generados a partir del conjunto `alf_sft_hc_n200`, que contiene 3254 filas de entrenamiento. El checkpoint final alcanza una tasa de exito de validacion del 18,51% (media de tres semillas de muestreo), por debajo de la banda objetivo, y se eligio por decision de los autores al no existir ningun checkpoint guardado dentro de dicha banda.
 
-Su relevancia es acotada pero clara: sirve como inicialización reproducible para investigación en RL sobre agentes textuales, con licencia MIT y pesos guardados tal cual se entrenaron. No está pensado para uso en producción como modelo generalista ni para conversación abierta.
+Con 3.836.021.760 parametros y pesos en F32 (195 tensores safetensors), hereda la arquitectura Phi-3/Phi-4-mini del modelo base, con una ventana de contexto que el propio entrenamiento limita a 1280 tokens de longitud maxima de secuencia. Su relevancia es metodologica: documenta con detalle un procedimiento de seleccion de checkpoints para RL y sirve como referencia reproducible para otros investigadores que trabajen en agentes sobre ALFWorld.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Phi-3 (clase `Phi3ForCausalLM`) |
-| Parámetros totales | 3.836.021.760 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1280 tokens (longitud máxima de secuencia usada en el entrenamiento SFT); contexto nativo de la base no indicado en la información disponible |
-| Tipos de cuantización | no disponible (pesos publicados en fp32); la base admite cuantizaciones estándar de la familia Phi-3, pero no se documentan en esta ficha |
-| Idiomas soportados | no disponible (la model card no declara idiomas; hereda los de la base sin verificación) |
-| Licencia | MIT (términos de la base: licencia de `microsoft/Phi-4-mini-instruct`) |
-| Formato de pesos | safetensors (4 shards, todos los tensores F32; `config.json` declara `bfloat16` como dtype) |
+| Arquitectura | Transformer decoder-only (familia Phi-3/Phi-4-mini, `phi3` en transformers) |
+| Parametros totales | 3.836.021.760 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 1280 tokens de longitud maxima de secuencia en entrenamiento; contexto nativo del modelo base no especificado en la informacion disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en F32) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | safetensors (F32, 195 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Phi-4-mini-instruct: un transformer decoder-only de la familia Phi-3 con 3.836 millones de parámetros, cargado mediante clases nativas de transformers (se eliminó `config.auto_map` y se omitieron los ficheros de remote code `configuration_phi3.py`, `modeling_phi3.py` y `sample_finetune.py`). El ajuste fue de parámetros completos, con learning rate 1e-5, batch global 64 y longitud máxima de secuencia 1280. Los datos de SFT son trayectorias expertas recogidas por el autor sobre los objetivos de entrenamiento de ALFWorld (nombre interno `alf_sft_hc_n200`), es decir, 200 partidas expertas durante 1 época. El checkpoint publicado es el paso global 30 de 50.
+El modelo hereda la arquitectura del Phi-4-mini-instruct de Microsoft, un transformer decoder-only de 3.800 millones de parametros aproximadamente. El ajuste fino se realizo con entrenamiento supervisado de parametros completos (behavior cloning) sobre pares (prompt, respuesta) del dataset `alf_sft_hc_n200`, usando el `fsdp_sft_trainer` de verl (commit `20bd331`, fsdp2) con FSDP2. El plan de entrenamiento contemplaba 1 epoca de 50 pasos con batch global de 64 filas (micro-batch de 4 por GPU en 1 GPU), longitud maxima de secuencia de 1280 tokens, optimizador AdamW con learning rate pico de 1e-05, betas [0.9, 0.95], weight decay de 0.01, gradient clipping de 1 y schedule coseno con warm-up lineal del 10% (5 pasos). La semilla de entrenamiento fue la 1.
 
-No se documenta en la información disponible el uso de RLHF, DPO ni ninguna innovación de decodificación (decodificación especulativa, atención lineal, etc.). El propósito declarado del checkpoint es servir como punto de partida para RL posterior, no como modelo final. Los pesos se guardaron tal como se entrenaron, sin conversión, en fp32, aunque el `config.json` declara `bfloat16` como dtype, lo que conviene tener en cuenta al cargar el modelo.
+El checkpoint publicado corresponde al paso 20 de 50. El run guardaba cada 5 pasos y se detuvo tras el paso 35, pero el schedule de learning rate no se acorto, de modo que todas las actualizaciones hasta el paso 20 son las del run completo. La seleccion del punto de partida siguio una regla fijada antes de ver resultados: tomar el primer checkpoint que alcanzara el 25% de exito en validacion, o el anterior si caia en la banda 20-30% y estaba mas cerca del 25%, confirmandolo con tres semillas. Ningun checkpoint guardado cayo en la banda (los pasos adyacentes 23 y 24 obtuvieron 16,00% y 34,96% con semilla 0), por lo que los autores eligieron el paso 20. No se aplico RLHF ni DPO en esta fase; el objetivo es servir de politica inicial para RL posterior.
 
 ## Capacidades
 
-- Generación de texto condicionada a observaciones de ALFWorld y emisión de acciones textuales dentro del entorno.
-- Razonamiento de agente de un solo paso dentro de episodios de manipulación textual (behavior cloning de trayectorias expertas).
-- Clonación de comportamiento: reproduce la política de los expertos usados en el SFT, no una política aprendida por refuerzo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes multi-paso: parcial, limitado al formato de ALFWorld y a la longitud de contexto de 1280 tokens.
-- Capacidades multilingües: no verificadas; la model card no declara idiomas.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto conversacional multi-turno en el dominio de ALFWorld (comandos de accion, navegacion, manipulacion de objetos).
+- Razonamiento de agente de multiples pasos: episodios de hasta 50 acciones por tarea.
+- Behavior cloning sobre trayectorias humanas o de politica experta del dataset `alf_sft_hc_n200`.
+- Capacidad de seguir instrucciones en formato de prompt/respuesta del entorno ALFWorld.
+- Soporte de tool calling / function calling: no disponible de forma explicita; las acciones del entorno se emiten como texto.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio: no disponible.
+- Capacidades generales del modelo base (codigo, matematicas, razonamiento): potencialmente presentes pero no evaluadas ni garantizadas tras el ajuste corto.
 
 ## Casos de uso
 
-- Inicialización para RL en ALFWorld: el checkpoint es exactamente el punto de partida previsto para entrenar con refuerzo sobre el entorno; se cargaría como política inicial y se continuaría el entrenamiento con el algoritmo de RL elegido.
-- Reproducción de experimentos de behavior cloning: permite replicar el pipeline de SFT (200 partidas expertas, 1 época, lr 1e-5, batch 64) y comparar tasas de éxito en valid_seen y valid_unseen.
-- Línea base de agente textual: sirve como referencia de rendimiento (39,8 % de éxito medio en dev) frente a políticas entrenadas con RL o con más datos.
-- Estudio de sobreajuste en SFT de agentes: al ser un checkpoint intermedio (paso 30 de 50), permite analizar la evolución de la política entre pasos y su generalización a valid_unseen.
-- Evaluación de robustez de agentes en entornos textuales: útil para probar variaciones de prompt, plantillas de chat y semillas de muestreo sobre un mismo punto de partida.
-- Docencia e investigación en agentes LLM: entorno controlado y de bajo coste computacional (modelo de 3,8 mil millones de parámetros) para experimentos de imitación y refuerzo.
+- Punto de partida para investigacion en RL de agentes: el checkpoint esta disenado explicitamente como politica inicial para experimentos de aprendizaje por refuerzo sobre ALFWorld, con una tasa de exito del 18,51% que deja margen de mejora.
+- Reproduccion de experimentos de SFT: permite replicar el procedimiento de seleccion de checkpoints documentado por los autores (regla de banda 20-30% y confirmacion con tres semillas).
+- Estudio comparativo de modelos base para agentes: junto a los checkpoints equivalentes de Llama-3.2-3B-Instruct y Llama-3.1-8B-Instruct, permite comparar el rendimiento inicial de distintos modelos de 3-8B en ALFWorld (18,51% frente a 13,71% y 21,19%).
+- Analisis de curvas de aprendizaje en SFT: los resultados por paso (8,76% en el paso 5, 3,28% en el 10, 10,18% en el 15, 19,22% en el 20, hasta 41,04% en el 35) sirven para estudiar la dinamica de entrenamiento en tareas de agente.
+- Baseline para evaluacion de tecnicas de RL: cualquier mejora sobre el 18,51% de validacion puede atribuirse al algoritmo de RL aplicado sobre este punto de partida.
+- Docencia y divulgacion sobre agentes LLM: el modelo card documenta con inusual detalle el proceso de entrenamiento, seleccion y evaluacion, lo que lo hace util como material didactico.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Detalle |
-|---|---|---|
-| ALFWorld valid_seen | 48,6 % de tasa de éxito | Media de 4 semillas de muestreo |
-| ALFWorld valid_unseen | 31,0 % de tasa de éxito | Media de 4 semillas de muestreo |
-| ALFWorld dev (media) | 39,8 % de tasa de éxito | Media de valid_seen y valid_unseen |
+Los unicos datos de rendimiento publicados son las tasas de exito de validacion en ALFWorld (`valid_seen` con 140 juegos y `valid_unseen` con 134 juegos, 274 items por semilla, episodios de hasta 50 acciones, muestreo con vLLM a temperatura 0,4, top-p 1, sin top-k).
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Semilla de muestreo | Exitos | Tasa de exito |
+|---|---:|---:|
+| 0 | 35/140 + 18/134 | 19,22% |
+| 1 | 27/140 + 21/134 | 17,48% |
+| 2 | 36/140 + 16/134 | 18,83% |
+| Media | | 18,51% |
+
+Evolucion por paso de optimizacion (semilla 0):
+
+| Paso | Tasa de exito (semilla 0) | Media semillas 0, 1, 2 |
+|---:|---:|---:|
+| 5 | 8,76% | |
+| 10 | 3,28% | |
+| 15 | 10,18% | |
+| 20 (este checkpoint) | 19,22% | 18,51% |
+| 21 | 15,64% | |
+| 22 | 14,20% | |
+| 23 | 16,00% | 18,10% |
+| 24 | 34,96% | |
+| 25 | 31,97% | |
+| 30 | 40,28% | |
+| 35 | 41,04% | |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 15,3 GB solo para pesos (3.836.021.760 parámetros × 4 bytes), más overhead de activaciones y caché KV; el repositorio ocupa 17,8 GB.
-- VRAM estimada en bf16/fp16: aproximadamente 7,7 GB para pesos, más overhead; requiere conversión desde fp32, ya que los pesos publicados están en fp32.
-- GPU recomendadas: A100 40 GB o H100 para fp32 sin conversión; RTX 4090 (24 GB) o A6000 (48 GB) para fp32 con margen; RTX 3090/4090 en bf16 tras conversión.
-- Cabe en GPU de consumo: sí, en bf16 tras conversión en GPUs de 12-16 GB o superiores; en fp32 requiere al menos 24 GB con margen ajustado.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference y endpoints compatibles según los tags del repositorio; vLLM, llama.cpp u Ollama no se documentan en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos en F32 ocupan aproximadamente 15,3 GB (3.836.021.760 parametros x 4 bytes), a los que hay que sumar el espacio de activaciones y cache KV. En F32 se recomienda al menos 20-24 GB de VRAM.
+- En cuantizacion de 8 bits, el modelo ocuparia unos 3,8 GB; en 4 bits, unos 1,9 GB, aunque no se publican versiones cuantizadas oficiales.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para F32; RTX 3090, RTX 4080 o superiores para cuantizaciones de 8 o 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 en F32 y en GPUs con 8-12 GB usando cuantizacion.
+- Opciones de despliegue: transformers (libreria nativa), vLLM (usado por los autores para la evaluacion), text-generation-inference (tag `text-generation-inference`), endpoints compatibles. No se menciona soporte GGUF ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Phi-4-mini-instruct-SFT-ALFWorld | 3,84 B | 1280 tokens (entrenamiento) | Agente ALFWorld (SFT) | MIT | Hugging Face |
-| microsoft/Phi-4-mini-instruct | 3,84 B | no disponible en esta ficha | Asistente generalista | Licencia de Microsoft | Hugging Face |
-| Modelos de agente ALFWorld con RL | no disponible | no disponible | Agente ALFWorld (RL) | no disponible | no disponible |
+Comparativa con los otros puntos de partida SFT del mismo estudio en ALFWorld:
 
-No se dispone de datos de benchmarks comparables de otras alternativas en la información proporcionada.
+| Modelo | Parametros | Pasos SFT | Epocas | Exito validacion (media 3 semillas) | Licencia |
+|---|---:|---:|---:|---:|---|
+| Phi-4-mini-instruct-SFT-ALFWorld (este) | 3,8B | 20 | 0,40 | 18,51% | MIT |
+| Llama-3.2-3B-Instruct-SFT-ALFWorld | 3,2B | 18 | 0,36 | 13,71% | no disponible |
+| Llama-3.1-8B-Instruct-SFT-ALFWorld | 8B | 15 | 0,30 | 21,19% | no disponible |
+
+El checkpoint de Phi-4-mini supera al de Llama-3.2-3B en exito de validacion con un coste de parametros similar, y queda por debajo del de Llama-3.1-8B, que tiene mas del doble de parametros. La comparacion con modelos de proposito general (no ajustados a ALFWorld) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en ALFWorld y no es un asistente generalista; su uso fuera de ese entorno no está validado.
-- El entrenamiento se hizo solo con objetivos de entrenamiento de ALFWorld, lo que puede producir sobreajuste a esos escenarios y peor generalización en valid_unseen (31,0 % frente a 48,6 % en valid_seen).
-- Los pesos están en fp32 aunque el `config.json` declara `bfloat16`; hay que gestionar la conversión explícitamente para evitar consumos de memoria inesperados.
-- Longitud de contexto efectiva de 1280 tokens, insuficiente para episodios largos o conversaciones extensas.
-- No se declaran idiomas soportados ni se han verificado capacidades multilingües.
-- Riesgo de alucinación inherente a la base Phi-4-mini; no se documentan evaluaciones de sesgo ni de seguridad para este checkpoint.
-- La licencia es MIT, pero se heredan los términos de `microsoft/Phi-4-mini-instruct`; conviene revisar la licencia de la base antes de uso comercial.
-- Es un checkpoint intermedio (paso 30 de 50) pensado como inicialización para RL, no como modelo final de producción.
+- Checkpoint deliberadamente subentrenado: solo 20 de 50 pasos de optimizacion (0,40 epocas). No es un modelo final ni un SFT saturado.
+- Tasa de exito de validacion del 18,51%, por debajo de la banda objetivo del 20-30% fijada por los autores. No debe interpretarse como un resultado de rendimiento final.
+- Dominio extremadamente estrecho: entrenado unicamente para ALFWorld. El comportamiento fuera de ese entorno no esta evaluado y probablemente sea deficiente.
+- Riesgo de alucinacion y de comandos invalidos en el entorno, inherente a un agente entrenado con behavior cloning y pocos pasos.
+- Longitud maxima de secuencia de 1280 tokens en entrenamiento; no se documenta el contexto nativo del modelo base ni su comportamiento mas alla de esa longitud.
+- Idiomas soportados no documentados; el entrenamiento se realizo en el formato textual de ALFWorld (ingles).
+- Licencia MIT: permite uso comercial, pero el modelo no esta pensado para produccion y su uso comercial carece de sentido practico dado su caracter de checkpoint de investigacion.
+- Sin datos de benchmarks estandar ni evaluaciones de sesgo; no se han realizado auditorias de seguridad.
+- Pesos en F32 sin conversiones: el repositorio ocupa 17,8 GB, lo que encarece el almacenamiento y la descarga.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wayne-SFT/Phi-4-mini-instruct-SFT-ALFWorld
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Licencia de la base: https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE
+- Checkpoint hermano Llama-3.2-3B-Instruct-SFT-ALFWorld: https://huggingface.co/wayne-SFT/Llama-3.2-3B-Instruct-SFT-ALFWorld
+- Checkpoint hermano Llama-3.1-8B-Instruct-SFT-ALFWorld: https://huggingface.co/wayne-SFT/Llama-3.1-8B-Instruct-SFT-ALFWorld
+- Checkpoint hermano Llama-3.2-3B-Instruct-SFT-WebShop: https://huggingface.co/wayne-SFT/Llama-3.2-3B-Instruct-SFT-WebShop
+- Checkpoint hermano Phi-4-mini-instruct-SFT-WebShop: https://huggingface.co/wayne-SFT/Phi-4-mini-instruct-SFT-WebShop
+- Repositorio verl (framework de entrenamiento): no disponible en la informacion proporcionada
+- Paper o blog del estudio: no disponible en la informacion proporcionada

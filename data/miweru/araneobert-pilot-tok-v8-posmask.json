@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "miweru/AraNeoBERT-pilot-tok-v8-posmask",
+  "slug": "miweru-araneobert-pilot-tok-v8-posmask",
+  "author": "miweru",
+  "url": "https://huggingface.co/miweru/AraNeoBERT-pilot-tok-v8-posmask",
+  "created_at": "2026-12-06T00:34:28.000Z",
+  "updated_at": "2026-12-06T00:35:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "neobert",
+    "fill-mask",
+    "custom_code",
+    "ar",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 296596224,
+  "parameters_human": "296.6M",
+  "storage_bytes": 1632440788,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

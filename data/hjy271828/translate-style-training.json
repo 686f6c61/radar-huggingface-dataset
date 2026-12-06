@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hjy271828/translate-style-training",
+  "slug": "hjy271828-translate-style-training",
+  "author": "hjy271828",
+  "url": "https://huggingface.co/hjy271828/translate-style-training",
+  "created_at": "2026-12-06T02:49:45.000Z",
+  "updated_at": "2026-12-06T02:52:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "chinese",
+    "style-transfer",
+    "from-scratch",
+    "conversational",
+    "zh",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 113271552,
+  "parameters_human": "113.3M",
+  "storage_bytes": 3624956716,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Brain Tumor Classifier es un modelo de clasificación de imágenes médicas desarrollado por david-b59, orientado a la detección de tumores cerebrales en resonancias magnéticas (MRI). Se trata de un ResNet-50 preentrenado en ImageNet y ajustado mediante transfer learning para clasificar una única corte axial de MRI en cuatro categorías: glioma, meningioma, tumor hipofisario (pituitary) y ausencia de tumor (notumor). El modelo incorpora además mapas de activación Grad-CAM para señalar las regiones de la imagen que influyeron en la predicción.
+El modelo `david-b59/brain-tumor-classifier` es un clasificador de imágenes de resonancia magnética (RM) cerebral desarrollado por el usuario david-b59 en el contexto de un máster en Machine Learning Engineering y posteriormente ampliado a título personal. Su función es asignar una única imagen 2D de RM a una de cuatro categorías: `glioma`, `meningioma`, `pituitary` (tumor hipofisario) o `notumor` (sin tumor), devolviendo además un mapa de activación Grad-CAM que indica las regiones de la imagen que influyeron en la predicción.
 
-El proyecto nace como trabajo de fin de máster en Machine Learning Engineering y se ha publicado con pesos en formato safetensors, configuración JSON y licencia MIT. Con 23,57 millones de parámetros, es un modelo compacto que se puede ejecutar en CPU y en GPU de consumo, lo que lo hace accesible para experimentación y prototipado. El autor lo presenta explícitamente como una demostración técnica y no como un dispositivo médico, sin validación clínica alguna.
+Técnicamente se trata de un ResNet-50 preentrenado en ImageNet (`IMAGENET1K_V1`) con la capa final sustituida por una lineal de 4 salidas, afinado mediante transfer learning en dos fases sobre el *Brain Tumor MRI Dataset* de Masoud Nickparvar. El modelo tiene 23.569.348 parámetros, acepta entradas de 224×224 píxeles RGB normalizadas con media y desviación típica de ImageNet, y se distribuye en `safetensors` y ONNX (94 MB en fp32, 24 MB en int8).
 
-Su relevancia actual reside en que ejemplifica el flujo completo de un proyecto de deep learning aplicado a imagen médica: limpieza del dataset (detección de duplicados por SHA-256), división estratificada, entrenamiento en dos fases con descongelación progresiva, evaluación honesta sobre un conjunto de test reservado y análisis crítico de errores mediante Grad-CAM. Es, por tanto, una referencia útil para desarrolladores e investigadores que quieran entender las luces y las sombras de aplicar transfer learning a datos médicos de una sola fuente.
+Es relevante ahora como ejemplo reproducible de pipeline de clasificación médica con transfer learning, limpieza de duplicados por SHA-256, exportación ONNX para navegador y Grad-CAM calculado sin gradientes. No obstante, el propio autor lo etiqueta explícitamente como demostración técnica y no como dispositivo médico: no ha recibido validación clínica y no debe emplearse para diagnóstico ni para decisiones de tratamiento.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (CNN, torchvision IMAGENET1K_V1) con cabeza de 4 clases |
+| Arquitectura | ResNet-50 (CNN, torchvision `IMAGENET1K_V1`) con cabeza lineal de 4 clases |
 | Parámetros totales | 23.569.348 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 224 x 224 RGB) |
-| Tipos de cuantización | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | fr (etiquetas de la model card; el modelo no procesa texto) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224×224×3) |
+| Tipos de cuantización | fp32 (safetensors y ONNX); int8 probado y descartado (pierde 1,07 puntos de accuracy) |
+| Idiomas soportados | no aplica; la model card está redactada en francés (`fr`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors) + config.json |
+| Formato de pesos | `model.safetensors` (PyTorch) y `model.onnx` (fp32, 94 MB); variante int8 de 24 MB probada y no publicada como principal |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una ResNet-50 convolucional estándar, preentrenada en ImageNet (IMAGENET1K_V1) y adaptada sustituyendo la capa final por una fully connected de 4 salidas. El entrenamiento se realizó en dos fases: una primera en la que solo se entrena la nueva capa (3 épocas, lr 1e-3) y una segunda en la que se descongela el último bloque `layer4` (5 épocas, lr 1e-4), manteniendo las capas de normalización congeladas en modo evaluación. Se aplicó augmentación ligera (volteo, rotación de ±10 grados, variaciones de brillo y contraste), optimizador Adam, reducción del learning rate sobre plateau y parada temprana opcional. El mejor checkpoint se seleccionó por pérdida de validación (época 7 de 8). El entrenamiento completo se ejecutó en CPU en aproximadamente 2 horas y 44 minutos.
+La arquitectura es una ResNet-50 estándar con bloques residuales y conexiones skip, preentrenada en ImageNet y adaptada al dominio médico mediante sustitución de la capa fully connected final por una lineal de 4 salidas. El entrenamiento se realizó en dos fases: una primera de 3 epochs con solo la nueva capa entrenable (lr 1e-3) y una segunda de 5 epochs descongelando el bloque `layer4` (lr 1e-4), manteniendo las capas de normalización congeladas en modo evaluación. Se aplicó augmentación ligera (volteo, rotación ±10°, variaciones de brillo y contraste), optimizador Adam con reducción de lr en meseta y selección del mejor checkpoint por pérdida de validación (epoch 7 de 8). Todo el entrenamiento se ejecutó en CPU en aproximadamente 2 h 44 min.
 
-Los datos provienen del *Brain Tumor MRI Dataset* de Masoud Nickparvar (Kaggle, licencia CC BY 4.0): 7.200 imágenes de 4 clases, con carpetas Training y Testing. El autor eliminó 187 copias idénticas detectadas por hash SHA-256 para evitar fugas entre entrenamiento y validación, resultando en 4.614 imágenes de entrenamiento, 815 de validación (división estratificada de Training) y 1.584 de test (carpeta Testing, usada una sola vez al final). No se documenta el uso de RLHF, DPO ni ninguna innovación arquitectónica más allá del transfer learning y la integración de Grad-CAM para interpretabilidad.
+Los datos provienen del *Brain Tumor MRI Dataset* de Kaggle (7.200 imágenes, 4 clases, licencia CC BY 4.0). El autor eliminó 187 copias idénticas detectadas por huella SHA-256 para evitar fuga entre entrenamiento y validación, resultando en 4.614 imágenes de entrenamiento, 815 de validación (split estratificado de `Training`) y 1.584 de test (carpeta `Testing`, usada una sola vez). La innovación destacable no está en la arquitectura sino en la ingeniería del pipeline: exportación ONNX verificada contra PyTorch con discrepancia máxima de probabilidad del orden de 1e-6, y cálculo de Grad-CAM sin gradientes aprovechando que la última capa es lineal tras un pooling medio, lo que permite obtener mapas de 7×7 directamente desde la salida ONNX.
 
 ## Capacidades
 
-- Clasificación de imágenes MRI cerebrales en 4 categorías: glioma, meningioma, pituitary y notumor.
-- Generación de mapas de activación Grad-CAM (resolución 7 x 7 ampliada) que señalan las regiones de la imagen que influyeron en la predicción.
-- Inferencia sobre imágenes 2D ya extraídas, redimensionadas a 224 x 224, convertidas a RGB y normalizadas con media y desviación típica de ImageNet.
-- Ejecución en CPU y GPU; sin requisitos de hardware especializados.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni procesamiento de texto.
-- No dispone de modo thinking, visión general (solo MRI de una modalidad concreta), audio ni capacidades multilingües más allá de las etiquetas en francés.
-- Integración sencilla mediante la clase `Predictor` del paquete `brain_mri` (`Predictor.from_hub("david-b59/brain-tumor-classifier")`).
+- Clasificación de imágenes de RM cerebral en 4 clases: `glioma`, `meningioma`, `pituitary`, `notumor`.
+- Salida de probabilidades por clase (vector de 4 dimensiones) además de la clase predicha.
+- Generación de mapas de activación Grad-CAM de 7×7 por clase, upsampling posterior para visualización.
+- Inferencia en navegador mediante ONNX Runtime Web a partir de `model.onnx`.
+- Preprocesado integrado: redimensionado a 224×224, conversión a RGB y normalización ImageNet.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No dispone de capacidades multilingües ni de procesamiento de audio o vídeo.
+- No incorpora modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Docencia y formación en ingeniería de machine learning: el proyecto documenta de forma completa el flujo de transfer learning, limpieza de duplicados, división estratificada y evaluación honesta sobre test, lo que lo convierte en un ejemplo didáctico reproducible en CPU en menos de 3 horas.
-- Prototipado de pipelines de clasificación de imágenes médicas: sirve como punto de partida para equipos que quieran montar una demo end-to-end con Grad-CAM, sustituyendo el dataset por uno propio y manteniendo la arquitectura ResNet-50.
-- Investigación sobre interpretabilidad: los mapas Grad-CAM permiten estudiar qué regiones de la imagen activan la predicción y detectar atajos espurios (cráneo, órbita, fondo), un análisis útil para metodologías de auditoría de modelos médicos.
-- Benchmark de referencia para comparativas de transfer learning: al publicar accuracy de validación (97,7 %) y de test (94,4 %) con métricas por clase, permite contrastar variantes (otras CNN, ViT, aumentación más agresiva) sobre el mismo dataset.
-- Aplicación web de demostración: el repositorio GitHub incluye una app web que carga el modelo desde el Hub y devuelve la clase predicha junto con las probabilidades y la imagen Grad-CAM, útil para talleres y presentaciones.
-- Análisis de errores críticos en clasificación médica: el modelo clasifica 44 tumores (gliomas y meningiomas) como notumor, lo que lo hace apropiado para estudiar falsos negativos y diseñar estrategias de mitigación (umbrales, ensembles, revisión humana) antes de cualquier uso serio.
-- Evaluación de robustez frente a confianza: dado que algunas predicciones erróneas alcanzan probabilidad del 100 %, el modelo es útil como caso de estudio sobre calibración y confianza engañosa en clasificadores médicos.
+- Docencia y demostración de transfer learning: el modelo sirve como ejemplo completo de fine-tuning de ResNet-50 con dos fases, augmentación y selección por validación, replicable en un portátil sin GPU en menos de 3 horas.
+- Prototipado de interfaces web de triaje radiológico: la versión ONNX de 94 MB se ejecuta íntegramente en el navegador del clínico, sin enviar imágenes a un servidor, útil para demostraciones de concepto en entornos con restricciones de privacidad.
+- Investigación sobre interpretabilidad: los mapas Grad-CAM permiten estudiar qué regiones activan las predicciones y documentar casos de sesgo (por ejemplo, activación en cráneo u órbita en lugar del tumor).
+- Benchmark de pipelines de clasificación médica: sirve como línea base reproducible (94,4 % de accuracy en test sobre 1.584 imágenes) para comparar futuras arquitecturas o estrategias de aumento de datos.
+- Filtrado preliminar en conjuntos de datos de investigación: puede usarse para etiquetar de forma automática grandes volúmenes de RM 2D y priorizar la revisión manual, siempre con supervisión experta y sin uso clínico.
+- Análisis de robustez y duplicados: el código asociado permite auditar datasets médicos detectando copias exactas por SHA-256 antes de entrenar, práctica transferible a otros proyectos de imagen médica.
+- Integración en pipelines de CI/CD de modelos: la verificación ONNX vs PyTorch con tolerancia de 1e-6 ejemplifica cómo añadir tests de equivalencia numérica entre formatos de exportación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el dataset de Masoud Nickparvar:
+Resultados publicados por el autor en la model card:
 
 | Conjunto | Accuracy |
 |---|---|
-| Validación (usado para seleccionar modelo) | 97,7 % |
-| Test (1.584 imágenes no vistas) | 94,4 % |
+| Validación (815 imágenes, usada para seleccionar el modelo) | 97,7 % |
+| Test (1.584 imágenes, no vistas) | 94,4 % |
 
-Métricas por clase sobre el conjunto de test:
+Métricas por clase en el conjunto de test:
 
-| Clase | Precisión | Recall | F1 | Imágenes |
+| Clase | Precisión | Recuperación (recall) | F1 | Imágenes |
 |---|---|---|---|---|
 | glioma | 0,985 | 0,837 | 0,905 | 386 |
 | meningioma | 0,917 | 0,942 | 0,929 | 398 |
 | notumor | 0,901 | 1,000 | 0,948 | 400 |
 | pituitary | 0,985 | 0,993 | 0,989 | 400 |
 
-No se han publicado comparativas con otros modelos sobre el mismo dataset en la información disponible.
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (23,57 M de parámetros, aproximadamente 94 MB de pesos), más el overhead de activaciones para una imagen de 224 x 224, que es despreciable.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para ellas.
-- Cabe en cualquier GPU de consumo e incluso en CPU: el autor entrenó el modelo completo en CPU en unas 2 h 44 min.
-- Opciones de despliegue: PyTorch nativo (carga directa de `model.safetensors` con `safetensors.torch.load_file`), TorchServe, o exportación a ONNX/TorchScript para servir con ONNX Runtime o Triton. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por imagen en GPU moderna y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: en torno a 100-200 MB para el modelo más activaciones de una imagen de 224×224; cabe holgadamente en cualquier GPU consumer.
+- VRAM estimada en int8: aproximadamente 30-50 MB, aunque la variante int8 no es la publicada como principal.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, A100, H100); el modelo es tan pequeño que la GPU no es un cuello de botella.
+- Cabe en CPU: el autor entrenó el modelo completo en CPU en 2 h 44 min, por lo que la inferencia en CPU es viable en tiempo real para imágenes individuales.
+- Despliegue: PyTorch nativo, ONNX Runtime (incluido ONNX Runtime Web para navegador), TorchServe o FastAPI con el módulo `brain_mri.predict` del repositorio del autor. No se documenta soporte para vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma explícita; por el tamaño (23,5 M de parámetros) se espera latencia de milisegundos por imagen en GPU moderna y decenas de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| david-b59/brain-tumor-classifier | ResNet-50 | 23,57 M | Imagen 224 x 224 RGB | 94,4 % accuracy en test (4 clases) | MIT | Hugging Face Hub |
-| ResNet-50 ImageNet (baseline torchvision) | ResNet-50 | 25,56 M | Imagen 224 x 224 RGB | No aplicable (1000 clases ImageNet) | BSD-3-Clause | torchvision |
-| Otros clasificadores de tumor cerebral en el Hub | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto / entrada | Accuracy en test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| david-b59/brain-tumor-classifier | 23,5 M | 224×224×3 | 94,4 % (test propio, 1.584 imágenes) | MIT | Hugging Face, ONNX y safetensors |
+| ResNet-50 ImageNet (torchvision) | 25,6 M | 224×224×3 | no aplica (no entrenado en RM) | BSD-3 | torchvision |
+| Otros clasificadores de RM cerebral en Hugging Face | no disponible | no disponible | no disponible | variable | Hugging Face |
 
-No se dispone de información sobre modelos comparables específicos para este dataset en la documentación proporcionada. La comparación más directa es con el backbone ResNet-50 original de torchvision, del que este modelo hereda la arquitectura y los pesos iniciales.
+No se dispone de información sobre modelos comparables específicos de clasificación de tumores cerebrales con métricas publicadas en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: el autor indica explícitamente que el modelo no debe usarse para diagnóstico ni para decisiones de tratamiento, y que no ha recibido validación clínica.
-- Los gliomas son la clase peor reconocida: el 16 % no se detectan; 33 se clasifican como meningioma y 29 como notumor. En total, 44 tumores (gliomas y meningiomas) se etiquetan como notumor, el error más grave en un contexto real.
-- El modelo no siempre mira la lesión: los mapas Grad-CAM muestran que en varios errores la zona caliente está en el cráneo, la órbita o el fondo de la imagen, y que una predicción correcta puede apoyarse en el fondo. La resolución del mapa (7 x 7 ampliada) es grosera y no constituye una prueba.
-- Confianza engañosa: algunas predicciones erróneas alcanzan una probabilidad del 100 %, lo que desaconseja usar la probabilidad de salida como medida fiable de certeza.
-- Brecha validación-test: 97,7 % frente a 94,4 %; la validación se usó para seleccionar el modelo y está algo optimista. El dato a citar es el de test.
-- Duplicados: solo se detectaron copias idénticas por SHA-256; pueden persistir casi-duplicados (volteados, recortados) entre entrenamiento y test que inflen ligeramente el resultado.
-- Una única fuente de datos, imágenes 2D ya extraídas, sin información sobre pacientes, equipos ni protocolos; el modelo no se ha probado en otros hospitales ni con otras distribuciones.
-- Sesgos conocidos: no documentados de forma explícita más allá de los derivados de la única fuente de datos; no hay análisis por subgrupos demográficos ni por tipo de escáner.
-- Restricciones de licencia: MIT permite uso comercial, pero la licencia del dataset original es CC BY 4.0 y debe respetarse la atribución correspondiente.
-- Caveat para producción: cualquier despliegue real requeriría validación externa, revisión por profesionales sanitarios, monitorización de deriva y un mecanismo de revisión humana obligatoria.
+- No es un dispositivo médico: el autor declara explícitamente que no debe usarse para diagnóstico ni para decisiones de tratamiento, y carece de validación clínica.
+- Los gliomas son la clase peor reconocida: el 16 % no se detectan, con 33 casos clasificados como meningioma y 29 como `notumor`. En total, 44 tumores (gliomas y meningiomas) se clasifican como ausencia de tumor, el error más grave en un contexto real.
+- El modelo no siempre atiende a la lesión: los mapas Grad-CAM muestran activaciones en cráneo u órbita en varios errores, e incluso aciertos apoyados en el fondo de la imagen. El mapa es de 7×7 y constituye una ayuda de lectura, no una prueba.
+- Confianza engañosa: algunas predicciones erróneas presentan probabilidades del 100 %.
+- Brecha validación-test de 3,3 puntos (97,7 % frente a 94,4 %): la validación se usó para seleccionar el modelo y es optimista; la cifra de referencia es la de test.
+- Solo se eliminaron duplicados idénticos por SHA-256; pueden persistir casi-duplicados (volteados, recortados) entre entrenamiento y test que inflen ligeramente la métrica.
+- Una única fuente de datos, imágenes 2D ya extraídas, sin información de pacientes, equipos ni protocolos; no se ha evaluado en otros hospitales ni con otras distribuciones.
+- El modelo solo procesa imágenes individuales: no hay contexto de serie, volumen 3D ni metadatos clínicos.
+- Licencia MIT para código y pesos, pero los datos de origen son CC BY 4.0 y requieren atribución si se redistribuyen.
+- Uso comercial permitido por la licencia MIT, aunque sin garantías y con la advertencia de no uso clínico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/david-b59/brain-tumor-classifier
-- Repositorio GitHub del autor (carpeta `brain-tumor-classifier`): https://github.com/david-b59/deep-learning-projects
-- Dataset Brain Tumor MRI de Masoud Nickparvar (Kaggle): https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset
-- Pesos base ResNet-50 de torchvision (IMAGENET1K_V1): https://pytorch.org/vision/stable/models/generated/torchvision.models.resnet50.html
+- Repositorio del autor (código, tests y aplicación web): https://github.com/david-b59/deep-learning-projects (carpeta `brain-tumor-classifier`)
+- Dataset de origen: https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset
+- Pesos base ResNet-50 de torchvision: https://pytorch.org/vision/stable/models/generated/torchvision.models.resnet50.html

@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LFM3-1.7B - Liquid AI Docs",
-      "url": "https://docs.liquid.ai/lfm/models/lfm3-1.7b",
-      "snippet": "1.7B text model for local agents and specialized applications, with a 256K context window and native tool calling ← Back to Text Models LFM3-1.7B is Liquid AI’s text model for local agents and specialized applications, based on the new LFM3 tri-hybrid architecture."
-    },
-    {
-      "title": "LFM3 - a LiquidAI Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/LiquidAI/lfm3",
-      "snippet": "Collection of base and post-trained LFM3 models (www.liquid.ai/blog/lfm3)."
-    }
-  ]
+  "sources": []
 }

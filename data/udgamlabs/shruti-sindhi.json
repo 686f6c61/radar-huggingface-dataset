@@ -56,16 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shruti | Udgam Labs",
-      "url": "https://udgamlabs.com/models/shruti",
-      "snippet": "Shruti is a single 29.5 MB file: the whole model, 55M parameters, for three ways of speaking. The Hindi-only models in our comparison are 481 and 482 MB, and Whisper-small is 971 MB."
-    },
-    {
-      "title": "GitHub - udgamlabs/shruti: Shruti: 29.5 MB speech-to-text for Hindi ...",
-      "url": "https://github.com/udgamlabs/shruti",
-      "snippet": "Shruti: 29.5 MB speech-to-text for Hindi, English and Hinglish that runs offline on a phone, a laptop or in the browser. Built on Cactus Whistle. Docs, runnable examples and checksums; weights on Hugging Face. - udgamlabs/shruti"
-    }
-  ]
+  "sources": []
 }

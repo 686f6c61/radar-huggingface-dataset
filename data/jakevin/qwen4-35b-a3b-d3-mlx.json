@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Jakevin/Qwen4-35B-A3B-MLX",
+  "renamed_at": "2026-12-06T03:38:33.367Z",
   "benchmarks": [],
   "sources": []
 }

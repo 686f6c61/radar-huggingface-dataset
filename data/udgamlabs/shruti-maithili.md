@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Shruti Maithili es un modelo de reconocimiento automático del habla (ASR) desarrollado por Udgam Labs, un laboratorio que publica una familia de modelos pequeños de transcripción, uno por idioma, todos con capacidades de code-switching hacia el inglés. Este modelo concreto transcribe audio de 16 kHz en maithili (escrito en devanagari) y en inglés (mantenido en alfabeto latino), incluyendo emisiones mixtas maithili-inglés. Con aproximadamente 56 millones de parámetros y un fichero de 29,7 MB en cuantización de 4 bits, está diseñado explícitamente para inferencia en dispositivo (móvil, portátil o navegador) sin conexión a internet ni servidor.
+Shruti Maithili es un modelo de reconocimiento automático del habla (ASR) desarrollado por Udgam Labs, diseñado para transcribir maithili y inglés —incluido el habla mezclada de ambos idiomas— en dispositivos locales sin conexión a internet. Forma parte de la familia Shruti, que sigue la filosofía de un modelo pequeño por idioma, y se construye sobre Cactus Whistle (Apache-2.0) a través de Shruti Hindi, cuyos pesos fueron reentrenados íntegramente con voz en maithili e inglés y ampliados con 400 piezas de vocabulario maithili.
 
-El modelo deriva de Shruti Hindi, que a su vez se construye sobre Cactus Whistle de Cactus Compute (Apache-2.0). Udgam Labs reentrenó todos los pesos sobre voz en maithili e inglés y añadió 400 piezas de vocabulario específicas del maithili. La relevancia actual radica en su propuesta de despliegue: un único fichero `.cact` que corre en el motor Cactus needle (nativo y WebAssembly), con un consumo medido de 64 MB de memoria y una velocidad de aproximadamente 9 veces tiempo real en un Samsung Galaxy F62 de 2021.
+El modelo tiene aproximadamente 56 millones de parámetros (55.722.313), con una arquitectura encoder-decoder de 8 capas en cada bloque y anchura 512. Se distribuye en un archivo de 29,7 MB con pesos de 4 bits y activaciones de 8 bits para el motor Cactus, lo que permite ejecutarlo en un teléfono, un portátil o un navegador. En un Samsung Galaxy F62 de 2021 transcribe unas 9 veces más rápido que en tiempo real usando 64 MB de memoria.
 
-El autor es explícito respecto a sus límites competitivos: no reclama superioridad frente a IndicConformer Maithili, que obtiene mejores cifras en el split de validación de IndicVoices (39,3 frente a 42,5 de WER) y en la referencia nativa de DiarBench (40,2 frente a 51,2). La propuesta de valor es el tamaño reducido y la operación offline, no el rendimiento absoluto.
+La relevancia del modelo reside en su enfoque en la eficiencia y la privacidad: ofrece transcripción offline de maithili en escritura devanagari, preservando las palabras en inglés en caracteres latinos cuando el modelo las mantiene en inglés. El autor declara explícitamente que no formula afirmaciones comparativas de superioridad frente a alternativas como IndicConformer Maithili; su propuesta de valor es un único archivo pequeño que funciona sin servidor ni conexión.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder tipo transformer (8 capas de encoder + 8 de decoder, anchura 512), derivada de Cactus Whistle vía Shruti Hindi |
-| Parámetros totales | Aproximadamente 56M (55.722.313) |
+| Arquitectura | Encoder-decoder transformer (8 capas de encoder + 8 de decoder, anchura 512) |
+| Parámetros totales | ~56M (55.722.313) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; acepta audio de 16 kHz de cualquier longitud |
-| Tipos de cuantización | Pesos en 4 bits, activaciones en 8 bits (formato `.cact` para el motor Cactus needle) |
-| Idiomas soportados | Maithili (`mai`), inglés (`en`) y maithili mezclado con inglés |
-| Licencia | Apache-2.0 para el modelo; los términos de los datos de entrenamiento se detallan en la sección de datos de la model card |
-| Formato de pesos | `.cact` (motor Cactus needle), 29,7 MB; fichero `config.json` asociado |
+| Longitud de contexto | No disponible (acepta audio de cualquier longitud según la model card) |
+| Tipos de cuantización | 4 bits (pesos) y 8 bits (activaciones) para el motor Cactus; incluye archivo fp32 sin probar |
+| Idiomas soportados | Maithili (mai), inglés (en) y maithili mezclado con inglés |
+| Licencia | Apache-2.0 (modelo); condiciones de los datos de entrenamiento en la sección de datos |
+| Formato de pesos | `.cact` (29,7 MB, motor Cactus) y `.safetensors` (fp32, no probado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder-decoder de 8 capas por bloque con anchura 512, heredada de Cactus Whistle (Cactus Compute) a través de Shruti Hindi. Udgam Labs reentrenó la totalidad de los pesos sobre voz en maithili e inglés y amplió el vocabulario con 400 piezas específicas de maithili, lo que permite emitir texto en devanagari para el maithili y preservar palabras inglesas en alfabeto latino cuando el modelo decide mantenerlas en inglés. El resultado se empaqueta en un fichero de 29,7 MB con pesos de 4 bits y activaciones de 8 bits para el motor Cactus needle.
+Shruti Maithili es un transformer encoder-decoder de aproximadamente 56 millones de parámetros, con 8 capas en el encoder y 8 en el decoder y una anchura de 512. Se construye sobre Cactus Whistle (Apache-2.0) de Cactus Compute, pasando por Shruti Hindi: Udgam Labs reentrenó todos los pesos con voz en maithili e inglés y añadió 400 piezas de vocabulario maithili. El modelo acepta audio de 16 kHz de cualquier longitud y produce texto, con el maithili en devanagari y las palabras en inglés en minúsculas latinas cuando el modelo las conserva en inglés.
 
-Los datos de entrenamiento provienen de tres fuentes declaradas: `ai4bharat/IndicVoices`, `ARTPARK-IISc/Vaani-transcription-part` y `openslr/librispeech_asr`. La model card no detalla el número exacto de horas ni la composición proporcional del dataset, ni menciona explícitamente fases de RLHF o DPO; el entrenamiento parece ser supervisado sobre pares audio-transcripción. La innovación técnica destacable no está en la arquitectura sino en el empaquetado y el runtime: el motor Cactus needle (Apache-2.0) ofrece ejecución nativa y WebAssembly, lo que permite desplegar el modelo en navegador y en dispositivos móviles sin infraestructura de servidor.
+Los datos de entrenamiento provienen de ai4bharat/IndicVoices, ARTPARK-IISc/Vaani-transcription-part y openslr/librispeech_asr. La model card no detalla el número de tokens de audio ni la composición exacta del dataset, ni menciona si hubo RLHF o DPO. La innovación técnica destacable es la eficiencia: pesos de 4 bits y activaciones de 8 bits en un archivo de 29,7 MB que se ejecuta con el motor Cactus (Apache-2.0), disponible de forma nativa y en WebAssembly, lo que permite inferencia en navegador y en dispositivos móviles sin servidor.
 
 ## Capacidades
 
-- Transcripción de voz a texto en maithili con salida en escritura devanagari.
-- Transcripción de inglés manteniendo las palabras en alfabeto latino y en minúsculas.
-- Manejo de code-switching maithili-inglés dentro de la misma emisión, preservando cada segmento en su escritura correspondiente.
-- Detección automática del idioma de la entrada (maithili o inglés) sin configuración previa.
-- Procesamiento de audio de 16 kHz de duración arbitraria.
-- Ejecución en dispositivo: nativa (macOS, Android) y en navegador mediante WebAssembly.
-- Operación completamente offline, sin servidor ni conexión a internet.
-- Interfaz de línea de comandos mediante el binario `needle` y API de Python mediante la clase `Whistle`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni entrada multimodal más allá del audio.
+- Transcripción de voz a texto en maithili, con salida en escritura devanagari.
+- Transcripción de inglés y de habla mezclada maithili-inglés, manteniendo las palabras en inglés en caracteres latinos cuando el modelo las conserva en inglés.
+- Detección automática del idioma de entrada (maithili o inglés) según la model card.
+- Procesamiento de audio de 16 kHz de cualquier longitud.
+- Ejecución offline y on-device: motor nativo y WebAssembly, sin servidor ni conexión a internet.
+- Inferencia en navegador mediante la compilación WebAssembly del motor Cactus.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción offline en dispositivos móviles: integración en aplicaciones Android que necesiten convertir dictado o conversaciones en maithili a texto sin enviar audio a la nube, aprovechando el fichero de 29,7 MB y el consumo de 64 MB de memoria medido en un Galaxy F62.
-- Subtitulado en navegador: uso del build WebAssembly del motor Cactus needle para transcribir audio directamente en una página web, útil en herramientas de accesibilidad o edición de vídeo que no puedan depender de servicios externos.
-- Documentación de reuniones y entrevistas en zonas con conectividad limitada: el modelo funciona sin internet, lo que permite grabar y transcribir en campo, en regiones de habla maithili con cobertura intermitente.
-- Procesamiento de habla mixta maithili-inglés en entornos administrativos o comerciales: el modelo mantiene las palabras inglesas en alfabeto latino, lo que facilita la revisión posterior de términos técnicos, nombres de productos o cifras.
-- Archivado y búsqueda de material audiovisual en maithili: transcripción por lotes en un portátil o servidor pequeño para indexar grabaciones y permitir búsqueda textual sobre el contenido hablado.
-- Prototipado rápido y evaluación de ASR de bajo coste: al ser un fichero único con licencia Apache-2.0 y un runtime ligero, sirve para experimentar con pipelines de voz sin aprovisionar GPU ni infraestructura cloud.
-- Aplicaciones de asistencia en tiempo real en el dispositivo: la velocidad de aproximadamente 9 veces tiempo real en un móvil de gama media permite transcripción continua con latencia baja en aplicaciones de notas de voz o asistentes locales.
+- Transcripción offline en dispositivos móviles: la aplicación integra el archivo `.cact` de 29,7 MB con el motor Cactus nativo y transcribe voz en maithili sin conexión, útil en zonas con conectividad limitada. En un Galaxy F62 de 2021 se midió unas 9 veces más rápido que en tiempo real con 64 MB de memoria.
+- Privacidad en la captura de voz: al ejecutarse en el propio dispositivo, el audio no sale del terminal, lo que resulta adecuado para entornos sanitarios, legales o administrativos que manejan conversaciones sensibles en maithili.
+- Transcripción en navegador: la build WebAssembly del motor Cactus permite transcribir dentro de una página web sin backend, por ejemplo en formularios de accesibilidad o herramientas de dictado para hablantes de maithili.
+- Documentación de reuniones bilingües: el modelo transcribe habla mezclada maithili-inglés conservando las palabras inglesas en caracteres latinos, lo que facilita actas y notas de reuniones donde se alternan ambos idiomas.
+- Subtitulado y archivado de contenido audiovisual en maithili: se puede procesar audio de cualquier longitud para generar transcripciones en devanagari destinadas a archivos culturales o medios regionales.
+- Asistentes de voz de bajo consumo: con 56M de parámetros y 64 MB de memoria en inferencia, el modelo cabe en dispositivos con recursos limitados para dictado o comandos de voz en maithili.
+- Investigación lingüística y de ASR de bajos recursos: sirve como punto de partida para experimentos con maithili y code-switching, dado su tamaño reducido y su licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor (WER en %, menor es mejor; mismas grabaciones y mismo scorer para todos los modelos; Shruti Maithili ejecutado en su motor on-device sobre un Mac; medición del 3 de noviembre de 2026):
+Word error rate (%, menor es mejor), mismos clips y mismo scorer para todos los modelos; Shruti Maithili medido en su motor on-device en un Mac el 3 de noviembre de 2026.
 
-| Modelo | Tamaño de fichero | IndicVoices valid | DiarBench, inglés en inglés | DiarBench, nativo |
+| Modelo | Tamaño de archivo | IndicVoices valid | DiarBench, inglés en inglés | DiarBench, nativo |
 |---|---|---|---|---|
 | Shruti Maithili | 29,7 MB | 42,5 | 45,7 | 51,2 |
 | IndicConformer Maithili (int8) | 137,7 MB | 39,3 | 46,9 | 40,2 |
 
-Intervalos de confianza pareados al 95 % (Shruti Maithili menos el otro modelo, en puntos de WER; un intervalo que incluye 0 indica ausencia de ventaja):
+El autor advierte que IndicVoices valid es el split reservado de IndicVoices, con hablantes fuera del entrenamiento y frases bloqueadas, pero de la misma fuente que los datos de entrenamiento, por lo que favorece al modelo. DiarBench es conversación real externa: 54 turnos de 15 conversaciones, 727 palabras de referencia, 109 de ellas en inglés, en 30 turnos. La columna "inglés en inglés" puntúa contra referencias que escriben las palabras inglesas en caracteres latinos; la columna nativa puntúa contra referencias que las escriben en devanagari.
 
-- Frente a IndicConformer Maithili, en IndicVoices valid: +1,01 a +5,73 por clip (peor).
-- Frente a IndicConformer Maithili, en DiarBench nativo: +6,67 a +14,77 por clip, +6,62 a +14,84 por conversación, +6,12 a +15,56 ignorando la escritura (peor).
-- Frente a IndicConformer Maithili, en DiarBench inglés en inglés: -6,29 a +3,88 por clip, -5,54 a +3,23 por conversación, -2,81 a +7,26 ignorando la escritura (sin diferencia significativa).
+Intervalos pareados del 95% (Shruti Maithili menos el otro modelo, en puntos de WER; un intervalo que incluye 0 indica que no hay ventaja en ningún sentido):
 
-DiarBench se compone de 54 turnos de 15 conversaciones, con 727 palabras de referencia, 109 de ellas en inglés, en 30 turnos. El 46,8 % de las 109 palabras inglesas de DiarBench se escriben en alfabeto latino. El autor advierte que IndicVoices valid comparte fuente con los datos de entrenamiento y por tanto favorece al modelo. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval u otros) en la información disponible.
+- Frente a IndicConformer Maithili: IndicVoices valid +1,01 a +5,73 por clip; DiarBench nativo +6,67 a +14,77 por clip, +6,62 a +14,84 por conversación, +6,12 a +15,56 ignorando la escritura; DiarBench inglés en inglés -6,29 a +3,88 por clip, -5,54 a +3,23 por conversación, -2,81 a +7,26 ignorando la escritura.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se especifica VRAM de GPU; el modelo está pensado para ejecución en CPU. Consumo de memoria medido: 64 MB en un Samsung Galaxy F62 durante la transcripción.
-- GPU recomendadas: no aplica; el motor Cactus needle está orientado a CPU y WebAssembly. No se documentan requisitos de GPU (A100, H100, RTX 4090 u otras).
-- Compatibilidad con GPU de consumo: no relevante para el caso de uso previsto; el modelo cabe holgadamente en cualquier dispositivo con al menos 64 MB de memoria disponible para el runtime.
-- Opciones de despliegue: motor Cactus needle (nativo y WebAssembly), paquete Python `cactus-needle` (`from needle import Whistle`), binario de línea de comandos `needle` por plataforma, y build `wasm/` para navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 9 veces tiempo real en un Samsung Galaxy F62 (2021) con el motor nativo; mediciones también realizadas en un Mac y en Chrome sobre el mismo teléfono. No se publican cifras de latencia absoluta por fragmento.
+- Memoria en inferencia: 64 MB según la medición del autor en un Samsung Galaxy F62 de 2021 con el motor nativo.
+- VRAM estimada: no aplica en el sentido habitual; el modelo está pensado para ejecución en CPU y entornos embebidos. No se dispone de cifras de VRAM para GPU.
+- GPU recomendadas: no disponible; el motor Cactus está orientado a ejecución nativa y WebAssembly, no se documentan requisitos de GPU.
+- Cabe en GPU consumer: no disponible; el modelo cabe en dispositivos móviles y navegadores, que es su objetivo declarado.
+- Opciones de despliegue: motor Cactus (Apache-2.0) nativo y WebAssembly; paquete Python `cactus-compute`; binario `cactus` por plataforma; build `wasm/` para navegador.
+- Latencia y throughput: aproximadamente 9 veces más rápido que tiempo real en un Samsung Galaxy F62 de 2021 con el motor nativo; no se publican cifras de latencia por clip ni de throughput en otros dispositivos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER IndicVoices valid | WER DiarBench nativo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Tamaño de archivo | WER IndicVoices valid | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Shruti Maithili | ~56M | Audio de cualquier longitud | 42,5 | 51,2 | Apache-2.0 | Hugging Face, fichero `.cact` de 29,7 MB |
-| IndicConformer Maithili (int8) | No disponible | No disponible | 39,3 | 40,2 | No disponible en la información proporcionada | Hugging Face (`OpenVoiceOS/ai4bharat-indicconformer-mai-onnx`), 137,7 MB |
-| Shruti Hindi | ~56M (misma familia) | Audio de cualquier longitud | No disponible | No disponible | Apache-2.0 | Hugging Face, familia Shruti |
-| Shruti Tamil | ~56M (misma familia) | Audio de cualquier longitud | No disponible | No disponible | Apache-2.0 | Hugging Face, familia Shruti |
+| Shruti Maithili | ~56M | No disponible (audio de cualquier longitud) | Apache-2.0 | 29,7 MB | 42,5 | Hugging Face, motor Cactus nativo y WASM |
+| IndicConformer Maithili (int8) | No disponible | No disponible | No disponible | 137,7 MB | 39,3 | Hugging Face (ONNX) |
 
-IndicConformer Maithili obtiene mejor WER en ambos conjuntos de evaluación, pero ocupa 137,7 MB frente a 29,7 MB. La familia Shruti cubre 11 idiomas según la web del autor, con un modelo por idioma y capacidades de inglés integradas. No se dispone de datos de benchmarks de Shruti Hindi ni Shruti Tamil en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada. La comparación con IndicConformer Maithili es la única publicada por el autor, que además declara no formular una afirmación de superioridad: IndicConformer gana en IndicVoices valid (39,3 frente a 42,5) y en DiarBench nativo (40,2 frente a 51,2), mientras que en DiarBench con inglés en inglés el intervalo incluye el 0 (45,7 frente a 46,9), sin ventaja clara en ningún sentido.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que no reclama superioridad frente a IndicConformer Maithili: este último gana en IndicVoices valid y en DiarBench nativo, y en DiarBench inglés en inglés no hay diferencia significativa.
-- Ningún hablante nativo de maithili ha revisado las salidas del modelo según la model card, lo que implica un riesgo de errores ortográficos, gramaticales o de normalización no detectados.
-- Las líneas de ejemplo de la model card fueron leídas por voces sintéticas de bibliotecas hindi, no por hablantes nativos de maithili, lo que limita la representatividad de la demostración.
-- IndicVoices valid comparte fuente con los datos de entrenamiento, por lo que sus cifras están infladas respecto a un dominio genuinamente externo.
-- El modelo solo cubre maithili e inglés; otros idiomas requieren sus propios modelos de la familia Shruti.
-- La decisión de mantener palabras inglesas en alfabeto latino o en devanagari puede no coincidir con las convenciones del usuario; el 46,8 % de las palabras inglesas de DiarBench se escriben en latino, lo que indica variabilidad en la referencia.
-- El paquete `cactus-needle` envía recuentos de uso anónimos por defecto; es necesario definir `NEEDLE_TELEMETRY=0` para desactivarlo, lo que supone una consideración de privacidad en producción.
-- La licencia del modelo es Apache-2.0, pero los términos de los datos de entrenamiento (IndicVoices, Vaani, LibriSpeech) se remiten a la sección de datos de la model card y deben verificarse antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- No se documentan mecanismos de mitigación de sesgos, tasas de alucinación ni evaluación de robustez frente a ruido, acentos o audio de baja calidad.
+- El autor declara explícitamente que no formula ninguna afirmación comparativa de superioridad frente a IndicConformer Maithili.
+- Ningún lector nativo de maithili ha revisado todavía la salida del modelo, según la model card.
+- IndicVoices valid procede de la misma fuente que los datos de entrenamiento, por lo que favorece al modelo; DiarBench es la única evaluación externa.
+- El modelo solo cubre maithili, inglés y la mezcla de ambos; otros idiomas tienen sus propios modelos Shruti.
+- Riesgo de alucinación y errores de transcripción: el WER es de 42,5 en IndicVoices valid y de 45,7-51,2 en DiarBench, lo que implica una tasa de error elevada para producción sin revisión humana.
+- El archivo fp32 en safetensors se incluye pero no ha sido probado por el autor.
+- La licencia del modelo es Apache-2.0, pero las condiciones de los datos de entrenamiento (IndicVoices, Vaani, LibriSpeech) deben consultarse en la sección de datos de la model card.
+- El paquete `cactus-compute` envía recuentos anónimos de uso por defecto; se desactiva con `CACTUS_TELEMETRY=0`.
+- Las líneas de ejemplo de la model card fueron leídas por voces sintéticas de bibliotecas hindi, no por hablantes nativos de maithili.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/udgamlabs/shruti-maithili
-- Página del modelo en Udgam Labs: https://udgamlabs.com/models/shruti/maithili
-- Familia Shruti: https://udgamlabs.com/models/shruti
-- Colección Shruti en Hugging Face: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/udgamlabs/Shruti
-- Código y ejemplos (documentación de maithili): https://github.com/udgamlabs/shruti/blob/main/docs/maithili.md
+- Colección de la familia Shruti: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
 - Modelo base Cactus Whistle: https://huggingface.co/Cactus-Compute/whistle
-- Motor Cactus needle: https://huggingface.co/Cactus-Compute/needle3
-- Modelo comparable IndicConformer Maithili (int8): https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-mai-onnx
-- Modelo hermano Shruti Tamil: https://huggingface.co/udgamlabs/shruti-tamil
+- Motor Cactus: https://huggingface.co/Cactus-Compute/cactus
+- Releases del binario Cactus: https://huggingface.co/Cactus-Compute/cactus/tree/main/releases/4.1.0
+- Demo en Hugging Face: https://huggingface.co/spaces/udgamlabs/Shruti
+- Página del modelo en Udgam Labs: https://udgamlabs.com/models/shruti/maithili
+- Código y ejemplos: https://github.com/udgamlabs/shruti/blob/main/docs/maithili.md
+- IndicConformer Maithili (comparativa): https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-mai-onnx

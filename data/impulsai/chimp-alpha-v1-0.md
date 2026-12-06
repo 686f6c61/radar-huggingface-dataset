@@ -2,112 +2,116 @@
 
 ## Resumen
 
-CHImp Alpha v1.0 es una conversión cuantizada en formato GGUF del modelo Qwen3.8-Flash-Next, publicada por impulsAI (Daniel Zurmühle, impulsAI.ch). El modelo base es una arquitectura MoE "qwen4exp" de 176,9B parámetros con 512 expertos enrutados (10 activos por token), 48 bloques que combinan gated DeltaNet con atención dispersa y una tabla de n-gramas de 51,2B parámetros. La conversión es solo de texto: el codificador visual del checkpoint original no se convierte.
+CHImp Alpha v1.0 es una compresión y reordenación del modelo Qwen3.8-Flash-Next de Qwen, un transformer de mezcla de expertos (MoE) de 125.000 millones de parámetros con 6.000 millones activos por token, más una tabla de n-gramas de 51.000 millones de parámetros, sumando 176.943.899.520 pesos en total. Lo distribuye impulsAI (impulsAI.ch) como cuantización GGUF para llama.cpp, con el objetivo explícito de hacer viable un modelo de este tamaño en una única GPU de 32 GB más 128 GB de RAM del sistema.
 
-El objetivo declarado es ejecutar un modelo de esta escala en una sola GPU de 32 GB más 128 GB de RAM, algo que el Q8_0 de referencia (175,3 GiB en disco) no permite. El resultado ocupa 92,2 GiB en disco más 1,8 GiB de la cabeza MTP, decodifica a 41 tok/s con decodificación especulativa y presenta una divergencia KL de 0,041 respecto al Q8_0, con un incremento de perplejidad del 0,58 %.
+La propuesta central es la eficiencia de despliegue sin renunciar a la calidad: el modelo ocupa 92,2 GiB de pesos frente a los 175,3 GiB de la conversión de referencia en 8 bits (Q8_0), y según el autor selecciona el mismo siguiente token que esa referencia en el 93,0 % de las posiciones, con una divergencia KL media de 0,041 y una perplejidad solo un 0,58 % superior. Incorpora decodificación especulativa mediante una cabeza borrador separada de 1,8 GiB y soporte nativo de tool calling y contexto de 65.536 tokens.
 
-El método empleado se denomina Hybrid Tensor Compression (HTC): cuantización post-entrenamiento de precisión mixta consciente de la colocación, con offloading de expertos entre CPU y GPU y decodificación especulativa mediante la propia cabeza MTP del modelo. Es relevante porque demuestra que un MoE de casi 177B parámetros puede servirse en hardware de gama profesional de 32 GB con pérdida de calidad medible y baja.
+Es relevante ahora porque demuestra que un MoE de escala frontier puede servirse en hardware de estación de trabajo con calidad casi indistinguible de la referencia de 8 bits, a 41 tokens por segundo. La contrapartida es que esta build es solo texto (el modelo original admite imágenes), está orientada a llama.cpp y su licencia es la comunitaria de Qwen, no una licencia permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE de 512 expertos enrutados (10 activos por token), 48 bloques de gated DeltaNet + atención dispersa, hyper-connections, cabeza MTP y tabla de n-gramas por capa de 51,2B parametros (variante "qwen4exp" de Qwen3.8-Flash-Next) |
-| Parametros totales | 176,9B en el modelo de lenguaje, sin contar la cabeza MTP de 2,6B que se distribuye como archivo aparte |
-| Parametros activos | No disponible en cifras absolutas; la model card indica 10 de 512 expertos enrutados activos |
-| Longitud de contexto | 64k tokens (valor por defecto del servidor); tambien se midio a 8k |
-| Tipos de cuantizacion | IQ4_XS (4,25 bpw, con imatrix) para expertos gate/up; IQ4_NL para expertos down y tabla de n-gramas; Q6_K y Q8_0 para atención, DeltaNet, experto compartido, hyper-connections y LM head; F32/BF16 para router, normas, indexador de atención dispersa y proyecciones n-gram; Q4_K_M para la cabeza MTP |
-| Idiomas soportados | Ingles (en) y aleman (de) |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face), heredada del modelo base |
-| Formato de pesos | GGUF (llama.cpp); la cabeza MTP se entrega como archivo separado |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con tabla de n-gramas; 10 de 512 expertos activos por token |
+| Parametros totales | 176.943.899.520 (125B MoE + 51B de tabla de n-gramas) |
+| Parametros activos | 6B por token (según model card); 10 de 512 expertos |
+| Longitud de contexto | 65.536 tokens por defecto |
+| Tipos de cuantizacion | GGUF propietaria del autor (92,2 GiB en tres ficheros) + cabeza borrador de 1,8 GiB; referencia Q8_0 de 175,3 GiB |
+| Idiomas soportados | en, de |
+| Licencia | qwen-community-1.0 (license: other) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | Qwen/Qwen3.8-Flash-Next |
+| Runtime medido | llama.cpp b10909 (bundle CUDA-13 unsloth) |
+| Tamano del repositorio | 101,0 GB |
+| Modalidad | Solo texto (el modelo base admite imágenes; esta build no) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE disperso con 512 expertos enrutados por bloque y 10 activos por token, combinado con capas de gated DeltaNet y atención dispersa en 48 bloques. Incluye hyper-connections, un experto compartido, una tabla de n-gramas por capa (`per_layer_token_embd`) de 51,2B parámetros y una cabeza MTP (multi-token prediction) de 2,6B parámetros. No se dispone de información sobre el número de tokens ni la composición del dataset de entrenamiento del modelo base, ni sobre si se aplicaron RLHF o DPO.
+El modelo subyacente es un transformer de mezcla de expertos de Qwen con 125.000 millones de parámetros totales y 6.000 millones activos por token, enrutando 10 de 512 expertos. A esa arquitectura se le añade una tabla de n-gramas de 51.000 millones de parámetros, lo que eleva el total a 176.943.899.520 pesos. La model card no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base y no se reproducen en la información disponible.
 
-La innovación del artefacto publicado es el pipeline de compresión, no el entrenamiento: HTC asigna a cada grupo de tensores el formato que justifican su sensibilidad al error y su ubicación en tiempo de ejecución. Los expertos enrutados gate/up (80,5B parámetros, 39,8 GiB) se cuantizan a IQ4_XS con imatrix y residen en CPU/RAM; los expertos down (40,3B, 21,1 GiB) se cuantizan a IQ4_NL y residen en GPU porque sus filas de 640 elementos solo admiten formatos de bloque de 32; atención, gated DeltaNet y experto compartido (2,9B, 2,3 GiB) van en Q6_K con proyecciones α/β en Q8_0 y vectores de decaimiento y kernel de convolución en F32; la tabla de n-gramas se cuantiza a IQ4_NL (26,8 GiB) y se sirve mediante mmap con acceso disperso. La cabeza MTP actúa como modelo borrador para decodificación especulativa. El autor descarta el formato ternario TQ1_0 (1,69 bpw) pese a un buscador de escala óptimo en MSE que mejora 2,9 veces en divergencia KL al cuantizador absmax de llama.cpp, porque sus builds ternarios se quedan en KLD 0,41–1,21 y 77 % de coincidencia top-1.
+La innovación de esta build es la compresión y la disposición de los pesos: 24,9 GiB residen en la GPU, 40,5 GiB se leen de forma constante desde RAM y 26,8 GiB permanecen en disco y se leen en fragmentos pequeños. Incorpora además decodificación especulativa mediante una cabeza borrador independiente de 1,8 GiB cuyas propuestas verifica el modelo principal, de modo que el texto generado no cambia; el autor reporta 41 tok/s con la cabeza activa frente a 29,5 tok/s sin ella. El modelo conserva el modo de razonamiento (thinking) del original, desactivable, y las mediciones publicadas se hicieron con thinking off.
 
 ## Capacidades
 
-- Generación de texto en inglés y alemán; no se declaran otros idiomas.
-- Generación de código: la model card reporta la ejecución de los arneses HumanEval+ y MBPP+, aunque los resultados de puntuación no se incluyen en la información disponible.
-- Razonamiento multi-paso con decodificación especulativa: el modelo incorpora su propia cabeza MTP que se ejecuta como borrador, acelerando la decodificación de 29,5 a 41 tok/s.
-- Salida estructurada: la tarjeta reporta 48 tok/s en generación de JSON.
-- Function calling / tool calling: se menciona el uso de prompts de BFCL (Berkeley Function Calling Leaderboard) para medir prefill, pero los resultados de ese arnés no están disponibles en la información proporcionada.
-- Modo "thinking" desactivable: todas las mediciones se realizaron con thinking off y temperatura 0.
-- Sin capacidades de visión: la conversión es solo texto y el codificador visual del checkpoint original no se convierte.
-- Sin capacidades de audio declaradas.
+- Generación de texto conversacional multi-turno con contexto de hasta 65.536 tokens.
+- Generación de código en Python y otros lenguajes, con resultados medidos en HumanEval, HumanEval+, MBPP y MBPP+.
+- Razonamiento de varios pasos y modo thinking activable (las mediciones publicadas usan thinking off).
+- Tool calling y function calling en formato OpenAI, servido mediante `llama-server --jinja`.
+- Uso como agente en entornos de terminal y tareas de sistema (evaluado con Terminal-Bench Core y el agente Terminus-2).
+- Capacidades multilingües limitadas a inglés y alemán según la model card.
+- Decodificación especulativa integrada mediante cabeza borrador separada.
+- Sin capacidad de visión en esta build, a diferencia del modelo base.
 
 ## Casos de uso
 
-- Asistente de código autoalojado: con 64k tokens de contexto y 44 tok/s en decodificación de código, el modelo puede mantener conversaciones largas sobre repositorios completos y generar parches sin depender de APIs externas.
-- Sustitución de despliegues Q8_0 en producción: reduce el espacio en disco de 175,3 GiB a 92,2 GiB y permite servir el modelo en una única GPU de 32 GB más RAM, manteniendo una divergencia KL de 0,041 y un 93,0 % de coincidencia top-1 respecto al Q8_0.
-- Generación de JSON para pipelines de datos: los 48 tok/s medidos en salida JSON y el prefill de 120–190 tok/s lo hacen adecuado para extracción estructurada por lotes en inglés y alemán.
-- Atención al cliente y procesamiento documental en alemán: la tarjeta mide 32 tok/s en prosa alemana, uno de los dos idiomas soportados, con contexto de 64k para conversaciones multi-turno o documentos extensos.
-- Agentes multi-paso con function calling: el soporte de decodificación especulativa con MTP reduce la latencia por paso, un factor crítico en bucles de agente; conviene validar antes el rendimiento real en BFCL, no publicado.
-- Evaluación y reproducción en CI/CD de código: los arneses HumanEval+ y MBPP+ ya se ejecutaron sobre este build (162 y 120 tok/s de prefill respectivamente), por lo que puede integrarse en pipelines de evaluación continua de modelos cuantizados.
-- Investigación en cuantización: sirve como referencia reproducible de HTC frente a builds ternarios (KLD 0,041 frente a 0,41–1,21) para estudiar el compromiso entre bits por peso, colocación de tensores y divergencia respecto a la referencia.
-- Servicio interno con coste de hardware contenido: permite ofrecer un MoE de 176,9B en una estación de trabajo con GPU de 32 GB y 128 GB de DDR4, sin clúster multi-GPU.
+- Asistencia de código en local: el modelo resuelve funciones Python completas con un 95,7 % en HumanEval y un 94,5 % en HumanEval+, por lo que puede integrarse en un servidor llama.cpp interno para autocompletado y generación de tests sin enviar código a la nube.
+- Agentes de operaciones en terminal: con un 52,5 % en Terminal-Bench Core, es adecuado para tareas de reparación de builds, manipulación de datos o recuperación de repositorios en contenedores Docker, siempre con supervisión humana dado el porcentaje de fallo.
+- Automatización con herramientas externas: el soporte nativo de function calling estilo OpenAI (73,7 % single-turn en BFCL v4) permite conectarlo a APIs internas, bases de datos o sistemas de ticketing mediante esquemas JSON.
+- Atención al cliente en inglés y alemán: la ventana de 65.536 tokens permite mantener conversaciones largas con historial extenso y documentación adjunta, en los dos idiomas soportados.
+- Procesamiento de documentación técnica: con 132 tok/s de lectura de prompt en prompts de 60 a 440 tokens, un prompt de 400 tokens tarda 2-3 segundos, lo que hace viable el resumen y la extracción de información de documentos medianos en un servidor de un solo nodo.
+- Despliegue en estación de trabajo con una sola GPU: al caber en una tarjeta de 32 GB más 128 GB de RAM, sirve para prototipado y evaluación de un modelo de escala 125B sin clúster ni coste de cloud.
+- Evaluación comparativa de cuantizaciones: su métrica de coincidencia del 93 % con la referencia Q8_0 lo convierte en un caso de estudio para medir el impacto real de la compresión agresiva en tareas de código y tool calling.
 
 ## Benchmarks y rendimiento
 
-Referencia de medición: GGUF Q8_0 de unsloth; wikitext-2 test, 64 × 2048 tokens; divergencia KL contra los log-probs guardados de la referencia; llama.cpp b10909; RTX Pro 4500 (32 GB) + Ryzen 9 5950X + 128 GB DDR4; thinking off, temperatura 0.
+Resultados medidos por el autor sobre esta build concreta, servida con llama.cpp b10909, contexto de 64k, cabeza borrador activa, thinking off, temperatura 0 (BFCL con su valor por defecto de 0,001) y pass@1. La referencia de 8 bits no se ejecutó en estos benchmarks porque no cabe en la máquina de prueba.
 
-| Metrica | CHImp Alpha v1.0 |
+| Benchmark | Qué mide | CHImp Alpha v1.0 |
+|---|---|---|
+| HumanEval (EvalPlus 0.3.1) | 164 funciones Python, pass@1 en tests originales | 95,7 % (157/164) |
+| HumanEval+ (EvalPlus 0.3.1) | Mismos problemas con tests ~80× mayores | 94,5 % (155/164) |
+| MBPP (EvalPlus 0.3.1) | 378 problemas Python, tests originales | 91,8 % (347/378) |
+| MBPP+ (EvalPlus 0.3.1) | Mismos problemas con tests extendidos | 78,6 % (297/378) |
+| Terminal-Bench Core 0.1.1 | 80 tareas reales en terminal Docker, agente Terminus-2 | 52,5 % (42/80) |
+| BFCL v4 single-turn | Function calling estilo OpenAI, 11 de 13 categorías | 73,7 % (2574/3491 llamadas) |
+| BFCL v4 multi-turn | Uso de herramientas multi-turno basado en estado | 60,5 % (121/200 escenarios, 1/4 categorías) |
+
+| Métrica de fidelidad frente a Q8_0 | Valor |
 |---|---|
-| Perplejidad | 3,838 frente a 3,816 (+0,58 %; ratio de calidad 0,994) |
-| Divergencia KL frente a Q8_0 | media 0,041 · mediana 0,011 · p99 0,48 |
-| Coincidencia top-1 con Q8_0 | 93,0 % |
-| Decodificacion | 29,5 tok/s sin borrador · 41 tok/s con la cabeza MTP (codigo 44 · prosa alemana 32 · JSON 48) |
-| Prefill | ~120–190 tok/s segun longitud del prompt; 136 tok/s ponderado por tokens en HumanEval+/MBPP+; HumanEval+ 162, MBPP+ 120; ~190 tok/s en prompts BFCL de ~400 tokens |
-| VRAM en uso (nvidia-smi, placa completa con ~0,9 GiB de escritorio) | 28,9 GiB a 8k con borrador · 26,6 GiB a 8k sin borrador · 31,0 GiB a 64k con borrador (30,0 GiB solo el proceso llama-server) |
-
-Resultados de arneses de tareas (HumanEval+, MBPP+, BFCL): la model card anuncia una sección de benchmarks de tarea, pero los valores de puntuación no están incluidos en la información disponible.
+| Coincidencia del siguiente token (131.072 tokens de Wikipedia) | 93,0 % |
+| Divergencia KL media | 0,041 (mediana 0,011) |
+| Perplejidad | 3,838 frente a 3,816 (+0,58 %) |
+| Throughput de decodificación | 41 tok/s con cabeza borrador; 29,5 tok/s sin ella |
+| Throughput de lectura de prompt | 132 tok/s (prompts de código de 60-440 tokens); 212 tok/s (prompts de tool calling de ~370 tokens) |
 
 ## Requisitos de hardware
 
-- Pesos en GPU: 24,9 GiB (buffer de modelo CUDA0 = 25.529 MiB), correspondientes a expertos down, atención, DeltaNet, experto compartido, hyper-connections, LM head, router y normas.
-- VRAM total en uso: 26,6 GiB a 8k sin borrador, 28,9 GiB a 8k con borrador y 31,0 GiB a 64k con borrador (valor por defecto de la release). El proceso llama-server por sí solo ocupa 30,0 GiB a 64k.
-- RAM: aproximadamente 40,5 GiB en caliente (39,8 GiB de expertos gate/up más 0,6 GiB de embedding de tokens), más las páginas de la tabla de n-gramas (26,8 GiB) que se tocan de forma dispersa vía mmap. La máquina de referencia dispone de 128 GB DDR4.
-- GPU: el autor reporta una RTX Pro 4500 de 32 GB. Con 28,9–31,0 GiB de VRAM necesarios, no cabe en GPUs de consumo de 24 GB como la RTX 4090. No se dispone de datos medidos para A100, H100 u otras tarjetas.
-- Almacenamiento: 92,2 GiB para el modelo más 1,8 GiB para el archivo de la cabeza MTP (frente a 175,3 GiB del Q8_0 de origen).
-- Despliegue: llama.cpp build b10909 (bundle CUDA 13 de unsloth) con llama-server; el runtime probado es esa versión concreta. Soporte en vLLM, Ollama o TGI: no disponible.
-- Throughput: 41 tok/s de decodificación con el borrador MTP y 29,5 tok/s sin él; prefill de ~120–190 tok/s según la longitud del prompt.
-- El reparto de tensores es explícito: expertos gate/up y embedding de tokens en CPU/RAM, expertos down y capas de atención en GPU, tabla de n-gramas en RAM vía mmap.
+- Configuración medida: una GPU RTX Pro 4500 de 32 GB, CPU Ryzen 9 5950X y 128 GB de DDR4.
+- Reparto de pesos: 24,9 GiB en VRAM, 40,5 GiB leídos de forma constante desde RAM y 26,8 GiB en disco leídos en fragmentos.
+- Con el contexto por defecto de 64k se usaron 31,0 GiB de los 31,9 GiB de la tarjeta, incluidos unos 0,9 GiB del escritorio; es necesario liberar VRAM y no ejecutar aplicaciones gráficas pesadas en paralelo.
+- Requiere 128 GB de RAM del sistema; no cabe en una GPU de consumo de 24 GB ni en configuraciones con menos memoria principal.
+- Despliegue mediante llama.cpp b10909 (bundle CUDA-13 de unsloth) y `llama-server --jinja` para function calling.
+- No se documentan opciones para vLLM, TGI u Ollama en la información disponible.
+- Throughput estimado: 41 tok/s de decodificación (44 en código, 48 en JSON, 32 en prosa alemana) y 132-212 tok/s de prefill según el tipo de prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / bpw | Tamano en disco | KLD frente a Q8_0 | Top-1 | Decodificacion |
-|---|---|---|---|---|---|
-| CHImp Alpha v1.0 | IQ4_XS + IQ4_NL + Q6_K/Q8_0 | 92,2 GiB (+1,8 GiB de borrador) | 0,041 | 93,0 % | 41 tok/s (con MTP) |
-| Build "htc2b" (mismo autor) | HTC, formato no disponible | No disponible | 0,066 | No disponible | 48 tok/s |
-| Builds "HTC1" ternarios (mismo autor) | TQ1_0, 1,69 bpw | No disponible | 0,41 y 1,21 | 77 % | No disponible |
-| Unsloth Q8_0 (referencia) | Q8_0 | 175,3 GiB | 0 (referencia) | 100 % | No disponible |
-| Qwen3.8-Flash-Next (modelo base) | BF16 u original | No disponible | No aplica | No aplica | No disponible |
+| Modelo | Parámetros | Contexto | Formato y licencia | Disponibilidad |
+|---|---|---|---|---|
+| CHImp Alpha v1.0 | 176,9B totales (125B MoE + 51B n-gramas), 6B activos | 65.536 | GGUF, qwen-community-1.0 | Hugging Face, 73 descargas, 2 likes |
+| Qwen3.8-Flash-Next (Q8_0) | 176,9B totales, 6B activos | 65.536 (según build) | Pesos de referencia, qwen-community-1.0 | Hugging Face (modelo base) |
+| Otras cuantizaciones GGUF del mismo base | 176,9B totales | Según build | GGUF, qwen-community-1.0 | No disponible en la información proporcionada |
 
-Frente a los builds ternarios del mismo autor, CHImp Alpha v1.0 reduce la divergencia KL en un orden de magnitud (0,041 frente a 0,41–1,21) a costa de 4,25 bpw en lugar de 1,69 bpw. Frente al Q8_0 de origen, recorta el tamaño en disco un 47 % manteniendo el 93,0 % de coincidencia top-1. No se dispone de comparativas con modelos cuantizados equivalentes de otros autores ni de datos de contexto, licencia o disponibilidad de las alternativas.
+No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada, por lo que la comparación de rendimiento se limita a la referencia Q8_0 del propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Cobertura de idiomas limitada a inglés y alemán; no se declara soporte de castellano.
-- Es una conversión solo de texto: el codificador visual del checkpoint original no se convierte, por lo que no hay capacidades multimodales.
-- La cuantización introduce degradación medible: +0,58 % de perplejidad, KLD media de 0,041 y un 7,0 % de discrepancias en la predicción top-1 respecto al Q8_0. En tareas sensibles a la precisión conviene validar contra la referencia.
-- La licencia es qwen-community-1.0, etiquetada como "other" en Hugging Face y heredada del modelo base. No se detallan en la información disponible las condiciones exactas para uso comercial; es imprescindible revisar el texto de la licencia enlazada antes de un despliegue en producción.
-- No se publican resultados de los arneses de tareas (HumanEval+, MBPP+, BFCL) en la información disponible, solo métricas de prefill; el rendimiento real en código, matemáticas o function calling está sin verificar.
-- Requisitos de hardware altos y poco convencionales: 32 GB de VRAM más 128 GB de RAM, con offloading de expertos a CPU. Esto introduce latencia dependiente del ancho de banda de memoria del sistema, no solo de la GPU.
-- El reparto de tensores es específico de llama.cpp b10909; otras versiones o runtimes pueden no reproducir el rendimiento ni la colocación descrita.
-- Los benchmarks se midieron con thinking off y temperatura 0; el comportamiento con muestreo estocástico o con el modo de razonamiento activado no está caracterizado.
-- Todos los benchmarks provienen del propio autor, con un único conjunto de evaluación (wikitext-2, 64 × 2048 tokens) y una sola máquina; no hay validación independiente.
-- No se documentan sesgos conocidos del modelo base ni de la conversión, ni tasas de alucinación medidas.
-- El repositorio figura con 0 descargas, 0 likes y 0,0 GB de tamaño reportado, coherente con una release alfa recién publicada; la reproducibilidad del artefacto no está contrastada por terceros.
-- Estado alfa (v1.0) y publicada en 2026-09-20: no hay historial de mantenimiento ni versiones estables previas.
+- Solo texto: pierde la capacidad de visión del modelo base Qwen3.8-Flash-Next.
+- Idiomas limitados a inglés y alemán; no hay soporte declarado de castellano.
+- Licencia qwen-community-1.0: no es una licencia permisiva y puede imponer restricciones al uso comercial; conviene revisar el enlace de licencia antes de desplegar en producción.
+- Los benchmarks publicados los ha ejecutado el propio autor de la cuantización, no un tercero independiente; la referencia de 8 bits no se evaluó en las mismas pruebas.
+- El rendimiento depende críticamente del hardware: 32 GB de VRAM y 128 GB de RAM; con menos memoria el modelo no arranca o degrada severamente.
+- La lectura constante de 40,5 GiB desde RAM y de 26,8 GiB desde disco condiciona la latencia y el throughput; un almacenamiento lento penalizará la generación.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la model card.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- El soporte de tool calling multi-turno en BFCL v4 solo cubre 1 de 4 categorías, con un 60,5 %, lo que limita la fiabilidad en flujos de agente complejos.
+- La build depende de una versión concreta de llama.cpp (b10909) y de un bundle CUDA-13 específico; otras versiones pueden no reproducir los resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/impulsai/CHImp-Alpha-v1.0
-- Modelo base Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia del modelo base (qwen-community-1.0): https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Repositorio de herramientas de build (zurd46/Qwen3.8FlashNextTQ1): https://github.com/zurd46/Qwen3.8FlashNextTQ1
-- llama.cpp (runtime, build b10909): https://github.com/ggml-org/llama.cpp
-- impulsAI: https://impulsai.ch
-- La busqueda web realizada no ha devuelto resultados relevantes sobre este modelo; unicamente paginas genericas de Google sin relacion con la ficha.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Repositorio de construcción: https://github.com/zurd46/Qwen3.8FlashNextTQ1
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Sitio del autor: https://impulsai.ch

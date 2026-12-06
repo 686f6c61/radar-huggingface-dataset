@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Muse Glimmer 30B + RL for PARTNR es un adaptador LoRA sobre el modelo base Muse Glimmer 30B (meta-models/Muse-Glimmer-30B), desarrollado por el autor georgesung. El adaptador se entrena con GRPO online para actuar como planificador de alto nivel en el benchmark PARTNR de Meta, integrado en Habitat 3.0, donde un robot Spot y un humano simulado deben completar tareas domésticas descritas en lenguaje natural de forma conjunta. La unica senal de recompensa es el exito de la tarea, sin demostraciones humanas ni etiquetas.
+Muse Glimmer 30B + Habitat PARTNR es un adaptador LoRA sobre el modelo base Muse Glimmer 30B de Meta, entrenado mediante aprendizaje por refuerzo (GRPO en linea) para la planificación de tareas colaborativas entre humano y robot en el entorno embodied Habitat 3.0. Lo desarrolla el autor independiente georgesung en el marco del Meta Global AI Developer Hackathon (octubre-noviembre de 2026). El adaptador resuelve el problema de planificación de alto nivel en el benchmark PARTNR: dado un objetivo doméstico en lenguaje natural, el modelo decide la secuencia de habilidades (Navigate, Pick, Place, Open, etc.) que ejecutan un robot Spot y un humano simulado.
 
-El modelo resuelve el problema de la planificacion multiagente en entornos de IA encarnada (embodied AI): dado un objetivo en lenguaje natural, el planificador debe coordinar las acciones de dos agentes con habilidades motoras idealizadas. El adaptador mejora la tasa de exito del modelo base en el conjunto de validacion de PARTNR, pasando de 782 a 810 tareas completadas de 1000, con una mejora pareada de +2,8 puntos (SE 1,1, p = 0,015).
+La relevancia de esta ficha es doble: por un lado, demuestra una receta completa de RL con recompensa de éxito de tarea (sin demostraciones humanas) aplicada a un LLM de 30B en un entorno embodied; por otro, documenta de forma transparente los resultados y las salvedades estadísticas de la mejora. El adaptador tiene rango LoRA 32 sobre las proyecciones de atención y MLP del modelo base, ocupa 0,8 GB en safetensors y se sirve en vLLM con carga en caliente sobre Muse Glimmer 30B.
 
-Es relevante porque demuestra que el ajuste fino con RL sobre un LLM de 30B puede mejorar el rendimiento en planificacion encarnada sin supervisión humana, y porque publica el codigo, el metodo y la evaluacion de forma abierta. El adaptador tiene rango 32 y se sirve en vLLM junto al modelo base con decodificacion especulativa DFlash. La licencia es Apache 2.0, igual que la del modelo base.
+No se dispone de información sobre la arquitectura interna del modelo base (Muse Glimmer 30B) más allá de lo citado en la model card del adaptador; los datos de esta ficha se refieren al adaptador y a su uso con el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Muse Glimmer 30B; atencion (q, k, v, o) y MLP (gate, up, down) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base es de 30B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32 768 tokens (configuracion de servicio en vLLM) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en fp32; servicio en bfloat16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer Muse Glimmer 30B; atención y MLP con rango 32 |
+| Parametros totales | Adaptador LoRA: no disponible (repo de 0,8 GB); modelo base: 30B (según nombre) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 32.768 tokens (configuración de servicio `--max-model-len 32768`) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en fp32; base servido en bfloat16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base en safetensors |
+| Formato de pesos | safetensors (adaptador PEFT); base en formato nativo de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Muse Glimmer 30B, un transformer de 30B parametros, mediante LoRA de rango 32 y alpha 64, sin dropout, sobre las proyecciones de atencion (q, k, v, o) y de la MLP (gate, up, down) del modelo de lenguaje. Los pesos del adaptador se almacenan en fp32. El entrenamiento usa GRPO online durante 200 actualizaciones, con 8 rollouts por tarea a temperatura 1 y una recompensa compartida por ambos agentes basada unicamente en el exito de la tarea. La tasa de aprendizaje es 1e-5 y se uso PEFT 0.21.2 sobre la revision `cec94fcfd6512f2cfe708138c32533b346ea4f69` del modelo base.
+El adaptador se entrena con GRPO en linea (200 actualizaciones) sobre el modelo base Muse Glimmer 30B. Cada tarea genera 8 rollouts a temperatura 1; la recompensa es el éxito de la tarea compartido por ambos agentes, y la ventaja se normaliza dentro del grupo. Se usa pérdida de gradiente de política con recorte (eps 0,2 / 0,28, "clip-higher" de DAPO) contra los log-probabilidades muestreados por el servidor, sin término KL ni modelo de referencia. Los rollouts corren de forma continua en Habitat mientras vLLM sirve el adaptador actual, que se recarga en vivo en cada actualización.
 
-El entrenamiento y la evaluacion se realizaron con el planificador nativo de tool calling del repositorio (`NativeToolsPlanner`, fuerza de razonamiento baja). El adaptador se selecciono sobre una particion de desarrollo de PARTNR train antes de su evaluacion en validacion. Una continuacion del mismo entrenamiento hasta 300 actualizaciones (denominada `p273`) obtuvo 793 en validacion y no supero al modelo base tras la comprobacion de re-ejecucion (13 victorias, 16 derrotas), lo que indica que las 100 actualizaciones adicionales provocaron deriva y revirtieron la mayor parte de la mejora.
+Detalles técnicos destacables: LoRA de rango 32, alpha 64, sin dropout, aplicado a las proyecciones q, k, v, o y gate, up, down; tasa de aprendizaje 1e-5; pesos del adaptador en fp32; revisión base `cec94fcfd6512f2cfe708138c32533b346ea4f69` y PEFT 0.21.2. Todos los turnos de un episodio se empaquetan en una sola secuencia que comparte el historial (12,7 veces más rápido que una secuencia por turno). El entrenador es propio (PyTorch, PEFT, Triton). El modelo juega ambos agentes en self-play, cada uno en su propia conversación, y en cada turno lee la descripción de la tarea, la casa y los objetos, razona y llama a una habilidad.
 
 ## Capacidades
 
-- Planificacion de alto nivel multiagente en entornos simulados de Habitat 3.0 (PARTNR).
-- Generacion de planes de accion para dos agentes (robot Spot y humano simulado) a partir de instrucciones en lenguaje natural.
-- Uso de tool calling nativo mediante el planificador `NativeToolsPlanner` del repositorio.
-- Razonamiento multi-paso para descomponer tareas domesticas en subtareas ejecutables.
-- Aprendizaje por refuerzo sin demostraciones humanas (recompensa basada solo en exito de tarea).
-- Servicio con decodificacion especulativa DFlash mediante el modelo asistente `meta-models/Muse-Glimmer-30B-assistant`.
-- Capacidades generales del modelo base Muse Glimmer 30B: no evaluadas ni documentadas en esta ficha.
+- Planificación de alto nivel en tareas domésticas colaborativas humano-robot dentro de PARTNR y Habitat 3.0.
+- Uso nativo de tool calling: invoca habilidades (Navigate, Explore, Pick, Place, Rearrange, Open, Close, Wait, Done; el humano además PowerOn, PowerOff, Clean, Fill, Pour).
+- Self-play: interpreta simultáneamente el rol del robot Spot y del humano simulado, cada uno en su conversación.
+- Razonamiento de múltiples pasos con historial de observaciones y resultados de habilidades.
+- Modo de razonamiento con "etiquetas think" (fuerza de razonamiento baja en la configuración de evaluación).
+- Capacidades multilingües: no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Planificacion de tareas domesticas en simulacion: el adaptador genera el plan de alto nivel para que un robot Spot y un humano simulado completen tareas como recoger objetos o limpiar, usando el exito de la tarea como criterio de evaluacion en PARTNR.
-- Investigacion en IA encarnada: sirve como punto de partida para experimentos de RL con GRPO sobre LLMs en entornos de simulacion, ya que el codigo, el metodo y la evaluacion estan publicados en `github.com/georgesung/muse-habitat`.
-- Evaluacion de planificadores multiagente: permite comparar el rendimiento de un planificador ajustado con RL frente al modelo base en las 1000 tareas de validacion de PARTNR en 12 casas no vistas durante el entrenamiento.
-- Desarrollo de sistemas de coordinacion humano-robot: el adaptador aprende a repartir tareas entre dos agentes con habilidades motoras idealizadas, un escenario relevante para el diseno de interfaces de colaboracion.
-- Reproduccion de experimentos de RL: los scripts `scripts/glimmer_serve_lora.sh` y `scripts/dev_eval.sh` permiten replicar el servicio en vLLM con carga del adaptador en tiempo de ejecucion y la evaluacion en el conjunto de desarrollo.
-- Base para ajuste fino en otros benchmarks de embodied AI: la receta de LoRA rango 32 con GRPO online y recompensa de exito de tarea es reutilizable en otros entornos de simulacion con estructura similar.
-- Servicio en produccion de investigacion: el adaptador se carga dinamicamente en vLLM con `VLLM_ALLOW_RUNTIME_LORA_UPDATING=1`, lo que facilita alternar entre el modelo base y el ajustado sin reiniciar el servidor.
+- Planificación de tareas domésticas en simulación: dado un objetivo en lenguaje natural ("recoge la taza y llévala a la cocina"), el modelo genera la secuencia de habilidades que ejecutan robot y humano en Habitat 3.0, aprovechando el contexto de 32.768 tokens para mantener el historial del episodio.
+- Investigación en aprendizaje por refuerzo embodied: sirve como referencia reproducible de GRPO en linea con recompensa de éxito de tarea y sin demostraciones, útil para comparar recetas de RL en entornos simulados.
+- Evaluación de benchmarks de colaboración humano-robot: se integra en el planificador nativo de PARTNR (`NativeToolsPlanner`) para reproducir las métricas publicadas sobre el split de validación.
+- Desarrollo de agentes con tool calling restringido: el adaptador demuestra cómo un LLM puede emitir llamadas a un conjunto cerrado de habilidades con esquemas documentados, patrón reutilizable en otros dominios con API de acciones acotada.
+- Self-play para generación de datos: el modelo puede generar trayectorias de ambos agentes en simulación, útiles para análisis de políticas o como datos sintéticos de planificación.
+- Prototipado de asistentes robóticos de alto nivel: aunque no controla motores, el adaptador ejemplifica la capa de decisión que se conectaría a un stack de movimiento real, útil para validar arquitecturas antes de desplegar hardware.
 
 ## Benchmarks y rendimiento
 
-PARTNR val: 1000 tareas en 12 casas que nunca aparecen en entrenamiento. Decodificacion greedy, una ejecucion por tarea.
+PARTNR val: 1000 tareas en 12 casas no vistas en entrenamiento; decodificación greedy, una ejecución por tarea.
 
-| Planificador | Exito (de 1000) | Proporcion de condiciones de tarea completadas | Episodios en el limite de 20 000 pasos |
+| Planificador | Éxito (de 1000) | Proporción de condiciones de tarea completadas | Episodios en el límite de 20.000 pasos |
 |---|---|---|---|
 | Muse Glimmer 30B | 782 | 0,871 | 193 |
 | + este adaptador | 810 | 0,893 | 109 |
 
-- Emparejado en las mismas 1000 tareas: +2,8 puntos (SE 1,1), mejor en 76 tareas, peor en 48, test de signos p = 0,015.
-- Las ejecuciones greedy no son exactamente reproducibles, por lo que se re-ejecutaron las tareas donde los modelos discreparon. Entre las tareas con el mismo resultado en ambas ejecuciones, el adaptador supera al modelo base en 25 y pierde en 9 (p = 0,009).
-- El adaptador se selecciono sobre una particion de desarrollo de PARTNR train antes de su ejecucion en validacion.
-- La continuacion a 300 actualizaciones (`p273`) obtuvo 793 en validacion y no supero al modelo base (13 victorias, 16 derrotas).
+- Emparejado en las mismas 1000 tareas: +2,8 puntos (EE 1,1), mejor en 76 tareas y peor en 48; test de signos p = 0,015.
+- Las ejecuciones greedy no son exactamente reproducibles; al repetir las tareas con discrepancia, el adaptador gana en 25 y pierde en 9 (p = 0,009).
+- El checkpoint se eligió sobre un split de desarrollo de PARTNR train y se evaluó una vez en val. Un checkpoint posterior (300 actualizaciones) obtuvo 793 en val; se publica el de 200 actualizaciones. Esa última elección usó val, por lo que 810 no es una cifra de test completamente virgen; de haber publicado el de 300 actualizaciones, la ganancia sería de 11 tareas (p = 0,41).
+- Curvas de entrenamiento: el éxito en rollouts de entrenamiento subió de ~0,80 a ~0,88 entre las actualizaciones 150 y 199, con ruido posterior; la entropía de política aumentó a lo largo del entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 30B parametros y se sirve en bfloat16, lo que requiere aproximadamente 60 GB de VRAM solo para los pesos, mas memoria para el contexto de 32 768 tokens y el adaptador LoRA.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para servir el modelo base en bfloat16 con contexto completo.
-- Cabe en GPU de consumo: no disponible; un modelo de 30B en bfloat16 no cabe en GPUs de consumo de 24 GB sin cuantizacion, y no se documentan opciones de cuantizacion para este adaptador.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 64`, carga dinamica del adaptador mediante `POST /v1/load_lora_adapter`, y decodificacion especulativa DFlash con `meta-models/Muse-Glimmer-30B-assistant`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el adaptador añade 0,8 GB en fp32; el modelo base de 30B en bfloat16 requiere aproximadamente 60 GB de VRAM para pesos, más caché KV para 32.768 tokens de contexto.
+- GPU recomendadas: A100 80 GB o H100 para servicio en bfloat16 con contexto completo; configuraciones multi-GPU o cuantización para GPUs de menor memoria.
+- GPU de consumo: el modelo base de 30B no cabe en GPUs de consumo de 24 GB en bfloat16; requeriría cuantización (no documentada en la información disponible).
+- Despliegue: vLLM con `--enable-lora --max-lora-rank 64` y carga en caliente vía `VLLM_ALLOW_RUNTIME_LORA_UPDATING=1`; también funciona con decodificación especulativa DFlash usando `meta-models/Muse-Glimmer-30B-assistant`. Scripts de referencia: `scripts/glimmer_serve_lora.sh` y `scripts/dev_eval.sh`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PARTNR val (exito/1000) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse Glimmer 30B (base) | 30B | 32 768 | 782 | Apache 2.0 | Hugging Face |
-| Muse Glimmer 30B + este adaptador | 30B + LoRA r32 | 32 768 | 810 | Apache 2.0 | Hugging Face |
-| Muse Glimmer 30B + adaptador p273 (300 updates) | 30B + LoRA r32 | 32 768 | 793 | Apache 2.0 | No publicado |
+| Muse Glimmer 30B + este adaptador | 30B + LoRA r32 | 32.768 | Planificación embodied con RL (GRPO) | Apache 2.0 | Hugging Face (adaptador) |
+| Muse Glimmer 30B (base) | 30B | 32.768 | LLM general con tool calling | No disponible | Hugging Face |
+| Alternativas de planificación embodied comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros planificadores comparables en PARTNR en la informacion proporcionada.
+No se dispone de información sobre otros adaptadores o modelos de planificación embodied comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado unicamente en PARTNR; no se realizaron mediciones de habilidad general ni de ninguna otra tarea.
-- Solo simulacion, con las habilidades motoras idealizadas de PARTNR: el modelo genera el plan de alto nivel y no controla motores. Nada de esto se ha ejecutado en un robot real.
-- La mejora es modesta y las ejecuciones son ruidosas: hay tareas en las que el modelo base rinde mejor.
-- Las ejecuciones greedy no son exactamente reproducibles, lo que complica la comparacion directa entre modelos.
-- El entrenamiento adicional hasta 300 actualizaciones provoco deriva y revirtio la mayor parte de la mejora.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma especificas.
-- Licencia Apache 2.0, igual que el modelo base, sin restricciones adicionales documentadas para uso comercial.
-- Los resultados dependen del planificador `NativeToolsPlanner` con fuerza de razonamiento baja; otros planificadores pueden no reproducir las cifras.
-- El adaptador se sirve junto al modelo base de 30B, lo que implica requisitos de hardware elevados.
+- Entrenado y evaluado únicamente en PARTNR; no hay mediciones de capacidad general ni de otras tareas.
+- Solo socio simulado: el modelo juega ambos agentes y todos los resultados son del equipo; no se ha medido el rendimiento del robot por separado ni con personas reales.
+- Solo simulación con las habilidades de movimiento idealizadas de PARTNR: el modelo hace el plan de alto nivel y no controla motores; nada se ha probado en un robot real.
+- La ganancia es modesta y las ejecuciones tienen ruido: hay tareas en las que el modelo base rinde mejor.
+- La cifra de 810 en val no es un test completamente intacto, ya que la selección final de checkpoint usó val.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no documentado; en un entorno de habilidades cerradas el riesgo se manifiesta como llamadas a habilidades inválidas o planes incoherentes, no medido en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Muse Glimmer 30B, no indicada en la información proporcionada.
+- Para reproducir las métricas hay que usar el planificador `NativeToolsPlanner` con fuerza de razonamiento baja y el formato de prompt documentado.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/georgesung/Muse-Glimmer-30B-Habitat-PARTNR-Lora
+- Hugging Face: https://huggingface.co/georgesung/Muse-Glimmer-30B-Habitat-PARTNR-Lora
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Modelo asistente para decodificacion especulativa DFlash: https://huggingface.co/meta-models/Muse-Glimmer-30B-assistant
-- Codigo, metodo y evaluacion: https://github.com/georgesung/muse-habitat
-- Benchmark PARTNR: https://github.com/facebookresearch/partnr-planner
+- Modelo asistente para decodificación especulativa: https://huggingface.co/meta-models/Muse-Glimmer-30B-assistant
+- Página del proyecto: https://muse-habitat.georgesung.com/
+- Vídeo de demostración: https://youtu.be/yy8IwvziNfA
+- GitHub (código, método y evaluación): https://github.com/georgesung/muse-habitat
+- Acciones y observaciones: https://muse-habitat.georgesung.com/environment.html
+- Detalles de ingeniería: https://muse-habitat.georgesung.com/engineering.html
+- Repositorio PARTNR: https://github.com/facebookresearch/partnr-planner
+- Hackathon Meta Global AI Developer: https://dev.meta.ai/events/global-hackathon
+- Papers citados: arXiv:2411.00081, arXiv:2310.13724, arXiv:2402.03300, arXiv:2503.14476, arXiv:1707.06347

@@ -2,84 +2,91 @@
 
 ## Resumen
 
-vits-piper_en_US-lessac-low es un modelo de síntesis de voz (text-to-speech) en formato ONNX, derivado de una voz Piper originalmente entrenada con la arquitectura VITS. Lo publica el usuario Phoonnx como un subconjunto extraído del repositorio agregador Phoonnx/phoonnx-vits, con el objetivo de servir como recurso directamente consumible por la librería phoonnx, un motor de TTS en Python desarrollado por TigreGotico.
+`Phoonnx/vits-piper_en_US-lessac-low` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado en formato ONNX para su uso con la librería phoonnx. El modelo original procede de Rhasspy, concretamente de la variante `en_US/lessac/low` del repositorio `rhasspy/piper-voices`, y ha sido reempaquetado por Phoonnx para integrarse en su ecosistema de TTS en Python y en el asistente OVOS. Resuelve el problema de la síntesis de voz local y ligera para inglés estadounidense, sin dependencia de servicios en la nube.
 
-El modelo corresponde a la voz "lessac" en inglés estadounidense (en_US) en su variante de calidad "low", es decir, la versión de menor coste computacional de esa voz dentro del ecosistema Piper. No se trata de un modelo de lenguaje ni de un sistema de TTS de gran escala: es un modelo acústico compacto pensado para síntesis rápida en CPU o en dispositivos con recursos limitados, con un tamaño de repositorio de aproximadamente 0,1 GB.
+Se trata de una variante de baja calidad (low) del modelo Lessac, lo que implica un tamaño reducido (el repositorio completo ocupa 0,1 GB) y una huella de cómputo mínima, a costa de una fidelidad acústica inferior a las variantes medium o high. La entrada de texto no es texto plano directo, sino fonemas en alfabeto IPA generados mediante espeak-ng, lo que condiciona el pipeline de uso.
 
-Su relevancia es práctica más que investigadora: facilita el despliegue de TTS en inglés en aplicaciones ligeras (lectores de pantalla, asistentes locales, generación de audio por lotes) sin depender de servicios en la nube. La información publicada es escasa: la model card no detalla arquitectura interna, datos de entrenamiento ni métricas, y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+Es relevante para desarrolladores que necesitan un motor TTS embebible, offline y con licencia MIT, especialmente en el contexto de asistentes de voz locales como OVOS o Mycroft. No es un modelo de propósito general ni compite con sistemas TTS neuronales de gran escala, sino que cubre el nicho de síntesis rápida y de bajo consumo en dispositivos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (según tags del repositorio; detalles internos no disponibles) |
+| Arquitectura | VITS (end-to-end TTS, variacional con decoder adversarial) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; variante "low" del ecosistema Piper) |
-| Idiomas soportados | inglés estadounidense (en_US), según el identificador de la voz |
+| Tipos de cuantizacion | no disponible (pesos ONNX; variante "low" del modelo original) |
+| Idiomas soportados | en-US (ingles estadounidense) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (librería phoonnx) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta como VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una arquitectura de síntesis extremo a extremo que combina un codificador de texto, un predictor de duración, un flujo normalizador y un decodificador generativo basado en GAN, todo entrenado de forma conjunta. Esta familia de modelos produce audio de forma rápida y con un footprint reducido, lo que explica su adopción en el ecosistema Piper para síntesis local.
+El modelo emplea la arquitectura VITS, un sistema de síntesis de voz end-to-end que combina un encoder de texto condicionado por fonemas, un prior variacional, un decoder generativo y un discriminador adversarial entrenado de forma conjunta. La variante concreta es la "low" del voice Lessac de Piper, lo que indica una configuración de menor capacidad y tamaño frente a las variantes medium y high del mismo hablante. El modelo original fue entrenado por Rhasspy como parte del proyecto Piper.
 
-No se dispone de información sobre el número de parámetros, la composición del corpus de entrenamiento, el número de horas de audio, el esquema de alineamiento fonético ni si se aplicaron técnicas de destilación o cuantización para obtener la variante "low". La model card únicamente indica que los ficheros conservan las rutas del repositorio origen Phoonnx/phoonnx-vits, carpeta `piper__en_US-lessac-low`, y que la licencia sigue la del repositorio fuente por subcarpeta.
+La entrada del modelo no es texto en crudo: phoonnx delega la normalización y la conversión a fonemas en la librería scriptconv, que utiliza `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul` para generar fonemas en alfabeto IPA mediante espeak-ng. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a TTS). La innovación principal es el empaquetado ONNX para inferencia ligera y su integración con el ecosistema phoonnx/OVOS.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en inglés estadounidense.
-- Generación de audio con la voz "lessac" en variante de calidad baja, optimizada para velocidad y tamaño reducido.
-- Integración nativa con la librería phoonnx mediante el identificador de voz `piper/en_US-lessac-low`.
-- Ejecución en formato ONNX, lo que permite inferencia en CPU sin GPU dedicada.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades multimodales más allá de la conversión texto-a-audio.
-- Control de prosodia y estilo: no documentado en la información disponible.
+- Síntesis de voz a partir de fonemas IPA en inglés estadounidense (en-US).
+- Generación de audio WAV mediante `voice.synthesize_wav(text, wav_file)`.
+- Integración como plugin TTS en OVOS (`ovos-tts-plugin-phoonnx`) configurable desde `mycroft.conf`.
+- Ejecución en navegador mediante phoonnx.js con entrada espeak o unicode.
+- Normalización de texto y conversión a fonemas vía scriptconv.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
+- No soporta visión, audio de entrada ni modo thinking.
+- Capacidad multilingüe limitada exclusivamente al inglés estadounidense.
 
 ## Casos de uso
 
-- Lectura de textos en aplicaciones de accesibilidad: el modelo puede convertir artículos o notificaciones en audio en inglés para lectores de pantalla, gracias a su formato ONNX y su bajo coste de inferencia en CPU.
-- Asistentes de voz locales y sin conexión: al ejecutarse con phoonnx sobre ONNX, permite dotar de voz a asistentes embebidos en dispositivos con recursos limitados sin enviar texto a servicios externos.
-- Generación por lotes de audiolibros o pódcast en inglés: la variante "low" prioriza velocidad, lo que resulta adecuado para sintetizar grandes volúmenes de texto en pipelines automatizados.
-- Pruebas y prototipado de interfaces conversacionales: sirve como voz por defecto en demos de aplicaciones de voz antes de invertir en una voz de mayor calidad.
-- Sistemas de anuncios automatizados: integrable en aplicaciones de transporte, comercio o domótica que necesiten mensajes hablados breves en inglés con latencia baja.
-- Evaluación comparativa de motores TTS: al ser un modelo pequeño y de licencia MIT, es útil como línea base para medir calidad y latencia frente a otras voces Piper o modelos VITS alternativos.
+- Asistentes de voz locales en OVOS/Mycroft: el modelo se integra como plugin TTS y permite respuestas habladas offline en inglés sin enviar texto a servicios externos, gracias a su licencia MIT y su reducido tamaño.
+- Síntesis en dispositivos embebidos y Raspberry Pi: la variante "low" y el formato ONNX permiten ejecución con recursos mínimos, adecuada para hardware sin GPU dedicada.
+- Generación de avisos y notificaciones por voz: útil para convertir mensajes cortos en audio WAV en aplicaciones de domótica o sistemas de alerta.
+- Prototipado rápido de interfaces de voz: desarrolladores que necesitan un TTS funcional en Python con pocas líneas de código (`TTSModelManager`) para validar un producto antes de invertir en un modelo de mayor calidad.
+- Síntesis en el navegador: mediante phoonnx.js se puede generar voz en cliente con entrada espeak o unicode, útil para demos web y aplicaciones accesibles.
+- Pipelines de accesibilidad: lectura de texto en inglés para usuarios con discapacidad visual en entornos donde no hay conectividad o se requiere privacidad.
+- Pruebas automatizadas de sistemas de diálogo: generación de audio sintético controlado para validar pipelines de ASR/TTS en CI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la mayoría de despliegues; el modelo está pensado para ejecución en CPU mediante ONNX Runtime.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime puede acelerar la inferencia, pero no es un requisito.
-- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño del repositorio (aproximadamente 0,1 GB).
-- Opciones de despliegue: librería phoonnx sobre ONNX Runtime; también puede ejecutarse con herramientas compatibles con modelos ONNX de Piper, aunque la integración documentada es la de phoonnx.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible con cifras exactas; el repositorio completo ocupa 0,1 GB, por lo que la huella en memoria es muy reducida y cabe en CPU.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) aceleraría la inferencia, pero no es necesaria.
+- Cabe en GPU consumer: sí, en cualquier GPU con suficiente memoria para cargar el modelo ONNX (muy por debajo de 1 GB).
+- Opciones de despliegue: phoonnx (Python), `ovos-tts-plugin-phoonnx` (OVOS), phoonnx.js (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| Phoonnx/vits-piper_en_US-lessac-low | VITS | en_US | ~0,1 GB (repo) | MIT | ONNX |
-| Otras voces Piper en_US (p. ej. variantes medium/high del ecosistema Piper) | VITS | en_US | no disponible | según voz original | ONNX |
-| Modelos TTS neuronales de mayor escala (p. ej. familias tipo Tacotron 2 o FastSpeech 2) | seq2seq / feed-forward | varios | no disponible | variable | variable |
+| Phoonnx/vits-piper_en_US-lessac-low | VITS | en-US | 0,1 GB (repo) | MIT | ONNX |
+| rhasspy/piper-voices en_US/lessac (medium/high) | VITS | en-US | mayor que low | MIT | ONNX |
+| Otras variantes VITS de la colección Phoonnx | VITS | varios | variable | MIT | ONNX |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada. La comparación se limita a parámetros estructurales y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés estadounidense; no se ha documentado soporte multilingüe.
-- La variante "low" prioriza velocidad y tamaño sobre calidad de audio; puede presentar artefactos o menor naturalidad que las variantes medium o high.
-- No hay información sobre sesgos acústicos, cobertura de acentos o robustez ante texto con ruido, abreviaturas o símbolos.
-- Riesgo de pronunciación incorrecta en nombres propios, términos técnicos y palabras fuera del vocabulario de entrenamiento.
-- La licencia MIT se hereda del repositorio fuente según la model card; conviene verificar la licencia de la voz original "lessac" antes de uso comercial, ya que el repositorio agregador advierte que las licencias siguen a los originales por subcarpeta.
-- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones complejas.
-- Ausencia de métricas publicadas de calidad (MOS) o de rendimiento que permitan garantizar un nivel de calidad en producción.
+- Modelo exclusivamente en inglés estadounidense; no soporta otros idiomas.
+- La variante "low" prioriza tamaño reducido sobre calidad acústica; la fidelidad será inferior a las variantes medium y high del mismo hablante.
+- Requiere espeak-ng instalado para la fonemización; sin él, el uso de espyak puede producir errores de pronunciación en algunas palabras.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- Riesgo de pronunciación incorrecta en palabras fuera del vocabulario o con grafías ambiguas, derivado del front-end de fonemas.
+- Licencia MIT: permite uso comercial, pero conviene verificar la cadena de atribución al proyecto original Rhasspy/Piper.
+- No se han publicado benchmarks objetivos de calidad (MOS) en la información disponible; la evaluación subjetiva queda a cargo del integrador.
+- El modelo fue creado y actualizado en fechas futuras según los metadatos (2026), lo que puede indicar inconsistencias en el registro de Hugging Face.
 
 ## Enlaces
 
 - [Hugging Face: Phoonnx/vits-piper_en_US-lessac-low](https://huggingface.co/Phoonnx/vits-piper_en_US-lessac-low)
-- [Repositorio origen: Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
+- [Repositorio original: rhasspy/piper-voices/en/en_US/lessac/low](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/low)
+- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- [phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
+- [scriptconv (GitHub)](https://github.com/TigreGotico/scriptconv)
+- [phoonnx.js (GitHub)](https://github.com/TigreGotico/phoonnx.js)
+- [Demo en navegador](https://tigregotico.pt/demo)

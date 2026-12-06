@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Hache-dev/swam-transformer-quantization-benchmark",
+  "renamed_at": "2026-12-06T03:19:37.100Z",
   "benchmarks": [],
   "sources": []
 }

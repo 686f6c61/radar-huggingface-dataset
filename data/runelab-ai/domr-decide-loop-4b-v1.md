@@ -2,116 +2,108 @@
 
 ## Resumen
 
-Domr Decide Loop 4B v1 (`Domr-Decide-Loop-4B-v1`) es un modelo de decisión de pesos abiertos desarrollado por RuneLab.ai, afinado a partir de `perplexity-ai/pplx-decider-flash-v1.3` (familia Qwen3.5-4B). No es un modelo generativo al uso: dada una representación estructurada de estado y una batería de preguntas discretas (`Choice` de hasta 255 opciones, binarias `Noul` u ordinales `Score`), devuelve probabilidades calibradas por opción en un único pase forward, sin generar tokens. Está pensado para enrutamiento de agentes, cortafuegos de política (RuneGate), selección de herramientas y reranking de recuperación.
+Domr Decide Loop (Domr-Decide-Loop-4B-v1) es un modelo de decisión de pesos abiertos de 4B parámetros desarrollado por RuneLab.ai, construido sobre perplexity-ai/pplx-decider-flash-v1.3 (que a su vez parte de Qwen3.5-4B). No es un modelo generativo de texto al uso: dado un estado estructurado y una mezcla de preguntas discretas de tipo Choice (hasta 255 opciones), binarias Noul o ordinales Score, devuelve probabilidades calibradas sobre las opciones en un único pase forward no generativo.
 
-El modelo emplea una arquitectura de transformer con bucles ("looped transformer") sobre una base de 4B parámetros, con 4.539.265.536 parámetros totales según safetensors. Su propuesta de valor es la latencia: 52,5 ms de mediana y 9,23 GB de VRAM pico en una sola NVIDIA RTX PRO 6000, lo que lo hace viable como componente síncrono en cada petición de un pipeline de agentes.
+Resuelve un problema muy concreto en pipelines de agentes: la selección de herramientas, el enrutamiento de decisiones, los cortafuegos de políticas y el reranking de recuperación, donde se necesita baja latencia y calibración fiable más que fluidez de lenguaje. Según el autor, alcanza 52,5 ms de latencia mediana (31,5 ms en DecideBench v2) consumiendo 9,23 GB de VRAM en una sola NVIDIA RTX PRO 6000, sin generar texto ni añadir parámetros extra de bucle.
 
-Es relevante ahora porque cubre un nicho poco atendido: modelos pequeños, con licencia Apache 2.0 y desplegables on-premise, que sustituyen a llamadas a LLM generativos en pasos de decisión de alta frecuencia (routing, guardrails, filtrado de recuperación) donde generar texto es caro e innecesario. Según el autor, es el modelo de decisión `<5B` con mayor puntuación en su evaluación global (63,85 en Decision Index 0.3 Public, 37/37 benchmarks).
+Su relevancia actual radica en la combinación de licencia Apache 2.0, tamaño contenido (4.539 millones de parámetros) y un enfoque de transformer con bucles (looped transformer) que mejora la simetría ante el orden de las opciones, un problema clásico de los clasificadores usados como enrutadores en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer sobre base Qwen3.5-4B (según tags y model card) |
+| Arquitectura | Transformer con bucles (looped transformer) sobre Qwen3.5-4B |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, tr |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification / feature-extraction |
+| Modelo base | perplexity-ai/pplx-decider-flash-v1.3 |
+| Tamano del repo | 9,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un "looped transformer": un transformer con iteraciones de bucle internas que refinan la representación antes de emitir la decisión, sin añadir parámetros extra de bucle. Se construye sobre `perplexity-ai/pplx-decider-flash-v1.3`, que a su vez se apoya en Qwen3.5-4B. La salida no es texto generado, sino un vector de probabilidades calibradas sobre las opciones de cada pregunta, lo que permite un único pase forward no generativo.
+La model card describe el modelo como un looped transformer de menos de 5B parámetros, derivado por ajuste fino del modelo perplexity-ai/pplx-decider-flash-v1.3, que a su vez se apoya en Qwen3.5-4B. La innovación declarada es el uso de bucles internos que incrementan la profundidad efectiva de cómputo sin añadir parámetros nuevos, lo que según el autor mejora la consistencia de las decisiones ante permutaciones del orden de las opciones (Choice Order-Flip Rate reducido de 12,04% a 5,56%).
 
-El autor reporta que el ajuste se realizó sobre el modelo base con el objetivo de mejorar calibración, simetría de orden de opciones y precisión en dominios no vistos, y menciona comparaciones frente a una variante LoRA previa ("Arm 4c") y frente al modelo base sin ajustar. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de alineación. Tampoco se especifican innovaciones de decodificación especulativa ni atención lineal, más allá del esquema de bucle y del uso opcional de kernels nativos `fla` y `causal-conv1d`, que según el autor aceleran la inferencia 1,66×.
+El modelo no genera texto: produce directamente probabilidades calibradas sobre opciones discretas en un único pase forward. El autor menciona comparaciones frente a una variante LoRA previa (denominada Arm 4c) y frente al modelo base sin ajustar, lo que sugiere un proceso de ajuste supervisado sobre datos de decisión estructurada. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación y decisión estructurada: responde preguntas de tipo `Choice` (hasta 255 opciones), binarias `Noul` y ordinales `Score`, devolviendo probabilidades calibradas por opción.
-- Inferencia no generativa: no produce texto, sino distribuciones de probabilidad en un único pase forward.
-- Enrutamiento de agentes y selección de herramientas (tool calling / tool selection) en pipelines multi-paso.
-- Cortafuegos de política y guardrails (RuneGate) para filtrar o autorizar acciones.
-- Reranking de recuperación y filtrado de relevancia en pipelines RAG.
-- Calibración de probabilidades (mejora de ECE reportada) y simetría ante el orden de las opciones.
-- Capacidades multilingües limitadas a inglés y turco según los metadatos del modelo.
-- Integración con `transformers` y endpoints compatibles.
+- Clasificación y decisión estructurada: responde preguntas de tipo Choice (hasta 255 opciones), binarias Noul y ordinales Score con probabilidades calibradas.
+- Enrutamiento de agentes: selección de la siguiente acción o herramienta en un pipeline multi-paso.
+- Cortafuegos de políticas (policy firewall): evaluación de si una acción cumple las reglas definidas (etiquetado como RuneGate).
+- Selección de herramientas (tool calling): elección de la herramienta adecuada dentro de un conjunto cerrado de opciones.
+- Reranking de recuperación: reordenación de candidatos recuperados según relevancia.
+- Moderación de contenido: clasificación de contenido según categorías de política (96% declarado en content_moderation).
+- Calibración de probabilidades: puntuaciones con error de calibración esperado (ECE) declarado del 7,38% en el piloto RuneLab Hard Pilot v2.
+- Capacidades multilingües limitadas a inglés y turco.
+- No soporta generación de texto libre, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de agentes en producción: el modelo recibe el estado estructurado de la conversación y las herramientas disponibles, y devuelve en ~52 ms la probabilidad de cada herramienta o siguiente acción, evitando una llamada generativa por turno.
-- Cortafuegos de política (RuneGate): evaluar en un solo pase si una acción propuesta cumple las políticas de seguridad o compliance antes de ejecutarla, con latencia compatible con guardrails síncronos.
-- Selección de herramientas en asistentes con muchas funciones: al soportar hasta 255 opciones `Choice`, puede puntuar catálogos amplios de herramientas sin degradar la latencia.
-- Reranking en RAG: puntuar la relevancia de documentos recuperados frente a la consulta como paso previo a la generación, aprovechando la calibración de probabilidades y el bajo coste por petición.
-- Clasificación de intenciones y triaje: decidir la categoría o ruta de una petición entrante (soporte, ventas, escalado) con umbrales calibrados y sin generar texto.
-- Evaluación de preferencias y ordinales: usar preguntas `Score` para ordenar candidatos (por ejemplo, variantes de respuesta o configuraciones) en pipelines de evaluación automática.
-- Despliegue on-premise de bajo coste: al caber en 9,23 GB de VRAM y tener licencia Apache 2.0, puede alojarse en una única GPU para decisiones de alta frecuencia sin dependencia de APIs externas.
+- Enrutamiento de agentes en producción: el modelo decide, en cada paso de un agente, qué herramienta o acción ejecutar entre un conjunto cerrado de opciones, con latencia mediana de 52,5 ms y 9,23 GB de VRAM, lo que permite integrarlo como componente síncrono en bucles de agente sin dominar el presupuesto de latencia.
+- Cortafuegos de políticas previo a la ejecución: antes de que un agente ejecute una acción, el modelo evalúa si cumple las políticas definidas (por ejemplo, devoluciones, acceso a datos), actuando como guardrail determinista y calibrado.
+- Reranking en pipelines RAG: dado un conjunto de documentos recuperados, el modelo puntúa y reordena los candidatos para mejorar la precisión del contexto entregado al modelo generativo.
+- Moderación de contenido automatizada: clasificación de textos o acciones según categorías de política, con un 96% declarado en la categoría content_moderation de DecideBench v2.
+- Revisión de acciones (action review): validación automática de las acciones propuestas por un agente antes de su confirmación, con un 92% declarado en la categoría action_review.
+- Clasificación de intención en soporte: detección de la intención del usuario en conversaciones de atención al cliente (98% declarado en support_intent) para dirigir el caso al flujo adecuado.
+- Despliegue on-premise: al ser Apache 2.0 y caber en una sola GPU, puede ejecutarse en infraestructura propia sin dependencia de APIs externas, útil en entornos con requisitos de soberanía de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| Decision Index 0.3 Public (37/37 benchmarks) | decision_index | 63,85 |
-| DecideBench v2 (test) | Item Accuracy | 84,67 |
-| DecideBench v2 (test) | Contrastive Pair Accuracy | 71,11 |
+| Benchmark | Metrica | Domr Decide Loop 4B | Modelo base pplx-decider-flash-v1.3 | Diferencia |
+|---|---|---|---|---|
+| DecideBench v2 (test) | Item accuracy | 84,67% | 82,67% | +2,00 pts |
+| DecideBench v2 (test) | Contrastive pair accuracy | 71,11% | 67,56% | +3,56 pts |
+| DecideBench v2 (test) | Brier score | 0,2430 | 0,2592 | mejora |
+| RuneLab Hard Pilot v2 (300 preguntas) | Accuracy | 78,00% | 74,33% | +3,67 pts |
+| RuneLab Hard Pilot v2 | ECE | 7,38% | 9,89% | -2,51 pts |
+| RuneLab Hard Pilot v2 | Choice Order-Flip Rate | 5,56% (6/108) | 12,04% (13/108) | 2,17x mejor |
+| Decision Index 0.3 Public (37 benchmarks) | Decision Index | 63,89 | 63,33 | +0,56 |
 
-Datos adicionales reportados en la model card:
-
-| Comparativa | Resultado |
-|---|---|
-| Decision Index 0.3 vs. `pplx-decider-flash-v1.3` | 63,85 vs. 63,33 (+0,52; IC 95% [+0,09, +0,99]; 19W / 6T / 12L) |
-| Decision Index 0.3 vs. LoRA "Arm 4c" previo | +2,84 |
-| DecideBench v2 item accuracy vs. base | +2,00 pts (IC 95% [+0,44, +3,56]) |
-| DecideBench v2 pair accuracy vs. base | +3,56 pts (IC 95% [+0,89, +6,67]) |
-| Brier score vs. base | 0,2592 -> 0,2430 |
-| RuneLab Hard Pilot v2 (36 dominios, 300 preguntas) | 74,33% -> 78,00% (+3,67 pts; `Score` +6,82 pts) |
-| ECE en Hard Pilot v2 | 9,89% -> 7,38% (-2,51 pts) |
-| Choice Order-Flip Rate | 12,04% (13/108) -> 5,56% (6/108), mejora 2,17× |
-| Frente a `GLiDE-9B` (2,25× mayor) | Gana en 8 de 37 benchmarks (CRUXEval +7,79; CLadder +9,28; cfcolor, GSM8K, iSarcasmEval, MuSR, BRIGHT, When2Call) |
-| Latencia (1× RTX PRO 6000) | 52,5 ms mediana / 79,3 ms p90 / 365,5 ms p95 / 970,4 ms p99 (750/750 OK) |
-| Latencia con kernels `fla` + `causal-conv1d` | 31,5 ms mediana en DecideBench v2 (1,66× más rápido) |
-| VRAM pico | 9,23 GB |
+El autor indica que las mejoras en DecideBench v2 y Decision Index 0.3 quedan fuera del intervalo de confianza del 95% emparejado, con cero regresiones por categoría en DecideBench v2 (5 victorias, 4 empates, 0 derrotas). También declara igualar o superar a GLiDE-9B (2,25 veces mayor) en 4 de 9 flujos de trabajo, incluyendo content_moderation (96% frente a 94%), agent_routing (96%), action_review (92%) y support_intent (98%). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 9,23 GB pico reportados por el autor en una NVIDIA RTX PRO 6000, en el formato de pesos publicado.
-- GPU recomendadas: NVIDIA RTX PRO 6000 (referencia de las mediciones); previsiblemente cualquier GPU con al menos ~10-12 GB de VRAM para el formato safetensors, aunque no se documentan mediciones en otras GPU.
-- GPU de consumo: no se confirma compatibilidad con GPU de consumo en la información disponible; 9,23 GB pico queda por encima de tarjetas de 8 GB y al límite de algunas de 12 GB, pero no hay datos verificados.
-- Despliegue: librería `transformers`; el modelo se declara compatible con endpoints. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 52,5 ms mediana, 79,3 ms p90, 365,5 ms p95 y 970,4 ms p99 en 1× RTX PRO 6000 (750/750 peticiones correctas); 31,5 ms mediana en DecideBench v2 con kernels nativos `fla` + `causal-conv1d`. Throughput no disponible.
-- Empaquetado autónomo verificado bit a bit (64/64 coincidencia exacta, `max_abs_prob_diff = 0.0`) según el autor.
+- VRAM estimada para inferencia: 9,23 GB según el autor (medido en una NVIDIA RTX PRO 6000).
+- GPU recomendadas: NVIDIA RTX PRO 6000 (medición oficial); por tamaño, cabría en GPUs consumer con 12-16 GB o más de VRAM, aunque no se confirma en la información disponible.
+- Cabe en GPU consumer: probablemente sí en modelos con 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090), si bien no hay confirmación explícita.
+- Opciones de despliegue: transformers (librería declarada); endpoints_compatible según los tags. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia: 52,5 ms mediana general; 31,5 ms en DecideBench v2.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Decision Index 0.3 | Licencia | Notas |
+| Modelo | Parametros | Contexto | DecideBench v2 (item / pair) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Domr Decide Loop 4B v1 | 4,54B | no disponible | 63,85 | Apache 2.0 | Modelo de decisión no generativo; 52,5 ms mediana; 9,23 GB VRAM |
-| pplx-decider-flash-v1.3 (base) | ~4B (Qwen3.5-4B) | no disponible | 63,33 | no disponible en la información | Modelo base del que deriva; el ajuste mejora en las 5 áreas del índice |
-| GLiDE-9B | ~9B (2,25× mayor) | no disponible | no disponible | no disponible en la información | Domr gana en 8 de 37 benchmarks pese a ser 2,25× menor |
-| LoRA "Arm 4c" (RuneLab) | ~4B | no disponible | 61,01 | no disponible en la información | Variante LoRA previa del mismo autor; superada por +2,84 |
+| Domr Decide Loop 4B v1 | 4,54B | no disponible | 84,67% / 71,11% | Apache 2.0 | Hugging Face |
+| pplx-decider-flash-v1.3 (base) | no disponible | no disponible | 82,67% / 67,56% | no disponible | Hugging Face |
+| GLiDE-9B | ~9B (2,25x mayor) | no disponible | no disponible (superado en 4 de 9 categorías) | no disponible | no disponible |
+
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de otros modelos de decisión comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo no generativo: no produce texto; solo emite probabilidades sobre opciones predefinidas. No sirve para generación, resumen ni diálogo libre.
-- Idiomas: solo inglés y turco según los metadatos; el rendimiento en otros idiomas no está documentado.
-- Longitud de contexto no disponible: se desconoce cuánto estado estructurado admite por petición.
-- Benchmarks no verificados: los resultados de Decision Index 0.3 y DecideBench v2 son declaraciones del autor (`verified: false`); no hay validación independiente en la información disponible.
-- Riesgo de calibración fuera de distribución: aunque el autor reporta mejora de ECE en dominios no vistos (+3,67 pts de precisión en Hard Pilot v2), la calibración puede degradarse en distribuciones muy distintas a las de entrenamiento.
-- Sensibilidad al orden de opciones: aunque la Order-Flip Rate baja a 5,56%, sigue existiendo (6/108 casos), lo que puede afectar a decisiones con opciones ambiguas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `perplexity-ai/pplx-decider-flash-v1.3`, cuya licencia no se detalla en la información disponible.
-- Requisitos de hardware: 9,23 GB de VRAM pico limitan el despliegue en GPU de consumo de gama baja; no hay mediciones fuera de la RTX PRO 6000.
-- Ecosistema: sin soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que puede complicar el despliegue en infraestructuras ya estandarizadas en esas herramientas.
-- Madurez: modelo recién publicado (noviembre de 2026) con 0 descargas y 0 likes en Hugging Face; sin comunidad ni validación externa.
+- Idiomas limitados a inglés y turco; no se declara soporte de castellano ni de otros idiomas.
+- No es un modelo generativo: no produce texto libre, por lo que no sirve para tareas de generación, resumen o diálogo abierto.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en el model-index).
+- El ECE del 7,38% indica que las probabilidades, aunque calibradas, mantienen un error de calibración no despreciable en dominios no vistos.
+- El Choice Order-Flip Rate del 5,56% implica que una fracción de las decisiones aún cambia si se permuta el orden de las opciones.
+- No se especifican la longitud de contexto ni los tipos de cuantización soportados, lo que limita la planificación de despliegues.
+- Riesgo de sesgo y alucinación no documentado en la información disponible; al ser un clasificador, el riesgo se traslada a decisiones mal clasificadas en dominios fuera de distribución.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base (perplexity-ai/pplx-decider-flash-v1.3) antes de producción.
+- Modelo con muy pocas descargas (106) y ningún like en el momento de la consulta, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/runelab-ai/Domr-Decide-Loop-4B-v1
+- Modelo en Hugging Face: https://huggingface.co/runelab-ai/Domr-Decide-Loop-4B-v1
+- Pagina del modelo (EN): https://runelab.ai/en/models/domr-decide-loop
+- Pagina del modelo (TR): https://runelab.ai/models/domr-decide-loop
+- Resultados completos Decision Index 0.3: https://huggingface.co/datasets/runelab-ai/Domr-Decide-Loop-4B-v1-decision-index-0.3
+- Decision Gateway RuneGate: https://runelab.ai/en/runegate
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3
-- RuneLab AI Models: https://runelab.ai/en/models/
-- RuneGate (decision gateway): https://runelab.ai/en/runegate
-- Organización en Hugging Face: https://huggingface.co/runelab-ai
-- Dataset Decision Index: https://huggingface.co/datasets/apolinario/decision-index
-- Dataset DecideBench: https://huggingface.co/datasets/choyiny/decidebench

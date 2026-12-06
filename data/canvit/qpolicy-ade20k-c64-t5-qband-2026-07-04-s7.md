@@ -2,101 +2,96 @@
 
 ## Resumen
 
-`qpolicy-ade20k-c64-t5-qband-2026-07-04-s7` es una política de visión aprendida (viewing policy) desarrollada por el autor canvit dentro del ecosistema CanViT (Canvas Vision Transformer), un modelo fundacional de visión activa presentado en NeurIPS 2026. No se trata de un modelo generativo de lenguaje, sino de un componente de control que decide hacia dónde mirar a continuación sobre un lienzo (canvas) de representación de escena, dado un observador congelado y una sonda de segmentación.
+`qpolicy-ade20k-c64-t5-qband-2026-07-04-s7` es una política de visión aprendida (learned viewing policy) desarrollada por el autor `canvit` para el modelo de visión activa CanViT-B (Canvas Vision Transformer). No es un modelo de lenguaje ni un modelo generativo de imágenes: es un módulo de decisión que, dado el estado de un lienzo (canvas) de 64 × 64 donde CanViT-B va acumulando lo que ha visto, puntúa candidatos de viewpoint y selecciona el siguiente que debe observar el modelo congelado. Se entrenó mediante Q-learning para elegir los viewpoints cuyos glimpses reducen más la entropía cruzada de una sonda (probe) de segmentación semántica ADE20K.
 
-El modelo puntúa candidatos de punto de vista (viewpoints) sobre el canvas de un CanViT-B congelado y deja que este observe a continuación el candidato de mayor puntuación. Se entrenó mediante Q-learning para elegir los puntos de vista cuyos glimpses reducen más la entropía cruzada de la sonda de segmentación ADE20K. Con 5.674.904 parámetros totales y un tamaño de repositorio de 0,1 GB, es un modelo ligero pensado como cabezal de política sobre un backbone mayor.
+El modelo resuelve un problema concreto dentro del paradigma de visión activa: en lugar de procesar la imagen completa a resolución fija, CanViT observa la escena mediante una secuencia de vistazos (glimpses) y los integra en un canvas de memoria. La política decide dónde mirar a continuación. Con solo 5.674.904 parámetros (5,7 M) y un repo de 0,1 GB, es un componente ligero que se acopla a un backbone congelado, no un modelo autónomo.
 
-Su relevancia radica en que ejemplifica el paradigma de visión activa: en lugar de procesar la imagen completa de una vez, el sistema percibe la escena mediante una secuencia de vistazos y acumula información en un canvas, lo que abre la puerta a modelos de percepción con coste computacional adaptativo y control explícito de la atención.
+Es relevante porque ejemplifica una línea de investigación emergente (paper en NeurIPS 2026) sobre modelos de visión activa como alternativa a los transformers de visión de atención densa. El checkpoint corresponde a la semilla 7 de un barrido, con 5 glimpses por episodio, candidatos de 16 × 16 centros a escalas 0,5 y 0,25, y selección del paso 8.000 por menor entropía cruzada de validación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de Q-learning sobre observador CanViT-B (Vision Transformer con canvas) congelado |
+| Arquitectura | Política de Q-learning sobre Vision Transformer (CanViT-B congelado, active-vision) |
 | Parametros totales | 5.674.904 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (escenas de 512 px, glimpses de 128 px, canvas de 64 x 64) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | MIT |
+| Longitud de contexto | no disponible (canvas de 64 × 64, escenas de 512 px, glimpses de 128 px) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | MIT (CanViT base destilado de DINOv3, sujeto a DINOv3 License) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La política opera sobre un observador congelado: el CanViT-B `canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02` junto con su sonda ADE20K `canvit/probe-ade20k-40k-s512-c64-in21k`. El sistema procesa escenas de 512 px mediante glimpses de 128 px que se acumulan en un canvas de 64 x 64. En cada paso, la política puntúa candidatos definidos por 16 x 16 centros en cada una de las escalas 0,5 y 0,25, y el observador mira a continuación el candidato de mayor puntuación.
+La política opera sobre el estado del canvas de CanViT-B, un Canvas Vision Transformer que construye una representación de escena completa a partir de una secuencia de glimpses. El backbone observador (`canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02`) y la sonda ADE20K (`probe-ade20k-40k-s512-c64-in21k`) permanecen congelados durante el entrenamiento de la política. La política puntúa candidatos definidos como 16 × 16 centros a cada una de dos escalas (0,5 y 0,25), y CanViT-B observa a continuación el candidato de mayor puntuación.
 
-El entrenamiento se realizó mediante Q-learning sobre episodios de 5 glimpses con escenas de entrenamiento de ADE20K, con semilla 7. El objetivo es elegir los puntos de vista cuyos glimpses reducen más la entropía cruzada de la sonda de segmentación. Se seleccionó el paso 8.000, correspondiente a la menor entropía cruzada media de validación en ADE20K tras los glimpses elegidos por la política. La entropía cruzada de validación tras cada glimpse fue de 0,7649, 0,7149, 0,6888, 0,6756 y 0,6667 respectivamente, lo que muestra una reducción monótona del error a medida que la política acumula información. El registro completo del entrenamiento se conserva en el directorio `training_run/` tal como lo escribió el código original.
+El entrenamiento se realizó mediante Q-learning, con episodios de 5 glimpses sobre las escenas de entrenamiento de ADE20K, semilla 7. El objetivo es seleccionar los viewpoints cuyos glimpses reducen más la entropía cruzada de la sonda de segmentación. Se seleccionó el paso 8.000 por presentar la menor entropía cruzada media de validación tras los glimpses elegidos por la política. La entropía cruzada de validación tras cada glimpse fue de 0,7649, 0,7149, 0,6888, 0,6756 y 0,6667 respectivamente, lo que muestra una reducción monótona a lo largo de la secuencia. El registro completo del entrenamiento se conserva en `training_run/` en el formato original del código. CanViT se preentrenó por destilación desde DINOv3.
 
 ## Capacidades
 
-- Selección activa de puntos de vista: puntúa candidatos de viewpoint sobre el canvas y decide el siguiente glimpse.
-- Segmentación semántica indirecta: a través de la sonda ADE20K congelada, el canvas acumulado permite leer etiquetas de 64 x 64 clases ADE20K.
-- Razonamiento multi-paso sobre percepción: planifica una secuencia de 5 glimpses para reducir la incertidumbre de segmentación.
-- Integración con el ecosistema CanViT mediante la librería `canvit-pytorch` (versión >= 0.3).
-- Rollout reproducible: la API `policy.rollout(scene, num_glimpses=5)` devuelve los pasos con centros y escalas de cada viewpoint.
-- No dispone de generación de texto, tool calling, capacidades multilingües ni modos de pensamiento; es un componente de control visual.
+- Selección de viewpoints: puntúa candidatos de 16 × 16 centros a escalas 0,5 y 0,25 sobre escenas de 512 px.
+- Rollout de políticas: ejecuta secuencias de `num_glimpses` vistazos sobre una escena preprocesada.
+- Integración con sonda de segmentación: el canvas resultante alimenta una sonda ADE20K que produce un mapa de 64 × 64 clases.
+- Visión activa: decide dónde mirar para maximizar la reducción de incertidumbre de la tarea downstream.
+- Sin tool calling, sin function calling, sin capacidades de agente en el sentido de LLM.
+- Sin capacidades multilingües ni generación de texto.
+- Sin modo thinking, visión generativa ni audio.
 
 ## Casos de uso
 
-- Segmentación semántica con presupuesto de cómputo limitado: la política permite procesar una escena con solo 5 glimpses de 128 px en lugar de la imagen completa, reduciendo el coste de percepción en entornos con recursos restringidos.
-- Sistemas de visión activa en robótica: un agente puede usar la política para decidir qué regiones de la escena inspeccionar primero, priorizando las zonas que más reducen la incertidumbre de segmentación.
-- Investigación en percepción adaptativa: sirve como banco de pruebas para estudiar cómo las políticas aprendidas de atención espacial afectan a la calidad de la representación en tareas densas como ADE20K.
-- Prototipado de pipelines de segmentación eficiente: integrable con `canvit-pytorch` para sustituir el barrido completo de la imagen por una secuencia de vistazos guiada por Q-learning.
-- Evaluación de estrategias de muestreo visual: permite comparar políticas aprendidas frente a estrategias fijas (barrido, aleatoria) midiendo la entropía cruzada de validación tras cada glimpse.
-- Docencia y reproducción de experimentos de RL aplicado a visión: el registro completo en `training_run/` y la semilla fija (7) facilitan la replicación del entrenamiento y el análisis de la curva de aprendizaje.
-- Análisis de atención en modelos transformer visuales: al exponer centros y escalas de cada viewpoint, permite auditar qué regiones prioriza el modelo en escenas de interiores y exteriores de ADE20K.
+- Segmentación semántica eficiente en resolución: usar la política para seleccionar los 5 glimpses que más reducen la entropía de la sonda ADE20K, obteniendo un mapa de 64 × 64 clases con un coste de observación muy inferior al de procesar la escena completa a alta resolución.
+- Investigación en visión activa: servir como baseline reproducible (semilla 7, paso 8.000) para comparar estrategias de selección de viewpoints en el paradigma CanViT.
+- Prototipado de pipelines de percepción con presupuesto limitado: en robótica o drones donde el coste de adquirir cada vistazo es alto, la política prioriza las regiones con mayor ganancia de información.
+- Evaluación de sondas de segmentación: el canvas resultante permite medir cómo afecta la política de observación a la calidad de la sonda congelada, aislando el efecto de la selección de viewpoints.
+- Docencia y reproducción de experimentos: el repo incluye el registro de entrenamiento original en `training_run/`, útil para estudiar el proceso de Q-learning aplicado a visión.
+- Integración como componente de un sistema mayor: al ser un módulo de 5,7 M de parámetros, puede incrustarse en pipelines PyTorch existentes que ya usen CanViT-B sin reentrenar el backbone.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Entropía cruzada de validación tras glimpse 1 | 0,7649 |
-| Entropía cruzada de validación tras glimpse 2 | 0,7149 |
-| Entropía cruzada de validación tras glimpse 3 | 0,6888 |
-| Entropía cruzada de validación tras glimpse 4 | 0,6756 |
-| Entropía cruzada de validación tras glimpse 5 | 0,6667 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la entropía cruzada de validación tras cada glimpse:
 
-No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de visión activa y no de lenguaje.
+| Paso | Entropia cruzada de validacion |
+|---|---|
+| Tras glimpse 1 | 0,7649 |
+| Tras glimpse 2 | 0,7149 |
+| Tras glimpse 3 | 0,6888 |
+| Tras glimpse 4 | 0,6756 |
+| Tras glimpse 5 | 0,6667 |
+
+No se proporcionan comparaciones con otras políticas ni métricas como mIoU, precisión o recall.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja para la política en sí (5,67 M de parámetros, aproximadamente 23 MB en fp32 y 11 MB en fp16), pero el observador CanViT-B congelado y la sonda ADE20K dominan el consumo; el tamaño total del repositorio es de 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM puede ejecutar la política; para el observador CanViT-B conviene una GPU moderna (RTX 3090, RTX 4090, A100, H100) según el tamaño del backbone.
-- Cabe en GPU de consumo: sí, la política es ligera; el cuello de botella es el observador y la sonda, no la política.
-- Opciones de despliegue: la librería oficial `canvit-pytorch` (>= 0.3) mediante `LearnedPolicy.from_pretrained`; el ejemplo de la model card usa `torch.device("cpu")`, lo que indica que la política puede ejecutarse en CPU.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; el checkpoint pesa 0,1 GB y tiene 5,7 M de parámetros, por lo que cabe holgadamente en cualquier GPU consumer (incluso en CPU, como muestra el ejemplo de la model card con `torch.device("cpu")`).
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para rollouts por lotes, cualquier GPU moderna (RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: sí, en todas.
+- Opciones de despliegue: librería `canvit-pytorch>=0.3` (instalable con `uv add`), con `LearnedPolicy.from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qpolicy-ade20k-c64-t5-qband-2026-07-04-s7 | 5,67 M | no disponible | Política de visión activa sobre ADE20K | MIT | Hugging Face (canvit) |
-| CanViT-B (observador base) | no disponible | no disponible | Modelo fundacional de visión activa | MIT (con base DINOv3) | Hugging Face (canvit) |
-| Sonda ADE20K de CanViT | no disponible | no disponible | Segmentación semántica ADE20K | MIT | Hugging Face (canvit) |
-
-No se dispone de información sobre otras políticas de visión activa comparables en la documentación proporcionada.
+No disponible. La información proporcionada no incluye otras políticas de visión activa comparables ni resultados frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo es una política de control, no un modelo generativo: no produce texto, código ni respuestas en lenguaje natural.
-- Depende del observador CanViT-B y de la sonda ADE20K con los que fue entrenado; no es un componente autónomo.
-- Entrenado exclusivamente sobre escenas de ADE20K, por lo que su generalización a otros dominios visuales no está documentada.
-- La licencia MIT aplica al checkpoint, pero CanViT se preentrenó por destilación de DINOv3, que se distribuye bajo la DINOv3 License; conviene revisar las implicaciones para uso comercial del pipeline completo.
-- El rendimiento se mide en entropía cruzada de segmentación, no en métricas estándar de benchmarks de lenguaje; no hay datos de mIoU ni de otras métricas publicadas en la información disponible.
-- Al ser un modelo de RL entrenado con una semilla concreta (7), puede presentar variabilidad entre ejecuciones y sensibilidad a los hiperparámetros del entrenamiento.
-- No se han documentado sesgos específicos, pero al derivar de un backbone preentrenado en ImageNet-21k y destilado de DINOv3, puede heredar sesgos de esos corpus.
-- Riesgo de alucinación en el sentido de selección de viewpoints poco informativos si la escena se aleja de la distribución de ADE20K.
+- Es una política específica para ADE20K y para el backbone CanViT-B congelado con el que fue entrenada; no es un modelo generalista ni transferible sin reentrenamiento.
+- Solo produce selección de viewpoints; la segmentación la realiza la sonda ADE20K congelada, no la política.
+- Sesgos conocidos: no documentados, pero hereda los del dataset ADE20K (scene_parse_150) y los del backbone destilado de DINOv3.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero la política puede elegir viewpoints subóptimos fuera de la distribución de escenas de entrenamiento.
+- Limitaciones de contexto o idioma: no hay contexto lingüístico; el alcance visual está fijado a escenas de 512 px, glimpses de 128 px y canvas de 64 × 64.
+- Restricciones de licencia: el checkpoint es MIT, pero el backbone CanViT se destiló de DINOv3, liberado bajo la DINOv3 License; conviene revisar esa licencia para uso comercial del pipeline completo.
+- Caveat para producción: el checkpoint corresponde a una sola semilla (7) de un barrido; no hay garantía de que sea la mejor política y no se reportan métricas de robustez.
+- El formato original de los archivos de entrenamiento está en la revisión `original-format`; `canvit-pytorch` lee los de `main`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/canvit/qpolicy-ade20k-c64-t5-qband-2026-07-04-s7
-- Paper (NeurIPS 2026): https://arxiv.org/abs/2603.22570
-- OpenReview: https://openreview.net/forum?id=cnV9GA4pKU
+- Modelo base (observador): https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02
+- Sonda ADE20K: https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k
+- Paper (NeurIPS 2026): https://openreview.net/forum?id=cnV9GA4pKU
+- arXiv: https://arxiv.org/abs/2603.22570
 - Código: https://github.com/m2b3/CanViT
 - Página del proyecto: https://m2b3.github.io/CanViT/
-- Checkpoints CanViT: https://huggingface.co/canvit
-- Modelo observador base: https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02
-- Sonda ADE20K: https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k
-- Dataset ADE20K: https://huggingface.co/datasets/zhoubolei/scene_parse_150
-- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
-- Repositorio DINOv3: https://github.com/facebookresearch/dinov3
+- Todos los checkpoints: https://huggingface.co/canvit
+- Dataset: https://huggingface.co/datasets/zhoubolei/scene_parse_150
+- DINOv3: https://github.com/facebookresearch/dinov3

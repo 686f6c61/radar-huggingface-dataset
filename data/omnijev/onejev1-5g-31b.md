@@ -2,90 +2,92 @@
 
 ## Resumen
 
-OneJev1.5g-31B es un modelo multimodal de decisión de "Sistema Uno" desarrollado por OmniJev y construido como un fine-tuning de google/gemma-4-31B-it. A diferencia de los modelos generativos convencionales, no produce texto libre: recibe un estado (una captura de pantalla, una foto o texto plano) junto con un conjunto de preguntas tipadas y devuelve, en un único forward pass, una probabilidad calibrada para cada opción posible. Está pensado como componente de decisión dentro de agentes, en particular agentes de interfaz gráfica (GUI agents).
+OneJev1.5g-31B es un modelo multimodal de decisión desarrollado por OmniJev, construido como un ajuste fino supervisado sobre `google/gemma-4-31B-it`. A diferencia de un modelo generativo convencional, su función es recibir un estado (una captura de pantalla, una foto o texto plano) junto con un conjunto de preguntas tipadas y devolver, en un único forward pass, una probabilidad calibrada para cada opción de respuesta. El modelo se enmarca en la categoría que el autor denomina "System One": decisiones rápidas y calibradas en lugar de cadenas de razonamiento extendidas.
 
-El modelo cuenta con 31.273.086.512 parámetros (aproximadamente 31B) y hereda la arquitectura, la ventana de contexto y las capacidades multilingües de su base Gemma 4. Su interés radica en el enfoque: en lugar de generar una respuesta y parsearla, expone directamente una distribución de probabilidad sobre opciones definidas por el usuario, lo que facilita la calibración y la integración en bucles de control de agentes. La licencia es Apache 2.0 y los pesos se distribuyen en formato safetensors compatibles con transformers.
+Con 31.273.086.512 parámetros (aproximadamente 31,3 mil millones) y un repositorio de 62,6 GB en safetensors, hereda la arquitectura y las capacidades del modelo base Gemma 4 de 31B, al que añade una capa de especialización para tareas de decisión con calibración explícita. Su orientación principal es la automatización de agentes de interfaz gráfica (GUI agents), donde el modelo debe puntuar acciones candidatas como hacer clic, escribir, desplazar o detenerse.
 
-La relevancia actual viene del auge de los agentes autónomos que operan sobre interfaces: en esos entornos, saber "cuánto de probable es que la tarea esté hecha" o "qué acción conviene ejecutar a continuación" es más útil que una generación abierta. El modelo está etiquetado como decision-model, calibration y gui-agent, y se sirve a través de la herramienta Flide, que implementa la System One API de TypeSafe.
+Es relevante ahora porque propone una interfaz distinta a la del prompting generativo: en lugar de pedir al modelo que "elija" una acción en texto libre, expone la distribución de probabilidad sobre las opciones, lo que facilita la integración en pipelines de agentes que necesitan umbrales de confianza, estimaciones de progreso y decisiones auditables. La librería de servicio `flide` implementa la API System One (endpoint `/v1/systemone`) con soporte para medios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (heredada de google/gemma-4-31B-it); no se detalla en la model card |
-| Parametros totales | 31.273.086.512 |
+| Arquitectura | Transformer multimodal derivado de Gemma 4 (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 31.273.086.512 (~31,3 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (repo publicado en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repositorio de 62,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de indicar que se trata de un modelo multimodal derivado de google/gemma-4-31B-it, con pipeline image-text-to-text. Se desconoce si el backbone es un transformer denso o híbrido, el número de tokens de entrenamiento, la composición del dataset y si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se especifican innovaciones técnicas propias más allá del paradigma de decisión.
+El modelo parte de `google/gemma-4-31B-it`, un transformer multimodal instruido, y se publica como un ajuste fino supervisado (tag `base_model:finetune`). La model card no detalla la composición del dataset de ajuste, el número de tokens empleados, ni si se aplicaron etapas de RLHF/DPO adicionales; esa información no está disponible.
 
-La innovación declarada es el formato de salida: el modelo se presenta como un "System One decision model" que, dada una descripción del estado y un conjunto de preguntas tipadas (por ejemplo, `noul` para probabilidad de sí/no, `choice` para distribución sobre opciones, `score` para nivel esperado), devuelve probabilidades calibradas en un solo forward pass. El autor incluye la etiqueta `calibration`, lo que sugiere que el ajuste fino se orientó a que las probabilidades emitidas sean interpretables como confianzas, aunque no se aportan detalles del procedimiento de entrenamiento ni métricas de calibración.
+La innovación destacable no es arquitectónica sino de interfaz y objetivo de entrenamiento: el modelo está especializado en producir salidas calibradas para preguntas tipadas. La API System One define tres tipos de pregunta: `noul` (probabilidad de sí para una condición booleana, p. ej. "la factura está pagada"), `choice` (distribución de probabilidad sobre un conjunto de opciones con criterios, p. ej. clic, escribir, desplazar, detener) y `score` (nivel esperado sobre una escala ordinal, p. ej. progreso de la tarea). El servicio `flide` se encarga de serializar el estado, los medios y las preguntas, y de exponer las respuestas en JSON. No se documentan técnicas como decodificación especulativa ni atención lineal.
 
 ## Capacidades
 
 - Decisión multimodal: acepta imágenes (capturas de pantalla, fotos) y texto como estado de entrada.
-- Salida de probabilidades calibradas por opción en un único forward pass, sin generación autoregresiva de texto.
-- Preguntas tipadas: soporta al menos los tipos `noul` (probabilidad de sí), `choice` (distribución sobre criterios definidos) y `score` (nivel esperado sobre una escala de criterios).
-- Orientación a agentes GUI: las preguntas de ejemplo cubren acciones como hacer clic, escribir, desplazar o detener, así como estimar el progreso de una tarea.
-- Capacidades heredadas de Gemma 4: al estar construido sobre google/gemma-4-31B-it, se presume que conserva razonamiento, código, matemáticas y capacidades multilingües de la base, aunque la model card no las documenta explícitamente para este fine-tuning.
-- Integración con la System One API a través de Flide, con un campo `media` para imágenes.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con la librería transformers.
+- Salida de probabilidades calibradas por opción en un único forward pass, sin generación autoregresiva de razonamiento.
+- Preguntas booleanas (`noul`) con probabilidad de sí.
+- Preguntas de elección (`choice`) con distribución sobre opciones definidas por el usuario y criterios descriptivos.
+- Preguntas de puntuación ordinal (`score`) con nivel esperado sobre una escala.
+- Orientación a agentes GUI: evaluación de estado de pantalla y selección de siguiente acción.
+- Herencia de las capacidades del modelo base Gemma 4 31B (generación de texto, visión, instrucciones), aunque la model card no las detalla explícitamente para este ajuste.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Agentes de automatización de escritorio: el modelo recibe una captura de pantalla y devuelve la probabilidad de cada acción posible (clic, tecleo, scroll, parada), lo que permite construir políticas de agente con umbrales de confianza explícitos.
-- Verificación de finalización de tareas: con una pregunta de tipo `noul` ("¿se ha pagado la factura?"), el modelo proporciona la probabilidad de que el objetivo esté cumplido, útil como condición de parada en bucles de agente.
-- Estimación de progreso: mediante preguntas de tipo `score`, se puede monitorizar cuánto falta para completar un flujo multi-paso y decidir si continuar, reintentar o escalar a un humano.
-- Enrutamiento y selección de herramientas: con preguntas de tipo `choice` sobre un conjunto de herramientas o APIs, el modelo actúa como clasificador de intención multimodal con probabilidades por clase.
-- Control de calidad en pipelines RPA: antes de ejecutar una acción automatizada sobre una interfaz, el modelo evalúa la probabilidad de que la pantalla esté en el estado esperado, reduciendo errores en producción.
-- Asistentes de accesibilidad: dado el estado visual de una aplicación, el modelo puede puntuar opciones de siguiente paso para guiar a un usuario con dificultades visuales o motoras.
-- Evaluación de agentes: al devolver probabilidades calibradas, sirve como juez o componente de anotación para medir el rendimiento de otros agentes en entornos simulados.
+- Agentes de automatización de interfaz gráfica: dado un estado con la captura de pantalla actual y una tarea ("pagar la factura de ACME"), el modelo devuelve la probabilidad de cada acción candidata (clic, escribir, desplazar, detener), lo que permite al orquestador elegir la acción con mayor confianza o pedir intervención humana si la distribución es ambigua.
+- Verificación de finalización de tareas: mediante preguntas `noul`, un pipeline puede comprobar si una condición se ha cumplido (por ejemplo, "el formulario está enviado") antes de cerrar un flujo automatizado.
+- Estimación de progreso en flujos multi-paso: con preguntas `score`, el sistema puede monitorizar en qué punto de una tarea se encuentra el agente y decidir si continuar, reintentar o escalar.
+- Enrutamiento y triaje con confianza: el modelo puede puntuar opciones de clasificación sobre texto o imágenes y usar la probabilidad como señal para derivar casos dudosos a revisión humana.
+- Control de calidad en pipelines de RPA: integrado vía `flide serve`, el modelo actúa como verificador de estado entre pasos de un robot de procesos, aportando una probabilidad auditable en lugar de una respuesta en lenguaje natural.
+- Evaluación de imágenes en tareas de decisión: para inspección visual (por ejemplo, comprobar si un elemento está presente en una foto), la pregunta `noul` devuelve una probabilidad directamente consumible por lógica de negocio.
+- Selección entre alternativas definidas por el usuario: cualquier escenario donde se requiera elegir entre un conjunto cerrado de opciones con criterios descriptivos, aprovechando la distribución `choice` en lugar de parsear texto generado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 62 GB solo para pesos, más overhead de activaciones y del codificador visual; se requiere al menos una GPU de 80 GB (A100 80GB, H100 80GB) para un despliegue cómodo.
-- Para cuantización a 8 bits, la huella de pesos baja a unos 31 GB, viable en una RTX 5090 (32 GB) o A6000 (48 GB), aunque la model card no confirma qué formatos de cuantización están soportados.
-- En 4 bits, los pesos ocuparían unos 16 GB, lo que permitiría ejecución en GPUs de consumo como RTX 4090 (24 GB), siempre que existan pesos cuantizados compatibles, algo que no se documenta.
-- Opciones de despliegue: el autor recomienda `flide serve --model OmniJev/OneJev1.5g-31B`, que expone la System One API; también es compatible con transformers. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: con 31,3 B parámetros, en FP16/BF16 se requieren aproximadamente 62 GB solo para pesos, más overhead de activaciones y del codificador visual; en cuantización de 8 bits, en torno a 31-35 GB; en 4 bits, en torno a 16-20 GB (estimaciones orientativas, no confirmadas por el autor).
+- GPU recomendadas: A100 80 GB o H100 80 GB para FP16 sin cuantizar; A100 40 GB o L40S 48 GB con cuantización de 8 bits.
+- GPU de consumo: no cabe en GPUs de 24 GB en precisión completa; con cuantización de 4 bits podría ajustarse en una RTX 4090 (24 GB) o RTX 3090, aunque no hay confirmación de soporte de cuantización en la librería `flide`.
+- Opciones de despliegue: el autor documenta `flide serve --model OmniJev/OneJev1.5g-31B` (instalación vía `uv pip install flide torchvision`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Salida | Licencia |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OneJev1.5g-31B | 31,3B | no disponible | imagen + texto | probabilidades calibradas por opción | Apache 2.0 |
-| google/gemma-4-31B-it | ~31B (no confirmado en la informacion) | no disponible | imagen + texto | texto generativo | términos de Gemma (no confirmado) |
-| Modelos GUI-agent generativos (p. ej. variantes de Qwen-VL ajustadas) | variable | variable | imagen + texto | texto/acción serializada | variable |
+| OneJev1.5g-31B | ~31,3 B | no disponible | Decisión multimodal calibrada (System One) | Apache 2.0 | Hugging Face (112 descargas) |
+| google/gemma-4-31B-it | ~31 B (según modelo base) | no disponible | Generación multimodal instruida | Términos de Gemma | Hugging Face |
+| Alternativas de agentes GUI multimodales | no disponible | no disponible | Decisión de acciones GUI | no disponible | no disponible |
 
-La comparación directa con alternativas de la misma categoría (modelos de decisión con salida probabilística) no está disponible en la información proporcionada. Frente a un modelo generativo multimodal, la diferencia clave es el formato de salida: OneJev no genera texto, sino una distribución sobre opciones definidas por el llamador, lo que simplifica el parseo y permite umbrales de confianza.
+La información disponible no incluye resultados de benchmarks ni comparaciones directas con otros modelos de decisión, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinación ni evaluación de calibración; la etiqueta `calibration` no viene acompañada de métricas verificables.
-- No se especifican los idiomas soportados ni el comportamiento fuera del inglés en las preguntas de ejemplo.
-- El modelo está diseñado para un formato de preguntas tipadas concreto; un uso fuera de ese contrato (generación libre) no está soportado ni documentado.
-- No se detalla el proceso de entrenamiento ni los datos utilizados, lo que dificulta evaluar riesgos de sobreajuste a entornos GUI específicos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; se trata de un lanzamiento muy reciente y sin validación comunitaria.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base google/gemma-4-31B-it, que puede imponer restricciones adicionales.
-- El despliegue en precisión completa exige GPUs de 80 GB; no hay confirmación de pesos cuantizados, lo que limita el uso en hardware de consumo.
-- No se aportan datos de latencia ni throughput, relevantes para bucles de agente en tiempo real.
+- La model card no documenta sesgos conocidos; al derivar de Gemma 4, puede heredar los sesgos del modelo base y de sus datos de entrenamiento.
+- Riesgo de calibración deficiente fuera de la distribución de entrenamiento: las probabilidades son calibradas según el ajuste del autor, pero no hay evidencia publicada de su fiabilidad en dominios distintos a los de entrenamiento.
+- No se especifican los idiomas soportados; el uso en castellano no está garantizado ni documentado.
+- No se dispone de información sobre la longitud de contexto, lo que limita la planificación de tareas con estados largos o muchas opciones.
+- La licencia es Apache 2.0, pero al ser un ajuste de Gemma 4 conviene verificar las condiciones del modelo base de Google para uso comercial.
+- El ecosistema es muy reciente y con pocas descargas (112) y cero likes; no hay evidencia de uso en producción ni de soporte de herramientas de inferencia estándar más allá de `flide`.
+- La interfaz depende de la librería `flide` y de la API System One; la integración con frameworks de agentes convencionales requiere adaptación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OmniJev/OneJev1.5g-31B
-- Perfil del autor: https://huggingface.co/OmniJev
-- Repositorio GitHub: https://github.com/OmniJev/OneJev
-- Web del proyecto: https://omnijev.github.io/OneJev/
-- Herramienta Flide: https://github.com/OmniJev/Flide
-- Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Repositorio GitHub: https://github.com/OmniJev/OneJev
+- Librería Flide: https://github.com/OmniJev/Flide
+- Paper de Flide: https://arxiv.org/abs/2610.42148
+- Sitio web del proyecto: https://omnijev.github.io/OneJev/
+- Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE

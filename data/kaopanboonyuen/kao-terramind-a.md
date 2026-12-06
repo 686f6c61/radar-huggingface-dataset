@@ -2,104 +2,102 @@
 
 ## Resumen
 
-KAO-TerraMind-A es un modelo de fundación geoespacial adaptado específicamente a Tailandia para tareas de predicción densa sobre imágenes de observación de la Tierra, en concreto segmentación semántica de cobertura del suelo. Lo desarrolla el usuario kaopanboonyuen y se deriva mediante ajuste fino del modelo base ibm-esa-geospatial/TerraMind-1.0-base, perteneciente a la familia TerraMind-1.0 impulsada por IBM y la Agencia Espacial Europea.
+KAO-TerraMind-A es un checkpoint de segmentación semántica geoespacial obtenido mediante ajuste fino del modelo fundacional TerraMind-1.0-base de IBM y la ESA sobre datos de observación de la Tierra de GISTDA (Tailandia). Lo desarrolla el usuario kaopanboonyuen como parte de una familia de tres adaptaciones controladas (KAO-A, KAO-B, KAO-C) con fines de reproducibilidad para un envío a CVPR 2027. La variante A modifica únicamente los hiperparámetros de optimización del backbone, manteniendo el resto de la receta idéntica a la línea base.
 
-El modelo aborda un problema recurrente en los modelos de fundación geoespaciales: aunque aprenden representaciones transferibles de gran escala, el contexto geográfico (distribución espacial, dinámica estacional, morfología urbana y semántica local de cobertura del suelo) condiciona fuertemente su rendimiento. KAO-TerraMind-A investiga si la adaptación dirigida a un dominio geográfico concreto mejora la transferencia de esas representaciones a tareas de predicción densa locales.
+El modelo resuelve segmentación densa de 10 clases de cobertura terrestre (maíz, caña de azúcar, mandioca, arroz, otros cultivos, agua, árboles, vegetación inundada, área construida y otros) sobre imágenes Sentinel-2 L2A de 12 bandas, en teselas de 224x224 píxeles. Se apoya en TerraTorch como librería de inferencia y despliegue, con un decodificador UperNet sobre el encoder TerraMind.
 
-Trabaja sobre imágenes multiespectrales Sentinel-2 de 12 bandas con parches de 224 × 224 píxeles y predice 10 clases de cobertura del suelo. La adaptación se realizó con datos de observación de la Tierra de GISTDA que cubren aproximadamente 40.000 km² en Tailandia, con cobertura temporal entre 2022 y 2025. El modelo está publicado bajo licencia Apache 2.0 y es compatible con la librería transformers.
+Es relevante porque publica un checkpoint totalmente especificado (arquitectura, receta, métricas) en un dominio de nicho como el sudeste asiático, donde los modelos fundacionales geoespaciales genéricos suelen rendir por debajo de lo esperado. El coste computacional es contenido (99,37 M de parámetros, 15,16 ms por tesela en T4 con fp16), lo que lo hace apto para pipelines de teledetección a escala regional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de TerraMind-1.0-base; modelo de fundacion geoespacial para segmentacion) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; parches de entrada de 224 x 224 pixeles) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles), th (tailandes) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (etiqueta de libreria: transformers) |
+| Arquitectura | Encoder TerraMind-1.0-base (terramind_v1_base) + decodificador UperNet |
+| Parametros totales | 99,37 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada fija de 12 x 224 x 224 píxeles) |
+| Tipos de cuantizacion | no disponible (checkpoint fp16 en PyTorch) |
+| Idiomas soportados | en, th (metadatos de la model card; la tarea es de visión) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (.pt): `terramind_v1_kaoA_best.pt` |
+| Modalidad de entrada | Sentinel-2 L2A, 12 bandas (B1, B2, B3, B4, B5, B6, B7, B8, B8A, B9, B11, B12) |
+| Clases de salida | 10 clases de cobertura terrestre |
+| Librería | TerraTorch >= 1.2.4 |
+| Modelo base | ibm-esa-geospatial/TerraMind-1.0-base |
+| Tamaño del repositorio | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de KAO-TerraMind-A mas alla de que hereda la del modelo base TerraMind-1.0-base y de que su tarea es la prediccion densa (segmentacion semantica de imagenes). Se trata de un modelo de fundacion geoespacial, no de un modelo de lenguaje, por lo que la entrada son imagenes multiespectrales y la salida es un mapa de clases por pixel.
+La arquitectura combina el encoder del modelo fundacional TerraMind-1.0-base con un decodificador UperNet construido mediante `EncoderDecoderFactory` de TerraTorch. La entrada es un parche de embedding de modalidad `S2L2A` con 12 bandas a reflectancia superficial Sentinel-2 L2A (escala x10000), normalizado con las estadísticas de preentrenamiento de TerraMind. La salida son logits por píxel sobre 10 clases.
 
-El proceso de adaptacion parte de datos de observacion de la Tierra de GISTDA (Tailandia) con imagenes Sentinel-2 de 12 bandas espectrales, observaciones multianuales y estacionales, y una huella de aproximadamente 40.000 km². Los datos se dividen en parches espaciales de 224 × 224 pixeles antes de la prediccion densa. No se especifican en la model card el numero de tokens o muestras de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables de forma estandar a un modelo de segmentacion). La unica innovacion descrita es el propio enfoque de adaptacion geografica dirigida.
+El ajuste fino se realizó con AdamW, pérdida de entropía cruzada ponderada por clase (pesos de raíz inversa de frecuencia) más Dice con peso 0,5, 30 épocas con paciencia de early stopping de 8, batch de 16, muestreador balanceado por clase con 6.000 ventanas por época, aumentación de flips y rotaciones de 90 grados, precisión fp16 y semilla 42, sobre una única GPU NVIDIA Tesla T4. La variante A se distingue de la línea base únicamente en dos hiperparámetros: multiplicador de learning rate del backbone de 0,1 a 0,3 y weight decay de 0,01 a 0,05, permitiendo que el encoder preentrenado se aleje más de su solución original. El resto de la receta (datos, semilla, épocas, batch, muestreador, schedule y métricas) es idéntico entre las siete variantes comparadas. El protocolo de evaluación emplea una partición espacial, no aleatoria a nivel de píxel.
 
 ## Capacidades
 
-- Segmentacion semantica densa de imagenes satelitales multiespectrales Sentinel-2 (12 bandas).
-- Clasificacion de cobertura del suelo en 10 clases: maize (maiz), sugarcane (cana de azucar), cassava (mandioca), rice (arroz), other crops (otros cultivos), water (agua), trees (arboles), flooded vegetation (vegetacion inundada), built area (zona construida) y other (otros).
-- Procesamiento de parches de 224 × 224 pixeles con resolucion por pixel.
-- Adaptacion a caracteristicas espectrales, espaciales, temporales y semanticas del territorio tailandes.
-- Capacidad de transferencia desde un modelo de fundacion geoespacial general a un dominio geografico especifico.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni razonamiento multi-paso; la tarea es exclusivamente de vision por segmentacion.
+- Segmentación semántica densa de cobertura terrestre en 10 clases sobre imágenes Sentinel-2 L2A de 12 bandas.
+- Discriminación de cultivos específicos (maíz, caña de azúcar, mandioca, arroz) frente a otras coberturas.
+- Detección de agua, vegetación inundada, árboles y áreas construidas en teselas de 224x224.
+- Inferencia rápida: 15,16 ms por tesela en T4 con fp16 y batch 1.
+- Integración con el ecosistema TerraTorch para pipelines de teledetección.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- Capacidades multilingües limitadas a los metadatos; la tarea es puramente visual.
 
 ## Casos de uso
 
-- Monitorizacion agricola de arroz y cana de azucar: el modelo distingue clases como Rice (F1 de 55,61) y Sugarcane (F1 de 52,55) sobre imagenes Sentinel-2, lo que permite seguimiento de cultivos a escala regional en Tailandia.
-- Cartografiado de cobertura del suelo: genera mapas densos de las 10 clases sobre una huella de referencia de 40.000 km², util para inventarios territoriales y planificacion.
-- Deteccion de superficies de agua y vegetacion inundada: las clases Water (F1 de 82,11) y Flooded Vegetation (26,83) permiten identificar cuerpos de agua y zonas inundadas estacionalmente.
-- Analisis de expansion urbana: la clase Built Area alcanza un F1 de 85,30, adecuada para medir crecimiento de zonas construidas.
-- Monitorizacion forestal y de arbolado: la clase Trees obtiene el F1 mas alto (91,86), lo que la hace fiable para seguimiento de masa arborea.
-- Apoyo a la respuesta ante inundaciones: la combinacion de clases de agua, vegetacion inundada y zonas construidas permite estimar extension de afectacion.
-- Investigacion en adaptacion de modelos de fundacion geoespaciales: sirve como referencia para estudiar cuanto mejora el ajuste geografico dirigido frente a modelos generales TerraMind.
+- Monitorización agrícola regional: clasificación de tipos de cultivo (arroz, maíz, caña, mandioca) sobre mosaicos Sentinel-2 de Tailandia para estimación de superficies sembradas y seguimiento de campañas.
+- Cartografía de cobertura terrestre a escala de ~40.000 km²: generación de mapas de 10 clases con teselas de 224x224, apto para actualizaciones periódicas con imágenes Sentinel-2 L2A.
+- Evaluación de daños por inundaciones: la clase de vegetación inundada y la de agua permiten identificar áreas afectadas en comparación con una línea base previa al evento.
+- Planificación urbana: la clase de área construida facilita el seguimiento de la expansión urbana sobre series temporales de Sentinel-2.
+- Reproducibilidad de investigación: sirve como checkpoint de referencia para replicar los resultados del envío a CVPR 2027 y comparar variantes de optimización, pérdida y decodificador.
+- Despliegue en hardware modesto: con 99,37 M de parámetros y 15,16 ms por tesela en T4, es viable en entornos con GPUs de gama media para procesamiento por lotes de grandes volúmenes de imágenes.
+- Gestión forestal y de recursos hídricos: las clases de árboles y agua permiten monitorizar masas forestales y cuerpos de agua en cuencas concretas.
 
 ## Benchmarks y rendimiento
 
-Resultados de F1 por clase (%) publicados en la model card, comparando KAO-TerraMind-A (KAO-A) con otras variantes KAO (B, C) y con escalas del modelo TerraMind-1.0 (Base, Large, Small, Tiny):
+Resultados declarados por el autor sobre el conjunto de test de GISTDA Thailand (métricas no verificadas de forma independiente):
 
-| Clase | KAO-A | KAO-B | KAO-C | TM-Base | TM-Large | TM-Small | TM-Tiny |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Maize | 6,21 | 12,75 | 13,36 | 12,06 | 12,98 | 13,61 | 12,41 |
-| Sugarcane | 52,55 | 36,90 | 37,09 | 36,83 | 37,39 | 37,28 | 35,27 |
-| Cassava | 28,10 | 21,19 | 21,61 | 21,39 | 21,29 | 21,45 | 17,94 |
-| Rice | 55,61 | 41,77 | 41,84 | 41,60 | 41,31 | 42,04 | 38,83 |
-| Other Crops | 78,59 | 78,16 | 79,07 | 78,52 | 74,71 | 78,65 | 74,76 |
-| Water | 82,11 | 82,41 | 82,54 | 81,99 | 81,21 | 80,08 | 78,41 |
-| Trees | 91,86 | 91,82 | 91,94 | 91,73 | 91,76 | 90,93 | 90,43 |
-| Flooded Vegetation | 26,83 | 27,55 | 28,46 | 27,13 | 26,21 | 23,77 | 21,44 |
-| Built Area | 85,30 | 85,22 | 85,41 | 85,01 | 84,88 | 83,34 | 81,29 |
-| Other | 47,55 | 48,28 | 48,68 | 48,36 | 47,22 | 44,58 | 42,24 |
+| Metrica | Valor |
+|---|---|
+| mIoU (%) | 40,81 |
+| Overall Accuracy (%) | 78,61 |
+| Macro F1 (%) | 52,48 |
+| Macro Precision (%) | 50,59 |
+| Macro Recall (%) | 55,78 |
 
-Observaciones destacadas por el autor: KAO-TerraMind-A mejora respecto a las variantes TerraMind-1.0 en clases como Sugarcane (52,55 frente a 37,39 de TM-Large), Rice (55,61 frente a 42,04 de TM-Small), Cassava (28,10 frente a 21,61 de KAO-C) y Trees (91,86). En otras clases queda por detras de KAO-B o KAO-C, y el rendimiento en Maize es bajo en todas las variantes del experimento.
+Según la model card, el mIoU de 40,81 supone -0,02 pp respecto a TerraMind-1.0-base entrenado con la misma receta, con un ranking de 4 sobre 7 variantes comparadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican parametros totales ni requisitos de memoria).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card indica compatibilidad con la libreria transformers y con endpoints del Hub (etiqueta endpoints_compatible). No se detallan otras opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 99,37 M de parámetros en fp16 el checkpoint ocupa aproximadamente 0,2 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: NVIDIA Tesla T4 es la hardware de referencia declarada (15,16 ms por tesela, fp16, batch 1); cualquier GPU con al menos 4-6 GB de VRAM debería ser suficiente.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060 y superiores, aunque no se han publicado mediciones específicas.
+- Opciones de despliegue: TerraTorch >= 1.2.4 como vía oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentación).
+- Latencia y throughput: 15,16 ms por tesela de 224x224 en T4 con fp16 y batch 1, según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Sensores / entrada | Tarea | Licencia | Rendimiento relativo (F1) |
+| Modelo | Parametros | Contexto/entrada | mIoU (GISTDA Thailand) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KAO-TerraMind-A | TerraMind-1.0-base | Sentinel-2, 12 bandas, 224 x 224 | Segmentacion de 10 clases | apache-2.0 | Mejor en Sugarcane, Rice y Cassava; Trees 91,86 |
-| TerraMind-1.0-Large | TerraMind-1.0 | Sentinel-2, 12 bandas | Segmentacion de 10 clases | no disponible en esta ficha | Sugarcane 37,39; Rice 41,31 |
-| TerraMind-1.0-Small | TerraMind-1.0 | Sentinel-2, 12 bandas | Segmentacion de 10 clases | no disponible en esta ficha | Maize 13,61; Rice 42,04 |
-| TerraMind-1.0-Tiny | TerraMind-1.0 | Sentinel-2, 12 bandas | Segmentacion de 10 clases | no disponible en esta ficha | Rendimiento mas bajo en la mayoria de clases |
-| KAO-B / KAO-C | TerraMind-1.0-base | Sentinel-2, 12 bandas | Segmentacion de 10 clases | no disponible en esta ficha | KAO-C mejor en Water, Trees, Built Area y Other |
+| KAO-TerraMind-A | 99,37 M | 12 x 224 x 224 | 40,81 | Apache-2.0 | Hugging Face |
+| TerraMind-1.0-base (misma receta) | no disponible | 12 x 224 x 224 | 40,83 (referencia, -0,02 pp) | Apache-2.0 (modelo base) | Hugging Face |
+| KAO-B y KAO-C (mismas variantes) | no disponible | 12 x 224 x 224 | no disponible en la información | Apache-2.0 | Hugging Face |
 
-No se dispone de especificaciones de parametros, contexto ni licencia de las variantes TerraMind dentro de la informacion proporcionada.
+No se dispone de datos publicados de otros modelos fundacionales geoespaciales evaluados sobre el mismo conjunto GISTDA Thailand en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en la clase Maize (F1 de 6,21), inferior al de todas las variantes comparadas; no es fiable para esa clase.
-- Clases con F1 bajo o moderado: Flooded Vegetation (26,83), Cassava (28,10) y Other (47,55), que requieren validacion antes de usarse en produccion.
-- Riesgo de error de clasificacion por pixel (falsos positivos y negativos) en lugar de "alucinacion" textual; el modelo puede asignar una clase incorrecta en pixeles ambiguos.
-- La adaptacion esta restringida al dominio geografico de Tailandia (aproximadamente 40.000 km² de datos GISTDA), por lo que la transferencia a otras regiones no esta garantizada.
-- Los datos de adaptacion cubren el periodo 2022-2025; cambios posteriores en usos del suelo o regimenes de cultivo pueden degradar el rendimiento.
-- Dependencia del sensor Sentinel-2 y sus 12 bandas multiespectrales; no se documenta funcionamiento con otras fuentes de imagen.
-- El modelo no esta disenado para generacion de texto, codigo ni tareas multimodales generales.
-- La licencia apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base TerraMind-1.0-base del que deriva.
-- No se publican detalles de sesgos, composicion del dataset de entrenamiento ni metricas globales agregadas (mIoU, accuracy), lo que dificulta una evaluacion completa.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
+- El mIoU de 40,81 es modesto en términos absolutos y ligeramente inferior (-0,02 pp) a la línea base con la misma receta; la variante A no mejora al modelo de referencia.
+- El modelo está especializado en Tailandia y en Sentinel-2 L2A; su rendimiento fuera de esa región o con otras fuentes de imagen no está documentado.
+- Solo cubre 10 clases de cobertura terrestre; no es un modelo de propósito general ni admite otras tareas.
+- El código de entrenamiento no se incluye mientras el paper está en revisión; solo se publica el helper de inferencia, la configuración y los resultados.
+- Las métricas del model-index figuran como no verificadas (`verified: false`); no hay validación independiente.
+- Riesgo de sesgo ligado a la distribución espacial del conjunto de datos (~40.000 km² de Tailandia) y a la partición espacial empleada.
+- No se documentan riesgos de alucinación en el sentido generativo, pero sí posibles errores de clasificación en clases minoritarias (Macro F1 de 52,48 frente a Overall Accuracy de 78,61 sugiere desequilibrio entre clases).
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar los términos del modelo base TerraMind-1.0-base.
+- Para producción, validar el rendimiento en la región concreta de despliegue antes de confiar en las métricas publicadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kaopanboonyuen/KAO-TerraMind-A
-- Modelo base: https://huggingface.co/ibm-esa-geospatial/TerraMind-1.0-base
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en los resultados de busqueda web proporcionados.
+- Modelo base TerraMind-1.0-base: https://huggingface.co/ibm-esa-geospatial/TerraMind-1.0-base
+- TerraTorch (librería): https://github.com/IBM/terratorch

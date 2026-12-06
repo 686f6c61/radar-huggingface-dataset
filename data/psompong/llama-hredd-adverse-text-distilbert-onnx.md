@@ -2,99 +2,103 @@
 
 ## Resumen
 
-`llama-hredd-adverse-text-distilbert-onnx` es un clasificador de texto compacto desarrollado por el usuario PSompong, diseñado para detectar indicios de vulneraciones de derechos humanos y daños medioambientales en textos de medios adversos y alegaciones, en el contexto de la diligencia debida de proveedores (HREDD, *Human Rights and Environmental Due Diligence*). El modelo es un estudiante DistilBERT destilado de un profesor Llama 3.3 70B y cuantizado a int8 en formato ONNX, lo que le permite ejecutarse íntegramente en el navegador mediante transformers.js sin clave de API ni servidor.
+El modelo `llama-hredd-adverse-text-distilbert-onnx` es un clasificador de texto compacto desarrollado por PSompong que detecta categorías de daños a los derechos humanos y al medio ambiente en textos de "adverse media" (noticias negativas y alegaciones) para la debida diligencia de proveedores en el marco HREDD (Human Rights and Environmental Due Diligence). Se trata de un estudiante DistilBERT destilado a partir de un profesor Llama 3.3 70B y cuantizado a int8, empaquetado en formato ONNX para ejecutarse íntegramente en el navegador mediante transformers.js, sin clave de API ni servidor.
 
-La arquitectura subyacente es DistilBERT base (uncased), un transformer encoder de 6 capas y aproximadamente 66 millones de parámetros, sobre el que se ha añadido una cabeza de clasificación de 16 clases que cubren categorías como trabajo forzoso, trabajo infantil, vertidos tóxicos, deforestación o represalias. El modelo emite una categoría de daño, no un nivel de riesgo: la asignación de tier (Low/Medium/High/Critical) se realiza aguas abajo mediante una rúbrica de severidad en la herramienta de cribado.
+El modelo resuelve un problema concreto: priorizar dónde debe dirigirse la atención humana en la evaluación de riesgos de una cadena de suministro. No emite un veredicto ni una clasificación de nivel de riesgo, sino una de las 16 categorías de daño de una taxonomía HREDD de 18 categorías (el nivel Low/Medium/High/Critical se deriva aguas abajo mediante una rúbrica de severidad externa). Es relevante ahora porque permite un cribado por lotes completamente offline y en el cliente, con un tamaño de repositorio de 0,1 GB, lo que lo hace viable en entornos con restricciones de privacidad o conectividad.
 
-Su relevancia radica en su ligereza y despliegue offline: con un repositorio de 0,1 GB y pesos int8, puede integrarse en flujos de cribado masivo de proveedores en el navegador. No obstante, el propio autor lo posiciona explícitamente como una ayuda al cribado, no como un veredicto, y sus métricas de detección son moderadas (accuracy global de 0,667–0,70 en conjuntos gold de 30 y 60 casos).
+La arquitectura es un transformer encoder DistilBERT-base-uncased (6 capas, ~66 millones de parámetros) con una cabeza de clasificación de 16 clases, entrenado sobre datos en inglés y distribuido bajo licencia Apache 2.0. El contexto efectivo está limitado por la ventana de DistilBERT (512 tokens), adecuado para titulares y fragmentos cortos de alegaciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder, 6 capas) con cabeza de clasificación de 16 clases |
-| Parametros totales | no disponible (DistilBERT base: ~66 M, dato no confirmado en la información proporcionada) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (DistilBERT base: 512 tokens, dato no confirmado en la información proporcionada) |
-| Tipos de cuantizacion | int8 (ONNX quantized, `onnx/model_quantized.onnx`); no se distribuye fp32 |
+| Arquitectura | Transformer encoder (DistilBERT-base-uncased) con cabeza de clasificación |
+| Parámetros totales | ~66 millones (DistilBERT-base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (ventana estándar de DistilBERT, no confirmada explícitamente en la model card) |
+| Tipos de cuantización | int8 (ONNX quantized); solo se distribuye `onnx/model_quantized.onnx` |
 | Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (int8 cuantizado); tokenizer y `label_map.json` en el repositorio |
+| Formato de pesos | ONNX (int8 cuantizado), tokenizer de Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *student* DistilBERT base uncased con una cabeza de clasificación de 16 etiquetas, destilado a partir de un profesor Llama 3.3 70B. El autor indica que el profesor de entrenamiento (Llama 3.3 70B) está «grabado» de forma permanente en los pesos y no cambia con las actualizaciones del profesor en producción. El artefacto distribuido es únicamente el grafo ONNX cuantizado a int8, pensado para inferencia en navegador vía transformers.js (`dtype: "q8"`) o en Python vía onnxruntime.
+El modelo es un DistilBERT-base-uncased (arquitectura transformer encoder de 6 capas, ~66M de parámetros) al que se le añade una cabeza de clasificación de 16 clases. Se entrenó mediante destilación de conocimiento a partir de un profesor Llama 3.3 70B, según indica la model card; el profesor de entrenamiento queda fijado en los pesos y no cambia con las actualizaciones del profesor en producción (la demo en vivo usa actualmente `qwen/qwen3.8-27b` como profesor alojado, tras la retirada de `qwen/qwen3.6-27b` por parte de Groq el 2026-09-14). El resultado se cuantizó a int8 y se exportó a ONNX para inferencia en navegador.
 
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset, ni si hubo fases de RLHF o DPO. La taxonomía de salida es un subconjunto entrenado de las 18 categorías HREDD de la herramienta Supplier Risk Screener; dos categorías de banda (`elevated` y `limited`) quedan fuera de la cabeza entrenada y no pueden ser emitidas por el modelo. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La taxonomía de salida es un subconjunto entrenado de 16 clases de una taxonomía HREDD de 18 categorías: biodiversidad, trabajo infantil, deforestación, discriminación, incidente mortal, trabajo forzoso, libertad de asociación, violencia de género, residuos peligrosos, `none`, seguridad y salud no mortal, represalias, contaminación tóxica, trata de personas, robo de salarios y agotamiento de agua. Las categorías de banda `elevated` y `limited` existen en la taxonomía pero quedan fuera de la cabeza entrenada y el modelo nunca puede emitirlas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de texto en inglés en 16 categorías de daño HREDD: `biodiversity_loss`, `child_labour`, `deforestation`, `discrimination`, `fatal_incident`, `forced_labour`, `freedom_of_association`, `gbvh`, `hazardous_waste`, `none`, `osh_nonfatal`, `retaliation`, `toxic_pollution`, `trafficking`, `wage_theft`, `water_depletion`.
-- Detección de indicios en titulares y fragmentos cortos de medios adversos y alegaciones.
-- Salida de etiqueta única con puntuación de confianza (pipeline `text-classification`).
-- Ejecución offline en navegador mediante transformers.js con cuantización int8, sin API key ni servidor.
-- Inferencia en Python mediante onnxruntime con tokenizer de transformers.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo *thinking*.
-- Capacidad multilingüe limitada al inglés (`en`).
+- Clasificación de texto en inglés en 16 categorías de daño HREDD (más la clase `none`).
+- Detección de indicadores de trabajo forzoso, robo de salarios, trabajo infantil, trata, represalias y libertad de asociación.
+- Detección de daños ambientales: contaminación tóxica, residuos peligrosos, deforestación, pérdida de biodiversidad y agotamiento de agua.
+- Procesamiento de titulares y fragmentos cortos de alegaciones o noticias negativas.
+- Inferencia offline en navegador mediante transformers.js con `dtype: "q8"`.
+- Inferencia en Python mediante onnxruntime.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades de visión, audio ni modo de razonamiento extendido.
+- Monolingüe (inglés); no se declaran capacidades multilingües.
 
 ## Casos de uso
 
-- Cribado masivo de proveedores en navegador: el modelo procesa lotes de titulares y alegaciones en el cliente, sin enviar datos a un servidor, lo que facilita el cumplimiento de requisitos de privacidad en evaluaciones preliminares de cadena de suministro.
-- Priorización de alertas para revisión humana: clasifica textos en categorías como `forced_labour` o `toxic_pollution` para ordenar la cola de revisión de analistas de diligencia debida, que validan cada resultado High o Critical.
-- Monitorización de medios adversos en flujos ESG: integrado en un pipeline que ingiere noticias y emite una categoría de daño por fragmento, permitiendo filtrar ruido y centrar la atención en alegaciones relevantes.
-- Enriquecimiento de registros de proveedores: añadir automáticamente etiquetas de categoría de daño a expedientes de proveedores a partir de recortes de prensa, como paso previo a la evaluación de severidad mediante la rúbrica downstream.
-- Despliegue en entornos con conectividad limitada o air-gapped: al ser un ONNX int8 de 0,1 GB, puede ejecutarse en estaciones de trabajo de auditores sin acceso a APIs externas.
-- Filtrado previo en herramientas de *due diligence* de código abierto: servir como lector offline de respaldo cuando el profesor alojado no está disponible, tal como describe el autor para la demo en producción.
+- Cribado por lotes de noticias adversas de proveedores: el modelo clasifica grandes volúmenes de titulares y alegaciones en las 16 categorías de daño, priorizando qué proveedores requieren revisión humana en un flujo de debida diligencia HREDD.
+- Evaluación de riesgos en el navegador sin servidor: al ejecutarse con transformers.js y pesos int8 de 0,1 GB, permite a un analista clasificar textos localmente sin enviar datos sensibles a una API externa, útil en entornos con restricciones de privacidad.
+- Triaje de alertas en cadena de suministro: integrado en un pipeline de monitorización, el modelo filtra noticias y emite una categoría de daño para que el equipo de sostenibilidad priorice las alertas High o Critical antes de la revisión manual.
+- Cumplimiento ESG y reporting: clasificación de incidentes documentados (vertidos, accidentes laborales, discriminación) para alimentar informes de debida diligencia y auditorías internas con categorías homogéneas.
+- Fallback en sistemas con profesor alojado: cuando el profesor de mayor tamaño no está disponible, este estudiante sirve como lector offline de respaldo en la herramienta de cribado de proveedores.
+- Prototipado rápido de clasificadores de daño: al ser un modelo pequeño y cuantizado, sirve como base para experimentar con taxonomías de riesgo en derechos humanos sin infraestructura de GPU.
+- Filtrado previo en pipelines de datos: descartar o marcar textos benignos (`none`) antes de pasarlos a modelos mayores, reduciendo coste computacional.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`), sobre conjuntos gold retenidos y con el modelo ONNX int8:
+Resultados declarados por el autor (no verificados, `verified: false`) sobre conjuntos de oro retenidos, con ONNX int8 cuantizado:
 
 | Métrica | Conjunto | Valor |
 |---|---|---|
-| Full gold detection (n=30) | HREDD gold-30 | 0,667 |
-| Labour detection (n=23) | HREDD gold-30 | 0,652 |
-| Environmental detection (n=7) | HREDD gold-30 | 0,714 |
-| Severe-trio Critical recall (n=18) | HREDD gold-30 | 0,556 |
-| Full gold detection (n=60) | HREDD gold-60 (cohortes g30 y x2026) | 0,700 |
-| Severe-trio Critical recall (n=31) | HREDD gold-60 | 0,548 |
-| Harm-class accuracy (n=50) | HREDD gold-60 | 0,360 |
-| Harm-domain accuracy (n=60) | HREDD gold-60 | 0,917 |
+| Detección completa de oro (n=30) | HREDD 30-case held-out gold | 0,667 |
+| Detección de trabajo (n=23) | HREDD 30-case held-out gold | 0,652 |
+| Detección ambiental (n=7) | HREDD 30-case held-out gold | 0,714 |
+| Recall Critical del trío severo (n=18) | HREDD 30-case held-out gold | 0,556 |
+| Detección completa de oro (n=60) | HREDD 60-case held-out gold | 0,700 |
+| Recall Critical del trío severo (n=31) | HREDD 60-case held-out gold | 0,548 |
+| Precisión de clase de daño (n=50) | HREDD 60-case held-out gold | 0,360 |
+| Precisión de dominio de daño (n=60) | HREDD 60-case held-out gold | 0,917 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un clasificador de este tipo.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; el artefacto int8 ocupa 0,1 GB en repositorio, por lo que la inferencia cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; funciona en CPU y en navegador. Cualquier GPU (RTX 4090, A100, H100) es sobredimensionada para este modelo.
-- Cabe en GPU consumer: sí, en todas; también en dispositivos móviles y navegadores modernos vía WebGPU/WASM con transformers.js.
-- Opciones de despliegue: transformers.js (`dtype: "q8"`), onnxruntime en Python, y cualquier runtime compatible con ONNX. No se distribuye fp32, por lo que sin `dtype: "q8"` la librería solicitaría `onnx/model.onnx`, que el repositorio no incluye.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: mínima; el modelo int8 ocupa ~0,1 GB en disco y puede ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU; funciona en CPU y en navegador. Cualquier GPU consumer (RTX 3060 o superior) es sobredimensionada para este modelo.
+- Cabe en cualquier GPU consumer y en la mayoría de dispositivos móviles y navegadores modernos.
+- Opciones de despliegue: transformers.js (navegador, `dtype: "q8"`), onnxruntime en Python, y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por fragmento en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (clasificadores HREDD/ESG sobre DistilBERT) con parámetros, contexto o rendimiento verificables. Se indica, por tanto, como no disponible.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| llama-hredd-adverse-text-distilbert-onnx | ~66M | 512 tokens | apache-2.0 | ONNX int8 | Clasificador HREDD específico, offline |
+| distilbert-base-uncased | ~66M | 512 tokens | apache-2.0 | safetensors/PyTorch | Modelo base general, sin cabeza HREDD |
+| Modelos de clasificación de texto genéricos (p. ej. BERT-base) | ~110M | 512 tokens | variable | variable | No especializados en taxonomía HREDD |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| llama-hredd-adverse-text-distilbert-onnx | no disponible (~66 M, no confirmado) | no disponible | apache-2.0 | Hugging Face, ONNX int8 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de comparaciones directas con otros clasificadores de daños HREDD.
 
 ## Limitaciones y advertencias
 
-- Métricas moderadas: accuracy global de 0,667–0,70 y recall de la tríada severa de 0,548–0,556 en los conjuntos gold; la accuracy de clase de daño en el conjunto de 60 casos es solo 0,36, lo que indica confusión frecuente entre categorías específicas.
-- El modelo aproxima a su profesor de 70B y el autor reconoce explícitamente que no lo supera.
-- Solo inglés: no soporta otros idiomas, lo que limita su uso en cadenas de suministro con documentación en otras lenguas.
-- No es una herramienta de decisión automatizada: el autor lo define como ayuda al cribado; no debe usarse para aprobar, cancelar o incluir en listas negras a proveedores.
-- Riesgo de alucinación y falsos negativos/positivos en textos ambiguos o muy cortos; toda salida High o Critical requiere revisión humana.
-- No emite tiers de riesgo (Low/Medium/High/Critical); estos se derivan aguas abajo con una rúbrica de severidad.
-- No puede emitir las categorías de banda `elevated` ni `limited`, que quedan fuera de la cabeza entrenada.
-- El repositorio solo contiene el grafo int8; intentar cargar fp32 fallará porque `onnx/model.onnx` no está incluido.
-- Licencia apache-2.0, pero el autor menciona «Built with Llama» en la sección de procedencia; conviene revisar las condiciones de la licencia Llama aplicables a modelos derivados antes de un uso comercial.
-- Sesgos conocidos: no documentados en la información disponible.
+- Herramienta de apoyo al cribado, no un veredicto: no absuelve, termina ni incluye en listas negras a proveedores; todo resultado High o Critical debe ser revisado por una persona.
+- Aproxima a su profesor de 70B; no lo supera, según la propia model card.
+- Precisión de clase de daño baja (0,36 en el conjunto de 60 casos): puede confundir categorías específicas aunque acierte el dominio general (0,917).
+- Recall Critical del trío severo moderado (0,548–0,556): puede dejar pasar casos críticos.
+- Solo inglés; no soporta otros idiomas.
+- Ventana de contexto limitada a 512 tokens: no apta para documentos largos sin troceado previo.
+- Riesgo de alucinación y sesgos: no se documentan sesgos conocidos en la información disponible; al ser un clasificador, el riesgo principal es la clasificación errónea, no la generación.
+- Solo se distribuye el artefacto int8 ONNX; no hay pesos fp32 en el repositorio, lo que obliga a fijar `dtype: "q8"` en transformers.js.
+- Licencia Apache 2.0 permite uso comercial, pero la model card indica que fue construida con Llama; conviene revisar las condiciones de la licencia Llama aplicables a modelos derivados antes de un despliegue comercial.
+- Las categorías `elevated` y `limited` de la taxonomía no pueden ser emitidas por el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PSompong/llama-hredd-adverse-text-distilbert-onnx
-- Demo de la herramienta de cribado de proveedores: https://supplier-risk-model.pages.dev
+- Demo / herramienta de cribado de proveedores: https://supplier-risk-model.pages.dev
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased

@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 96,
+  "downloads_30d": 99,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,5 +41,21 @@
   "renamed_to": "Phoonnx/vits-ru_ru-free_multispeaker-low-graphemes",
   "renamed_at": "2026-11-17T04:04:12.369Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Bryson Bristow - Manager, Marketing - Lubricants at GROWMARK ... - LinkedIn",
+      "url": "https://www.linkedin.com/in/bryson-bristow-432ba258",
+      "snippet": "View Bryson Bristow’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Bryson Brown - Sr. Manager @ Thermo Fisher Scientific | LinkedIn",
+      "url": "https://www.linkedin.com/in/brysonrbrown",
+      "snippet": "View Bryson Brown’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Darren “DJ” Bryson, Jr. - President @ Generation 3 ... - LinkedIn",
+      "url": "https://www.linkedin.com/in/darren-%E2%80%9Cdj%E2%80%9D-bryson-jr-13881162",
+      "snippet": "View Darren “DJ” Bryson, Jr.’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
 }

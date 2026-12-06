@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kazukazu123123/bro-gguf",
+  "slug": "kazukazu123123-bro-gguf",
+  "author": "kazukazu123123",
+  "url": "https://huggingface.co/kazukazu123123/bro-gguf",
+  "created_at": "2026-12-06T02:01:11.000Z",
+  "updated_at": "2026-12-06T02:01:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "from-scratch",
+    "text-generation",
+    "en",
+    "ja",
+    "base_model:kazukazu123123/bro",
+    "base_model:quantized:kazukazu123123/bro",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3399424,
+  "parameters_human": "3.4M",
+  "storage_bytes": 15288096,
+  "storage_human": "15 MB",
+  "context_length": 128,
+  "base_model": "kazukazu123123/bro",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

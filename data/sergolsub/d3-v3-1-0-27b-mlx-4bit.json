@@ -43,21 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sergolsub/mlx-d3-v3.1.0-27B-4bit · Hugging Face",
-      "url": "https://huggingface.co/sergolsub/mlx-d3-v3.1.0-27B-4bit",
-      "snippet": "Machine learning model with 26B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "sergolsub/mlx-d3-turbo-27B · Hugging Face",
-      "url": "https://huggingface.co/sergolsub/mlx-d3-turbo-27B",
-      "snippet": "License: apache-2.0 — carried over from the upstream weights; if anything conflicts, the upstream repository's LICENSE prevails. …Read more"
-    },
-    {
-      "title": "sergolsub/mlx-mammoth-v1-27B — Downloads, Growth & Stats",
-      "url": "https://openmodelstats.com/models/sergolsub/mlx-mammoth-v1-27b",
-      "snippet": "mlx-mammoth-v1-27B by sergolsub: 365 all-time downloads, 365 in the last 30 days. A model with 27.4B parameters. Daily …Read more"
-    }
-  ]
+  "sources": []
 }

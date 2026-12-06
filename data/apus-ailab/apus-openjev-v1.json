@@ -48,31 +48,5 @@
   "renamed_to": "apus-ailab/APUS-Reflex",
   "renamed_at": "2026-11-11T04:31:44.748Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "E-Prokurimi - eKosova",
-      "url": "https://e-prokurimi.rks-gov.net/Home/",
-      "snippet": "Mirë se vini në faqen zyrtare të internetit të Prokurimit Publik të Kosovës e cila është e krijuar si Portal i Prokurimit Publik në të cilën …"
-    },
-    {
-      "title": "E-Prokurimi",
-      "url": "https://e-prokurimi.rks-gov.net/HOME/ClanakItemNew.aspx?id=680",
-      "snippet": "Faleminderit për mirëkuptimin dhe bashkëpunimin tuaj!"
-    },
-    {
-      "title": "Agjencia e Prokurimit Publik - APP",
-      "url": "https://app.gov.al/e-prokurim/",
-      "snippet": "KREU E-PROKURIM RRETH NESH LEGJISLACIONI DOKUMENTA PËR KONSULTIM NJOFTIME TRANSPARENCA TË TJERA …"
-    },
-    {
-      "title": "APP - Agjencia e Prokurimit Publik",
-      "url": "https://app.gov.al/",
-      "snippet": "SJELLJE NE VEMENDJE TE AK."
-    },
-    {
-      "title": "KRPP | Blog",
-      "url": "https://krpp.rks-gov.net/",
-      "snippet": "Më 1 dhe 2 shtator 2026, përfaqësuesit e KRPP-së, Avni Sahiti, Anëtar i Bordit, dhe Agron Ibishi, Ekspert i Lartë i Tekn... Sot, më 25 …"
-    }
-  ]
+  "sources": []
 }

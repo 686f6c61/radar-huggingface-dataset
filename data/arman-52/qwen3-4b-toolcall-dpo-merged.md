@@ -2,98 +2,99 @@
 
 ## Resumen
 
-arman-52/qwen3-4b-toolcall-dpo-merged es un ajuste fino del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario arman-52, orientado especificamente a la generacion de llamadas a herramientas (tool calling) con salida JSON estricta conforme a esquemas y a la abstencion determinista cuando ninguna herramienta disponible puede satisfacer la peticion. El modelo parte de la arquitectura transformer densa de Qwen3 con 4.022.468.096 parametros y se distribuye bajo licencia Apache 2.0 en formato safetensors, con un repositorio de 8,1 GB.
+arman-52/qwen3-4b-toolcall-dpo-merged es un ajuste fino del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario arman-52, orientado de forma especifica a la generacion de llamadas a herramientas (tool calling) en formato JSON estricto y a la abstencion controlada cuando ninguna herramienta disponible puede satisfacer la peticion del usuario. El modelo parte de la arquitectura transformer densa de Qwen3 con 4.022.468.096 parametros totales y hereda la ventana de contexto de su base, aunque el autor declara que el entrenamiento se realizo sobre secuencias de hasta 2.048 tokens y que la optimizacion esta pensada para tool calling en ingles hasta 4K de contexto.
 
-El problema que aborda es la fiabilidad de la salida estructurada en pipelines de agentes: en lugar de generar texto libre que luego hay que parsear, el modelo emite directamente un objeto JSON con la clave `tool_calls` o un objeto vacio cuando procede abstenerse. Para ello se aplico un pipeline de post-entrenamiento en dos etapas: QLoRA SFT sobre 6.000 ejemplos validados contra esquema del dataset Salesforce/xlam-function-calling-60k (con un 20% de prompts negativos de abstencion) y posterior DPO sobre pares de preferencia minados de los fallos del SFT en una particion de validacion de 1.200 ejemplos.
+La relevancia del modelo reside en su pipeline de post-entrenamiento en dos etapas: un ajuste supervisado con QLoRA (rango 16 sobre todas las capas lineales) seguido de una optimizacion por preferencias directas (DPO) sobre pares construidos a partir de fallos reales del modelo en la etapa anterior. El autor publica una evaluacion determinista sobre 200 casos congelados que separa llamadas positivas de casos de abstencion, lo que permite medir no solo la validez sintactica del JSON sino tambien la precision del nombre de herramienta y de los argumentos.
 
-Es relevante ahora porque los flujos de agentes exigen tasas altas de validez de esquema y bajas tasas de falsos positivos en invocaciones de herramientas. El autor publica una evaluacion determinista sobre 200 casos congelados y libres de contaminacion (160 llamadas positivas simples, multiples y anidadas, mas 40 casos de abstencion) que permite comparar el ajuste frente al modelo base en cero y tres ejemplos. El modelo solo declara soporte de ingles.
+Se distribuye con licencia Apache 2.0, en formato safetensors y pesos BF16 fusionados (repo de 8,1 GB), y esta etiquetado para uso con transformers y text-generation-inference. Es un modelo pequeno y desplegable en hardware de consumo, lo que lo hace util como componente especializado dentro de pipelines de agentes que necesitan salidas estructuradas fiables sin recurrir a modelos de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), ajustado con QLoRA y DPO |
+| Arquitectura | Transformer denso (familia Qwen3), ajuste fino del base Qwen/Qwen3-4B-Instruct-2507 |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 con doble cuantizacion y computo en bfloat16; pesos publicados en safetensors (BF16 presumiblemente, no confirmado) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No especificada en la model card; el autor indica optimizacion para tool calling hasta 4K de contexto y entrenamiento con max_seq_length=2048 |
+| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 con doble cuantizacion (bitsandbytes); pesos publicados en BF16; el autor reporta evaluacion de una variante AWQ W4A16 |
+| Idiomas soportados | Ingles (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers); compatible con text-generation-inference |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3-4B-Instruct-2507. El post-entrenamiento se realizo en dos etapas sobre esa base. La primera etapa consistio en un QLoRA SFT con rango 16 y `lora_alpha=32`, `lora_dropout=0.05`, aplicado a todas las capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), con schedule coseno, learning rate 2e-4 y empaquetado de secuencias a `max_seq_length=1536`. El conjunto de entrenamiento fueron 6.000 ejemplos del dataset Salesforce/xlam-function-calling-60k validados contra esquema, de los cuales un 20% eran prompts negativos o de abstencion.
+El modelo es un transformer denso de la familia Qwen3 con 4.022 millones de parametros, derivado del checkpoint instruct Qwen/Qwen3-4B-Instruct-2507. El post-entrenamiento se realizo en dos etapas. La primera consistio en un ajuste supervisado con QLoRA: cuantizacion 4-bit NF4 con doble cuantizacion y computo en bfloat16, LoRA de rango 16 con alpha 32 y dropout 0,05 aplicado a todas las capas lineales (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj), programacion coseno con tasa de aprendizaje 2e-4, warmup del 5 por ciento, empaquetado de secuencias y longitud maxima de 2.048 tokens. El conjunto de entrenamiento se compuso de ejemplos de tool calling validados contra esquema, con un 20 por ciento de prompts negativos orientados a la abstencion.
 
-La segunda etapa aplico DPO sobre pares `{prompt, chosen, rejected}` extraidos de los casos de fallo del checkpoint SFT en una particion de validacion retenida de 1.200 ejemplos: errores de sintaxis, violaciones de esquema, argumentos requeridos ausentes e invocaciones falsas positivas en prompts de abstencion. La configuracion de DPO fue `beta=0.1`, learning rate coseno 5e-6 y modelo de referencia igual al checkpoint SFT. El entrenamiento uso cuantizacion 4-bit NF4 con `bitsandbytes` y doble cuantizacion, con `bfloat16` como dtype de computo. No se documentan innovaciones de decodificacion especulativa ni mecanismos de atencion alternativos.
+La segunda etapa aplico DPO con beta 0,1, tasa de aprendizaje coseno de 5e-6, warmup del 10 por ciento y el checkpoint SFT como modelo de referencia. Los pares de preferencia se extrajeron de fallos reales del modelo SFT sobre una particion de validacion reservada: errores de sintaxis, violaciones de esquema, argumentos requeridos ausentes e invocaciones falsas positivas en prompts de abstencion. El entrenamiento se ejecuto en Hugging Face Jobs con instancias a10g-large y l40sx1 y un presupuesto declarado de aproximadamente 10 dolares. El contrato de salida es JSON crudo con una lista `tool_calls`, cada una con `name` y `arguments`, y una lista vacia como respuesta determinista de abstencion.
 
 ## Capacidades
 
-- Generacion de llamadas a herramientas en JSON crudo conforme al contrato `{"tool_calls": [{"name": ..., "arguments": {...}}]}`.
-- Soporte de llamadas simples, multiples y anidadas dentro de una misma respuesta.
-- Abstencion determinista: devuelve `{"tool_calls": []}` cuando ninguna herramienta proporcionada puede resolver la peticion.
-- Cumplimiento estricto de JSON Schema sobre los argumentos de cada herramienta.
-- Generacion de texto conversacional heredada del modelo base Qwen3-4B-Instruct-2507.
-- Capacidad de seguir instrucciones y plantillas de herramientas inyectadas en el prompt.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Generacion de llamadas a herramientas en JSON conforme a JSON Schema, incluyendo llamadas simples, multiples y anidadas.
+- Abstencion determinista: devuelve `{"tool_calls": []}` cuando ninguna herramienta disponible puede resolver la peticion.
+- Salida estructurada estricta, sin envoltorios en texto libre, pensada para parseo directo con `jsonschema` u otros validadores.
+- Soporte de function calling y tool calling en el sentido de seleccion de herramienta y construccion de argumentos a partir de la peticion del usuario y del esquema proporcionado.
+- Razonamiento multi-paso limitado: el modelo emite la llamada, pero la orquestacion de agentes y la reinyeccion de resultados recae en el sistema anfitrion.
+- Capacidades multilingues: solo ingles declarado; no se documenta soporte de otros idiomas.
+- Capacidades heredadas del base Qwen3-4B-Instruct-2507 (generacion de texto general, codigo y matematicas) no se evaluan ni se garantizan especificamente en esta ficha.
 
 ## Casos de uso
 
-- Orquestacion de agentes con herramientas: el modelo emite directamente el objeto `tool_calls` que un runtime de agentes puede parsear sin capa intermedia de extraccion, reduciendo errores de formato en produccion.
-- Enrutamiento de peticiones a APIs internas: dado un catalogo de funciones descrito en JSON Schema, el modelo selecciona la funcion correcta y rellena los argumentos, lo que permite construir un despachador de APIs basado en lenguaje natural.
-- Atencion al cliente con backend de acciones: el modelo decide entre responder en texto o invocar funciones como consulta de pedido, cancelacion o escalado, y se abstiene cuando la peticion queda fuera del catalogo de herramientas.
-- Automatizacion de flujos RPA y back-office: traduccion de instrucciones en lenguaje natural a llamadas estructuradas a sistemas legacy expuestos como funciones, con validacion de esquema previa a la ejecucion.
-- Evaluacion y test de pipelines de tool calling: al incluir un contrato de salida fijo y casos de abstencion, sirve como componente de referencia para comparar tasas de validez de esquema en suites de evaluacion internas.
-- Despliegue en entornos con recursos limitados: con 4.022 millones de parametros, es viable en una unica GPU consumer para prototipos de agentes y demos interactivas.
-- Extraccion de parametros estructurados: conversion de texto libre en argumentos tipados para formularios o bases de datos, apoyandose en la validacion contra esquema.
+- Orquestacion de agentes con herramientas externas: el modelo recibe la definicion de herramientas en JSON Schema y la peticion del usuario, y devuelve la llamada estructurada lista para ejecutar; su entrenamiento con negativos reduce las invocaciones espurias en produccion.
+- Enrutamiento de peticiones a APIs internas: en un backend de atencion al cliente, el modelo selecciona entre endpoints como consulta de pedido, cambio de direccion o devolucion, y rellena los argumentos requeridos sin post-procesado de texto libre.
+- Automatizacion de flujos RPA: integrado en un pipeline que valida la salida con `jsonschema` antes de disparar acciones sobre sistemas corporativos, con umbral de revision humana para llamadas de bajo riesgo.
+- Asistentes de consola o CLI: el modelo traduce lenguaje natural a comandos de herramientas del sistema, con abstencion cuando la peticion queda fuera del conjunto de herramientas declarado.
+- Evaluacion y generacion de datos sinteticos de tool calling: su contrato de salida fijo y su comportamiento de abstencion lo hacen util como generador de ejemplos etiquetados para entrenar o validar otros sistemas.
+- Componente especializado en pipelines compuestos: se puede usar como submodelo de bajo coste para la fase de seleccion de herramienta, delegando la generacion de lenguaje natural a un modelo mayor, lo que reduce latencia y coste por consulta.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 4B en BF16, cabe en una unica GPU de consumo y permite servir tool calling en local o en el borde sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion determinista del autor sobre 200 casos congelados (160 llamadas positivas simples, multiples y anidadas; 40 casos de abstencion), excluidos de SFT y DPO:
+Resultados publicados por el autor sobre un benchmark determinista congelado de 200 casos (160 llamadas positivas simples, multiples y anidadas, mas 40 casos de abstencion), excluidos de SFT y DPO:
 
-| Checkpoint | JSON valido (%) | Esquema valido (%) | Precision nombre herramienta (%) | F1 claves de argumento (%) | F1 valores de argumento (%) | Precision abstencion (%) | Exact match global (%) |
+| Etapa / checkpoint | JSON valido (%) | Esquema valido (%) | Nombre de herramienta (%) | F1 claves de argumento (%) | F1 valores de argumento (%) | Abstencion (%) | Exact match global (%) |
 |---|---|---|---|---|---|---|---|
-| Qwen/Qwen3-4B-Instruct-2507 (zero-shot) | 99,5 | 99,5 | 96,9 | 81,9 | 81,9 | 100,0 | 85,5 |
-| Qwen/Qwen3-4B-Instruct-2507 (3-shot) | 100,0 | 100,0 | 97,5 | 83,1 | 83,1 | 100,0 | 86,5 |
-| QLoRA SFT (BF16) | 100,0 | 99,5 | 96,9 | 82,5 | 82,5 | 100,0 | 86,0 |
+| Qwen/Qwen3-4B-Instruct-2507 (zero-shot) | 99,5 | 99,5 | 96,9 | 95,9 | 90,2 | 100,0 | 86,0 |
+| Qwen/Qwen3-4B-Instruct-2507 (3-shot) | 100,0 | 100,0 | 97,5 | 95,7 | 90,9 | 100,0 | 86,5 |
+| QLoRA SFT (BF16) | 100,0 | 99,5 | 96,9 | 96,0 | 91,4 | 100,0 | 86,5 |
+| QLoRA SFT + DPO (BF16) | 100,0 | 99,5 | 96,9 | 96,0 | 91,4 | 100,0 | 86,5 |
+| SFT + DPO (AWQ W4A16 via vLLM) | 98,0 | 97,5 | 91,2 | 90,6 | 86,7 | 100,0 | 82,0 |
 
-La model card no publica la fila correspondiente al checkpoint final tras DPO ni resultados en benchmarks estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 8-9 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 12-16 GB para contexto moderado.
-- VRAM estimada en cuantizacion 8-bit: aproximadamente 4-5 GB de pesos.
-- VRAM estimada en cuantizacion 4-bit: aproximadamente 2,5-3 GB de pesos, con margen adicional para cache KV.
-- GPU recomendadas: A100 40/80 GB, H100 para despliegues de alta concurrencia; RTX 4090, RTX 3090, L40S y A10G para inferencia en BF16 con una sola GPU.
-- GPU consumer: cabe en RTX 4090 y RTX 3090 en BF16; en RTX 4070/4080 y GPUs de 12-16 GB es recomendable cuantizar a 8-bit o 4-bit.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp y Ollama no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda entre 10 y 12 GB para contextos moderados.
+- Cuantizacion de 4 bits (AWQ W4A16 o similar): alrededor de 2,5 a 3 GB de pesos, con margen adicional para cache KV.
+- GPU recomendadas: A100 o H100 para servicio de alta concurrencia; L40S y A10G son suficientes para despliegue de una sola instancia; RTX 4090, RTX 3090 y RTX 4080 cubren inferencia en BF16 o cuantizada.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion de 4 bits, y en tarjetas de 12 a 16 GB en BF16.
+- Opciones de despliegue: transformers, text-generation-inference (el repo esta etiquetado como compatible con endpoints), vLLM (el autor evaluo la variante AWQ con vLLM), llama.cpp y Ollama mediante conversion a GGUF (no se publican pesos GGUF en el repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| arman-52/qwen3-4b-toolcall-dpo-merged | 4.022 millones | no disponible | Tool calling JSON estricto + abstencion (SFT + DPO) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 | 4.022 millones (base) | no disponible | Instruccion general | Apache 2.0 | Hugging Face |
-| Alternativas especificas de tool calling de 3-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| arman-52/qwen3-4b-toolcall-dpo-merged | 4,02B | Optimizado hasta 4K (entrenamiento a 2048) | Tool calling JSON estricto con abstencion | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,02B | No disponible en la informacion proporcionada | Instruct generalista, tool calling no especializado | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en tool calling de ~4B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion directa con el modelo base muestra una mejora marginal en exact match global (86,0% frente a 85,5% zero-shot y 86,5% en 3-shot) en la etapa SFT publicada, con precision de abstencion identica al 100%. No se dispone de datos del checkpoint final DPO ni de comparaciones con otros ajustes de tool calling en la informacion proporcionada.
+La comparacion directa con el base muestra una mejora marginal en exact match global (86,5 frente a 86,0 en zero-shot) y en F1 de valores de argumento (91,4 frente a 90,2), con un comportamiento de abstencion identico al 100 por cien en ambos casos.
 
 ## Limitaciones y advertencias
 
-- La model card solo publica metricas de la etapa SFT; no hay resultados del checkpoint final tras DPO, por lo que la mejora atribuible a la segunda etapa no esta cuantificada.
-- El benchmark de evaluacion es propio del autor (200 casos) y no ha sido validado de forma independiente.
-- Soporte declarado unicamente de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- El modelo esta entrenado para un contrato de salida muy concreto (`tool_calls` con `name` y `arguments`); usarlo fuera de ese formato puede degradar la calidad.
-- Riesgo de alucinacion en la seleccion de herramienta o en los valores de argumentos cuando el catalogo de funciones es ambiguo o muy extenso.
-- Riesgo de falsos positivos en invocaciones cuando la peticion no encaja claramente en ninguna herramienta, aunque el entrenamiento incluyo ejemplos de abstencion.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones y avisos del modelo base Qwen3-4B-Instruct-2507.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en produccion ni validacion de la comunidad.
-- No se documenta la longitud de contexto efectiva del ajuste; el entrenamiento uso secuencias de hasta 1.536 tokens, lo que puede limitar el rendimiento con catalogos de herramientas muy largos.
+- El modelo esta optimizado exclusivamente para ingles; no se documenta ni se garantiza comportamiento en castellano u otros idiomas.
+- La ventana de contexto efectiva para tool calling se declara hasta 4K, aunque el entrenamiento se realizo con secuencias de 2.048 tokens; esquemas y prompts mas largos pueden degradar la precision.
+- El autor recomienda validar las salidas con `jsonschema` en produccion y aplicar un umbral de revision humana para llamadas de alto riesgo o de baja confianza.
+- Riesgo de alucinacion en nombres de herramienta o argumentos cuando el esquema es ambiguo o el prompt se aleja de la distribucion de entrenamiento; la evaluacion publicada no cubre dominios fuera del benchmark congelado.
+- La ganancia frente al modelo base es pequena en el benchmark publicado; la mejora principal es la consistencia del formato y la abstencion, no un salto general de capacidad.
+- La cuantizacion AWQ W4A16 reduce el exact match global del 86,5 al 82,0 por cien, por lo que conviene validar la variante cuantizada antes de desplegarla.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar el base, es previsible que arrastre los sesgos de su corpus de entrenamiento, no documentados aqui.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantias ni soporte del autor; el repo tiene 95 descargas y 0 likes, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arman-52/qwen3-4b-toolcall-dpo-merged
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de entrenamiento SFT: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
+- Repositorio de TRL (mencionado en las etiquetas): https://github.com/huggingface/trl
+- Repositorio de bitsandbytes (cuantizacion de entrenamiento): https://github.com/bitsandbytes-foundation/bitsandbytes
+- vLLM (evaluacion de la variante AWQ): https://github.com/vllm-project/vllm

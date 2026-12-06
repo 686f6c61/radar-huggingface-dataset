@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Opusculum-1.5B es un modelo de generacion de texto de tipo decoder-only derivado de Qwen2.5-1.5B mediante un ajuste fino supervisado (SFT) sobre un conjunto de datasets orientados a rol conversacional, escritura creativa y datos de instruccion sin restricciones de rechazo. Lo publica el usuario Stoned-Code en Hugging Face bajo licencia Apache 2.0 y esta pensado para generacion de texto conversacional en ingles.
+Opusculum-1.5B es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B, desarrollado por el usuario Stoned-Code. Se trata de un modelo de generacion de texto de 1.543.714.304 parametros (aproximadamente 1,5 mil millones) construido sobre la arquitectura Qwen2, y entrenado especificamente con los mismos conjuntos de datos empleados para entrenar anthracite-org/magnum-v4-9b, un modelo orientado a escritura creativa, roleplay e instrucciones. El objetivo declarado es replicar el comportamiento de un modelo mayor (9B) en un formato mucho mas pequeno y ligero.
 
-El modelo parte de la version cuantizada en 4 bits de Qwen2.5-1.5B publicada por Unsloth (`unsloth/Qwen2.5-1.5B-bnb-4bit`) y reutiliza los datasets empleados en el entrenamiento de `anthracite-org/magnum-v4-9b`, un modelo de rol de mayor tamano. Con 1.543.714.304 parametros y un repositorio de 7,6 GB, se posiciona como una alternativa ligera para experimentacion en entornos con recursos limitados.
+El modelo parte de la version cuantizada en 4 bits de Qwen2.5-1.5B publicada por Unsloth (unsloth/Qwen2.5-1.5B-bnb-4bit) y se entrena mediante un proceso descrito como "full finetune", aunque la configuracion proporcionada incluye parametros de LoRA (r=16, alpha=16), lo que sugiere que el entrenamiento efectivo empleo adaptadores LoRA sobre la base cuantizada. El entrenamiento se realizo en una unica GPU consumer (RTX 5060 Ti de 16 GB), con una longitud maxima de secuencia de 8192 tokens, tres epocas y empaquetado de secuencias.
 
-Su relevancia es limitada: el modelo no registra descargas ni interacciones en el momento de la ficha, no incluye resultados de benchmarks ni documentacion tecnica detallada sobre el proceso de entrenamiento. La model card se limita a declarar el modelo base y la lista de datasets.
+Su relevancia radica en que demuestra la viabilidad de especializar modelos pequenos de 1,5B para tareas de escritura y conversacion con datasets curados de alta calidad, con un coste de hardware muy bajo. La licencia Apache 2.0 facilita su reutilizacion, aunque el modelo solo declara soporte para ingles y cuenta con un numero muy reducido de descargas y likes en el momento de la ficha, lo que indica una adopcion incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only), segun el tag `qwen2` |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B soporta 32.768 tokens, dato no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible en la model card; el modelo base de partida esta en 4 bits (bitsandbytes) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (longitud de entrenamiento declarada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo base es bnb-4bit) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Qwen2, un transformer decoder-only con atencion causal estandar, heredada del modelo base Qwen2.5-1.5B. El ajuste se realizo sobre la variante cuantizada en 4 bits de Unsloth, lo que implica que el entrenamiento partio de pesos con cuantizacion bitsandbytes de 4 bits; no se especifica si los pesos finales se consolidaron en precision completa o se mantuvieron en un formato cuantizado.
+El modelo emplea la arquitectura Qwen2, un transformer decoder-only con atencion causal estandar, mecanismos de atencion con query/key/value y capas de feed-forward con activacion SwiGLU, tal como corresponde a la familia Qwen2.5. El modelo base es la version de 1,5 mil millones de parametros de Qwen2.5, distribuida por Unsloth en cuantizacion de 4 bits (bnb-4bit).
 
-El autor no documenta el numero de tokens de entrenamiento, la composicion exacta del dataset, la receta de hiperparametros ni si se aplicaron fases de RLHF o DPO. Los datasets declarados son: `Stoned-Code/magnum-v4`, `Delta-Vector/Hydrus-Claude-Instruct-5K`, `anthracite-org/kalo-opus-instruct-22k-no-refusal`, `Epiculous/SynthRP-Gens-v1.1-Filtered-n-Cleaned`, `lodrick-the-lafted/kalo-opus-instruct-3k-filtered`, `anthracite-org/nopm_claude_writing_fixed`, `Epiculous/Synthstruct-Gens-v1.1-Filtered-n-Cleaned`, `anthracite-org/kalo_opus_misc_240827` y `anthracite-org/kalo_misc_part2`. Estos conjuntos estan orientados a rol, escritura creativa e instrucciones sin rechazo, y coinciden con los usados para entrenar `anthracite-org/magnum-v4-9b`. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
+El entrenamiento se realizo con los datasets utilizados para anthracite-org/magnum-v4-9b, entre los que se incluyen colecciones orientadas a instrucciones, escritura creativa y roleplay: Stoned-Code/magnum-v4, Delta-Vector/Hydrus-Claude-Instruct-5K, anthracite-org/kalo-opus-instruct-22k-no-refusal, Epiculous/SynthRP-Gens-v1.1-Filtered-n-Cleaned, lodrick-the-lafted/kalo-opus-instruct-3k-filtered, anthracite-org/nopm_claude_writing_fixed, Epiculous/Synthstruct-Gens-v1.1-Filtered-n-Cleaned, anthracite-org/kalo_opus_misc_240827 y anthracite-org/kalo_misc_part2. La configuracion declara 3 epocas, learning rate de 2e-5, batch size efectivo de 8 (2 x 4 pasos de acumulacion), empaquetado de secuencias, entrenamiento sobre completions (train_on_completions), gradient checkpointing de Unsloth, optimizador adamw_bnb_8bit y scheduler coseno. Aunque el autor lo describe como "full finetune", la configuracion incluye parametros LoRA (r=16, alpha=16, dropout 0, modulos q/k/v/o/gate/up/down), sin rslora, loftq ni dora. No se especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con enfasis en dialogos multi-turno.
-- Generacion creativa y escritura de ficcion, derivada de los datasets de rol y escritura incluidos en el entrenamiento.
-- Respuesta a instrucciones en formato instruct, segun los datasets de tipo instruct/chat empleados.
-- Comportamiento sin rechazo en determinados dominios, por la inclusion de `kalo-opus-instruct-22k-no-refusal`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generacion de texto conversacional multi-turno, orientada a instrucciones.
+- Escritura creativa y narrativa, incluyendo roleplay y ficcion, gracias al entrenamiento sobre datasets tipo magnum y kalo.
+- Seguimiento de instrucciones en ingles.
+- Generacion de codigo y matematicas basicas, heredadas del modelo base Qwen2.5 (no reforzadas especificamente en este fine-tune).
+- Soporte de tool calling y function calling: heredado teoricamente de Qwen2.5, aunque no se documenta ni se garantiza tras el fine-tune.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno con un coste computacional bajo, adecuado para pruebas de concepto en local antes de escalar a modelos mayores.
-- Generacion de ficcion y narrativa interactiva: los datasets de rol y escritura creativa del entrenamiento lo orientan a la produccion de texto narrativo y dialogos de personajes.
-- Experimentacion academica sobre ajuste fino: sirve como punto de partida reproducible para estudiar el efecto de datasets de rol sobre un modelo base pequeno.
-- Generacion de datos sinteticos de dialogo: puede emplearse para producir conversaciones de entrenamiento o evaluacion en pipelines de data augmentation.
-- Despliegue en entornos con recursos limitados: con 1,5B parametros cabe en GPU de consumo y permite inferencia en CPU mediante cuantizacion GGUF, aunque el autor no publica estos artefactos.
-- Evaluacion comparativa de tecnicas de cuantizacion: el modelo base ya parte de una variante en 4 bits, lo que permite analizar la degradacion respecto al modelo original en tareas de generacion.
-- Chatbot de rol para investigacion sobre seguridad y alineacion: su comportamiento sin rechazo en ciertos dominios lo hace util para estudiar respuestas no filtradas en entornos controlados.
+- Generacion de ficcion y narrativa corta: el modelo se entrena sobre datasets de escritura creativa (nopm_claude_writing_fixed, magnum-v4), por lo que es adecuado para redactar relatos, dialogos y escenas con estilo consistente en ingles.
+- Roleplay y personajes conversacionales: los datasets SynthRP-Gens y kalo-opus estan orientados a conversaciones de rol, lo que permite construir chatbots de personajes con contextos de hasta 8192 tokens.
+- Asistente de escritura en local: al caber en GPUs consumer, puede desplegarse en un portatil o equipo de escritorio para ayudar a redactar y reescribir textos sin conexion.
+- Prototipado rapido de aplicaciones conversacionales: su tamano reducido permite iterar rapidamente en entornos de desarrollo con recursos limitados antes de escalar a modelos mayores.
+- Generacion de datos sinteticos de texto: puede producir ejemplos conversacionales o narrativos para aumentar datasets de entrenamiento en ingles.
+- Filtrado y reescritura de instrucciones: util para tareas de transformacion de texto (resumir, parafrasear, reformatear) en pipelines de procesamiento por lotes.
+- Educacion y demostraciones: sirve para ensenar tecnicas de fine-tuning y despliegue de LLM en hardware asequible.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos (1,54B parametros x 2 bytes), mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 1,6 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 0,9-1 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para FP16 con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son suficientes y en la mayoria de casos sobredimensionadas.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas con 8 GB o mas; tambien es viable en CPU.
-- Opciones de despliegue: transformers, vLLM, TGI y llama.cpp/Ollama previa conversion a GGUF (el autor no publica artefactos GGUF).
+- VRAM estimada para inferencia: aproximadamente 3 GB en cuantizacion de 4 bits (el modelo base ya se distribuye en bnb-4bit), en torno a 3,1 GB en FP16 para los 1,54B parametros, y alrededor de 6 GB si se carga en FP32.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizacion de 4 bits; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 6 GB o mas; el autor entreno en una RTX 5060 Ti de 16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM, Text Generation Inference (TGI) y transformers con bitsandbytes.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Opusculum-1.5B | 1,54B | no disponible | Apache 2.0 | en | Ajuste de rol sobre Qwen2.5-1.5B; sin benchmarks publicados |
-| Qwen2.5-1.5B (base) | 1,54B | 32.768 tokens (segun documentacion del modelo base) | Apache 2.0 | multilingue | Modelo base original, con benchmarks publicados por el autor |
-| anthracite-org/magnum-v4-9b | 9B (aprox.) | no disponible | no disponible | en | Modelo de rol del que se reutilizan los datasets; mayor tamano |
-
-La comparacion con alternativas de la misma categoria queda limitada por la ausencia de datos de rendimiento del modelo evaluado. El modelo base Qwen2.5-1.5B constituye la referencia natural para medir el efecto del ajuste fino.
+| Opusculum-1.5B | 1,54B | 8192 | Apache 2.0 | Hugging Face | Fine-tune de Qwen2.5-1.5B sobre datasets de magnum-v4 |
+| Qwen2.5-1.5B | 1,54B | 32768 (modelo base) | Apache 2.0 | Hugging Face | Modelo base generalista, multilingue |
+| anthracite-org/magnum-v4-9b | 9B | no disponible | no disponible | Hugging Face | Modelo de referencia cuyos datos se reutilizan aqui |
+| SmolLM2-1.7B | 1,7B | 8192 | Apache 2.0 | Hugging Face | Alternativa pequena generalista |
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo, toxicidad o alucinacion; el modelo incluye datasets "no-refusal", lo que puede producir respuestas sin filtros de seguridad en dominios sensibles.
-- Riesgo de alucinacion inherente a un modelo de 1,5B parametros, especialmente en tareas de conocimiento factual y razonamiento complejo.
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- La longitud de contexto efectiva no esta documentada para este ajuste; no debe asumirse la del modelo base sin verificacion.
-- Aunque la licencia es Apache 2.0, los datasets de entrenamiento pueden tener sus propias condiciones de uso; conviene revisarlas antes de un despliegue comercial.
-- El modelo no registra descargas ni validacion por parte de la comunidad; no hay evidencia independiente de su calidad.
-- El entrenamiento partio de pesos cuantizados en 4 bits, lo que puede introducir degradacion adicional respecto al modelo base en precision completa.
-- No se publican artefactos GGUF ni cuantizaciones alternativas, lo que limita el despliegue en CPU sin trabajo adicional.
+- El modelo solo declara soporte para ingles; su rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Riesgo de alucinacion inherente a un modelo de 1,5B: puede inventar hechos, citas o datos con facilidad.
+- Sesgos conocidos: los datasets de roleplay e instrucciones sin filtro de rechazo (kalo-opus-instruct-22k-no-refusal) pueden producir contenido sesgado o inapropiado; se debe moderar la salida en produccion.
+- La model card no documenta evaluaciones de seguridad, alineacion ni filtros de contenido.
+- Aunque la licencia es Apache 2.0, conviene revisar las licencias de los datasets de entrenamiento, algunos de ellos derivados de datos generados por modelos propietarios.
+- El proceso de entrenamiento mezcla la descripcion de "full finetune" con parametros LoRA, lo que genera incertidumbre sobre la naturaleza exacta del ajuste y su reproducibilidad.
+- El numero de descargas y likes es muy bajo, por lo que no hay validacion comunitaria extensa de su calidad.
+- El contexto efectivo puede degradarse mas alla de los 8192 tokens usados en entrenamiento, aunque el modelo base soporte ventanas mayores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Stoned-Code/Opusculum-1.5B
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-bnb-4bit
-- Modelo de referencia de los datasets: https://huggingface.co/anthracite-org/magnum-v4-9b
+- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen2.5-1.5B-bnb-4bit
+- Modelo de referencia de los datos: https://huggingface.co/anthracite-org/magnum-v4-9b
 - Dataset Stoned-Code/magnum-v4: https://huggingface.co/datasets/Stoned-Code/magnum-v4
 - Dataset Delta-Vector/Hydrus-Claude-Instruct-5K: https://huggingface.co/datasets/Delta-Vector/Hydrus-Claude-Instruct-5K
 - Dataset anthracite-org/kalo-opus-instruct-22k-no-refusal: https://huggingface.co/datasets/anthracite-org/kalo-opus-instruct-22k-no-refusal

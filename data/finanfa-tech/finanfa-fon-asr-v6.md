@@ -2,102 +2,103 @@
 
 ## Resumen
 
-finanfa-fon-asr-v6 es un modelo de reconocimiento automático del habla (ASR) especializado en fon (fɔngbè), una lengua gbe hablada principalmente en Benín. Lo desarrolla Finanfa Tech (AWADEME Ronaldo) como un ajuste fino de openai/whisper-small, posteriormente convertido a CTranslate2 en precisión int8 para su uso con faster-whisper. La versión 6 parte de la v5 y duplica los datos de entrenamiento hasta las 25 horas de audio transcrito, con el objetivo de mejorar la transcripción tonal de una lengua de bajos recursos.
+finanfa-fon-asr-v6 es un modelo de reconocimiento automático del habla (ASR) especializado en fon (fɔngbè), una lengua del grupo gbe hablada principalmente en Benín. Lo desarrolla Finanfa Tech (AWADEME Ronaldo) partiendo de openai/whisper-small, afinado sobre el corpus J'aime Ma Langue y convertido a CTranslate2 en cuantización int8, lo que reduce el peso del repositorio a unos 0,2 GB.
 
-El modelo aborda un problema concreto: Whisper no incluye el fon entre sus lenguas de decodificación, por lo que el ajuste fino debe realizarse forzando el token de idioma francés durante la inferencia. La salida conserva los diacríticos tonales, algo crítico en fon, donde el tono es fonémico. Con 0,2 GB de repositorio y pesos cuantizados a int8 (248 MB), está pensado para despliegue ligero en CPU.
+La relevancia del modelo está en que el fon no figura entre las lenguas soportadas nativamente por Whisper. El autor resuelve esto forzando el token de idioma francés durante la decodificación, de modo que el modelo transcribe fon pese a que esa lengua no esté en la lista oficial. La versión 6 duplica los datos de entrenamiento respecto a la v5 (de 5.962 a 11.846 enunciados, 25 horas) y mejora el WER con tonos del 31,8 % al 29,7 % en precisión completa y al 31,6 % en la versión int8 publicada.
 
-La relevancia actual radica en su carácter de recurso lingüístico abierto para una lengua con escasa representación tecnológica, publicado bajo CC-BY-SA-4.0 y entrenado sobre el corpus JML-fon-speech-v1. No obstante, sus métricas de error (WER del 29,7 % con tonos en precisión completa) limitan su uso a tareas de transcripción asistida y no a decisiones automatizadas críticas.
+Se trata de un modelo pequeño y ligero, pensado para inferencia en CPU, con soporte explícito de los tonos del fon (diacríticos Unicode) y una licencia CC-BY-SA-4.0 heredada del corpus de entrenamiento. No es un modelo de propósito general: es una herramienta vertical para digitalización y transcripción de una lengua de bajos recursos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper-small), convertido a CTranslate2 |
-| Parámetros totales | no disponible (heredados de openai/whisper-small; el repositorio no declara cifra) |
+| Parámetros totales | no disponible (Whisper-small tiene ~244 M en su forma original) |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | audio de hasta 30 segundos por segmento; sin horodatización |
-| Tipos de cuantización | int8 (CTranslate2); pesos en precisión completa conservados en privado |
+| Longitud de contexto | 30 segundos de audio por segmento (ventana nativa de Whisper) |
+| Tipos de cuantización | int8 (versión publicada); precisión completa no publicada (pesos en privado) |
 | Idiomas soportados | fon (fɔngbè); decodificación forzada con token de idioma francés |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | CTranslate2 (modelo convertido para faster-whisper) |
+| Formato de pesos | CTranslate2 (modelo convertido); pesos sin cuantizar no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Whisper-small ajustado (fine-tuning) y después convertido a CTranslate2 en int8. Whisper emplea una arquitectura transformer encoder-decoder con atención estándar; el ajuste se realizó sobre la v5, que a su vez deriva de la v4 (Whisper-small afinado sobre 7 732 ejemplos de fon). El entrenamiento usó 11 846 enunciados (25,0 horas, 368 hablantes) del subconjunto JML-fon-speech-v1, aproximadamente el 19 % del texto transcrito del corpus, excluyendo hablantes y textos de test y validación.
+El modelo es un Whisper-small afinado, es decir, un transformer encoder-decoder con atención estándar y procesamiento de audio en ventanas de 30 segundos a 16 kHz mono. Sobre esa base se aplicó un ajuste fino supervisado (no se menciona RLHF ni DPO) partiendo de la versión v5, que a su vez deriva de la v4. El entrenamiento usó 11.846 enunciados (25,0 horas, 368 hablantes) del corpus JML-fon-speech-v1, con transcripciones lingüísticas que conservan los tonos; solo se retiraron las comillas alrededor de nombres y palabras francesas.
 
-Los hiperparámetros fueron: tasa de aprendizaje 5e-6 con decaimiento lineal y 100 pasos de calentamiento, batch de 16, 3 épocas, fp16, semilla 42, sobre una GPU Tesla T4 en Kaggle. Se conservó la mejor época según el WER de validación con tonos. Las transcripciones provienen de lingüistas y mantienen los diacríticos tonales; solo se eliminaron las comillas en nombres y palabras francesas. No se documenta uso de RLHF ni DPO.
+Los hiperparámetros documentados son: tasa de aprendizaje 5e-6 con decaimiento lineal y 100 pasos de calentamiento, batch de 16, 3 épocas, precisión fp16, semilla 42 y una GPU Tesla T4 en Kaggle. El script conserva la mejor época según el WER de validación con tonos. La innovación práctica no está en la arquitectura sino en el flujo de trabajo: afinado sobre una lengua ausente del vocabulario de idiomas de Whisper, decodificación forzada al token francés y conversión a CTranslate2 int8 para despliegue en CPU con pérdida mínima (unos 1,9 puntos de WER con tonos respecto a precisión completa).
 
 ## Capacidades
 
-- Transcripción de voz a texto en fon con preservación de tonos (diacríticos Unicode).
-- Reconocimiento de habla leída grabada por teléfono (condiciones del corpus JML).
-- Procesamiento de segmentos de audio de hasta 30 segundos, en formato 16 kHz mono.
-- Decodificación con beam search (beam_size configurable) mediante CTranslate2.
-- Inferencia en CPU con cuantización int8.
+- Transcripción de voz a texto en fon con conservación de tonos (diacríticos Unicode).
+- Transcripción sin tonos como modo alternativo de evaluación y uso.
+- Reconocimiento de habla leída, grabada en condiciones de teléfono por voluntarios.
+- Inferencia en CPU mediante CTranslate2 con cuantización int8.
+- Decodificación glotona (beam_size=1) y parámetros de generación ajustables (max_length, beam_size).
+- Manejo de segmentos de audio de hasta 30 segundos.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de modo thinking, visión ni audio más allá de la transcripción.
-- Multilingüismo limitado: solo fon; requiere forzar el token de idioma francés para evitar salidas incorrectas.
+- No soporta razonamiento multi-paso ni modo agente.
+- No soporta visión ni audio más allá de la transcripción.
+- No genera marcas de tiempo (timestamps desactivados en el prompt de decodificación).
 
 ## Casos de uso
 
-- Transcripción asistida de entrevistas y encuestas en fon: el modelo genera borradores que un hablante nativo revisa, aprovechando la preservación tonal para reducir el trabajo de corrección en material lingüístico.
-- Documentación de lenguas minoritarias: investigadores pueden transcribir corpus orales grabados con voluntarios y comparar variantes tonales, dado que el modelo conserva diacríticos.
-- Subtitulado de material educativo en fon: para vídeos con locución leída y audio limpio, el modelo puede producir subtítulos preliminares de segmentos cortos.
-- Preservación y archivo digital: digitalización de grabaciones de habla leída para construir bases de datos textuales alineadas con audio.
-- Aplicaciones de accesibilidad en contextos locales: dictado de notas breves en fon en dispositivos sin GPU, gracias a la cuantización int8 y al tamaño reducido (248 MB).
-- Prototipado de asistentes de voz en fon: integración en pipelines de faster-whisper para validar viabilidad antes de invertir en modelos mayores o más datos.
-- Investigación en ASR de bajos recursos: línea base reproducible para experimentos de aumento de datos y ajuste tonal, con métricas WER/CER documentadas.
+- Digitalización de corpus orales en fon: transcripción por lotes de grabaciones etnográficas o lingüísticas para construir archivos textuales buscables, aprovechando que el modelo conserva los tonos y que corre en CPU sin GPU dedicada.
+- Subtitulado de material educativo en fon: procesamiento de lecciones grabadas de menos de 30 segundos por segmento, con revisión humana posterior dado el WER del ~25 % sin tonos.
+- Preservación lingüística: generación de transcripciones base para proyectos de documentación de lenguas gbe, donde el coste de una primera pasada automática reduce el trabajo manual de anotación.
+- Investigación en ASR de bajos recursos: el modelo sirve como línea base reproducible (test de 1.019 enunciados, 120 hablantes no vistos) para comparar técnicas de adaptación de Whisper a lenguas sin token propio.
+- Aplicaciones de accesibilidad en Benín: transcripción de notas de voz en fon para usuarios que prefieren hablar antes que escribir, desplegable en servidores modestos por su tamaño int8 de 248 MB.
+- Preprocesado para traducción: convertir audio en fon a texto que alimente un pipeline de traducción fon-francés, asumiendo revisión humana por la tasa de error.
+- Evaluación comparativa de cuantización: el par v6 precisión completa / v6 int8 permite medir el impacto de int8 en una tarea real de ASR multilingüe de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre un test de 1 019 enunciados y 120 hablantes ausentes del entrenamiento:
+Test de 1.019 enunciados con 120 hablantes ausentes del entrenamiento. Decodificación glotona, texto en minúsculas y sin puntuación.
 
 | Modelo | WER con tonos | WER sin tonos | CER con tonos | CER sin tonos |
 |---|---|---|---|---|
 | v4 | 86,2 % | 63,0 % | 37,6 % | 27,0 % |
 | v5 (precisión completa) | 31,8 % | 25,2 % | 13,6 % | 10,6 % |
 | v6 (precisión completa, no cuantizada) | 29,7 % | 23,1 % | 12,7 % | 9,9 % |
-| v6 int8 (este repositorio) | medición en curso, no disponible | no disponible | no disponible | no disponible |
+| v6 int8 (este repositorio) | 31,6 % | 25,2 % | 15,1 % | 12,4 % |
 
-Validación (521 enunciados, 63 hablantes): 28,4 % con tonos. El autor indica que la cuantización int8 costó aproximadamente 2 puntos de WER en la v5 y que cabe esperar un efecto similar en la v6, sin verificar. Los resultados de v6 en precisión completa se midieron dos veces (29,72 % y 23,05 %; 29,75 % y 23,06 %).
+Validación (521 enunciados, 63 hablantes): 28,4 % de WER con tonos. La cuantización int8 cuesta aproximadamente 1,9 puntos de WER con tonos y 2,1 sin tonos respecto a precisión completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para int8 en CPU; en GPU, el modelo ocupa del orden de 248 MB de pesos más memoria de activaciones, holgadamente por debajo de 2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada; el autor entrenó en Tesla T4.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: CTranslate2 con faster-whisper (formato nativo del repositorio); no se distribuyen pesos en safetensors ni GGUF en este repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no requiere GPU; el modelo int8 pesa 248 MB y está pensado para CPU.
+- GPU recomendadas: no necesarias. El entrenamiento se hizo en una Tesla T4; la inferencia documentada es en CPU.
+- Cabe en cualquier GPU de consumo e incluso en equipos sin GPU dedicada, dado el tamaño reducido del modelo convertido.
+- Opciones de despliegue: CTranslate2 (librería nativa documentada), faster-whisper como ecosistema compatible; no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; la evaluación int8 se realizó en CPU sobre 1.019 enunciados sin reportar tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | WER (fon, con tonos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| finanfa-fon-asr-v6 | Whisper-small (cifra no declarada) | 30 s | fon | CC-BY-SA-4.0 | Hugging Face, CTranslate2 int8 |
-| finanfa-fon-asr-v5 | Whisper-small | 30 s | fon | CC-BY-SA-4.0 | Hugging Face |
-| openai/whisper-small | 244 M (según ficha pública de OpenAI) | 30 s | 99 idiomas (sin fon) | MIT | Hugging Face, múltiples formatos |
+| finanfa-fon-asr-v6 | ~244 M (Whisper-small) | 30 s de audio | 31,6 % (int8) / 29,7 % (fp) | CC-BY-SA-4.0 | Pública en HF |
+| finanfa-fon-asr-v5 | ~244 M (Whisper-small) | 30 s de audio | 31,8 % (fp) | CC-BY-SA-4.0 | Pública en HF |
+| openai/whisper-small | ~244 M | 30 s de audio | no disponible para fon (lengua no soportada) | MIT | Pública en HF |
 
-La comparación con whisper-small original no es directa en rendimiento para fon, ya que este último no soporta la lengua. No se dispone de otros modelos ASR específicos de fon en la información proporcionada.
+No se dispone de datos de otros modelos ASR específicos para fon en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con habla leída grabada por teléfono; el habla espontánea, radio, conversaciones y entornos ruidosos no se han probado y pueden degradar gravemente los resultados.
-- WER con tonos del 29,7 % en precisión completa: aproximadamente uno de cada cuatro o cinco palabras es incorrecto; no debe usarse en solitario para decisiones importantes (salud, derecho, finanzas).
-- Errores frecuentes: tonos mal colocados, segmentación incorrecta de palabras y nombres propios.
-- No se ha verificado si el modelo ha olvidado conocimientos de la v4 sobre sus datos antiguos; no debe considerarse sustituto universal de v4.
+- Entrenado solo con habla leída grabada por teléfono; el habla espontánea, radio, conversaciones y entornos ruidosos no se han probado y el rendimiento puede ser mucho peor.
+- El autor no ha verificado si el modelo ha olvidado lo que la v4 sabía sobre sus datos antiguos; no debe considerarse sustituto universal de v4.
+- Errores frecuentes: tonos mal colocados, palabras unidas o separadas incorrectamente y nombres propios. Aproximadamente uno de cada cuatro palabras es errónea: no apto para decisiones importantes en salud, derecho o finanzas sin revisión humana.
 - Solo procesa segmentos de menos de 30 segundos y no genera marcas de tiempo.
-- Ante silencio o audio en otra lengua, Whisper puede alucinar texto.
-- La versión int8 de este repositorio no ha sido evaluada todavía; su rendimiento real es incierto.
-- Licencia CC-BY-SA-4.0: obliga a atribución a J'aime Ma Langue y a compartir obras derivadas bajo la misma licencia, lo que restringe su uso en productos propietarios.
-- Solo se ha utilizado aproximadamente el 19 % del corpus; el retorno por datos añadidos es decreciente (unos 2 puntos de WER al duplicar datos).
+- Ante silencio o audio en otra lengua, Whisper puede inventar texto (alucinación).
+- La decodificación debe forzar el token de idioma francés; sin él, el modelo puede producir salidas que no sean fon.
+- Licencia CC-BY-SA-4.0: obliga a atribución a J'aime Ma Langue y a compartir las obras derivadas bajo la misma licencia, lo que condiciona el uso comercial.
+- Los pesos sin cuantizar se conservan en privado; solo se distribuye la versión int8.
+- Solo se ha usado aproximadamente el 19 % del corpus JML; el retorno por datos añadidos disminuye (duplicar datos aportó unos 2 puntos de WER) y se desconoce el límite de mejora.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finanfa-tech/finanfa-fon-asr-v6
 - Versión anterior v5: https://huggingface.co/finanfa-tech/finanfa-fon-asr-v5
+- Dataset JML-fon-speech-v1: https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1
+- DOI del corpus: 10.57967/hf/11698
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Dataset: https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1
-- DOI del corpus: https://doi.org/10.57967/hf/11698
 - CTranslate2: https://github.com/OpenNMT/CTranslate2
 - faster-whisper: https://github.com/SYSTRAN/faster-whisper

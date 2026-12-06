@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "all-MiniLM-L6-v2: Free Local Embedding Model Guide 2026",
-      "url": "https://tokenmix.ai/blog/all-minilm-l6-v2-free-local-embedding-guide-2026",
-      "snippet": "all-MiniLM-L6-v2 is a free 384-dim local embedding model. 2026 guide: specs, MTEB benchmarks, vs bge-small and OpenAI, cost, and how to use it."
-    },
-    {
-      "title": "all-minilm-l6-v2-model · PyPI",
-      "url": "https://pypi.org/project/all-minilm-l6-v2-model/",
-      "snippet": "Release files for all-minilm-l6-v2-model 0.1.2 For a detailed explanation of source distributions (sdists) and built distributions (wheels), please see the package formats documentation."
-    }
-  ]
+  "sources": []
 }

@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mbrown-uno/build-unosquare-summarizer-v1 · Hugging Face",
-      "url": "https://huggingface.co/mbrown-uno/build-unosquare-summarizer-v1",
-      "snippet": "The model was fine-tuned on build.unosquare usage data: real Bash, Grep and WebFetch outputs captured from build.unosquare agent sessions, under exactly the prompts the app sends at runtime."
-    },
-    {
-      "title": "mbrown-uno (Mark Brown) - Hugging Face",
-      "url": "https://huggingface.co/mbrown-uno",
-      "snippet": "models1 mbrown-uno/build-unosquare-summarizer-v1 Image-Text-to-Text • 5B•Updated about 8 hours ago"
-    },
-    {
-      "title": "Unosquare Build - AI-Powered Development Platform",
-      "url": "https://build.unosquare-ai.com/",
-      "snippet": "From Concept to Code, Powered by AI Transform the way your team builds software with Spec-Driven Development. Harness multiple AI agents with Human-in-the-Loop control to turn natural language into production-ready code—with Confidence Scoring, automated testing, and comprehensive Plan Reviews."
-    },
-    {
-      "title": "Nearshore Software Development Company - Unosquare",
-      "url": "https://www.unosquare.com/",
-      "snippet": "Nearshore engineering firm unosquare builds production-ready AI, cloud and data systems for financial services, healthcare, media and hi-tech companies."
-    },
-    {
-      "title": "AI & Machine Learning Development Services - Unosquare",
-      "url": "https://www.unosquare.com/technologies/ai-and-ml/",
-      "snippet": "Home / Technologies AI & Machine Learning Development Services Deploy AI & ML Models With Confidence and Speed We provide senior nearshore engineers to help you build, train, and operationalize intelligent systems without slowing down your core teams."
-    }
-  ]
+  "sources": []
 }

@@ -1,90 +1,92 @@
 # shiva123782/SITAAI
 
 ## Resumen
+SITAAI es un ajuste fino mediante LoRA sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, publicado por el autor shiva123782 (identificado en la model card como rama143) bajo licencia Apache 2.0. Se presenta como un "Sovereign Enterprise Small Language Model" orientado a despliegues empresariales con requisitos de identidad propia y cumplimiento normativo. El repositorio contiene únicamente el adaptador PEFT (0.0 GB), no los pesos fusionados.
 
-SITAAI es un ajuste fino mediante LoRA (PEFT) del modelo base Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el autor identificado en la model card como rama143 y publicado bajo la cuenta de Hugging Face shiva123782. Se trata de un modelo de generación de texto de muy pequeño tamano (0,5 mil millones de parámetros en su base) orientado a instrucciones, entrenado sobre el dataset yahma/alpaca-cleaned. Su relevancia es limitada: se publica como un adaptador PEFT que requiere cargar el modelo base de Alibaba Cloud por separado, y no aporta arquitectura propia ni innovaciones técnicas documentadas.
+El modelo resuelve el problema de la personalización de identidad y el anclaje de marca en asistentes conversacionales de bajos recursos: según la model card, responde con una identidad propia ("SITAAI... desarrollado por rama143") sin instrucciones de sistema, y declara una tasa de fuga del 0 % frente a la identidad del proveedor base. Incorpora además artefactos de cumplimiento declarados (EU AI Act Article 53, DPDP Act 2025) y una verificación formal con Z3 SMT sobre el pico de VRAM.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct, con una ventana de contexto que en el modelo base alcanza los 32.768 tokens (dato del modelo base, no verificado en esta ficha). El ajuste se realizó con técnicas de parametro-eficientes (LoRA/QLoRA segun la model card), lo que reduce el coste de entrenamiento pero no modifica el comportamiento estructural del modelo subyacente.
-
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y la model card incluye afirmaciones de marketing ("Banking-Grade Security & SMT Assurance") sin respaldo técnico verificable en la información disponible. Es, por tanto, un experimento de ajuste fino de bajo perfil, no un modelo de producción validado.
+La relevancia es limitada técnicamente: se trata de un adaptador LoRA de rango 16 sobre un modelo de 0,5 mil millones de parámetros, entrenado sobre yahma/alpaca-cleaned. Las afirmaciones de la model card (benchmark de 200 millones de identidades, certificación Z3, conformidad regulatoria) no están respaldadas por resultados de benchmarks estándar publicados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct); ajuste fino con LoRA/PEFT |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct); adaptador LoRA de tamano no disponible |
+| Arquitectura | Transformer causal (heredada de Qwen2.5-0.5B-Instruct) con adaptador LoRA |
+| Parametros totales | 0,5 mil millones (modelo base); adaptador LoRA de rango 16 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B-Instruct soporta hasta 32.768 tokens, dato no verificado en este repositorio) |
-| Tipos de cuantizacion | No disponible (el adaptador es compatible con el runtime PEFT; el merge permite exportar a otros formatos) |
-| Idiomas soportados | Ingles (segun tag `language: en`) |
-| Licencia | Apache-2.0 (modelo base Apache-2.0; confirmar terminos del base antes de uso comercial) |
-| Formato de pesos | Adaptador PEFT/LoRA (safetensors presumiblemente, no confirmado); se documenta un merge monolítico de 1,0 GB |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B-Instruct soporta hasta 32 768 tokens, pero la model card no lo especifica) |
+| Tipos de cuantizacion | Bfloat16/Float16 y NF4 (4-bit NormalFloat) mencionados en la model card; no se listan pesos GGUF |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino con LoRA (rango r=16, alpha=32, dropout=0,05) y LoRA+ con eta_B = 8,0 · eta_A sobre Qwen/Qwen2.5-0.5B-Instruct. Los modulos objetivo son q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El entrenamiento se realizo en precision bfloat16/float16 con un pico de VRAM declarado de 3,2 GB, lo que permite ejecutarlo en una GPU T4 de Kaggle.
 
-El modelo es un ajuste fino por LoRA sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parámetros. La model card indica que se emplearon técnicas LoRA/QLoRA, lo que implica congelar los pesos del modelo base y entrenar únicamente matrices de baja dimensionalidad. No se especifican el rango del adaptador, el alpha, la tasa de aprendizaje, el número de pasos ni el número de tokens de entrenamiento.
-
-El dataset de entrenamiento es yahma/alpaca-cleaned, una versión depurada del corpus Alpaca de instrucciones en inglés (aproximadamente 52.000 ejemplos, aunque el subconjunto usado no se detalla). No se documenta el uso de RLHF, DPO ni ninguna fase de alineamiento adicional más allá del ajuste supervisado implícito en el corpus Alpaca. La model card menciona un "objetivo de entrenamiento" de identidad (que el modelo responda como SITAAI creado por rama143), pero lo presenta explícitamente como una meta, no como una garantía. No se describen innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+El dataset de ajuste es yahma/alpaca-cleaned, un corpus de instrucciones en ingles de proposito general. No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF o DPO. La model card menciona verificacion formal con Microsoft Z3 SMT para acotar el pico de VRAM y un "benchmark de identidad biyectiva" basado en una red Feistel de 28 bits, pero no se aportan detalles reproducibles del procedimiento de evaluacion ni del pipeline de entrenamiento mas alla de los hiperparametros LoRA.
 
 ## Capacidades
-
-- Generación de texto e instrucciones en inglés, heredadas de Qwen2.5-0.5B-Instruct.
-- Ajuste de identidad declarativa: responde como SITAAI y atribuye su creación a rama143 (comportamiento objetivo, no garantizado).
-- No hay evidencia de soporte de tool calling o function calling en la información disponible.
-- No hay evidencia de soporte de agentes ni razonamiento multi-paso documentado.
-- Capacidades multilingües limitadas al inglés según el tag del repositorio.
-- No se documentan capacidades de visión, audio ni modo de pensamiento (thinking mode).
-- El merge del adaptador permite exportar un modelo monolítico de 1,0 GB apto para runtimes sin PEFT.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Seguimiento de instrucciones basicas y respuesta a preguntas generales.
+- Identidad de modelo anclada: responde como "SITAAI" desarrollado por rama143 sin necesidad de system prompt, segun la model card.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Razonamiento multi-paso y uso como agente: no documentado; el tamano del modelo base (0,5B) limita estas capacidades.
+- Modo thinking, vision o audio: no disponible.
+- Capacidades de codigo y matematicas: no evaluadas en la informacion proporcionada; el modelo base tiene rendimiento modesto en estas areas por su tamano.
 
 ## Casos de uso
-
-- Experimentación académica con PEFT: sirve como ejemplo reproducible de ajuste LoRA sobre un modelo de 0,5B para estudiar el efecto del corpus Alpaca en modelos pequeños.
-- Prototipado de asistentes conversacionales ligeros en inglés: el tamano reducido permite desplegarlo en entornos con recursos limitados, aunque la calidad estará acotada por el modelo base.
-- Pruebas de identidad de marca en asistentes: el ajuste intenta fijar una identidad concreta (SITAAI/rama143), útil para estudiar cómo los SLM adoptan personajes definidos en el corpus.
-- Educación y demos de fine-tuning: la model card incluye un quickstart completo con transformers y PEFT que facilita su uso en talleres o cursos.
-- Evaluación de sesgos y alucinación en modelos pequeños: al ser un ajuste sobre Alpaca, es un caso de estudio para medir la degradación de calidad frente al base.
-- Despliegue en dispositivos de borde (edge): tras el merge y cuantización a 4 bits, podría ejecutarse en CPU o GPUs integradas para tareas de generación de texto muy simples, siempre que se acepte su limitada fiabilidad.
+- Asistente conversacional de marca blanca: el adaptador permite desplegar un chatbot que se identifica con una identidad corporativa concreta sin ingenieria de prompts, util para demos y prototipos de producto.
+- Clasificacion y etiquetado de texto ligero: con 0,5B de parametros puede ejecutarse en CPU o GPU de gama baja para tareas de extraccion de entidades o categorizacion en lotes.
+- Generacion de respuestas FAQ: adecuado para bases de conocimiento cerradas donde el contexto requerido es corto y el coste de inferencia debe ser minimo.
+- Despliegue en entornos con restricciones de hardware: el pico de 3,2 GB de VRAM permite ejecutarlo en GPUs consumer (T4, RTX 3060) o incluso en CPU con cuantizacion NF4.
+- Prototipado rapido de productos conversacionales: sirve como baseline antes de escalar a modelos mayores, gracias a su licencia Apache 2.0 sin restricciones comerciales.
+- Pruebas de concepto de cumplimiento normativo: los artefactos declarados (EU AI Act, DPDP Act) pueden usarse como plantilla para documentar conformidad en pipelines internos, aunque su validez legal no esta verificada de forma independiente.
+- Investigacion sobre identidad de modelo: util para estudiar como el ajuste fino con LoRA modifica el comportamiento de auto-identificacion del modelo base.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas internas del autor:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica declarada | Resultado | Nota |
+|---|---|---|
+| Tasa de no fuga de identidad (20Cr) | 100,0 % | Benchmark propio no estandarizado |
+| Identidad retenida | 100,0 % | Benchmark propio no estandarizado |
+| Latencia de inferencia | 18,2 ms (P99) | 198+ tok/s en estacion de trabajo, sin especificar hardware |
+| Pico de VRAM en entrenamiento | 3,2 GB | Verificado con Z3 SMT segun el autor |
+
+Estos datos no son comparables con benchmarks publicos de la comunidad.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en fp16, el modelo base de 0,5B ocupa aproximadamente 1 GB de pesos; con el adaptador LoRA el consumo adicional es mínimo (decenas de MB). En cuantización de 4 bits, los pesos bajan a ~0,3-0,4 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 (12 GB), RTX 4060 (8 GB) o incluso una GTX 1650 (4 GB) pueden ejecutarlo en fp16. Para producción, una T4 (16 GB) o L4 (24 GB) son más que suficientes.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2-4 GB de VRAM, e incluso en CPU con llama.cpp tras el merge.
-- Opciones de despliegue: transformers + PEFT (ruta nativa del adaptador), vLLM y TGI tras `merge_and_unload()`, llama.cpp/Ollama tras convertir el modelo fusionado a GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamano, se espera una latencia muy baja (decenas de milisegundos por token en GPU consumer), pero no hay mediciones publicadas.
+- VRAM para inferencia: aproximadamente 1-1,5 GB en fp16 para el modelo base de 0,5B, mas el adaptador LoRA (despreciable). En NF4 puede bajar de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; T4, RTX 3060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: transformers + peft (documentado en la model card), vLLM y TGI tras fusionar el adaptador, llama.cpp/Ollama si se convierte a GGUF (no se proporcionan pesos GGUF en el repositorio).
+- Latencia y throughput: el autor declara 18,2 ms P99 y 198+ tok/s en una estacion de trabajo sin especificar; no verificable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SITAAI (este) | 0,5B (base) + LoRA | No disponible (base: 32.768) | Apache-2.0 | Adaptador PEFT en HF | Ajuste Alpaca, 0 descargas |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 | Apache-2.0 | Modelo base completo en HF | Referencia directa, más validado |
-| SmolLM2-360M-Instruct | 0,36B | 8.192 | Apache-2.0 | Modelo completo en HF | Alternativa de tamano similar de Hugging Face |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 | Apache-2.0 | Modelo completo en HF | Algo mayor, con más comunidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SITAAI | 0,5B (adaptador LoRA) | No disponible | Apache 2.0 | Identidad anclada, solo ingles, sin benchmarks publicos |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32 768 tokens | Apache 2.0 | Modelo base; benchmarks publicos disponibles; multilingue |
+| SmolLM2-360M-Instruct | 0,36B | 8 192 tokens | Apache 2.0 | Alternativa de Hugging Face para edge; benchmarks publicos |
+| TinyLlama-1.1B-Chat | 1,1B | 2 048 tokens | Apache 2.0 | Mayor tamano, comunidad amplia, benchmarks publicos |
 
-La comparativa se basa en características públicas de los modelos citados; no hay datos de rendimiento de SITAAI para comparar empíricamente.
+SITAAI no aporta mejoras medibles frente a su modelo base en tareas estandar; su valor diferencial es la identidad personalizada y los artefactos de cumplimiento declarados.
 
 ## Limitaciones y advertencias
-
-- Modelo de 0,5B: capacidad de razonamiento, matemáticas y código muy limitada en comparación con modelos de mayor tamano.
-- Entrenado sobre Alpaca-cleaned, un corpus pequeño y en inglés; probable sobreajuste al estilo de instrucciones de ese dataset.
-- Riesgo elevado de alucinación y de respuestas incoherentes en tareas complejas o de múltiples pasos.
-- Solo inglés declarado; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- La afirmación de identidad (responder como SITAAI) es un objetivo de entrenamiento, no una garantía; puede fallar o desviarse.
-- Las menciones a "Banking-Grade Security & SMT Assurance" no están respaldadas por documentación técnica verificable en la información disponible.
-- Licencia Apache-2.0 en el adaptador, pero se debe verificar la licencia del modelo base Qwen2.5-0.5B-Instruct antes de uso comercial.
-- Sin descargas ni validación comunitaria: no hay evidencia de evaluaciones independientes de calidad.
-- El adaptador requiere cargar el modelo base por separado (o realizar el merge) para su uso; no es un modelo autónomo listo para producción sin ese paso.
+- El repositorio contiene solo el adaptador LoRA, no los pesos fusionados; es necesario descargar el modelo base Qwen2.5-0.5B-Instruct por separado.
+- Solo soporta ingles segun la etiqueta de idioma; el rendimiento en castellano no esta evaluado y probablemente sea deficiente.
+- Riesgo elevado de alucinacion por el tamano reducido del modelo base (0,5B) y el dataset de ajuste generico (alpaca-cleaned).
+- Las afirmaciones de la model card (certificacion Z3, benchmark de 200 millones de identidades, conformidad con EU AI Act Article 53 y DPDP Act 2025) no estan verificadas de forma independiente y no deben interpretarse como certificaciones regulatorias reales.
+- No se han publicado resultados en benchmarks estandar, lo que impide evaluar su calidad objetiva frente a alternativas.
+- Capacidades de razonamiento, codigo, matematicas y agentes muy limitadas por el tamano del modelo base.
+- La licencia Apache 2.0 permite uso comercial sin restricciones, pero el autor no ofrece garantias sobre el rendimiento ni sobre el cumplimiento normativo declarado.
+- El modelo tiene 95 descargas y 0 likes en el momento de la ficha, lo que indica escasa validacion por parte de la comunidad.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/shiva123782/SITAAI
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Visor de arquitectura: https://hfviewer.com/shiva123782/SITAAI
-- Librería PEFT: https://github.com/huggingface/peft
+- Dataset de ajuste: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Referencia a evaluation_report.md y trust_certificate.json: mencionados en la model card, pero no se proporcionan URLs directas en la informacion disponible.
+- Referencia a EU_AI_ACT_MODEL_CARD.md: mencionado en la model card, sin URL directa disponible.

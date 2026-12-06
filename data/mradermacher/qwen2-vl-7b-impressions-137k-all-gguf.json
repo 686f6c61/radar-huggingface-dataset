@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2-VL-7B-impressions-137k-all-GGUF",
+  "slug": "mradermacher-qwen2-vl-7b-impressions-137k-all-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2-VL-7B-impressions-137k-all-GGUF",
+  "created_at": "2025-09-17T08:23:03.000Z",
+  "updated_at": "2026-12-06T02:37:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "sft",
+    "trl",
+    "en",
+    "base_model:THP2903/Qwen2-VL-7B-impressions-137k-all",
+    "base_model:quantized:THP2903/Qwen2-VL-7B-impressions-137k-all",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 38,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146876160,
+  "storage_human": "68.1 GB",
+  "context_length": 32768,
+  "base_model": "THP2903/Qwen2-VL-7B-impressions-137k-all",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

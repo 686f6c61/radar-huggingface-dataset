@@ -2,113 +2,98 @@
 
 ## Resumen
 
-EfficientDet-Lite1 384 es un detector de objetos de la familia EfficientDet, desarrollado originalmente por Google Research y publicado como parte del ecosistema TensorFlow. Este repositorio concreto no contiene un modelo entrenado desde cero, sino una conversión y empaquetado del EfficientDet-Lite1 oficial de TensorFlow (variante TFLite, entrada 384x384) para su ejecución acelerada en el DSP Hexagon (HTP) del SoC Qualcomm QCS8550 mediante el runtime QNN. Lo publica el usuario anan19990108 bajo licencia Apache-2.0.
+EfficientDet-Lite1 384 es un modelo de deteccion de objetos derivado del checkpoint oficial EfficientDet-Lite1 de TensorFlow, empaquetado por el usuario anan19990108 para su despliegue en dispositivos edge con aceleracion NPU. Detecta las 80 categorias del dataset COCO sobre imagenes de 384 x 384 pixeles y se distribuye en tres formatos: ONNX para CPU, TFLite para CPU y un contexto QNN nativo compilado especificamente para el Hexagon Tensor Processor (HTP v73) del SoC Qualcomm QCS8550 en Android con QAIRT 2.47.
 
-El problema que resuelve es la portabilidad de un detector COCO estándar a hardware edge de Qualcomm: proporciona pesos en tres formatos (TFLite, ONNX y un contexto QNN nativo compilado con QAIRT 2.47) junto con anclas fijas y scripts de evaluación reproducibles. La red se ejecuta íntegramente en el HTP (321 de 321 operadores, una única partición HTP, XNNPACK desactivado), mientras que el preprocesado de imagen, la decodificación de cajas SSD y la NMS corren en la CPU del host.
+El modelo no es una creacion original sino una conversion y optimizacion de un checkpoint upstream publicado por el equipo de TensorFlow en Kaggle bajo licencia Apache-2.0. Su relevancia radica en que demuestra un flujo completo de despliegue de deteccion de objetos en NPU de movil, con mediciones de latencia y precision reales sobre hardware concreto. El repositorio incluye scripts de inferencia, sumas de verificacion SHA256 y resultados de evaluacion detallados.
 
-Es relevante para desarrolladores que despliegan visión por computador en dispositivos con QCS8550, ya que ofrece artefactos listos para tres rutas de ejecución (delegado QNN de TFLite, EP QNN de ONNX Runtime y QNN nativo) con métricas de precisión y latencia medidas sobre COCO val2017. El tamaño de los pesos es reducido (6,08 MB en TFLite, 17,85 MB en ONNX, 12,20 MB el contexto QNN) y la arquitectura es un detector EfficientDet-Lite con backbone EfficientNet-Lite, sin parámetros MoE ni ventana de contexto de lenguaje.
+Se trata de un modelo de vision por computador puro, sin capacidades de generacion de texto ni de lenguaje. Su tamano es reducido (17,85 MB en ONNX, 6,08 MB en TFLite, 12,20 MB el contexto QNN) y su ventana de entrada esta fija en 384 x 384 pixeles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientDet-Lite1 (detector de objetos de una etapa, backbone EfficientNet-Lite) |
+| Arquitectura | EfficientDet-Lite1 (detector de objetos de una etapa, backbone tipo MobileNet con BiFPN) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 384x384) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en TFLite, ONNX y contexto QNN; no se documentan variantes cuantizadas adicionales) |
-| Idiomas soportados | no aplica (modelo de vision; etiquetas COCO en ingles) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija de 384 x 384 pixeles) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en los formatos ONNX, TFLite y contexto QNN; no se detallan esquemas de cuantizacion) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | TFLite (`model.tflite`), ONNX (`model.onnx`), contexto QNN nativo (`model_qcs8550_qairt247.bin`), anclas fijas (`anchors.bin`) |
+| Formato de pesos | ONNX (17,85 MB), TFLite (6,08 MB), contexto QNN binario (12,20 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un EfficientDet-Lite1, un detector de objetos de una etapa que combina un backbone EfficientNet-Lite con un neck de feature pyramid y cabezas de clasificación y regresión de cajas ancladas (esquema SSD). La entrada es una imagen RGB de 384x384 píxeles. En la variante TFLite la entrada es uint8 NHWC `[1,384,384,3]`; en ONNX y QNN nativo la entrada es float32 NHWC normalizada como `(uint8 - 127) / 128`. Las salidas son cajas codificadas `[1,27621,4]`, puntuaciones `[1,27621,90]` y anclas `[27621,4]` (en ONNX y nativo las anclas se suministran aparte en `anchors.bin`).
+EfficientDet es una familia de detectores de objetos de una etapa que combina un backbone convolucional ligero con una red de fusion de caracteristicas multi-escala BiFPN y cabezas de clasificacion y regresion de cajas ancladas. La variante Lite1 corresponde a la version optimizada para dispositivos moviles dentro de la familia EfficientDet-Lite, con un equilibrio entre precision y coste computacional. El modelo opera sobre entradas de 384 x 384 pixeles y produce detecciones para las 80 clases de COCO.
 
-No se ha entrenado ningún modelo nuevo: los pesos derivan del EfficientDet-Lite1 TFLite oficial de TensorFlow (Apache-2.0), verificado por SHA-256 antes de la conversión. El modelo es un detector COCO de 80 clases válidas (las puntuaciones tienen 90 canales, de los cuales 80 corresponden a categorías válidas). No se documentan en la información disponible detalles sobre el dataset de entrenamiento original, número de tokens (no aplica), ni técnicas de RLHF/DPO. La innovación técnica del repositorio es la conversión y validación del grafo para el HTP del QCS8550 con QAIRT 2.47, incluyendo la generación de un contexto QNN nativo y la verificación de delegación estricta (321/321 operadores en una partición HTP).
+No se dispone de informacion sobre el proceso de entrenamiento original (numero de tokens o imagenes, composicion del dataset, tecnicas de aumento de datos o ajuste fino) en la informacion proporcionada. El checkpoint upstream procede del modelo EfficientDet-Lite1 publicado por TensorFlow en Kaggle, revision 1, bajo licencia Apache-2.0. El trabajo del autor del repositorio consiste en la conversion a ONNX y la compilacion del contexto QNN para el HTP del QCS8550, no en el entrenamiento. El preprocesado de imagen, la decodificacion de cajas y el NMS se ejecutan en el host, no en la NPU.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: 80 clases COCO (persona, vehículo, animales, utensilios, etc.).
-- Salida de cajas delimitadoras en píxeles `[x,y,width,height]`, identificador de categoría COCO y puntuación de confianza.
-- Ejecución acelerada en el HTP del SoC Qualcomm QCS8550 mediante tres rutas: delegado QNN de TFLite, EP QNN de ONNX Runtime 1.26 y QNN nativo (QAIRT 2.47).
-- Inferencia en CPU con TFLite y ONNX Runtime para desarrollo y validación.
-- Postprocesado incluido: decodificación de cajas SSD y NMS agnóstica de clase (IoU 0.5, máximo 25 detecciones).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No incluye clases específicas de movilidad (scooter, andador, rollator); el autor lo indica explícitamente.
+- Deteccion de objetos en imagenes para las 80 categorias de COCO.
+- Salida de cajas delimitadoras en formato `[x, y, width, height]` sobre la imagen original, junto con identificadores de categoria y puntuaciones de confianza.
+- Inferencia en CPU mediante ONNX Runtime y TFLite.
+- Inferencia acelerada en NPU mediante el delegado QNN sobre el HTP v73 del QCS8550 (Android, QAIRT 2.47).
+- Preprocesado y postprocesado en host (redimensionado, decodificacion de cajas y NMS).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No tiene capacidades multilingues ni de vision-lenguaje; es exclusivamente vision.
 
 ## Casos de uso
 
-- Visión embebida en dispositivos con QCS8550: el modelo se ejecuta íntegramente en el HTP con latencias de red de 2,5-8 ms p50 según runtime, adecuado para detección en tiempo real en cámaras industriales o robots móviles.
-- Detección de personas y objetos en sistemas de videovigilancia edge: al ser un detector COCO de 80 clases y 6,08 MB en TFLite, puede integrarse en firmware de cámaras IP con SoC Qualcomm sin depender de la nube.
-- Automatización industrial y control de calidad: detección de objetos y componentes en líneas de producción usando la ruta QNN nativa con contexto precompilado para minimizar el arranque.
-- Prototipado en CPU antes de desplegar en hardware: los scripts de ejemplo permiten validar detecciones con TFLite u ONNX Runtime en un portátil antes de pasar al dispositivo QCS8550.
-- Robótica y AGV (vehículos guiados automáticos): detección de obstáculos y personas con NMS integrada y salida de cajas en píxeles, lista para alimentar módulos de planificación.
-- Investigación en despliegue edge: el repositorio incluye evaluadores reproducibles (`evaluation.json`, `evaluation/`) y scripts de captura de salidas del HTP para comparar rutas de ejecución y cuantificar la degradación de precisión.
-- Sistemas de accesibilidad o asistencia: detección de objetos cotidianos en tiempo real en dispositivos portátiles con SoC Qualcomm, aunque el autor advierte que no hay clases específicas de ayudas a la movilidad.
+- Deteccion de objetos en tiempo real en dispositivos Android con SoC QCS8550: el contexto QNN nativo alcanza latencias p50 de 2,562 ms y p95 de 6,315 ms por invocacion TFLite, lo que permite procesar flujos de video a alta frecuencia de fotogramas en el propio dispositivo sin enviar imagenes a la nube.
+- Vision artificial industrial embebida: el modelo puede integrarse en camaras o modulos edge con Qualcomm QCS8550 para inspeccion de piezas o conteo de objetos, aprovechando que el preprocesado y el NMS se ejecutan en host y solo la red neuronal se descarga en la NPU.
+- Aplicaciones de realidad aumentada o asistencia movil: deteccion de objetos cotidianos (personas, vehiculos, animales, mobiliario) con 0,356 de bbox AP en el subconjunto de 100 imagenes de COCO val2017, suficiente para tareas de etiquetado en pantalla o filtros contextuales.
+- Robotica de bajo consumo: integracion en robots moviles o drones con hardware Qualcomm para navegacion basada en deteccion de obstaculos, donde el presupuesto energetico y la latencia determinista son criticos.
+- Procesamiento por lotes en CPU sin GPU: la version ONNX (17,85 MB) permite ejecutar deteccion sobre lotes de imagenes en servidores sin acelerador, con una precision de 0,302 bbox AP sobre las 5.000 imagenes de COCO val2017.
+- Prototipado y validacion de pipelines de deteccion: el repositorio incluye scripts de inferencia y sumas SHA256 que facilitan la verificacion de integridad y la comparacion entre los tres runtimes (TFLite CPU, QNN HTP y ONNX Runtime QNN EP).
+- Aplicaciones de conteo y analitica en retail o agricultura: deteccion de personas, productos o cultivos en dispositivos de bajo coste con QCS8550, donde la precision AP50 de 0,544 en el subconjunto HTP es adecuada para conteo aproximado.
 
 ## Benchmarks y rendimiento
 
-Métricas de precisión medidas por el autor sobre COCO val2017 (subconjunto de 100 imágenes con los IDs más bajos, sesgado; y conjunto completo de 5.000 para la referencia CPU):
+| Runtime y conjunto de imagenes COCO val2017 | bbox AP | AP50 |
+|---|---|---|
+| TFLite CPU original, 5.000 imagenes | 0,302 | 0,471 |
+| TFLite publicado + delegado QNN HTP, 100 imagenes fijas | 0,347 | 0,539 |
+| ONNX Runtime QNN EP HTP, 100 imagenes fijas | 0,356 | 0,544 |
+| Contexto nativo QNN HTP, 100 imagenes fijas | 0,356 | 0,544 |
 
-| Runtime y conjunto | bbox AP | AP50 |
-|---|---:|---:|
-| TFLite CPU original, 5.000 imágenes | 0,302 | 0,471 |
-| TFLite CPU original, 100 imágenes fijas | 0,351 | 0,537 |
-| TFLite liberado + delegado QNN HTP, 100 imágenes | 0,347 | 0,539 |
-| ONNX Runtime CPU, 100 imágenes | 0,357 | 0,546 |
-| ONNX Runtime EP QNN HTP, 100 imágenes | 0,356 | 0,544 |
-| QNN nativo (contexto HTP), 100 imágenes | 0,356 | 0,544 |
-
-Latencia de red (solo red, sin preprocesado ni postprocesado) en QCS8550:
-
-| Runtime | p50 (ms) | p95 (ms) | Condiciones |
-|---|---:|---:|---|
-| TFLite QNN, entrada fija, 100 ejecuciones | 4,904 | 15,764 | entrada fija |
-| TFLite QNN, 100 imágenes reales | 2,562 | 6,315 | una llamada medida tras un warmup por inicialización |
-| ONNX Runtime QNN EP `Session.Run`, 100 imágenes | 8,104 | 20,739 | tras 10 warmups |
-| QNN nativo (evento de grafo QAIRT) | 7,872 | 13,897 | excluidas las 10 primeras de 100 llamadas |
-
-El autor advierte que estas cifras usan límites de medición distintos y condiciones de dispositivo no intercaladas, por lo que no constituyen una comparación justa entre runtimes. No se midieron latencia extremo a extremo, arranque, memoria, consumo ni estabilidad térmica.
+El subconjunto de 100 imagenes corresponde a los primeros 100 identificadores de COCO val2017. La latencia de red en Android HTP fue de p50/p95 de 2,562 / 6,315 ms para `Invoke` de TFLite con un calentamiento por inicializacion, y de 8,104 / 20,739 ms para `Session.Run` de ONNX tras 10 calentamientos. La estimacion de latencia del log nativo es provisional.
 
 ## Requisitos de hardware
 
-- Despliegue objetivo: SoC Qualcomm QCS8550 con DSP Hexagon (HTP) y QAIRT 2.47. El contexto QNN está compilado específicamente para ese SoC y versión de SDK; para otro SoC o SDK debe regenerarse con `conversion/dump_onnx_qnn_context.cpp`.
-- VRAM: no aplica (hardware edge sin GPU dedicada); no se documenta el uso de memoria del modelo en el dispositivo.
-- GPU recomendadas: no aplica para el despliegue objetivo; para CPU de desarrollo basta con cualquier x86/ARM moderno con TFLite u ONNX Runtime.
-- Cabe en GPU de consumo: no aplica; el modelo es de 6-18 MB y está pensado para ejecución en DSP/CPU, no en GPU.
-- Opciones de despliegue: TFLite con delegado QNN (`benchmark_model` de LiteRT), ONNX Runtime 1.26 con EP QNN, y QNN nativo (`qnn-net-run` con `--retrieve_context`). Para CPU: TFLite y ONNX Runtime estándar.
-- Latencias estimadas: ver tabla de benchmarks (p50 de red entre 2,562 y 8,104 ms según runtime).
-- Dependencias de vendor (librerías QNN, QAIRT, NDK Android arm64) no se empaquetan en el repositorio y deben obtenerse por separado.
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo es de 6,08 a 17,85 MB de pesos, por lo que cabe holgadamente en memoria de cualquier dispositivo movil o GPU de consumo.
+- GPU recomendadas: no se especifican; el modelo esta disenado para CPU y NPU, no para GPU de escritorio.
+- Cabe en GPU de consumo: si, cualquier GPU con al menos 1 GB de memoria libre puede ejecutar la version ONNX mediante ONNX Runtime, aunque no es el objetivo del modelo.
+- Acelerador objetivo: Hexagon Tensor Processor v73 del Qualcomm QCS8550 con Android y QAIRT 2.47.
+- Opciones de despliegue: ONNX Runtime (CPU y QNN EP), TFLite (CPU y delegado QNN), contexto QNN nativo.
+- Latencia y throughput: p50 de 2,562 ms y p95 de 6,315 ms por invocacion en TFLite HTP; p50 de 8,104 ms y p95 de 20,739 ms en ONNX Runtime QNN EP HTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | AP COCO (referencia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | bbox AP (COCO val2017) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EfficientDet-Lite1 384 (este repo, QCS8550) | EfficientDet-Lite | 384x384 | 0,302 (5.000 imgs, CPU TFLite) | Apache-2.0 | Pesos TFLite/ONNX/QNN en HF |
-| EfficientDet-Lite0 | EfficientDet-Lite | 320x320 | no disponible en la información | Apache-2.0 | TensorFlow Hub / Kaggle |
-| EfficientDet-Lite2 | EfficientDet-Lite | 448x448 | no disponible en la información | Apache-2.0 | TensorFlow Hub / Kaggle |
-| YOLOv8n | YOLO (una etapa) | 640x640 | no disponible en la información | AGPL-3.0 (Ultralytics) | Ultralytics |
+| EfficientDet-Lite1 384 (este) | no disponible | 384 x 384 | 0,302 (CPU, 5.000 imagenes) / 0,356 (HTP, 100 imagenes) | Apache-2.0 | Hugging Face |
+| EfficientDet-Lite0 | no disponible | 320 x 320 | no disponible en la informacion proporcionada | Apache-2.0 | Kaggle / TensorFlow |
+| EfficientDet-Lite2 | no disponible | 448 x 448 | no disponible en la informacion proporcionada | Apache-2.0 | Kaggle / TensorFlow |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los datos de AP de este repositorio corresponden únicamente a las mediciones del autor sobre COCO val2017. EfficientDet-Lite0 y Lite2 son variantes de la misma familia con distinto compromiso tamaño/precisión, y YOLOv8n es una alternativa de detector de una etapa con licencia distinta (AGPL-3.0), lo que condiciona su uso comercial.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa fiable mas alla de la jerarquia de tamanos de la familia EfficientDet-Lite (Lite0 < Lite1 < Lite2).
 
 ## Limitaciones y advertencias
 
-- El modelo es un detector COCO genérico; no establece clases específicas de scooter de movilidad, andador ni rollator, como advierte el autor.
-- El subconjunto de 100 imágenes usado para las métricas es un diagnóstico sesgado (los IDs más bajos de COCO val2017); el AP sobre el conjunto completo es 0,302, inferior al del subconjunto.
-- Solo se valida el SoC QCS8550 con QAIRT 2.47; no se reclama validación en otros SoC Qualcomm. El contexto QNN debe recompilarse para otro hardware o SDK.
-- La red se ejecuta en el HTP, pero el preprocesado, la decodificación SSD y la NMS corren en CPU: no es un detector extremo a extremo en HTP.
-- No se midieron latencia extremo a extremo, arranque, memoria, consumo energético ni estabilidad térmica; los datos de latencia usan límites de medición no comparables entre runtimes.
-- No hay widget de inferencia alojado en Hugging Face probado para este runtime personalizado.
-- Las dependencias de vendor (QNN, QAIRT, ONNX Runtime Android, NDK) no se distribuyen en el repositorio.
-- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí hay riesgo de falsos positivos y negativos propios de un detector con AP ~0,30.
-- Sesgos: los heredados del dataset COCO (posible infrarrepresentación de ciertas categorías y contextos); no se documentan análisis de sesgo específicos.
-- Licencia Apache-2.0 permite uso comercial, pero se debe conservar `LICENSE` y `NOTICE.md` con la atribución de modificaciones.
+- Modelo exclusivamente de vision: no procesa texto, no tiene capacidades de lenguaje ni de razonamiento.
+- Precision limitada: 0,302 bbox AP sobre las 5.000 imagenes de COCO val2017 en CPU; los valores superiores en HTP (0,356) corresponden a un subconjunto de solo 100 imagenes y no son directamente comparables con el conjunto completo.
+- Entrada fija de 384 x 384 pixeles: requiere redimensionado en host, lo que puede degradar objetos muy pequenos o muy alargados.
+- Dependencia de hardware especifico: el contexto QNN solo funciona en QCS8550 con HTP v73, Android y QAIRT 2.47; fuera de esa combinacion debe usarse ONNX o TFLite en CPU.
+- El delegado QNN debe coincidir con el usado para compilar el modelo TFLite; de lo contrario la inferencia en HTP fallara.
+- Riesgo de alucinacion en el sentido de falsos positivos y detecciones espurias, inherente a los detectores de objetos; no se documentan sesgos especificos del dataset COCO mas alla de los conocidos de dicha base (desbalance de clases y sesgos geograficos y demograficos).
+- Sin garantias de soporte ni mantenimiento por parte del autor original del checkpoint; el repositorio es una contribucion de un usuario individual con 99 descargas y 0 likes en el momento de la consulta.
+- Licencia Apache-2.0 permite uso comercial, pero debe conservarse el aviso de licencia y el NOTICE del repositorio.
+- El tamano del repositorio figura como 0,0 GB, lo que sugiere que los pesos pueden no estar alojados directamente o que la medicion no es fiable; conviene verificar la disponibilidad de los archivos antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anan19990108/efficientdet-lite1-qcs8550-htp
-- Modelo original EfficientDet-Lite1 TFLite (TensorFlow, Kaggle): https://www.kaggle.com/models/tensorflow/efficientdet/tfLite/lite1-detection-default/1
-- Documentación de EfficientDet en TensorFlow Hub: no disponible en la información proporcionada
-- Paper de EfficientDet: no disponible en la información proporcionada
-- Documentación de QAIRT / QNN de Qualcomm: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/anan19990108/efficientdet-lite1-qcs8550-htp
+- Checkpoint upstream en Kaggle: https://www.kaggle.com/models/tensorflow/efficientdet/TfLite/lite1-detection-default/1
+- Resultados completos de evaluacion: https://huggingface.co/anan19990108/efficientdet-lite1-htp/blob/665f06f8bae7223df07fc2b80b1c03ad22e56b31/evaluation/results.json
+- Configuracion de entrada/salida y postprocesado: https://huggingface.co/anan19990108/efficientdet-lite1-htp/blob/665f06f8bae7223df07fc2b80b1c03ad22e56b31/config.json
+- Instrucciones de configuracion de placa y comandos HTP: https://huggingface.co/anan19990108/efficientdet-lite1-htp/blob/665f06f8bae7223df07fc2b80b1c03ad22e56b31/README.md#quick-start
+- Sumas de verificacion SHA256: https://huggingface.co/anan19990108/efficientdet-lite1-htp/blob/665f06f8bae7223df07fc2b80b1c03ad22e56b31/SHA256SUMS

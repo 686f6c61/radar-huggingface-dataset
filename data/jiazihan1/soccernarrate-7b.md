@@ -2,52 +2,58 @@
 
 ## Resumen
 
-SoccerNarrate-7B es un modelo de video-texto a texto especializado en la generación de comentarios deportivos en streaming para partidos de fútbol. Lo desarrolla JiaZihan1 (con código alojado en la organización MCG-NJU) y se presenta como el checkpoint oficial del artículo "SoccerNarrate: Event-Grounded Streaming Soccer Commentary with Macro-Window Preference Alignment", aceptado en NeurIPS 2026. El modelo parte de Qwen2.5-VL-7B-Instruct y se entrena en tres etapas para producir narración en tiempo real anclada a eventos del partido.
+SoccerNarrate-7B es un modelo multimodal de vision-lenguaje especializado en la generacion de comentarios deportivos en tiempo real para partidos de futbol. Lo desarrolla el grupo MCG-NJU (Multimedia Computing Group de la Universidad de Nanjing), y se presenta como el checkpoint oficial del articulo "SoccerNarrate: Event-Grounded Streaming Soccer Commentary with Macro-Window Preference Alignment", aceptado en NeurIPS 2026. El modelo parte de Qwen2.5-VL-7B-Instruct y se ajusta mediante SFT sobre el dataset SoccerNarrate-Data, seguido de una etapa de alineacion de preferencias denominada Macro-Window Preference Alignment (MWPA).
 
-El problema que aborda es la narración automática de vídeo deportivo en directo: generar comentarios segundo a segundo, alineados temporalmente con los eventos del juego (goles, faltas, saques, cambios de posesión) y coherentes a lo largo de toda la ventana de emisión. Frente a un VLM genérico, el modelo incorpora un ajuste por preferencias (DPO) sobre rollouts causales de 15 segundos que penaliza narraciones desalineadas con el evento real.
+El problema que resuelve es concreto: generar narracion anclada a eventos (goles, faltas, saques, cambios) a partir de video de partido completo sin recortar, manteniendo inferencia en streaming a 2 FPS con una latencia inferior a 0,3 segundos por respuesta en una NVIDIA H100. Frente al checkpoint SFT intermedio, la alineacion MWPA practicamente duplica las metricas de recuperacion de eventos (Class Recall de 34,6 a 71,8; Overall F1 de 35,3 a 54,4), lo que lo convierte en una referencia especifica para narracion deportiva automatica.
 
-Arquitectura transformer multimodal heredada de Qwen2.5-VL (7B parámetros), con procesamiento de vídeo a 2 FPS y latencia declarada inferior a 0,3 s por respuesta en una NVIDIA H100. El modelo está publicado bajo licencia MIT, aunque en el momento de la ficha los pesos aparecen como "coming soon" en la model card.
+Es relevante ahora porque aborda un escenario de video long-form en streaming que los VLM generalistas no cubren bien: procesar un partido completo en tiempo real, con anclaje temporal fino y sin ventanas pre-segmentadas. Su licencia MIT y su base Qwen2.5-VL facilitan la reproducibilidad y la integracion en pipelines existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) basada en Qwen2.5-VL-7B-Instruct |
-| Parametros totales | 7B (heredados del modelo base) |
+| Arquitectura | Transformer multimodal vision-lenguaje (Qwen2.5-VL), ajuste supervisado + alineacion de preferencias (MWPA) |
+| Parametros totales | 7B (repo de 16,6 GB; el campo safetensors reporta 848.896, dato no consistente con el tamano del repo) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (pesos aún no publicados según la model card) |
+| Formato de pesos | safetensors |
+| Pipeline | video-text-to-text |
+| Libreria | transformers |
+| Frecuencia de inferencia | 2 FPS (streaming a nivel de segundo) |
+| Latencia reportada | < 0,3 s por respuesta en 1x NVIDIA H100 |
+| Modelo base | Qwen/Qwen2.5-VL-7B-Instruct |
+| Dataset de entrenamiento | JiaZihan1/SoccerNarrate-Data |
+| Fecha de publicacion | 2026-11-23 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen2.5-VL-7B-Instruct, un transformer multimodal que combina un codificador visual con un decoder de lenguaje. El entrenamiento se estructura en tres etapas: (1) un warm-up de formato streaming con SFT genérico de vídeo-texto en streaming; (2) un SFT específico de dominio futbolístico con anclaje temporal sobre 58K segmentos del dataset SoccerNarrate-Data; y (3) una etapa de alineación por preferencias denominada Macro-Window Preference Alignment (MWPA), que aplica DPO sobre rollouts causales multi-paso de 15 segundos, usando negativos contrafactuales de eventos cruzados del mismo partido.
+SoccerNarrate-7B hereda la arquitectura de Qwen2.5-VL-7B-Instruct, un transformer multimodal que combina un encoder visual con un decoder de lenguaje y que procesa video como secuencia de frames con marcas temporales. Sobre esa base, el equipo aplica un ajuste supervisado (SFT) con el dataset SoccerNarrate-Data, orientado a generar comentarios anclados a eventos sobre partidos completos sin recortar, y despues una etapa de alineacion de preferencias llamada Macro-Window Preference Alignment (MWPA). La model card no detalla el volumen de tokens, la composicion exacta del dataset ni el algoritmo de optimizacion de preferencias empleado (DPO u otro), aunque la etiqueta `dpo` aparece entre los tags del repositorio.
 
-La innovación técnica principal es el MWPA: en lugar de optimizar respuestas aisladas, se optimiza la coherencia de una ventana macro de narración, con negativos que comparten contexto de partido pero describen eventos distintos, lo que fuerza al modelo a discriminar el evento correcto. El sistema mantiene inferencia de streaming a 2 FPS con latencia inferior a 0,3 s por respuesta en una H100.
+La innovacion tecnica principal es el diseno de streaming: el modelo mantiene inferencia a 2 FPS con procesamiento a nivel de segundo, lo que permite consumir un partido en curso frame a frame en lugar de exigir clips pre-segmentados. La alineacion MWPA opera sobre ventanas macro, es decir, sobre segmentos amplios de partido, para corregir la tendencia del modelo SFT a omitir eventos o a generar narracion generica. El resultado medido en SoccerNarrate-Eval (45 partidos completos) es un salto sustancial en recuperacion y precision de clases de evento respecto al checkpoint SFT.
 
 ## Capacidades
 
-- Generación de comentario deportivo en streaming a partir de vídeo de fútbol, con anclaje temporal a eventos.
-- Comprensión de vídeo multimodal (video-text-to-text) heredada de Qwen2.5-VL.
-- Narración multi-evento coherente a lo largo de ventanas de 15 segundos (rollouts causales multi-paso).
-- Discriminación de eventos entre partidos y contextos similares gracias al entrenamiento con negativos contrafactuales.
-- Salida en formato de subtítulos temporizados (VTT) según el ejemplo de inferencia de la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso general: no disponible; el multi-paso está orientado a la narración.
-- Capacidades multilingües: solo inglés declarado.
-- Modo thinking, visión general o audio: no disponible (solo se declara comprensión de vídeo para narración).
+- Generacion de comentario deportivo en ingles a partir de video de futbol sin recortar.
+- Deteccion y narracion de eventos anclados temporalmente (goles, faltas, saques, cambios, etc., segun las clases del benchmark).
+- Procesamiento de video en streaming a 2 FPS con latencia inferior a 0,3 s por respuesta en H100.
+- Comprension de video long-form (partido completo) sin necesidad de segmentacion previa.
+- Salida en formato de subtitulos WebVTT (`.vtt`) mediante el script de inferencia oficial.
+- Capacidades heredadas de Qwen2.5-VL-7B-Instruct (comprension imagen-texto, grounding visual), aunque el ajuste esta orientado a la tarea de narracion.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Retransmisión automatizada de partidos amateur o de ligas menores: el modelo genera comentario en directo a 2 FPS sin necesidad de un comentarista humano, adecuado para competiciones con presupuesto limitado.
-- Accesibilidad para personas con discapacidad auditiva: producción de subtítulos descriptivos temporizados (VTT) que narran los eventos del partido, aprovechando el anclaje temporal del SFT de dominio.
-- Segunda pantalla y aplicaciones de aficionado: generación de resúmenes narrados en tiempo real para apps móviles, con latencia inferior a 0,3 s por respuesta en H100.
-- Etiquetado y enriquecimiento de archivos deportivos: uso del modelo para anotar eventos y generar descripciones sobre vídeo histórico, reutilizando el pipeline de inferencia sobre ficheros MP4.
-- Investigación en narración de vídeo: el checkpoint y el dataset SoccerNarrate-Data sirven como base reproducible para experimentos de streaming video-text y alineación por preferencias.
-- Generación de highlights narrados: combinación de la detección de eventos con la narración para producir clips comentados automáticamente a partir de un partido completo.
-- Evaluación de sistemas de comentario deportivo: el benchmark SoccerNarrate-Eval (45 partidos completos) permite comparar modelos de narración con métricas de recall y precisión por clase y global.
+- Retransmision deportiva automatizada: el modelo consume el video del partido en directo a 2 FPS y genera comentario sincronizado en ingles, util para ligas menores o categorias sin equipo de narradores.
+- Generacion de subtitulos y transcripciones deportivas: la salida `.vtt` permite publicar resumenes accesibles de partidos completos sin intervencion manual.
+- Indexacion y busqueda de eventos: al anclar la narracion a marcas temporales, se pueden construir indices de momentos clave (goles, faltas) para plataformas de video bajo demanda.
+- Analisis post-partido: procesar grabaciones completas para extraer una cronologia narrada de eventos que alimente informes tecnicos o resumenes editoriales.
+- Investigacion en video long-form: sirve como baseline reproducible (licencia MIT, codigo y dataset publicos) para estudiar narracion en streaming y alineacion de preferencias sobre video.
+- Prototipos de segunda pantalla: integrar el modelo en aplicaciones que ofrecen comentario alternativo o enriquecido mientras el usuario ve el partido.
+- Generacion de clips comentados: combinar la salida temporal con herramientas de corte para producir highlights narrados automaticamente.
 
 ## Benchmarks y rendimiento
 
@@ -55,45 +61,47 @@ Resultados publicados en la model card sobre SoccerNarrate-Eval (45 partidos com
 
 | Modelo | Class Recall | Overall Recall | Class Precision | Overall Precision | Class F1 | Overall F1 |
 |---|---|---|---|---|---|---|
-| SoccerNarrate-7B-SFT (etapas 1+2) | 34,6 | 30,3 | 31,5 | 42,3 | 30,0 | 35,3 |
-| SoccerNarrate-7B (etapas 1+2+3) | 71,8 | 61,3 | 38,5 | 48,8 | 46,9 | 54,4 |
+| SoccerNarrate-7B-SFT | 34,6 | 30,3 | 31,5 | 42,3 | 30,0 | 35,3 |
+| SoccerNarrate-7B (final) | 71,8 | 61,3 | 38,5 | 48,8 | 46,9 | 54,4 |
 
-La etapa MWPA (DPO) duplica aproximadamente el recall por clase (34,6 → 71,8) y mejora el F1 global de 35,3 a 54,4. No se han publicado resultados comparativos con otros modelos externos en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K, etc.) ni comparaciones con otros VLM de la misma categoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 7B en precisión completa se sitúa en el entorno de 16-20 GB, y en cuantización de 8 bits o 4 bits podría reducirse, aunque no se confirman cuantizaciones publicadas.
-- GPU recomendadas: NVIDIA H100 (latencia declarada inferior a 0,3 s por respuesta a 2 FPS).
-- Cabe en GPU de consumo: no confirmado; por tamaño (7B) sería viable en GPUs de 24 GB como la RTX 4090, pero no hay datos oficiales de soporte ni cuantizaciones.
-- Opciones de despliegue: pipeline propio del repositorio GitHub (streaming-vlm/streaming_vlm/inference/inference.py) sobre transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: menos de 0,3 s por respuesta en 1× NVIDIA H100, con procesamiento de vídeo a 2 FPS.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 7B en precision completa (bf16) se requiere del orden de 16 GB solo para pesos, mas el encoder visual y el buffer de frames de video.
+- GPU recomendadas: NVIDIA H100 (configuracion de referencia con latencia < 0,3 s por respuesta); GPUs con 24 GB o mas (A100, L40S, RTX 4090) son candidatas razonables para el mismo modelo en bf16, aunque la latencia no esta verificada en la model card.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en bf16; en GPUs de 16 GB requeriria cuantizacion, para la que no se publican pesos pre-cuantizados.
+- Opciones de despliegue: transformers y el repositorio oficial `streaming-vlm` (script `inference.py`); el tag `text-generation-inference` y `endpoints_compatible` sugiere compatibilidad con TGI y endpoints gestionados. Soporte de vLLM, llama.cpp u Ollama: no disponible.
+- Latencia y throughput: < 0,3 s por respuesta a 2 FPS en 1x H100 segun la model card; sin datos de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SoccerNarrate-7B | 7B | no disponible | Comentario de fútbol en streaming | MIT | Pesos "coming soon" |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible en la información | VLM generalista | no disponible en la información | Público |
-| SoccerNarrate-7B-SFT | 7B | no disponible | Comentario de fútbol (solo SFT, sin DPO) | MIT | Checkpoint SFT publicado |
+| SoccerNarrate-7B | 7B | no disponible | Narracion de futbol en streaming | MIT | Hugging Face, codigo y dataset publicos |
+| SoccerNarrate-7B-SFT | 7B | no disponible | Narracion de futbol en streaming | MIT | Hugging Face |
+| Qwen2.5-VL-7B-Instruct | 7B | no disponible | VLM generalista imagen/video-texto | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada.
+No se dispone de otros modelos comparables de narracion deportiva en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están disponibles todavía en el momento de la ficha ("Model weights are coming soon"), por lo que no se puede desplegar el modelo aún.
-- Dominio restringido al fútbol y al idioma inglés; no se declara soporte para otros deportes ni idiomas.
-- Riesgo de alucinación de eventos: el modelo puede narrar acciones no presentes en el vídeo, especialmente en secuencias ambiguas; el MWPA mitiga pero no elimina este riesgo.
-- Precisión por clase relativamente baja (38,5) frente al recall (71,8), lo que indica falsos positivos en la detección de eventos.
-- No se documentan sesgos específicos, pero al entrenarse sobre un dataset concreto de partidos puede heredar sesgos de cobertura (ligas, equipos o estilos de juego sobrerrepresentados).
-- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-VL-7B-Instruct y del dataset SoccerNarrate-Data.
-- No hay información sobre cuantizaciones ni sobre despliegue en entornos de producción distintos del pipeline oficial.
-- La latencia declarada depende de hardware H100; en GPUs de consumo el rendimiento en tiempo real no está garantizado.
+- Dominio muy restringido: entrenado exclusivamente para futbol; su rendimiento fuera de ese dominio no esta caracterizado.
+- Solo ingles: no se declaran capacidades multilingues, por lo que la narracion en castellano no esta soportada de forma fiable.
+- Riesgo de alucinacion: como todo VLM generativo, puede narrar eventos no presentes en el video o desincronizar marcas temporales, especialmente en jugadas ambiguas o con oclusiones.
+- Precision de clase moderada: la Class Precision final es 38,5, lo que indica falsos positivos en la deteccion de eventos; conviene validar la salida en produccion.
+- Dependencia de infraestructura: el flujo de streaming requiere el repositorio `streaming-vlm` y una GPU con capacidad suficiente; la latencia reportada se mide en H100 y no esta verificada en otras GPUs.
+- Inconsistencia en metadatos: el campo safetensors reporta 848.896 parametros frente a un repo de 16,6 GB, lo que sugiere un error de publicacion que conviene verificar antes de desplegar.
+- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5-VL tiene su propia licencia que debe revisarse por separado.
+- Sin datos publicados sobre sesgos, contexto maximo ni cuantizaciones validadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JiaZihan1/SoccerNarrate-7B
 - Checkpoint SFT: https://huggingface.co/JiaZihan1/SoccerNarrate-7B-SFT
 - Dataset: https://huggingface.co/datasets/JiaZihan1/SoccerNarrate-Data
-- Repositorio de código: https://github.com/MCG-NJU/SoccerNarrate
-- Colección MCG-NJU: https://huggingface.co/collections/MCG-NJU/soccernarrate-6b03e5ec4b39ad06088131d2
+- Articulo (arXiv): https://arxiv.org/abs/2611.32153
+- Pagina del proyecto: https://mcg-nju.github.io/SoccerNarrate/
+- Codigo: https://github.com/MCG-NJU/SoccerNarrate
+- Coleccion: https://huggingface.co/collections/MCG-NJU/soccernarrate-6b03e5ec4b39ad06088131d2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct

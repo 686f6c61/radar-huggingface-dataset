@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Senik-Ming-3.0-TTS-0.5B es un checkpoint de texto a voz (TTS) obtenido mediante la fusión de un adaptador LoRA sobre el modelo base `inclusionAI/Ming-3.0-tts-0.5B`, publicado por el usuario Lysandra999 en Hugging Face. El ajuste se ha realizado sobre una voz de referencia concreta, denominada `SenikSayingSenik`, con el objetivo declarado de reproducir con precisión la pronunciación del término «Senik» (aproximadamente «Sen-eeek») y de preservar etiquetas expresivas en línea como `[Laughter]`, `[Sigh]` y `[Breathing]`.
+Senik-Ming-3.0-TTS-0.5B es un modelo de sintesis de voz neuronal (text-to-speech) publicado en Hugging Face por el usuario Lysandra999 bajo el paraguas de la denominada "Senik AI Family". Se trata de un derivado del modelo inclusionAI/Ming-3.0-tts-0.5B, sobre el que el autor ha construido una edicion orientada a voz expresiva con control paralinguistico (risas, suspiros, respiracion) y clonacion de voz con bloqueo de hablante. El pipeline declarado es text-to-speech y el unico idioma soportado es el ingles.
 
-El modelo se distribuye bajo licencia MIT, con pesos en safetensors y una variante en ONNX, y está etiquetado como denso, TTS, clonación de voz y TTS expresivo. Aunque el nombre comercial sugiere 0.5B, el recuento real de parámetros en safetensors es de 1.479.454.868 (unos 1.480 millones), dato que conviene tener en cuenta al planificar el despliegue. El repositorio ocupa 3,0 GB.
+El artefacto contiene 1.479.454.868 parametros segun los pesos en safetensors, aunque el nombre comercial del modelo indica "0.5B"; esta discrepancia entre el tamano nominal y el recuento real de parametros debe tenerse en cuenta al planificar el despliegue. El repositorio ocupa 3,0 GB e incluye pesos en safetensors y ONNX, ademas de codigo personalizado (custom_code) necesario para cargar el modelo.
 
-Su relevancia es acotada: no es un modelo generalista, sino una adaptación de voz muy específica con cero descargas y cero «likes» en el momento de la consulta, publicada en noviembre de 2026. Resulta útil como ejemplo de pipeline de ajuste fino con LoRA fusionado para TTS expresivo, pero no como modelo de referencia para producción multilingüe.
+La relevancia del modelo es limitada y debe evaluarse con cautela: la model card incluye afirmaciones no verificables (sellos de integridad basados en hardware cuantico de IBM, resistencias a "abliteration", cifras de benchmarks sin metodologia) y promociona modelos de pago de la misma familia. Para un evaluador tecnico, el interes real esta en la parte funcional de TTS expresivo a 44,1 kHz y en la clonacion zero-shot, no en el aparato de marketing que la rodea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Densa (según etiqueta del repositorio); arquitectura interna del modelo base no disponible |
-| Parametros totales | 1.479.454.868 (según safetensors) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | No disponible (modelo denso de TTS; la model card no detalla el backbone) |
+| Parametros totales | 1.479.454.868 (segun safetensors) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuyen safetensors y ONNX; no se documentan variantes GGUF ni cuantizaciones de precisión reducida) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (se distribuyen safetensors y ONNX; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX (campplus.onnx incluido) |
+| Modelo base | inclusionAI/Ming-3.0-tts-0.5B |
+| Frecuencia de muestreo de audio | 44,1 kHz (declarado en la model card) |
+| Tamano del repositorio | 3,0 GB |
+| Requiere codigo personalizado | Si (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base `inclusionAI/Ming-3.0-tts-0.5B`; el repositorio lo etiqueta como denso y lo clasifica en la categoría de texto a voz. El proceso de adaptación descrito consiste en un ajuste fino con LoRA sobre una voz de referencia (`SenikSayingSenik`) seguido de la fusión del adaptador en los pesos finales, lo que da lugar a un checkpoint único listo para inferencia sin necesidad de cargar el adaptador por separado.
+La model card no describe la arquitectura interna del modelo: no se especifica si el backbone es un transformer autoregresivo, un modelo de difusion, un flow-matching o una arquitectura hibrida de TTS. Lo unico deducible es que se trata de un modelo denso (tag "dense") derivado de inclusionAI/Ming-3.0-tts-0.5B y que incorpora un modulo de embedding de hablante (campplus.onnx), tipico de los sistemas de verificacion y clonacion de voz. El pipeline declarado es text-to-speech y el modelo se distribuye con codigo personalizado, lo que implica que la carga requiere confiar en el codigo del repositorio.
 
-No se especifican el volumen de datos de entrenamiento, la composición del corpus, la duración del audio de referencia ni si se aplicaron técnicas de alineamiento o refuerzo. Tampoco se documentan innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal. Las etiquetas `custom_code` y `lora` indican que el modelo requiere código personalizado para su carga y que deriva de un proceso LoRA, pero no aportan detalles adicionales sobre el entrenamiento.
+No se proporcionan datos sobre el corpus de entrenamiento, el numero de horas de audio, la composicion del dataset ni si hubo etapas de ajuste fino supervisado, RLHF o preferencia. Las unicas afirmaciones funcionales de la model card son el control paralinguistico mediante etiquetas inline ([Laughter], [Sigh], [Breathing]), la pronunciacion fijada de "Senik" y la clonacion de voz con bloqueo de hablante (use_spk_emb=True). El resto del contenido de la model card (sellos cuanticos, resistencia a abliteration, cifras de benchmarks de otros modelos de la familia) no constituye informacion tecnica verificable sobre este modelo.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en inglés.
-- Clonación de voz limitada a la voz de referencia `SenikSayingSenik` sobre la que se ajustó el modelo.
-- Pronunciación controlada del término «Senik» («Sen-eeek»), objetivo explícito del ajuste.
-- Soporte de etiquetas expresivas en línea: `[Laughter]`, `[Sigh]`, `[Breathing]`.
-- Generación de habla expresiva, según la etiqueta `expressive-tts`.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio de entrada ni modo «thinking».
-- Capacidad multilingüe: no disponible; solo se declara inglés.
+- Sintesis de voz a partir de texto en ingles con salida declarada a 44,1 kHz.
+- Control paralinguistico expresivo mediante etiquetas inline: [Laughter], [Sigh] y [Breathing].
+- Clonacion de voz zero-shot con bloqueo de embedding de hablante (use_spk_emb=True) sobre una voz clonada concreta.
+- Pronunciacion controlada de terminos propios (por ejemplo, "Senik" como "Sen-eeek").
+- Inclusión de muestras de audio de referencia en el repositorio (samples/senik_intro.wav, samples/senik_laugh.wav, samples/senik_sigh.wav).
+- Soporte de exportacion a ONNX para inferencia fuera de PyTorch.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, vision, audio de entrada ni multilingüismo.
 
 ## Casos de uso
 
-- Locución de marca con voz propia: el modelo permite generar anuncios y piezas de audio con una voz consistente y registrada, útil para mantener identidad sonora en campañas.
-- Pronunciación de nombres propios y marcas: el ajuste específico sobre «Senik» sirve como patrón para proyectos que necesitan fijar la pronunciación de términos poco comunes en asistentes de voz.
-- Audiolibros y narración expresiva: las etiquetas `[Laughter]`, `[Sigh]` y `[Breathing]` permiten introducir matices emocionales en la narración sin postprocesado adicional.
-- Prototipado de asistentes conversacionales en inglés: al ser un modelo de 1,48 mil millones de parámetros con licencia MIT, puede integrarse en pruebas de concepto de TTS dentro de un pipeline de diálogo.
-- Generación de avisos y mensajes de sistema: para interfaces de voz que requieren una locución clara y uniforme en inglés, con despliegue en ONNX en entornos de inferencia ligeros.
-- Investigación sobre ajuste fino con LoRA en TTS: el repositorio documenta el flujo de adaptación y fusión, y puede servir como referencia metodológica para experimentos de clonación de voz con etiquetas expresivas.
+- Generacion de locuciones para video y podcast: el modelo sintetiza voz expresiva en ingles a 44,1 kHz, adecuada para narraciones donde se quieran insertar risas o suspiros naturales mediante etiquetas inline.
+- Audiolibros y contenido narrativo: el control de respiracion y paralinguistica permite dar matices emocionales a dialogos, aunque la calidad final dependera de la voz clonada de referencia.
+- Prototipado de asistentes de voz en ingles: al exportarse a ONNX, puede integrarse en pipelines de inferencia locales para generar respuestas habladas en aplicaciones de escritorio o moviles.
+- Demos y pruebas de concepto de clonacion de voz: el modo use_spk_emb=True permite fijar una identidad vocal concreta y evaluar la fidelidad del clonado en entornos controlados.
+- Accesibilidad y lectura de texto: conversion de articulos o documentos en ingles a audio con entonacion natural para usuarios con discapacidad visual.
+- Investigacion en TTS expresivo: el modelo sirve como base para experimentar con etiquetas paralinguisticas y medir su efecto en la naturalidad percibida, siempre que se valide la licencia MIT y el origen de los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye cifras de otros modelos de la familia (por ejemplo, "75% ARC-C" o "75% GSM8K" para los modelos Omni-Morph), pero no aporta ninguna metrica objetiva de calidad de sintesis (MOS, similitud de hablante, WER de transcripcion inversa) para este modelo de TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 1.479 millones de parámetros en safetensors, una carga en FP16 requiere del orden de 3 GB de pesos, a los que hay que sumar memoria para activaciones y buffers de audio; en FP32 se duplicaría.
-- GPU recomendadas: no disponibles. Por tamaño, el modelo podría ejecutarse en GPUs de consumo con suficiente memoria, pero el fabricante no publica requisitos ni pruebas.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más de VRAM en FP16, aunque no hay confirmación oficial.
-- Opciones de despliegue: se distribuye en safetensors y ONNX, lo que apunta a ONNX Runtime para la variante ONNX; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 1.479 millones de parametros en precision fp16, los pesos ocupan aproximadamente 3 GB; en fp32, unos 6 GB. A ello hay que sumar el overhead del runtime y del modulo de hablante (campplus.onnx).
+- GPU recomendadas: tarjetas con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060, RTX 4070); A100 o H100 no son necesarias para un modelo de este tamano, pero pueden usarse para lotes grandes.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en fp16; en fp32 se recomienda 12 GB o mas.
+- Opciones de despliegue: al distribuirse en safetensors y ONNX con codigo personalizado, el despliegue tipico seria via PyTorch con el codigo del repositorio o mediante ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no estan orientados a TTS.
+- Latencia y throughput: no disponibles. No se aportan mediciones de tiempo real (RTF) ni de velocidad de sintesis.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Senik-Ming-3.0-TTS-0.5B | 1.479.454.868 | No disponible | Inglés | MIT | Hugging Face (0 descargas) |
-| inclusionAI/Ming-3.0-tts-0.5B (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| Alternativas TTS de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Senik-Ming-3.0-TTS-0.5B | 1.479 M (nominal 0.5B) | 44,1 kHz, sin contexto documentado | Ingles | MIT | Publico en HF |
+| inclusionAI/Ming-3.0-tts-0.5B | No disponible | No disponible | No disponible | No disponible | Publico en HF (modelo base) |
+| Senik-Voice-82M (misma familia) | 82 M | No disponible | Ingles | No disponible | Publico en HF |
+| Otros TTS open source (p. ej. Piper, Coqui XTTS) | Variable | 16-24 kHz tipico | Multilingue en XTTS | Variable (MPL, CPML) | Publicos |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
+La comparacion cuantitativa con alternativas consolidadas no es posible con la informacion disponible: no hay benchmarks ni especificaciones de arquitectura que permitan una confrontacion rigurosa. El modelo base de inclusionAI es la referencia mas directa, pero tampoco se documentan sus metricas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está ajustado a una única voz de referencia; no se documenta su capacidad de generalización a otras voces.
-- Solo declara soporte de inglés; no hay evidencia de calidad en otros idiomas.
-- No se publican métricas de calidad (MOS, similitud de voz, inteligibilidad), lo que impide evaluar su rendimiento objetivo.
-- Riesgo de alucinación acústica y de artefactos en textos largos o fuera del dominio de entrenamiento, habitual en modelos TTS de este tamaño.
-- El uso de clonación de voz exige consentimiento explícito de la persona cuya voz se replica y cumplimiento de la normativa aplicable; la licencia MIT no cubre los derechos de imagen ni de voz.
-- El recuento real de parámetros (1.479 millones) difiere del sugerido por el nombre del modelo (0.5B), lo que puede llevar a infraestimar los requisitos de memoria.
-- El repositorio presenta cero descargas y cero interacciones, sin validación externa de la comunidad.
-- La fecha de creación (noviembre de 2026) y la ausencia de documentación técnica detallada aconsejan tratarlo como un experimento y no como un componente listo para producción.
-- No se documentan sesgos demográficos ni acústicos del corpus de entrenamiento.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- No se documenta la arquitectura, el corpus de entrenamiento ni el proceso de ajuste, lo que impide auditar sesgos o calidad de forma rigurosa.
+- La model card contiene afirmaciones no verificables (sellos de integridad con hardware cuantico de IBM, resistencia a abliteration, cifras de benchmarks de otros modelos) que no deben tomarse como especificaciones tecnicas.
+- El repositorio incluye codigo personalizado (custom_code): cargar el modelo implica ejecutar codigo de terceros, con el riesgo de seguridad asociado.
+- Discrepancia entre el nombre comercial ("0.5B") y el recuento real de parametros (1.479 M), lo que puede llevar a estimaciones erroneas de recursos.
+- La clonacion de voz plantea riesgos de suplantacion y uso indebido; aunque la licencia es MIT, el uso comercial de voces clonadas puede infringir derechos de imagen o voz segun la jurisdiccion.
+- No se aportan metricas de calidad (MOS, similitud de hablante) ni de latencia, por lo que el rendimiento en produccion es desconocido.
+- El modelo promociona modelos de pago de la misma familia; conviene separar la evaluacion tecnica del marketing del ecosistema.
+- Riesgo de alucinacion no aplica en el sentido de texto generado, pero si puede haber artefactos acusticos, pronunciaciones erroneas o inestabilidad en la sintesis no documentados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lysandra999/Senik-Ming-3.0-TTS-0.5B
 - Modelo base: https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B
-- Resultado de búsqueda no relacionado con el modelo (exportación de Wikipedia a texto plano): https://www.zhihu.com/question/21425170
+- Landing page del ecosistema Senik: https://senik-ai-official.netlify.app
+- Modelo hermano 82M: https://huggingface.co/Lysandra999/Senik-Voice-82M
+- Modelo Omni-Morph 1.7B Hybrid (de pago): https://huggingface.co/Lysandra999/Senik-Omni-Morph-1.7B-Hybrid
+- Modelo Omni-Morph 2B Dense (de pago): https://huggingface.co/Lysandra999/Senik-Omni-Morph-2B-Dense
+- Modelo Watch-Senik 0.3B: https://huggingface.co/Lysandra999/Watch-Senik-0.3B-Dec
+- Modelo Wake-STT-Small: https://huggingface.co/Lysandra999/Senik-Wake-STT-Small

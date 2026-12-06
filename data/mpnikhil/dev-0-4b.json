@@ -86,31 +86,5 @@
       "value": 0.6267
     }
   ],
-  "sources": [
-    {
-      "title": "Loaded Question Fallacy: How Hidden Assumptions Trap Arguments",
-      "url": "https://www.logicallyfallacious.com/blog/loaded-question-fallacy-hidden-assumptions",
-      "snippet": "Aug 19, 2026 · It's a fallacy because it forces you into a false choice: answer the question as framed and you implicitly agree with the …"
-    },
-    {
-      "title": "Loaded Question — When Logic Wears a Disguise",
-      "url": "https://telldear.org/articles/loaded-question",
-      "snippet": "Mar 29, 2026 · A loaded question embeds a presupposition or assumption that has not been established, forcing the respondent to …"
-    },
-    {
-      "title": "Loaded Question – Essentials – Media & Argument Analysis – TellDear",
-      "url": "https://telldear.org/essentials/loaded_question",
-      "snippet": "The question doesn't ask if you're mean — it asks why. The moment you try to answer \"why,\" you've already accepted the premise. …"
-    },
-    {
-      "title": "Loaded Question Fallacy: Definition & Examples | fallacy.is",
-      "url": "https://fallacy.is/loaded-question",
-      "snippet": "It's sometimes called the complex question fallacy, because it bundles two questions (\"did you do X?\" and \"when did you stop?\") and …"
-    },
-    {
-      "title": "Loaded Question Fallacy – BioStim",
-      "url": "https://biostim.com.au/logical-fallacies/loaded-question/",
-      "snippet": "A simple infographic explaining the Loaded Question logical fallacy, showing how questions with hidden assumptions trap people in …"
-    }
-  ]
+  "sources": []
 }

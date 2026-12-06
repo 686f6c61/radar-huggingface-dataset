@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hate Speech Detection using Deep Learning - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/deep-learning/hate-speech-detection-using-deep-learning/",
-      "snippet": "The trained model achieves 90% accuracy on the validation set, demonstrating the effectiveness of deep learning techniques like LSTM for hate speech detection. While the model shows some overfitting, regularization techniques can be applied to improve generalization."
-    },
-    {
-      "title": "(PDF) Towards a Hate Speech Index with Attention-based ... - ResearchGate",
-      "url": "https://www.researchgate.net/publication/387663315_Towards_a_Hate_Speech_Index_with_Attention-based_LSTMs_and_XLM-RoBERTa",
-      "snippet": "To address the main task which is hate speech detection, we fine-tuned BERT-based models. We evaluated both multilingual and Italian language models trained with the data provided and additional data."
-    }
-  ]
+  "sources": []
 }

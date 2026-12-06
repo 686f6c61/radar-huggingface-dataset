@@ -2,85 +2,98 @@
 
 ## Resumen
 
-`parakeet-tdt-v3-ptBR-30s-onnx` es la exportación al formato ONNX del modelo de reconocimiento automático del habla (ASR) `parakeet-tdt-v3-ptBR-30s`, desarrollado por el usuario alexandreacff. Se trata de un modelo NeMo Conformer con decodificador TDT (Token-and-Duration Transducer) especializado en portugués de Brasil, empaquetado según el diseño de la librería `onnx-asr` para su ejecución en tiempo de inferencia sin dependencia del framework NeMo original.
+parakeet-tdt-v3-ptBR-30s-onnx es la exportación del checkpoint NeMo parakeet-tdt-v3-ptBR-30s a dos formatos de inferencia: ONNX en el layout de onnx-asr y OpenVINO IR optimizado para Intel NPU. Lo publica el usuario alexandreacff como artefacto derivado del modelo base, con el objetivo de facilitar el despliegue en hardware Intel (Core Ultra con NPU), GPU o CPU sin depender del stack completo de NeMo.
 
-El modelo resuelve el problema de transcripción de audio a texto en portugués brasileño con una ventana de procesamiento de hasta 30 segundos por segmento, lo que lo hace adecuado para dictado, subtitulado y pipelines de transcripción por lotes. La exportación a ONNX es relevante porque permite desplegar el modelo en entornos ligeros (CPU, ONNX Runtime, contenedores sin CUDA) y facilita su integración en aplicaciones que no pueden asumir la pila de dependencias de NVIDIA NeMo.
+El modelo realiza reconocimiento automático del habla (ASR) en portugués de Brasil, con una arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer). El encoder procesa mel-spectrogramas de 128 bandas y el decoder joint emite tokens junto con duraciones discretas [0,1,2,3,4], lo que permite decodificación greedy eficiente sin modelo de lenguaje externo.
 
-El repositorio ocupa 2,5 GB e incluye los pesos en formato ONNX junto con el preprocesador mel de 128 bandas (`nemo128.onnx`), el vocabulario y el fichero de configuración. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución. No se dispone de información publicada sobre el número de parámetros, el volumen de datos de entrenamiento ni resultados de benchmarks en la documentación proporcionada.
+Es relevante para quienes necesitan transcripción en portugués con latencia baja en dispositivos de borde: en la variante OpenVINO el encoder corre en la NPU con entrada fija de 30 segundos, mientras que el preprocesado mel y el decoder se ejecutan en CPU. El repo ocupa 3,9 GB e incluye pesos ONNX y OpenVINO IR en FP16 y FP32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeMo Conformer con decodificador TDT (Token-and-Duration Transducer) |
+| Arquitectura | FastConformer + TDT (Token-and-Duration Transducer), familia NeMo Conformer |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta 30 segundos (ventana de inferencia) |
-| Tipos de cuantizacion | no disponible (exportación ONNX; el repo base está etiquetado como `quantized`) |
-| Idiomas soportados | portugués (pt), variante de Brasil |
+| Longitud de contexto | audio de 30 s por segmento (entrada fija [1, 128, 3001] en OpenVINO; encoder ONNX con shape dinámico) |
+| Tipos de cuantizacion | FP16 (encoder OpenVINO), FP32 (decoder_joint OpenVINO); ONNX sin cuantización declarada |
+| Idiomas soportados | portugués (pt, variante pt-BR) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`encoder-model.onnx` + `.data`, `decoder_joint-model.onnx`, `nemo128.onnx`) |
+| Formato de pesos | ONNX (encoder-model.onnx + .data, decoder_joint-model.onnx, nemo128.onnx), OpenVINO IR (.xml/.bin), vocab.txt, config.json |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un Conformer, es decir, un transformer que combina bloques de auto-atención con convoluciones depthwise para capturar dependencias locales y globales en la señal acústica. Sobre el encoder se sitúa un decodificador de tipo TDT (Token-and-Duration Transducer), una variante de los transducers RNN-T que predice conjuntamente el token emitido y su duración, lo que reduce el número de pasos de decodificación y mejora la eficiencia frente a los transducers clásicos.
+La arquitectura subyacente es un FastConformer (variante de Conformer con downsampling en el encoder) acoplado a un decoder TDT. El preprocesador genera características mel de 128 bandas (nemo128.onnx) a partir de audio a 16 kHz. El encoder transforma esas características en representaciones de mayor nivel y el decoder joint combina la predicción network con la salida del encoder para emitir tokens y duraciones TDT de forma greedy. En la exportación OpenVINO, el encoder se fija a una entrada estática [1, 128, 3001] (30 s con padding) porque la NPU de Intel exige shapes estáticos; el decoder_joint se exporta en FP32 y el encoder en FP16.
 
-El preprocesador incluido (`nemo128.onnx`) genera características mel de 128 bandas, coherentes con la configuración de NeMo. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del corpus, el uso de técnicas de aumento de datos ni si hubo ajuste fino supervisado o preferencias (RLHF/DPO). El modelo base está etiquetado como cuantizado, pero la model card de la exportación ONNX no especifica el esquema de cuantización aplicado ni los tipos numéricos de cada grafo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni detalles del proceso de fine-tuning del checkpoint original. El modelo base es alexandreacff/parakeet-tdt-v3-ptBR-30s, del que esta publicación es una conversión de formato. La innovación técnica destacable es la exportación dual: ONNX portable para onnxruntime en cualquier hardware y OpenVINO IR para aceleración en NPU Intel Core Ultra.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en portugués de Brasil, con salida de texto plano.
-- Procesamiento de segmentos de audio de hasta 30 segundos por invocación.
-- Decodificación TDT con predicción conjunta de token y duración, orientada a reducir latencia.
-- Ejecución sobre ONNX Runtime, sin dependencia de PyTorch ni de NeMo en tiempo de inferencia.
-- Integración directa con la librería `onnx-asr` mediante `onnx_asr.load_model("nemo-conformer-tdt", ...)`.
-- No se documentan capacidades de traducción, diarización de hablantes, marcas de tiempo a nivel de palabra ni detección de idioma.
+- Reconocimiento automático del habla en portugués de Brasil sobre audio de 16 kHz.
+- Decodificación TDT greedy con duraciones discretas [0,1,2,3,4], sin modelo de lenguaje externo.
+- Inferencia en onnxruntime con encoder de shape dinámico (formato onnx-asr).
+- Inferencia acelerada en Intel NPU, GPU o CPU mediante OpenVINO IR.
+- Integración con la librería onnx-asr mediante `onnx_asr.load_model("nemo-conformer-tdt", ...)`.
+- Preprocesado mel de 128 bandas incluido como modelo ONNX separado (nemo128.onnx).
+- No soporta tool calling, agentes, visión, audio generation ni razonamiento multi-step: es un modelo ASR puro.
 
 ## Casos de uso
 
-- Transcripción de dictado en portugués de Brasil: el modelo convierte notas de voz de hasta 30 segundos en texto, adecuado para aplicaciones de productividad y toma de notas donde la ventana corta evita el padding excesivo.
-- Subtitulado de vídeo por segmentos: dividiendo el audio en fragmentos de 30 segundos se pueden generar subtítulos sincronizados, con la ventaja de que el formato ONNX permite desplegar el pipeline en servidores sin GPU.
-- Atención al cliente con voz: transcripción de llamadas o mensajes de voz entrantes en portugués brasileño antes de pasarlos a un sistema de análisis de sentimiento o enrutamiento.
-- Pipelines de transcripción por lotes en CPU: al ejecutarse sobre ONNX Runtime, el modelo puede procesar colas de audios en infraestructura sin acelerador, reduciendo coste frente a alternativas que requieren NeMo y CUDA.
-- Integración en aplicaciones de escritorio o móviles: el formato ONNX y el tamaño del repositorio (2,5 GB) permiten empaquetar el modelo en aplicaciones nativas con runtime ONNX embebido, siempre que se acepte el coste de almacenamiento.
-- Investigación en ASR para portugués: sirve como referencia reproducible para comparar variantes de decodificación TDT frente a CTC o RNN-T clásicos en un idioma con menos recursos que el inglés.
-- Accesibilidad: generación de transcripciones en tiempo casi real para personas con discapacidad auditiva en contenido en portugués brasileño.
+- Transcripción de reuniones y notas de voz en portugués: el modelo procesa segmentos de hasta 30 s con decodificación greedy, adecuado para pipelines que segmentan audio por VAD y concatenan resultados.
+- Subtitulado automático de vídeo en portugués de Brasil: con RTFx 32,9 en NPU, un vídeo de una hora se transcribe en pocos minutos en un portátil Core Ultra.
+- Asistentes de voz en el borde: el pipeline wav 16 kHz -> mel (CPU) -> encoder (NPU) -> decoder TDT (CPU) permite STT local con 238 ms de latencia mediana y solo 25 % de uso de CPU del sistema, sin enviar audio a la nube.
+- Atención al cliente con transcripción de llamadas: el modelo convierte grabaciones en texto para análisis posterior, con WER normalizado del 6,63 % en FLEURS y CORAA v1.1.
+- Generación de actas y búsqueda sobre archivos de audio: al ser ONNX portable, se puede desplegar en servidores sin GPU dedicada usando onnxruntime.
+- Investigación en ASR para portugués: sirve como baseline reproducible en formato ONNX para comparar técnicas de decodificación o cuantización.
+- Integración en plugins de agentes, como el plugin de STT del Hermes Agent (hermes-parakeet-stt), que usa esta exportación como implementación de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos publicados en la model card (Core Ultra 7 258V; 50 audios FLEURS + CORAA v1.1 test, 418 s totales):
+
+| Metrica | Valor |
+|---|---|
+| Latencia mediana extremo a extremo (NPU) | 238 ms |
+| RTFx (NPU) | 32,9 |
+| WER normalizado | 6,63 % (igual que OpenVINO en CPU) |
+| Uso de CPU del sistema | 25 % |
+
+No se han publicado resultados de MMLU, HumanEval ni GSM8K porque el modelo no es de texto: es un sistema ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un repositorio de 2,5 GB en ONNX, una ejecución en FP32 requeriría del orden de varios GB de memoria, y en CPU puede ejecutarse con RAM del mismo orden.
-- GPU recomendadas: no disponibles en la documentación; al ser una exportación ONNX, es compatible con cualquier GPU soportada por ONNX Runtime (CUDA o TensorRT) y con ejecución en CPU.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8-12 GB de VRAM, aunque no se confirma en la información disponible.
-- Opciones de despliegue: ONNX Runtime (CPU/CUDA), la librería `onnx-asr` y cualquier runtime compatible con ONNX; no se documenta soporte para vLLM, llama.cpp ni TGI, que no aplican a modelos ASR.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 3,9 GB, por lo que en FP16 el conjunto encoder + decoder cabe holgadamente en GPUs de 4-8 GB.
+- GPU recomendadas: cualquier GPU compatible con onnxruntime (CUDA o DirectML); para OpenVINO, iGPU Intel o GPU Arc.
+- NPU: Intel Core Ultra (probado en Core Ultra 7 258V) con OpenVINO IR de entrada fija de 30 s.
+- Consumer GPU: sí, cabe en GPUs de gama media y en portátiles con iGPU; el encoder OpenVINO FP16 está pensado para NPU/iGPU.
+- Opciones de despliegue: onnxruntime con onnx-asr, OpenVINO Runtime, y cualquier framework que cargue ONNX (no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a ASR).
+- Latencia y throughput: 238 ms de latencia mediana y RTFx 32,9 en NPU con Core Ultra 7 258V.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| parakeet-tdt-v3-ptBR-30s-onnx | Conformer + TDT | pt-BR | 30 s de audio | CC-BY-4.0 | ONNX |
-| parakeet-tdt-v3-ptBR-30s (base) | Conformer + TDT | pt-BR | 30 s de audio | no disponible en la información | NeMo/PyTorch |
-| Whisper (variantes multilingües) | Transformer encoder-decoder | multilingüe | 30 s de audio | MIT (según versión) | PyTorch, ONNX, GGUF |
-| NeMo Conformer-CTC en portugués | Conformer + CTC | pt | segmentos variables | no disponible en la información | NeMo |
+| parakeet-tdt-v3-ptBR-30s-onnx (este) | no disponible | 30 s por segmento | pt-BR | CC-BY-4.0 | ONNX, OpenVINO IR |
+| parakeet-tdt-v3-ptBR-30s (base NeMo) | no disponible | 30 s | pt-BR | CC-BY-4.0 | NeMo .nemo |
+| Whisper large-v3 | 1,55 mil millones | 30 s | multilingüe | MIT | safetensors, GGUF, ONNX |
+| Whisper small | 244 millones | 30 s | multilingüe | MIT | safetensors, GGUF, ONNX |
 
-La comparación con Whisper es la más relevante por su ubicuidad: Whisper cubre portugués dentro de un modelo multilingüe, mientras que esta exportación está especializada en pt-BR y emplea decodificación TDT en lugar de un decoder autorregresivo. No se dispone de métricas comparativas (WER, CER) en la información proporcionada para cuantificar la diferencia.
+La comparación con Whisper es orientativa: este modelo está especializado en portugués y no cubre otros idiomas, mientras que Whisper es multilingüe. No se dispone de datos de benchmarks comparativos directos entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre portugués de Brasil; no se documenta soporte para portugués europeo ni otros idiomas.
-- La ventana de 30 segundos obliga a segmentar audios largos, lo que puede introducir errores en las fronteras entre segmentos.
-- No se publican métricas de sesgo, tasas de alucinación ni evaluación de robustez ante ruido, acentos regionales o audio telefónico.
-- El modelo base está etiquetado como cuantizado, pero la exportación ONNX no detalla el esquema de cuantización, lo que dificulta estimar la pérdida de precisión frente al modelo original.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero exige mantener el crédito al autor y no impone restricciones adicionales de uso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria publicada.
-- No se documentan marcas de tiempo, diarización ni puntuación automática, lo que limita su uso directo en subtitulado profesional sin postprocesado.
+- Solo soporta portugués (pt-BR); no es multilingüe.
+- El audio superior a 30 s debe segmentarse por quien llama; en OpenVINO la entrada es fija de 30 s con padding.
+- La NPU Intel exige shapes estáticos, lo que limita el uso de entradas de duración variable en esa ruta.
+- Riesgo de alucinación y errores en audio con ruido, acentos no brasileños o vocabulario técnico; el WER del 6,63 % corresponde a un conjunto de test concreto (FLEURS + CORAA v1.1) y no garantiza el mismo rendimiento en dominios distintos.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; hay que citar al autor y el modelo base.
+- No se han publicado detalles sobre sesgos del checkpoint original ni sobre la composición del dataset de entrenamiento.
+- El decoder TDT en OpenVINO se exporta en FP32, lo que puede limitar la aceleración en NPU frente al encoder.
+- El repo tiene 100 descargas y 0 likes en el momento de la consulta: validación comunitaria escasa.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/alexandreacff/parakeet-tdt-v3-ptBR-30s-onnx)
-- [Modelo base](https://huggingface.co/alexandreacff/parakeet-tdt-v3-ptBR-30s)
-- [Librería onnx-asr](https://github.com/istupakov/onnx-asr)
+- Modelo en Hugging Face: https://huggingface.co/alexandreacff/parakeet-tdt-v3-ptBR-30s-onnx
+- Modelo base: https://huggingface.co/alexandreacff/parakeet-tdt-v3-ptBR-30s
+- Librería onnx-asr: https://github.com/istupakov/onnx-asr
+- Implementación de referencia (plugin STT Hermes Agent): https://github.com/alexandreacff/hermes-parakeet-stt

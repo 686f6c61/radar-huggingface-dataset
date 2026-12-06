@@ -2,106 +2,116 @@
 
 ## Resumen
 
-Qwen3-4B-GGUF-loom es una tarjeta de despliegue (card) para el runtime Loom de AMD, no un modelo entrenado desde cero. Empaqueta los pesos sin modificar de `unsloth/Qwen3-4B-GGUF` (concretamente el archivo `Qwen3-4B-Q4_K_M.gguf`, revisión `22c9fc8a...`, sha256 `f6f85177...`) junto con programas `.loom` y un `model.json` que permiten servirlos mediante `loom-serve` sobre la GPU integrada de los procesadores AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151). El autor es 1bit-MONSTER y deriva de las cards de loom-fun (Jeremy Fowers, Daniel Holanda) y de la infraestructura HRX/Loom de AMD.
+Qwen3-4B-GGUF-loom es una tarjeta de despliegue (Loom card) publicada por 1bit-MONSTER que empaqueta los pesos del modelo Qwen3-4B en formato GGUF (cuantización Q4_K_M) del repositorio unsloth/Qwen3-4B-GGUF, junto con programas `.loom` y un `model.json` que permiten ejecutarlo sobre la ruta Loom del stack HRX de AMD. No se trata de un modelo nuevo ni de un fine-tune: los pesos son los originales de Qwen3-4B, sin modificar, y el valor del repositorio está en la capa de orquestación y despliegue para hardware AMD Strix Halo (gfx1151).
 
-El problema que resuelve es la portabilidad y el rendimiento de la inferencia de Qwen3-4B en hardware AMD con memoria unificada, sin recompilar ni reconvertir pesos. La card incorpora además un decodificador especulativo opcional (`Qwen3-4B-DFlash.Q8_0.gguf` de AtomicChat, licencia MIT) que actúa como drafter. Los pesos no se alojan en este repositorio: `loom-fetch` los descarga del repositorio upstream en la revisión fijada y verifica su hash.
+El modelo subyacente, Qwen3-4B, es un transformer denso de 4 mil millones de parámetros desarrollado por Alibaba Qwen, con soporte de modo de razonamiento (etiquetas think) y una ventana de contexto nativa de 32 768 tokens extensible hasta 131 072. Esta tarjeta concreta está pensada para servir ese modelo en un AMD Ryzen AI Max+ 395 mediante `loom-serve`, con métricas de rendimiento medidas y publicadas por el autor.
 
-La relevancia es acotada pero técnica: demuestra que un modelo de 4B en cuantización Q4_K_M puede alcanzar velocidades de decodificación de ~100 tok/s en una APU Strix Halo mediante Loom, frente a ~76 tok/s de la ruta llama.cpp-HRX de referencia, con una calidad de salida equivalente dentro de los márgenes de tolerancia definidos por el propio autor (gate engine#3158).
+La relevancia de esta ficha es doble: por un lado documenta una ruta de inferencia alternativa (HRX/Loom) para hardware AMD integrado; por otro, el propio autor advierte explícitamente que la cuantización Q4_K_M incluida queda por debajo de su umbral de calidad (90,5 % de coincidencia top-1 frente a BF16, con KLD medio de 0,0461, frente a un umbral declarado del 95 %). Es, por tanto, una tarjeta útil para pruebas de despliegue, no para producción con requisitos de fidelidad alta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), servido mediante runtime Loom/HRX sobre IREE HAL AMDGPU; pesos GGUF sin modificar |
-| Parámetros totales | 4B (heredados de Qwen3-4B) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (los benchmarks usan prompts de ~512 y ~4K tokens) |
-| Tipos de cuantización | Q4_K_M (pesos principales); Q8_0 para el drafter DFlash |
-| Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | Apache-2.0 (pesos y card); el drafter DFlash es MIT |
-| Formato de pesos | GGUF (`Qwen3-4B-Q4_K_M.gguf`); la card usa `model.json` + `model.json.lock` + programas `.loom` |
+| Arquitectura | Transformer denso (Qwen3), empaquetado como Loom card sobre GGUF |
+| Parametros totales | 4 mil millones (modelo base Qwen3-4B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32 768 tokens nativos en Qwen3-4B (extensible a 131 072 con YaRN); no especificado en la tarjeta Loom |
+| Tipos de cuantizacion | Q4_K_M (pesos principales); Q8_0 para el drafter DFlash |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 (pesos); drafter DFlash bajo licencia MIT |
+| Formato de pesos | GGUF (Qwen3-4B-Q4_K_M.gguf); programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-4B, un transformer denso de la familia Qwen3. Esta card no entrena ni afina pesos: reutiliza el GGUF de unsloth en Q4_K_M y añade una capa de ejecución específica para Strix Halo. Los programas `.loom` derivan de `loom-fun/ggml-org-Qwen3-4B-loom@b0944ed9`, con el checkpoint re-apuntado a `unsloth/Qwen3-4B-GGUF` por cl-loomfun, y se ejecutan sobre `hrx-loom` (versión 0.3.0 en la guía de inicio rápido; 0.2.0 en la tabla de benchmarks).
+El modelo base es Qwen3-4B, un transformer denso de 4 mil millones de parámetros de la familia Qwen3. Esta tarjeta no aporta información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, etapas de RLHF o DPO); esos datos corresponden a la model card oficial de Qwen/Qwen3-4B y no se reproducen aquí.
 
-La innovación técnica está en el runtime, no en el modelo: Loom compila los programas a IREE y los ejecuta sobre el HAL AMDGPU, con `pool_backing=fixed` y control del spin de finalización (`completion_spin_ns`). La card admite decodificación especulativa cargando un drafter Q8_0 (DFlash) desde AtomicChat. No se documentan en la información disponible detalles sobre el dataset de entrenamiento original de Qwen3-4B, número de tokens, ni si hubo RLHF/DPO; esos datos corresponden al modelo base y no se reproducen aquí.
+La innovación de esta tarjeta es de infraestructura, no de modelado. Los programas `.loom` derivan de loom-fun/ggml-org-Qwen3-4B-loom (commit b0944ed9) con el checkpoint re-apuntado a unsloth/Qwen3-4B-GGUF. La tarjeta también carga un drafter `Qwen3-4B-DFlash.Q8_0.gguf` de AtomicChat/Qwen3-4B-DFlash-GGUF (revisión 700be51d), lo que sugiere decodificación especulativa con un modelo borrador. El despliegue se realiza mediante `loom-serve` (hrx-loom 0.3.0) sobre la ruta Loom del stack HRX de AMD, con verificación de sha256 de los pesos descargados por `loom-fetch`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo "thinking" (el gate compara explícitamente la cadena de razonamiento generada).
-- Decodificación especulativa opcional mediante drafter DFlash Q8_0.
-- Servicio compatible con la API `/v1/chat/completions` a través de `loom-serve` (y de `1bit serve` en las pruebas de velocidad).
-- Renderizado de plantilla de chat con y sin thinking, verificado a nivel de IDs de token contra el tokenizer y la plantilla del engine.
-- Ejecución exclusiva en AMD Ryzen AI Max+ 395 (gfx1151); no hay soporte documentado para otras GPU.
-- Capacidades de tool calling, agentes, visión, audio o multilingüismo: no disponibles en la información proporcionada (dependen del modelo base Qwen3-4B, no verificadas en esta card).
+- Generación de texto y razonamiento multi-paso mediante modo thinking (etiquetas think), tal como expone el modelo base Qwen3-4B.
+- Generación de código y matemáticas, capacidades heredadas del modelo base; no se documentan métricas específicas en esta tarjeta.
+- Decodificación especulativa mediante el drafter DFlash Q8_0, que acelera la generación.
+- Servicio compatible con API `/v1/chat/completions` a través de `loom-serve`, con streaming de tokens.
+- Soporte de tool calling y function calling: no documentado explícitamente en esta tarjeta (depende del modelo base).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Vision o audio: no soportado (Qwen3-4B es un modelo de texto).
 
 ## Casos de uso
 
-- Despliegue local de un asistente conversacional en un equipo con Ryzen AI Max+ 395: `loom-serve --preset=chat` expone un endpoint compatible con OpenAI, con TTFT medido de ~32 ms y decodificación de ~98 tok/s en prompts cortos, suficiente para interacción en tiempo real sin GPU dedicada.
-- Prototipado de aplicaciones de razonamiento con thinking mode: el modelo genera cadena de razonamiento y la card verifica que los IDs de prompt coinciden con la plantilla del engine, lo que permite comparar salidas entre Loom y una ejecución de referencia en CPU.
-- Evaluación de runtimes de inferencia en hardware AMD: la card incluye metodología reproducible (4 rondas intercaladas, streaming sobre `/v1/chat/completions`) para comparar Loom frente a la ruta llama.cpp-HRX en prefill y decode.
-- Procesamiento de prompts de contexto medio (~2K tokens): el prefill medido alcanza ~3.039 tok/s a través de `1bit serve` y ~3.074 tok/s en Loom directo, adecuado para resumir documentos o responder sobre fragmentos extensos.
-- Aceleración de decodificación en tareas de generación larga: con el drafter DFlash Q8_0, la card habilita decodificación especulativa para reducir latencia en respuestas de cientos de tokens.
-- Banco de pruebas para desarrollo de kernels y programas Loom: los programas `.loom` y el `model.json` sirven como referencia para portar otros modelos GGUF a la pila HRX de AMD.
+- Evaluación de la ruta de inferencia HRX/Loom en AMD Strix Halo: sirve para medir TTFT, prefill y decode en gfx1151 antes de comprometerse con un despliegue en producción sobre esta plataforma.
+- Prototipado de asistentes conversacionales locales: el modelo se sirve vía `/v1/chat/completions` con streaming, lo que permite integrarlo en aplicaciones de chat sin depender de la nube.
+- Pruebas de decodificación especulativa: la combinación del GGUF Q4_K_M con el drafter DFlash Q8_0 permite validar el pipeline de speculative decoding en hardware AMD integrado.
+- Benchmarking comparativo de motores: las tablas de la tarjeta (loom-serve frente a la ruta llama.cpp-HRX) permiten comparar rendimiento de motores sobre el mismo hardware y los mismos pesos.
+- Desarrollo de agentes con razonamiento: el modo thinking del modelo base permite cadenas de razonamiento multi-paso, útil para prototipos de agentes que requieran trazas de razonamiento.
+- Validación de fidelidad de cuantizaciones: la tarjeta publica KLD medio y coincidencia top-1 frente a BF16, lo que la convierte en un caso de estudio para evaluar el impacto de Q4_K_M en un modelo de 4B.
+- Entornos con recursos limitados: al ser un modelo de 4B en Q4_K_M, cabe en memoria unificada de un equipo integrado, lo que permite inferencia local sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Medidos en AMD Ryzen AI Max+ 395 (gfx1151), imagen 1bit OS appliance, `hrx-loom` 0.2.0, 4 rondas intercaladas:
+Rendimiento medido en AMD Ryzen AI Max+ 395 (gfx1151), hrx-loom 0.2.0, según la tarjeta:
 
 | Arm | TTFT ms | pp512 tok/s | tg128 tok/s | tg @4k tok/s |
 |---|---|---|---|---|
-| Esta card (loom-serve) | 31,86 (29,4-59,6) | 2272,3 (1659,2-2362,3) | 98,58 (87,8-110,0) | 56,82 (56,5-59,8) |
+| Esta tarjeta (loom-serve) | 31,86 (29,4-59,6) | 2272,3 (1659,2-2362,3) | 98,58 (87,8-110,0) | 56,82 (56,5-59,8) |
 | Ruta llama.cpp-HRX (referencia) | 62,72 (49,8-424,1) | 2432,03 (916,8-2901,1) | 72,69 (65,0-73,3) | 56,29 (54,1-57,2) |
 
-Gate de velocidad (engine#3158, `hrx-loom` 0.3.0, 4 rondas intercaladas, un servidor a la vez):
+Fila de velocidad del gate (engine#3158, 4 rondas intercaladas, un servidor a la vez):
 
-| Prompt | Métrica | Ruta llama.cpp | Loom directo | Loom vía `1bit serve` |
+| Prompt | Métrica | Ruta llama.cpp | Loom raw | Loom vía `1bit serve` |
 |---|---|---|---|---|
-| corto | prefill tok/s | 540,8 [525,9-541,7] | 1402,3 [1392,4-1422,2] | 1294,5 [1264,7-1334,8] |
-| corto | decode tok/s (streaming) | 76,2 [74,5-77,0] | 99,8 [96,1-100,9] | 100,6 [98,0-101,0] |
+| short | prefill tok/s | 540,8 [525,9-541,7] | 1402,3 [1392,4-1422,2] | 1294,5 [1264,7-1334,8] |
+| short | decode tok/s (streamed) | 76,2 [74,5-77,0] | 99,8 [96,1-100,9] | 100,6 [98,0-101,0] |
 | long2k | prefill tok/s | 2502,6 [2453,9-2514,9] | 3074,1 [3067,7-3102,5] | 3039,4 [3019,7-3120,7] |
-| long2k | decode tok/s (streaming) | 65,5 [63,8-65,9] | 107,1 [100,8-107,3] | 105,6 [105,4-107,6] |
+| long2k | decode tok/s (streamed) | 65,5 [63,8-65,9] | 107,1 [100,8-107,3] | 105,6 [105,4-107,6] |
 
-Precisión (gate engine#3158: greedy, thinking on, 512 tokens x 8 prompts, comparando también el razonamiento, contra un árbitro CPU en otra máquina): 0,0 % de divergencia reportada en ambos brazos; las divergencias Loom/CPU son near-ties con márgenes top-2 de 0,022-0,351 nats. No se mide KLD en el brazo Loom porque el runtime no devuelve logprobs. Comprobación de plantilla: Loom produce 23 IDs con thinking off y 21 con thinking on, frente a 23 y 19 del engine.
+Calidad de la cuantización (frente a BF16 de Qwen/Qwen3-4B, 16 ventanas de 512 tokens de wikitext-2, CPU, 2026-11-29):
+
+| Métrica | Valor |
+|---|---|
+| KLD medio vs BF16 | 0,0461 |
+| Coincidencia top-1 | 90,5 % |
+
+Precisión del gate (engine#3158): 0,0 % de divergencia en esta tarjeta y 0,0 % en la ruta de referencia; las divergencias observadas son empates cercanos (márgenes top-2 de 0,022-0,351 nats) dentro del razonamiento.
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); la card está gated a ese hardware.
-- Memoria: no se especifica VRAM mínima en la información disponible; los pesos Q4_K_M de un modelo de 4B ocupan aproximadamente 2,5 GB, más el drafter Q8_0 opcional.
-- No cabe ni está soportado en GPU consumer NVIDIA (RTX 4090) ni en otras GPU AMD según la documentación de la card.
-- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` para descargar y verificar pesos, `loom-serve --preset=chat --device=amdgpu:// --pool_backing=fixed`.
-- Variables de entorno: `IREE_HAL_AMDGPU_LIBHSA_PATH` apuntando a `libhsa-runtime64.so.1` de ROCm.
-- Throughput medido: prefill de 1.294-3.039 tok/s y decode de 100,6-105,6 tok/s según longitud de prompt; TTFT de ~32 ms en chat corto.
-- Versiones de referencia: engine `1bit 0.0.1` (engine e697c40a0971, llama.cpp 9db01568b518, hrx-system 7f4236924aad), ROCm 7.4.0-rc1-1bit, `ec_power_mode balanced`.
+- Hardware objetivo: exclusivamente AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según la tarjeta ("Gated on AMD Ryzen AI Max+ 395 only").
+- VRAM/memoria: no se especifica cifra exacta; un GGUF Q4_K_M de 4B ocupa aproximadamente 2,5-3 GB, más el drafter Q8_0 adicional.
+- GPU recomendadas: la tarjeta está limitada a la iGPU de Strix Halo; no se documenta soporte para A100, H100 ni RTX 4090.
+- GPU de consumo: no aplica en el sentido habitual; el hardware objetivo es un SoC integrado con memoria unificada, no una GPU dedicada.
+- Despliegue: `hrx-loom` 0.3.0 (`loom-fetch`, `loom-serve`) con `--device=amdgpu://` y `--pool_backing=fixed`; requiere `IREE_HAL_AMDGPU_LIBHSA_PATH` apuntando a la librería HSA de ROCm.
+- Latencia y throughput: TTFT de 31,86 ms, prefill de hasta 3074 tok/s en prompts de 2K, decode de 99,8-107,1 tok/s en la ruta Loom raw (ver tablas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware objetivo | Rendimiento medido |
-|---|---|---|---|---|---|---|
-| Qwen3-4B-GGUF-loom (esta card) | 4B | no disponible | GGUF Q4_K_M + card Loom | Apache-2.0 | Ryzen AI Max+ 395 (gfx1151) | decode ~100 tok/s, prefill ~1.294-3.039 tok/s |
-| Qwen3-4B-GGUF (unsloth, upstream) | 4B | no disponible | GGUF | Apache-2.0 | Genérico (llama.cpp, etc.) | no disponible |
-| Ruta llama.cpp-HRX (referencia en la card) | 4B | no disponible | GGUF Q4_K_M | Apache-2.0 | Ryzen AI Max+ 395 | decode 76,2/65,5 tok/s, prefill 540,8/2.502,6 tok/s |
-| Qwen3-4B-DFlash-GGUF (AtomicChat) | 4B (drafter) | no disponible | GGUF Q8_0 | MIT | Genérico | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3-4B-GGUF-loom (esta tarjeta) | 4B | 32K nativo (base) | Apache 2.0 | Hugging Face, hardware Strix Halo | Tarjeta de despliegue, no modelo nuevo; Q4_K_M con 90,5 % top-1 |
+| unsloth/Qwen3-4B-GGUF | 4B | 32K nativo (base) | Apache 2.0 | Hugging Face | GGUF upstream sin la capa Loom; portable a llama.cpp |
+| Qwen/Qwen3-4B (BF16) | 4B | 32K nativo (base) | Apache 2.0 | Hugging Face | Referencia de calidad frente a la que se mide la cuantización |
+
+No se dispone de datos de benchmarks de otros modelos de la misma categoría en la información proporcionada para establecer comparaciones de rendimiento más amplias.
 
 ## Limitaciones y advertencias
 
-- Hardware cerrado: solo funciona en AMD Ryzen AI Max+ 395 (gfx1151); no hay soporte para otras GPU ni para CPU.
-- No es un modelo nuevo: cualquier limitación de Qwen3-4B (sesgos, alucinación, cobertura idiomática) se hereda sin cambios.
-- El gate de precisión reporta 0,0 % de divergencia, pero el propio autor reconoce que la coincidencia exacta token a token es del 0 % incluso entre la referencia y el árbitro CPU; la equivalencia se sostiene solo dentro de márgenes de near-tie (0,022-0,351 nats).
-- No se mide KLD en el brazo Loom por ausencia de logprobs en el runtime, lo que limita la comparación cuantitativa de calidad.
-- Los benchmarks de la tabla principal se tomaron con `hrx-loom` 0.2.0 y un comando que ya no existe en 0.3.0 (`--parameter_mode=preload`); la fila de gate es la vigente.
-- El repositorio no contiene los pesos: requiere descarga desde el upstream y verificación de sha256; un fallo de red o un cambio en el upstream rompe el despliegue.
-- El drafter DFlash es una dependencia externa con licencia MIT distinta de la Apache-2.0 de la card.
-- Licencia Apache-2.0 permite uso comercial de los pesos y la card, pero no se documentan garantías ni soporte.
-- Sin descargas ni likes en el momento de la consulta: proyecto reciente y sin validación comunitaria.
+- Calidad por debajo del umbral del propio autor: la cuantización Q4_K_M alcanza un 90,5 % de coincidencia top-1 y KLD medio de 0,0461 frente a BF16, por debajo del 95 % que el autor exige para una cuantización "anunciada". Para calidad, el autor recomienda un GGUF Q8_0 o superior.
+- Hardware restringido: la tarjeta está limitada a AMD Ryzen AI Max+ 395 (gfx1151); no funciona en otras GPU sin adaptación.
+- Dependencia de versiones concretas: el benchmark principal se ejecutó con hrx-loom 0.2.0 y el quick start usa 0.3.0, con diferencias de comandos (`--parameter_mode=preload` ya no existe en 0.3.0).
+- Los pesos no están en el repositorio: `loom-fetch` los descarga del repositorio upstream en una revisión fijada; si ese repositorio cambia o desaparece, la tarjeta deja de ser reproducible.
+- Sesgos y alucinaciones: no documentados en esta tarjeta; son los del modelo base Qwen3-4B y deben evaluarse por separado.
+- Idiomas soportados: no disponibles en la información proporcionada.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el autor no ofrece garantías de calidad para esta cuantización concreta.
+- El drafter DFlash es un componente externo bajo licencia MIT, no incluido en el repositorio.
 
 ## Enlaces
 
-- Card en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-4B-GGUF-loom
-- Modelo base (unsloth): https://huggingface.co/unsloth/Qwen3-4B-GGUF
-- Drafter DFlash (AtomicChat): https://huggingface.co/AtomicChat/Qwen3-4B-DFlash-GGUF
-- Repositorio Loom/HRX de AMD: https://github.com/ROCm/hrx-system
-- Cards originales de loom-fun: https://huggingface.co/loom-fun
-- Gate de precisión engine#3158: https://github.com/1bit-MONSTER/engine/issues/3158#issuecomment-7109544282
-- Referencia de plantilla engine#3376 (citada en la card, sin URL directa en la información disponible)
+- Tarjeta en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-4B-GGUF-loom
+- Modelo base GGUF: https://huggingface.co/unsloth/Qwen3-4B-GGUF
+- Modelo base BF16: https://huggingface.co/Qwen/Qwen3-4B
+- Drafter DFlash: https://huggingface.co/AtomicChat/Qwen3-4B-DFlash-GGUF
+- Repositorio HRX: https://github.com/ROCm/hrx-system
+- Issue del gate engine#3158: https://github.com/1bit-MONSTER/engine/issues/3158#issuecomment-7109544282
+- Familia 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#start-here
+- Autor de las tarjetas originales: https://huggingface.co/loom-fun

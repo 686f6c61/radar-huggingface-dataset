@@ -50,13 +50,13 @@
       "task": null,
       "dataset": "ScanNet",
       "metric": "mAP@0.25",
-      "value": 65.85
+      "value": 66.21
     },
     {
       "task": null,
       "dataset": "ScanNet",
       "metric": "mAP@0.5",
-      "value": 49.45
+      "value": 49.38
     }
   ],
   "sources": []

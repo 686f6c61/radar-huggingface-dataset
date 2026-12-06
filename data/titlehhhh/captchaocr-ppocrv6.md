@@ -2,137 +2,129 @@
 
 ## Resumen
 
-CaptchaOCR PP-OCRv6 es un ajuste fino del modelo de reconocimiento de texto PP-OCRv6_medium_rec de PaddlePaddle, publicado por el usuario Titlehhhh en Hugging Face. Su única tarea es leer el código dibujado en imágenes de captcha generadas por plugins anti-bot de Minecraft: recibe una imagen y devuelve la cadena de caracteres que contiene. No es un solucionador genérico de captchas, sino un reconocedor especializado en 15 estilos concretos de plugins de código abierto cuyos alfabetos encajan en el diccionario de PP-OCRv6.
+CaptchaOCR PP-OCRv6 es un ajuste fino (fine-tune) del modelo de reconocimiento de texto PP-OCRv6 en su variante medium de PaddlePaddle, especializado en la lectura de imágenes de captcha, principalmente bandas de respuesta recortadas de captchas de plugins de Minecraft. Lo desarrolla el usuario Titlehhhh y se publica bajo licencia Apache 2.0. El modelo resuelve el problema concreto de transcribir cadenas cortas de letras latinas, dígitos y parte del alfabeto cirílico a partir de imágenes ruidosas con líneas, desplazamientos por carácter y fondos coloreados.
 
-El modelo tiene 19.176.118 parámetros, conserva la cabeza de clasificación preentrenada de 18.710 clases (índice 0 reservado para el token en blanco) y se distribuye en safetensors bajo licencia Apache-2.0, con un tamaño de repositorio de 0,2 GB. Se entrenó durante 5 épocas (1.875 pasos, batch 32, lr 1e-5, fp16) sobre 800 imágenes sintéticas por cada uno de los 15 tipos, con el checkpoint de la época 2 como mejor resultado.
+Con 19.186.154 parámetros (aproximadamente 19,2 millones) y un tamaño de repositorio de 0,2 GB, es un modelo compacto de reconocimiento óptico de caracteres (OCR) orientado a inferencia ligera. Emplea una arquitectura de reconocimiento de texto con decodificación CTC y un diccionario de 18.762 clases. El modelo base es PaddlePaddle/PP-OCRv6_medium_rec_safetensors y se distribuye en formato safetensors para la librería transformers, con pipeline image-to-text.
 
-Su relevancia es doble: por un lado, demuestra que un reconocedor OCR de 19M de parámetros puede resolver estilos de captcha muy dispares con una coincidencia exacta mediana del 0,920; por otro, documenta con honestidad sus límites (dos tipos por debajo del 7 % de acierto y degradación severa ante plugins no vistos), algo poco habitual en este tipo de publicaciones. Es una ficha útil para quien necesite evaluar OCR de texto corto en imágenes pequeñas, ruidosas y con distorsión.
+Su relevancia actual reside en que ofrece un reconocimiento de captchas específico de dominio con métricas publicadas y honestas: un exact match mediano de 0,8875 y un CER mediano de 0,0344 sobre 18 estilos evaluados, incluyendo seis plugins nunca vistos en entrenamiento. Es una pieza útil para pipelines de automatización de pruebas o investigación sobre robustez de captchas, no un OCR de propósito general.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Reconocedor OCR PP-OCRv6 (backbone convolucional + encoder + cabeza CTC), clase `PPOCRV6SmallRecForTextRecognition` |
-| Parámetros totales | 19.176.118 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; la salida es una secuencia CTC de longitud acotada por la etiqueta (no se especifica el máximo en la información disponible) |
-| Tipos de cuantización | No disponible; solo se publican pesos en safetensors (el ajuste fino se hizo en fp16). No hay GGUF, ONNX ni versiones cuantizadas en el repositorio |
-| Idiomas soportados | `en`, `ru` (según metadatos). El diccionario de PP-OCRv6 no contiene cirílico, por lo que el ruso se limita a captchas con transliteración latina (p. ej. `GalleryCaptcha/ru-web`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería `transformers`), más `character_list.txt` con las 18.710 entradas del diccionario |
+| Arquitectura | Reconocimiento de texto PP-OCRv6 (variante medium rec) con decodificación CTC |
+| Parámetros totales | 19.186.154 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen a texto; entrada redimensionada a 48 × 320 píxeles) |
+| Tipos de cuantización | no disponible en la información proporcionada |
+| Idiomas soportados | en, ru (letras latinas, dígitos y 52 de 66 letras cirílicas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Clases CTC | 18.762 |
+| Modelo base | PaddlePaddle/PP-OCRv6_medium_rec_safetensors |
 | Pipeline | image-to-text |
-| Modelo base | `PaddlePaddle/PP-OCRv6_medium_rec_safetensors` (Apache-2.0) |
-| Número de clases | 18.710 (índice 0 = blank; cabeza preentrenada conservada, no reemplazada) |
-| Creado / actualizado | 2026-10-22 / 2026-10-24 |
-| Descargas / likes | 11 / 0 |
+| Tamaño del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de PP-OCRv6 en su variante de reconocimiento: un extractor convolucional que produce una secuencia de características, un encoder sobre esa secuencia y una cabeza de clasificación con decodificación CTC codiciosa sobre 18.710 clases. El ajuste fino no sustituye la cabeza preentrenada, lo que implica que el vocabulario queda fijado al diccionario original de PP-OCRv6 (letras y dígitos de varios alfabetos latinos más los operadores `+-*/=`). El acceso al modelo requiere llamar a las capas internas (`model.model`, `model.head.encoder`, `model.head.head`) y decodificar manualmente contra `character_list.txt`; el preprocesado ya está parcheado en `preprocessor_config.json` con normalización mean = std = 0,5 (convención de PaddleOCR).
+El modelo parte de PP-OCRv6 en su variante medium de reconocimiento, un reconocedor de texto basado en redes convolucionales y recurrentes con salida CTC, adaptado aquí al ecosistema transformers mediante las clases PPOCRV6SmallRecForTextRecognition y PPOCRV6SmallRecImageProcessor. La entrada se redimensiona a 48 × 320 píxeles, se normaliza y se decodifica con CTC codicioso (greedy) usando el diccionario de 18.762 entradas definido en preprocessor_config.json. La salida se expone en last_hidden_state, lo que permite decodificación manual además de la función post_process_text_recognition.
 
-El entrenamiento usó el dataset sintético `Titlehhhh/captchaocr-dataset`: 15 tipos × 800 imágenes, 5 épocas, 1.875 pasos, batch 32, lr 1e-5 y fp16, seleccionando el checkpoint de la época 2. Las imágenes son re-renders de captchas dibujados por plugins de Minecraft de código abierto (Krypton, XProtect, AnBot, Sonar, Mapcha, BotFilter, Minecaptcha, ProstoCaptcha, ReproductionCAPTCHA, CaptchaVerifyZ, GalleryCaptcha, entre otros). Un detalle técnico destacable es la ausencia deliberada de interpolación de pesos (WiSE-FT, α = 1,0): la versión anterior del repositorio publicaba α = 0,4 para no degradar plugins no vistos, mientras que esta versión, entrenada sobre la mayoría de los tipos evaluados, pierde precisión al interpolar (mediana exacta de 0,883 con α = 1,0 frente a 0,738 con α = 0,4 en 6 tipos retenidos).
+El ajuste fino se realizó sobre el dataset Titlehhhh/captchaocr-dataset, que cubre 18 estilos evaluados: 11 estilos del snapshot publicado del dataset, un estilo no publicado (LimboFilter/digits) y seis plugins reservados para validación (held-out). El conjunto de evaluación contiene 11.400 imágenes, de las cuales 9.000 pertenecen a plugins no vistos en entrenamiento, lo que permite medir la generalización a estilos nuevos. No se detalla en la información disponible el número de tokens ni la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO, algo poco habitual en modelos de OCR.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes pequeñas (captchas de 128×128 a 130×130 en los casos documentados), con recorte de la banda de texto cuando el tipo la tiene.
-- Decodificación CTC codiciosa sobre un vocabulario de 18.710 clases: letras y dígitos latinos y los operadores `+-*/=`.
-- Alta precisión en estilos concretos: coincidencia exacta de 1,000 en `CaptchaVerifyZ/map`, 0,995 en `ReproductionCAPTCHA/map` y 0,985 en `AnBot/captcha`.
-- Robustez moderada frente a ruido y distorsión en parte del conjunto: `Krypton/map` 0,980, `GalleryCaptcha/ru-web` 0,945, `Mapcha` 0,945, `BotFilter` 0,935.
-- Capacidad de trabajar con imágenes de un solo canal de texto sobre fondo plano o con ruido diagonal fino, dentro de los estilos vistos en entrenamiento.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo "thinking": es un modelo puramente perceptivo imagen→texto.
-- No soporta visión general, VQA, detección de cajas, ni lectura de documentos completos.
-- No soporta alfabeto cirílico: los tipos `GalleryCaptcha/{ru-numberword, ru-numberword-caption, ru-symbols}` y `LimboFilter/{map, symbols}` quedan fuera del diccionario.
-- Multilingüismo limitado a lo que el diccionario PP-OCRv6 permite (etiquetado como `en` y `ru`, pero sin caracteres cirílicos).
+- Reconocimiento de texto en imágenes de captcha, principalmente sobre un recorte ajustado de la banda de respuesta (ROI del dataset).
+- Manejo de imágenes ruidosas con líneas, desplazamientos por carácter y fondos coloreados.
+- Reconocimiento de letras latinas y dígitos.
+- Reconocimiento de 52 de las 66 letras cirílicas: las 33 mayúsculas y 19 minúsculas.
+- Decodificación CTC con puntuación de confianza por muestra (por ejemplo, score 0,96 en el ejemplo de la model card).
+- Funcionamiento sobre 18 estilos evaluados, con generalización medida a seis plugins no vistos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente de imagen a texto.
+- No soporta visión general ni audio; su dominio es exclusivamente el reconocimiento de cadenas cortas en captchas.
+- No produce caracteres fuera de character_list.txt.
 
 ## Casos de uso
 
-- Verificación automatizada de plugins anti-bot propios: en un servidor de Minecraft del que se es administrador, el modelo puede leer los captchas generados por el propio plugin para comprobar que el flujo de registro funciona de extremo a extremo en pruebas de integración.
-- Pruebas de regresión de plugins de captcha: al integrarse en un pipeline de CI, permite medir automáticamente la tasa de acierto del OCR contra cada nueva versión del plugin y detectar si un cambio de fuente o de ruido ha hecho el captcha trivialmente legible.
-- Auditoría de dificultad y accesibilidad: generar lotes de captchas por tipo y comparar la precisión exacta del modelo (1,000 en `CaptchaVerifyZ` frente a 0,065 en `XProtect`) sirve para cuantificar qué plugins ofrecen una barrera real y cuáles no.
-- Etiquetado y arranque de datasets: usar el modelo como etiquetador preliminar sobre captchas nuevos para preanotar y revisar después a mano, aprovechando su mediana de CER de 0,021 en los tipos bien aprendidos.
-- Detección de deriva (drift) en captchas de producción: monitorizar la precisión por tipo a lo largo del tiempo; una caída sostenida indica que el plugin ha cambiado su renderizado y que hace falta reentrenar.
-- Reconocimiento de texto corto en imágenes pequeñas fuera del dominio de captchas (etiquetas, códigos, rótulos de bajo contraste) siempre que el alfabeto sea latino; el modelo base PP-OCRv6 es un reconocedor general, aunque el ajuste fino lo especializa y puede degradar el rendimiento generalista.
-- Investigación sobre robustez de captchas: comparar la resistencia de distintos renderizados frente a un OCR de 19M de parámetros ofrece una línea base barata y reproducible para estudiar el coste real de romper un captcha.
+- Automatización de pruebas de extremo a extremo en servidores de Minecraft: el modelo lee la banda de respuesta de captchas de plugins como AnBot, haq/mapcha o Minecaptcha, permitiendo que los pipelines de test se autentiquen sin intervención humana. Su exact match de 0,9950 en AnBot y 0,9550 en haq/mapcha lo hacen adecuado para este escenario.
+- Investigación sobre robustez de captchas: con métricas por estilo y por plugin held-out (0,57–0,98 de exact match), sirve para evaluar qué familias visuales resisten mejor a un OCR ajustado y orientar el rediseño de captchas.
+- Moderación y filtrado de bots en comunidades: integrado con el cropper del proyecto, permite clasificar respuestas de captcha en tiempo de registro con una latencia baja gracias a sus 19,2 millones de parámetros.
+- Procesamiento por lotes de captchas históricos: al ser un modelo compacto de 0,2 GB, puede desplegarse en CPU o GPU modesta para transcribir grandes volúmenes de imágenes almacenadas y construir datasets etiquetados.
+- Extracción de texto en imágenes de estilo captcha para tareas de anotación: el modelo puede preetiquetar bandas de respuesta y reducir el esfuerzo manual de revisión, con la salvedad de que los estilos alejados del entrenamiento bajan al 0,57–0,98.
+- Componente de un pipeline OCR específico de dominio: combinado con un cropper previo, lee captchas de mapas y códigos de plugins de la misma familia visual, con 6 de 6 capturas reales leídas correctamente cuando se aplica el recorte.
+- Validación de sistemas anti-bot en entornos controlados: permite medir la tasa de éxito de un atacante automatizado contra distintos plugins y priorizar la sustitución de los más vulnerables.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre una ejecución nueva del generador: 20 tipos × 200 = 4.000 imágenes nunca usadas en entrenamiento ni en la selección de época; se puntúan 15 tipos (3.000 imágenes) porque los 5 restantes son cirílicos. Recorte por banda de texto cuando el tipo la tiene, marco completo en caso contrario, decodificación CTC codiciosa y coincidencia exacta sobre el campo `text`.
+Resultados tras decodificación CTC codiciosa sobre 11.400 imágenes de 18 estilos (200 filas por estilo entrenado y 1.500 por plugin held-out). La mediana se toma sobre las 18 puntuaciones por estilo; la media micro cuenta todas las imágenes, de las cuales 9.000 pertenecen a plugins no vistos.
 
-| Agregado | Valor |
-|---|---|
-| Mediana de coincidencia exacta (15 tipos) | 0,920 |
-| Mediana de CER | 0,021 |
-| Coincidencia exacta micro (3.000 imágenes) | 0,745 |
-| CER micro | 0,098 |
+| Métrica | Puntuación |
+|---|---:|
+| Exact match mediano (18 estilos) | 0,8875 |
+| CER mediano | 0,0344 |
+| Exact match micro (11.400 imágenes) | 0,7797 |
+| CER micro | 0,0755 |
 
-| Tipo | n | Exacta | CER |
-|---|---|---|---|
-| `CaptchaVerifyZ/map` | 200 | 1,000 | 0,000 |
-| `ringoame196-s-mcPlugin/ReproductionCAPTCHA/map` | 200 | 0,995 | 0,001 |
-| `irootdev/AnBot/captcha` | 200 | 0,985 | 0,005 |
-| `Archy-X/Krypton/map` | 200 | 0,980 | 0,004 |
-| `GalleryCaptcha/ru-web` | 200 | 0,945 | 0,014 |
-| `haq/mapcha/map` | 200 | 0,945 | 0,014 |
-| `BotFilter/map` | 200 | 0,935 | 0,014 |
-| `JSH32/Minecaptcha/map` | 200 | 0,920 | 0,021 |
-| `jonesdevelopment/sonar/legacy` | 200 | 0,830 | 0,052 |
-| `jonesdevelopment/sonar/complex` | 200 | 0,805 | 0,060 |
-| `just-captcha/ProstoCaptcha/map` | 200 | 0,785 | 0,044 |
-| `jonesdevelopment/sonar/standard` | 200 | 0,695 | 0,101 |
-| `InstantlyMoist/Captcha/textcaptcha` | 200 | 0,220 | 0,438 |
-| `LagBug/XProtect/code` | 200 | 0,065 | 0,351 |
-| `LagBug/XProtect/map` | 200 | 0,065 | 0,343 |
+Plugins nunca vistos en entrenamiento:
 
-Barrido de interpolación de pesos hacia el modelo base, medido sobre 6 tipos retenidos (1.200 imágenes):
+| Plugin | Estilo | Exact | CER |
+|---|---|---:|---:|
+| CaptchaVerifyZ | map | 0,9780 | 0,0045 |
+| Minecaptcha | map | 0,9373 | 0,0162 |
+| BotFilter | map | 0,8140 | 0,0508 |
+| sonar | legacy | 0,7693 | 0,0793 |
+| sonar | complex | 0,6253 | 0,1293 |
+| sonar | standard | 0,5707 | 0,1671 |
 
-| α | Mediana exacta | CER |
-|---|---|---|
-| 0,0 (base) | 0,600 | 0,164 |
-| 0,4 | 0,738 | 0,089 |
-| 0,8 | 0,858 | 0,046 |
-| 1,0 (publicado) | 0,883 | 0,035 |
+Resultados por estilo en los estilos entrenados (hold-out de 200 muestras por estilo):
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K ni suites OCR públicas) en la información disponible.
+| Estilo | Exact | CER |
+|---|---:|---:|
+| Archy-X/Krypton/map | 1,0000 | 0,0000 |
+| ringoame196-s-mcPlugin/ReproductionCAPTCHA/map | 1,0000 | 0,0000 |
+| irootdev/AnBot/captcha | 0,9950 | 0,0017 |
+| haq/mapcha/map | 0,9550 | 0,0112 |
+| GalleryCaptcha/ru-web | 0,9250 | 0,0150 |
+| just-captcha/ProstoCaptcha/map | 0,9150 | 0,0150 |
+| LimboFilter/digits (no publicado) | 0,8900 | 0,0288 |
+| GalleryCaptcha/ru-symbols | 0,8850 | 0,0400 |
+| LimboFilter/symbols | 0,8000 | 0,0783 |
+| LagBug/XProtect/code | 0,3600 | 0,1542 |
+| LagBug/XProtect/map | 0,2700 | 0,1850 |
+| InstantlyMoist/Captcha/textcaptcha | 0,2400 | 0,4220 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 77 MB solo para los pesos en fp32 y 38 MB en fp16; con activaciones y un batch reducido, por debajo de 1 GB en cualquier configuración razonable.
-- GPU recomendadas: no requiere GPU dedicada. Cualquier GPU consumer (GTX 1050 Ti, RTX 3060, RTX 4090) es sobrada; en servidor, A100/H100 no aportan ventaja relevante por el tamaño del modelo.
-- Cabe en GPU consumer: sí, en todas las tarjetas con al menos 1 GB de VRAM; también en CPU (entrenamiento y evaluación se hicieron con un entorno `.venv-gpu` en Windows, según el snippet de reproducción).
-- Opciones de despliegue: únicamente `transformers` con `PPOCRV6SmallRecForTextRecognition` y `PPOCRV6SmallRecImageProcessor`; el repositorio no incluye exportaciones ONNX, TensorRT, vLLM, llama.cpp ni Ollama, y ninguna de esas herramientas aplica a un reconocedor CTC de este tamaño. Para producción en Paddle se puede considerar el ecosistema PaddleOCR/TurboOCR, pero no hay artefactos publicados para este ajuste fino concreto.
-- Latencia y throughput: no disponible. No se han publicado medidas; el snippet de uso accede manualmente a las capas internas y decodifica CTC, por lo que el coste real depende de la implementación del decodificador.
+- VRAM estimada para inferencia: al tratarse de un modelo de 19,2 millones de parámetros, la huella en memoria es mínima; en precisión completa (fp32) los pesos ocupan aproximadamente 77 MB, y en fp16 unos 38 MB. La memoria adicional depende del tamaño de lote y de las activaciones, pero es muy reducida.
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo no requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso una GTX 1660 pueden ejecutarlo con holgura. También es viable en CPU para lotes pequeños.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo con al menos 1 GB de VRAM libre, e incluso en sistemas integrados.
+- Opciones de despliegue: transformers (clases PPOCRV6SmallRecForTextRecognition y PPOCRV6SmallRecImageProcessor), con posibilidad de exportación a otros runtimes; el tag endpoints_compatible sugiere compatibilidad con endpoints de Hugging Face. No se detalla soporte explícito para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo y la resolución de entrada (48 × 320), se espera una latencia de milisegundos por imagen en GPU y de decenas de milisegundos en CPU, aunque no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Titlehhhh/captchaocr-ppocrv6` | 19,18 M | Imagen de captcha; sin contexto textual | Mediana exacta 0,920 y CER 0,021 sobre 15 tipos de Minecraft | Apache-2.0 | Hugging Face, safetensors, 11 descargas |
-| `PaddlePaddle/PP-OCRv6_medium_rec_safetensors` (base) | No disponible en la información (la familia PP-OCRv6 cubre de 1,5 M a 34,5 M) | Reconocimiento de líneas de texto; 50 idiomas en un solo modelo según la documentación de PaddleOCR | 83,2 % de precisión de reconocimiento en benchmarks internos de PaddleOCR y 86,2 % de Hmean en detección (PP-OCRv6_medium) | Apache-2.0 | Hugging Face / PaddleOCR |
-| PP-OCRv6_small / tiny | 1,5 M–34,5 M (rango de la familia) | Igual que medium, orientado a edge | No disponible por nivel en la información consultada | Apache-2.0 | PaddleOCR |
-| PP-OCRv5_server | No disponible | Reconocimiento de líneas de texto | Inferior a PP-OCRv6_medium en −5,1 % de reconocimiento y −4,6 % de Hmean según la documentación de PP-OCRv6 | Apache-2.0 | PaddleOCR |
+| CaptchaOCR PP-OCRv6 (este) | 19,2 M | 48 × 320 píxeles | Exact mediano 0,8875; CER 0,0344 | Apache 2.0 | Hugging Face |
+| PaddlePaddle/PP-OCRv6_medium_rec_safetensors (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| OCR genéricos tipo Tesseract o EasyOCR | variable | variable | no comparable en captchas específicos | variable | amplia |
 
-No se dispone de datos comparativos con solucionadores de captchas específicos (ni propietarios ni abiertos) en la información proporcionada.
+No se dispone en la información proporcionada de resultados de benchmarks de modelos alternativos sobre el mismo conjunto de captchas, por lo que la comparación cuantitativa con competidores directos no está disponible.
 
 ## Limitaciones y advertencias
 
-- No es un solucionador general de captchas: solo cubre estilos presentes en el dataset. La propia model card estima una generalización de 0,4–0,6 de mediana exacta ante plugins no vistos, frente al 0,920 en tipos conocidos.
-- Dos tipos están prácticamente no aprendidos: `LagBug/XProtect/code` y `LagBug/XProtect/map` (6,5 % de coincidencia exacta) e `InstantlyMoist/Captcha/textcaptcha` (22 %). No es un fallo de decodificación, sino falta de ajuste con 800 imágenes por tipo.
-- El diccionario no contiene cirílico: cualquier captcha en ruso con caracteres cirílicos es irresoluble, a pesar de que los metadatos declaren el idioma `ru`.
-- Riesgo de sustitución silenciosa: en OCR con CTC es habitual confundir caracteres visualmente próximos (`0`/`O`, `1`/`l`, `5`/`S`). Un CER bajo no garantiza una cadena válida para el plugin, y un fallo de un solo carácter invalida el captcha completo.
-- Restricciones de uso: la licencia Apache-2.0 permite uso comercial, pero el uso del modelo para superar captchas de terceros puede vulnerar los términos de servicio de los servidores y, en algunas jurisdicciones, la normativa sobre acceso no autorizado a sistemas. El caso legítimo es auditar o testear infraestructura propia o con autorización explícita.
-- Procedencia de los datos: el dataset es sintético y re-renderiza captchas de plugins de código abierto; cada tipo arrastra la licencia de su proyecto upstream, lo que conviene revisar antes de un uso comercial.
-- Ambigüedad en la nomenclatura: el tag del repositorio y la clase de `transformers` dicen `pp_ocrv6_small_rec` / `PPOCRV6SmallRecForTextRecognition`, mientras que el modelo base declarado es `PP-OCRv6_medium_rec_safetensors`. Conviene verificar qué variante se está cargando realmente.
-- API incómoda: no hay método `generate()`; el uso requiere acceder a las capas internas (`model.model`, `model.head.encoder`, `model.head.head`) y decodificar a mano contra `character_list.txt`, lo que complica su integración en pipelines estándar.
-- Madurez y validación externa: 11 descargas y 0 likes, sin revisión independiente. Las métricas provienen del propio autor y de una única ejecución del generador sintético.
-- Sin cuantizaciones publicadas ni formatos alternativos (GGUF, ONNX), lo que limita el despliegue fuera del ecosistema `transformers`.
-- Entrenamiento corto (época 2 de 5) sobre 12.000 imágenes en total: margen probable de mejora, pero también de sobreajuste a los estilos concretos del dataset.
+- Cuatro de los doce estilos entrenados reciben el fotograma completo en lugar de la banda, y tres de ellos son los más débiles: XProtect/code 0,36, XProtect/map 0,27 y textcaptcha 0,24. El cuarto, AnBot/captcha, alcanza 0,9950, por lo que la dificultad no depende solo del tipo de entrada.
+- La mediana está dominada por los estilos fáciles: siete de los doce estilos entrenados puntúan 0,89 o más. Para estilos alejados del entrenamiento debe consultarse la tabla de held-out, con un rango de 0,57 a 0,98 de exact match.
+- Las capturas de pantalla requieren un recorte previo: con un fotograma crudo solo 2 de 6 capturas reales se leen correctamente, frente a 6 de 6 con el cropper del proyecto. El cropper se distribuye con el código, no con los pesos.
+- El modelo no resuelve tres tipos que dibujan un número como palabra mientras la respuesta es numérica (ru-numberword, ru-numberword-caption y LimboFilter/map); esos casos requieren un paso de resolución semántica, no OCR.
+- Catorce letras cirílicas minúsculas no son clases del modelo: б, г, ё, ж, з, й, л, у, ф, х, щ, ъ, э, ю. Cualquier carácter fuera de character_list.txt nunca se produce.
+- Riesgo de alucinación: al ser un modelo CTC restringido al diccionario, no genera texto libre, pero puede producir cadenas plausibles incorrectas en imágenes de baja calidad o estilos no vistos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base PP-OCRv6 y el dataset subyacente mantengan condiciones compatibles.
+- Sesgos conocidos: el entrenamiento está centrado en captchas de plugins de Minecraft y en los idiomas en y ru, por lo que su rendimiento fuera de ese dominio no está garantizado.
+- Para producción, conviene validar el modelo sobre una muestra representativa del estilo objetivo antes de desplegarlo, dado el amplio rango de exact match entre estilos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Titlehhhh/captchaocr-ppocrv6
-- Dataset de entrenamiento: https://huggingface.co/datasets/Titlehhhh/captchaocr-dataset
+- Dataset: https://huggingface.co/datasets/Titlehhhh/captchaocr-dataset
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_safetensors
-- Perfil del autor: https://huggingface.co/Titlehhhh/models
-- Documentación de PP-OCRv6 (PaddleOCR): https://www.paddleocr.ai/main/en/version3.x/algorithm/PP-OCRv6/PP-OCRv6.html
-- Artículo de PP-OCRv6: https://arxiv.org/pdf/2606.13108
-- Repositorio TurboOCR (PP-OCRv6 con TensorRT FP16, HTTP + gRPC): https://github.com/aiptimizer/TurboOCR
+- Imagen de presentación: https://huggingface.co/datasets/Titlehhhh/captchaocr-dataset/resolve/main/assets/model_hero.png

@@ -2,113 +2,107 @@
 
 ## Resumen
 
-OneJev-4B es un modelo multimodal de decisión de tipo "System One" desarrollado por OmniJev. Se trata de un ajuste fino completo (full fine-tune) del modelo base Qwen/Qwen3.5-4B, entrenado sobre 99.193 preguntas extraídas de ejecuciones reales de agentes, vídeos e imágenes. Su particularidad es que no genera texto libre: recibe un estado (captura de pantalla, foto, vídeo o texto plano) junto con un conjunto de preguntas tipadas y devuelve, en un único forward pass, una probabilidad calibrada para cada opción de respuesta.
+OneJev-4B es un modelo de decisión multimodal de tipo "System One" desarrollado por el equipo OmniJev. No es un modelo generativo al uso: recibe una captura de pantalla, una foto, un vídeo o texto plano junto con un conjunto de preguntas tipadas y devuelve, en un único forward pass, una probabilidad calibrada para cada opción de respuesta. Está pensado para evaluar estados de agentes (¿la tarea ha terminado?, ¿qué acción toca?, ¿cuánto progreso llevamos?) sin generar texto libre.
 
-El modelo resuelve el problema de la toma de decisiones rápida y calibrada en agentes autónomos, especialmente en entornos GUI. En lugar de razonar paso a paso con cadenas largas de pensamiento, OneJev-4B produce directamente distribuciones de probabilidad sobre acciones discretas (clic, escribir, scroll, parar), niveles de progreso o condiciones booleanas (noul). Esto lo hace adecuado para bucles de control de agentes donde la latencia es crítica.
+Técnicamente es un fine-tune completo de Qwen/Qwen3.5-4B con 5.174.964.736 parámetros almacenados en safetensors (10,4 GB de repositorio). Se entrenó sobre 99.193 preguntas extraídas de ejecuciones reales de agentes, vídeos e imágenes, según la model card. La propuesta es relevante porque sustituye la generación autoregresiva de razonamiento por una cabecera de decisión calibrada y de baja latencia, lo que encaja con bucles de agentes y automatización de GUI donde el coste por paso importa.
 
-Con 5.174.964.736 parámetros reales según safetensors y un repositorio de 10,4 GB, el modelo se distribuye bajo licencia Apache 2.0 y está disponible en la librería transformers con pesos en safetensors. Forma parte de una familia de cinco tamaños (0.8B, 4B, 9B, 27B y 27B-FP8) y se sirve mediante Flide, un servidor que implementa la API System One de TypeSafe con soporte adicional de medios.
+Su ecosistema gira en torno a la librería Flide (paper arXiv:2610.42148), que expone la API System One con campo `media` para imágenes y vídeo, y cuenta con conversión GGUF de terceros (mradermacher) para llama.cpp. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (fine-tune de Qwen3.5-4B), etiquetado como qwen3_5 |
-| Parametros totales | 5.174.964.736 |
-| Parametros activos | no disponible (no es MoE según la informacion disponible) |
+| Arquitectura | Transformer multimodal derivado de Qwen3.5-4B (image-text-to-text) con cabecera de decisión calibrada |
+| Parámetros totales | 5.174.964.736 (5,17 B, dato real de safetensors) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 disponible (build de mradermacher); FP8 solo en la variante OneJev-27B-FP8; otras no disponibles |
+| Tipos de cuantización | GGUF Q8_0 disponible (build de mradermacher); FP8 solo en la variante OneJev-27B-FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF (build comunitario) |
+| Formato de pesos | safetensors (repo de 10,4 GB); GGUF vía mradermacher/OneJev-4B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-OneJev-4B es un fine-tune completo de Qwen/Qwen3.5-4B, un transformer multimodal que procesa entradas de texto e imagen (pipeline image-text-to-text). El modelo conserva la arquitectura del base y se especializa mediante entrenamiento supervisado sobre 99.193 preguntas procedentes de ejecuciones reales de agentes, vídeos e imágenes, recogidas en el dataset OmniJev/OneJev-Data. No se especifica en la información disponible el número total de tokens de entrenamiento ni la composición detallada del dataset.
+OneJev-4B parte de Qwen3.5-4B y se somete a un fine-tune completo (no LoRA ni adaptadores) sobre 99.193 preguntas generadas a partir de ejecuciones reales de agentes, vídeos e imágenes. La innovación central es la sustitución de la decodificación autoregresiva de texto por un esquema de preguntas tipadas: `noul` (probabilidad de sí), `choice` (distribución de probabilidad sobre opciones con criterios) y `score` (nivel esperado sobre una escala ordinal). Cada pregunta devuelve una salida calibrada en un solo forward pass, lo que elimina la varianza de muestreo y el coste de generar cadenas de razonamiento.
 
-La innovación principal no está en la arquitectura sino en la interfaz de salida: el modelo emite probabilidades calibradas por opción en un solo forward pass, con tipos de pregunta definidos (noul para condiciones booleanas, choice para selección entre criterios, score para niveles ordinales). El sistema se sirve a través de Flide, que implementa la API System One de TypeSafe y añade un campo media para imágenes y vídeo. No se documentan en la información disponible detalles sobre RLHF, DPO ni técnicas de decodificación especulativa.
+El modelo se sirve mediante la librería Flide, que implementa la API System One de TypeSafe ampliada con un campo `media` para imágenes y vídeo. La arquitectura interna concreta (número de capas, atención, tratamiento del vídeo) no se detalla en la información disponible; solo se indica la base Qwen3.5-4B y que la modalidad de entrada es imagen-texto y texto-vídeo. No se documentan en la información proporcionada detalles sobre RLHF, DPO ni composición exacta del dataset más allá del recuento de preguntas.
 
 ## Capacidades
 
-- Decisión multimodal calibrada: devuelve probabilidades por opción para preguntas tipadas sobre imágenes, vídeos o texto.
-- Preguntas de tipo noul: probabilidad de que una condición booleana se cumpla (por ejemplo, "la factura ha sido pagada").
-- Preguntas de tipo choice: distribución de probabilidad sobre criterios discretos definidos por el usuario (clic, escribir, scroll, parar).
-- Preguntas de tipo score: nivel esperado sobre una escala ordinal (por ejemplo, progreso de la tarea).
-- Procesamiento de capturas de pantalla y fotos en un único forward pass.
-- Procesamiento de vídeo (requiere el servidor PyTorch de Flide; no disponible en la ruta llama.cpp).
-- Orientación a agentes GUI: pensado para bucles de control de agentes que operan sobre interfaces gráficas.
-- Soporte de múltiples preguntas en una sola petición (10 preguntas en 104 ms según el autor).
-- Servido mediante API compatible con endpoints (etiqueta endpoints_compatible) y con llama.cpp vía GGUF.
+- Decisión multimodal calibrada: devuelve probabilidades por opción a partir de capturas de pantalla, fotos, vídeo o texto.
+- Preguntas tipadas: `noul` (sí/no), `choice` (multiclase con criterios) y `score` (escala ordinal con nivel esperado).
+- Comprensión de estado de GUI: evalúa si una tarea está completada, qué acción procede (click, type, scroll, stop) y el grado de progreso.
+- Entrada de vídeo: soportada en el servidor PyTorch de Flide; en llama.cpp solo imágenes.
+- Procesamiento por lotes de preguntas: varias preguntas en una sola petición (10 preguntas en 104 ms en H200).
+- Integración vía API HTTP (`/v1/systemone`) y CLI (`flide serve`, `qev serve`).
+- Ejecución sin PyTorch mediante GGUF Q8_0 en llama.cpp.
+- No se documenta soporte de tool calling, agentes multi-paso generativos ni capacidades de audio en la información disponible.
 
 ## Casos de uso
 
-- Control de agentes GUI: el modelo recibe la captura de pantalla actual y devuelve la probabilidad de cada acción posible (clic, escribir, scroll, parar), permitiendo seleccionar la acción más probable en un bucle de control con latencia de decenas de milisegundos.
-- Verificación de finalización de tareas: mediante preguntas de tipo noul, un orquestador puede comprobar si una condición se ha cumplido (por ejemplo, "la factura ha sido pagada") antes de cerrar un flujo agéntico.
-- Monitorización de progreso: con preguntas de tipo score, el modelo estima en qué nivel ordinal se encuentra una tarea ("no iniciada", "a medias", "casi terminada", "terminada"), útil para sistemas de supervisión de agentes de larga duración.
-- Enrutamiento de acciones en asistentes de escritorio: dado un estado de pantalla y un conjunto de criterios, el modelo distribuye probabilidad entre las acciones candidatas, lo que permite políticas de agente rápidas sin generación de texto libre.
-- Análisis de vídeo para agentes: al soportar vídeo en el servidor PyTorch, puede evaluar estados temporales de una tarea a partir de grabaciones de pantalla o secuencias de vídeo.
-- Evaluación de políticas de agente en investigación: al devolver probabilidades calibradas, sirve como modelo de referencia para medir la incertidumbre de un agente y comparar políticas en entornos simulados.
-- Pre-filtrado de decisiones en pipelines de automatización: integrado vía API System One, puede actuar como primera etapa de decisión de bajo coste antes de invocar modelos de razonamiento más grandes.
+- Verificación de finalización de tareas en agentes GUI: el modelo responde a la pregunta `noul` "¿la factura está pagada?" sobre una captura, permitiendo al orquestador decidir si detiene el bucle sin parsear texto libre.
+- Selección de siguiente acción en automatización de escritorio: con la pregunta `choice` sobre criterios click/type/scroll/stop, el agente obtiene una distribución de probabilidad que puede usarse para política con umbral o muestreo controlado.
+- Monitorización de progreso en pipelines de agentes: la pregunta `score` sobre una escala ordinal ("no iniciado", "a medias", "casi", "hecho") permite telemetría cuantitativa del avance sin coste de generación.
+- Control de calidad de vídeo en tareas de robótica o demostraciones: al aceptar vídeo en el servidor PyTorch, puede evaluar estados a lo largo de una secuencia grabada.
+- Enrutado y triaje de soporte con capturas: clasificar el estado de una incidencia a partir de una imagen de pantalla del usuario y decidir la cola o la respuesta adecuada.
+- Evaluación de políticas de agentes en investigación: al devolver probabilidades calibradas en lugar de texto, facilita métricas de calibración (ECE, Brier) y comparación entre políticas sin sesgo de decodificación.
+- Despliegue en entornos sin GPU dedicada: la build GGUF Q8_0 permite servir el modelo en llama.cpp para casos de solo imagen y texto con requisitos de memoria moderados.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de resultados comparando OneJev-4B con Jev 1.13, Jev-Omni 12B y Qwen3.8-27B thinking, con precisión en porcentaje sobre un conjunto de test de OneJev que contiene tipos de pregunta no vistos en entrenamiento. Sin embargo, los valores numéricos de esa tabla no están incluidos en la información proporcionada (solo se referencia la imagen assets/results.svg), por lo que no se pueden reproducir aquí.
+La model card incluye una tabla de resultados (imagen `assets/results.svg`) que compara OneJev-4B con Jev 1.13, Jev-Omni 12B y Qwen3.8-27B thinking sobre el test set de OneJev (preguntas de los mismos tipos que el entrenamiento pero no vistas). Los valores numéricos no están disponibles en el texto extraído; solo se indica que Jev 1.13 es solo texto y que sus puntuaciones son las publicadas por sus autores.
 
-Datos de latencia publicados por el autor:
-
-| Escenario | Hardware | Latencia |
+| Modelo | Precisión (%) | Notas |
 |---|---|---|
-| 1 pregunta, captura 1280x720 | 1x H200 | 64 ms |
-| 10 preguntas en una petición, captura 1280x720 | 1x H200 | 104 ms (10,4 ms por pregunta) |
+| OneJev-4B | no disponible en texto | Test set propio, multimodal |
+| Jev 1.13 | no disponible en texto | Solo texto, puntuaciones publicadas |
+| Jev-Omni 12B | no disponible en texto | Multimodal |
+| Qwen3.8-27B thinking | no disponible en texto | Modo thinking, multimodal |
 
-No se han publicado en la información disponible resultados numéricos de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar.
+Datos de latencia publicados: en una H200 con captura de 1280x720, 64 ms para una pregunta y 104 ms para 10 preguntas en una sola petición (10,4 ms por pregunta).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 10,4 GB en safetensors, por lo que la inferencia en precisión completa requiere al menos ~11-12 GB de VRAM considerando overhead; en GGUF Q8_0 el peso ronda los 5-6 GB.
-- GPU recomendadas: el autor reporta latencias en una H200; para producción con vídeo se recomienda GPU de datacenter (H100/H200, A100).
-- GPU de consumo: con el build GGUF Q8_0 es plausible en GPUs de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070), aunque no se confirman cifras oficiales.
-- Opciones de despliegue: Flide (servidor PyTorch, soporta imágenes y vídeo), llama.cpp vía `qev serve --gguf mradermacher/OneJev-4B-GGUF:Q8_0` (solo imágenes, sin vídeo), y transformers.
-- Latencia y throughput: 64 ms por pregunta individual y 10,4 ms por pregunta en lotes de 10 sobre H200 con captura 1280x720.
+- VRAM estimada: ~10,4 GB en pesos completos (safetensors bf16/fp16 según repo); ~5-6 GB en GGUF Q8_0; menos en cuantizaciones GGUF inferiores no listadas en la información disponible.
+- GPU recomendadas: H200 (latencia medida en la model card); A100 80 GB y H100 sobradas para pesos completos; RTX 4090 (24 GB) suficiente para pesos completos y para Q8_0.
+- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 (24 GB) con pesos completos; en GPUs de 12-16 GB probablemente solo con cuantizaciones GGUF menores, no confirmadas.
+- Despliegue: `flide serve --model OmniJev/OneJev-4B` (servidor PyTorch, soporta vídeo); `qev serve --gguf mradermacher/OneJev-4B-GGUF:Q8_0` (llama.cpp, solo imagen y texto); instalación vía `uv pip install flide torchvision`.
+- Latencia y throughput: 64 ms por pregunta y 10,4 ms por pregunta con lote de 10 en H200 a 1280x720. No se publican cifras para otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OneJev-4B | 5,17B | no disponible | Decisión multimodal calibrada (System One) | Apache 2.0 | Hugging Face, GGUF, Flide |
-| OneJev-0.8B | no disponible | no disponible | Decisión multimodal calibrada | Apache 2.0 | Hugging Face (2,2 GB) |
-| OneJev-9B | no disponible | no disponible | Decisión multimodal calibrada | Apache 2.0 | Hugging Face (18,8 GB) |
-| OneJev-27B | no disponible | no disponible | Decisión multimodal calibrada | Apache 2.0 | Hugging Face (54,7 GB) |
-| Jev 1.13 | no disponible | no disponible | Modelo de decisión solo texto | no disponible | Referencia publicada por el autor |
-| Jev-Omni 12B | 12B (aprox.) | no disponible | Modelo de decisión multimodal | no disponible | Referencia en la tabla del autor |
+| Modelo | Parámetros | Contexto | Modalidad | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| OneJev-4B | 5,17 B | no disponible | Imagen, vídeo, texto | Decisión calibrada (System One) | Apache 2.0 | HF, GGUF, Flide |
+| Jev 1.13 | no disponible | no disponible | Solo texto | Decisión calibrada | no disponible | Publicado por sus autores |
+| Jev-Omni 12B | 12 B (aprox.) | no disponible | Multimodal | Decisión calibrada | no disponible | no disponible |
+| Qwen3.8-27B thinking | 27 B (aprox.) | no disponible | Multimodal | Generación con thinking | no disponible | no disponible |
 
-La información disponible no permite comparar con modelos de propósito general como Qwen3.5-4B en benchmarks estándar, ya que OneJev-4B está especializado en una tarea de decisión distinta. Los datos de la comparativa con Jev 1.13, Jev-Omni 12B y Qwen3.8-27B thinking existen en la model card pero sus valores numéricos no se han proporcionado.
+La comparativa es limitada: los tres alternativos aparecen solo como referencias en la tabla de resultados de la model card y no se dispone de sus especificaciones completas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un generador de texto libre: está diseñado para responder preguntas tipadas con probabilidades, no para mantener conversaciones abiertas.
-- No se documentan los idiomas soportados, por lo que el rendimiento multilingüe es desconocido.
-- No se especifica la longitud de contexto, lo que impide evaluar su comportamiento con estados muy largos o secuencias de vídeo extensas.
-- El conjunto de test incluye tipos de pregunta no vistos en entrenamiento; el rendimiento en tipos completamente nuevos fuera de esa taxonomía no está garantizado.
-- La calibración de probabilidades depende del dominio de entrenamiento (ejecuciones de agentes, vídeos e imágenes); fuera de ese dominio las probabilidades pueden no estar bien calibradas.
-- El soporte de vídeo solo está disponible en el servidor PyTorch de Flide; la ruta llama.cpp/GGUF no procesa vídeo.
-- No se han publicado datos sobre sesgos, riesgo de alucinación en las probabilidades ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener sus propias condiciones que conviene revisar.
-- El ecosistema (Flide, API System One) es específico del autor y puede requerir adaptación para integrarse en infraestructuras existentes.
+- No es un modelo generativo: no produce texto libre ni cadenas de razonamiento; solo probabilidades sobre preguntas predefinidas.
+- Especialización estrecha: entrenado sobre 99.193 preguntas de tipos concretos (`noul`, `choice`, `score`); el rendimiento fuera de esos formatos no está documentado.
+- Calibración dependiente del dominio: las probabilidades pueden degradarse en tareas o interfaces muy distintas de las del dataset de entrenamiento (OmniJev/OneJev-Data).
+- Idiomas: no se especifican los idiomas soportados; se desconoce si funciona correctamente en castellano.
+- Vídeo solo en el servidor PyTorch de Flide; en llama.cpp/GGUF solo imagen y texto, lo que limita el despliegue ligero.
+- Contexto máximo no documentado: no se puede garantizar el manejo de capturas de alta resolución o secuencias largas de vídeo.
+- Riesgo de alucinación estructural: al ser un clasificador calibrado, una confianza alta no implica corrección; en producción conviene aplicar umbrales y validación externa.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener condiciones propias que conviene revisar.
+- Sin datos publicados sobre sesgos demográficos, geográficos o de idioma.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OmniJev/OneJev-4B
 - Colección OneJev: https://huggingface.co/collections/OmniJev/onejev
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset: https://huggingface.co/datasets/OmniJev/OneJev-Data
-- Demo en Spaces: https://huggingface.co/spaces/BradNLP/OneJev
+- Dataset de entrenamiento: https://huggingface.co/datasets/OmniJev/OneJev-Data
+- Demo (Gradio): https://huggingface.co/spaces/BradNLP/OneJev
 - Repositorio GitHub: https://github.com/OmniJev/OneJev
-- Servidor Flide: https://github.com/OmniJev/Flide
-- Paper de Flide: https://arxiv.org/abs/2610.42148
-- Sitio web: https://omnijev.github.io/OneJev/
-- Build GGUF de mradermacher: https://huggingface.co/mradermacher/OneJev-4B-GGUF
-- OneJev-0.8B: https://huggingface.co/OmniJev/OneJev-0.8B
-- OneJev-9B: https://huggingface.co/OmniJev/OneJev-9B
-- OneJev-27B: https://huggingface.co/OmniJev/OneJev-27B
-- OneJev-27B-FP8: https://huggingface.co/OmniJev/OneJev-27B-FP8
+- Librería Flide: https://github.com/OmniJev/Flide
+- Paper Flide: https://arxiv.org/abs/2610.42148
+- Web oficial: https://omnijev.github.io/OneJev/
 - Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE
+- GGUF (mradermacher): https://huggingface.co/mradermacher/OneJev-4B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variantes: https://huggingface.co/OmniJev/OneJev-0.8B · https://huggingface.co/OmniJev/OneJev-9B · https://huggingface.co/OmniJev/OneJev-27B · https://huggingface.co/OmniJev/OneJev-27B-FP8

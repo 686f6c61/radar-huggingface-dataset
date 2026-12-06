@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 97,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": 361824960,
   "parameters_human": "361.8M",
@@ -48,5 +48,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Wikipédia, l'encyclopédie libre",
+      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
+      "snippet": "Images de qualité sur Wikimédia Commons"
+    },
+    {
+      "title": "为什么这么多人把「Wikipedia」称作「wiki」？ - 知乎",
+      "url": "https://www.zhihu.com/question/19581089",
+      "snippet": "Mar 25, 2011 · 为什么这么多人把「Wikipedia」称作「wiki」？ 我一直很难理解这个问题，为什么这么多人喜欢把专有名词和通用概 …"
+    },
+    {
+      "title": "6个简单步骤注册Wikipedia账号 - 百度知道",
+      "url": "https://zhidao.baidu.com/question/2215483994157458188.html",
+      "snippet": "Feb 13, 2025 · 6个简单步骤注册Wikipedia账号步骤如下:1.在网页浏览器中访问维基百科的账户创建页面。您可以使用台式机或移动浏 …"
+    },
+    {
+      "title": "wikipedia中的pedia在这个词里有什么具体含义？_百度知道",
+      "url": "https://zhidao.baidu.com/question/994562419309312219.html",
+      "snippet": "wikipedia中的pedia在这个词里有什么具体含义？在Wikipedia这个广受欢迎的在线百科全书项目中，\"pedia\"一词的内涵其实源自拉丁 …"
+    }
+  ]
 }

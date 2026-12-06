@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "amaust/Qwen3.5-2b-customer-churn-decision",
+  "slug": "amaust-qwen3-5-2b-customer-churn-decision",
+  "author": "amaust",
+  "url": "https://huggingface.co/amaust/Qwen3.5-2b-customer-churn-decision",
+  "created_at": "2026-12-01T14:44:55.000Z",
+  "updated_at": "2026-12-05T23:22:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 2274069824,
+  "parameters_human": "2.27B",
+  "storage_bytes": 4629168759,
+  "storage_human": "4.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

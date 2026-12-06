@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo de síntesis de voz (text-to-speech) en formato ONNX basado en la arquitectura VITS, empaquetado para su uso con la librería phoonnx y compatible con el ecosistema Piper. El autor, Phoonnx, lo publica como una extracción de un modelo mayor (Phoonnx/phoonnx-vits), conservando la estructura de rutas original del repositorio fuente. Se trata de un modelo de voz concreto, identificado en el nombre como "Scaramouche or Wanderer voice model", procedente de la carpeta de comunidad `jstlntch`.
+Este repositorio contiene un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el usuario jstlntchh y empaquetado por Phoonnx para su uso con la libreria ONNX phoonnx. El modelo reproduce la voz del personaje Scaramouche o Wanderer, y esta pensado para integrarse en asistentes de voz y aplicaciones de sintesis en ingles.
 
-El modelo resuelve la conversión de texto a audio hablado con una voz determinada, orientado a despliegues ligeros y locales mediante ONNX Runtime. Su relevancia es limitada y muy específica: no es un modelo de propósito general, sino un artefacto de inferencia para una voz concreta dentro de un catálogo de voces Piper. El tamaño del repositorio es de aproximadamente 0,1 GB, coherente con modelos VITS de tamaño reducido.
+El modelo original estaba orientado a Piper (el motor de TTS ligero de Rhasspy), y esta version lo adapta al ecosistema phoonnx, que lo ejecuta mediante ONNX Runtime tanto en Python como en el asistente OVOS. El repositorio ocupa aproximadamente 0,1 GB, lo que indica un modelo compacto apto para despliegue en entornos con recursos limitados.
 
-La información disponible es escasa: no se detallan parámetros, contexto, idiomas ni datos de entrenamiento en la model card, que se limita a indicar la procedencia, la licencia y la ausencia de identificadores de voz propios en phoonnx.
+La relevancia de esta ficha es acotada: se trata de una voz concreta de un personaje, con licencia no comercial, sin benchmarks publicados y con soporte unicamente para ingles. Es util para quien busque una voz especifica para un proyecto personal o de investigacion, no como modelo de proposito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech, extremo a extremo, generativa) |
+| Arquitectura | VITS |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos en formato ONNX; no se documentan variantes) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Longitud de contexto | no aplica (modelo TTS, entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial en un único modelo entrenado de extremo a extremo, con alineamiento monotónico aprendido. Produce audio de forma directa a partir de fonemas o texto, sin pipeline separado de duración y acústica.
+VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con perdidas de reconstruccion y de enfrentamiento. Genera audio de forma directa a partir de fonemas, sin necesidad de un vocoder separado, lo que explica su tamano reducido y su baja latencia.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de horas de audio, el idioma, el front-end fonético empleado ni si hubo ajuste fino adicional. La model card solo indica que el modelo proviene de la carpeta `hf_community__jstlntch__Scaramouche_or_Wanderer_voice_model_for_piper` del repositorio Phoonnx/phoonnx-vits y que los ficheros conservan las rutas originales.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de horas de audio, el hablante de referencia ni si se aplicaron tecnicas de ajuste fino o de condicionamiento por hablante. La model card solo indica que la entrada de texto son fonemas espeak en alfabeto IPA, procesados por el fonemizador `EspeakPhonemizer` de la libreria scriptconv. No se documentan innovaciones tecnicas adicionales mas alla del empaquetado para ONNX.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto, con una voz concreta identificada como "Scaramouche or Wanderer".
-- Inferencia mediante ONNX Runtime, lo que permite despliegue multiplataforma (CPU y GPU) sin dependencia de frameworks de deep learning completos.
-- Integración con phoonnx y con el ecosistema Piper, lo que facilita su uso en asistentes de voz locales.
-- No se documentan capacidades de clonación de voz, control de emoción, multilingüismo, tool calling ni agentes.
-- No se documentan modos especiales (thinking, visión, audio de entrada).
+- Sintesis de voz a partir de texto en ingles, con salida en formato WAV.
+- Conversion de texto a fonemas IPA mediante espeak-ng (o el port espyak).
+- Reproduccion de una voz concreta de personaje (Scaramouche o Wanderer).
+- Integracion con el gestor de voces de phoonnx (`TTSModelManager`).
+- Uso como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`).
+- Ejecucion en navegador mediante phoonnx.js.
+- No soporta tool calling, agentes, vision ni audio de entrada.
+- No dispone de modo de razonamiento ni capacidades multilingues.
 
 ## Casos de uso
 
-- Lectura por voz de textos en aplicaciones de escritorio: el modelo puede sintetizar texto a audio en local mediante ONNX Runtime, sin enviar datos a servicios externos, adecuado para lectores de pantalla o narración de documentos.
-- Integración en asistentes de voz domésticos: al ser compatible con Piper y phoonnx, puede incorporarse en pipelines de wake-word más ASR más TTS para respuestas habladas con una voz concreta.
-- Doblaje o narración de contenido de fans: la voz está asociada a un personaje (Scaramouche/Wanderer), por lo que encaja en proyectos creativos y de contenido derivado, siempre respetando la licencia y los derechos sobre la voz.
-- Pruebas de concepto de TTS en dispositivos de bajos recursos: el tamaño reducido del repositorio (0,1 GB) y el formato ONNX permiten ejecución en CPU y en hardware embebido.
-- Generación de audio para prototipos de videojuegos o mods: útil para dar voz a un personaje en una demo sin depender de APIs en la nube.
-- Evaluación comparativa de voces Piper: sirve como artefacto de prueba dentro de un catálogo de voces para medir latencia y calidad subjetiva en un pipeline phoonnx.
+- Do-blaje de personajes en proyectos de fan: el modelo genera locuciones en ingles con la voz del personaje para mods, animaciones o videos no comerciales, aprovechando su licencia CC BY-NC-SA.
+- Asistente de voz personal en OVOS: se configura como modulo TTS en `mycroft.conf` y permite que el asistente responda con una voz distintiva, con baja carga de CPU al ser un modelo ONNX compacto.
+- Prototipado de interfaces conversacionales: sirve para validar flujos de voz en aplicaciones de escritorio antes de invertir en voces comerciales, dado su tamano de 0,1 GB.
+- Demos web interactivas: mediante phoonnx.js se puede ejecutar en el navegador para demostraciones de sintesis sin backend.
+- Generacion de audiolibros o podcast de fan de caracter no comercial: la voz del personaje permite narrar contenido creativo, siempre respetando la clausula no comercial.
+- Investigacion en TTS: util como caso de estudio de empaquetado ONNX de modelos VITS y de integracion con fonemizadores espeak.
+- Pruebas de integracion en pipelines de audio: al aceptar texto por frase y devolver WAV, encaja en scripts de generacion por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y la naturaleza de VITS, la inferencia cabe holgadamente en menos de 1 GB de memoria, incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superiores) es más que suficiente. También es viable en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna e incluso en iGPU, dado el reducido tamaño.
-- Opciones de despliegue: ONNX Runtime, phoonnx, y potencialmente Piper si el formato es compatible; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precision; por el tamano del repositorio (0,1 GB) se espera un consumo muy bajo, inferior a 1 GB en inferencia.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) aceleraria la inferencia, pero no es necesaria.
+- Cabe en cualquier GPU consumer y en CPU de portatil.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, y phoonnx.js en navegador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requiere espeak-ng instalado en el sistema, o la extra `phoonnx[espeak]` con el port espyak.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo (Phoonnx VITS Scaramouche) | VITS | ONNX | MIT | Hugging Face, repo de 0,1 GB |
-| Piper (voces oficiales) | VITS | ONNX | Varía por voz (MIT u otras) | Repositorio Piper y Hugging Face |
-| Coqui TTS (modelos VITS) | VITS | PyTorch/ONNX | Varía (MPL-2.0 en el framework) | Coqui TTS / Hugging Face |
-| phoonnx-vits (repo fuente) | VITS | ONNX | Según subcarpeta | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Este modelo (Scaramouche, phoonnx) | VITS | en | cc-by-nc-sa-4.0 | ONNX | Voz de personaje, empaquetado para phoonnx |
+| jstlntch/Scaramouche_or_Wanderer_voice_model_for_piper | VITS | en | cc-by-nc-sa-4.0 | Piper | Modelo upstream para Piper |
+| Otras voces de la coleccion VITS de Phoonnx | VITS | variable | variable | ONNX | Mismo pipeline de empaquetado |
 
-No se dispone de datos de rendimiento comparativos (MOS, latencia) para este modelo concreto.
+No se dispone de datos de rendimiento comparativo entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia declarada es MIT, pero la model card advierte que la licencia del repositorio fuente sigue la de cada subcarpeta y que algunas voces del repositorio original no tienen licencia declarada. Conviene verificar la procedencia de esta voz concreta antes de un uso comercial.
-- La voz está inspirada en un personaje de ficción; el uso comercial o la suplantación pueden vulnerar derechos de imagen o de propiedad intelectual, independientemente de la licencia del software.
-- No se documentan idiomas soportados; es probable que la voz esté entrenada para un idioma concreto, pero no se puede confirmar.
-- Riesgo de artefactos y alucinaciones acústicas (pronunciación incorrecta, ruidos) inherente a los modelos VITS pequeños.
-- No hay información sobre sesgos de género, acento o etnia en el dataset de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día; no hay evidencia de validación por la comunidad.
-- No se documentan parámetros, contexto ni métricas, lo que dificulta evaluar su calidad frente a otras voces.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial, requiere atribucion y compartir bajo la misma licencia.
+- Solo soporta ingles; no hay soporte multilingue.
+- Depende de espeak-ng; con el port espyak algunos fonemas difieren y pueden producir palabras mal pronunciadas.
+- Al ser una voz de personaje, puede plantear cuestiones de derechos de imagen o de voz si se usa fuera de contextos de fan.
+- Riesgo de prosodia limitada y artefactos en frases largas o textos fuera del dominio de entrenamiento.
+- No hay informacion sobre sesgos del hablante ni sobre la calidad del dataset original.
+- Sin benchmarks publicados: la calidad debe evaluarse manualmente antes de usarla en produccion.
+- El modelo no es adecuado para tareas de razonamiento, codigo o vision.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_jstlntch_Scaramouche_or_Wanderer_voice_model_for_piper
-- Repositorio fuente: https://huggingface.co/Phoonnx/phoonnx-vits
-- Proyecto phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en la licencia del repo fuente): https://github.com/michsethowusu/kasanoma
+- Modelo upstream: https://huggingface.co/jstlntch/Scaramouche_or_Wanderer_voice_model_for_piper
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

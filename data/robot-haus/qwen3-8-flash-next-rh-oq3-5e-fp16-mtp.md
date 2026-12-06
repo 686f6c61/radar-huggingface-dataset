@@ -2,119 +2,114 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-RH-oQ3.5e-fp16-mtp es un checkpoint cuantizado en formato MLX del modelo Qwen/Qwen3.8-Flash-Next, publicado por el usuario Robot-Haus. Se trata de una cuantizacion propia en 3.5 bits (denominada oQ3.5e) con capas en FP16 y soporte nativo de MTP (Multi-Token Prediction, "Lightning MTP"), orientada a decodificacion especulativa sobre Apple Silicon. El objetivo declarado por el autor es disponer de un modelo local de codificacion de gran tamano que deje RAM libre suficiente para trabajar en paralelo en un Mac Studio M1 Ultra de 128 GB.
+Qwen3.8-Flash-Next-RH-oQ3.5e-fp16-mtp es un checkpoint cuantizado del modelo Qwen/Qwen3.8-Flash-Next, publicado por Robot-Haus. Se trata de una conversión a formato MLX (Apple Silicon) con cuantización mixta de aproximadamente 3,5 bits en los pesos del transformer y FP16 en determinadas capas, manteniendo intacta la torre de visión del modelo original. El resultado es un modelo vision-language de arquitectura Mixture-of-Experts (MoE) con unos 180.000 millones de parámetros totales, empaquetado en un repositorio de 90,7 GB.
 
-El modelo base pertenece a la familia Qwen3.8-Flash-Next, con arquitectura de mezcla de expertos (MoE) y capacidad vision-language segun las etiquetas del repositorio, y un total de 179.999.981.459 parametros (aproximadamente 180.000 millones). El repositorio ocupa 90,7 GB e incluye pesos en safetensors para la libreria MLX, con licencia qwen-community-1.0 y soporte declarado unicamente para ingles.
+El objetivo declarado por el autor es disponer de un modelo local de codificación de gama alta que, ejecutándose en un Mac Studio M1 Ultra de 128 GB, deje suficiente RAM libre para trabajo en paralelo. Para ello incorpora soporte nativo de MTP (Multi-Token Prediction, denominado "Lightning MTP" en la model card) y decodificación especulativa, además de una tabla N-gram opcional para offload.
 
-Su relevancia es doble: por un lado, demuestra que un modelo MoE de ~180.000 millones de parametros puede ejecutarse en hardware de consumo profesional Apple Silicon con cuantizacion agresiva de 3.5 bits; por otro, integra decodificacion especulativa mediante MTP nativo y una tecnica de prefiltrado de prompt (SpecPrefill) que el autor mide con prompts de hasta 200k tokens. No se han publicado detalles sobre la composicion del dataset de entrenamiento ni sobre el proceso de alineacion del modelo base.
+La relevancia de esta ficha radica en que ejemplifica el ecosistema de cuantizaciones comunitarias para Apple Silicon: no es un modelo nuevo entrenado desde cero, sino una distribución de pesos optimizada para MLX que hereda las capacidades del modelo base de Qwen. Los benchmarks publicados son autoinformados por el autor, con muestras parciales de los conjuntos de evaluación, y deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con capacidad vision-language, segun las etiquetas del repositorio; detalles internos no disponibles |
-| Parametros totales | 179.999.981.459 (~180.000 millones) |
+| Arquitectura | Mixture-of-Experts (MoE) con torre de visión; transformer con MTP nativo |
+| Parametros totales | 179.999.981.459 (≈180 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los benchmarks de velocidad del autor llegan a prompts de 200k tokens, sin confirmacion oficial de la ventana) |
-| Tipos de cuantizacion | 3.5 bits (oQ3.5e) con capas en FP16; etiquetas adicionales de 3 bits y oQ/oQe |
-| Idiomas soportados | en (ingles) |
-| Licencia | qwen-community-1.0 (campo `license` del repo: other) |
-| Formato de pesos | safetensors para MLX (libreria `mlx`); no se publican GGUF ni otros formatos |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | oQ 3,5 bits (mixta) con capas en FP16; pesos cuantizados para MLX |
+| Idiomas soportados | en (inglés) |
+| Licencia | qwen-community-1.0 (license: other) |
+| Formato de pesos | safetensors (MLX), librería mlx / mlx-vlm |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint cuantizado, no un entrenamiento nuevo. Parte de Qwen/Qwen3.8-Flash-Next, un modelo de mezcla de expertos con pipeline `image-text-to-text`, es decir, acepta entradas de imagen y texto y genera texto. La cuantizacion aplicada por Robot-Haus usa una distribucion de imatrix propia, definida por el autor como "augmented from oMLX stock corpus to ensure enhanced activation spread", y combina capas en 3.5 bits con otras en FP16 (de ahi el sufijo `fp16` en el nombre). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO u otro proceso de alineacion en el modelo base.
+El modelo base es Qwen3.8-Flash-Next, un modelo de la familia Qwen con arquitectura Mixture-of-Experts y capacidad multimodal (image-text-to-text). Esta distribución concreta no ha sido reentrenada: Robot-Haus aplica una cuantización propia con una distribución de imatrix personalizada, "augmented from oMLX stock corpus to ensure enhanced activation spread", es decir, calibrada sobre un corpus ampliado respecto al corpus estándar de oMLX para mejorar la dispersión de activaciones. Los pesos del transformer se comprimen a aproximadamente 3,5 bits efectivos (esquema oQ/oQe), mientras que determinadas capas se conservan en FP16 y la torre de visión queda intacta.
 
-La innovacion tecnica destacada es la inclusion de MTP nativo ("Lightning MTP"), que permite decodificacion especulativa con multiples tokens por paso, junto con una funcion de prefiltrado de contexto denominada SpecPrefill. El autor reporta que activar MTP mejora el throughput sostenido de 11,5 a 21,4-28,0 tokens por segundo segun configuracion, y que el modo con la tabla de n-gramas descargada en SSD externo por Thunderbolt 4 fue el mas rapido en su equipo. Tambien se documenta el uso de batching continuo, con una aceleracion de hasta 3,07x con 8 peticiones concurrentes.
+La innovación técnica principal es la inclusión de MTP nativo (Multi-Token Prediction), que permite decodificación especulativa integrada, junto con un mecanismo opcional de offload de tabla N-gram y SpecPrefill. La model card documenta cuatro configuraciones de velocidad medidas en un M1 Ultra de 128 GB; la configuración más rápida (MTP activado, SpecPrefill activado, offload N-gram desactivado) alcanza 28,0 tokens/s de media entre prompts de 1.024 y 200.000 tokens, con un pico de memoria de aproximadamente 98 GB. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con pipeline declarado `image-text-to-text`.
-- Comprension de imagenes: al estar etiquetado como vision-language y usar `mlx-vlm`, el modelo acepta entradas de imagen junto a texto.
-- Generacion de codigo: HumanEval pass@1 de 91,5 (164 problemas completos) y MBPP pass@1 de 87,5 (muestra de 200 de 500).
-- Razonamiento y conocimiento general: MMLU 85,4 (muestra de 1000 de 14.042 preguntas).
-- Razonamiento en competicion de codigo: LiveCodeBench pass@1 de 48,0 (muestra de 100 de 1055).
-- Decodificacion especulativa con MTP nativo y prefiltrado de prompt (SpecPrefill).
-- Batching continuo para servir varias peticiones concurrentes.
-- Capacidades multilingues: solo ingles declarado; no se documentan otros idiomas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking: los benchmarks se declaran en modo "no-thinking", lo que sugiere que el modelo base dispone de un modo de razonamiento extendido, pero no se documenta en esta ficha.
+- Generación de texto conversacional en inglés, con pipeline image-text-to-text.
+- Procesamiento de imágenes gracias a la torre de visión intacta del modelo base.
+- Generación y razonamiento sobre código: los benchmarks reportados incluyen HumanEval, MBPP y LiveCodeBench.
+- Razonamiento general y conocimiento factual: evaluación en MMLU, HellaSwag y TruthfulQA.
+- Decodificación especulativa mediante MTP nativo, orientada a reducir latencia en generación.
+- Modo sin razonamiento explícito (no-thinking) en todas las evaluaciones reportadas; la model card no documenta un modo thinking separado para esta distribución.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Multilingüismo: limitado a inglés según el campo language de la model card.
 
 ## Casos de uso
 
-- Asistente de codificacion local en estaciones de trabajo Apple Silicon: con 90,7 GB de pesos y un pico de memoria de 94,1-112,5 GB, encaja en un Mac Studio o Mac Pro con 128 GB de memoria unificada, permitiendo trabajar sin conexion y sin enviar codigo propietario a servicios externos.
-- Revision de codigo y generacion de pruebas en produccion: los 91,5 de pass@1 en HumanEval y 87,5 en MBPP lo hacen adecuado para generar tests unitarios, refactorizaciones y parches sobre repositorios existentes en un flujo de pre-commit local.
-- Analisis de diagramas, capturas y documentos tecnicos: al ser un modelo image-text-to-text, puede extraer informacion de diagramas de arquitectura, capturas de errores o bocetos y convertirla en codigo o documentacion.
-- Procesado de repositorios y contextos largos: la configuracion con SpecPrefill activado sostiene 28,0 tokens/s de media con prompts desde 1024 hasta 200k tokens, lo que permite resumir o consultar bases de codigo extensas en una sola pasada.
-- Servidor de inferencia local multiusuario: con batching continuo alcanza una aceleracion de 3,07x con 8 peticiones simultaneas (configuracion Run 2), util para equipos pequenos que comparten una unica maquina.
-- Prototipado y evaluacion de cuantizaciones: sirve como referencia para investigadores que quieran medir la perdida de calidad de una cuantizacion de 3.5 bits frente al modelo base en FP16, usando los benchmarks declarados como linea base.
-- Generacion de documentacion tecnica en ingles: dado que el unico idioma soportado es el ingles, es apropiado para redactar docstrings, guias de API y changelogs en ese idioma.
-- Entornos con requisitos estrictos de privacidad: al ejecutarse integramente en local sobre MLX, no requiere conectividad ni transferencia de datos a terceros.
+- Asistencia de codificación local en Mac: el modelo está empaquetado en MLX y optimizado para Apple Silicon, de modo que un desarrollador con un Mac Studio de 128 GB puede ejecutarlo como asistente de código sin conexión, aprovechando el rendimiento medido de hasta 28 tokens/s en prompts largos.
+- Revisión de código con contexto extenso: la configuración de referencia evalúa prompts de hasta 200.000 tokens, lo que permite cargar repositorios o módulos completos en una sola ventana y pedir análisis de coherencia o detección de errores.
+- Generación de pruebas unitarias: con un pass@1 reportado de 91,5 en HumanEval y 87,5 en MBPP, es adecuado para generar tests a partir de firmas de funciones y docstrings en pipelines de desarrollo locales.
+- Análisis de capturas y diagramas técnicos: al conservar la torre de visión, puede describir diagramas de arquitectura, leer errores en pantallas o interpretar tablas de documentación técnica en formato imagen.
+- Prototipado de aplicaciones multimodales en MLX: sirve como backend de pruebas para desarrolladores que construyen interfaces image-text-to-text sobre mlx-vlm antes de migrar a infraestructura GPU.
+- Evaluación comparativa de cuantizaciones: al publicar configuraciones de velocidad y memoria, es útil como referencia para medir el impacto de la cuantización 3,5 bits frente al modelo base en tareas de código y conocimiento.
+- Experimentación con decodificación especulativa: la inclusión de MTP y N-gram offload permite estudiar en local el equilibrio entre throughput, memoria y precisión en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (autoevaluados, `verified: false`), ejecutados con oMLX 0.7.0rc1 sobre un M1 Ultra de 128 GB, en modo no-thinking:
+Resultados autoinformados por el autor (oMLX 0.7.0rc1, M1 Ultra 128 GB, modo no-thinking, muestras parciales):
 
-| Benchmark | Metrica | Resultado | Muestra |
+| Benchmark | Muestra | Métrica | Valor |
 |---|---|---|---|
-| MMLU | Accuracy | 85,4 | 1000/14042 |
-| HellaSwag | Accuracy | 94,3 | 300/10042 |
-| TruthfulQA (mc) | Accuracy | 95,3 | 300/817 |
-| HumanEval | pass@1 | 91,5 | 164 (completo) |
-| MBPP | pass@1 | 87,5 | 200/500 |
-| LiveCodeBench | pass@1 | 48,0 | 100/1055 |
-| SafetyBench | Accuracy | 86,7 | 300/11435 |
+| MMLU | 1.000/14.042 | Accuracy | 85,4 |
+| HellaSwag | 300/10.042 | Accuracy | 94,3 |
+| TruthfulQA (mc) | 300/817 | Accuracy | 95,3 |
+| HumanEval | 164 completos | pass@1 | 91,5 |
+| MBPP | 200/500 | pass@1 | 87,5 |
+| LiveCodeBench | 100/1.055 | pass@1 | 48,0 |
+| SafetyBench | 300/11.435 | Accuracy | 86,7 |
 
-Rendimiento medido por el autor en su equipo (M1 Ultra 128 GB), ordenado por throughput sostenido:
+Rendimiento de velocidad según la model card (tokens/s objetivo, prompts de 1.024 a 200.000 tokens):
 
-| Configuracion | Ajustes | TPS medio (pp1024 a pp200k) | Memoria pico | Aceleracion con batching continuo (8x) |
-|---|---|---|---|---|
-| Run 2 | SSD OFF + MTP ON + SpecPrefill ON | 28,0 (32,5 -> 20,2) | ~98 GB | 3,07x |
-| Run 3 | SSD ON + MTP ON + SpecPrefill OFF | 21,4 (22,2 -> 18,8) | 112,5 GB | 2,41x |
-| Run 1 | SSD ON + MTP ON + SpecPrefill ON | 20,5 (19,9 -> 18,3) | 95,6 GB | 2,65x |
-| Run 4 | SSD ON + MTP OFF + SpecPrefill OFF | 11,5 (11,6 -> 11,3) | 94,1 GB | 4,54x |
+| Configuración | Ajustes | TPS medio | Memoria pico |
+|---|---|---|---|
+| Run 2 | N-gram offload OFF + MTP ON + SpecPrefill ON | 28,0 (32,5 → 20,2) | ~98 GB |
+| Run 3 | N-gram offload ON + MTP ON + SpecPrefill OFF | 21,4 (22,2 → 18,8) | 112,5 GB |
+| Run 1 | N-gram offload ON + MTP ON + SpecPrefill ON | 20,5 (19,9 → 18,3) | 95,6 GB |
+| Run 4 | N-gram offload ON + MTP OFF + SpecPrefill OFF | 11,5 (11,6 → 11,3) | 94,1 GB |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks verificados de forma independiente en la información disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 90,7 GB para los pesos en safetensors; se recomienda SSD NVMe con margen adicional para cache y tabla de n-gramas.
-- Memoria unificada: el autor reporta picos de 94,1 GB (MTP desactivado) hasta 112,5 GB (MTP activado con SSD), sobre un equipo de 128 GB. En configuracion Run 2 el pico baja a ~98 GB.
-- Plataforma: MLX, por lo que requiere Apple Silicon (el autor usa un M1 Ultra). No se documenta soporte para GPU NVIDIA ni AMD.
-- GPU de consumo: no es viable en GPUs de consumo tipo RTX 4090 (24 GB de VRAM) con esta cuantizacion; el modelo no esta publicado en formato GGUF ni para llama.cpp.
-- Opciones de despliegue: MLX y mlx-vlm con el runner oMLX del autor; vLLM, TGI, llama.cpp y Ollama no estan documentados para este checkpoint.
-- Latencia y throughput: 28,0 tokens/s de media en la mejor configuracion (32,5 tokens/s con prompts de 1024 y 20,2 tokens/s con prompts de 200k); 11,5 tokens/s con MTP desactivado. Con 8 peticiones concurrentes, hasta 3,07x de aceleracion por batching continuo en la configuracion mas rapida.
-- Nota del autor: cargar la tabla de n-gramas en RAM fue mas lento que dejarla en un SSD externo Thunderbolt 4 (Gen 5) en su caso concreto.
+- Memoria: el repositorio ocupa 90,7 GB en disco; la inferencia requiere un pico de entre 94 y 112,5 GB de memoria unificada según la configuración, por lo que un equipo de 128 GB es el mínimo práctico observado.
+- Hardware de referencia: Mac Studio M1 Ultra con 128 GB de memoria unificada, el equipo usado por el autor para todas las mediciones.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas de forma nativa, ya que el formato de pesos es MLX y la librería es mlx-vlm; no se documenta conversión a CUDA.
+- GPU de consumo: no cabe en ninguna GPU consumer convencional (24 GB o menos); el modelo completo excede ampliamente esa VRAM.
+- Despliegue: mlx / mlx-vlm con el runtime oMLX (versión 0.7.0rc1 en las pruebas). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 28,0 tokens/s de media en la mejor configuración y 11,5 tokens/s sin MTP; el offload de la tabla N-gram a un NVMe externo Thunderbolt 4 (Gen 5) resultó más rápido que el almacenamiento interno según el autor.
+- Aceleración de batch: la model card menciona un "continuous batch speedup (8x)" en la tabla de configuraciones, sin detallar la métrica exacta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Cuantizacion | Formato | Licencia | Idiomas | Contexto |
-|---|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-RH-oQ3.5e-fp16-mtp | ~180.000 M | 3.5 bits + FP16 | safetensors (MLX) | qwen-community-1.0 | en | no disponible |
-| Qwen/Qwen3.8-Flash-Next (base) | ~180.000 M (mismo linaje declarado) | FP16/BF16 sin cuantizar (no confirmado) | no disponible | qwen-community-1.0 | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-RH-oQ3.5e-fp16-mtp | ≈180 B (MoE) | no disponible | MLX, Apple Silicon | qwen-community-1.0 | Hugging Face, 93 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | ≈180 B (MoE) | no disponible | safetensors originales | qwen-community-1.0 | Hugging Face |
+| Otras cuantizaciones comunitarias del mismo base | ≈180 B (MoE) | no disponible | GGUF / MLX según autor | heredada del base | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos comparables en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa con otras opciones.
+No se dispone de datos de benchmarks verificados de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento fiable.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. No se documenta ninguna evaluacion de sesgo mas alla de SafetyBench (86,7), que mide seguridad y no sesgo.
-- Riesgo de alucinacion: no cuantificado para esta cuantizacion; el 95,3 en TruthfulQA mc es un resultado autodeclarado y con muestra reducida (300 de 817).
-- Idioma: el modelo solo declara soporte para ingles. No se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Benchmarks autodeclarados: todos los resultados estan marcados como `verified: false` y provienen de una unica maquina (M1 Ultra 128 GB) con oMLX 0.7.0rc1. Varias muestras son parciales (MMLU 1000/14042, LiveCodeBench 100/1055), lo que limita su significacion estadistica.
-- Cuantizacion agresiva: 3.5 bits con capas FP16 puede degradar calidad respecto al modelo base. No se publica una comparacion directa contra el modelo sin cuantizar.
-- Licencia: qwen-community-1.0, con campo `license: other` en el repositorio. Es una licencia de comunidad con posibles restricciones para uso comercial; es imprescindible revisar el fichero LICENSE antes de desplegar en produccion.
-- Dependencia de plataforma: solo MLX sobre Apple Silicon, lo que excluye servidores x86 con GPU NVIDIA o AMD y complica el despliegue en infraestructura cloud convencional.
-- Requisitos de memoria muy altos: picos de hasta 112,5 GB impiden ejecutarlo en equipos con 64 GB o menos.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de la comunidad.
-- La propia model card advierte que el texto fue redactado por el modelo a partir de las notas del autor, aunque este afirma haberlo revisado.
+- Los benchmarks son autoinformados y emplean muestras parciales (por ejemplo, 1.000 de 14.042 en MMLU y 100 de 1.055 en LiveCodeBench), lo que reduce su representatividad y comparabilidad.
+- La cuantización a 3,5 bits puede degradar la precisión frente al modelo base, especialmente en tareas de razonamiento matemático o generación de código complejo; no se publica una comparación directa contra el base sin cuantizar.
+- El modelo solo declara soporte de inglés; no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- El formato MLX limita el despliegue a Apple Silicon; no hay pesos GGUF ni safetensors estándar para CUDA en este repositorio.
+- El requisito de memoria (más de 90 GB) restringe su uso a equipos de gama muy alta, lo que excluye la mayoría de estaciones de trabajo.
+- La licencia qwen-community-1.0 impone condiciones específicas para uso comercial; es necesario revisar el archivo LICENSE antes de desplegarlo en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; el resultado de 95,3 en TruthfulQA sobre una muestra de 300 preguntas no elimina este riesgo en dominios especializados.
+- La model card no documenta sesgos conocidos, comportamiento de tool calling ni políticas de seguridad; el resultado de SafetyBench (86,7 sobre 300 casos) es insuficiente para certificar robustez frente a usos indebidos.
+- El soporte de MTP y N-gram offload depende de la versión concreta de oMLX (0.7.0rc1 en las pruebas); otras versiones pueden presentar comportamientos distintos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Robot-Haus/Qwen3.8-Flash-Next-RH-oQ3.5e-fp16-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del runner oMLX: https://github.com/jundot/omlx
-- Paper referenciado en las etiquetas del repositorio: https://arxiv.org/abs/2502.02789
-- Repositorio de MLX: https://github.com/ml-explore/mlx
-- Repositorio de MLX-VLM: https://github.com/Blaizzy/mlx-vlm
+- Runtime oMLX: https://github.com/jundot/omlx
+- Paper referenciado en los tags (arXiv 2502.02789): https://arxiv.org/abs/2502.02789
+- Licencia Qwen Community 1.0: https://huggingface.co/Robot-Haus/Qwen3.8-Flash-Next-RH-oQ3.5e-fp16-mtp/blob/main/LICENSE

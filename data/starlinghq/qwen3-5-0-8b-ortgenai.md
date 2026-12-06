@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Starlinghq/qwen3.5-0.8b-ortgenai es una conversión del modelo Qwen/Qwen3.5-0.8B al formato ONNX Runtime GenAI, publicada por StarlingHQ como artefacto auxiliar del paquete .NET `Starlings.Models.Qwen35` del repositorio starlinghq/starling. No se trata de un modelo entrenado desde cero, sino de una redistribución de pesos ya existentes empaquetados para su ejecución con el motor onnxruntime-genai, con variantes en fp32, fp16 (preview, orientada a CUDA) e int4 (experimental, orientada a CPU).
+Starlinghq/qwen3.5-0.8b-ortgenai es una conversion a ONNX Runtime GenAI del modelo Qwen/Qwen3.5-0.8B, realizada por el proyecto Starling (starlinghq). No se trata de un modelo entrenado desde cero, sino de un empaquetado de pesos convertidos y cuantizados para su uso con el runtime de Microsoft ONNX Runtime GenAI, pensado para el paquete .NET `Starlings.Models.Qwen35`. El objetivo es ofrecer una via de despliegue nativa en .NET sin depender de Python.
 
-El modelo base Qwen3.5-0.8B pertenece a la familia Qwen3.5 de Alibaba, de la que esta ficha solo dispone de la referencia al repositorio original; los detalles de arquitectura, datos de entrenamiento y benchmarks no están incluidos en la información proporcionada. Lo relevante de esta publicación es el empaquetado: gráficos ONNX construidos con el model builder 0.17.1, tokenizador de transformers 5.18.0 y plantilla de chat del checkpoint original, todo fijado por tamaño y SHA-256 para que el paquete .NET rechace archivos alterados.
+La relevancia de esta ficha es doble: por un lado documenta el modelo base Qwen3.5-0.8B (arquitectura y tamano no detallados en la informacion disponible); por otro, describe un artefacto de despliegue concreto con tres variantes de precision (fp32, fp16 e int4), construido con el model builder 0.17.1 de onnxruntime-genai sobre la revision `2fc06364715b967f1860aea9cf38778875588b17` del checkpoint original.
 
-Su interés práctico radica en el despliegue de un modelo de 0,8B de parámetros en entornos .NET y en CPU sin depender de PyTorch, con una variante int4 pensada para hardware modesto. La licencia Apache-2.0 heredada del modelo base facilita su uso comercial, aunque la propia model card califica la variante int4 y la fp16 como experimentales o preview, lo que limita su uso en producción sin validación adicional.
+El repositorio ocupa 5,2 GB e incluye grafos ONNX, tokenizador (copia del generado por transformers 5.18.0), plantilla de chat jinja y ficheros de sumas SHA-256 para verificacion de integridad. La licencia es Apache-2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-0.8B; esta publicación solo distribuye gráficos ONNX) |
-| Parámetros totales | 0,8B (según el nombre del modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-0.8B; detalles no disponibles) |
+| Parametros totales | 0,8 mil millones (aprox., segun el nombre del modelo) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | fp32 (variante `ortgenai-fp32x`), fp16 (variante `ortgenai-fp16x`, preview para CUDA), int4 (variante `ortgenai-int4`, round-to-nearest, bloque 32, accuracy level 4, CPU) |
+| Tipos de cuantizacion | fp32, fp16, int4 (round-to-nearest, bloque 32, nivel de precision 4) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada del modelo base; incluye ficheros LICENSE y NOTICE) |
-| Formato de pesos | ONNX (gráficos ONNX Runtime GenAI), con `tokenizer.json`, `tokenizer_config.json` y `chat_template.jinja` por variante |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (grafos para onnxruntime-genai), tokenizer.json, chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-Esta publicación no entrena ningún modelo: es una conversión del checkpoint Qwen/Qwen3.5-0.8B en la revisión `2fc06364715b967f1860aea9cf38778875588b17`, realizada con el model builder de onnxruntime-genai 0.17.1 (commit fuente `83de55a1f3886cddbb32a5517e26adb3f9d65159`). Para evitar que los pesos se redondeen a bfloat16 durante la compilación, se usó una copia de `config.json` que declara float32, lo que da lugar a las variantes denominadas "x". Los pesos fp32 y fp16 solo cambian por la conversión de formato y el cast a fp16; los pesos int4 sí se cuantizan en el builder.
+El modelo base es Qwen/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 0,8 mil millones de parametros. La informacion proporcionada no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO. Tampoco se especifica si emplea innovaciones como atencion lineal o decodificacion especulativa.
 
-La variante fp32 se construyó en CPU y también puede ejecutarse sobre el execution provider CUDA con `use_tf32=0`. La variante fp16 está pensada para CUDA y se marca como preview: produce la misma salida greedy que la referencia en 18 de 22 prompts de referencia. La variante int4 está pensada para CPU y se describe como experimental, comparada contra el binding Python upstream y no contra la referencia fp32. Cada directorio de variante incluye los ficheros de tokenizador que lee la decodificación guiada (llguidance) de ONNX Runtime GenAI: una copia de `transformers-5.18.0/tokenizer.json` y el `tokenizer_config.json` del checkpoint sin modificar. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO del modelo base.
+El artefacto de Starlinghq no reentrena ni modifica los pesos semanticamente: la conversion a ONNX se realizo con el model builder 0.17.1 de onnxruntime-genai usando una copia de `config.json` que declara float32, de modo que ningun peso se redondea a bfloat16 durante la construccion (las llamadas builds "x"). Las variantes fp32x y fp16x solo cambian por conversion de formato y cast a fp16; la variante int4 si aplica cuantizacion por parte del builder. El paquete .NET fija cada fichero por tamano y SHA-256, rechazando cualquier fichero alterado.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante ONNX Runtime GenAI, en las variantes fp32, fp16 e int4.
-- Decodificación guiada (guided decoding) a través de llguidance, con los ficheros de tokenizador incluidos en cada variante.
-- Plantilla de chat incluida (`chat_template.jinja`), lo que permite el uso conversacional con el formato previsto por el modelo base.
-- Ejecución en CPU (variantes fp32 e int4) y en GPU CUDA (variante fp16, y fp32 con `use_tf32=0`).
-- Integración con el ecosistema .NET a través del paquete `Starlings.Models.Qwen35`, que verifica integridad de archivos por tamaño y SHA-256.
-- Otras capacidades del modelo base (razonamiento, código, matemáticas, tool calling, multilingüismo, modo thinking) no están documentadas en la información disponible y deben consultarse en la model card de Qwen/Qwen3.5-0.8B.
+- Generacion de texto autoregresiva mediante grafos ONNX ejecutados con onnxruntime-genai.
+- Decodificacion guiada (guided decoding) con llguidance, usando los ficheros `tokenizer.json` y `tokenizer_config.json` incluidos en cada directorio de variante.
+- Soporte de plantilla de chat (chat_template.jinja sin modificar) para conversaciones multi-turno en el formato previsto por Qwen.
+- Ejecucion en CPU (variantes fp32x e int4) y en GPU via CUDA execution provider (fp32x con `use_tf32=0` y fp16x).
+- Integracion con el ecosistema .NET a traves del paquete `Starlings.Models.Qwen35`.
+- Capacidades adicionales del modelo base (codigo, matematicas, tool calling, modo thinking, vision) no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Aplicaciones de escritorio .NET con inferencia local: el paquete `Starlings.Models.Qwen35` y los gráficos ONNX permiten incorporar generación de texto en una aplicación .NET sin depender de Python ni de PyTorch, usando la variante fp32 o int4 según el hardware del usuario.
-- Despliegue en servidores sin GPU: la variante int4 para CPU está diseñada para ejecutarse con onnxruntime-genai en entornos donde no hay acelerador dedicado, con un modelo de 0,8B que cabe en memoria de sistema convencional.
-- Inferencia en GPU con CUDA: la variante fp16 (preview) permite aprovechar GPUs NVIDIA a través del execution provider CUDA, adecuada para prototipos y pruebas de latencia antes de adoptar una variante estable.
-- Salidas estructuradas y JSON: la decodificación guiada con llguidance, apoyada en los ficheros de tokenizador incluidos, permite restringir la generación a gramáticas o esquemas concretos en pipelines de extracción de datos.
-- Asistentes conversacionales ligeros: la plantilla de chat incluida facilita integrar el modelo en interfaces de chat multi-turno con el formato del modelo base, siempre que se valide el comportamiento en la variante elegida.
-- Verificación de integridad en producción: el pinning por SHA-256 y el fichero `SHA256SUMS` permiten auditar que los pesos desplegados son exactamente los publicados, un requisito habitual en entornos regulados.
-- Reproducibilidad de pipelines de conversión: el script `model-pipeline/reference/generation/build_ortgenai_bundle.py` del repositorio starlinghq/starling permite reconstruir el bundle y comparar resultados entre variantes.
+- Despliegue de inferencia en aplicaciones .NET de escritorio o servidor: el paquete `Starlings.Models.Qwen35` carga los grafos ONNX y evita depender de un stack Python, lo que simplifica el empaquetado y la distribucion en entornos Windows o Linux con runtime .NET.
+- Inferencia en CPU sin GPU dedicada: la variante int4 (`-p int4 -e cpu`) reduce el peso del modelo para equipos sin acelerador, adecuada para asistentes locales o prototipos.
+- Servicios con GPU CUDA: la variante fp16x permite ejecutar el grafo en CUDA con menor huella de memoria que fp32, util para atencion al cliente automatizada o generacion de texto en lote.
+- Generacion con salida estructurada: la decodificacion guiada via llguidance permite forzar formatos JSON o gramaticas, util para extraccion de datos y pipelines que consumen respuestas parseables.
+- Verificacion de integridad en produccion: las sumas SHA-256 y el pinning por tamano permiten auditar que los pesos desplegados son exactamente los publicados, requisito habitual en entornos regulados.
+- Evaluacion comparativa de precisiones: disponer de fp32x, fp16x e int4 del mismo checkpoint facilita medir el impacto de la cuantizacion en la calidad de salida antes de elegir una variante para produccion.
+- Chat multi-turno ligero en herramientas de desarrollo: con la plantilla de chat incluida, se puede integrar como asistente embebido en IDE o CLI para tareas acotadas de autocompletado o resumen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta una comparación cualitativa de la variante fp16: idéntica salida greedy que la referencia en 18 de 22 prompts de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una comparacion cualitativa: la variante fp16x produce salida greedy identica en 18 de 22 prompts de referencia respecto a fp32x. La variante int4 se comparo con el mismo grafo ejecutado por el binding Python de upstream, no con la referencia fp32.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa por tamaño, un modelo de 0,8B en fp32 ocupa aproximadamente 3,2 GB de pesos, en fp16 unos 1,6 GB y en int4 en torno a 0,4-0,5 GB, sin contar overhead de runtime ni caché KV.
-- GPU recomendadas: no especificadas por el autor. La variante fp16 está destinada al execution provider CUDA; la fp32 puede ejecutarse en CUDA con `use_tf32=0`.
-- GPU de consumo: por tamaño, un modelo de 0,8B en fp16 o int4 es compatible con GPUs de consumo con suficiente memoria libre, aunque el autor no publica una lista de GPUs validadas.
-- Opciones de despliegue: ONNX Runtime GenAI (librería `onnxruntime-genai`), con execution providers CPU y CUDA; integración en .NET mediante el paquete `Starlings.Models.Qwen35`.
+- VRAM estimada: no disponible de forma explicita; el repo completo ocupa 5,2 GB, por lo que una variante individual sera sustancialmente menor (fp16 en torno a 1,6 GB de pesos, int4 en torno a 0,4-0,5 GB, estimaciones orientativas a partir de los 0,8B parametros, no confirmadas en la informacion).
+- GPU recomendadas: no disponibles; la model card solo confirma soporte del CUDA execution provider para fp32x (con `use_tf32=0`) y fp16x.
+- GPU de consumo: previsiblemente cabe en GPUs consumer de 8 GB o mas en fp16 e int4, aunque no se confirma en la documentacion.
+- Opciones de despliegue: onnxruntime-genai (CPU y CUDA), paquete .NET `Starlings.Models.Qwen35`, script `model-pipeline/reference/generation/build_ortgenai_bundle.py`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Starlinghq/qwen3.5-0.8b-ortgenai | 0,8B | no disponible | ONNX (fp32, fp16, int4) | Apache-2.0 | Conversión para onnxruntime-genai; variantes fp16 e int4 marcadas como preview y experimental |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | no disponible | no disponible | Modelo base original del que se deriva esta publicación |
-| Otras conversiones ONNX de modelos de ~0,8B | no disponible | no disponible | ONNX | no disponible | No se dispone de datos verificados en la información proporcionada |
+| Starlinghq/qwen3.5-0.8b-ortgenai | ~0,8B | no disponible | ONNX (fp32/fp16/int4) | Apache-2.0 | Conversion para onnxruntime-genai y .NET |
+| Qwen/Qwen3.5-0.8B | ~0,8B | no disponible | safetensors (presumible) | Apache-2.0 | Modelo base original |
+| Otras conversiones ONNX de modelos ~0,8B | no disponible | no disponible | ONNX | variable | No se dispone de datos comparativos en la informacion |
 
 ## Limitaciones y advertencias
 
-- La variante int4 es experimental y se validó contra el binding Python upstream, no contra la referencia fp32, por lo que su fidelidad numérica no está garantizada.
-- La variante fp16 está marcada como preview y difiere de la referencia en 4 de 22 prompts de referencia en decodificación greedy.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base en esta publicación; deben consultarse en la model card de Qwen/Qwen3.5-0.8B.
-- La longitud de contexto no está documentada en esta ficha; debe verificarse en el modelo base antes de diseñar aplicaciones con ventanas largas.
-- El paquete .NET rechaza archivos modificados por diseño (pinning por tamaño y SHA-256), lo que impide alterar tokenizador o pesos sin regenerar el bundle con el script de build.
-- La licencia Apache-2.0 se hereda del modelo base e incluye ficheros LICENSE y NOTICE; conviene revisar el NOTICE para obligaciones de atribución en uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no publica benchmarks ni latencias, por lo que no hay evidencia de rendimiento en producción.
+- La variante int4 es experimental: se valido contra el binding Python de upstream, no contra la referencia fp32, por lo que su fidelidad numerica no esta plenamente caracterizada.
+- La variante fp16x es una "preview variant": solo se comprobo coincidencia de salida greedy en 18 de 22 prompts, no en todos los casos.
+- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
+- No se especifican los idiomas soportados ni la longitud de contexto, lo que impide garantizar comportamiento multilingue o conversaciones largas.
+- El modelo es de 0,8B parametros: su capacidad de razonamiento, codigo y matematicas sera limitada en comparacion con modelos de mayor tamano.
+- Aunque la licencia es Apache-2.0, conviene revisar `LICENSE` y `NOTICE` del repositorio y del modelo base antes de uso comercial.
+- El pinning por SHA-256 implica que cualquier modificacion manual de ficheros rompe la carga en el paquete .NET; los despliegues deben usar los artefactos publicados sin alterar.
+- La informacion disponible no permite confirmar compatibilidad con otros runtimes (vLLM, llama.cpp, Ollama, TGI); el artefacto esta pensado para onnxruntime-genai.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Starlinghq/qwen3.5-0.8b-ortgenai
+- Repositorio Hugging Face: https://huggingface.co/Starlinghq/qwen3.5-0.8b-ortgenai
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio del proyecto: https://github.com/starlinghq/starling
-- Script de construcción: `model-pipeline/reference/generation/build_ortgenai_bundle.py` en el repositorio starlinghq/starling
+- Repositorio del proyecto Starling: https://github.com/starlinghq/starling
+- Script de construccion: `model-pipeline/reference/generation/build_ortgenai_bundle.py` (en el repositorio starlinghq/starling)
+- ONNX Runtime GenAI: no disponible en la informacion proporcionada
+- Paper, blog o demo: no disponibles en la informacion proporcionada

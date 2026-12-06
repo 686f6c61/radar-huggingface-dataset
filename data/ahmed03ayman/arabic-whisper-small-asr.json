@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Ahmed03Ayman/arabic-whisper-small-asr",
+  "slug": "ahmed03ayman-arabic-whisper-small-asr",
+  "author": "Ahmed03Ayman",
+  "url": "https://huggingface.co/Ahmed03Ayman/arabic-whisper-small-asr",
+  "created_at": "2026-12-05T22:44:30.000Z",
+  "updated_at": "2026-12-05T22:58:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "arabic",
+    "pytorch",
+    "ar",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 978581592,
+  "storage_human": "979 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

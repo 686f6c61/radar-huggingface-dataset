@@ -2,94 +2,89 @@
 
 ## Resumen
 
-LFM3-Omni-2B-MNN es una conversión al motor de inferencia MNN del modelo LiquidAI/LFM3-Omni-2B, desarrollada por el equipo taobao-mnn (vinculado a Alibaba). Se trata de una versión cuantizada del modelo omni-modal original de Liquid AI, empaquetada en el formato propietario de MNN para su ejecución en CPU y, de forma opcional, en GPU Metal en Apple Silicon. El pipeline declarado es any-to-any: acepta imágenes, fotogramas de vídeo, audio y texto como entrada, y produce texto y audio como salida.
+LFM3-Omni-2B-MNN es la versión cuantizada y empaquetada para el runtime MNN del modelo multimodal LiquidAI/LFM3-Omni-2B, desarrollado originalmente por Liquid AI. El repositorio lo publica taobao-mnn, el equipo vinculado al motor de inferencia MNN de Alibaba, y su propósito no es entrenar un modelo nuevo sino ofrecer una conversión lista para ejecutar en CPU y Metal (Apple Silicon) con un consumo de memoria reducido. El modelo cubre una modalidad any-to-any: acepta texto, imágenes, fotogramas de vídeo y audio como entrada, y produce texto y voz como salida.
 
-El modelo base es un transformer de 2.000 millones de parámetros con capacidades multimodales (visión, audio y lenguaje) y síntesis de voz integrada. Esta conversión aplica cuantización mixta: HQQ INT4 con grupo de 64 y escalas FP16 en el backbone de lenguaje, la cabeza de salida y los embeddings de tokens compartidos; INT8 en los codificadores de visión y audio; FP16 en el códec y la profundidad de voz; y BF16 en los embeddings de audio. El repositorio ocupa 1,7 GB.
+La relevancia de esta ficha está en que permite desplegar un modelo omni de 2B parámetros en hardware de consumo sin GPU dedicada, gracias a la cuantización HQQ INT4 del núcleo lingüístico, INT8 en los codificadores visual y de audio, y BF16 en los embeddings de audio. El paquete completo ocupa 1,7 GB en el repositorio, lo que lo hace manejable para aplicaciones locales y entornos embebidos.
 
-Su relevancia radica en que permite ejecutar un modelo omni-modal de 2B en hardware de consumo sin GPU dedicada, a través de MNN, con soporte de entrada de imagen, audio y vídeo, y salida de voz a 24 kHz. No obstante, el propio autor advierte que las pruebas realizadas son smoke tests y que la generación nativa de voz en chino no está validada en calidad.
+La arquitectura concreta del modelo base no se detalla en la información disponible; la model card solo describe los componentes del paquete MNN (llm, visual, audio, depth, codec) y su configuración de ejecución por defecto en CPU con 4 hilos y modos de precisión y memoria bajos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer omni-modal (backbone de lenguaje + codificador de vision + codificador de audio + codec de voz), empaquetado para MNN |
+| Arquitectura | No disponible (modelo base LiquidAI/LFM3-Omni-2B; paquete MNN con submodelos llm, visual, audio, depth y codec) |
 | Parametros totales | 2B (según el nombre del modelo base; desglose no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | HQQ INT4 (grupo 64, escalas FP16) en backbone, cabeza de salida y embeddings de tokens; INT8 en codificadores de vision y audio; FP16 en codec/depth de voz; BF16 en embeddings de audio |
-| Idiomas soportados | no disponible (la validación de voz cubre inglés; el chino nativo no está validado en calidad) |
-| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
-| Formato de pesos | MNN (modelo convertido con pesos externos; no safetensors ni GGUF) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | HQQ INT4 (grupo 64, escalas FP16) en pesos del lenguaje, cabezas de salida y embeddings compartidos; INT8 en codificador visual y codificador de audio; BF16 en embeddings de audio; FP16 en depth/codec de voz |
+| Idiomas soportados | No disponible |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0; condiciones de uso comercial en la sección 5) |
+| Formato de pesos | MNN (`llm.mnn` / `llm.mnn.weight`, `visual.mnn` / `visual.mnn.weight`, `audio.mnn`, `depth.mnn`, `codec.mnn`, `audio_embeddings_bf16.bin`, `tokenizer.mtok`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo LiquidAI/LFM3-Omni-2B, un modelo omni-modal con pipeline any-to-any. La conversión a MNN mantiene el backbone de lenguaje, la cabeza de salida y los embeddings de tokens compartidos en HQQ INT4 (grupo de 64, escalas FP16); los codificadores de visión y audio se cuantizan a INT8; el códec y la profundidad de voz se mantienen en FP16; y los embeddings de audio en BF16. La conversión se realizó el 17 de noviembre de 2026 sobre la revisión upstream `21d75123f` y el commit de MNN `5085d5622`.
+No se dispone de información sobre la arquitectura interna del modelo base ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). La model card del repositorio MNN se limita a describir la estructura del paquete de inferencia: un submodelo lingüístico principal, un codificador visual, un codificador de audio, un módulo de profundidad para la generación de voz y un códec de audio. La salida de voz se produce a 24 kHz mediante `Llm::generateTTS` y se recibe a través de `setWavformCallback`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones arquitectónicas específicas del modelo original más allá de su naturaleza omni-modal. Los parámetros de muestreo se heredan del `generation_config.json` upstream, incluyendo ajustes de muestreo de audio independientes.
+La innovación técnica destacable de este repositorio es el pipeline de cuantización mixta orientado a ejecución en CPU: HQQ INT4 con grupo de 64 y escalas FP16 para el transformer lingüístico, INT8 para los codificadores de percepción y BF16 para los embeddings de audio, combinado con las optimizaciones de MNN (`MNN_LOW_MEMORY`, `MNN_SUPPORT_TRANSFORMER_FUSE`). En Apple Silicon se puede activar el backend Metal para el modelo principal manteniendo el submodelo multimodal en CPU.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas multimodales: imagen, fotogramas de vídeo, audio y texto.
-- Comprensión de imágenes mediante codificador de visión INT8.
-- Comprensión de audio y reconocimiento de voz (ASR) mediante codificador de audio INT8.
-- Síntesis de voz (TTS) a 24 kHz mediante `Llm::generateTTS` y `setWavformCallback`.
-- Entrada de vídeo a través de `MultimodalPrompt` con fotogramas.
-- Salida combinada de texto y audio (interleaved), validada en inglés.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; la validación de voz se limita al inglés.
+- Generación de texto a partir de entradas multimodales: texto, imágenes, fotogramas de vídeo y audio.
+- Respuesta en texto y síntesis de voz (salida de audio a 24 kHz).
+- Comprensión de imágenes para preguntas y respuestas visuales (image question answering).
+- Reconocimiento de voz en inglés, validado en pruebas de humo tanto en CPU como en Metal.
+- Entrada combinada de imagen, texto y voz, con verificación de reconocimiento posterior sobre la voz sintetizada.
+- Procesamiento de vídeo mediante fotogramas repetidos introducidos con `MultimodalPrompt` (la validación se realizó con imágenes estáticas repetidas).
+- Inferencia local en CPU con 4 hilos y modos de baja precisión y baja memoria.
+- Soporte de backend Metal en Apple Silicon para el submodelo lingüístico.
+- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistente de voz en local para dispositivos Apple Silicon: el modelo puede recibir audio y texto y devolver voz sintetizada a 24 kHz ejecutándose en CPU o Metal, sin depender de servicios en la nube. Adecuado por su tamaño de 2B y su empaquetado INT4.
-- Transcripción y respuesta hablada en inglés: combinación de ASR (codificador de audio INT8) y TTS validados como smoke test en inglés, útil para prototipos de asistentes conversacionales por voz.
-- Descripción de imágenes en aplicaciones de accesibilidad: el modelo acepta imágenes vía `<img>` y genera texto descriptivo, ejecutable en portátiles sin GPU dedicada.
-- Análisis de fotogramas de vídeo: mediante `MultimodalPrompt` se pueden enviar fotogramas para tareas de descripción o respuesta a preguntas sobre contenido visual, aunque el autor solo valida la ruta de entrada con imágenes estáticas repetidas.
-- Prototipado de interfaces any-to-any en móvil y edge: MNN está orientado a despliegue en dispositivos, y el tamaño de repositorio de 1,7 GB facilita su integración en apps nativas.
-- Evaluación comparativa de cuantización HQQ INT4 en modelos omni-modales: útil para investigadores que quieran medir la degradación de un modelo 2B multimodal al pasar a INT4 en el backbone y INT8 en los codificadores.
-- Síntesis de voz en pipelines offline: generación de audio a 24 kHz integrada en herramientas de lectura o locución, con la salvedad de que solo el inglés está validado en calidad.
+- Asistentes de voz locales: el modelo puede recibir audio y devolver texto y voz sintetizada a 24 kHz, lo que permite construir interfaces conversacionales por voz que se ejecutan íntegramente en el dispositivo sin depender de servicios en la nube.
+- Descripción y análisis de imágenes en aplicaciones de accesibilidad: la entrada de imagen mediante la etiqueta de imagen en el prompt y la salida de texto permiten generar descripciones automáticas o responder preguntas sobre el contenido visual en tiempo real.
+- Procesamiento de vídeo por muestreo de fotogramas: para resúmenes o preguntas sobre secuencias, se pueden enviar fotogramas seleccionados con `MultimodalPrompt` y obtener respuestas textuales, útil en herramientas de análisis de contenido grabado.
+- Aplicaciones de escritorio y móviles con MNN: al estar empaquetado para MNN, encaja en apps que ya usan este runtime en Android, iOS, macOS o Linux, con un footprint de 1,7 GB y ejecución en CPU de 4 hilos.
+- Prototipado en Apple Silicon: con el backend Metal activado para el modelo lingüístico, sirve para validar flujos omni (imagen, voz, texto) en portátiles y equipos de sobremesa con chip de Apple.
+- Transcripción y respuesta hablada en inglés: dado que el reconocimiento de voz en inglés está validado, puede usarse como base para dictado o asistentes de voz en inglés con respuesta sintetizada.
+- Evaluación comparativa de cuantización: para investigadores interesados en medir el impacto de HQQ INT4 frente al modelo original en tareas multimodales, el repositorio incluye `conversion_manifest.json` con la versión de origen, la información de cuantización y los registros de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta smoke tests cualitativos en macOS Apple Silicon: `asr-cpu`, `asr-metal`, `tts-metal`, `tts-roundtrip`, `image-metal`, `video-metal`, `multimodal-english` y `multimodal-roundtrip`, sin métricas numéricas de precisión, latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta pruebas de humo funcionales realizadas el 2026-11-17 en macOS Apple Silicon: reconocimiento de voz en inglés en CPU y Metal, preguntas y respuestas sobre imagen en Metal, síntesis de voz, entrada conjunta de imagen, texto y voz, y re-reconocimiento de la voz sintetizada. También se señala que en un caso de salida intercalada en chino se observó una inconsistencia entre el texto y la voz, presente tanto en el modelo original como en la versión MNN.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio pesa 1,7 GB, lo que sugiere un uso de memoria en el rango de 2 a 3 GB en inferencia INT4, aunque no se confirma.
-- GPU recomendadas: no se especifican. El backend por defecto es CPU; en Apple Silicon se puede activar `metal` para el backbone, manteniendo los submodelos de medios en CPU.
-- GPU de consumo: el diseño apunta a ejecución en CPU y en Apple Silicon (Metal), no a GPUs NVIDIA dedicadas. No se confirma compatibilidad con CUDA.
-- Opciones de despliegue: MNN (compilado con `MNN_BUILD_LLM=ON`, `MNN_LOW_MEMORY=ON`, `MNN_SUPPORT_TRANSFORMER_FUSE=ON`, `MNN_BUILD_AUDIO=ON`, `MNN_BUILD_OPENCV=ON`, `MNN_IMGCODECS=ON`), usando `llm_demo`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; el repositorio pesa 1,7 GB y la configuración por defecto está pensada para CPU con `precision=low` y `memory=low`, lo que sugiere un consumo de memoria del orden de pocos gigabytes.
+- GPU recomendadas: no se especifican; la validación oficial se hizo en CPU y en Metal sobre Apple Silicon. No hay datos de rendimiento en A100, H100 ni RTX 4090.
+- GPU de consumo: el modelo está diseñado para CPU y para el backend Metal de Apple Silicon; no se documenta compatibilidad con GPUs NVIDIA de consumo.
+- Opciones de despliegue: MNN (compilación con `MNN_BUILD_LLM=ON`, `MNN_LOW_MEMORY=ON`, `MNN_SUPPORT_TRANSFORMER_FUSE=ON`, `MNN_BUILD_AUDIO=ON`, `MNN_BUILD_OPENCV=ON`, `MNN_IMGCODECS=ON`; opcionalmente `MNN_METAL=ON`), usando el binario `llm_demo` o la API `Llm` para TTS. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Requisito de versión: se debe usar el commit `5085d56221b939b8fd5e52885d2a4f295c6bbcc6` de MNN, que incluye soporte para LFM3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Formato / despliegue |
-|---|---|---|---|---|---|
-| LFM3-Omni-2B-MNN | 2B | no disponible | imagen, vídeo, audio, texto → texto, audio | LFM Open License v1.0 | MNN (INT4/INT8/FP16/BF16) |
-| LiquidAI/LFM3-Omni-2B | 2B | no disponible | imagen, vídeo, audio, texto → texto, audio | LFM Open License v1.0 | Pesos originales (no disponible el formato exacto) |
-| Alternativas omni-modales de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos alternativos de la misma categoría (omni de ~2B parámetros), por lo que no es posible establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La generación nativa de texto y voz intercalados en chino no está validada en calidad; pruebas previas mostraron desajustes entre voz y texto tanto en el modelo HF original como en MNN. La validación de voz de esta release cubre únicamente inglés.
-- Los tests realizados son smoke tests y no validan contextos largos, todos los idiomas, todos los dispositivos ni tareas de agentes.
-- Las pruebas de vídeo usan imágenes estáticas repetidas y solo verifican la ruta de entrada, no la calidad de comprensión de vídeo real.
-- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; debe revisarse el archivo LICENSE antes de desplegar en producción.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero inherente a modelos generativos de 2B.
-- Sesgos conocidos: no disponibles.
-- La cuantización HQQ INT4 en el backbone puede degradar la calidad respecto al modelo original; no se aportan métricas de dicha degradación.
-- Requiere compilar MNN desde un commit específico o posterior; versiones antiguas del runtime pueden no soportar LFM3.
-- El backend Metal solo se aplica al backbone; los submodelos de medios permanecen en CPU, lo que puede limitar el rendimiento en dispositivos Apple.
-- Idiomas soportados no documentados oficialmente.
+- La salida intercalada de texto y voz en chino presenta inconsistencias entre ambas modalidades, según la propia model card, y el fenómeno también aparece en el modelo original.
+- El reconocimiento de voz validado es únicamente en inglés; no hay datos sobre otros idiomas.
+- La validación de vídeo se realizó con imágenes estáticas repetidas, no con vídeo real en movimiento.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplica el riesgo habitual de los modelos generativos.
+- Sesgos conocidos: no documentados.
+- Licencia LFM Open License v1.0: el uso comercial está sujeto a las condiciones de la sección 5 de la licencia, que deben revisarse antes de desplegar en producción.
+- El paquete depende de una versión concreta de MNN; usar otra compilación puede romper la compatibilidad.
+- La cuantización HQQ INT4 puede degradar la calidad respecto al modelo original; no se han publicado mediciones de esa degradación.
+- Es un artefacto de conversión de terceros (taobao-mnn), no una publicación oficial de Liquid AI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/taobao-mnn/LFM3-Omni-2B-MNN
+- Repositorio Hugging Face: https://huggingface.co/taobao-mnn/LFM3-Omni-2B-MNN
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Revisión upstream: https://huggingface.co/LiquidAI/LFM3-Omni-2B/tree/21d75123f86c1f7ffb4bef1ea202710c4e7ebe67
-- Repositorio MNN: https://github.com/alibaba/MNN
-- Commit de MNN usado: https://github.com/alibaba/MNN/commit/5085d56221b939b8fd5e52885d2a4f295c6bbcc6
-- Mirror en ModelScope: https://modelscope.cn/models/MNN/LFM3-Omni-2B-MNN
-- Licencia LFM Open License v1.0: incluida en el repositorio como LICENSE
+- Repositorio ModelScope: https://modelscope.cn/models/MNN/LFM3-Omni-2B-MNN
+- Repositorio MNN en GitHub: https://github.com/alibaba/MNN
+- Documentación de MNN-LLM: https://mnn-docs.readthedocs.io/en/latest/transformers/llm.html
+- Manifiesto de conversión: `conversion_manifest.json` (incluido en el repositorio)
+- Licencia: `LICENSE` (LFM Open License v1.0, incluida en el repositorio)

@@ -2,112 +2,115 @@
 
 ## Resumen
 
-OLMoE-1B-7B-0125-Instruct-NVFP4A16-ExpertsOnly es una cuantización de 4 bits del modelo instructivo OLMoE-1B-7B-0125-Instruct de Ai2 (Allen Institute for AI), publicada por PureTensor. Se trata de una versión experimental que reduce el peso del checkpoint de 13,84 GB (BF16) a 4,58 GB aplicando cuantización NVFP4 exclusivamente a las capas de expertos del modelo, manteniendo atención, routers, embeddings y todas las activaciones en 16 bits.
+OLMoE-1B-7B-0125-Instruct-NVFP4A16-ExpertsOnly es una cuantización de 4 bits del modelo OLMoE-1B-7B-0125-Instruct de AllenAI, publicada por PureTensor. Se trata de un modelo de mezcla de expertos (MoE) con 6.919 millones de parámetros totales y aproximadamente 1.300 millones activos por token (8 de 64 expertos por bloque, 16 bloques). La innovación principal de esta ficha no es el modelo base, sino la receta de cuantización: solo las capas de expertos se cuantizan a NVFP4 (4 bits E2M1 con escalas FP8 por grupo de 16), mientras que la atención, los routers, los embeddings, las normas y las activaciones permanecen en BF16.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 6.919.161.856 parámetros totales, 16 bloques y 64 expertos por bloque, de los cuales 8 se activan por token. La cuantización emplea el esquema `NVFP4A16` de compressed-tensors (valores E2M1 de 4 bits, una escala FP8 E4M3 por grupo de 16 y una escala FP32 por tensor), aplicado mediante GPTQ sobre las 3.072 capas de expertos, que representan el 96 % de los pesos de cada bloque.
+El resultado es un checkpoint de 4,58 GB frente a los 13,84 GB del BF16 original, que conserva prácticamente intacta la calidad en GSM8K (67,78 frente a 67,85 offline) y pierde solo 0,54 puntos en MMLU (52,94 frente a 53,48, p = 0,025). En vLLM 0.34.0 sobre una GPU Blackwell, el modelo sirve entre 1,4 veces (un stream) y 2,25 veces (32 streams) más rápido que BF16.
 
-Su relevancia es doble: por un lado, demuestra que cuantizar solo los expertos de un MoE conserva la calidad casi intacta (GSM8K dentro del ruido estadístico, MMLU 0,54 puntos por debajo) mientras acelera la inferencia entre 1,4x y 2,25x en vLLM; por otro, advierte de un riesgo práctico importante: cargar el checkpoint de forma convencional en Transformers produce salidas incorrectas sin lanzar ningún error, por lo que requiere vLLM para un uso fiable.
+Es relevante ahora porque demuestra empíricamente que en modelos MoE la atención, pese a representar solo el 4 % de los pesos por bloque, concentra casi la mitad del daño de una cuantización agresiva a 4 bits. La publicación es un test release no afiliado a los autores del modelo base y requiere vLLM para funcionar correctamente; cargarlo de forma estándar en Transformers produce salidas incorrectas sin error.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), 16 bloques, 64 expertos por bloque, 8 activos por token |
+| Arquitectura | Transformer decoder-only con mezcla de expertos (MoE): 16 bloques, 64 expertos por bloque, 8 activos por token |
 | Parametros totales | 6.919.161.856 |
-| Parametros activos | no disponible (8 de 64 expertos por token; el dato exacto de parametros activos no se especifica) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4A16 (4 bits E2M1 en expertos, escalas FP8 E4M3 por grupo de 16 y FP32 por tensor); atención, routers, embeddings, head y normas en BF16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors `nvfp4-pack-quantized`), 4,58 GB |
+| Parametros activos | Aproximadamente 1.300 millones por token (8 de 64 expertos) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base OLMoE-1B-7B-0125-Instruct soporta 4.096 tokens; no confirmado para este checkpoint) |
+| Tipos de cuantizacion | NVFP4A16: expertos en 4 bits E2M1 con escala FP8 E4M3 por grupo de 16 y escala FP32 por tensor; atencion, routers, embeddings, cabeza de salida, normas y activaciones en BF16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, formato compressed-tensors `nvfp4-pack-quantized`, cuantizado con GPTQ (block_size 128, dampening_frac 0.01, actorder static) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos: 16 bloques con 64 expertos cada uno y enrutamiento que activa 8 expertos por token. La cuantización se aplicó con GPTQ (`block_size` 128, `dampening_frac` 0.01, `actorder` estático) sobre las 3.072 capas de expertos, que suponen el 96 % de los pesos de cada bloque. Se mantuvieron en BF16 las proyecciones de atención (4 % de los pesos, 0,39 GB adicionales), los routers de expertos, los embeddings de tokens, la cabeza de salida, todas las normas y todas las activaciones.
+El modelo base es OLMoE-1B-7B-0125-Instruct, un transformer decoder-only con arquitectura MoE: 16 bloques, cada uno con 64 expertos y enrutamiento top-8 por token. Esta versión no reentrena el modelo; aplica cuantización GPTQ post-entrenamiento sobre los pesos BF16 oficiales. Se cuantizan las 3.072 capas de expertos (el 96 % de los pesos por bloque) y se mantienen en BF16 las proyecciones de atención (4 % de los pesos por bloque, 0,39 GB adicionales), los routers de expertos, los embeddings de tokens, la cabeza de salida, todas las normas y todas las activaciones.
 
-La calibración usó 512 muestras en formato de chat de `mlabonne/open-perfectblend` de hasta 2.048 tokens cada una. La innovación metodológica destacable es el tratamiento de calibración por experto: cada token de calibración se pasa por todos los expertos, y los tokens que el router no envió a un experto cuentan con peso 0,1 en las estadísticas de ese experto, de modo que el experto menos utilizado recibió unos 7.000 tokens enrutados. Las herramientas empleadas fueron llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0 y torch 2.14.1. No se detallan los datos de entrenamiento del modelo base (número de tokens, composición del dataset ni si hubo RLHF/DPO) en la información disponible.
+La calibración usó 512 muestras en formato chat de `mlabonne/open-perfectblend`, de hasta 2.048 tokens cada una. Cada token de calibración pasa por todos los expertos: los tokens que el router no envió a un experto cuentan con peso 0,1 en las estadísticas de ese experto, lo que garantiza que todos reciban señal (el menos usado recibió unos 7.000 tokens). Las herramientas empleadas fueron llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0 y torch 2.14.1.
+
+La decisión de dejar la atención en 16 bits se justifica por medición: redondear solo la atención a 4 bits (4 % de los pesos) produce una KL de 0,0616 en WikiText y cambia el 4 % de las elecciones de expertos del router; redondear solo los expertos (96 % de los pesos) produce una KL de 0,0760. Redondear ambos eleva la KL a 0,1204. La versión totalmente cuantizada (no publicada) ocupa 4,19 GB y es más rápida (1,53x/2,29x/2,36x), pero con una KL un tercio mayor; se publica la variante con atención en BF16 por solo 0,39 GB más.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat instructiva heredada del modelo base.
-- Razonamiento y matemáticas: el modelo base y este checkpoint rinden en GSM8K (67,78 en evaluación offline), lo que indica capacidad de resolución de problemas aritméticos de varios pasos.
-- Conocimiento general y respuesta a preguntas de opción múltiple (MMLU).
-- Enrutamiento MoE con 8 expertos activos por token; la cuantización preserva el 96,8 % de las elecciones de experto del modelo BF16.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso explícito: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional en inglés, con plantilla de chat del modelo base.
+- Razonamiento multi-paso y matemáticas: GSM8K con extracción flexible alcanza 67,78 (offline) y 68,23 (servido en vLLM).
+- Conocimiento general y respuesta a preguntas de opción múltiple: MMLU con 14.042 preguntas.
+- Mezcla de expertos con enrutamiento top-8: 96,8 % de coincidencia media en la elección de expertos respecto a BF16.
+- Capacidad de servir con vLLM mediante la ruta weight-only FP4 para los expertos y BF16 para la atención.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking explícito para este checkpoint.
+- Multilingüe: solo inglés declarado.
 
 ## Casos de uso
 
-- Despliegue de bajo coste en producción: al ocupar 4,58 GB frente a 13,84 GB en BF16, permite servir el modelo en GPUs con menos VRAM y con mayor throughput (hasta 2,25x con 32 peticiones concurrentes en vLLM), lo que abarata el coste por token en cargas de chat.
-- Atención al cliente automatizada en inglés: el modelo base es instructivo y conversacional; la cuantización conserva el 92,7 % de coincidencia en el token top-1 en textos de chat, por lo que es adecuado para diálogos multi-turno siempre que la ventana de contexto del modelo base sea suficiente.
-- Asistentes de resolución de problemas matemáticos: con un rendimiento en GSM8K prácticamente idéntico al BF16 (67,78 frente a 67,85), sirve para tutores o verificadores aritméticos donde el coste de inferencia importa.
-- Evaluación e investigación sobre cuantización MoE: el checkpoint incluye métricas detalladas de divergencia KL, acuerdo de enrutamiento y pruebas pareadas McNemar, lo que lo convierte en un caso de estudio reproducible para investigar el impacto de cuantizar solo expertos.
-- Servicio de inferencia con vLLM en hardware Blackwell: el autor lo validó en una GPU de estación de trabajo con compute capability 12.0 usando la ruta weight-only FP4 de vLLM; es un escenario realista para prototipos y entornos de desarrollo con GPUs de nueva generación.
-- Clasificación y generación de texto a gran escala en inglés: tareas de etiquetado, resumen o generación de borradores donde el throughput agregado con múltiples streams (2,11x con 8 concurrentes) reduce el tiempo de procesamiento por lote.
-- Base para fine-tuning experimental: al ser un checkpoint cuantizado de 4 bits con licencia Apache 2.0, puede servir como punto de partida para estudiar adaptadores o técnicas de recuperación de calidad, aunque el autor no documenta soporte de entrenamiento.
+- Servicio de chat conversacional en inglés con vLLM: el checkpoint está pensado para servirse con vLLM 0.34.0 o superior, donde los expertos corren por la ruta FP4 y la atención en BF16; es adecuado para despliegues que necesitan reducir huella de memoria un 67 % respecto a BF16 (4,58 GB frente a 13,84 GB).
+- Razonamiento matemático de nivel escolar en producción: con GSM8K a 68,23 servido, puede integrarse en pipelines de resolución de problemas aritméticos donde el coste por token importa y la precisión debe estar dentro del ruido estadístico del modelo original.
+- Evaluación comparativa de recetas de cuantización: sirve como referencia reproducible para estudiar el impacto de cuantizar atención frente a expertos en arquitecturas MoE, con métricas de KL, perplejidad y coincidencia de enrutamiento publicadas.
+- Despliegue en GPU Blackwell con presupuesto de VRAM ajustado: al ocupar 4,58 GB de pesos, deja margen para caché KV y procesamiento por lotes en una sola GPU de estación de trabajo con compute capability 12.0.
+- Generación de texto a gran escala con concurrencia moderada: el rendimiento de 2,11x a 8 streams y 2,25x a 32 streams frente a BF16 lo hace adecuado para APIs de generación con múltiples usuarios simultáneos.
+- Investigación sobre enrutamiento de expertos: la coincidencia del 96,8 % en la selección de expertos y las tablas de KL por componente permiten estudiar cómo la cuantización afecta al router sin modificarlo.
+- Base para experimentos de cuantización mixta: la comparación publicada entre la variante experts-only y la totalmente cuantizada facilita replicar el análisis en otros modelos MoE, como el Qwen3-30B-A3B citado.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con lm-evaluation-harness 0.4.13 (configuraciones por defecto de `mmlu` y `gsm8k`, sin plantilla de chat) y con vLLM 0.34.0. La prueba pareada es un test exacto de McNemar sobre la corrección por pregunta.
-
-| Metrica | BF16 | Este checkpoint | Cambio | Prueba pareada |
+| Metrica | BF16 | Este checkpoint | Cambio | Test pareado |
 |---|---:|---:|---:|---|
 | MMLU, accuracy (14.042 preguntas) | 53,48 | 52,94 | -0,54 | 597 perdidas, 521 ganadas, p = 0,025 |
-| GSM8K offline (1.319 problemas) | 67,85 | 67,78 | -0,07 | 92 perdidas, 91 ganadas, p = 1,0 |
-| GSM8K via API de vLLM | 68,39 | 68,23 | -0,16 | 89 perdidas, 87 ganadas, p = 0,94 |
-| Perplejidad WikiText-2 (65.536 tokens) | 11,33 | 11,60 | +0,27 | no disponible |
+| GSM8K offline (1.319 problemas, flexible-extract) | 67,85 | 67,78 | -0,07 | 92 perdidas, 91 ganadas, p = 1,0 |
+| GSM8K via API de completions de vLLM | 68,39 | 68,23 | -0,16 | 89 perdidas, 87 ganadas, p = 0,94 |
+| Perplejidad WikiText-2 (65.536 tokens) | 11,33 | 11,60 | +0,27 | No disponible |
 
 | Texto | Tokens | KL media | KL percentil 99 | Mismo token top que BF16 |
 |---|---:|---:|---:|---:|
 | WikiText-2 test | 65.536 | 0,074 | 0,62 | 87,9 % |
 | Chat (`HuggingFaceH4/ultrachat_200k`, `test_sft`, 128 conversaciones) | 111.884 | 0,035 | 0,36 | 92,7 % |
 
-| Metrica en vLLM | BF16 | Este checkpoint |
+| Rendimiento en vLLM 0.34.0 (GPU Blackwell, CC 12.0) | BF16 | Este checkpoint |
 |---|---:|---:|
 | GSM8K via API de completions | 68,39 | 68,23 |
-| Throughput, 1 stream | 1,00x | 1,40x |
+| Throughput, un stream | 1,00x | 1,40x |
 | Throughput, 8 concurrentes | 1,00x | 2,11x |
 | Throughput, 32 concurrentes | 1,00x | 2,25x |
 
-El acuerdo de enrutamiento con BF16 es del 96,8 % de media en los 8 expertos elegidos por token. La calibración se hizo con una sola semilla, sin repeticiones.
+Los benchmarks usan las configuraciones por defecto de `mmlu` y `gsm8k` de lm-evaluation-harness 0.4.13 sin plantilla de chat; el test pareado es un McNemar exacto sobre corrección por pregunta. La KL se calcula sobre la distribución completa del siguiente token con ventanas de 1.024 tokens. La fila de chat procede de la misma familia de dataset que parte de la calibración, por lo que es favorable. Una sola tirada de calibración, sin semillas repetidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,6 GB solo para pesos; con overhead de activaciones y caché KV conviene prever al menos 8-10 GB para uso interactivo, aunque el dato exacto no está publicado.
-- GPU recomendadas: el autor validó el checkpoint en una GPU NVIDIA Blackwell de estación de trabajo (compute capability 12.0) con vLLM 0.34.0, usando la ruta weight-only FP4 para los expertos y BF16 para la atención.
-- Cabe en GPU de consumo: por tamaño de pesos (4,58 GB) es compatible con GPUs de consumo con 8 GB o más, aunque la ruta FP4 de vLLM requiere hardware Blackwell; en GPUs anteriores el soporte de NVFP4 depende de la versión de vLLM y del hardware.
-- Opciones de despliegue: vLLM es el motor recomendado y validado. La carga directa en Transformers produce salidas incorrectas sin error, según advierte el autor.
-- Latencia y throughput: 1,40x con un stream, 2,11x con 8 concurrentes y 2,25x con 32 frente a BF16, medido con generaciones greedy de 256 tokens fijos. El rendimiento variará en otro hardware.
+- VRAM estimada para los pesos: 4,58 GB en NVFP4A16; el BF16 equivalente ocupa 13,84 GB. Añadir espacio para caché KV y activaciones según la longitud de contexto y el número de secuencias concurrentes.
+- GPU recomendadas: NVIDIA Blackwell con compute capability 12.0 para la ruta FP4 de vLLM (la medición se hizo en una estación de trabajo Blackwell). No se documenta soporte en GPUs anteriores en la información disponible.
+- GPU de consumo: con 4,58 GB de pesos, cabría en GPUs de consumo con suficiente VRAM, pero la ruta NVFP4 de vLLM está validada en Blackwell; no hay datos de funcionamiento en RTX 4090 u otras arquitecturas en la información proporcionada.
+- Despliegue: vLLM 0.34.0 o superior es obligatorio según el autor; cargar el checkpoint de forma estándar en Transformers produce salidas incorrectas sin error. No se documentan opciones con llama.cpp, Ollama ni TGI.
+- Throughput: 1,40x (un stream), 2,11x (8 concurrentes) y 2,25x (32 concurrentes) frente a BF16, con generaciones greedy de 256 tokens fijos; variará en otro hardware.
+- Latencia: no se publican valores absolutos de latencia, solo ratios relativos a BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este checkpoint (OLMoE-1B-7B-0125-Instruct NVFP4A16 ExpertsOnly) | 6.919.161.856 | no disponible | MMLU 52,94; GSM8K 67,78; 4,58 GB | Apache 2.0 | Hugging Face (puretensor) |
-| OLMoE-1B-7B-0125-Instruct (BF16) | 6.919.161.856 | no disponible | MMLU 53,48; GSM8K 67,85; 13,84 GB | Apache 2.0 | Hugging Face (allenai) |
-| Versión totalmente cuantizada del mismo recipe (no publicada) | 6.919.161.856 | no disponible | MMLU 52,78; GSM8K 67,63 offline / 67,17 servido; 4,19 GB | Apache 2.0 | No publicada |
-| Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly | no disponible | no disponible | no disponible | no disponible | Hugging Face (puretensor) |
+| Modelo | Parametros totales / activos | Contexto | MMLU | GSM8K | Licencia | Formato |
+|---|---|---:|---:|---:|---|---|
+| Este checkpoint (NVFP4A16 experts-only) | 6,92 B / ~1,3 B | No disponible | 52,94 | 67,78 offline | Apache 2.0 | safetensors NVFP4A16 |
+| OLMoE-1B-7B-0125-Instruct (BF16, base) | 6,92 B / ~1,3 B | No disponible | 53,48 | 67,85 offline | Apache 2.0 | safetensors BF16 |
+| Variante totalmente cuantizada (no publicada) | 6,92 B / ~1,3 B | No disponible | 52,78 | 67,63 offline | Apache 2.0 | NVFP4 completo |
+| Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly | 30 B / ~3 B | No disponible | No disponible | No disponible | No disponible | safetensors NVFP4A16 |
+
+La comparación con el modelo base y con la variante totalmente cuantizada procede de las tablas del autor. El Qwen3-30B-A3B se cita como ejemplo de la misma receta en un modelo mayor, sin datos de rendimiento en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Carga incorrecta sin error: cargar el checkpoint de la forma convencional en Transformers produce salidas erróneas sin lanzar ninguna excepción. Es obligatorio usar vLLM.
-- Degradación medible en MMLU: la caída de 0,54 puntos es estadísticamente significativa (p = 0,025), aunque pequeña. En GSM8K la diferencia está dentro del ruido.
-- Divergencia en la distribución de tokens: el 12,1 % de los tokens en WikiText-2 y el 7,3 % en chat no coinciden con el token top-1 del BF16, lo que puede afectar a tareas sensibles a la elección exacta de palabra.
-- Idiomas: solo inglés documentado; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al heredar el modelo base, arrastra los sesgos de sus datos de entrenamiento.
-- Riesgo de alucinación: no cuantificado en la model card; el modelo base es un instructivo de 7B, por lo que el riesgo es comparable al de modelos de su tamaño.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor declara que es una release de prueba y no está afiliada ni respaldada por los autores del modelo original.
-- Calibración con una sola semilla: no hay repeticiones que permitan estimar la varianza de los resultados de cuantización.
-- Fecha de creación inusual (2026-11-21) y cero descargas: el checkpoint es muy reciente y no tiene validación independiente de la comunidad.
-- Sin soporte documentado de tool calling, agentes ni contexto largo: no hay datos que confirmen estas capacidades en esta versión cuantizada.
+- Requiere vLLM para inferencia correcta: cargarlo de la forma estándar en Transformers produce salidas erróneas sin lanzar ningún error.
+- Es un test release no afiliado ni respaldado por los autores del modelo base (AllenAI); no debe tratarse como una versión oficial.
+- Pérdida de calidad medible en MMLU: -0,54 puntos con significación estadística (p = 0,025); en GSM8K la diferencia está dentro del ruido.
+- Solo inglés declarado; no se documenta soporte multilingüe.
+- Riesgo de alucinación inherente al modelo base, no evaluado específicamente en esta cuantización.
+- Sesgos del modelo base no analizados en la información proporcionada.
+- La calibración usó una sola tirada sin semillas repetidas, lo que limita la reproducibilidad exacta de las estadísticas.
+- La fila de KL en chat procede de la misma familia de dataset que parte de la calibración (filas distintas), por lo que es optimista.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado cuantizado conviene verificar las condiciones del modelo base y citar ambos.
+- El soporte de la ruta FP4 está validado en Blackwell con vLLM 0.34.0; el comportamiento en otras GPUs o versiones no está documentado.
+- No se documentan capacidades de tool calling, agentes, visión ni modo thinking para este checkpoint.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/puretensor/OLMoE-1B-7B-0125-Instruct-NVFP4A16-ExpertsOnly
 - Modelo base: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct
-- Modelo relacionado del mismo autor: https://huggingface.co/puretensor/Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly
+- Variante equivalente en Qwen3-30B-A3B: https://huggingface.co/PureTensorAI/Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly
 - Paper OLMoE (arXiv:2406.08155): https://arxiv.org/abs/2406.08155
 - Paper GPTQ (arXiv:2310.16795): https://arxiv.org/abs/2310.16795
 - Paper NVFP4 (arXiv:2505.03804): https://arxiv.org/abs/2505.03804

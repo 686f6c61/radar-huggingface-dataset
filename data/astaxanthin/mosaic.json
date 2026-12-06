@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 96,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": 185802299,
   "parameters_human": "185.8M",
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Astaxanthin: Health Benefits, Uses, Risks and Side Effects - WebMD",
-      "url": "https://www.webmd.com/vitamins-and-supplements/astaxanthin",
-      "snippet": "May 5, 2025 · Astaxanthin is a red carotenoid antioxidant. WebMD explains its health benefits for heart and eye health, natural food …Read more"
-    },
-    {
-      "title": "Astaxanthin - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Astaxanthin",
-      "snippet": "The microalgae Haematococcus pluvialis contains high levels of astaxanthin (about 3.8% of dry weight), and is the primary industrial …Read more"
-    },
-    {
-      "title": "Astaxanthin: Overview, Uses, Side Effects, Precautions ... - WebMD",
-      "url": "https://www.webmd.com/vitamins-supplements/astaxanthin",
-      "snippet": "Jun 10, 2026 · Learn more about Astaxanthin uses, effectiveness, possible side effects, interactions, dosage, user ratings and …Read more"
-    },
-    {
-      "title": "Astaxanthin: Benefits, natural sources, and more - Medical News Today",
-      "url": "https://www.medicalnewstoday.com/articles/astaxanthin",
-      "snippet": "Aug 13, 2025 · Astaxanthin is a red-orange pigment that occurs naturally in certain plants, algae, and sea life. It has anti …Read more"
-    },
-    {
-      "title": "Astaxanthine — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Astaxanthine",
-      "snippet": "Wei Xia, Nie Tang, Hamed Kord-Varkaneh et Teck Yew Low, « The effects of astaxanthin supplementation on obesity, blood …Read more"
-    }
-  ]
+  "sources": []
 }

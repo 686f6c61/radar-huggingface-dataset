@@ -2,122 +2,98 @@
 
 ## Resumen
 
-Jundot/gemma-4-12B-it-oQ3e-mtp es un checkpoint cuantizado en formato MLX del modelo multimodal google/gemma-4-12B-it, desarrollado por el usuario Jundot mediante la herramienta oQ (oMLX v0.7.1). Se trata de una cuantizacion de precision mixta que reduce el peso efectivo a 4,156 bits por parametro, partiendo de un modelo denso de 12.382.587.188 parametros (11,95B anunciados), y anade una cabeza de prediccion multi-token (MTP) fusionada desde google/gemma-4-12B-it-assistant para habilitar decodificacion especulativa.
+gemma-4-12B-it-oQ3e-mtp es una cuantización mixta en formato MLX del modelo google/gemma-4-12B-it, desarrollada por el usuario Jundot mediante la herramienta oQ (oMLX v0.8.0). Se trata de un checkpoint de 12.383 millones de parámetros lógicos almacenados en 6,129 GiB, con un promedio efectivo de 4,252 bits por peso para el conjunto completo y 3,837 bits por peso en el backbone de lenguaje. El objetivo es hacer viable la inferencia local en hardware Apple Silicon de un modelo multimodal de gama alta.
 
-El modelo base pertenece a la familia Gemma 4 de Google DeepMind y sigue una arquitectura "Unified": no tiene codificadores separados por modalidad, sino que los parches de imagen y las formas de onda de audio se proyectan directamente al espacio de embeddings mediante capas lineales ligeras, y todas las modalidades se procesan en un unico transformer decoder-only con 256K tokens de contexto. La pipeline declarada es any-to-any.
+El modelo base pertenece a la familia Gemma 4 de Google DeepMind y es de tipo Unified: no dispone de encoders separados, sino que los parches de imagen y las formas de onda de audio se proyectan directamente al espacio de embeddings mediante capas lineales ligeras, y todas las modalidades se procesan en un único transformer decoder-only con una ventana de contexto de 256K tokens. Esta cuantización conserva esa arquitectura, incluyendo las proyecciones de visión y audio, y añade una cabeza de predicción multi-token (MTP) fusionada desde google/gemma-4-12B-it-assistant.
 
-Su relevancia practica es doble: por un lado comprime un modelo multimodal de 12B en un repositorio de 6,5 GB (5,991 GiB de pesos logicos), lo que lo acerca al rango de memoria unificada de equipos de consumo; por otro, la inclusion de la cabeza MTP permite acelerar la generacion en entornos MLX sin necesidad de un modelo borrador independiente. La licencia es Apache-2.0, heredada del modelo fuente, aunque sujeta al enlace de licencia de Gemma 4.
+La relevancia de esta ficha radica en que permite ejecutar un modelo any-to-any de casi 12B parámetros en equipos con memoria unificada moderada, manteniendo licencia Apache-2.0 y capacidades multimodales completas. La cuantización se actualizó el 19 de noviembre de 2026 con un redondeo oQe refinado que reduce el error de cuantización sin alterar tamaño ni velocidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only unificado (familia Gemma 4 "Unified"), sin codificadores separados por modalidad |
-| Parametros totales | 12.382.587.188 (12,38B) |
-| Parametros activos | No aplica: arquitectura densa, no es MoE |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | oQ3e de precision mixta (MLX): affine 3-bit/grupo 64, 5-bit/grupo 64, 6-bit/grupo 64, 8-bit/grupo 64 y BF16; media efectiva de 4,156 bits/peso |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (sujeta a la licencia de Gemma 4) |
-| Formato de pesos | safetensors (checkpoint MLX) |
-| Tamano del repositorio | 6,5 GB (5,991 GiB de pesos) |
-| Cabezas adicionales | Cabeza MTP (prediccion multi-token) de 0,423B parametros, fusionada desde google/gemma-4-12B-it-assistant |
-| Modalidades | Any-to-any: imagen, audio y texto como entrada; texto como salida |
+| Arquitectura | Transformer decoder-only unificado (gemma4_unified), sin encoders separados; proyecciones lineales para visión y audio; cabeza MTP |
+| Parametros totales | 12.382.587.188 (12,383B lógicos) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256K tokens |
+| Tipos de cuantizacion | Mixta oQ3e: afín 3-bit grupo 64 (76,479%), afín 4-bit grupo 64 (12,305%), afín 5-bit grupo 64 (5,954%), afín 6-bit grupo 64 (1,556%), BF16 (3,705%); promedio 4,252 bits/peso |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (sujeta a la licencia Gemma 4) |
+| Formato de pesos | Safetensors en formato MLX (librería mlx) |
+| Tamano del repositorio | 6,6 GB (6,581 GB / 6,129 GiB de pesos) |
+| Pipeline | any-to-any (texto, imagen, audio) |
+| Descargas | 96 |
 | Fecha de creacion | 2026-10-11 |
-
-Distribucion de bits del checkpoint:
-
-| Formato de almacenamiento | Pesos logicos | Proporcion | Almacenamiento | Bits/peso efectivos |
-|---|---|---|---|---|
-| Affine 3-bit, grupo 64 | 10,831B | 87,467% | 4,413 GiB | 3,50 |
-| Affine 5-bit, grupo 64 | 0,895B | 7,224% | 0,573 GiB | 5,50 |
-| Affine 6-bit, grupo 64 | 0,197B | 1,588% | 0,149 GiB | 6,50 |
-| Affine 8-bit, grupo 64 | 0,002B | 0,016% | 0,002 GiB | 8,50 |
-| BF16 | 0,459B | 3,705% | 0,855 GiB | 16,00 |
-| **Total** | **12,383B** | **100%** | **5,991 GiB** | **4,156** |
-
-Desglose por componente:
-
-| Componente | Pesos logicos | Almacenamiento |
-|---|---|---|
-| Backbone de lenguaje | 11,943B | 5,580 GB / 5,196 GiB |
-| Proyeccion de vision | 0,015B | 0,006 GB / 0,006 GiB |
-| Proyeccion de audio | 0,002B | 0,001 GB / 0,001 GiB |
-| Cabeza MTP | 0,423B | 0,846 GB / 0,788 GiB |
-| **Total** | **12,383B** | **6,433 GB / 5,991 GiB** |
+| Ultima actualizacion | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer decoder-only unificado. A diferencia de los disenos multimodales clasicos con torres de vision y audio independientes, Gemma 4 Unified proyecta los parches de imagen y las formas de onda de audio directamente al espacio de embeddings mediante capas lineales ligeras, de modo que todas las modalidades atraviesan el mismo decodificador. Las proyecciones son minimas en terminos de parametros: 0,015B para vision y 0,002B para audio, frente a los 11,943B del backbone de lenguaje. El contexto maximo es de 262.144 tokens.
+El modelo base es un transformer decoder-only unificado de 11,95B parámetros (11,943B en el backbone de lenguaje) que procesa texto, imagen y audio en un único espacio de embeddings. Las imágenes se convierten en parches y el audio en formas de onda que se proyectan mediante capas lineales ligeras (0,015B y 0,002B de parámetros respectivamente) directamente al espacio del decoder. No hay torres de visión ni de audio independientes. La ventana de contexto alcanza los 256K tokens.
 
-Sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion) no hay informacion disponible en los materiales proporcionados. Lo que si esta documentado es el proceso de cuantizacion: oQ3e asigna bits segun la sensibilidad medida de cada capa y despues redondea cada grupo con una matriz de importancia (128 muestras x 512 tokens) y un reajuste por minimos cuadrados ponderados de su escala y sesgo. La cuantizacion se realizo con oMLX v0.7.1 y la variante "Improved oQe Quantization". Adicionalmente, se fusiono en el checkpoint una cabeza MTP procedente del modelo asistente, lo que habilita decodificacion especulativa multi-token dentro del propio checkpoint.
+Esta versión concreta no ha sido reentrenada: es una cuantización del checkpoint original de Google DeepMind. El proceso oQ3e asigna bits según la sensibilidad medida de cada capa, redondea cada grupo con una matriz de importancia (128 muestras × 512 tokens) y reajusta escala y sesgo mediante mínimos cuadrados ponderados. Se añade una cabeza MTP de 0,423B parámetros (0,788 GiB en almacenamiento) fusionada desde el modelo assistant, que habilita decodificación especulativa multi-token. La distribución de almacenamiento es: backbone de lenguaje 5,335 GiB, proyección de visión 0,006 GiB, proyección de audio 0,001 GiB y cabeza MTP 0,788 GiB. No se dispone de información sobre el dataset de entrenamiento del modelo base en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto con ventana de contexto de 262.144 tokens, adecuada para documentos extensos, bases de codigo grandes o conversaciones muy largas.
-- Entrada multimodal any-to-any: procesa imagenes y audio ademas de texto, al proyectarlos directamente al espacio de embeddings del decodificador.
-- Descripcion y analisis de imagenes, al estar la proyeccion de vision integrada en el mismo backbone.
-- Comprension de audio: transcripcion, analisis de contenido hablado o descripcion de eventos sonoros, mediante la proyeccion de audio.
-- Decodificacion especulativa self-speculative: la cabeza MTP fusionada permite predecir varios tokens por paso sin necesidad de un modelo borrador externo.
-- Razonamiento y generacion de codigo: no documentado de forma especifica en la informacion disponible, aunque son capacidades esperables del modelo base; se marca como no verificado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas no viene informado en la ficha de Hugging Face.
-- Modo "thinking" explicito: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en un decoder unificado con contexto de 256K tokens.
+- Procesamiento de imagen: los parches visuales se proyectan al espacio de embeddings del decoder.
+- Procesamiento de audio: las formas de onda se proyectan directamente al mismo espacio.
+- Pipeline any-to-any: entrada y salida en múltiples modalidades dentro de un solo modelo.
+- Decodificación especulativa mediante la cabeza MTP fusionada, que predice varios tokens por paso.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en local: con 262.144 tokens de contexto y un peso de 5,991 GiB, permite resumir, extraer entidades o responder preguntas sobre contratos, informes o expedientes completos sin fragmentacion, en un portatil con memoria unificada suficiente.
-- Analisis de imagenes en flujos de trabajo tecnicos: al integrar la proyeccion de vision en el mismo decodificador, se puede usar para describir capturas de pantalla, diagramas o documentacion escaneada y encadenar la respuesta con el texto de contexto.
-- Transcripcion y analisis de audio: la proyeccion de audio permite tomar una reunion o una nota de voz y producir resumenes, actas o listas de acciones dentro de la misma ventana de contexto.
-- Asistente de escritura offline: al ejecutarse en MLX sobre Apple Silicon, sirve para redaccion y correccion sin enviar datos a servicios externos, lo que resulta relevante en entornos con requisitos de privacidad.
-- Extraccion de informacion multimodal en pipelines internos: combinar imagen y texto de entrada para poblar bases de datos a partir de formularios, tickets o catalogos.
-- Prototipado e investigacion en cuantizacion: al publicarse la distribucion exacta de bits por capa y componente, es util como referencia para estudiar el impacto de la precision mixta en modelos multimodales de 12B.
-- Generacion acelerada por MTP: en aplicaciones interactivas donde la latencia importa, la cabeza MTP permite decodificacion especulativa sin cargar un modelo borrador adicional.
-- Evaluacion comparativa de checkpoints: sirve para medir la perdida de calidad frente al modelo base en BF16 antes de decidir un despliegue en produccion.
+- Asistente multimodal local en Mac con Apple Silicon: el checkpoint MLX de 6,1 GiB permite ejecutar texto, imagen y audio en un portátil con memoria unificada de 16 GB o superior, sin depender de la nube.
+- Análisis de documentos con imágenes y audio: gracias al contexto de 256K tokens y a las proyecciones de visión y audio, se pueden procesar transcripciones largas junto con capturas o diagramas en una sola pasada.
+- Prototipado de aplicaciones any-to-any: el pipeline any-to-any y el formato MLX facilitan experimentar con entrada y salida multimodal en entornos de desarrollo sobre macOS.
+- Generación aumentada con recuperación sobre corpus extensos: la ventana de 256K tokens permite inyectar muchos fragmentos de contexto sin truncamiento agresivo.
+- Inferencia con decodificación especulativa: la cabeza MTP fusionada acelera la generación en escenarios de baja latencia, útil para asistentes interactivos.
+- Investigación en cuantización: el desglose por capas (3/4/5/6 bits y BF16) sirve como referencia para estudiar el impacto de la precisión mixta en modelos multimodales.
+- Evaluación de modelos Gemma 4 sin GPU dedicada: al ser MLX, se puede comparar el comportamiento del modelo base en hardware de consumo antes de desplegarlo en infraestructura mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La ficha del modelo no incluye datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, ni comparaciones numericas frente al modelo base en BF16.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso del checkpoint: 6,433 GB (5,991 GiB) en disco, sin contar cache KV ni overhead del runtime.
-- VRAM o memoria unificada estimada para los pesos: en torno a 6,5-7 GB como minimo, dado que el checkpoint ya son 5,991 GiB y el runtime de MLX necesita memoria adicional. Es una estimacion derivada del tamano del repositorio, no un dato publicado.
-- Cache KV para 256K tokens: no disponible. El consumo adicional de memoria por contexto no esta documentado en la informacion proporcionada y depende de la configuracion de atencion del modelo base.
-- GPU recomendadas: el formato es MLX, por lo que el entorno natural son los chips de Apple Silicon (series M1, M2, M3 y M4) con memoria unificada suficiente. Para GPU NVIDIA no hay compatibilidad oficial documentada de este checkpoint.
-- Cabe en GPU de consumo: por tamano, un equipo con 8 GB de memoria unificada o mas podria alojar los pesos, aunque el margen para contexto largo sera limitado. En una RTX 4090 (24 GB) el modelo cabria por capacidad, pero el checkpoint MLX no se carga directamente en CUDA sin conversion previa.
-- Opciones de despliegue: MLX y oMLX son las rutas documentadas. No se proporciona version GGUF, por lo que llama.cpp y Ollama no pueden usarlo tal cual; vLLM y TGI tampoco soportan el formato MLX de este checkpoint sin conversion, que no esta disponible.
-- Latencia y throughput estimados: no disponible. La presencia de la cabeza MTP apunta a una mejora en la velocidad de decodificacion, pero no se publican cifras.
+- VRAM/memoria unificada estimada: 6,129 GiB solo para los pesos; se recomienda al menos 8-10 GB libres para overhead de inferencia y caché KV con contexto largo.
+- Hardware objetivo: Apple Silicon (MLX); el formato safetensors MLX no está pensado para CUDA.
+- GPU recomendadas: no aplica en el sentido tradicional; el modelo está orientado a chips Apple M-series con memoria unificada. Para CUDA habría que recurrir a otras cuantizaciones del modelo base.
+- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí en equipos con 16 GB o más de memoria unificada; en GPUs NVIDIA de consumo requeriría conversión a otro formato, no disponible en este repositorio.
+- Opciones de despliegue: librería MLX y herramientas compatibles con MLX; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: no disponibles; la cabeza MTP está diseñada para mejorar la velocidad mediante decodificación especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jundot/gemma-4-12B-it-oQ3e-mtp | 12,38B (dense) | 262.144 tokens | oQ3e MLX, 4,156 bits/peso | Apache-2.0 | MLX, 6,5 GB |
-| google/gemma-4-12B-it (modelo base) | 12,38B (dense) | 262.144 tokens | BF16 | Apache-2.0 | Hugging Face |
-| google/gemma-4-12B-it-assistant | 0,423B (cabeza MTP) | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Otras alternativas de ~12B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Jundot/gemma-4-12B-it-oQ3e-mtp | 12,383B (4,252 bits/peso) | 256K | MLX safetensors | Apache-2.0 | Cuantización mixta con MTP, any-to-any |
+| google/gemma-4-12B-it | 11,95B | 256K | Safetensors (BF16) | Apache-2.0 (Gemma 4) | Modelo base sin cuantizar, any-to-any |
+| google/gemma-4-12B-it-assistant | No disponible | No disponible | No disponible | Apache-2.0 (Gemma 4) | Modelo assistant del que se extrae la cabeza MTP |
 
-No se dispone de informacion sobre modelos comparables adicionales en los materiales proporcionados. La comparacion directa posible es frente al modelo base en BF16 y frente al modelo asistente del que procede la cabeza MTP.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se documenta ninguna evaluacion de sesgo ni de seguridad para este checkpoint ni para el modelo base en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado. Al ser una cuantizacion agresiva (87,467% de los pesos a 3 bits), es razonable esperar cierta degradacion respecto al modelo en BF16, pero no hay mediciones publicadas que la cuantifiquen.
-- Perdida de calidad por cuantizacion: el checkpoint no incluye benchmarks que comparen su salida con la del modelo base, por lo que el impacto real de oQ3e en tareas de razonamiento, codigo o multimodalidad no esta verificado.
-- Limitaciones de idioma: el campo de idiomas no viene informado, por lo que no se puede confirmar cobertura multilingue ni el nivel de calidad por idioma.
-- Compatibilidad de formato: el checkpoint es MLX y no se distribuye en GGUF. Esto limita el despliegue a entornos MLX y descarta directamente llama.cpp, Ollama, vLLM y TGI sin una conversion previa.
-- Restricciones de licencia: aunque la ficha declara Apache-2.0, el propio autor remite al enlace de licencia de Gemma 4 (https://ai.google.dev/gemma/docs/gemma_4_license). Conviene revisar ese documento antes de un uso comercial, ya que puede imponer condiciones adicionales a las de Apache-2.0.
-- Trazabilidad: el modelo tiene 0 descargas y 0 likes, y no hay validacion independiente de la cuantizacion ni de la fusion de la cabeza MTP. En produccion conviene validar el checkpoint contra el modelo base antes de adoptarlo.
-- Cabeza MTP: no se documenta su comportamiento fuera del entorno oMLX, ni si la fusion altera la salida respecto al modelo base cuando no se usa decodificacion especulativa.
-- Cache KV para contexto largo: sin datos publicados, el consumo de memoria a 256K tokens es incierto y puede superar la capacidad de equipos de consumo.
+- Es una cuantización de 3-6 bits: la precisión mixta introduce error respecto al modelo BF16 original, especialmente en las capas asignadas a 3 bits (76,479% de los pesos).
+- El formato MLX limita el despliegue a hardware Apple; no es directamente portable a CUDA ni a servidores x86 con GPU NVIDIA.
+- El repositorio declara licencia Apache-2.0, pero remite a la licencia Gemma 4 de Google; conviene revisar sus términos para uso comercial.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- El número de descargas es bajo (96) y no hay likes, por lo que la validación comunitaria es escasa.
+- La cabeza MTP se fusiona desde un modelo assistant distinto; su comportamiento en producción no está validado en la documentación.
+- No se publican benchmarks que permitan cuantificar la pérdida de calidad frente al modelo base.
+- El contexto de 256K tokens exige gestión cuidadosa de la caché KV, que puede superar la memoria disponible en equipos pequeños.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jundot/gemma-4-12B-it-oQ3e-mtp
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Modelo asistente (origen de la cabeza MTP): https://huggingface.co/google/gemma-4-12B-it-assistant
-- Repositorio oQ / oMLX (jundot/omlx): https://github.com/jundot/omlx
-- Pull request de Improved oQe Quantization: https://github.com/jundot/omlx/pull/4385
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Modelo assistant (origen de la cabeza MTP): https://huggingface.co/google/gemma-4-12B-it-assistant
+- Repositorio oQ / oMLX: https://github.com/jundot/omlx
+- Pull request oQe mejorado: https://github.com/jundot/omlx/pull/4930
+- Pull request refinamiento de redondeo oQe: https://github.com/jundot/omlx/pull/5292
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

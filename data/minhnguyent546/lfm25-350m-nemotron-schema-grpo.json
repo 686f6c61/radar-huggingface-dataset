@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "minhnguyent546/lfm25-350m-nemotron-schema-grpo",
+  "slug": "minhnguyent546-lfm25-350m-nemotron-schema-grpo",
+  "author": "minhnguyent546",
+  "url": "https://huggingface.co/minhnguyent546/lfm25-350m-nemotron-schema-grpo",
+  "created_at": "2026-12-05T14:15:12.000Z",
+  "updated_at": "2026-12-05T14:30:14.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "lfm2",
+    "text-generation",
+    "trl",
+    "grpo",
+    "json",
+    "structured-output",
+    "conversational",
+    "dataset:nvidia/Nemotron-RL-instruction_following-structured_outputs",
+    "base_model:LiquidAI/LFM2.5-350M",
+    "base_model:finetune:LiquidAI/LFM2.5-350M",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 354483968,
+  "parameters_human": "354.5M",
+  "storage_bytes": 708984464,
+  "storage_human": "709 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-350M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "Fully schema-valid rate",
+      "value": 0.7059
+    },
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "Schema validation reward",
+      "value": 0.8647
+    },
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "JSON format reward",
+      "value": 0.951
+    },
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "Field count reward",
+      "value": 0.8897
+    }
+  ],
+  "sources": []
+}

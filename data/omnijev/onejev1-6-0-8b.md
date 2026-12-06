@@ -2,108 +2,117 @@
 
 ## Resumen
 
-OneJev1.6-0.8B es un modelo multimodal de decisión de tipo "System One" desarrollado por OmniJev. A diferencia de los modelos generativos convencionales, no produce texto libre: recibe un estado (una captura de pantalla, una foto, un vídeo o texto plano) junto con un conjunto de preguntas tipadas y devuelve, en un único forward pass, una probabilidad calibrada para cada opción de respuesta. Está construido como un ajuste fino completo de Qwen/Qwen3.5-0.8B, con 852.985.920 parámetros reales según los pesos en safetensors.
+OneJev1.6-0.8B es un modelo de decisión multimodal de tipo "System One" desarrollado por OmniJev. A diferencia de los modelos generativos convencionales, no produce texto libre: recibe una captura de pantalla, una foto, un vídeo o texto junto con un conjunto de preguntas tipadas y devuelve, en un único forward pass, una probabilidad calibrada para cada opción de respuesta. Está construido sobre Qwen/Qwen3.5-0.8B mediante el promedio de pesos de tres fine-tunes completos.
 
-El modelo promedia los pesos de tres fine-tunes completos entrenados sobre entre 390.000 y 440.000 preguntas extraídas de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos de datos públicos de decisión. Su relevancia actual radica en que aborda un problema distinto al de la generación de texto: la evaluación rápida y calibrada de opciones en pipelines de agentes, donde interesa una distribución de probabilidad sobre acciones posibles más que una respuesta en lenguaje natural.
+El modelo está pensado para agentes que operan sobre interfaces gráficas (GUI agents), vídeo y datos de decisión estructurados. Su entrenamiento se apoya en entre 390.000 y 440.000 preguntas extraídas de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos de datos públicos de decisión. Con 852.985.920 parámetros totales, se posiciona como una alternativa de muy bajo coste computacional frente a modelos de decisión de mayor tamaño.
 
-Con licencia Apache 2.0 y un tamaño de 0,8B, es desplegable en hardware modesto y se posiciona como la mejor puntuación de su clase (hasta 2,5B parámetros) en la parte pública de Decision Index 0.3, con 48,82 frente a 42,71 de su versión anterior OneJev1.5-0.8B.
+Su relevancia actual radica en que obtiene 48,82 en la parte pública de Decision Index 0.3, la puntuación más alta entre todos los modelos de hasta 2.500 millones de parámetros del tablero, y supera a 47 modelos de 4B parámetros o más. Emplea la librería Flide y la API System One de TypeSafe, con un campo `media` adicional para imágenes y vídeo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Qwen3.5-0.8B (tag `qwen3_5`), ajuste fino completo con promedio de pesos de tres fine-tunes |
+| Arquitectura | Transformer multimodal derivado de Qwen/Qwen3.5-0.8B (image-text-to-text); pesos promediados de tres fine-tunes completos |
 | Parametros totales | 852.985.920 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio publica safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (tamano del repo: 1,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B y se obtiene mediante tres ajustes finos completos cuyos pesos se promedian (weight averaging). El pipeline declarado es `image-text-to-text`, con soporte de imagen y vídeo además de texto. La innovación central no está en la arquitectura del backbone sino en la interfaz de salida: el modelo implementa la API System One de TypeSafe, ampliada por Flide con un campo `media` para imágenes y vídeo, y devuelve respuestas tipadas (`noul` para probabilidad de sí, `choice` para distribución sobre opciones, `score` para nivel esperado) en un solo forward pass.
+El modelo parte de Qwen/Qwen3.5-0.8B y se obtiene promediando los pesos de tres fine-tunes completos sobre ese mismo checkpoint base. La modalidad es image-text-to-text, con soporte adicional de vídeo a través del campo `media` de la API. La salida no es una secuencia de tokens generativa, sino un conjunto de probabilidades calibradas por pregunta tipada (tipos `noul`, `choice` y `score` según los ejemplos de la model card), lo que implica una cabeza de decisión sobre las representaciones del modelo base.
 
-El entrenamiento se realizó sobre entre 390.000 y 440.000 preguntas procedentes de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos públicos de decisión. La model card no detalla el número total de tokens, la composición exacta del dataset ni si hubo RLHF o DPO; el énfasis está en la calibración de las probabilidades de salida, que es el objetivo declarado del modelo.
+El entrenamiento utiliza entre 390.000 y 440.000 preguntas provenientes de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos de datos públicos de decisión. No se documenta en la información disponible el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación principal es el paradigma de "System One": una sola pasada hacia delante que devuelve probabilidades calibradas para todas las opciones, en lugar de decodificación autoregresiva opción por opción.
 
 ## Capacidades
 
-- Decisión multimodal calibrada: devuelve una probabilidad por opción para preguntas de tipo elección, una probabilidad de sí para preguntas binarias (`noul`) y un nivel esperado para preguntas de puntuación (`score`).
-- Entrada de imagen: procesa capturas de pantalla y fotos junto con el estado de la tarea.
-- Entrada de vídeo: soporta vídeo como parte del estado multimodal.
-- Entrada de texto plano: puede operar únicamente con texto y preguntas tipadas.
-- Agentes de interfaz gráfica (GUI-agent): etiquetado como `gui-agent`, orientado a decidir la siguiente acción sobre una pantalla (clic, escritura, scroll, parada).
-- Evaluación de progreso de tareas: pregunta de tipo `score` con niveles definidos por el usuario.
-- Salida en un único forward pass, sin generación autoregresiva de texto.
-- No se documentan capacidades de tool calling, function calling, agentes multi-step autónomos ni modos de razonamiento extendido (thinking) en la información disponible.
+- Decisión multimodal calibrada: devuelve una probabilidad por opción ante una captura de pantalla, foto, vídeo o texto.
+- Preguntas tipadas: soporta `noul` (probabilidad de sí), `choice` (distribución sobre criterios definidos) y `score` (nivel esperado sobre una escala).
+- Comprensión de interfaces gráficas: orientado a GUI agents que deben decidir la siguiente acción (clic, escritura, scroll, parada).
+- Procesamiento de vídeo e imagen como estado de la decisión.
+- Evaluación de progreso de tareas: estimación de "cuánto falta" mediante preguntas de tipo score.
+- Integración con la API System One de TypeSafe a través de Flide, con endpoint `/v1/systemone`.
+- No se documentan capacidades de generación de texto libre, tool calling genérico ni razonamiento multi-paso en el sentido de los LLM conversacionales; su función es la decisión puntual.
 
 ## Casos de uso
 
-- Agentes de automatización de interfaz gráfica: dado un screenshot y el estado de la tarea, el modelo devuelve la distribución de probabilidad sobre acciones (clic, escritura, scroll, parada), lo que permite a un orquestador elegir la acción con mayor probabilidad o muestrear entre las más probables.
-- Verificación de finalización de tareas: con la pregunta `noul` "la factura ha sido pagada", el modelo estima la probabilidad de que la tarea esté completada, útil como comprobador en pipelines de agentes.
-- Seguimiento de progreso: la pregunta de tipo `score` con niveles ("no iniciado", "a medias", "casi hecho", "hecho") permite monitorizar el avance de un agente sobre una tarea de varios pasos.
-- Enrutamiento y selección de herramientas: con preguntas de tipo `choice` y criterios definidos por el desarrollador, el modelo puede puntuar qué herramienta o rama de un flujo conviene activar a partir de una captura o un estado textual.
-- Análisis de vídeo para decisiones: al aceptar vídeo como media, puede usarse para decidir el siguiente paso en tareas guiadas por contenido audiovisual (por ejemplo, inspección visual o seguimiento de instrucciones sobre grabaciones).
-- Evaluación automática de trayectorias de agentes: al devolver probabilidades calibradas, sirve para puntuar decisiones intermedias en registros de ejecuciones reales y construir métricas de calidad de agentes.
-- Clasificación multimodal ligera en producción: con 0,8B parámetros y licencia Apache 2.0, es viable desplegarlo como servicio de decisión de baja latencia junto a un modelo generativo que ejecute las acciones.
+- Agentes de automatización de escritorio y navegador: dado un screenshot y una tarea ("pagar la factura de ACME"), el modelo devuelve la probabilidad de cada acción posible (clic, escribir, scroll, parar), lo que permite seleccionar la acción de mayor probabilidad o aplicar umbrales de confianza.
+- Verificación de finalización de tareas: mediante preguntas de tipo `noul` ("¿se ha pagado la factura?"), el agente puede detenerse cuando la probabilidad supera un umbral, evitando bucles innecesarios.
+- Monitorización de progreso en pipelines de agentes: con preguntas de tipo `score` ("no iniciado / a medias / casi / hecho"), se obtiene un nivel esperado útil para planificación y reintentos.
+- Moderación y clasificación de imágenes o vídeo: el modelo puede asignar probabilidades calibradas a categorías definidas por el usuario sobre contenido visual, sin necesidad de un LLM generativo.
+- Enrutamiento y triaje de bajo coste: con 0,8B parámetros, puede desplegarse para decidir qué casos requieren un modelo mayor, actuando como clasificador previo en una arquitectura de cascada.
+- Evaluación de políticas de agentes: al devolver probabilidades calibradas, sirve para comparar políticas y calibrar umbrales de confianza en entornos simulados de decisión.
+- Investigación en calibración multimodal: la salida probabilística estandarizada facilita experimentos sobre calibración en tareas de decisión visual.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (precisión en porcentaje sobre el conjunto de test de OneJev, con tipos de pregunta no vistos en entrenamiento; los datos concretos por fila no están disponibles en la información proporcionada, solo la comparativa global):
+Los datos disponibles provienen de la model card y se refieren a la parte pública de Decision Index 0.3 (37 benchmarks, 140.178 peticiones, ejecutado y puntuado con el kit del propio tablero).
 
-| Benchmark | Resultado |
-|---|---|
-| Decision Index 0.3 (parte pública, 37 benchmarks, 140.178 peticiones) | 48,82 |
-| OneJev1.5-0.8B (versión anterior) | 42,71 |
-| vLLM-SR d3-nano (2B) | 42,22 |
-| Sieve 2B v2 | 37,26 |
-| vLLM-SR d3-lite (0,8B) | 36,93 |
-| Crivo-150M | 36,39 |
+| Modelo | Parametros | Decision Index (parte publica) |
+|---|---|---|
+| OneJev1.6-0.8B | 0,8B | 48,82 |
+| OneJev1.5-0.8B | 0,8B | 42,71 |
+| vLLM-SR d3-nano | 2B | 42,22 |
+| Sieve 2B v2 | 2B | 37,26 |
+| vLLM-SR d3-lite | 0,8B | 36,93 |
+| Crivo-150M | 150M | 36,39 |
 
-Según la model card, supera a 47 modelos de 4B parámetros o más en el tablero, incluyendo decisio 0.4.0 (48,4), Hopper 12B (48,3), Decider 35B-A3B (47,7), JevK5 9B v0.3.3 (47,6), Jebadiah 9B v2.1 (47,2) y JPT 9B (47,0). Las puntuaciones de los demás modelos corresponden a la parte pública del tablero a 16 de octubre de 2026. No se detallan resultados por benchmark individual (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Comparativa con modelos de mayor tamaño en el mismo tablero (misma fecha, 16 de octubre de 2026):
+
+| Modelo | Parametros | Decision Index (parte publica) |
+|---|---|---|
+| OneJev1.6-0.8B | 0,9B | 48,8 |
+| decisio 0.4.0 | no disponible | 48,4 |
+| Hopper | 12B | 48,3 |
+| Decider | 35B-A3B | 47,7 |
+| JevK5 9B v0.3.3 | 9B | 47,6 |
+| Jebadiah 9B v2.1 | 9B | 47,2 |
+| JPT 9B | 9B | 47,0 |
+
+La model card menciona además una tabla de resultados frente a Jev 1.13, Jev-Omni 12B y Qwen3.8-27B thinking sobre el conjunto de test de OneJev, pero los valores numéricos no están disponibles en la información proporcionada. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos en la información disponible, lo cual es coherente con la naturaleza no generativa del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 852.985.920 parámetros en safetensors (repo de 1,7 GB), la inferencia en fp16 requeriría aproximadamente 1,7 GB de pesos más overhead de activaciones y del codificador visual.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM libre debería poder alojarlo.
-- Cabida en GPU de consumo: previsiblemente sí en GPUs consumer modernas (RTX 3060/4060 en adelante) por el tamaño del modelo, aunque no se confirma en la documentación.
-- Opciones de despliegue: el autor documenta `flide serve --model OmniJev/OneJev1.6-0.8B` (paquete `flide` con `torchvision`), que expone la API System One en `http://localhost:8000/v1/systemone`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 852.985.920 parámetros en safetensors (1,7 GB de repo), la inferencia en fp16 requiere aproximadamente 1,7 GB de pesos más memoria para activaciones y el codificador visual; en fp32 rondaría los 3,4 GB. No se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 4-6 GB de VRAM debería poder alojar los pesos; para producción se recomiendan GPUs de datacenter (A100, H100, L40S) por throughput agregado, aunque el tamaño no las exige.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y superiores. No se especifica el mínimo exacto.
+- Opciones de despliegue: el método documentado es `flide serve --model OmniJev/OneJev1.6-0.8B` con el paquete `flide` y `torchvision`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un único forward pass sin decodificación autoregresiva, la latencia esperada es inferior a la de un LLM generativo del mismo tamaño, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Decision Index (parte publica) | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OneJev1.6-0.8B | 0,85B | 48,82 | Apache 2.0 | Hugging Face, transformers |
-| vLLM-SR d3-nano | 2B | 42,22 | no disponible | no disponible |
-| Sieve 2B v2 | 2B | 37,26 | no disponible | no disponible |
-| vLLM-SR d3-lite | 0,8B | 36,93 | no disponible | no disponible |
-| Crivo-150M | 0,15B | 36,39 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Decision Index (publico) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OneJev1.6-0.8B | 0,8B | No disponible | 48,82 | Apache 2.0 | Hugging Face |
+| vLLM-SR d3-nano | 2B | No disponible | 42,22 | No disponible | Tablero Decision Index |
+| Sieve 2B v2 | 2B | No disponible | 37,26 | No disponible | Tablero Decision Index |
+| Crivo-150M | 150M | No disponible | 36,39 | No disponible | Tablero Decision Index |
 
-La comparativa se limita al criterio de Decision Index 0.3 porque es la métrica publicada en la model card; no se dispone de datos de contexto, cuantización ni licencia de los modelos alternativos en la información proporcionada.
+Frente a modelos de decisión de mayor tamaño, OneJev1.6-0.8B supera a Hopper 12B (48,3), Decider 35B-A3B (47,7) y JevK5 9B (47,6) en la parte pública del tablero, con un orden de magnitud menos de parámetros. No se dispone de datos de contexto, licencia ni disponibilidad de los modelos comparados más allá de lo indicado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre, solo probabilidades sobre preguntas tipadas; no sirve para tareas de generación, resumen o conversación abierta.
-- La calibración de las probabilidades es el objetivo declarado, pero no se documentan métricas de calibración (ECE, Brier) en la información disponible.
-- Riesgo de alucinación no evaluado en la documentación; al emitir distribuciones de probabilidad, una calibración deficiente en dominios fuera de distribución puede traducirse en decisiones erróneas del agente.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no disponibles; no se confirma cobertura multilingüe.
-- Longitud de contexto: no disponible, lo que impide evaluar su idoneidad para estados de tarea extensos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen/Qwen3.5-0.8B y de los conjuntos de datos públicos de decisión empleados en el entrenamiento.
-- Dependencia de la API System One de TypeSafe y del servidor Flide para el despliegue documentado; no se detallan alternativas de servido.
-- Los resultados de Decision Index corresponden a la parte pública del tablero y a una fecha concreta (16 de octubre de 2026); pueden no ser reproducibles con la versión actual del tablero.
-- El modelo se creó en octubre de 2026 y se actualizó en noviembre de 2026; la información de benchmarks por tarea individual no está publicada.
+- El modelo no genera texto libre: solo responde a preguntas tipadas predefinidas; no sirve como LLM conversacional ni para generación de código o texto.
+- Riesgo de calibración defectuosa fuera de distribución: las probabilidades están calibradas sobre los tipos de pregunta y dominios de entrenamiento; en dominios nuevos la calibración puede degradarse.
+- Sesgos: no se documentan análisis de sesgo; al entrenarse con ejecuciones reales de agentes y datasets públicos, puede heredar sesgos de esas fuentes.
+- Alucinación: al no generar texto, el riesgo se traslada a probabilidades mal calibradas o decisiones erróneas con alta confianza, lo que exige umbrales y validación en producción.
+- Idiomas: no se especifican los idiomas soportados; la información disponible no permite garantizar cobertura multilingüe.
+- Contexto: no se documenta la longitud máxima de contexto, lo que limita la planificación de entradas largas (vídeos extensos o historiales de agente).
+- Dependencia de la librería Flide y de la API System One de TypeSafe: el ecosistema de despliegue es específico y no se documentan alternativas estándar como vLLM u Ollama.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-0.8B y de los datasets de entrenamiento.
+- Fecha de creación (octubre de 2026) y ecosistema joven: menor madurez de tooling y comunidad en comparación con modelos establecidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OmniJev/OneJev1.6-0.8B
+- Hugging Face: https://huggingface.co/OmniJev/OneJev1.6-0.8B
 - Organización en Hugging Face: https://huggingface.co/OmniJev
 - Repositorio GitHub: https://github.com/OmniJev/OneJev
-- Sitio web del proyecto: https://omnijev.github.io/OneJev/
-- Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE
-- Servidor Flide: https://github.com/OmniJev/Flide
+- Sitio web: https://omnijev.github.io/OneJev/
+- Librería Flide: https://github.com/OmniJev/Flide
 - Paper de Flide: https://arxiv.org/abs/2610.42148
-- Decision Index 0.3 (Space): https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE
+- Decision Index 0.3 (parte pública): https://huggingface.co/spaces/multimodalart/jev-decision-index
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

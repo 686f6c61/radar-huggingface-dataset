@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Sieve-31B-v4 es un modelo de decisión desarrollado por Sthānika AI, un fine-tune completo de google/gemma-4-31B-it (revisión `842da37`) orientado a la clasificación calibrada de opciones múltiples. A diferencia de un modelo generativo, no produce texto: recibe un estado (texto o JSON) y una lista de preguntas tipadas, y devuelve una probabilidad calibrada para cada opción de cada pregunta a partir de los logits de las etiquetas (A, B, …) en la capa de salida del propio modelo.
+Sieve-31B-v4 es un modelo de decisión de la familia Sieve, desarrollado por Sthānika AI. No es un modelo generativo al uso: recibe un estado (texto o JSON) y una lista de preguntas tipadas, y devuelve una probabilidad calibrada para cada opción de cada pregunta. Lee el estado una sola vez, puntúa las opciones directamente y nunca genera texto. Se apoya en `google/gemma-4-31B-it` (revisión `842da37`) mediante un fine-tune completo seguido de una etapa de mejora con LoRA de rango 32 fusionada en los pesos densos.
 
-El modelo conserva la arquitectura de Gemma 4 con 60 capas de decodificador, pero modifica las 10 capas de atención global para que sean bidireccionales, mientras que las 50 capas de ventana deslizante (ventana de 1.024 tokens) permanecen causales. Entrenado en dos etapas (fine-tune completo de 29,29B parámetros en las proyecciones lineales, con dos ejecuciones promediadas y mezcladas con el backbone, más una LoRA de rango 32 fusionada en los pesos densos), el resultado es un checkpoint completo en bf16 de 31.273.086.512 parámetros.
+La innovación principal es que, al no generar texto, el modelo puede usar atención bidireccional en sus 10 capas de atención global (las otras 50 capas de ventana deslizante de 1.024 tokens permanecen causales). Además, todas las preguntas de una petición comparten una única lectura del estado, lo que reduce el coste cuando se hacen muchas preguntas sobre el mismo documento. La salida se obtiene leyendo los logits de la capa de salida del propio modelo en las etiquetas de opción (A, B, …, hasta 255 opciones), con un softmax a temperatura calibrada.
 
-Su relevancia radica en el enfoque: en lugar de pedir a un LLM que "razone" una elección en lenguaje natural, expone directamente una distribución de probabilidad calibrada sobre las opciones, con temperturas por categoría de pregunta y lectura en dos órdenes de opciones para cancelar el sesgo de posición de etiqueta. Esto lo hace adecuado para enrutamiento, triaje y puntuación determinista en pipelines de producción, donde la calibración importa más que la generación libre.
+Con 31.273.086.512 parámetros (29,29B entrenados en la etapa 1) y pesos bf16 de 58,3 GiB, Sieve-31B-v4 se posiciona como una alternativa a los clasificadores y evaluadores LLM tradicionales para tareas de decisión múltiple, scoring ordinal y verificación binaria, con una licencia Apache 2.0 que permite uso comercial. Declara una puntuación de 72,01 en el Decision Index 0.3 (índice propio corregido por azar sobre 37 benchmarks).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Gemma 4): 60 capas, 10 de atención global bidireccional y 50 de ventana deslizante causal (1.024 tokens) |
+| Arquitectura | Transformer denso basado en Gemma-4 (60 capas decoder: 10 de atención global bidireccional + 50 de ventana deslizante causal de 1.024 tokens) |
 | Parametros totales | 31.273.086.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | sin límite declarado; entrenado con prompts de hasta 16.384 tokens |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en bf16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no declarada explícitamente; entrenado con prompts de hasta 16.384 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (13 shards en bf16) + `head.pt` (readout, regla de atención, política de serving y temperaturas) |
+| Formato de pesos | safetensors (13 shards bf16) + `head.pt` con la política de lectura, regla de atención, política de serving y temperaturas |
 
 ## Arquitectura y entrenamiento
 
-El backbone es Gemma 4, un transformer decoder de 60 capas que intercala 10 capas de atención global completa con 50 capas de ventana deslizante de 1.024 tokens. La modificación clave de Sieve-31B-v4 es hacer bidireccionales las capas globales: al no generar texto, cada token puede atender a todos los demás del bloque, de modo que el estado se lee a la luz de la pregunta y sus opciones. Las capas de ventana deslizante siguen siendo causales, como en el modelo base.
+Sieve-31B-v4 parte de `google/gemma-4-31B-it` y se entrena en dos etapas. La primera es un fine-tune completo de todas las proyecciones lineales de las 60 capas decoder (29,29B parámetros), ejecutado dos veces y promediado, y después mezclado con el backbone original. La segunda etapa aplica un LoRA de rango 32 orientado a mejorar el rendimiento, que se fusiona en los pesos densos; el checkpoint publicado no requiere adaptador. Los embeddings de tokens (atados a la capa de salida) y todas las normas se mantienen del backbone.
 
-El entrenamiento consta de dos etapas. La primera es un fine-tune completo de todas las proyecciones lineales de las 60 capas (29,29B parámetros), ejecutado dos veces y promediado, luego mezclado con el backbone; los embeddings de tokens (atados a la capa de salida) y todas las normalizaciones se mantienen del backbone. La segunda etapa es una LoRA de rango 32 orientada a mejorar el rendimiento, fusionada en los pesos densos, de modo que no se necesita adaptador en inferencia. Ambos entrenamientos usaron la misma regla de atención bidireccional que luego aplica el runtime de serving.
+La innovación arquitectónica clave es la atención bidireccional en las 10 capas de atención global. Como el modelo no genera texto, cada token puede atender a todos los demás tokens del bloque, antes y después, de modo que el estado se lee a la luz de la pregunta y sus opciones. En peticiones con varias preguntas, el bloque compartido (turno de sistema, lista de preguntas y estado) atiende solo a sí mismo, y cada bloque de pregunta atiende al compartido y a sí mismo, sin que las preguntas vean las opciones de las demás. Las 50 capas de ventana deslizante siguen siendo causales. `sieve` reutiliza las claves y valores del bloque compartido cuando este tiene 2.048 tokens o más, con resultado idéntico al cálculo por pregunta.
 
-El readout no usa una cabeza nueva: emplea los logits de la capa de salida del propio modelo sobre las etiquetas de opción (A, B, …, AA, AB, …, hasta 255 opciones), con softmax a la temperatura de la categoría de pregunta. Hay una temperatura global T = 1,167 y 22 temperaturas por categoría (de 0,850 a 1,333). Para preguntas `choice` reordenables, el modelo lee dos veces (orden original y rotado a la mitad) y promedia los vectores de log-probabilidad, cancelando la preferencia por posición de etiqueta; las preguntas con `"permute": false` se leen una sola vez.
+El prompt usa la plantilla de chat de Gemma con el modo de razonamiento desactivado. En cada slot `Answer: (` se calcula un softmax sobre los logits de las etiquetas de opción con una temperatura global de 1,167 y 22 temperaturas por categoría de pregunta (entre 0,850 y 1,333). Las preguntas `choice` con opciones reordenables se leen dos veces (orden original y rotado a la mitad) y se promedian los vectores de log-probabilidad para cancelar el sesgo de posición de etiqueta.
 
 ## Capacidades
 
-- Clasificación de opción múltiple calibrada (`choice`) con 2 a 255 opciones, devolviendo la clave más probable, una confianza y la probabilidad por clave.
-- Preguntas binarias sí/no (`noul`), devolviendo P(yes).
-- Puntuación en escala ordinal (`score`) con 2 a 10 niveles, devolviendo el nivel esperado, confianza y probabilidad por nivel (tipo definido, aunque el modelo se entrenó solo con `choice` y `noul`).
-- Lectura compartida del estado: varias preguntas de una misma petición comparten una única lectura del estado, y las preguntas no ven las opciones de las demás.
-- Reutilización de claves y valores del bloque compartido (2.048 tokens o más) para cada pregunta y cada orden de opciones, con resultado idéntico al cálculo individual.
-- No genera texto: no hay decodificación autoregresiva ni riesgo de salida libre; el resultado es siempre una distribución sobre las opciones dadas.
-- Soporte de entrada de texto o JSON como estado.
-- Multilingüe: no disponible (solo se declara inglés).
-- Tool calling, agentes y visión: no disponible en la información proporcionada, pese a que el backbone base es image-text-to-text.
+- Clasificación de opción múltiple tipada (`choice`): devuelve la clave más probable, una confianza y una probabilidad por clave, con entre 2 y 255 opciones.
+- Decisión binaria (`noul`): devuelve P(yes) para preguntas de sí/no.
+- Evaluación ordinal (`score`): devuelve el nivel esperado, una confianza y una probabilidad por nivel, con listas ordenadas de 2 a 10 niveles.
+- Calibración de probabilidades mediante temperaturas globales y por categoría de pregunta.
+- Lectura compartida del estado entre múltiples preguntas de una misma petición, con reutilización de claves y valores.
+- Cancelación del sesgo de posición mediante doble lectura con rotación de opciones.
+- Procesamiento de entradas de texto y JSON como estado.
+- No genera texto, no trunca opciones, no descarta ni reordena opciones y no ajusta prompts por benchmark.
+- Capacidades multilingües limitadas al inglés.
+- No soporta tool calling, agentes ni razonamiento multi-paso en el sentido generativo habitual.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el asunto y el cuerpo de un ticket, una pregunta `choice` con los equipos disponibles (facturación, técnico, etc.) devuelve la probabilidad por equipo; la confianza permite derivar a revisión humana cuando es baja.
-- Predicción de churn o riesgo de cancelación: una pregunta `noul` sobre el texto de la interacción devuelve P(yes) calibrada, utilizable como variable numérica en un modelo de scoring posterior.
-- Triaje de moderación de contenido: preguntas `choice` sobre categorías de política, con lectura en dos órdenes para evitar sesgo de posición de etiqueta, adecuado para clasificación determinista y auditable.
-- Clasificación de documentos y contratos: el estado puede ser JSON con metadatos y texto; varias preguntas comparten la lectura del estado, lo que reduce coste frente a una llamada por pregunta.
-- Encuestas y feedback con escalas ordinales: el tipo `score` (2 a 10 niveles) permite obtener el nivel esperado y la distribución completa, útil para análisis de sentimiento graduado o NPS.
-- Enrutamiento en pipelines de agentes: como componente de decisión que selecciona la siguiente herramienta o rama de un flujo, sin generación de texto y con probabilidades calibradas para umbrales explícitos.
-- Etiquetado asistido y control de calidad: comparar la distribución del modelo con la etiqueta humana para detectar casos ambiguos o mal etiquetados en datasets de entrenamiento.
+- Moderación de contenido con criterios múltiples: se pasa el texto a evaluar como estado y una batería de preguntas `choice` o `noul` (¿es spam?, ¿es ofensivo?, ¿qué categoría de riesgo aplica?), obteniendo probabilidades calibradas en una sola pasada sobre el documento.
+- Enrutado de tickets de soporte: se envía el ticket como estado y una pregunta `choice` con las categorías del equipo o los equipos destino, y se usa la probabilidad por clave para decidir la asignación o escalar a revisión humana cuando la confianza es baja.
+- Evaluación automática de respuestas de LLM (LLM-as-judge): se da el par pregunta/respuesta como estado y una pregunta `score` de 2 a 10 niveles para puntuar calidad, corrección o utilidad, con calibración que permite fijar umbrales.
+- Verificación de hechos y consistencia: se pasa un fragmento de documento y una afirmación como estado, y una pregunta `noul` para obtener P(consistente), útil en pipelines de control de calidad documental.
+- Extracción de decisiones en formularios y JSON estructurados: se envía el JSON como estado y preguntas `choice` sobre campos discretos (tipo de contrato, categoría fiscal, nivel de urgencia), aprovechando que el modelo acepta JSON como entrada.
+- Clasificación de documentos legales o financieros: con prompts de hasta 16.384 tokens, se puede analizar un contrato o informe completo y hacer varias preguntas `choice` sobre cláusulas o riesgos compartiendo una única lectura del estado.
+- Encuestas y anotación asistida: se presenta una respuesta abierta como estado y preguntas `score` para codificar actitudes o sentimiento en escalas ordinales, con distribución de probabilidad por nivel para medir incertidumbre de anotación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que la ejecución de la suite pública Decision Index 0.3 está en curso y que el índice de decisión se añadirá más adelante. No se proporcionan cifras de accuracy ni de expected calibration error (ECE) pese a que ambas métricas figuran en los tags.
+Datos declarados por el autor en el model-index; no verificados de forma independiente ni presentes aún en el leaderboard.
+
+| Benchmark | Metrica | Valor | Verificado |
+|---|---|---|---|
+| Decision Index 0.3 public suite (140.178 peticiones puntuadas; media de 37 benchmarks) | Decision Index 0.3, índice público corregido por azar | 72,01 | No |
+
+No se han publicado en la información disponible resultados desglosados por benchmark individual (MMLU, HumanEval, GSM8K u otros) ni comparaciones directas con modelos de referencia.
 
 ## Requisitos de hardware
 
-- Pesos en bf16: 58,3 GiB, según la model card.
-- VRAM estimada para inferencia: al menos ~60 GiB para cargar los pesos en bf16; se requiere margen adicional para activaciones, claves y valores del bloque compartido y el estado de atención bidireccional.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU para repartir los 13 shards.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB en bf16; no se documentan cuantizaciones que lo reduzcan.
-- Opciones de despliegue: runtime propio `sieve` (versión 0.5.1 o posterior), instalable vía `pip install "sieve-decisions[serve]"` desde el repositorio de GitHub; requiere torch 2.8.0 según los requisitos probados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pesos en bf16: 58,3 GiB, por lo que no cabe en GPUs de consumo de 24 GB ni de 48 GB.
+- GPU recomendadas: una A100 80 GB o H100 80 GB para servir el modelo completo en una sola tarjeta; también válido en H200.
+- `sieve` 0.5.2 permite repartir las capas entre varias GPU, de modo que es viable en configuraciones multi-GPU con GPUs de 24 GB o 48 GB (por ejemplo, varias RTX 4090 o L40S), a costa de mayor latencia por comunicación entre dispositivos.
+- No cabe en GPU de consumo individual; requiere al menos dos RTX 4090 (48 GB combinados) para una configuración ajustada, o más para margen de activaciones.
+- Opciones de despliegue: el paquete `sieve-decisions[serve]` desde el repositorio de GitHub, con dependencias probadas (torch 2.8.0). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La reutilización de claves y valores del bloque compartido reduce el coste en peticiones con muchas preguntas sobre el mismo estado, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sieve-31B-v4 | 31,27B | sin límite declarado; entrenado hasta 16.384 tokens | Modelo de decisión (clasificación calibrada) | apache-2.0 | Hugging Face + runtime `sieve` |
-| google/gemma-4-31B-it | 31B (no confirmado en la información) | no disponible | LLM generativo multimodal | no disponible en la información | Hugging Face |
-| Alternativas de clasificación calibrada de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos comparables de la misma categoría (modelos de decisión con salida calibrada). La siguiente tabla recoge únicamente lo conocido del modelo frente a alternativas genéricas de razonamiento, sin datos de benchmark comparables.
 
-No se dispone de datos de benchmarks ni de modelos directamente comparables de la misma categoría (modelos de decisión calibrada) en la información proporcionada.
+| Modelo | Parametros | Contexto | Tipo de salida | Licencia |
+|---|---|---|---|---|
+| Sieve-31B-v4 | 31,27B | hasta 16.384 tokens en entrenamiento | Probabilidades calibradas por opción, sin generación | apache-2.0 |
+| google/gemma-4-31B-it (backbone) | ~31B | no disponible | Generación de texto | Gemma (términos propios) |
+| LLM generativo como juez (p. ej. modelos de 30B) | ~30B | variable | Texto libre, requiere parseo | variable |
+
+Comparativa detallada con modelos de la misma tarea: no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- No genera texto: no sirve para tareas de generación, resumen, diálogo libre ni razonamiento en lenguaje natural.
-- El tipo `score` está definido en la interfaz pero el modelo se entrenó solo con `choice` y `noul`; su calibración en `score` no está garantizada.
-- El Decision Index público no está publicado; no hay evidencia independiente de calibración (ECE) ni de accuracy en la información disponible.
-- Riesgo de alucinación: al no generar texto, el riesgo se traslada a confianzas mal calibradas o a opciones no contempladas; el modelo nunca trunca, descarta ni reordena opciones, por lo que la cobertura de las opciones recae en el llamador.
-- Sesgos: se mitiga el sesgo de posición de etiqueta mediante la lectura en dos órdenes, pero no se documentan evaluaciones de sesgo demográfico, cultural o de dominio.
-- Licencia apache-2.0 permite uso comercial, pero el modelo base es google/gemma-4-31B-it, cuyos términos deben verificarse por separado en producción.
-- Requiere el runtime propietario `sieve` para aplicar la regla de atención bidireccional y las temperaturas; cargarlo con transformers estándar sin `head.pt` produciría resultados incorrectos.
-- El repo ocupa 62,6 GB y no se ofrecen cuantizaciones, lo que limita el despliegue en hardware de consumo.
-- Sin descargas ni likes en el momento de la ficha (0 y 0), lo que implica ausencia de validación comunitaria.
+- Solo soporta inglés; no se declaran capacidades multilingües.
+- El modelo no genera texto, por lo que no sirve para tareas generativas, resumen, traducción ni diálogo abierto.
+- El Decision Index de 72,01 es una puntuación declarada por el autor, no verificada de forma independiente y no publicada aún en el leaderboard.
+- Las preguntas de tipo `score` no formaron parte del entrenamiento (solo `choice` y `noul`), por lo que su calibración puede ser menos fiable que la de los tipos entrenados.
+- La calibración depende de las temperaturas registradas en `head.pt`; modificar la política de lectura o el prompt puede degradar las probabilidades.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de calibración errónea: una probabilidad alta no garantiza corrección fuera de la distribución de entrenamiento.
+- No se documentan sesgos específicos; al heredar el backbone Gemma-4, puede arrastrar sesgos presentes en sus datos de preentrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base Gemma-4 para el uso de pesos derivados.
+- Requiere hardware de gama alta (58,3 GiB en bf16); el despliegue en una sola GPU exige 80 GB.
+- El ecosistema de serving es propio (`sieve`); no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la integración con infraestructura estándar.
+- El límite de contexto no está declarado explícitamente; los prompts de más de 16.384 tokens quedan fuera de lo entrenado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sthanika-ai/Sieve-31B-v4
+- Modelo en Hugging Face: https://huggingface.co/sthanika-ai/Sieve-31B-v4
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
 - Repositorio de código: https://github.com/sthanika-ai/Sieve
 - Colección de la familia Sieve: https://huggingface.co/collections/sthanika-ai/sieve-6abb93a61dd495f69811c586
-- Sthānika AI: https://sthanika.ai/
-- Sieve: https://sieve.one/
+- Sitio de Sthānika AI: https://sthanika.ai/
+- Sitio de Sieve: https://sieve.one/

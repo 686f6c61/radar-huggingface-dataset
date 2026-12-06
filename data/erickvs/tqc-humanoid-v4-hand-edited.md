@@ -2,95 +2,100 @@
 
 ## Resumen
 
-`erickvs/tqc-Humanoid-v4-hand-edited` es una versión modificada manualmente del agente TQC (Truncated Quantile Critics) `sb3/tqc-Humanoid-v3` del RL Baselines3 Zoo, publicado por el usuario erickvs. No se trata de un modelo de lenguaje, sino de una política de control continuo entrenada por refuerzo para la tarea `Humanoid-v4` de Gymnasium/MuJoCo, que consiste en que un humanoide simulado camine hacia delante sin caer. El modelo base es el TQC más rápido del zoo, pero sobre el MuJoCo actual cae en aproximadamente dos de cada tres episodios.
+Este modelo es una política de aprendizaje por refuerzo (reinforcement learning) para el entorno `Humanoid-v4` de MuJoCo, distribuida a través de la librería Stable-Baselines3. No es un modelo de lenguaje: es un agente TQC (Truncated Quantile Critics) entrenado para controlar un cuerpo humanoide simulado y desplazarse hacia delante sin caer. Lo publica el usuario `erickvs` como una edición manual (weight editing) del modelo oficial `sb3/tqc-Humanoid-v3` del RL Baselines3 Zoo.
 
-La contribución principal es una edición de pesos realizada a mano, sin reentrenamiento, sin gradientes y sin búsqueda automática. Se aplican cuatro cambios quirúrgicos: una reparación de las 84 observaciones de fuerza de contacto (índices 292 a 375) que el agente original trataba como siempre cero por un bug de `mujoco-py`; un sesgo perceptivo de +0,2 m/s en la velocidad frontal y −0,15 m/s en la lateral; y un escalado de 0,7 en la capa de salida. El resultado reduce la tasa de caídas del 64,65% al 0,05% en 2.000 episodios, manteniendo una velocidad de avance de 2,47 m/s.
+La relevancia del artefacto no está en el entrenamiento, sino en el método: en lugar de reentrenar, se modificaron directamente un conjunto reducido de pesos de la red para corregir un fallo de comportamiento. El TQC original del zoo es el más rápido de los humanoides del zoo (SAC, TD3 y TQC), pero sobre el MuJoCo actual cae en aproximadamente dos de cada tres episodios. Esta versión editada completa el episodio el 99,95% de las veces manteniendo la mayor parte de la velocidad.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de edición de pesos en políticas RL y de las incompatibilidades entre versiones de entornos de simulación. Por otro, sirve como referencia metodológica sobre cómo un cambio de versión en MuJoCo (el paso de `mujoco-py` a MuJoCo moderno) puede invalidar silenciosamente checkpoints entrenados con observaciones incompletas.
+El modelo base se entrenó sobre `Humanoid-v3`, una versión del entorno en la que 84 observaciones de fuerza de contacto (índices 292 a 375) eran siempre cero por un bug de `mujoco-py`. Al ejecutarse sobre `Humanoid-v4`, esas entradas llegan con valores reales y desestabilizan la política. La edición corrige ese desajuste y ajusta además la percepción de velocidad del agente.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal fully-connected (actor-crítico TQC con cuantiles truncados); política determinista con salida `0.4 · tanh(mu(...))` |
+| Arquitectura | Red de política TQC (actor-critic con cabezas cuantílicas truncadas) sobre observaciones y acciones continuas de MuJoCo `Humanoid-v4` |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; observación de 376 dimensiones por paso |
-| Tipos de cuantización | no disponible (pesos en float32; existe `actor.safetensors` con los seis tensores del actor) |
-| Idiomas soportados | no aplica (modelo de control, no de lenguaje) |
+| Longitud de contexto | no aplica (entorno de control continuo, no secuencial de texto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ZIP de Stable-Baselines3 (`tqc-Humanoid-v4-edited.zip`) y `actor.safetensors` |
+| Formato de pesos | pesos de Stable-Baselines3 (`.zip`), cargables con `stable_baselines3` y `sb3-contrib` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un agente TQC (Truncated Quantile Critics), un algoritmo actor-crítico *off-policy* que modela la distribución del retorno mediante múltiples cuantiles y trunca los más altos para reducir el sesgo por sobreestimación. La política es una red fully-connected que recibe las 376 observaciones de `Humanoid-v4` y produce las acciones continuas del humanoide. El checkpoint base `sb3/tqc-Humanoid-v3` fue entrenado originalmente en el RL Baselines3 Zoo; este repositorio no reentrena el modelo, sino que modifica 4.625 pesos y pone a cero otros 21.504 en la primera capa.
+El modelo subyacente es un agente TQC de `sb3-contrib`, una variante de actor-critic off-policy que estima la distribución del retorno mediante cuantiles truncados. La política es una red neuronal densa que mapea el vector de observaciones del humanide (posiciones, velocidades, fuerzas de contacto) a acciones continuas de par articular, con una salida pasada por `tanh`. El modelo base `sb3/tqc-Humanoid-v3` proviene del RL Baselines3 Zoo, entrenado con el algoritmo TQC estándar sobre `Humanoid-v3`.
 
-Los cambios aplicados son cuatro. Primero, la reparación de compatibilidad: los pesos de primera capa correspondientes a las 84 observaciones de fuerza de contacto (índices 292 a 375) se fijan a cero, ya que en el entrenamiento original esas entradas eran siempre cero por un bug de `mujoco-py`. Segundo, se desplazan los sesgos de primera capa para que la red perciba su velocidad frontal y la de cada cuerpo 0,2 m/s por encima de la real. Tercero, se aplica un desplazamiento análogo de −0,15 m/s en la velocidad lateral hacia el lado al que mira el torso. Cuarto, los pesos y sesgos de la capa final se multiplican por 0,7, suavizando las acciones antes del `tanh`. Los críticos y la cabeza de log-std son los originales. La edición se realizó bajo reglas estrictas que prohibían gradientes, optimizadores, ajuste de pesos a datos y búsqueda automática, por parte de dos editores de IA (Claude Fable 5.1 y Claude Opus 5.5, según la model card).
+Esta versión concreta no se reentrenó. Se aplicó una edición manual de pesos en cuatro pasos: (1) se pusieron a cero los pesos de primera capa correspondientes a las 84 observaciones de fuerza de contacto, reparando el desajuste entre `Humanoid-v3` y `Humanoid-v4`; (2) se desplazaron los sesgos de primera capa para que la red perciba su velocidad de torso y de cada cuerpo 0,2 m/s más rápida; (3) se desplazó la velocidad lateral percibida −0,15 m/s hacia el lado al que mira el torso; (4) se multiplicaron por 0,7 los pesos y sesgos de la capa final, suavizando las órdenes antes del `tanh`. La edición se realizó con una herramienta denominada WSP Lab, según la model card, en un proceso de aproximadamente 27 minutos de edición efectiva.
 
 ## Capacidades
 
-- Control continuo de locomoción bípeda en el entorno `Humanoid-v4` de MuJoCo (376 observaciones, acciones continuas).
-- Política determinista con salida acotada por `0.4 · tanh(...)`.
-- Caminata estable durante el episodio completo en el 99,95% de los episodios evaluados (2.000 episodios, semillas 2.000.000 a 2.001.999).
-- Velocidad de avance media de 2,47 m/s, ligeramente inferior a la del modelo base (2,34 m/s reportado en la tabla para el base sin editar, aunque el texto indica que el base es el más rápido del zoo).
-- Inferencia sin dependencia de Stable-Baselines3 mediante `actor.safetensors` y la fórmula `action = 0.4 * tanh(mu(relu(latent_pi.2(relu(latent_pi.0(obs))))))`.
-- No soporta tool calling, agentes, multilingüismo ni generación de texto: es una política de control, no un modelo generativo.
+- Control continuo de un humanide simulado en MuJoCo `Humanoid-v4`: locomoción hacia delante, equilibrio y mantenimiento de la marcha durante el episodio completo.
+- Robustez frente a la caída: 0,05% de caídas en 2.000 episodios con acciones deterministas.
+- Velocidad de avance de 2,47 m/s, ligeramente por debajo del TQC original (2,34 m/s medido en la tabla comparativa del autor) pero con estabilidad muy superior.
+- Compatibilidad con la API de Stable-Baselines3: se carga como un modelo TQC estándar y se ejecuta con `model.predict(obs, deterministic=True)`.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento: es una política de control, no un modelo generativo.
+- La edición es específica del entorno `Humanoid-v4`; no se declara transferencia a otros entornos.
 
 ## Casos de uso
 
-- Evaluación de robustez de políticas RL: el modelo sirve como referencia de agente que completa el episodio de forma fiable, útil para comparar la estabilidad de nuevos checkpoints de `Humanoid-v4` bajo el mismo conjunto de semillas.
-- Reparación de checkpoints heredados: el procedimiento de poner a cero los pesos de las observaciones de contacto es directamente reutilizable para otros agentes del zoo entrenados con `mujoco-py` (la model card cita que la misma reparación lleva `sac-Humanoid-v3` de 447 a 6.291 de retorno).
-- Docencia e investigación en edición de pesos: caso documentado de intervención manual sobre una red sin reentrenamiento, con ablaciones cuantificadas (quitar cada parte de la edición eleva las caídas al 17,8%, 2,0% y 11,2%).
-- Benchmarking de entornos de simulación: permite medir el impacto del cambio de versión de MuJoCo en checkpoints antiguos, comparando el comportamiento con y sin la reparación de observaciones.
-- Generación de vídeos y demos de locomoción: los clips incluidos y el script `example.py` permiten reproducir episodios deterministas para visualización o material divulgativo.
-- Base para experimentos de control robusto: al ser determinista y estable, es un punto de partida adecuado para estudiar sensibilidad a perturbaciones o para inicializar políticas en tareas derivadas.
+- Evaluación de algoritmos de RL: sirve como referencia estable de TQC sobre `Humanoid-v4` para comparar curvas de aprendizaje de nuevos agentes sin el ruido de caídas del modelo original.
+- Reproducción de experimentos: al cargarse con Stable-Baselines3 y ejecutarse de forma determinista, permite reproducir el retorno declarado (7.951 con 0,2% de caídas en 500 semillas según el autor) en pipelines de evaluación.
+- Docencia y demostraciones: el par de vídeos del autor (misma semilla, lado a lado) ilustra de forma directa el efecto de una edición de pesos sobre el comportamiento, útil en materiales sobre interpretabilidad y edición de políticas.
+- Estudio de robustez ante cambios de versión del entorno: el caso documenta cómo un bug de `mujoco-py` (observaciones de contacto siempre a cero) degrada una política al migrar a `Humanoid-v4`, y cómo una reparación de pesos lo corrige.
+- Base para experimentos de weight editing: el modelo editado y el original permiten comparar técnicas de edición (cero en pesos, desplazamiento de sesgos, escalado de capa final) sobre una misma política.
+- Control de referencia en simuladores de robótica: como política de locomoción bípeda estable, puede usarse como baseline en entornos de simulación física que compartan la interfaz de Gymnasium.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados; `verified: false`). Evaluación sobre 2.000 episodios de `Humanoid-v4`, semillas 2.000.000 a 2.001.999, acciones deterministas, código de evaluación propio en float64:
+Resultados declarados por el autor en la model card (no verificados de forma independiente; `verified: false`). Evaluación sobre 2.000 episodios de `Humanoid-v4`, semillas 2.000.000 a 2.001.999, acciones deterministas:
 
 | Modelo | Retorno medio | Caídas | Velocidad de avance |
 |---|---|---|---|
-| **Este modelo** | **7.949** | **0,05%** | 2,47 m/s |
-| `sb3/sac-Humanoid-v3` (con reparación) | 6.251 | 1,05% | 1,15 m/s |
-| `sb3/td3-Humanoid-v3` (con reparación) | 5.542 | 1,15% | 0,67 m/s |
-| `sb3/tqc-Humanoid-v3` (con reparación, sin editar) | 5.412 | 64,65% | 2,34 m/s |
+| Este modelo (TQC editado) | 7.949 | 0,05% | 2,47 m/s |
+| `sb3/sac-Humanoid-v3` (con la reparación) | 6.251 | 1,05% | 1,15 m/s |
+| `sb3/td3-Humanoid-v3` (con la reparación) | 5.542 | 1,15% | 0,67 m/s |
+| `sb3/tqc-Humanoid-v3` (con la reparación, sin editar) | 5.412 | 64,65% | 2,34 m/s |
 
-Diferencias pareadas sobre las mismas semillas con intervalos bootstrap del 95%: +2.538 (+2.430 a +2.645) frente al TQC sin editar, y +1.699 (+1.680 a +1.720) frente a SAC, con mejor puntuación en 1.999 de los 2.000 episodios. Cargado mediante Stable-Baselines3 (float32), el modelo obtiene 7.951 con 0,2% de caídas en un conjunto separado de 500 semillas. El `model-index` declara `mean_reward` de 7.949,36 ± 140,50 en `Humanoid-v4`.
+Métrica declarada en el model-index: `mean_reward` = 7.949,36 ± 140,50 sobre `Humanoid-v4`. Diferencias pareadas con intervalos bootstrap del 95%: +2.538 (+2.430 a +2.645) frente al TQC sin editar, y +1.699 (+1.680 a +1.720) frente a SAC, con mejor resultado en 1.999 de los 2.000 episodios. Cargado a través de Stable-Baselines3 (float32), el autor reporta 7.951 con 0,2% de caídas en 500 semillas separadas.
 
 ## Requisitos de hardware
 
-- El modelo es una red neuronal pequeña (política fully-connected sobre 376 entradas); la inferencia cabe holgadamente en CPU y no requiere GPU.
-- VRAM estimada: inferior a 1 GB en cualquier configuración; no se dispone de cifras oficiales.
-- GPU recomendadas: no necesarias; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) acelera el renderizado, no la inferencia.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: Stable-Baselines3 2.9.2 con sb3-contrib 2.9.2, Gymnasium 1.4.0 y MuJoCo 4.0.0 (versiones probadas); también carga directa de `actor.safetensors` sin SB3.
-- Latencia y throughput: no disponibles; al ser una red pequeña, la latencia por paso es dominada por el paso de simulación de MuJoCo, no por la red.
+- Inferencia en CPU: la política es una red densa pequeña; la model card indica que toda la edición y auditoría se realizó en un portátil Apple M5 Max sin GPU dedicada.
+- VRAM estimada: no disponible; no se publican requisitos de memoria. Por el tamaño típico de una política TQC para `Humanoid-v4`, la inferencia cabe holgadamente en cualquier GPU consumer, aunque no se aporta cifra concreta.
+- GPU recomendadas: no disponible. Para evaluación masiva de episodios (miles de rollouts) conviene cualquier GPU con soporte de MuJoCo; para uso puntual, CPU es suficiente.
+- Despliegue: `stable-baselines3` junto con `sb3-contrib` y `gymnasium` con el extra `mujoco`. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput: no disponible. El autor menciona ejecuciones de prueba de unos 10 segundos por episodio en su portátil, pero no publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Retorno medio | Caídas | Velocidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo | TQC editado | 7.949 | 0,05% | 2,47 m/s | MIT | Hugging Face |
-| `sb3/tqc-Humanoid-v3` | TQC | 5.412 (con reparación) | 64,65% | 2,34 m/s | MIT (zoo) | Hugging Face |
-| `sb3/sac-Humanoid-v3` | SAC | 6.251 (con reparación) | 1,05% | 1,15 m/s | MIT (zoo) | Hugging Face |
-| `sb3/td3-Humanoid-v3` | TD3 | 5.542 (con reparación) | 1,15% | 0,67 m/s | MIT (zoo) | Hugging Face |
+| Modelo | Algoritmo | Entorno | Retorno medio | Caídas | Licencia |
+|---|---|---|---|---|---|
+| Este modelo | TQC (editado a mano) | `Humanoid-v4` | 7.949 | 0,05% | MIT |
+| `sb3/tqc-Humanoid-v3` | TQC | `Humanoid-v4` (con reparación) | 5.412 | 64,65% | MIT |
+| `sb3/sac-Humanoid-v3` | SAC | `Humanoid-v4` (con reparación) | 6.251 | 1,05% | MIT |
+| `sb3/td3-Humanoid-v3` | TD3 | `Humanoid-v4` (con reparación) | 5.542 | 1,15% | MIT |
+
+Los tres modelos del zoo comparten licencia MIT y disponibilidad pública en Hugging Face bajo la organización `sb3`. La diferencia principal de esta versión es que no requiere reentrenamiento para funcionar sobre `Humanoid-v4`, a costa de una edición manual no reproducible de forma automática a partir de los pesos publicados.
 
 ## Limitaciones y advertencias
 
-- Entorno fijado: solo válido para `Humanoid-v4` (376 observaciones); `Humanoid-v5` usa observaciones distintas y el modelo no es compatible.
-- Solo acciones deterministas: el muestreo de la política estocástica no ha sido probado.
-- Fine-tuning no probado: el ZIP incluye estados de optimizador nuevos y no incluye buffer de replay.
-- La edición está diseñada para este checkpoint concreto; los mismos valores no se trasladan a otros agentes.
-- Resultados no verificados de forma independiente (`verified: false`); proceden del código de evaluación del propio autor, y la carga vía Stable-Baselines3 altera episodios individuales (aunque no las medias).
-- Riesgo de sobreajuste a las semillas de desarrollo: los editores dispusieron de 30 ejecuciones de prueba en semillas de desarrollo, lo que puede introducir sesgo de selección pese a la evaluación en semillas separadas.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo base del zoo debe citarse adecuadamente.
-- No es un modelo de lenguaje: no aplican sesgos lingüísticos, alucinación textual ni capacidades multilingües.
+- Los resultados son declarados por el autor y están marcados como `verified: false`; no hay auditoría independiente publicada.
+- La edición es específica de `Humanoid-v4` y de la versión concreta de MuJoCo empleada; cambios en el entorno o en la versión de la librería pueden alterar el comportamiento.
+- El modelo cede algo de velocidad punta a cambio de estabilidad: en la semilla 3, donde el original no cae, el editado obtiene 7.950 frente a 8.067 del original.
+- El proceso de edición depende de una herramienta propietaria (WSP Lab, en fase de prototipo y lista de espera); la model card no documenta los pesos exactos modificados de forma que puedan reproducirse sin ella.
+- Las diferencias entre la evaluación del autor (float64) y la carga vía Stable-Baselines3 (float32) cambian episodios individuales, aunque no las medias.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, código, visión ni multilingües, y no debe evaluarse con benchmarks tipo MMLU o HumanEval.
+- Licencia MIT: permite uso comercial y modificación, pero sin garantías; el autor no ofrece soporte ni mantenimiento.
+- El modelo base arrastra el sesgo del dataset de entrenamiento del zoo, que no se documenta en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/erickvs/tqc-Humanoid-v4-hand-edited
 - Modelo base: https://huggingface.co/sb3/tqc-Humanoid-v3
-- Vídeo comparativo (misma semilla): https://huggingface.co/erickvs/tqc-Humanoid-v4-hand-edited/resolve/main/videos/side_by_side_seed4.mp4
+- Vídeo explicativo: https://huggingface.co/erickvs/tqc-Humanoid-v4-hand-edited/resolve/main/videos/explainer.mp4
+- Vídeo comparativo (semilla 4): https://huggingface.co/erickvs/tqc-Humanoid-v4-hand-edited/resolve/main/videos/side_by_side_seed4.mp4
 - Vídeo primeras cuatro semillas: https://huggingface.co/erickvs/tqc-Humanoid-v4-hand-edited/resolve/main/videos/first_four_seeds.mp4
-- Repositorio de referencia en GitHub: https://github.com/ytl0314/RL_humanoid_v4_TQC
+- WSP Lab: https://wsp-lab.ai/
+- RL Baselines3 Zoo: https://github.com/DLR-RM/rl-baselines3-zoo
+- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
+- sb3-contrib: https://github.com/Stable-Baselines-Team/stable-baselines3-contrib

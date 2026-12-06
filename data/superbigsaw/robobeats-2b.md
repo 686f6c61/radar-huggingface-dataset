@@ -2,50 +2,51 @@
 
 ## Resumen
 
-RoboBeats-2B es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-2B, publicado por el usuario superbigsaw y vinculado al trabajo "Learning to Live: A Step Toward Lifelong Embodied Intelligence" (arXiv:2611.00180). Se presenta como un VLM (vision-language model) pequeno y estrictamente causal concebido como "gate" o filtro de eventos: consume un flujo de video a 1 fps y asigna a cada fotograma una probabilidad de que acabe de ocurrir un evento nuevo.
+RoboBeats-2B es un adaptador LoRA sobre Qwen/Qwen3.5-2B desarrollado por el autor superbigsaw en el marco del trabajo "Learning to Live: A Step Toward Lifelong Embodied Intelligence" (AgibotTech). No es un modelo conversacional al uso: es una compuerta (gate) de visión-lenguaje estrictamente causal que observa un flujo de vídeo a 1 fps y asigna a cada fotograma la probabilidad de que acabe de ocurrir un evento nuevo. Solo los fotogramas alrededor de los eventos detectados se escriben en memoria, lo que reduce drásticamente el coste de almacenamiento en sistemas de memoria episódica para robótica encarnada.
 
-El proposito del modelo no es generar descripciones de video, sino decidir que fragmentos de una emision continua merecen almacenarse en memoria. Solo los fotogramas situados alrededor de los eventos detectados (apertura cuando la probabilidad supera 0,5 y cierre cuando baja de 0,3) se escriben en memoria, lo que reduce drasticamente el coste de almacenamiento en sistemas de robotica con percepcion continua.
+El modelo resuelve un problema concreto en agentes robóticos de larga duración: decidir qué fragmentos de la percepción continua merecen persistirse. En lugar de procesar y guardar todo el vídeo, RoboBeats actúa como filtro selectivo previo a la memoria. Su naturaleza causal (la puntuación en el segundo t usa solo fotogramas hasta t) lo hace apto para inferencia en streaming, y su reducido tamaño (2B parámetros base) permite desplegarlo en hardware de borde.
 
-Es relevante por su enfoque de eficiencia: al ser un adaptador LoRA sobre un modelo de 2B parametros, el repositorio ocupa apenas 0,1 GB y la inferencia puede ejecutarse en hardware modesto, lo que encaja con escenarios de robotica embebida donde el presupuesto computacional y energetico es limitado. La licencia es Apache 2.0.
+Es relevante ahora porque forma parte de una familia escalonada (RoboBeats-0.8B, 2B y 4B) publicada junto a un paper y un repositorio de código, lo que facilita su evaluación y reproducción. La licencia cc-by-nc-4.0 restringe el uso comercial, un punto crítico a valorar antes de integrarlo en producto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (base Qwen/Qwen3.5-2B) |
-| Parametros totales | 2B en el modelo base; el adaptador LoRA no especifica su numero de parametros (no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio contiene pesos safetensors del adaptador; el modelo base admite las cuantizaciones habituales de Qwen3.5-2B) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | VLM causal sobre transformer (Qwen3.5-2B) con adaptador LoRA (PEFT) |
+| Parametros totales | 2B en el modelo base; el adaptador LoRA es de tamaño reducido (repo de 0,1 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | safetensors (adaptador LoRA, librería peft) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (library_name: peft) sobre Qwen/Qwen3.5-2B, un transformer decoder-only de 2.000 millones de parametros. La funcion aprendida es una clasificacion binaria por fotograma: dada la secuencia de fotogramas hasta el instante t (procesamiento estrictamente causal, el score en t solo usa informacion hasta t), el modelo emite la probabilidad de que un evento nuevo haya comenzado. El pipeline declarado es video-text-to-text, lo que sugiere que el adaptador explota las capacidades vision-language del modelo base para razonar sobre el contenido visual.
+RoboBeats-2B es un adaptador LoRA sobre Qwen/Qwen3.5-2B, un modelo de visión-lenguaje. La innovación no está en la arquitectura base sino en la formulación de la tarea: el modelo recibe un flujo de vídeo a 1 fps y produce, para cada fotograma, una probabilidad de evento. La puntuación es estrictamente causal, de modo que el valor en el segundo t depende únicamente de los fotogramas hasta t, lo que habilita el procesamiento en streaming. Para flujos largos, la inferencia se realiza en bloques de 100 fotogramas con 10 fotogramas de solapamiento.
 
-El procesamiento de streams largos se realiza en bloques de 100 fotogramas con 10 fotogramas de solapamiento, lo que permite aplicar el modelo a videos de duracion arbitraria sin cargar todo el flujo en memoria. La seleccion de eventos usa dos umbrales (apertura en p > 0,5, cierre en p < 0,3) para evitar parpadeo en la deteccion. No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; el trabajo asociado (arXiv:2611.00180) es la referencia para esos detalles.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El trabajo de referencia es "Learning to Live: A Step Toward Lifelong Embodied Intelligence" (arXiv:2611.00180), del que se puede extraer más información sobre el entrenamiento. La lógica de selección posterior usa dos umbrales: un evento se abre cuando p > 0,5 y se cierra cuando p < 0,3, lo que introduce histéresis y evita parpadeos en la detección.
 
 ## Capacidades
 
-- Deteccion de eventos en video en streaming: asigna una probabilidad por fotograma a 1 fps indicando si ha ocurrido un evento nuevo.
-- Procesamiento estrictamente causal: el score en el segundo t solo depende de fotogramas hasta t, lo que lo hace apto para inferencia en linea.
-- Filtrado selectivo de memoria: implementa una politica de apertura y cierre de eventos basada en umbrales (0,5 y 0,3) para decidir que fotogramas se conservan.
-- Procesamiento de streams largos mediante chunking (bloques de 100 fotogramas con 10 de solapamiento).
-- Capacidades vision-language heredadas del modelo base Qwen3.5-2B (comprension de imagen y texto), aunque el adaptador esta especializado en la tarea de gate.
-- Integracion con la libreria PEFT: el adaptador se carga sobre el modelo base descargado automaticamente.
-- Soporte de tool calling, agentes, matematicas o thinking mode: no disponible en la informacion proporcionada.
+- Detección de eventos en vídeo: puntúa cada fotograma con la probabilidad de que haya ocurrido un evento nuevo.
+- Procesamiento causal en streaming: la puntuación en t solo usa información hasta t, apta para flujos en vivo.
+- Filtrado selectivo de memoria: identifica los fragmentos de vídeo que merecen persistirse.
+- Procesamiento por bloques con solapamiento para secuencias largas (100 fotogramas, 10 de solapamiento).
+- Integración con el repositorio robobeats (Gate, select, iter_ticks) para pipelines de vídeo.
+- Naturaleza visión-lenguaje heredada del base Qwen3.5-2B (capacidades concretas de texto no documentadas para este adaptador).
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible para este adaptador.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Gestion de memoria en robots de larga duracion: el modelo actua como filtro que decide que fragmentos de la percepcion continua se almacenan, reduciendo el coste de memoria en robots que operan durante horas o dias. Es adecuado por su naturaleza causal y su bajo coste (adaptador sobre 2B).
-- Vigilancia y monitorizacion de video en directo: procesando un stream a 1 fps, el gate marca los instantes con cambios relevantes para que un sistema posterior (o un humano) revise solo esos fragmentos.
-- Preprocesado para pipelines de captioning o analisis: en lugar de pasar todo el video a un modelo grande de video-texto, se usa RoboBeats-2B para seleccionar los fotogramas candidatos y ahorrar computo en la etapa siguiente.
-- Deteccion de eventos en robotica de manipulacion: identificar cuando empieza o termina una accion (agarre, deposito, colision) a partir del flujo visual del robot, alimentando un modulo de control o de registro de episodios.
-- Segmentacion de episodios para aprendizaje por imitacion: delimitar automaticamente los episodios de una demostracion larga para construir datasets de entrenamiento de politicas.
-- Sistemas de alerta de bajo consumo en dispositivos embebidos: al caber en hardware modesto y procesar a 1 fps, puede desplegarse en plataformas con GPU integrada para disparar alertas cuando ocurre un evento.
-- Indexacion y resumen de grabaciones: generar una lista de intervalos de interes (probs.json) que sirva para navegar rapidamente por videos largos.
+- Memoria episódica en robots: el gate filtra el flujo de cámara a 1 fps y solo persiste los fotogramas alrededor de eventos, reduciendo el almacenamiento en sistemas de memoria de largo plazo.
+- Vigilancia y monitorización de procesos: en una línea de producción, el modelo marca los instantes en que ocurre un cambio relevante (una pieza cae, un operario entra) para revisión posterior.
+- Resumen automático de vídeo largo: procesando el flujo por bloques de 100 fotogramas, se obtiene una lista de segmentos con evento para generar un índice navegable.
+- Robótica de borde: con 2B parámetros y un adaptador de 0,1 GB, es viable en hardware embebido con GPU modesta, actuando como pre-filtro antes de un VLM mayor.
+- Detección de anomalías en vídeo industrial: la puntuación probabilística por fotograma permite umbralizar y disparar alertas cuando la probabilidad de evento supera 0,5.
+- Automatización de logging en agentes encarnados: integrado en el bucle de percepción, decide cuándo abrir y cerrar un episodio de memoria usando la histéresis 0,5/0,3.
+- Investigación en memoria de agentes: sirve como componente reproducible para comparar estrategias de selección de memoria en experimentos de inteligencia encarnada.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base es de 2B parametros; en FP16 requiere aproximadamente 4-5 GB de VRAM, y en cuantizacion de 8 bits o 4 bits puede bajar a 2-3 GB o 1,5-2 GB respectivamente. El adaptador LoRA anade una huella minima (repositorio de 0,1 GB).
-- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) deberia ser suficiente en FP16; en cuantizacion podria ejecutarse en GPUs integradas o en Apple Silicon.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPUs con 6-8 GB o mas, aunque no se han publicado mediciones oficiales.
-- Opciones de despliegue: la model card solo documenta el uso a traves de la libreria propia (python -m robobeats y robobeats.gate.Gate); no se mencionan vLLM, llama.cpp, Ollama ni TGI. Al ser un adaptador PEFT sobre un modelo de la familia Qwen, cabria esperar compatibilidad con los runners habituales del modelo base, pero no esta confirmado en la informacion disponible.
-- Latencia y throughput: no disponibles. El procesamiento a 1 fps y el chunking de 100 fotogramas con 10 de solapamiento son los unicos parametros operativos documentados.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un base de 2B parámetros, la inferencia en precisión completa requiere del orden de varios GB, y en cuantización de 8 o 4 bits cabe en GPUs de consumo, aunque el adaptador LoRA no documenta cuantizaciones soportadas.
+- GPU recomendadas: no disponible en la información proporcionada.
+- ¿Cabe en GPU de consumo? Probable por el tamaño del base (2B), pero no confirmado por el autor.
+- Opciones de despliegue: el autor indica el repositorio github.com/AgibotTech/LIFE y la CLI `python -m robobeats`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RoboBeats-2B | 2B (base) + LoRA | No disponible | Gate de eventos en video causal | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| RoboBeats-0.8B | 0,8B (base) | No disponible | Gate de eventos en video causal | No disponible | Hugging Face (misma familia) |
-| RoboBeats-4B | 4B (base) | No disponible | Gate de eventos en video causal | No disponible | Hugging Face (misma familia) |
+| RoboBeats-2B | 2B (base) + LoRA | no disponible | Gate de eventos en vídeo causal | cc-by-nc-4.0 | Hugging Face |
+| RoboBeats-0.8B | 0,8B (base) + LoRA | no disponible | Gate de eventos en vídeo causal | no disponible | Hugging Face |
+| RoboBeats-4B | 4B (base) + LoRA | no disponible | Gate de eventos en vídeo causal | no disponible | Hugging Face |
 
-Las alternativas mas directas son las otras variantes de la misma familia (0.8B y 4B), que permiten ajustar el compromiso entre coste y precision. No se dispone de informacion sobre modelos de terceros comparables en la misma tarea de deteccion causal de eventos en video.
+No se dispone de información sobre otros modelos comparables de la misma categoría (gates de eventos en vídeo para robótica) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo muy especializado: no es un modelo de proposito general; su salida es una probabilidad de evento por fotograma, no texto libre ni descripciones.
-- Rendimiento no verificado: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se publican benchmarks en la informacion disponible; conviene validar su comportamiento en el dominio concreto antes de usarlo en produccion.
-- Frecuencia fija: el diseno asume 1 fps; su comportamiento con otras frecuencias de muestreo no esta documentado.
-- Umbrales fijos por defecto: la politica de apertura (0,5) y cierre (0,3) puede requerir ajuste segun la aplicacion; no se documenta sensibilidad a estos valores.
-- Dependencia de la libreria propia: el uso documentado requiere el repositorio github.com/AgibotTech/LIFE; no se confirma compatibilidad con servidores de inferencia estandar.
-- Idiomas: no disponible; al ser un gate visual, la relevancia linguistica es limitada, pero no se especifica.
-- Sesgos: no se documentan sesgos conocidos del adaptador; al heredar el modelo base, podria arrastrar los sesgos de Qwen3.5-2B.
-- Riesgo de alucinacion: en esta tarea se traduce en falsos positivos o falsos negativos en la deteccion de eventos; no hay tasas de error publicadas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar tambien la licencia del modelo base Qwen/Qwen3.5-2B.
+- Licencia cc-by-nc-4.0: prohíbe el uso comercial; cualquier integración en producto requiere revisión legal o licencia alternativa.
+- Es un adaptador LoRA, no un modelo autónomo: requiere descargar Qwen/Qwen3.5-2B y el repositorio robobeats para funcionar.
+- La model card no documenta sesgos, idiomas soportados ni comportamiento en dominios distintos al de entrenamiento.
+- Riesgo de alucinación y falsos positivos en la detección de eventos no cuantificado por el autor.
+- Los umbrales 0,5/0,3 son fijos en el ejemplo y pueden no ser óptimos para todos los dominios; requieren calibración.
+- La resolución temporal es de 1 fps, insuficiente para eventos rápidos o de alta frecuencia.
+- No se documentan cuantizaciones soportadas ni requisitos de hardware, lo que dificulta planificar el despliegue en producción.
+- El procesamiento por bloques con solapamiento puede introducir duplicados o discontinuidades en los bordes de bloque.
+- El modelo está orientado a investigación en inteligencia encarnada; su madurez para producción no está demostrada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/superbigsaw/RoboBeats-2B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Paper: https://arxiv.org/abs/2611.00180
-- Codigo: https://github.com/AgibotTech/LIFE
+- Repositorio de código: https://github.com/AgibotTech/LIFE
 - Variante 0.8B: https://huggingface.co/superbigsaw/RoboBeats-0.8B
 - Variante 4B: https://huggingface.co/superbigsaw/RoboBeats-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

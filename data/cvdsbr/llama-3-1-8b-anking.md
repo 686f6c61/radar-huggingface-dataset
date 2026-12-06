@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Llama-3.1-8B-AnKing es un ajuste fino (fine-tuning) del modelo Meta Llama 3.1 8B Instruct, publicado por el usuario CVDSBR en Hugging Face. El modelo parte de la version cuantizada en 4 bits de Unsloth (`unsloth/Meta-Llama-3.1-8B-Instruct-unsloth-bnb-4bit`) y se ha entrenado con la libreria Unsloth, que acelera el proceso de fine-tuning aproximadamente 2x respecto a metodos convencionales. La model card es minima: no documenta el dataset, el objetivo del ajuste ni los hiperparametros utilizados.
+Llama-3.1-8B-AnKing es un ajuste fino (fine-tuning) del modelo Meta Llama 3.1 8B Instruct, publicado por el usuario CVDSBR en Hugging Face. Se distribuye principalmente en formato GGUF Q4_K_M para su uso con llama.cpp y Ollama, e incluye también pesos en safetensors. El modelo parte del checkpoint cuantizado en 4 bits de Unsloth (unsloth/Meta-Llama-3.1-8B-Instruct-unsloth-bnb-4bit), lo que indica que el entrenamiento se realizó con las optimizaciones de memoria de Unsloth.
 
-Se trata, por tanto, de un derivado de la familia Llama 3.1 de Meta, con arquitectura transformer decoder-only de 8.030 millones de parametros y una ventana de contexto de 128.000 tokens heredada del modelo base. El ajuste no modifica la arquitectura, solo los pesos, por lo que las capacidades estructurales (tool calling, contexto largo, multilingueismo) dependen del modelo original.
+Se trata de un modelo de 8.030.261.312 parámetros con arquitectura transformer densa heredada de Llama 3.1, licencia Apache 2.0 y orientado a conversación en inglés. La información pública disponible es muy escasa: la model card no detalla el dataset de ajuste, el propósito concreto del fine-tuning ni los hiperparámetros empleados, y no se han publicado benchmarks. Su relevancia es limitada y de nicho: resulta útil como ejemplo de flujo de trabajo Unsloth → GGUF y como modelo conversacional ligero desplegable en hardware de consumo.
 
-La relevancia de esta ficha es limitada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamano del repo (0.2 GB) sugiere pesos cuantizados en 4 bits o un conjunto parcial de ficheros, y no se han publicado evaluaciones. Es un artefacto de experimentacion personal, no un modelo listo para produccion.
+El nombre "AnKing" sugiere un ajuste orientado a un dominio específico (posiblemente relacionado con Anki o aprendizaje), pero esto no se confirma en la documentación disponible. Con solo 98 descargas y 0 likes en el momento de la consulta, debe considerarse un modelo experimental de autor individual más que una alternativa consolidada a los instruct oficiales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), fine-tuning sobre base cuantizada en 4 bits |
-| Parametros totales | 8.030 millones (heredados de Llama 3.1 8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1 8B Instruct) |
-| Tipos de cuantizacion | El repo base usa bnb-4bit; el repo publicado ocupa 0.2 GB, compatible con cuantizaciones GGUF/AWQ derivadas, pero no se documentan formatos oficiales |
-| Idiomas soportados | en (segun model card); el modelo base soporta oficialmente 8 idiomas, pero el ajuste solo declara ingles |
+| Arquitectura | Transformer denso (familia Llama 3.1), decoder-only |
+| Parametros totales | 8.030.261.312 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card (el modelo base Llama 3.1 soporta 128.000 tokens; no se confirma que el fine-tuning lo preserve) |
+| Tipos de cuantizacion | GGUF Q4_K_M publicado; safetensors en precisión original |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers); tamano de repo 0.2 GB |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Llama 3.1 8B Instruct, un transformer decoder-only con atencion por grupos (GQA), RoPE y normalizacion RMSNorm. El modelo base fue entrenado por Meta con aproximadamente 15 billones de tokens y posteriormente alineado con SFT y RLHF (DPO). La version intermedia de Unsloth aplica cuantizacion de 4 bits (bitsandbytes) para permitir el entrenamiento en GPUs de consumo.
+La arquitectura es la de Llama 3.1 8B: transformer decoder-only denso con atención por grupos (GQA), activación SwiGLU, RoPE y normalización RMSNorm. El modelo base es la versión Instruct de Meta, por lo que ya incorpora un pipeline de post-entrenamiento con SFT y RLHF/DPO por parte de Meta. Sobre esa base, CVDSBR aplicó un ajuste fino adicional utilizando Unsloth, que acelera el entrenamiento y reduce el consumo de VRAM mediante kernels optimizados y, presumiblemente, LoRA o QLoRA (el punto de partida es un checkpoint en 4 bits).
 
-Sobre el proceso de ajuste de AnKing no hay informacion: la model card solo indica que se entreno con Unsloth, que acelera el entrenamiento 2x. No se especifican tokens de entrenamiento, composicion del dataset, si hubo LoRA, QLoRA o full fine-tuning, ni si se aplicaron etapas de RLHF/DPO adicionales. El nombre "AnKing" sugiere un dominio concreto (posiblemente anotacion clinica o un proyecto personal), pero no se confirma en la documentacion. No se documentan innovaciones tecnicas propias.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF/DPO adicional ni las innovaciones técnicas del ajuste. La model card solo indica que el comportamiento del token BOS se ajustó para compatibilidad con GGUF. El proceso de conversión a GGUF también se realizó con Unsloth.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados de Llama 3.1 8B Instruct.
-- Generacion de codigo y matematicas a nivel del modelo base.
-- Soporte de tool calling / function calling (capacidad del modelo base, no verificada tras el ajuste).
-- Soporte de agentes y razonamiento multi-paso (heredado, no verificado).
-- Capacidades multilingues del modelo base (8 idiomas oficiales), aunque la model card solo declara ingles.
-- Contexto largo de hasta 128.000 tokens.
-- No se documentan capacidades especiales adicionales (vision, audio, thinking mode) en el ajuste.
+- Generación de texto conversacional en inglés, heredada del Instruct base.
+- Razonamiento y respuesta a instrucciones de propósito general (capacidad del modelo base, no verificada tras el ajuste).
+- Generación de código y matemáticas a nivel del Llama 3.1 8B Instruct original (no validado con benchmarks para este fine-tuning).
+- Soporte de plantilla de chat Jinja (se invoca con `--jinja` en llama.cpp).
+- Tool calling / function calling: no documentado para este ajuste; el base lo soporta parcialmente, pero no se confirma aquí.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma declarada.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentacion con fine-tuning: el modelo sirve como referencia para reproducir el pipeline de Unsloth sobre Llama 3.1 8B y comparar resultados con el base.
-- Prototipado de asistentes conversacionales en ingles: al heredar el contexto de 128.000 tokens, puede mantener conversaciones multi-turno largas en entornos de prueba.
-- Generacion de codigo en pipelines internos: soporta tool calling heredado, aunque requiere validacion previa porque el ajuste no esta evaluado.
-- Investigacion sobre sesgos y deriva de fine-tunings no documentados: util para estudiar como un ajuste sin dataset publico afecta al comportamiento del modelo base.
-- Base para nuevos ajustes de dominio: al estar en formato transformers/safetensors y licencia Apache 2.0, se puede reentrenar o fusionar con LoRAs.
-- Despliegue en entornos con recursos limitados: el repo de 0.2 GB sugiere pesos cuantizados que podrian ejecutarse en GPUs de consumo, previa verificacion de los ficheros.
+- Prototipado local de asistentes conversacionales: gracias al GGUF Q4_K_M (~5 GB), puede ejecutarse en un portátil con GPU de 8 GB o incluso en CPU, útil para demos rápidas con llama.cpp u Ollama.
+- Evaluación de pipelines Unsloth → GGUF: sirve como referencia práctica para reproducir el flujo de fine-tuning y conversión descrito en la model card.
+- Chatbot de dominio específico (si el ajuste "AnKing" está orientado a un nicho concreto): adecuado para experimentar con respuestas especializadas, siempre que se valide la calidad frente al base.
+- Generación de texto en inglés en entornos con recursos limitados: su tamaño permite desplegarlo en una sola GPU consumer para tareas de redacción o resumen.
+- Integración en aplicaciones de escritorio con Ollama: el repositorio incluye un Modelfile, lo que simplifica el despliegue local sin infraestructura adicional.
+- Base para nuevos fine-tunings: al estar en safetensors con licencia Apache 2.0, puede reutilizarse como punto de partida para ajustes posteriores con fines comerciales.
+- Pruebas de regresión de herramientas de inferencia: útil para validar compatibilidad de llama.cpp, Ollama o endpoints compatibles con OpenAI con modelos ajustados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el ajuste concreto; como referencia, Llama 3.1 8B en FP16 requiere ~16 GB, en 8 bits ~8-10 GB y en 4 bits ~5-6 GB.
-- GPU recomendadas: no disponible para este ajuste; el modelo base se ejecuta en A100, H100, L40S y RTX 4090.
-- Cabe en GPU de consumo: probablemente si en RTX 3090/4090 con cuantizacion 4 bits, pero no esta verificado para estos pesos.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag), vLLM y llama.cpp si se generan pesos GGUF (no publicados).
-- Latencia y throughput: no disponible.
+- VRAM estimada: ~5 GB para GGUF Q4_K_M; ~16 GB para safetensors en FP16/BF16.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para FP16; A100/H100 solo si se necesita mayor throughput o contexto largo.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más usando Q4_K_M; en CPU también es viable con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (Modelfile incluido), y presumiblemente vLLM/TGI con los safetensors (no documentado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Llama-3.1-8B-AnKing | 8,03 B | 128.000 | Apache 2.0 | Hugging Face (0 descargas) |
-| Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 | Llama 3.1 Community License | Hugging Face, ampliamente usado |
-| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.000 | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7,62 B | 128.000 | Apache 2.0 | Hugging Face |
+| Llama-3.1-8B-AnKing | 8,03 B | no disponible (base: 128k) | Apache 2.0 | Hugging Face, GGUF + safetensors |
+| Meta Llama 3.1 8B Instruct | 8,03 B | 128.000 tokens | Llama 3.1 Community License | Hugging Face, oficial |
+| Mistral 7B Instruct | 7,24 B | 32.000 tokens | Apache 2.0 | Hugging Face, oficial |
+| Qwen2.5 7B Instruct | 7,62 B | 131.072 tokens | Apache 2.0 | Hugging Face, oficial |
+
+Frente a estos modelos, AnKing no aporta mejoras documentadas y carece de benchmarks; su interés es principalmente como ejemplo de fine-tuning comunitario.
 
 ## Limitaciones y advertencias
 
-- No hay documentacion del dataset de ajuste, por lo que se desconocen sesgos introducidos y posibles olvidos catastroficos.
-- Riesgo de alucinacion no evaluado; el ajuste puede degradar la calibracion del modelo base.
-- La model card solo declara ingles; el rendimiento en castellano no esta verificado.
-- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por la comunidad.
-- Aunque la licencia es Apache 2.0, el modelo base Llama 3.1 tiene su propia licencia de comunidad que puede imponer restricciones adicionales al uso comercial de derivados.
-- El tamano del repo (0.2 GB) es inferior al esperado para pesos completos en FP16 (~16 GB); conviene verificar que los ficheros contienen el modelo completo antes de desplegarlo.
-- No apto para produccion sin evaluacion previa.
+- Ausencia total de benchmarks: no hay evidencia de que el ajuste mejore al modelo base; podría degradar capacidades.
+- Documentación mínima: se desconoce el dataset, el propósito y los hiperparámetros del fine-tuning.
+- Sesgos: hereda los sesgos de Llama 3.1 Instruct, sin mitigaciones documentadas adicionales.
+- Riesgo de alucinación: el habitual en modelos de 8B, agravado por la falta de validación del ajuste.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está garantizado.
+- Contexto: aunque el base soporta 128k tokens, no se confirma que el fine-tuning preserve esa ventana.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar que el modelo base y los datos de ajuste no impongan restricciones adicionales.
+- Madurez: 98 descargas y 0 likes; no recomendado como dependencia crítica en producción sin evaluación propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CVDSBR/Llama-3.1-8B-AnKing
-- Modelo base intermedio: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct-unsloth-bnb-4bit
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
-- Modelo original Meta Llama 3.1: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Modelo base (Unsloth): https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct-unsloth-bnb-4bit
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Llama 3.1 (Meta): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct

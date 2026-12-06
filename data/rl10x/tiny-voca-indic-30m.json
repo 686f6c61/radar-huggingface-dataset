@@ -5,7 +5,7 @@
   "author": "RL10x",
   "url": "https://huggingface.co/RL10x/tiny-voca-indic-30m",
   "created_at": "2026-12-05T16:00:01.000Z",
-  "updated_at": "2026-12-05T16:02:07.000Z",
+  "updated_at": "2026-12-05T17:21:17.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -52,7 +52,7 @@
     "license:cc-by-4.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 29481259,

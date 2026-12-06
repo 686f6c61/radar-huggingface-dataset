@@ -2,93 +2,98 @@
 
 ## Resumen
 
-El repositorio `sachinyerrawar/qwen_qlora_finmodern_pair_merged` es un derivado del modelo de embeddings Qwen3-Embedding-0.6B, desarrollado por el usuario sachinyerrawar a partir del modelo base Qwen/Qwen3-0.6B-Base de Alibaba Qwen. Se trata de un ajuste fino mediante QLoRA (cuantizacion + LoRA) sobre un corpus financiero moderno (indicado por el sufijo "finmodern"), con posterior fusion de los adaptadores en los pesos base ("merged"). El resultado es un modelo de extraccion de caracteristicas (feature-extraction) orientado a similitud semantica y generacion de embeddings, empaquetado en formato sentence-transformers.
+El modelo `sachinyerrawar/qwen_qlora_finmodern_pair_merged` es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3-0.6B-Base, publicado por el usuario sachinyerrawar en Hugging Face. A pesar del nombre que sugiere un proceso de QLoRA sobre pares de datos financieros modernos, la model card publicada corresponde en realidad a la del modelo oficial Qwen3-Embedding-0.6B, lo que indica que el autor ha reutilizado la plantilla de documentación del modelo original sin adaptarla a su ajuste específico. El resultado es un modelo de extracción de características (feature-extraction) orientado a la generación de embeddings de texto, empaquetado con la librería sentence-transformers.
 
-El modelo hereda la arquitectura de la familia Qwen3: un transformer denso de aproximadamente 596 millones de parametros, 28 capas y una longitud de contexto de hasta 32.000 tokens. Su proposito declarado en la model card es la generacion de embeddings de texto multilingues (mas de 100 idiomas, incluyendo lenguajes de programacion), con dimension de embedding configurable mediante MRL (Matryoshka Representation Learning) entre 32 y 1024 dimensiones, y soporte de instrucciones por tarea.
+Con 595.776.512 parámetros reales (0,6B), este modelo se posiciona en la gama de embeddings ligeros, diseñado para tareas de similitud semántica, recuperación de información y clasificación de texto. Su relevancia actual radica en que los embeddings de tamaño reducido permiten desplegar sistemas de búsqueda semántica y RAG (Retrieval-Augmented Generation) en hardware modesto, manteniendo una ventana de contexto de hasta 32.000 tokens y soporte para más de 100 idiomas según la documentación heredada del modelo base.
 
-La relevancia de este modelo radica en su tamano reducido (0,6B), que permite desplegarlo en hardware modesto para tareas de retrieval, clasificacion y clustering de documentos, combinado con la especializacion financiera introducida por el ajuste QLoRA. No obstante, el repositorio presenta senales de ser un artefacto de experimentacion personal: cero descargas, cero likes, ausencia de documentacion sobre el dataset de ajuste y una model card que en su mayor parte reproduce la del modelo original de Qwen.
+No obstante, la ficha debe interpretarse con cautela: la información disponible mezcla datos del modelo oficial Qwen3-Embedding-0.6B con metadatos del repositorio ajustado, y no se documentan los detalles específicos del proceso de fine-tuning (dataset, hiperparámetros, objetivos). El repositorio tiene 97 descargas y 0 likes, lo que sugiere un uso limitado y poca validación comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), 28 capas |
-| Parametros totales | 595.776.512 (aproximadamente 0,6B) |
+| Arquitectura | Transformer denso (basado en Qwen3-0.6B-Base) |
+| Parametros totales | 595.776.512 (0,6B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 32.000 tokens (32K) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (el ajuste se realizo con QLoRA, pero no se detallan las cuantizaciones publicadas) |
-| Idiomas soportados | Mas de 100 idiomas segun la model card heredada; idiomas especificos del ajuste financiero no disponibles |
+| Tipos de cuantizacion | No disponible (el repositorio contiene safetensors; se pueden aplicar cuantizaciones estándar como FP16, INT8, GGUF, pero no se documentan) |
+| Idiomas soportados | Más de 100 idiomas (según model card heredada de Qwen3-Embedding) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,2 GB) |
+| Formato de pesos | safetensors |
+| Dimension de embedding | Hasta 1024, con soporte MRL (dimensiones definidas por el usuario de 32 a 1024) |
+| Capas | 28 |
+| Libreria | sentence-transformers |
+| Pipeline | feature-extraction |
+| Modelo base | Qwen/Qwen3-0.6B-Base |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3 en su variante densa de 0,6B parametros, con 28 capas y una ventana de contexto de 32K tokens. Sobre esta base, el autor aplico un ajuste fino supervisado mediante QLoRA, una tecnica que congela los pesos originales en cuantizacion de baja precision e introduce adaptadores de bajo rango entrenables, reduciendo drasticamente los requisitos de memoria durante el entrenamiento. Posteriormente, los adaptadores se fusionaron con los pesos base ("pair_merged"), dando lugar a un checkpoint unico en safetensors.
+La arquitectura subyacente es un transformer denso de 28 capas con 0,6B de parámetros, derivado de Qwen3-0.6B-Base. Según la documentación heredada, el modelo emplea atención estándar con soporte para FlashAttention 2 y está optimizado para extracción de características (feature-extraction), es decir, para producir representaciones vectoriales de texto en lugar de generar texto autoregresivamente. La dimensión de salida del embedding es de hasta 1024, con soporte para Matryoshka Representation Learning (MRL), lo que permite truncar el vector a dimensiones menores (desde 32) sin reentrenar, facilitando el equilibrio entre precisión y coste de almacenamiento.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset financiero ("finmodern"), ni si se emplearon tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se especifican hiperparametros del ajuste (rango LoRA, alpha, tasa de aprendizaje, epocas). La model card incluida en el repositorio corresponde casi integramente a la del modelo original Qwen3-Embedding-0.6B, por lo que las innovaciones tecnicas documentadas (MRL para dimensiones configurables, soporte de instrucciones por tarea, entrenamiento multilingue) deben atribuirse a la base de Qwen y no necesariamente al ajuste especifico de este repositorio.
+En cuanto al entrenamiento, la información disponible no detalla el proceso de fine-tuning específico aplicado por sachinyerrawar. El nombre del repositorio sugiere QLoRA (cuantización de 4 bits con adaptadores de bajo rango) sobre pares de datos financieros modernos, pero no se documentan ni el dataset, ni el número de tokens, ni si hubo RLHF/DPO. La model card heredada describe el entrenamiento del Qwen3-Embedding original, que incluye ajuste con instrucciones (instruction-aware) y evaluación en tareas de retrieval, clasificación y clustering, pero no se puede confirmar que estos detalles apliquen al modelo ajustado. Se recomienda tratar esta sección como no verificada.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para similitud semantica y recuperacion de informacion (pipeline feature-extraction).
-- Dimension de embedding configurable de 32 a 1024 mediante MRL (Matryoshka Representation Learning), permitiendo truncar vectores para ahorrar almacenamiento.
-- Soporte de instrucciones por tarea (instruction-aware): se pueden definir prompts especificos para consulta y documento, con mejoras reportadas del 1% al 5% en tareas downstream.
-- Capacidades multilingues y cross-lingual heredadas de Qwen3 (mas de 100 idiomas, incluyendo lenguajes de programacion).
-- Recuperacion de codigo (code retrieval) segun la model card del modelo base.
-- Aplicable a clasificacion de texto, clustering y bitext mining.
-- No es un modelo generativo de texto en su uso previsto: el pipeline declarado es feature-extraction, no text-generation.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada para este derivado.
+- Generación de embeddings de texto para similitud semántica y recuperación de información.
+- Soporte de instrucciones personalizadas (instruction-aware) para adaptar el embedding a tareas específicas, con mejoras reportadas del 1% al 5% en tareas downstream.
+- Capacidades multilingües y cross-lingual (más de 100 idiomas), incluyendo lenguajes de programación para retrieval de código.
+- Soporte de MRL (Matryoshka Representation Learning): dimensiones de salida configurables entre 32 y 1024.
+- Ventana de contexto de 32K tokens, adecuada para documentos largos.
+- No es un modelo generativo: no produce texto, razonamiento, código ni matemáticas de forma nativa; su función es exclusivamente la extracción de características.
+- No se documenta soporte de tool calling, function calling ni agentes multi-step, dado que no es un modelo de chat.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica en documentacion financiera: el modelo puede indexar informes, memorias anuales y notas de prensa como vectores de 1024 dimensiones y recuperar fragmentos relevantes ante consultas en lenguaje natural, aprovechando el ajuste sobre corpus financiero y la ventana de 32K tokens para documentos largos.
-- Clasificacion de noticias y comunicados financieros: generando embeddings de titulares y cuerpos de texto para entrenar clasificadores ligeros (regresion logistica, SVM) sobre categorias como fusiones, resultados o regulacion, con coste de inferencia muy bajo al tratarse de 0,6B parametros.
-- Deduplicacion y clustering de documentos: agrupando comunicados o contratos similares mediante similitud coseno sobre embeddings truncados a 256 o 512 dimensiones, reduciendo almacenamiento sin perder senal semantica gracias a MRL.
-- Recuperacion aumentada (RAG) en asistentes internos: integrado como encoder en pipelines de RAG sobre bases de conocimiento corporativas, con despliegue en CPU o GPU consumer y latencia baja por su tamano reducido.
-- Analisis de sentimiento cross-lingual: comparando embeddings de textos en distintos idiomas (por ejemplo, espanol e ingles) para alinear opiniones sobre una misma entidad financiera, gracias a las capacidades multilingues heredadas.
-- Bitext mining y alineacion de traducciones: identificando pares de frases equivalentes en corpus paralelos financieros, un caso de uso documentado para la familia Qwen3-Embedding.
-- Filtrado previo en pipelines de reranking: usando este modelo de 0,6B como primera etapa de recuperacion y un reranker mayor como segunda etapa, equilibrando coste y precision.
+- Búsqueda semántica en documentación técnica: indexar manuales y generar embeddings de consultas para recuperar fragmentos relevantes mediante similitud coseno, aprovechando la ventana de 32K para documentos extensos.
+- Sistemas RAG (Retrieval-Augmented Generation): usar el modelo como componente de recuperación en pipelines que alimentan a un LLM generativo, con dimensión de embedding reducible para optimizar el almacenamiento en bases vectoriales.
+- Clasificación de texto zero-shot: generar embeddings de textos y prototipos de categorías para clasificar tickets de soporte o correos sin entrenamiento adicional.
+- Deduplicación y clustering de documentos: agrupar noticias o artículos similares mediante clustering sobre los embeddings generados, útil en agregadores de contenido.
+- Retrieval de código fuente: buscar fragmentos de código similares en repositorios multilingües, gracias al soporte de lenguajes de programación documentado en el modelo base.
+- Minería de bitextos: alinear oraciones paralelas entre idiomas para la creación de corpus de traducción, aprovechando las capacidades cross-lingual.
+- Filtrado de contenido financiero: si el ajuste con datos financieros es efectivo (no verificado), podría emplearse para recuperar informes o noticias financieras similares; se recomienda validar empíricamente antes de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este repositorio derivado. La model card heredada menciona que el modelo de embeddings de 8B de la familia Qwen3 alcanzo la posicion numero 1 en el leaderboard MTEB multilingue (puntuacion 70,58, a fecha de 5 de junio de 2025), pero no se proporcionan cifras especificas para el modelo de 0,6B ni, mucho menos, para este ajuste QLoRA concreto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card heredada menciona que el modelo Qwen3-Embedding-8B alcanza la posición n.º 1 en el leaderboard MTEB multilingüe (puntuación 70,58 a fecha de 5 de junio de 2025), pero no se proporcionan métricas específicas para la variante de 0,6B ni para este ajuste concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,2 GB solo para pesos, mas activaciones y cache KV; en la practica, entre 2 y 4 GB para lotes pequenos con contexto moderado.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,6-1 GB para pesos; en 4 bits, alrededor de 0,3-0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (RTX 3050, RTX 4060, T4); A100 o H100 no son necesarias salvo para procesamiento masivo por lotes.
-- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090) e incluso en CPU para cargas moderadas, dado el tamano de 0,6B.
-- Opciones de despliegue: sentence-transformers (libreria declarada), transformers (requiere version 4.51.0 o superior por el soporte de la arquitectura qwen3), Text Embeddings Inference (tag text-embeddings-inference), y potencialmente llama.cpp u Ollama si se generan conversiones GGUF (no confirmadas en el repositorio).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Se recomienda flash_attention_2 y padding_side="left" segun la model card para acelerar la inferencia.
+- VRAM estimada para inferencia en FP16: aproximadamente 1,2 GB (0,6B parámetros × 2 bytes), más overhead de activaciones y contexto.
+- VRAM estimada en INT8: aproximadamente 0,6 GB; en INT4: aproximadamente 0,3 GB.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060 (12 GB), RTX 4060, RTX 4090, así como en GPUs de datacenter (A100, H100) para despliegues de alto throughput.
+- También puede ejecutarse en CPU para cargas moderadas, aunque con mayor latencia.
+- Opciones de despliegue: sentence-transformers (recomendado), Hugging Face Text Embeddings Inference (TEI), transformers con PyTorch, y potencialmente llama.cpp/Ollama si se convierte a GGUF (no documentado oficialmente).
+- Se recomienda FlashAttention 2 y `padding_side="left"` para acelerar la inferencia y reducir memoria, según la model card.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dimension embedding | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sachinyerrawar/qwen_qlora_finmodern_pair_merged | 0,6B | 32K | hasta 1024 (MRL 32-1024) | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-Embedding-0.6B | 0,6B | 32K | hasta 1024 (MRL 32-1024) | Apache 2.0 | Hugging Face (modelo oficial) |
-| Qwen/Qwen3-Embedding-4B | 4B | 32K | hasta 2560 | Apache 2.0 | Hugging Face (modelo oficial) |
-| Qwen/Qwen3-Reranker-0.6B | 0,6B | 32K | no aplica (reranking) | Apache 2.0 | Hugging Face (modelo oficial) |
+| sachinyerrawar/qwen_qlora_finmodern_pair_merged | 0,6B | 32K | Hasta 1024 (MRL) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-Embedding-0.6B | 0,6B | 32K | Hasta 1024 (MRL) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-Embedding-4B | 4B | 32K | Hasta 2560 (MRL) | Apache 2.0 | Hugging Face |
+| BAAI/bge-small-en-v1.5 | 0,033B | 512 | 384 | MIT | Hugging Face |
 
-El modelo oficial Qwen3-Embedding-0.6B es la referencia directa: misma arquitectura, mismo contexto y misma licencia, pero con documentacion completa, benchmarks publicados y mantenimiento por el equipo de Qwen. El derivado de sachinyerrawar anade un ajuste financiero no documentado cuantitativamente, por lo que su ventaja sobre el original en dominios financieros no puede verificarse con la informacion disponible. Para cargas que requieran mayor capacidad semantica, el Qwen3-Embedding-4B ofrece 2560 dimensiones a costa de un orden de magnitud mas de parametros.
+El modelo ajustado comparte arquitectura y especificaciones con Qwen3-Embedding-0.6B, del que deriva. Frente a alternativas más pequeñas como bge-small, ofrece mayor contexto (32K frente a 512) y dimensión de embedding superior, a costa de un tamaño 18 veces mayor. No se dispone de datos de rendimiento comparativo para el ajuste específico.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados para este ajuste; el modelo base Qwen3 puede heredar sesgos de sus datos de entrenamiento originales.
-- Riesgo de alucinacion: bajo en su uso como encoder (no genera texto libre), pero los embeddings pueden producir similitudes espurias en dominios alejados del corpus de ajuste.
-- El ajuste QLoRA sobre un corpus financiero no documentado puede degradar el rendimiento general multilingue del modelo base; no hay evaluacion que lo cuantifique.
-- La model card del repositorio reproduce casi integramente la del modelo oficial Qwen3-Embedding-0.6B, por lo que las capacidades descritas pueden no reflejar fielmente el comportamiento del checkpoint ajustado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la trazabilidad del dataset de ajuste financiero, no publicado.
-- Ausencia de descargas y de validacion comunitaria: no hay evidencia de uso en produccion ni de pruebas independientes.
-- Idiomas: aunque se heredan mas de 100 idiomas, el ajuste financiero podria haber sesgado la calidad hacia el idioma o idiomas del corpus utilizado, que no se especifican.
-- Requiere transformers 4.51.0 o superior y sentence-transformers 2.7.0 o superior; versiones anteriores fallan con KeyError: 'qwen3'.
+- La model card publicada corresponde al modelo oficial Qwen3-Embedding-0.6B y no documenta el proceso de fine-tuning específico; los detalles del ajuste (dataset, hiperparámetros, objetivo) son desconocidos.
+- El nombre del repositorio sugiere un ajuste con datos financieros, pero no hay evidencia publicada de que este ajuste mejore el rendimiento en dicho dominio; se recomienda validación empírica.
+- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero los vectores generados pueden no representar fielmente el significado en dominios muy especializados si el ajuste degradó las capacidades originales.
+- No es un modelo generativo: no debe usarse para tareas de generación de texto, razonamiento o código.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3-0.6B-Base se deben respetar las condiciones de la licencia original (también Apache 2.0).
+- El repositorio tiene muy poca validación comunitaria (97 descargas, 0 likes), lo que incrementa el riesgo de problemas no documentados.
+- No se documentan sesgos específicos; al heredar el entrenamiento de Qwen3, puede presentar sesgos presentes en los datos originales.
+- La ventana de contexto de 32K es teórica; el rendimiento en documentos muy largos puede degradarse sin evaluación específica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sachinyerrawar/qwen_qlora_finmodern_pair_merged
+- Hugging Face: https://huggingface.co/sachinyerrawar/qwen_qlora_finmodern_pair_merged
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Modelo oficial de embeddings de referencia: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Modelo oficial de reranking: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- Modelo oficial de referencia: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
 - Blog de Qwen3-Embedding: https://qwenlm.github.io/blog/qwen3-embedding/
-- Repositorio GitHub de Qwen3-Embedding: https://github.com/QwenLM/Qwen3-Embedding
-- Paper de referencia citado en los tags (arxiv:2506.05176): https://arxiv.org/abs/2506.05176
+- GitHub de Qwen3-Embedding: https://github.com/QwenLM/Qwen3-Embedding
+- Paper referenciado (arxiv:2506.05176): https://arxiv.org/abs/2506.05176

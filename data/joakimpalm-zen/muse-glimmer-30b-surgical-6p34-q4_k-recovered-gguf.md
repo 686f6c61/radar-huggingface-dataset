@@ -2,115 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-Surgical-6p34-Q4_K-recovered es un artefacto GGUF publicado por Joakimpalm-Zen, derivado de la familia Muse-Glimmer-30B (con `meta-models/Muse-Glimmer-30B` como modelo original y `Joakimpalm-Zen/Muse-Glimmer-30B-Surgical-Q8_0-GGUF` como base directa). Se trata de un modelo de lenguaje del que se ha eliminado quirurgicamente el 6,34 % del decodificador (las subcapas FFN de las capas 4, 7, 9 y 48), retrenando una FFN por cada corte, y sobre el que se ha aplicado despues una recuperacion por destilacion de las escalas de cuantizacion. El resultado es un fichero de 14,61 GiB en Q4_K que conserva los mismos pesos que la publicacion Q8_0 de la misma cirugia.
+Muse-Glimmer-30B-Surgical-6p34-Q4_K-recovered es un artefacto de investigación publicado por Joakimpalm-Zen dentro del proyecto Xyntetik. Se trata de una cuantización Q4_K del modelo Muse-Glimmer-30B al que se le han eliminado quirúrgicamente los sublayers FFN de las capas 4, 7, 9 y 48 (un 6,34% del decoder), y cuyas escalas de cuantización han sido reentrenadas por destilación contra el modelo padre en BF16. El resultado ocupa 14,61 GiB y alcanza una KLD media de 0,04949 con un top-1 del 97,90% sobre el split de validación del estudio.
 
-Su relevancia es fundamentalmente metodologica: el estudio de cirugia original habia establecido que el modelo del 6,34 % no podia publicarse en Q4_K, porque el coste de la cirugia en BF16 (KLD 0,03857) sumado al termino de cuantizacion (0,01930) daba aproximadamente 0,056, por encima del umbral interno. Esta publicacion ataca ese segundo termino en lugar del primero: retrena los campos de escala `d` y `dmin` en fp16 de 416 tensores Q4_K contra el padre BF16 congelado, reduciendo el KLD medido a 0,04949 con un top-1 margin-qualified del 97,90 % sobre la particion de validacion de 45.056 posiciones, lo que la situa dentro del criterio de aceptacion.
+El problema que resuelve es concreto: el modelo quirúrgico original no podía publicarse en Q4_K plano porque su KLD (0,05615) superaba el umbral interno del estudio. La recuperación de escalas ataca el término de error introducido por la cuantización en lugar del término de la cirugía, y consigue cerrar la brecha sin modificar los códigos enteros ni el resto de tensores. Es, por tanto, una demostración metodológica de cirugía de modelos y recuperación de escalas más que un lanzamiento de propósito general.
 
-El modelo cuenta con 27.854.794.240 parametros reales registrados en safetensors, aunque se comercializa bajo la denominacion comercial "30B". Es un modelo denso, orientado a ejecucion local mediante el runner propio del autor (`xyntetik-runner`), y se distribuye bajo licencia Apache-2.0. No hay datos publicados sobre descargas o valoraciones (0 descargas, 0 likes) ni benchmarks estandar en la informacion disponible.
+El modelo base declarado es meta-models/Muse-Glimmer-30B, con 27.854.794.240 parámetros reales según safetensors, licencia Apache 2.0 y formato GGUF. La model card lo describe explícitamente como "research artifact, not a general-purpose release", y su utilidad práctica es equivalente a la de su hermano Q8_0 con la mitad de bytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con cirugia de profundidad (subcapas FFN de las capas 4, 7, 9 y 48 anuladas); arquitectura base no detallada en la informacion disponible |
-| Parametros totales | 27.854.794.240 (27,85 B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (la model card no la especifica; el entrenamiento de recuperacion uso ventanas de 2.048 tokens) |
-| Tipos de cuantizacion | Q4_K (este repositorio); Q8_0 y BF16 en las variantes de la misma familia; 418 tensores en Q4_K y el resto en F32 |
+| Arquitectura | Transformer denso (Muse-Glimmer-30B), con sublayers FFN eliminados en capas 4, 7, 9 y 48 |
+| Parametros totales | 27.854.794.240 (modelo base); el archivo quirúrgico elimina 12 tensores FFN |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K (418 tensores cuantizados, F32 en el resto); existe hermano Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`Muse-Glimmer-30B-surgical-6p34-Q4_K-recovered.gguf`, 14,61 GiB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (14,61 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El punto de partida es un transformer decoder al que se le ha practicado una cirugia de profundidad: las subcapas FFN de las capas 4, 7, 9 y 48 se han puesto a cero, y la primera FFN superviviente aguas abajo de cada corte (capas 5, 8, 10 y 49) se ha retrenado contra el padre congelado sobre el corpus auditado `corpus_run9` con una dosis de 14,4x. Esos pesos son los de la publicacion Q8_0 (`run9_d14x_bf16.gguf`). En este fichero, los 12 tensores FFN eliminados se almacenan como ceros exactos con la forma estandar, de modo que cualquier runtime capaz de cargar el GGUF padre carga este fichero sin cambios en el loader.
+La arquitectura de partida es un transformer denso de aproximadamente 27,85 mil millones de parámetros. Sobre él se aplica una "cirugía de profundidad": se anulan los sublayers FFN de las capas 4, 7, 9 y 48, y se reentrena el primer FFN superviviente aguas abajo de cada corte (capas 5, 8, 10 y 49) contra el padre congelado sobre el corpus auditado run-9 con una dosis de 14,4×. Los 12 tensores FFN eliminados se almacenan como ceros exactos en su forma estándar, de modo que cualquier runtime que cargue el GGUF padre carga este sin cambios en el loader.
 
-La innovacion de esta version esta en la capa de cuantizacion. Con el cuantizador propio del autor (`--quant q4_k`), el fichero sin recuperar obtiene un KLD de 0,05615 y un 97,41 % de top-1, lo que supone un FAIL. La recuperacion retrena unicamente los campos de escala `d` y `dmin` en fp16 de cada bloque de 416 tensores Q4_K, lo que supone 196.591.616 campos entrenados; los codigos enteros, los tensores F32, las escalas de embedding y de la cabeza de salida, los metadatos y los offsets permanecen inalterados, y la longitud en bytes es identica a la del fichero sin recuperar. El entrenamiento fue de 400 pasos sobre una unica ventana de 2.048 tokens de `corpus_run9` (0,82 M de tokens, con 20 de sus 474 secuencias reservadas como proxy de dev), con learning rate 3e-4 coseno y KL forward top-64 hacia el padre, dejando entrenables solo las escalas. La mayor variacion introducida en cualquier peso decodificado fue de 0,0071.
-
-El hallazgo tecnico destacable es la sub-aditividad: el control preregistrado (misma recuperacion sobre el Q4_K del padre, sin cirugia) bajo el KLD de 0,01930 a 0,01518, y el fichero quirurgico medido se queda en 0,04949 frente a la prediccion aditiva de 0,05375, lo que implica un factor de apilamiento de 0,921. Es decir, las escalas entrenadas contra el padre recuperan tambien parte del error de cirugia, refutando la ley de independencia entre coste de cuantizacion y coste de cirugia que sostenian los cinco puntos previos del estudio.
+La innovación principal es la recuperación de escalas: en lugar de reentrenar pesos, se reentrenan únicamente los campos de escala fp16 `d` y `dmin` de cada bloque en 416 tensores Q4_K (196.591.616 campos en total), dejando intactos todos los códigos enteros, tensores F32, escalas de embedding y cabeza de salida, metadatos y offsets. El entrenamiento consistió en 400 pasos sobre una ventana de 2048 tokens del corpus run-9 (0,82 M tokens), con learning rate 3e-4 coseno y KL forward top-64 hacia el padre BF16 a través del streamer bf16 del estudio y su función de logits con softcap; solo las escalas eran entrenables. El cambio máximo en cualquier peso decodificado fue de 0,0071 y la longitud en bytes es idéntica al archivo sin recuperar.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y conversacion: el repositorio esta etiquetado como `conversational`.
-- Razonamiento, codigo, matematicas, vision, audio: no disponible; la model card no documenta ninguna de estas capacidades.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta cumplimentado).
-- Capacidad especial: modo "thinking" no documentado; la unica particularidad destacada es la recuperacion por destilacion de escalas de cuantizacion y la compatibilidad con `xyntetik-runner` para servir el modelo en GPU.
-- Compatibilidad de despliegue: etiqueta `endpoints_compatible`, con servidor HTTP integrado en el runner del autor.
+- Generación de texto conversacional: el tag `conversational` y la compatibilidad con endpoints indican uso en diálogo multi-turno.
+- Inferencia estándar de un LLM denso de ~28B: razonamiento, código y matemáticas heredados del modelo base Muse-Glimmer-30B.
+- Compatibilidad con cualquier runtime que ejecute el GGUF padre, sin cambios en el loader.
+- Soporte de cuantización de caché KV mediante `--kv k8v4` y `--kv fp4` en Xyntetik Runner v0.5.6 o superior, medido sobre este mismo archivo.
+- Servido mediante `xyntetik-runner` con modo `--serve --port`.
+- Capacidades específicas del modelo base (tool calling, agentes, multilingüismo, visión): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de gama alta para consumo: con 14,61 GiB en Q4_K, el fichero esta pensado para residir en memoria de GPU y permite ejecutar un modelo de ~27,85 B de parametros en una unica tarjeta, sin depender de servicios en la nube.
-- Investigacion en compresion y cuantizacion: el repositorio es un caso de estudio reproducible sobre recuperacion de escalas Q4_K contra un padre BF16 congelado, con ficheros sidecar (`SURGERY.json`, `RECOVERY.json`) que documentan cada cambio, lo que lo hace util para replicar o rebatir la metodologia.
-- Experimentos de cirugia de profundidad en transformers: sirve como referencia para estudiar el impacto de eliminar subcapas FFN completas y retrenar la FFN siguiente, con metricas KLD y margin-qualified top-1 ya publicadas.
-- Servicio HTTP compatible con clientes de endpoints: el runner expone un servidor en un puerto concreto, de modo que puede integrarse en un pipeline interno que consuma una API compatible con el estandar de endpoints.
-- Chatbot o asistente conversacional autoalojado para entornos con requisitos de soberania de datos: al ser un GGUF Apache-2.0 ejecutable en local, evita enviar texto a terceros.
-- Validacion de runtimes GGUF: dado que los 12 tensores eliminados se almacenan como ceros con la forma estandar, el fichero funciona como prueba de compatibilidad para loaders que ya soportan el GGUF padre.
-- Analisis forense de artefactos cuantizados: la verificacion de que cada tensor parcheado se redecodifica a los pesos entrenados y que el resto es identico byte a byte es aplicable a auditorias de integridad de ficheros GGUF.
+- Investigación en cirugía de modelos: sirve como referencia reproducible para estudiar cómo interactúan el error de poda y el error de cuantización cuando las escalas se reentrenan, con evidencia publicada (preregistro, cuatro brazos, logs y código).
+- Validación de metodologías de recuperación de escalas: permite replicar el experimento sobre otros modelos usando las herramientas abiertas de Xyntetik Runner (requantización, poda de expertos y eliminación de sublayers).
+- Despliegue con restricciones de VRAM: con 14,61 GiB en Q4_K es viable en GPUs de 24 GB donde el Q8_0 (~28 GB) no cabría, manteniendo un top-1 del 97,90% frente al padre.
+- Benchmarking de cuantizadores: el par Q4_K plano (fallo, 0,05615) frente a Q4_K recuperado (0,04949) constituye un caso de control para evaluar el impacto de las escalas en la calidad de cuantización.
+- Experimentación con caché KV comprimida: los modos `k8v4` y `fp4` de Runner v0.5.6 están medidos sobre este archivo, útil para estudiar el compromiso entre memoria y calidad en contextos largos.
+- Docencia y divulgación técnica: ejemplo tangible de que el término de cuantización y el de cirugía no son independientes una vez que las escalas se entrenan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card menciona una "benchmark annex" sobre validacion de HellaSwag, pero el texto proporcionado esta truncado y no incluye cifras. Los datos disponibles son metricas de divergencia respecto al padre BF16.
+| Metrica | Q4_K plano (sin recuperar) | Q4_K recuperado (este archivo) | Umbral del estudio |
+|---|---|---|---|
+| KLD media | 0,05615 | 0,04949 | por debajo de ~0,05 (casa) |
+| Top-1 con margen | 97,41% | 97,90% | — |
+| Veredicto | FAIL | PASS | — |
 
-Estudio de referencia (`run6_x1_score.py`), 11 secuencias de validacion y 45.056 posiciones, padre BF16 congelado:
-
-| Artefacto | Tamano | KLD | margin-q | Veredicto |
-|---|---:|---:|---:|---|
-| Este fichero: cirugia + Q4_K + escalas recuperadas | 14,61 GiB | 0,04949 | 97,90 % | PASS |
-| Cirugia + Q4_K, sin recuperar | 14,61 GiB | 0,05615 | 97,41 % | FAIL |
-| Mismos pesos en Q8_0 (publicado) | 27,58 GiB | 0,03883 | 98,34 % | PASS |
-| Mismos pesos en BF16 | 51,90 GiB | 0,03857 | 98,38 % | PASS |
-| Padre en Q4_K (control) | 14,61 GiB | 0,01930 | 99,12 % | PASS |
-| Padre en Q4_K, recuperado (control) | 14,61 GiB | 0,01518 | 99,43 % | PASS |
-
-Fidelidad en runtime (`scripts/kld-compare-raw.py`), ambos modelos en CPU, 500 posiciones de la particion de validacion detokenizada, banda de empate de 0,5 nats:
-
-| Frente al padre BF16 | KLD medio | top-1 | margin-q | top-8 |
-|---|---:|---:|---:|---:|
-| Cirugia + Q4_K, sin recuperar | 0,0519 | 95,20 % | 98,80 % | 0,837 |
-| Este fichero | 0,0474 | 95,40 % | 98,80 % | 0,849 |
-
-Ambos instrumentos coinciden: el fichero sin recuperar falla el termino KLD y este lo supera. El intervalo emparejado de la pareja de 500 posiciones incluye el cero, mientras que el scorer de estudio sobre 45.056 posiciones resuelve la misma pareja a 9,4x el suelo de ruido del estudio (±0,00071).
+Medición sobre el split retenido de 45.056 posiciones del estudio. El estudio también reporta que el coste de la cirugía en BF16 es 0,03857 y el término de cuantización Q4_K 0,01930, lo que sitúa la suma cerca de 0,056; tres palancas sobre el término de cirugía dejaban la brecha en +0,00561. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 14,61 GiB para el fichero Q4_K (el autor indica que Q4_K es "GPU-resident" en `xyntetik-runner`). Para la variante Q8_0 publicada, 27,58 GiB; para el padre en BF16, 51,90 GiB.
-- GPU recomendadas: no disponible; la model card no enumera modelos concretos de GPU. Por tamano de VRAM, el fichero Q4_K es compatible con tarjetas consumer de 16 GB o mas (gama RTX 4080/4090 y equivalentes); la variante Q8_0 requiere tarjetas de 32 GB o mas (V100 32GB, A100 40GB) y el BF16 requiere 80 GB (A100/H100 80GB).
-- Cabida en GPU consumer: si para el fichero Q4_K de 14,61 GiB en tarjetas con al menos 16 GB de VRAM; no para las variantes Q8_0 ni BF16.
-- Opciones de despliegue: `xyntetik-runner` con `--serve --port 8080` o en modo prompt directo (`-p ... -n ...`). El autor afirma compatibilidad a nivel de loader con cualquier runtime que ejecute el GGUF padre, ya que los tensores eliminados se almacenan como ceros en la forma estandar. vLLM, llama.cpp, Ollama o TGI no se mencionan explicitamente en la informacion disponible.
-- Latencia y throughput: no disponible; no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: ~14,61 GiB de pesos en Q4_K, más overhead de contexto y caché KV; con `--kv fp4` o `k8v4` el coste de caché se reduce.
+- GPU recomendadas: cualquier GPU con 24 GB o más (RTX 3090, RTX 4090, A10G, L4 con margen ajustado); A100 y H100 para mayor throughput y contextos largos.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 de 24 GB y en GPUs de 16 GB solo con contextos muy reducidos o cuantización adicional de caché.
+- Opciones de despliegue: Xyntetik Runner (soporte nativo, `--serve`), y cualquier runtime que ejecute el GGUF padre (llama.cpp, Ollama y derivados) sin cambios en el loader.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos de terceros comparables. La comparacion posible es dentro de la propia familia de artefactos:
+| Modelo | Parametros | Formato / tamano | KLD media | Top-1 | Licencia |
+|---|---|---|---|---|---|
+| Muse-Glimmer-30B-Surgical-6p34-Q4_K-recovered (este) | ~27,85B (12 FFN eliminados) | GGUF Q4_K, 14,61 GiB | 0,04949 | 97,90% | Apache 2.0 |
+| Muse-Glimmer-30B-Surgical-Q8_0 | ~27,85B (12 FFN eliminados) | GGUF Q8_0, ~28 GB | no disponible | no disponible | Apache 2.0 |
+| Muse-Glimmer-30B (padre) | 27,85B | BF16 | referencia | referencia | Apache 2.0 |
 
-| Artefacto | Parametros | Tamano | KLD | margin-q | Licencia | Formato |
-|---|---:|---:|---:|---:|---|---|
-| Este fichero (cirugia + Q4_K + escalas recuperadas) | 27,85 B | 14,61 GiB | 0,04949 | 97,90 % | Apache-2.0 | GGUF Q4_K |
-| Muse-Glimmer-30B-Surgical Q8_0 | 27,85 B | 27,58 GiB | 0,03883 | 98,34 % | Apache-2.0 | GGUF Q8_0 |
-| Muse-Glimmer-30B-Surgical en BF16 | 27,85 B | 51,90 GiB | 0,03857 | 98,38 % | Apache-2.0 | BF16 |
-| Muse-Glimmer-30B padre en Q4_K | no disponible | 14,61 GiB | 0,01930 | 99,12 % | Apache-2.0 | GGUF Q4_K |
-| Muse-Glimmer-30B padre en Q4_K recuperado | no disponible | 14,61 GiB | 0,01518 | 99,43 % | Apache-2.0 | GGUF Q4_K |
-
-Frente a modelos de otras familias del mismo rango de tamano (por ejemplo Llama, Mistral, Qwen), no hay datos comparativos en la informacion disponible.
+La comparación con modelos de otras familias (mismo tamaño o misma tarea) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradacion medible respecto al padre: incluso tras la recuperacion, el KLD es de 0,04949 frente a 0,03857 en BF16 y 0,03883 en Q8_0, y el margin-qualified top-1 baja del 98,38 % al 97,90 %.
-- Cirugia irreversible: el 6,34 % del decodificador esta eliminado y 12 tensores FFN se almacenan como ceros exactos; no es posible recuperar la capacidad original sin volver a los pesos padre.
-- Dependencia del runtime: la recuperacion modifica las escalas de cuantizacion de 416 tensores Q4_K. Aunque la longitud en bytes es identica y el autor afirma compatibilidad de loader, cualquier runtime que aplique su propia logica de escalas o reconvierta el fichero puede perder la ganancia.
-- Ausencia de validacion externa: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las metricas proceden del propio estudio del autor, con instrumentos y umbrales definidos por el mismo equipo.
-- Idiomas no documentados: no hay informacion sobre cobertura multilingue, por lo que el rendimiento fuera del ingles (u otros idiomas del corpus de entrenamiento) es desconocido.
-- Longitud de contexto no especificada: la model card no publica la ventana de contexto del modelo; los 2.048 tokens corresponden a la ventana de entrenamiento de la recuperacion, no al contexto de inferencia.
-- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni tasas de alucinacion.
-- Tool calling y agentes: no hay soporte documentado, por lo que no debe asumirse en pipelines que dependan de function calling.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, pero se hereda la licencia del modelo base; conviene verificar la cadena completa (`meta-models/Muse-Glimmer-30B`) antes de un despliegue en produccion.
-- Corpus de recuperacion muy reducido: 0,82 M de tokens y 400 pasos sobre ventanas de 2.048 tokens; la propia model card reconoce que la prediccion del modelo rung-2 es una hipotesis escrita antes de ser probada.
+- Artefacto de investigación: la propia model card lo declara "not a general-purpose release"; no debe tratarse como un lanzamiento listo para producción sin evaluación propia.
+- La calidad se mide con KLD y top-1 frente al padre sobre un split concreto del estudio; no hay evaluación en tareas downstream estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; aplica el riesgo inherente al modelo base.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
+- Longitud de contexto: no disponible; condiciona los casos de uso con documentos largos.
+- Sesgos: no documentados en la información proporcionada.
+- Dependencia de Runner para las funciones medidas (`--kv k8v4`, `--kv fp4` requieren Runner v0.5.6 o superior); en otros runtimes el archivo carga, pero esas optimizaciones no están verificadas.
+- La licencia Apache 2.0 permite uso comercial, pero el estado de validación por tiers de Runner y la ausencia de benchmarks estándar desaconsejan usarlo en producción sin pruebas adicionales.
+- El modelo base declarado (meta-models/Muse-Glimmer-30B) no está verificado de forma independiente en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Joakimpalm-Zen/Muse-Glimmer-30B-Surgical-6p34-Q4_K-recovered-GGUF
-- Modelo base directo (Q8_0): https://huggingface.co/Joakimpalm-Zen/Muse-Glimmer-30B-Surgical-Q8_0-GGUF
-- Modelo original de la familia: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- La busqueda web realizada no devolvio enlaces relevantes al modelo (los resultados obtenidos corresponden a sitios genericos de efemerides historicas y no guardan relacion con el artefacto).
+- Hugging Face: https://huggingface.co/Joakimpalm-Zen/Muse-Glimmer-30B-Surgical-6p34-Q4_K-recovered-GGUF
+- Modelo padre Q8_0: https://huggingface.co/Joakimpalm-Zen/Muse-Glimmer-30B-Surgical-Q8_0-GGUF
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Colección del experimento (Model Surgery and Scale Recovery): https://huggingface.co/collections/Joakimpalm-Zen/xyntetik-research-model-surgery-and-scale-recovery-6aa98bab0ecb9723f310c770
+- Dataset de evidencia (preregistro, puntuaciones de los cuatro brazos, logs, código): https://huggingface.co/datasets/Joakimpalm-Zen/Muse-Glimmer-30B-scale-recovery-evidence
+- Repositorio Xyntetik Runner: https://github.com/Joakimpalm-Zen/xyntetik-runner
+- Roster de soporte de modelos: https://github.com/Joakimpalm-Zen/xyntetik-runner/blob/main/docs/model-support.md#muse-glimmer-30b-surgical-6p34-q4_k-recovered
+- Resultados de la comunidad: https://github.com/Joakimpalm-Zen/xyntetik-runner/blob/main/docs/community-results.md
+- Solicitud de modelos: https://github.com/Joakimpalm-Zen/xyntetik-runner/issues/new?template=model_request.yml
+- Reporte de resultados: https://github.com/Joakimpalm-Zen/xyntetik-runner/issues/new?template=result_report.yml

@@ -2,92 +2,101 @@
 
 ## Resumen
 
-pockettts-es-kyutai es un modelo de sintesis de voz (text-to-speech) en castellano derivado de Pocket TTS, el sistema TTS desarrollado por Kyutai. El repositorio, publicado por Phoonnx, no contiene los pesos originales en su formato nativo, sino una conversion a ONNX empaquetada para phoonnx, la libreria de sintesis de voz en Python del mismo autor, con integracion directa en el ecosistema OVOS (OpenVoiceOS). El modelo esta pensado para sintetizar habla en espanol a partir de texto codificado como puntos de codigo Unicode.
+pockettts-es-kyutai es un modelo de sintesis de voz (text-to-speech) en espanol derivado de Pocket TTS de Kyutai, empaquetado en formato ONNX por el proyecto Phoonnx para su uso con la libreria de inferencia phoonnx. El modelo original procede de la rama `languages/spanish` del repositorio `kyutai/pocket-tts`, y la conversion a ONNX la realiza KevinAHM; Phoonnx se limita a empaquetar y validar el resultado para su ecosistema.
 
-La relevancia de esta ficha es practica: se trata de un artefacto de despliegue, no de un modelo nuevo. Su valor esta en que permite ejecutar Pocket TTS en espanol sobre runtime ONNX, lo que facilita la inferencia en CPU y en entornos sin dependencias de PyTorch, y en que incluye 26 voces predefinidas listas para usar. El repositorio ocupa 0,8 GB y esta liberado bajo licencia CC-BY-4.0.
+Se trata de un modelo compacto orientado a inferencia en CPU: el paquete completo en fp32 ocupa 439,5 MB y el cuantizado en int8 apenas 165,1 MB, con un factor de tiempo real (RTF) de 0,312 y 0,202 respectivamente medidos en un AMD Ryzen 5 7600 con 4 hilos. Esto lo situa en la categoria de TTS ligero, apto para asistentes de voz locales, sistemas embebidos y despliegues sin GPU.
 
-La informacion publicada es escasa: no se detallan parametros, arquitectura interna, datos de entrenamiento ni resultados de benchmarks. Esta ficha refleja unicamente lo que la model card y los metadatos del repositorio declaran de forma explicita.
+Su relevancia actual radica en que ofrece sintesis de voz en espanol con licencia CC-BY-4.0 (permisiva para uso comercial con atribucion), empaquetada para el stack OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, e incluye 26 voces predefinidas en castellano. La entrada de texto se realiza mediante puntos de codigo Unicode, sin fonemizacion linguistica compleja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pocket TTS (arquitectura interna no detallada en la informacion disponible) |
+| Arquitectura | Pocket TTS (Kyutai), convertida a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato ONNX) |
-| Idiomas soportados | espanol (`es`) |
+| Longitud de contexto | no disponible (modelo TTS, no LLM) |
+| Tipos de cuantizacion | fp32 e int8 |
+| Idiomas soportados | espanol (es) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX |
-| Entrada de texto | puntos de codigo Unicode del texto |
-| Voces incluidas | 26 voces (`pockettts/es/alba`, `anna`, `azelma`, `bill_boerst`, `caro_davy`, `charles`, `cosette`, `eponine`, `estelle`, `eve`, `fantine`, `george`, `giovanni`, `jane`, `javert`, `jean`, `juergen`, `lola`, `marius`, `mary`, `michael`, `paul`, `peter_yearsley`, `rafael`, `stuart_bell`, `vera`) |
-| Tamano del repositorio | 0,8 GB |
-| Pipeline | text-to-speech |
-| Libreria | phoonnx |
+| Formato de pesos | ONNX (multiples ficheros: flow_lm_main, text_conditioner, flow_lm_flow, mimi_decoder, mimi_encoder) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion a ONNX del modelo Pocket TTS de Kyutai para espanol, cuyo origen es `kyutai/pocket-tts/languages/spanish`. La conversion intermedia procede de `KevinAHM/pocket-tts-onnx/onnx/spanish` y el empaquetado final lo realiza Phoonnx para su libreria phoonnx. No se publica informacion sobre el numero de parametros, la topologia interna de la red (transformer, difusion, codec neuronal u otra), el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+El modelo sigue la arquitectura Pocket TTS de Kyutai, un sistema de sintesis neuronal que combina un modelo de flujo (`flow_lm_main` y `flow_lm_flow`), un acondicionador de texto (`text_conditioner`) y el codec neural Mimi de Kyutai para codificacion y decodificacion de audio (`mimi_encoder` y `mimi_decoder`). La inferencia se distribuye en cinco grafos ONNX independientes, lo que permite cuantizar selectivamente las partes mas costosas.
 
-El unico detalle tecnico documentado es el front-end de texto: phoonnx delega la normalizacion en la libreria scriptconv, que aplica el `UnicodeCodepointPhonemizer` de `scriptconv.phonemizers.base`. Es decir, el texto no se convierte a fonemas IPA ni a una representacion fonetica intermedia, sino que se tokeniza directamente como puntos de codigo Unicode. Este diseno simplifica el pipeline pero traslada al modelo toda la responsabilidad de la conversion grafema-fonema y de la resolucion de abreviaturas o numeros, que no se normalizan en esta etapa.
+No se dispone de informacion sobre el numero de parametros, el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o ajuste fino por preferencias. La model card no documenta el proceso de entrenamiento del modelo original; solo indica la procedencia (rama `spanish` de `kyutai/pocket-tts`) y el pipeline de conversion a ONNX.
+
+La innovacion practica del empaquetado es la cuantizacion int8 selectiva: los ficheros `flow_lm_main_int8.onnx`, `flow_lm_flow_int8.onnx` y `mimi_decoder_int8.onnx` se cuantizan, mientras que `text_conditioner.onnx` y `mimi_encoder.onnx` permanecen en fp32 para preservar calidad. La validacion reportada muestra una tasa de error de palabra (WER) de 0,098 para la voz int8 frente a 0,314 y 0,118 en dos ejecuciones fp32, lo que sugiere que la cuantizacion no degrada la inteligibilidad en las frases de prueba.
 
 ## Capacidades
 
-- Sintesis de voz en espanol a partir de texto plano, con salida en fichero WAV mediante `voice.synthesize_wav(text, wav_file)`.
-- 26 voces predefinidas en castellano, cargables de forma individual a traves del gestor de voces de phoonnx.
-- Ejecucion sobre runtime ONNX, sin dependencia de PyTorch en tiempo de inferencia.
-- Integracion nativa con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Normalizacion de texto delegada a scriptconv con el fonemizador de puntos de codigo Unicode.
-- No se documentan capacidades de clonacion de voz, control de emocion, control de prosodia por SSML, multilinguismo, tool calling ni razonamiento multi-paso.
+- Sintesis de voz (text-to-speech) en espanol a partir de texto Unicode.
+- 26 voces predefinidas en castellano: alba, anna, azelma, bill_boerst, caro_davy, charles, cosette, eponine, estelle, eve, fantine, george, giovanni, jane, javert, jean, juergen, lola, marius, mary, michael, paul, peter_yearsley, rafael, stuart_bell y vera.
+- Normalizacion y conversion de texto mediante la libreria scriptconv, con el fonemizador `UnicodeCodepointPhonemizer`.
+- Generacion de audio en formato WAV mediante la API `voice.synthesize_wav()`.
+- Integracion con el ecosistema OVOS/Mycroft a traves de `ovos-tts-plugin-phoonnx`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz autoalojados en OVOS: el modelo se instala como plugin TTS (`ovos-tts-plugin-phoonnx`) y se selecciona la voz en `mycroft.conf`, de modo que un asistente domestico puede responder en castellano sin servicios en la nube.
-- Lectura de articulos y documentos en castellano: la API `synthesize_wav` permite convertir texto a audio en lote para generar versiones habladas de boletines, entradas de blog o documentacion tecnica.
-- Sistemas de aviso y megafonia en entornos con recursos limitados: al ejecutarse sobre ONNX y no requerir GPU, encaja en dispositivos embebidos o servidores pequenos que emiten anuncios pregrabados dinamicamente.
-- Accesibilidad para personas con discapacidad visual: integrado en lectores de pantalla o en pipelines de conversion de texto a audio bajo demanda, con la ventaja de que el modelo y las voces son locales y no exponen el texto del usuario a terceros.
-- Generacion de locuciones para prototipos y demos: las 26 voces permiten producir dialogos con voces diferenciadas en maquetas de aplicaciones o videojuegos antes de contratar grabaciones profesionales.
-- Pruebas de regresion de pipelines TTS: al estar empaquetado de forma reproducible con phoonnx y scriptconv, sirve como referencia fija para validar cambios en el front-end de normalizacion de texto o en el runtime de inferencia.
+- Asistentes de voz locales en OVOS/Mycroft: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar la voz en `mycroft.conf` y sintetizar respuestas del asistente sin conexion a internet, con un consumo de memoria de entre 629 MiB (int8) y 902 MiB (fp32).
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: el bajo RTF (0,202 en int8) permite generar frases cortas en menos de un segundo en CPU de consumo, adecuado para avisos en tiempo real.
+- Sistemas de accesibilidad para personas con discapacidad visual: la licencia CC-BY-4.0 permite integrar el modelo en lectores de pantalla o aplicaciones comerciales de asistencia, siempre con atribucion.
+- Domotica y altavoces inteligentes de bajo coste: al caber en 165 MB en int8, puede ejecutarse en dispositivos ARM o mini-PC sin GPU dedicada, respondiendo a comandos de voz locales.
+- Generacion de audiolibros o contenido narrado en espanol: las 26 voces permiten asignar timbres distintos a personajes o secciones, y la sintesis por frases facilita el procesado por lotes.
+- Pruebas automatizadas de sistemas de reconocimiento de voz: el modelo puede generar corpus sinteticos en espanol para evaluar ASR, como demuestra la propia validacion con WER reportada en la model card.
+- Prototipado de interfaces conversacionales: la API de Python (`TTSModelManager`) permite integrar la sintesis en pipelines de investigacion sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card proporciona metricas de tamano, memoria y velocidad, pero no benchmarks estandar de TTS (MOS, MCD, etc.):
+
+| Precision | Tamano | Memoria pico | RTF (menor es mejor) |
+|---|---|---|---|
+| fp32 | 439,5 MB | 902 MiB | 0,312 |
+| int8 | 165,1 MB | 629 MiB | 0,202 |
+
+Medido en AMD Ryzen 5 7600 con 4 hilos; RTF es la mediana de 3 ejecuciones. La validacion de inteligibilidad reporta WER de 0,098 (int8) frente a 0,314 y 0,118 (fp32) en 5 frases de comprobacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio pesa 0,8 GB y los pesos se distribuyen en ONNX, por lo que la huella en memoria es del orden del tamano del modelo, pero no se publica el desglose por componente ni el consumo en inferencia.
-- GPU recomendadas: no disponible. Al ser un modelo ONNX orientado a phoonnx, el caso de uso documentado es la inferencia en CPU.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; no se documenta ejecucion con CUDA, DirectML ni otros proveedores de ejecucion de ONNX Runtime.
-- Opciones de despliegue: phoonnx (Python) y el plugin OVOS `ovos-tts-plugin-phoonnx`. Instalacion con `pip install --pre phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; el modelo esta disenado para inferencia en CPU.
+- Memoria RAM: aproximadamente 629 MiB en int8 y 902 MiB en fp32 como pico de memoria residente al cargar la voz y sintetizar una frase.
+- GPU: no requiere GPU; no se documenta soporte CUDA ni aceleracion por GPU en la informacion disponible.
+- CPU: funciona en CPU de consumo; las mediciones se realizaron en un AMD Ryzen 5 7600 con 4 hilos. Cualquier CPU x86-64 moderna deberia ser suficiente.
+- Despliegue: libreria phoonnx (`pip install --pre phoonnx`), con integracion en OVOS mediante `ovos-tts-plugin-phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo TTS ONNX).
+- Latencia y throughput: RTF de 0,202 (int8) y 0,312 (fp32) en la CPU de referencia, lo que implica sintesis mas rapida que tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Voces | Formato | Licencia | Contexto/parametros |
-|---|---|---|---|---|---|---|
-| pockettts-es-kyutai (este) | TTS Pocket TTS convertido a ONNX | es | 26 | ONNX | CC-BY-4.0 | no disponible |
-| kyutai/pocket-tts (upstream) | TTS original de Kyutai | multiple (incluye es) | no disponible | formato nativo de Kyutai | CC-BY-4.0 (segun la model card del upstream) | no disponible |
-| KevinAHM/pocket-tts-onnx | Conversion ONNX intermedia | multiple (incluye es) | no disponible | ONNX | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos TTS en la informacion proporcionada. A continuacion se comparan caracteristicas objetivas con alternativas conocidas del ecosistema TTS open source, marcando como "no disponible" los datos no documentados:
 
-No se dispone de datos de rendimiento ni de parametros de ninguno de los tres, por lo que la comparativa se limita a formato, idioma, licencia y numero de voces empaquetadas. No se han identificado en la informacion proporcionada alternativas de otros desarrolladores con las que comparar de forma rigurosa.
+| Modelo | Idioma | Licencia | Formato | Inferencia CPU | Voces |
+|---|---|---|---|---|---|
+| pockettts-es-kyutai | es | CC-BY-4.0 | ONNX | Si (RTF 0,202 int8) | 26 |
+| Piper (rhasspy) | multi | MIT | ONNX | Si | Multiples por idioma |
+| Coqui TTS (XTTS) | multi | CPML / MPL | PyTorch | Limitada | Clonacion de voz |
+| Kokoro | multi | Apache-2.0 | ONNX/PyTorch | Si | Multiples |
+
+Los datos de parametros, contexto y rendimiento de los modelos alternativos no estan disponibles en la informacion proporcionada; la comparativa se limita a las caracteristicas documentadas del modelo evaluado.
 
 ## Limitaciones y advertencias
 
-- La informacion tecnica publicada es minima: no hay datos de parametros, arquitectura interna, corpus de entrenamiento ni evaluaciones, lo que impide estimar calidad, sesgos o robustez antes de desplegar.
-- El front-end usa puntos de codigo Unicode sin normalizacion fonetica ni expansion de numeros, abreviaturas o simbolos; es previsible que textos con cifras, siglas o caracteres especiales se pronuncien de forma incorrecta, aunque no se documenta el comportamiento exacto.
-- Solo soporta espanol (`es`); no se declara variante regional (castellano peninsular frente a otras variantes) ni cobertura de catalan, gallego o euskera.
-- Riesgo de alucinacion acustica y artefactos de sintesis no evaluado: al no haber benchmarks ni muestras publicas de calidad, la idoneidad para produccion debe validarse con pruebas propias.
-- La licencia CC-BY-4.0 permite uso comercial pero exige atribucion; debe conservarse la atribucion a Kyutai como autor del modelo original y a Phoonnx y KevinAHM por la conversion y el empaquetado.
-- El modelo se distribuye como artefacto de despliegue de terceros: la cadena de responsabilidad (upstream Kyutai, conversion ONNX de KevinAHM, empaquetado de Phoonnx) implica que cualquier cambio en el upstream no se refleja automaticamente en este repositorio.
-- El repositorio tiene un uso muy bajo (28 descargas, 0 likes) y se creo en noviembre de 2026, por lo que no hay evidencia de comunidad ni de mantenimiento a largo plazo.
-- La instalacion requiere la version preliminar de phoonnx (`pip install --pre phoonnx`), lo que implica una API potencialmente inestable.
+- Solo soporta espanol; no hay capacidades multilingues documentadas.
+- La entrada de texto se realiza por puntos de codigo Unicode, sin fonemizacion linguistica avanzada; puede afectar a la pronunciacion de numeros, abreviaturas o palabras extranjeras.
+- No se documentan sesgos de generacion ni sesgos de voz; las 26 voces tienen nombres que sugieren diversidad, pero no se detalla su origen ni caracteristicas demograficas.
+- Riesgo de alucinacion no aplicable en el sentido de LLM, pero si existe riesgo de pronunciacion incorrecta o artefactos acusticos en textos atipicos.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario citar a Kyutai y a los empaquetadores (Phoonnx, KevinAHM) segun corresponda.
+- El modelo depende de la libreria phoonnx en version preliminar (`--pre`); la estabilidad de la API no esta garantizada.
+- No se documentan limitaciones de longitud de texto por sintesis; se recomienda procesar por frases.
+- La validacion de calidad se limita a 5 frases de comprobacion con WER; no hay evaluacion subjetiva (MOS) publicada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Phoonnx/pockettts-es-kyutai
-- Modelo upstream (Pocket TTS, espanol): https://huggingface.co/kyutai/pocket-tts/tree/main/languages/spanish
-- Conversion ONNX intermedia: https://huggingface.co/KevinAHM/pocket-tts-onnx/tree/main/onnx/spanish
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/pockettts-es-kyutai
+- Modelo original de Kyutai (rama espanol): https://huggingface.co/kyutai/pocket-tts/tree/main/languages/spanish
+- Conversion ONNX de KevinAHM: https://huggingface.co/KevinAHM/pocket-tts-onnx/tree/main/onnx/spanish
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Coleccion Pocket TTS empaquetada para phoonnx: https://huggingface.co/collections/Phoonnx/pocket-tts-6af8ea95fad812f585a5cb91

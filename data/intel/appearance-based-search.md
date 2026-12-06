@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Appearance-Based Search es un caso de uso de analitica para entornos metro (transporte publico, retail, videovigilancia) publicado por Intel en Hugging Face bajo el identificador `Intel/appearance-based-search`. No es un modelo fundacional ni un transformer generativo: es una pipeline de vision por computador compuesta por dos modelos de Intel Open Model Zoo orquestados con OpenVINO y DLStreamer. El primero, `person-detection-retail-0013`, detecta personas en cada fotograma; el segundo, `person-attributes-recognition-crossroad-0230`, clasifica cada deteccion con ocho atributos binarios de apariencia (genero, bolso, mochila, sombrero, manga larga, pantalon largo, pelo largo y abrigo/chaqueta).
+Appearance-Based Search es un caso de uso de analitica metropolitana publicado por Intel en Hugging Face que permite localizar en video a cualquier persona cuya apariencia visible coincida con un conjunto de atributos descritos. No es un modelo unico, sino un pipeline de dos etapas sobre OpenVINO que combina `person-detection-retail-0013` (deteccion de personas) y `person-attributes-recognition-crossroad-0230` (clasificacion de atributos de apariencia), ambos procedentes del Open Model Zoo de Intel.
 
-El problema que resuelve es concreto: localizar en un video a todas las personas cuya apariencia visible coincide con una descripcion textual estructurada, sin necesidad de una foto de referencia. El operador define una consulta como `{"is_male": True, "has_hat": True}` y la pipeline resalta unicamente a quienes cumplen todos los atributos solicitados. Esto sustituye busquedas manuales sobre archivos de camaras por un filtrado automatico y explicable.
+El problema que resuelve es concreto: en lugar de comparar contra una foto de referencia (reconocimiento facial o re-identificacion), el operador describe *como es* la persona ("hombre con mochila y gorro") y el pipeline resalta solo a quienes cumplen esa descripcion. Cada persona detectada se evalua sobre ocho atributos binarios (genero, bolso, mochila, gorro, manga larga, pantalon largo, pelo largo y abrigo/chaqueta), se umbraliza y se compara con la consulta.
 
-La relevancia actual es doble. Por un lado, demuestra un patron de despliegue de IA en el borde (edge AI) sobre CPU, GPU y NPU de Intel con OpenVINO, sin dependencia de GPUs de datacenter. Por otro, aborda un caso de uso sensible (reconocimiento de atributos biometricos-adyacentes) con una licencia MIT explicita y una advertencia de cumplimiento normativo (GDPR, BIPA) integrada en la propia model card.
+Es relevante ahora porque demuestra un patron de despliegue de vision por computador en hardware de consumo y edge (CPU, GPU integrada y NPU) usando OpenVINO y DLStreamer, con licencia MIT y sin dependencia de GPUs de datacenter. El repositorio es ligero (0,0 GB reportados) y las descargas son modestas (98), lo que indica un artefacto de referencia mas que un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: detector de personas (Caffe, basado en SSD) + clasificador de atributos (PyTorch/Open Model Zoo) |
+| Arquitectura | Pipeline de dos etapas: detector de personas (person-detection-retail-0013) + clasificador de atributos (person-attributes-recognition-crossroad-0230) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen; no es modelo de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16 |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | FP32, FP16 (precisones soportadas declaradas) |
 | Idiomas soportados | en (etiquetas de atributos en ingles) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (.xml + .bin); modelos base descargados desde Open Model Zoo |
-| Motor de inferencia | OpenVINO Runtime 2026.5.0.dev20261030 (bundle GenAI 2026.5.0.0.dev20261030) |
-| Orquestacion | Intel DLStreamer 2026.3.0 RC1 |
-| Hardware soportado | CPU, GPU, NPU de Intel |
-| Clases detectadas | Personas (deteccion) + 8 atributos de apariencia |
-| Atributos | `is_male`, `has_bag`, `has_backpack`, `has_hat`, `has_longsleeves`, `has_longpants`, `has_longhair`, `has_coat_jacket` |
-| Capa de salida de atributos | `453` (8 valores binarios en ese orden) |
-| Tamano del repo | 0.0 GB (pesos descargados en tiempo de ejecucion via script) |
-| Descargas | 18 |
-| Likes | 1 |
-| Fecha de creacion | 2026-08-05 |
-| Ultima actualizacion | 2026-11-10 |
+| Formato de pesos | OpenVINO IR (.xml + .bin); modelos base originales en Caffe / PyTorch |
+| Framework de inferencia | OpenVINO |
+| Hardware soportado | CPU, GPU, NPU |
+| Clases detectadas | Personas + 8 atributos de apariencia |
+| Atributos | is_male, has_bag, has_backpack, has_hat, has_longsleeves, has_longpants, has_longhair, has_coat_jacket |
+| Pipeline HF | image-classification |
+| Libreria | openvino |
 
 ## Arquitectura y entrenamiento
 
-La pipeline es un clasico encadenado de deteccion y clasificacion. La etapa de deteccion usa `person-detection-retail-0013`, un detector de personas del Open Model Zoo originalmente en Caffe, orientado a escenas retail y de videovigilancia. La etapa de atributos usa `person-attributes-recognition-crossroad-0230`, un clasificador multi-etiqueta que, para cada recorte de persona, emite ocho valores binarios en la capa de salida `453`: `is_male`, `has_bag`, `has_backpack`, `has_hat`, `has_longsleeves`, `has_longpants`, `has_longhair` y `has_coat_jacket`. Cada atributo se umbraliza y se compara con la consulta del operador; solo se dibuja caja verde sobre las personas que satisfacen todos los atributos requeridos (los atributos omitidos en la consulta no se evaluan).
+El pipeline encadena dos redes convolucionales de deteccion/clasificacion procedentes del Open Model Zoo. La primera, `person-detection-retail-0013`, localiza todas las personas de la escena y devuelve cajas delimitadoras con su confianza. La segunda, `person-attributes-recognition-crossroad-0230`, recibe cada recorte de persona y emite ocho salidas binarias (capa de salida "453") correspondientes a los atributos de apariencia. El sample aplica un umbral de confianza de deteccion de 0,6 y un umbral de presencia de atributo de 0,5, y conserva solo las personas que satisfacen todos los atributos requeridos en la consulta.
 
-No se dispone de informacion sobre el numero de tokens, composicion del dataset de entrenamiento, ni sobre si hubo RLHF/DPO (no aplica a este tipo de modelo). La model card no documenta detalles de entrenamiento de los modelos base; remite a las fichas del Open Model Zoo de cada componente. La innovacion tecnica destacable no esta en los modelos en si, sino en el patron de despliegue: exportacion y cuantizacion a FP16 mediante `export_and_quantize.sh`, ejecucion sobre OpenVINO Runtime con seleccion de dispositivo por cadena (`CPU`, `GPU`, `NPU`), e integracion con DLStreamer para procesamiento de video en streaming. El stack objetivo es una release candidate (DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0 dev), por lo que se trata de un entorno de desarrollo, no de una version estable.
+No se detallan en la informacion disponible los datos de entrenamiento (numero de imagenes, composicion del dataset, tecnicas de aumento) ni si hubo ajuste fino adicional. Los modelos base provienen de Caffe y PyTorch y se distribuyen como modelos OpenVINO IR en FP16. La innovacion practica del artefacto no esta en la arquitectura neuronal sino en el patron de busqueda por atributos: la consulta se expresa como un diccionario de Python en el que `True` exige el atributo, `False` exige su ausencia y la omision lo ignora, lo que permite construir filtros combinados sin reentrenar nada.
 
 ## Capacidades
 
-- Deteccion de personas en video frame a frame mediante `person-detection-retail-0013`.
-- Clasificacion de ocho atributos binarios de apariencia por persona detectada.
-- Busqueda por descripcion de atributos: consultas como `{"has_longhair": True}`, `{"is_male": True, "has_hat": True}` o `{"has_backpack": True}`, con semantica de requerir presencia (`True`), requerir ausencia (`False`) u omitir el atributo.
-- Filtrado booleano AND: solo se marcan las personas que cumplen todos los atributos solicitados.
-- Anotacion de resultados sobre el fotograma con mayor numero de coincidencias (caja verde por persona que cumple la consulta).
-- Ejecucion en CPU, GPU y NPU de Intel mediante OpenVINO, con precisiones FP32 y FP16.
-- Procesamiento de video con DLStreamer (muestreo de fotogramas, lectura de `test_video.mp4`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: no es un modelo de lenguaje.
-- No soporta vision generativa ni descripcion en lenguaje natural; la "consulta" es un diccionario de atributos predefinidos.
-- Capacidad multilingue: no aplica; las etiquetas de atributos estan en ingles.
+- Deteccion de personas en video con cajas delimitadoras y puntuacion de confianza.
+- Clasificacion de ocho atributos binarios de apariencia por persona detectada: genero, bolso, mochila, gorro, manga larga, pantalon largo, pelo largo y abrigo/chaqueta.
+- Busqueda por descripcion de atributos mediante consultas tipo diccionario (`{"has_longhair": True}`, `{"is_male": True, "has_hat": True}`).
+- Filtrado combinado: exige presencia (`True`), ausencia (`False`) o indiferencia (omision) de cada atributo.
+- Seleccion de fotogramas: el sample guarda el frame con mayor numero de personas coincidentes y dibuja caja verde sobre cada match.
+- Ejecucion en CPU, GPU integrada y NPU cambiando la cadena `device` en el codigo.
+- Integracion con DLStreamer para pipelines de video.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa ni audio: es un pipeline discriminativo de vision.
 
 ## Casos de uso
 
-- Busqueda de personas de interes en grabaciones: un operador introduce una descripcion de testigo ("hombre con mochila y sombrero") como `{"is_male": True, "has_backpack": True, "has_hat": True}` y la pipeline recorre el archivo de video marcando solo a quienes cumplen los tres atributos, reduciendo el visionado manual a los fotogramas candidatos.
-- Objetos perdidos: localizar a la persona que portaba una bolsa concreta consultando `{"has_bag": True}` sobre el intervalo temporal del incidente, y extraer el fotograma con mas coincidencias para revision humana.
-- Analitica de retail: contar compradores con rasgos de apariencia especificos (por ejemplo, `{"has_backpack": True}`) a lo largo del dia para segmentar trafico o dimensionar campañas, agregando los conteos por franja horaria.
-- Analitica de transporte publico: medir la proporcion de pasajeros con abrigo/chaqueta (`has_coat_jacket`) o manga larga (`has_longsleeves`) como proxy estacional, sobre el video de andenes o tornos.
-- Triaje operativo sobre archivos de camaras: aplicar la consulta a un lote de clips para generar una lista corta de candidatos antes de la revision manual, aprovechando que el coste por fotograma es bajo en CPU/NPU y el filtrado es explicable (atributo a atributo).
-- Despliegue en el borde sin GPU de datacenter: ejecutar la pipeline en equipos con CPU o NPU Intel en el propio emplazamiento (estacion, tienda, vagón), evitando enviar video a la nube y reduciendo requisitos de ancho de banda y de cumplimiento de retencion.
-- Prototipado de sistemas de videoanalitica: usar el sample `openvino_sample.py` como plantilla para encadenar deteccion + clasificacion de atributos en un pipeline DLStreamer propio, cambiando solo la cadena de dispositivo (`CPU`, `GPU`, `NPU`).
+- Busqueda de personas de interes en grabaciones: un operador introduce "hombre con mochila y gorro" y el pipeline recorre el archivo de video resaltando solo los fotogramas con coincidencias, lo que reduce el material a revision manual.
+- Objetos perdidos: localizar a la persona que portaba un bolso o mochila concreto en un intervalo de camaras, filtrando por `has_bag` o `has_backpack`.
+- Analitica de retail: contar compradores con rasgos de apariencia especificos (por ejemplo, con abrigo) a lo largo del tiempo para estudios de afluencia estacional.
+- Analitica de transporte publico: estimar el numero de pasajeros con mochila o pelo largo en una estacion, agregando detecciones por franja horaria.
+- Triaje operativo: reducir un archivo grande de camaras a una lista corta de clips candidatos antes de la revision humana, usando combinaciones de atributos como prefiltro.
+- Despliegue en edge sin GPU dedicada: ejecutar el pipeline en CPU o NPU de un equipo compacto gracias a OpenVINO, con FP16 para reducir latencia y memoria.
+- Prototipado de sistemas de videovigilancia: servir como referencia reproducible (script de descarga y sample incluidos) para validar una arquitectura de busqueda por atributos antes de invertir en modelos propietarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a una matriz de validacion de dispositivos (`DEVICE_SUPPORT_MATRIX.md`) con resultados medidos en CPU, GPU y NPU, pero no se incluyen cifras concretas de latencia ni throughput en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, mAP ni latencia para el pipeline ni para los modelos base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los modelos son ligeros (detector retail y clasificador de atributos de Open Model Zoo) y estan pensados para ejecucion en CPU/NPU, pero no se publican cifras de memoria.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica soporte de GPU Intel via OpenVINO. No se mencionan A100, H100 ni RTX 4090.
-- Cabe en consumer GPU: no aplica como requisito; el objetivo es CPU, GPU integrada y NPU de Intel. No se documenta soporte de GPUs de consumo NVIDIA.
-- Opciones de despliegue: OpenVINO Runtime (CPU, GPU, NPU), Intel DLStreamer 2026.3.0 RC1 para el pipeline de video, y el sample `openvino_sample.py` con OpenCV para lectura de video. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Requisitos de software: Python 3.11+, OpenVINO (ultima version), DLStreamer (ultima version), entorno virtual creado con `--system-site-packages`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. Los modelos son ligeros (detector retail y clasificador de atributos de Open Model Zoo) y se ejecutan en FP16; el repositorio reporta 0,0 GB, por lo que el peso en disco es minimo.
+- GPU recomendadas: no se especifican modelos concretos. El pipeline declara soporte para CPU, GPU y NPU mediante OpenVINO, lo que incluye GPUs integradas Intel.
+- Cabe en GPU de consumo: si, en el sentido de que no requiere GPU dedicada; esta pensado para CPU, iGPU y NPU. No se detallan modelos de GPU discretas validados.
+- Opciones de despliegue: runtime de OpenVINO, DLStreamer y el sample `openvino_sample.py`; el script `export_and_quantize.sh` descarga los modelos en FP16. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de pipeline).
+- Latencia y throughput: no disponibles. Dependen del dispositivo (CPU, GPU o NPU), de la resolucion del video y de los umbrales configurados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Atributos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Intel/appearance-based-search | Pipeline deteccion + atributos (OpenVINO) | no disponible | no aplica | 8 atributos binarios | MIT | Hugging Face + Open Model Zoo |
-| person-detection-retail-0013 (Open Model Zoo) | Detector de personas | no disponible | no aplica | solo deteccion | parte de Open Model Zoo | Open Model Zoo |
-| person-attributes-recognition-crossroad-0230 (Open Model Zoo) | Clasificador de atributos | no disponible | no aplica | 8 atributos binarios | parte de Open Model Zoo | Open Model Zoo |
-| Alternativas genericas de re-identificacion (p. ej. modelos de person re-ID) | Embeddings de apariencia | no disponible | no aplica | similitud con foto de referencia | variable | no disponible en la informacion proporcionada |
+| Modelo | Tipo | Atributos | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Intel/appearance-based-search | Pipeline deteccion + atributos (OpenVINO) | 8 atributos binarios | Video / imagen | MIT | Hugging Face, Open Model Zoo |
+| person-detection-retail-0013 (solo) | Detector de personas | Ninguno | Imagen | Open Model Zoo (ver terminos) | Open Model Zoo |
+| person-attributes-recognition-crossroad-0230 (solo) | Clasificador de atributos | 8 atributos binarios | Recorte de persona | Open Model Zoo (ver terminos) | Open Model Zoo |
+| Modelos de re-identificacion (ReID) | Embeddings de apariencia | No aplica (similitud) | Recorte de persona | variable | variable |
 
-La diferencia clave frente a un modelo de re-identificacion por embedding es que aqui no se compara contra una foto de referencia, sino contra una descripcion de atributos explicitos, lo que hace el resultado auditable atributo a atributo. No se dispone de datos de rendimiento comparado entre estas opciones.
+La comparativa se limita a los componentes del propio pipeline, ya que la informacion disponible no incluye otros modelos de busqueda por atributos con los que contrastar parametros, contexto o rendimiento. Los modelos de re-identificacion resuelven un problema distinto (comparar contra una referencia) y no se dispone de datos para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo ocho atributos binarios predefinidos: cualquier descripcion fuera de ese vocabulario (color de ropa, altura, complexión, calzado) no se puede consultar.
-- No es un modelo de lenguaje ni un VLM: no acepta consultas en lenguaje natural ni genera descripciones; la consulta debe ser un diccionario con las claves exactas.
-- Prevalencia limitada de etiquetas: atributos como `has_hat` o `has_coat_jacket` dependen del dominio de entrenamiento del clasificador base; no se documenta su precision por atributo.
-- Riesgo de falsos positivos y negativos en la deteccion (oclusiones, personas parcialmente visibles, escalas pequenas) y en la clasificacion de atributos (angulos de camara, iluminacion, resolucion del recorte).
-- Sesgos conocidos: no documentados en la model card; el atributo `is_male` es una clasificacion binaria de genero percibido, con los sesgos inherentes a esa categorizacion.
-- Advertencia de privacidad explicita: el reconocimiento de atributos de apariencia procesa datos biometricos-adyacentes; el despliegue debe cumplir GDPR, BIPA y normativa aplicable, con consentimiento y politicas de retencion adecuadas.
-- Stack en release candidate: DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0 dev no son versiones estables; no se recomienda para produccion sin validacion previa.
-- Licencia MIT: permite uso comercial, pero la licencia del codigo no exime del cumplimiento normativo sobre datos personales.
-- Idiomas: etiquetas y documentacion solo en ingles; no hay soporte multilingue.
-- Repositorio con muy poca traccion (18 descargas, 1 like) y sin benchmarks publicados en la informacion disponible; la madurez del ecosistema de soporte es limitada.
+- Solo ocho atributos binarios: la busqueda no cubre color de ropa, altura, edad, calzado ni otros rasgos; la granularidad es gruesa.
+- Atributos binarios y umbralizados: falsos positivos y negativos son probables en condiciones de oclusion, poca luz, angulos desfavorables o resolucion baja; los umbrales (0,6 deteccion, 0,5 atributo) son configurables pero no se documenta su calibracion.
+- Riesgo de sesgo: el atributo `is_male` y los rasgos de apariencia pueden reflejar sesgos del dataset de entrenamiento; no se documenta la composicion demografica de los datos.
+- Privacidad: la model card advierte explicitamente que el reconocimiento de atributos de apariencia procesa datos biometricamente adyacentes; el despliegue debe cumplir GDPR, BIPA y normativa aplicable, con consentimiento y politicas de retencion.
+- Uso comercial: la licencia del artefacto es MIT, pero los modelos base proceden del Open Model Zoo y deben verificarse sus terminos especificos antes de un uso en produccion.
+- Idioma: las etiquetas y la documentacion estan en ingles; no hay soporte multilingue.
+- No es un modelo generativo ni de lenguaje: no admite tool calling, agentes ni razonamiento; cualquier expectativa en ese sentido es erronea.
+- Documentacion incompleta: no hay benchmarks, datos de entrenamiento ni latencias publicadas, lo que dificulta una evaluacion cuantitativa previa al despliegue.
+- Validacion: la model card indica que la validacion previa uso el stack de desarrollo RC1; conviene reproducirla con la version estable de OpenVINO y DLStreamer.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Intel/appearance-based-search
+- Hugging Face: https://huggingface.co/Intel/appearance-based-search
+- Script de descarga y cuantizacion: https://huggingface.co/Intel/appearance-based-search/resolve/main/export_and_quantize.sh
 - person-detection-retail-0013 (OpenVINO docs): https://docs.openvino.ai/2024/omz_models_model_person_detection_retail_0013.html
 - person-attributes-recognition-crossroad-0230 (Open Model Zoo): https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/intel/person-attributes-recognition-crossroad-0230/README.md
-- Instalacion de OpenVINO: https://docs.openvino.ai/2026/get-started/install-openvino.html
-- Instalacion de Intel DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html
-- Open Model Zoo (repositorio): https://github.com/openvinotoolkit/open_model_zoo
-- Pagina oficial de Intel: https://www.intel.com/content/www/us/en/homepage.html
-- Centro de descargas de Intel: https://www.intel.fr/content/www/fr/fr/download-center/home.html
+- Open Model Zoo: https://github.com/openvinotoolkit/open_model_zoo
+- OpenVINO: https://docs.openvino.ai/
+- Intel (web corporativa): https://www.intel.com/content/www/us/en/homepage.html

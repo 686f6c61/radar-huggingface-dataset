@@ -2,96 +2,103 @@
 
 ## Resumen
 
-`mlx-d3-turbo-27B-4bit` es una conversión a 4 bits en formato MLX del modelo `vllm-sr/d3-turbo`, publicada por el usuario sergolsub para su ejecución en Apple Silicon mediante la librería `mlx_lm`. No se trata de un modelo de chat generativo al uso: la model card describe una interfaz `decide()` orientada a la toma de decisiones estructuradas sobre texto de entrada, con tipos de salida específicos (`noul`, `choice`, `score`, `box`), lo que sugiere un modelo con cabeceras de decisión especializadas en lugar de generación libre de tokens.
+`mlx-d3-turbo-27B-4bit` es una conversión cuantizada a 4 bits en formato MLX del modelo `vllm-sr/d3-turbo`, publicada por el usuario sergolsub para su ejecución en Apple Silicon mediante la librería `mlx_lm`. No se trata de un modelo de chat generativo al uso: la model card describe una interfaz `decide()` orientada a la toma de decisiones estructuradas sobre texto, con tipos de salida específicos (`noul`, `choice`, `score`, `box`). El modelo tiene 26.085.330.160 parámetros totales (aproximadamente 26,1 mil millones) y ocupa 14,87 GB en disco tras la cuantización.
 
-El nombre del repositorio indica 27B parámetros, aunque la model card no confirma el dato de forma explícita ni detalla la arquitectura interna. La conversión parte de una cuantización previa a 8 bits del mismo autor, que se de-cuantiza y re-cuantiza a 4 bits afines con el mismo tamaño de grupo, sin reentrenamiento ni cambios arquitectónicos.
+La relevancia de esta ficha reside en que ejemplifica un patrón creciente: adaptaciones de pesos de gran tamaño a cuantización de 4 bits para hardware de consumo (en este caso, un Mac mini M4 Pro con 48 GB de memoria unificada), con métricas de calidad publicadas por el autor. El modelo base pertenece a la familia `qwen3_5` según los tags de Hugging Face, aunque la model card no detalla la arquitectura interna más allá de la etiqueta.
 
-La relevancia práctica es acotada: se publicó el 22 de noviembre de 2026, no acumula descargas ni likes, y su utilidad se limita a entornos macOS con chip M-series donde se quiera evaluar un pipeline de decisión local. La licencia Apache 2.0 heredada del modelo original facilita el uso comercial, pero la ausencia de benchmarks publicados frente a alternativas y de documentación sobre el entrenamiento limita seriamente su adopción en producción.
+La licencia es Apache 2.0, heredada de los pesos originales, y el repositorio incluye código de carga personalizado (`d3_mlx.py`), configuración de decisión y checksums SHA-256 de todos los ficheros. La información disponible es limitada en cuanto a datos de entrenamiento, idiomas y benchmarks convencionales; esta ficha lo refleja explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `vllm-sr/d3-turbo`; la model card no especifica transformer, MoE ni híbrida) |
-| Parametros totales | 27B (según el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (familia `qwen3_5` según tags; detalles no disponibles) |
+| Parametros totales | 26.085.330.160 (≈26,1 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afín (MLX), derivada de una conversión previa a 8 bits; mismo tamaño de grupo |
+| Tipos de cuantizacion | 4 bits (MLX, cuantización afín con group size; derivada de una conversión previa a 8 bits) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo original; prevalece el LICENSE del repositorio upstream en caso de conflicto) |
-| Formato de pesos | safetensors en layout MLX, más `config.json`, tokenizer, `chat_template.jinja`, `*_mlx.py`, `decision_config.json`, `joint_config.json` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (25 shards, layout MLX) + `readout.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base `vllm-sr/d3-turbo`. Los artefactos publicados (`decision_config.json`, `joint_config.json`, módulo `d3_mlx.py`) apuntan a un modelo con cabeceras de decisión y posiblemente una cabeza conjunta, pero no se detalla si se trata de un transformer denso, un MoE o una arquitectura híbrida. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La model card no describe la arquitectura interna del modelo base más allá de la etiqueta `qwen3_5` en los tags de Hugging Face. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Tampoco se documenta si el modelo base incorpora innovaciones como atención lineal, decodificación especulativa o mezcla de expertos.
 
-Lo único verificable sobre el proceso es la conversión: los pesos originales se cuantizaron primero a 8 bits en MLX y después se re-cuantizaron a 4 bits afines manteniendo el tamaño de grupo, sin reentrenamiento ni modificaciones de arquitectura. La model card indica que la evaluación se realizó contra el modelo original, pero no publica la metodología completa ni los resultados del modelo de referencia para comparar la pérdida de calidad introducida por la cuantización a 4 bits.
+Lo que sí está documentado es el proceso de cuantización: los pesos 4 bits se obtuvieron a partir de una conversión previa a 8 bits del mismo autor (dequantize → requantize afín a 4 bits, manteniendo el mismo group size). No hubo reentrenamiento ni cambios de arquitectura. El repositorio incluye ficheros de "glue" para inferencia con cabezas de decisión (`d3_mlx.py`, `decision_config.json`, `joint_config.json`), lo que sugiere que el modelo base incorpora una o varias cabezas específicas para tareas de decisión estructurada. La interfaz pública `decide()` acepta un texto y un diccionario de preguntas tipadas, devolviendo respuestas estructuradas.
 
 ## Capacidades
 
-- Toma de decisiones estructuradas sobre texto: la API `decide(texto, especificación)` devuelve una salida por cada campo definido en la especificación.
-- Salidas de tipo `noul`: respuesta booleana o de intención (por ejemplo, "¿el cliente quiere un reembolso?").
-- Salidas de tipo `choice`: clasificación entre categorías definidas con criterios y descripciones (por ejemplo, asignación a equipos de soporte).
-- Salidas de tipo `score`: puntuación ordinal sobre una lista de criterios (por ejemplo, severidad de un incidente).
-- Salidas de tipo `box`: localización de objetos en texto descriptivo (detección referida en lenguaje natural, como localizar una señal de stop en una escena descrita).
-- Procesamiento de varias tareas por llamada independiente: cada pregunta se pasa como objeto separado, lo que permite encadenar decisiones heterogéneas.
-- No se documenta soporte de tool calling, function calling genérico, agentes multi-paso, modo thinking, visión real ni audio.
-- Capacidades multilingües: no disponibles; la model card no especifica idiomas.
+- Toma de decisiones estructuradas sobre texto libre mediante la interfaz `decide()`, con cuatro tipos de salida documentados:
+  - `noul`: respuesta booleana/sí-no (p. ej., "¿el cliente quiere un reembolso?").
+  - `choice`: selección entre criterios con etiqueta y descripción (p. ej., asignar a un equipo).
+  - `score`: puntuación ordinal sobre una lista de criterios (p. ej., severidad).
+  - `box`: localización de un objeto descrito en texto, devolviendo coordenadas (detección grounded por lenguaje).
+- Procesamiento de texto de tickets, incidencias y descripciones para clasificación y enrutamiento.
+- Capacidad de grounding visual por descripción textual (tipo `box`), aunque no se documenta si el modelo procesa imágenes directamente o solo texto.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo thinking ni generación de texto libre conversacional.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: usar `decide()` con salidas de tipo `choice` para enrutar incidencias entre equipos (facturación, envíos, técnico) a partir del texto del cliente; encaja porque el modelo está diseñado específicamente para clasificación con criterios explícitos.
-- Detección de intención de reembolso: consultas de tipo `noul` sobre el mensaje del cliente para decidir si solicita devolución; útil en flujos de atención al cliente donde se necesita una señal binaria fiable antes de escalar a un humano.
-- Priorización de incidencias: salidas de tipo `score` con criterios ordinales (cosmético, molesto, bloqueante) para ordenar la cola de un equipo de operaciones; el modelo devuelve una etiqueta directamente consumible por un sistema de tickets.
-- Moderación o verificación de contenido descrito: uso de salidas `box` para localizar entidades u objetos mencionados en descripciones textuales, útil en pipelines de anotación asistida o revisión de catálogos.
-- Automatización de decisiones en local para privacidad: al ejecutarse con MLX en Apple Silicon, permite procesar texto sensible (mensajes de clientes, descripciones internas) sin enviar datos a la nube, lo que encaja en entornos con requisitos de confidencialidad.
-- Prototipado de asistentes de decisión en macOS: desarrolladores que quieran validar un pipeline de decisión estructurada antes de desplegarlo en servidores pueden usar esta conversión 4 bits en un Mac mini M4 Pro, con carga en 7,54 s y 15,79 GB de memoria pico según la model card.
-- Evaluación comparativa de cuantización: útil para medir la degradación de precisión al pasar de 8 a 4 bits en tareas de decisión, ya que la model card reporta métricas propias (accuracy 84,4 %, noul 85,0 %, choice 84,0 %, score 84,0 %, PPL de calibración 2,075).
+- **Enrutamiento de tickets de soporte**: clasificar una incidencia entrante en equipos (facturación, envíos, técnico) usando `choice` con criterios etiquetados. El modelo devuelve la etiqueta y la decisión es directamente accionable en un pipeline de ticketing.
+- **Detección de intención de reembolso**: aplicar `noul` sobre el texto del cliente para decidir si solicita reembolso, como paso previo a un flujo automatizado de atención al cliente.
+- **Priorización de incidencias**: usar `score` con criterios ordinales (cosmético, molesto, bloqueante) para asignar severidad y ordenar la cola de trabajo de un equipo de soporte.
+- **Grounding de objetos descritos en lenguaje natural**: emplear `box` para localizar un objeto descrito en una escena (p. ej., "la señal de stop detrás del banco"), útil en pipelines de anotación o verificación visual asistida.
+- **Triaje en entornos con recursos limitados**: desplegar en un Mac mini M4 Pro con 48 GB para prototipado local sin GPU dedicada, gracias a los 15,79 GB de memoria pico y 7,54 s de carga medidos.
+- **Evaluación de calidad de cuantización en producción**: usar las métricas publicadas (accuracy 84,4 %, PPL 2,075, KL 8-bit→4-bit media 2,19e-02) como referencia para decidir si la pérdida de calidad respecto a 8 bits es aceptable en un flujo concreto.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas internas de la evaluación propia del autor sobre la conversión 4 bits, sin comparación con otros modelos ni con el modelo original en la misma tabla:
+Los únicos datos publicados son los de la evaluación propia del autor sobre un conjunto no especificado, comparando las versiones 8 bits y 4 bits (la versión bf16 original no fue medida). No hay resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar.
 
-| Metrica | Valor (MLX 4-bit) |
-|---|---|
-| Accuracy | 84,4 % |
-| noul | 85,0 % |
-| choice | 84,0 % |
-| score | 84,0 % |
-| Perplejidad de calibración | 2,075 |
-| Latencia mediana de decisión | 2119 ms |
-| Decisiones cortas sostenidas | 0,72 por segundo |
-| Tamaño en disco | 14,87 GB |
-| Tiempo de carga | 7,54 s |
-| Memoria residente pico | 15,79 GB |
+| Version | Accuracy | noul | choice | score | PPL | Disco | Latencia mediana |
+|---|---|---|---|---|---|---|---|
+| 8 bits | 87,8 % | 95,0 % | 84,0 % | 80,0 % | 2,060 | 27,85 GB | 2461 ms |
+| 4 bits | 84,4 % | 85,0 % | 84,0 % | 84,0 % | 2,075 | 14,87 GB | 2119 ms |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Divergencia de salida (KL sobre probabilidades de decisión, en nats):
+
+| Par | Filas | Media | p95 | Máx |
+|---|---|---|---|---|
+| 8 bits → 4 bits | 100 | 2,19e-02 | 9,20e-02 | 2,05e-01 |
+| original → 8 bits | — | no registrado | — | — |
+| original → 4 bits | — | no registrado | — | — |
+
+Mediciones en Mac mini M4 Pro 48 GB: carga 7,54 s, memoria residente pico 15,79 GB, latencia mediana de decisión 2119 ms, throughput sostenido 0,72 decisiones cortas/s.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 15,79 GB de memoria residente pico medida en un Mac mini M4 Pro de 48 GB; en disco ocupa 14,87 GB.
-- Hardware de referencia: Apple Silicon (Mac mini M4 Pro con 48 GB). No se documenta soporte para GPU NVIDIA ni CUDA.
-- Cabe en equipos consumer Apple con al menos 24-32 GB de memoria unificada, aunque no se han publicado mediciones en configuraciones inferiores a 48 GB.
-- Despliegue: exclusivamente mediante `mlx_lm` y el cargador `d3_mlx.py` incluido en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 2119 ms por decisión y 0,72 decisiones cortas por segundo en el hardware de referencia; no hay datos para otros equipos.
+- **VRAM/memoria**: 15,79 GB de memoria residente pico medida en Mac mini M4 Pro 48 GB; el repo ocupa 14,87 GB en disco.
+- **GPU recomendadas**: Apple Silicon con memoria unificada suficiente (el autor valida M4 Pro de 48 GB). No hay datos para GPU NVIDIA/AMD.
+- **Consumer GPU**: no se documenta soporte en GPU de consumo tipo RTX 4090; el formato es MLX, específico de Apple Silicon.
+- **Despliegue**: `mlx_lm` con carga personalizada vía `d3_mlx.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato MLX no es directamente compatible con ellos).
+- **Latencia y throughput**: mediana de 2119 ms por decisión y 0,72 decisiones cortas/s sostenidas en el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de decisión estructurada o conversiones MLX 4 bits de modelos de 27B), ni datos de rendimiento frente a alternativas.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| `sergolsub/mlx-d3-turbo-27B-4bit` | ≈26,1 B | no disponible | MLX 4 bits | Apache 2.0 | Conversión 4 bits; interfaz `decide()` |
+| `sergolsub/d3-turbo-27B-MLX-8bit` | ≈26,1 B | no disponible | MLX 8 bits | Apache 2.0 | Misma base, mayor calidad (87,8 % accuracy), 27,85 GB |
+| `vllm-sr/d3-turbo` (upstream) | ≈26,1 B | no disponible | bf16 | Apache 2.0 | Pesos originales; sin métricas publicadas en esta ficha |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría (toma de decisiones estructuradas) ni de sus métricas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la arquitectura, el contexto máximo ni los idiomas, lo que impide evaluar su idoneidad para casos distintos a los ejemplos mostrados.
-- No hay benchmarks estándar publicados; las métricas reportadas son internas del autor y no permiten comparación objetiva con otros modelos.
-- La interfaz no es de generación libre: solo expone `decide()` con tipos de salida predefinidos, lo que limita su uso a tareas de clasificación, puntuación y localización descritas.
-- La cuantización a 4 bits introduce pérdida de precisión respecto al modelo original; la model card no publica la comparación directa con los pesos de referencia.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero prevalece el LICENSE del repositorio upstream `vllm-sr/d3-turbo` en caso de conflicto; conviene revisarlo antes de desplegar.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso en producción ni mantenimiento activo.
-- Dependencia de Apple Silicon y `mlx_lm`: no es portable a entornos CUDA sin reconversión.
-- La fecha de creación (noviembre de 2026) y la ausencia de pipeline declarado en Hugging Face dificultan verificar el origen y la calidad del modelo base.
+- La model card no documenta sesgos conocidos, composición del dataset de entrenamiento ni evaluaciones de seguridad.
+- Riesgo de alucinación no cuantificado; las métricas publicadas son de accuracy sobre un conjunto propio no descrito.
+- No se especifican idiomas soportados; el uso en castellano no está validado.
+- La ventana de contexto no está disponible, lo que impide planificar el tamaño máximo de entrada en producción.
+- El modelo está diseñado para decisiones estructuradas, no para generación de texto libre ni conversación; usarlo fuera de ese dominio no está respaldado por la documentación.
+- La licencia Apache 2.0 se hereda del upstream; ante conflicto, prevalece la del repositorio original `vllm-sr/d3-turbo`.
+- El formato MLX limita el despliegue a Apple Silicon; no hay soporte documentado para CUDA, ROCm ni CPU genérica.
+- La versión 4 bits pierde calidad respecto a 8 bits (accuracy 87,8 % → 84,4 %; `noul` 95,0 % → 85,0 %), con una KL media de 2,19e-02 nats frente a la versión 8 bits.
+- No se registró la KL frente a los pesos bf16 originales, por lo que la pérdida total de calidad respecto al modelo base no está cuantificada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sergolsub/mlx-d3-turbo-27B-4bit
-- Modelo base: https://huggingface.co/vllm-sr/d3-turbo
+- Modelo base (upstream): https://huggingface.co/vllm-sr/d3-turbo
+- Conversión 8 bits del mismo autor: https://huggingface.co/sergolsub/d3-turbo-27B-MLX-8bit

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LLaDA-MoE-7B-A1B-Base-GGUF",
+  "slug": "mradermacher-llada-moe-7b-a1b-base-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LLaDA-MoE-7B-A1B-Base-GGUF",
+  "created_at": "2025-09-17T08:39:30.000Z",
+  "updated_at": "2026-12-06T02:37:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "dllm",
+    "diffusion",
+    "llm",
+    "text_generation",
+    "en",
+    "base_model:inclusionAI/LLaDA-MoE-7B-A1B-Base",
+    "base_model:quantized:inclusionAI/LLaDA-MoE-7B-A1B-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 277,
+  "trending_score": 0,
+  "parameters": 7356880896,
+  "parameters_human": "7.36B",
+  "storage_bytes": 65458112768,
+  "storage_human": "65.5 GB",
+  "context_length": 8192,
+  "base_model": "inclusionAI/LLaDA-MoE-7B-A1B-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

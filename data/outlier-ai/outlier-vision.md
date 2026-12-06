@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Outlier-Vision es un modelo multimodal de la familia Outlier, desarrollado por Outlier-Ai (vinculado a la plataforma de anotacion y entrenamiento con expertos humanos Outlier AI, parte de Scale AI). Se distribuye como artefacto de investigacion en formato MLX, optimizado para inferencia local en Apple Silicon (M1 a M4), e integra una torre de vision, un codificador de audio y soporte de video sobre una base de tipo Qwen3.5 MoE. El repositorio tiene 35.107.181.936 parametros totales en safetensors y un tamano de 20,4 GB, lo que sugiere pesos cuantizados a 4 bits.
+Outlier-Vision es un checkpoint de investigación publicado por Outlier-Ai bajo licencia Apache 2.0. Se distribuye en formato MLX (safetensors) y está pensado para ejecutarse en Apple Silicon (macOS). El repositorio contiene 35.107.181.936 parámetros totales y ocupa 20,4 GB, lo que sugiere una cuantización de 4 bits. La etiqueta de arquitectura del repositorio es `qwen3_5_moe`, lo que indica una arquitectura Mixture of Experts derivada de la familia Qwen3.5, aunque no se especifican los parámetros activos.
 
-La relevancia del modelo radica en su propuesta de despliegue totalmente local y offline en Mac: vision, audio y video en un unico modelo con contexto declarado de 256K tokens, sin depender de servicios en la nube. No obstante, la propia model card marca este repositorio como superseded: es un artefacto de una linea anterior de Outlier, conservado por reproducibilidad, y no la descarga recomendada. El tier multimodal vigente es Outlier Vision 35B-A3B, al que este repositorio redirige.
+La model card es explícita: se trata de un artefacto de investigación de una línea anterior de Outlier, preservado por reproducibilidad y referencia histórica, y ya no es la descarga recomendada. El propio autor lo marca como "superseded" y redirige a su línea actual (Nano 4B, Lite 9B, Quick 26B, Core 27B y Vision 35B-A3B). No se ha publicado información sobre el dataset de entrenamiento, el número de tokens, el proceso de alineación ni los idiomas soportados.
 
-La informacion publica disponible es escasa y parcialmente contradictoria: la model card no documenta el entrenamiento, los datos ni los benchmarks, y algunos datos tecnicos provienen solo de resultados de busqueda. Todo dato no confirmado se marca como no disponible.
+Por tanto, esta ficha documenta lo que se puede verificar del repositorio y advierte de que cualquier dato de rendimiento o capacidad no está respaldado por la información disponible. Es relevante ahora únicamente como referencia histórica o para experimentación en Mac, no como base para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5MoeForConditionalGeneration (MoE) con torre de vision, codificador de audio y soporte de video |
+| Arquitectura | Mixture of Experts (etiqueta `qwen3_5_moe`); detalles no disponibles |
 | Parametros totales | 35.107.181.936 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 256K tokens (segun resultado de busqueda; no confirmado en la model card) |
-| Tipos de cuantizacion | 4-bit (tag `4-bit`; pesos MLX) |
-| Idiomas soportados | 13 idiomas (segun metadatos de la pagina de HF); lista concreta no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (según etiqueta del repo y tamano de 20,4 GB); otras no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer con mezcla de expertos (MoE) de la familia Qwen3.5, envuelta en una clase condicional para generacion multimodal que anade una torre de vision, un codificador de audio y procesamiento de video. Los pesos estan empaquetados para MLX, el framework de Apple para ejecucion en Metal sobre chips de la serie M, con cuantizacion a 4 bits.
+La única información verificable es la etiqueta `qwen3_5_moe`, que apunta a una arquitectura transformer con capas Mixture of Experts heredada de la familia Qwen3.5. El número de parámetros totales (35,1 mil millones) y el tamano del repositorio (20,4 GB) son coherentes con una cuantización de 4 bits para ejecución en Apple Silicon mediante MLX. No se dispone de datos sobre el número de expertos, el número de parámetros activos por token, la longitud de contexto nativa ni la composición del dataset de entrenamiento.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La model card indica explicitamente que se trata de un artefacto de investigacion o preview que puede contener adaptadores, overlays o variantes de cuantizacion experimentales que no llegaron al producto final, y que cualquier afirmacion tecnica de revisiones anteriores de la tarjeta debe considerarse provisional.
+La model card indica que el artefacto puede contener adaptadores experimentales, overlays o variantes de cuantización que no llegaron al producto final, y que cualquier afirmación técnica de revisiones anteriores de la tarjeta debe considerarse provisional. No hay información sobre RLHF, DPO, decodificación especulativa ni otras innovaciones de inferencia.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tags `chat`, `conversational`).
-- Vision: respuesta a preguntas visuales (pipeline declarado Visual Question Answering) e image-to-text.
-- Audio: codificador de audio integrado para comprension de entrada de voz.
-- Video: soporte de comprension de video segun la descripcion del modelo.
-- Capacidades multilingues: 13 idiomas declarados en los metadatos.
-- Ejecucion local y offline en Apple Silicon (M1, M2, M3, M4) mediante MLX y Metal.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento: capacidad esperable por su linaje Qwen3.5, pero no verificada en la información disponible.
+- Procesamiento multimodal: el nombre "Vision" sugiere entrada de imagen, aunque la model card no documenta el encoder visual ni las resoluciones soportadas.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible.
+- Ejecución local en Apple Silicon mediante MLX: confirmado por las etiquetas y la librería del repositorio.
 
 ## Casos de uso
 
-- Asistente visual local en Mac: analisis de capturas de pantalla, documentos escaneados o fotografias sin enviar datos a la nube, aprovechando la ejecucion offline sobre Metal y el contexto largo para mantener el hilo de la conversacion.
-- Transcripcion y analisis de reuniones: el codificador de audio permite procesar la entrada de voz y combinarla con texto en una misma sesion, util para resumenes locales en entornos con requisitos de privacidad.
-- Analisis de video para revision de contenido: comprension de clips y extraccion de descripciones o etiquetas en flujos de trabajo de edicion o moderacion que se ejecutan en el propio equipo.
-- Accesibilidad: descripcion de imagenes y contenido audiovisual en tiempo real para usuarios con discapacidad visual, sin dependencia de conectividad.
-- Procesamiento de documentos con contexto largo: ingesta de documentacion extensa junto con imagenes de diagramas o tablas, apoyandose en la ventana de 256K tokens declarada.
-- Prototipado e investigacion en multimodalidad: al ser un artefacto de investigacion con licencia Apache 2.0, sirve para experimentar con arquitecturas MoE multimodales en hardware de consumo Apple antes de migrar al tier vigente (Outlier Vision 35B-A3B).
-- Automatizacion de catalogos de producto: generacion de descripciones y metadatos a partir de imagenes de producto en lotes locales.
+- Experimentación con MLX en Mac: el modelo se puede cargar con la librería `mlx` en un equipo Apple Silicon para probar la arquitectura MoE cuantizada a 4 bits, gracias a su formato nativo y a su tamano de 20,4 GB.
+- Reproducibilidad de investigación: útil para replicar experimentos de la línea anterior de Outlier, ya que el autor preserva el checkpoint explícitamente con ese fin.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de la cuantización 4 bits en un MoE de 35B sobre hardware Apple.
+- Pruebas de pipelines multimodales en local: si el checkpoint incluye el encoder visual, permite validar flujos de imagen-texto sin depender de la nube, aunque la capacidad no está documentada.
+- Docencia y formación: adecuado para demostrar el despliegue de modelos MoE en macOS con MLX en entornos controlados.
+- Archivado histórico: conserva un artefacto que ya no se distribuye en la app de Outlier y que puede ser citado en publicaciones sobre la evolución de la línea de modelos.
+
+No se recomienda su uso en producción, atención al cliente, generación de código crítica ni tareas que requieran garantías de calidad, al no existir benchmarks ni documentación de alineación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tabla de evaluacion (solo una referencia generica a "Eval Results (legacy)" en los metadatos de la pagina, sin cifras accesibles), y los resultados de busqueda no aportan numeros verificables.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que los números de experimentos internos no corresponden a las pruebas de release y no los incluye.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio ocupa 20,4 GB en pesos de 4 bits, por lo que se requiere al menos ese margen de memoria unificada mas el overhead de contexto y del runtime MLX; no se dispone de cifras oficiales.
-- GPU recomendadas: no aplica GPU discreta; el modelo esta pensado para Apple Silicon (M1, M2, M3, M4) con Metal. No se documenta soporte para A100, H100 o RTX 4090.
-- Cabe en hardware de consumo: si, en Macs con memoria unificada suficiente (orientativamente 24-32 GB o mas), aunque el dato exacto no esta publicado.
-- Opciones de despliegue: MLX (libreria declarada) y la aplicacion de escritorio Outlier para Mac; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/unified memory estimada: al menos 20,4 GB solo para los pesos en 4 bits; con overhead de ejecución conviene disponer de 24 GB o más de memoria unificada.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (familias M2 Pro/Max, M3 Pro/Max, M4 Pro/Max); no está pensado para CUDA.
+- Cabe en GPU de consumo: sí, en Mac con 24 GB o más de memoria unificada; no se documenta soporte para GPUs NVIDIA de consumo.
+- Opciones de despliegue: librería `mlx` (MLX); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
-|---|---|---|---|---|---|
-| Outlier-Vision (este repo) | 35,1B totales | 256K (no confirmado) | MLX 4-bit | Apache 2.0 | Superseded, artefacto de investigacion |
-| Outlier Vision 35B-A3B | no disponible | no disponible | MLX 4-bit | no disponible | Tier multimodal vigente |
-| Outlier Core 27B | no disponible | no disponible | MLX 4-bit | no disponible | Tier por defecto vigente |
-| Outlier Nano 4B | no disponible | no disponible | MLX 4-bit | no disponible | Tier de entrada vigente |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Outlier-Vision (este repo) | 35,1B totales | no disponible | Apache 2.0 | Hugging Face, formato MLX 4 bits |
+| Outlier Vision 35B-A3B | 35B (A3B) | no disponible | no disponible | Hugging Face, sucesor recomendado por el autor |
+| Outlier Core 27B | 27B | no disponible | no disponible | Hugging Face, tier por defecto actual |
+| Qwen3-Coder-30B-A3B | 30B (A3B) | no disponible | no disponible | Hugging Face, variante MLX 4 bits en el mismo perfil |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos alternativos para una comparacion cuantitativa.
+La comparación se limita a parametros y disponibilidad porque no hay benchmarks publicados para este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Repositorio marcado como superseded y archivado: no es la descarga recomendada ni esta pensado para produccion; el autor redirige a Outlier Vision 35B-A3B.
-- Artefacto de investigacion: puede contener adaptadores u overlays experimentales no validados en el producto final.
-- Documentacion tecnica incompleta: sin datos de entrenamiento, benchmarks, parametros activos ni lista de idiomas.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluacion publicada que lo cuantifique.
-- Sesgos: no documentados en la informacion disponible.
-- Limitaciones de plataforma: disenado para MLX/Apple Silicon; no hay rutas de despliegue documentadas para CUDA u otras plataformas.
-- Licencia Apache 2.0: permite uso comercial, pero el estado de artefacto de investigacion desaconseja su uso en produccion sin validacion propia.
-- Trazabilidad dudosa: parte de las capacidades (audio, video, contexto de 256K) proviene solo de resultados de busqueda y no de la model card oficial.
+- Checkpoint obsoleto: el autor lo marca como "superseded" y recomienda la línea actual; no debe usarse como descarga por defecto.
+- Sin benchmarks: no hay resultados verificados de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales.
+- Sin documentación de alineación: no se especifica RLHF, DPO ni filtros de seguridad, por lo que el riesgo de alucinación y de respuestas inadecuadas no está acotado.
+- Idiomas no documentados: no se puede garantizar calidad en castellano ni en otros idiomas.
+- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo.
+- Sesgos: no documentados; al no conocerse el dataset, no es posible evaluar sesgos de género, etnia o dominio.
+- Licencia Apache 2.0: permite uso comercial, pero el autor desaconseja su uso en producción y no ofrece garantías.
+- Restricción de plataforma: el formato MLX limita su despliegue a Apple Silicon; no es portable a CUDA sin conversión.
+- Artefacto experimental: puede contener adaptadores u overlays no graduados, según advierte la propia model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Vision
-- README del repositorio: https://huggingface.co/Outlier-Ai/Outlier-Vision/blob/main/README.md
-- Sitio del producto: https://outlier.host/
-- Tier vigente Outlier Vision 35B-A3B: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
-- Outlier Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B (MLX): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Qwen3-Coder-30B-A3B (MLX): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-- Plataforma Outlier AI: https://outlier.ai/
-- Sobre Outlier AI: https://outlier.ai/about-us
+- Repositorio en Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Vision
+- Sucesor multimodal recomendado: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
+- Tier por defecto actual: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Tier de entrada: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Tier Lite: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+- Tier Quick: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+- Modelo de razonamiento popular en el mismo perfil: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+- Modelo de código popular en el mismo perfil: https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Sitio del autor: https://outlier.host/

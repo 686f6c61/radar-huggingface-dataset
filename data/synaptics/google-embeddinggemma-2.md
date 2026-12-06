@@ -2,127 +2,111 @@
 
 ## Resumen
 
-EmbeddingGemma-2 es un modelo de embeddings multimodal desarrollado por Google que proyecta texto, imagenes, video y audio en un unico espacio vectorial de 768 dimensiones, con soporte de representaciones Matryoshka que permiten truncar la salida a 768, 512, 256 o 128 dimensiones sin reentrenar. Esto permite comparar directamente una consulta de texto con fotogramas de video, imagenes o fragmentos de audio mediante similitud en el mismo espacio.
+EmbeddingGemma-2 es un modelo de embeddings multimodal desarrollado originalmente por Google que proyecta texto, imágenes, vídeo y audio en un unico espacio vectorial de 768 dimensiones, con soporte de truncamiento Matryoshka a 512, 256 o 128 dimensiones. La version publicada por Synaptics es una compilacion cuantizada del modelo base, optimizada especificamente para los procesadores de la serie Astra SL2610 con acelerador NPU Torq, y distribuida en formato de grafos compilados (`.vmfb`) mas pesos auxiliares en `.npy` y `.json`.
 
-La ficha que nos ocupa, `Synaptics/Google-EmbeddingGemma-2`, no es el modelo original de Google, sino una compilacion optimizada por Synaptics para sus procesadores de la serie Astra SL2610 con acelerador NPU Torq. El build incluye pesos cuantizados a 4 bits por bloques (tamano de bloque 32, procedentes de la exportacion `*_q4` de `onnx-community/embeddinggemma-2-ONNX`) con activaciones en bf16, y se distribuye como redes compiladas en formato VMFB listas para ejecutarse en la NPU, ademas de una variante bf16 en la rama `bf16` del repositorio.
+Esta ficha cubre la build de 8 bits (int8 con bloques de 32 y activaciones bf16), que es la recomendada por el autor y ocupa 2,3 GB en disco. Existen tambien ramas `q4` (1,1 GB, coseno 0,976 frente a fp32) y `bf16` (3,6 GB, la mas fiel al original). El modelo base subyacente es `google/embeddinggemma-2`, convertido a ONNX por `onnx-community` y posteriormente compilado por Torq para ejecutarse en la NPU del chip.
 
-Es relevante en el contexto actual de IA en el borde (edge AI): demuestra que un modelo de embeddings multimodal se puede ejecutar localmente en hardware de muy bajo consumo, con latencias de cientos de milisegundos a pocos segundos, y sin depender de GPU ni de servicios en la nube. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un artefacto de despliegue orientado a hardware especifico mas que un modelo de proposito general.
+La relevancia de esta publicacion es practica: demuestra que un modelo de embeddings multimodal puede ejecutarse en hardware de borde con latencias de 389 ms para una consulta de texto de 128 tokens y 2,7 s para una imagen de 384x384, con aceleraciones de entre 6,8x y 19,2x frente a la misma build en CPU. No es un modelo generativo ni un LLM: es un encoder de recuperacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base es `google/embeddinggemma-2`, arquitectura no detallada en la informacion proporcionada) |
+| Arquitectura | Encoder multimodal (texto + vision + audio) con cuerpo de texto transformer y encoders separados que proyectan a tokens suaves; compilado a grafos NPU Torq |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 128 y 512 tokens de texto (redes `text_body_s128` y `text_body_s512`); vision a 384x384 px; audio en ventanas de 1,4 / 2,8 / 5,6 / 11,2 s |
-| Tipos de cuantizacion | 4 bits por bloques (bloque 32) con activaciones bf16; variante bf16 completa en la rama `bf16` |
-| Idiomas soportados | no disponible |
-| Licencia | `gemma` |
-| Formato de pesos | VMFB (redes compiladas para NPU Torq), NPY (tabla de embeddings, filtros mel), JSON (tokenizer y config). No se distribuyen safetensors ni GGUF |
-
-Especificaciones adicionales:
-
-| Parametro | Valor |
-|---|---|
-| Dimension de salida | 768, con truncamiento Matryoshka a 512, 256 y 128 |
-| Modalidades de entrada | Texto, imagen, video, audio |
-| Hardware objetivo | Procesadores Synaptics Astra serie SL2610 con NPU Torq |
-| Libreria | `torq` |
-| Relacion con el modelo base | `quantized` sobre `google/embeddinggemma-2` y `onnx-community/embeddinggemma-2-ONNX` |
-| Tamano del repositorio | 4,9 GB |
-| Fecha de creacion | 2026-10-09 |
-| Fecha de actualizacion | 2026-10-09 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 o 512 tokens segun el cuerpo de texto empleado (`text_body_s128` / `text_body_s512`) |
+| Tipos de cuantizacion | int8 con bloque 32 y activaciones bf16 (build principal); q4 (rama `q4`); bf16 (rama `bf16`) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.vmfb` (grafos compilados para NPU), `.npy` (tabla de embeddings y front-end mel), `.json` (tokenizer, config, manifiesto); ONNX de origen en `onnx/` |
+| Dimension del embedding | 768 (Matryoshka: 768, 512, 256, 128) |
+| Modalidades de entrada | Texto, imagen, video (fotogramas), audio |
+| Tamano del repositorio | 12,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento. Se sabe que `google/embeddinggemma-2` es un modelo de embeddings multimodal que comparte espacio vectorial entre texto, imagen, video y audio, con soporte de representaciones Matryoshka en 768, 512, 256 y 128 dimensiones. No se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO.
+La arquitectura es un esquema de tres torres que converge en un unico espacio de embeddings. Los encoders de vision y audio convierten una imagen, un fotograma de video o un clip de sonido en tokens suaves dentro del espacio de embeddings del modelo de texto; el host los inserta en las posiciones reservadas de la secuencia de tokens y el cuerpo de texto procesa la secuencia completa para producir el vector final. El cuerpo de texto opera con ventanas de 128 tokens (consultas e imagenes) o 512 tokens (documentos, video y audios largos). El encoder de vision acepta entradas de 384x384 y las reduce a 64 tokens suaves; el encoder de audio trabaja sobre ventanas de 1,4, 2,8, 5,6 u 11,2 segundos.
 
-La innovacion tecnica de este build concreto reside en la compilacion y el empaquetado para NPU, no en el modelo en si. Synaptics divide el modelo en redes independientes con formas estaticas: un cuerpo de texto en dos longitudes (128 y 512 tokens), un codificador de vision que convierte una imagen o fotograma de 384x384 en 64 tokens suaves, y cuatro codificadores de audio para ventanas de 1,4, 2,8, 5,6 y 11,2 segundos. El front-end de audio (log-mel) y la tabla de embeddings de tokens se ejecutan en CPU, con la tabla mapeada en memoria. Las redes se distribuyen como VMFB con pesos cuantizados a 4 bits por bloques de 32 y activaciones bf16.
+Los detalles de entrenamiento del modelo base (numero de tokens, composicion del corpus, uso de RLHF o DPO, objetivos de contraste) no estan disponibles en la informacion proporcionada. Lo que si documenta el autor es el proceso de conversion: los grafos ONNX de `onnx-community/embeddinggemma-2-ONNX` se compilan con torq-tools a redes estaticas con formas fijas y memoria NPU reservada por red, y la tabla de embeddings de tokens se mantiene en CPU con mapeo de memoria para no consumir RAM de la NPU. La innovacion tecnica destacable no esta en el modelo sino en el despliegue: cuantizacion int8 por bloques con activaciones bf16 que conserva un coseno de 0,997 frente a fp32 sobre una biblioteca multimedia, y un pipeline de inferencia que reparte front-end (tokenizador, mel) en CPU y cuerpos neuronales en NPU.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales: proyecta texto, imagenes, video y audio en un unico espacio de 768 dimensiones.
-- Recuperacion cruzada entre modalidades: busqueda de imagen a partir de texto, de texto a partir de audio o de video a partir de una consulta textual.
-- Representaciones Matryoshka: permite truncar el vector a 512, 256 o 128 dimensiones para reducir memoria y coste de comparacion, manteniendo parte de la calidad semantica.
-- Procesamiento de video: el codificador de vision acepta fotogramas de 384x384 px y los resume en 64 tokens suaves por fotograma.
-- Procesamiento de audio: cuatro ventanas temporales (1,4 s, 2,8 s, 5,6 s y 11,2 s) cubren desde clips cortos hasta fragmentos de mas de diez segundos.
-- Ejecucion local en NPU: inferencia en el dispositivo sin acceso a red ni a GPU.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica; es un modelo de embeddings, no generativo.
-- Modo thinking: no aplica.
+- Generacion de embeddings de texto con dimensiones truncables (768, 512, 256, 128) para ajustar coste de almacenamiento y busqueda.
+- Embeddings de imagen: una imagen de 384x384 se convierte en 64 tokens suaves y se proyecta al mismo espacio que el texto.
+- Embeddings de video: procesamiento fotograma a fotograma mediante el encoder de vision, con el cuerpo de texto de 512 tokens para secuencias mas largas.
+- Embeddings de audio: ventanas de 1,4 a 11,2 segundos con front-end log-mel en CPU.
+- Recuperacion multimodal cruzada: una consulta de texto puede compararse directamente contra fotos, fotogramas o clips de sonido.
+- Busqueda sobre bibliotecas multimedia locales mediante similitud coseno.
+- No soporta tool calling ni function calling: es un encoder, no un modelo generativo.
+- No soporta razonamiento multi-paso ni modo thinking.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Busqueda multimodal en bibliotecas de medios: indexar un catalogo de fotos, videos y audios en vectores de 768 dimensiones y permitir consultas en lenguaje natural que devuelvan fotogramas o clips relevantes. El codificador de vision y los de audio generan las representaciones de cada modalidad en el propio dispositivo.
-- Deduplicacion y agrupamiento de contenido: calcular embeddings de cada archivo y agrupar por similitud coseno para detectar fotos repetidas, versiones recodificadas del mismo video o fragmentos de audio equivalentes, usando vectores truncados a 128 dimensiones para acelerar las comparaciones.
-- Recuperacion aumentada (RAG) multimodal en el borde: en dispositivos sin conectividad fiable, el modelo puede indexar y recuperar pasajes de texto y contenido visual localmente, con una latencia de 549 ms para consultas de hasta 128 tokens.
-- Moderacion y clasificacion de contenido en camaras y dispositivos IoT: comparar fotogramas o audio capturados con vectores de referencia de contenido prohibido, ejecutando el codificador de vision (3,31 s por fotograma) o el de audio (279 ms para ventanas de 1,4 s) en la NPU.
-- Sistemas de recomendacion de proximidad: en un kiosco o dispositivo domestico, sugerir contenido a partir de similitud entre una consulta de texto y un catalogo local de imagenes o audio, sin enviar datos a la nube.
-- Accesibilidad y descripcion de medios: emparejar descripciones textuales con video o audio para generar indices navegables o etiquetas alternativas, gracias al espacio vectorial compartido entre modalidades.
-- Analitica de audio industrial o ambiental: clasificar eventos sonoros por similitud con embeddings de referencia, usando ventanas de hasta 11,2 s (2,67 s de latencia) y un consumo de RAM de 227 MB.
-- Indizacion offline de archivos multimedia: procesar grandes volumenes de contenido en dispositivos de bajo consumo (las redes ocupan entre 87 MB y 196 MB en disco) y sincronizar despues los vectores resultantes.
+- Busqueda semantica en bibliotecas multimedia locales: indexar fotos, videos y audios con sus descripciones y consultar con texto, imagen o sonido; el demo `media_search.py` de torq-examples implementa exactamente este flujo sobre NPU.
+- Deduplicacion y agrupamiento de activos visuales en dispositivos de borde: comparar embeddings de imagenes de 384x384 (2,7 s por imagen en SL2619) para detectar duplicados sin enviar contenido a la nube.
+- Clasificacion y etiquetado automatico de audio corto: ventanas de 1,4 s procesadas en 302 ms permiten etiquetar clips de voz o sonido ambiente en tiempo casi real.
+- Recuperacion aumentada en asistentes embebidos: usar el cuerpo de texto de 128 tokens (389 ms) para recuperar pasajes relevantes de un corpus local antes de pasarlos a un LLM pequeno en el mismo dispositivo.
+- Moderacion y filtrado de contenido en el borde: precalcular embeddings de referencia y comparar entradas nuevas por similitud coseno para marcar contenido proximo a categorias conocidas.
+- Indexacion de archivos personales en dispositivos de almacenamiento domestico: el modelo cabe en 2,3 GB y consume entre 198 MB y 381 MB de RAM por red, lo que permite ejecutarlo en un procesador Astra SL2610 sin GPU dedicada.
+- Analisis de video por fotogramas: extraer fotogramas, proyectarlos con el encoder de vision y agrupar escenas por similitud usando el cuerpo de 512 tokens para los descriptores agregados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento facilitados son latencias y consumo de RAM medidos en un Synaptics SL2619, con una red por proceso:
+Rendimiento de la build de 8 bits en un Synaptics SL2619, tiempo por llamada tras un calentamiento, una red por proceso, comparado con ONNX Runtime 1.27 sobre los 2 nucleos de CPU de la placa con los mismos pesos:
 
-| Red | Latencia | RAM | Tamano de archivo |
-|---|---|---|---|
-| text S=128 | 549 ms | 122 MB | 87 MB |
-| text S=512 | 2825 ms | 140 MB | 103 MB |
-| vision 384x384 | 3310 ms | 157 MB | 122 MB |
-| audio 1,4 s | 279 ms | 210 MB | 180 MB |
-| audio 2,8 s | 600 ms | 211 MB | 181 MB |
-| audio 5,6 s | 1337 ms | 217 MB | 186 MB |
-| audio 11,2 s | 2670 ms | 227 MB | 196 MB |
+| Red | NPU | CPU (ONNX Runtime) | Aceleracion NPU | RAM | Tamano de fichero |
+|---|---|---|---|---|---|
+| text S=128 | 389 ms | 4774 ms | 12,3x | 198 MB | 165 MB |
+| text S=512 | 2185 ms | 17546 ms | 8,0x | 220 MB | 186 MB |
+| vision 384x384 | 2734 ms | 18612 ms | 6,8x | 330 MB | 303 MB |
+| audio 1,4 s | 302 ms | 5793 ms | 19,2x | 352 MB | 328 MB |
+| audio 2,8 s | 463 ms | 7859 ms | 17,0x | 355 MB | 331 MB |
+| audio 5,6 s | 935 ms | 12067 ms | 12,9x | 361 MB | 337 MB |
+| audio 11,2 s | 2041 ms | 20613 ms | 10,1x | 381 MB | 357 MB |
 
-Segun la model card, ONNX Runtime con los mismos pesos de 4 bits sobre la CPU de la placa (2 hilos) resulta entre 5,9 y 11,3 veces mas lento: 3,7 s para texto S=128, 21,6 s para vision y 23,3 s para audio de 11,2 s.
+Extremo a extremo: una consulta de texto tarda 0,39 s, una imagen 3,1 s (vision mas texto), un sonido de 0,7 a 1,3 s y un sonido de 11 s unos 4,2 s. Calidad de la cuantizacion: coseno de 0,997 frente a fp32 para la build de 8 bits y 0,976 para la de 4 bits, medidas sobre una biblioteca multimedia. No se han publicado resultados de benchmarks de recuperacion (MTEB, ImageNet, AudioCaps u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica. El modelo no esta pensado para GPU; se ejecuta en la NPU Torq de los procesadores Synaptics Astra serie SL2610.
-- GPU recomendadas: no disponible. No se documenta ningun despliegue en GPU.
-- Cabe en GPU de consumo: no aplica segun la informacion disponible.
-- Memoria: entre 122 MB y 227 MB de RAM por red, segun la modalidad y la longitud de entrada; los archivos VMFB ocupan entre 87 MB y 196 MB, y el repositorio completo pesa 4,9 GB.
-- CPU: el front-end de audio (log-mel) y la tabla de embeddings de tokens se ejecutan en CPU con la tabla mapeada en memoria. Como referencia, ONNX Runtime con estos pesos en CPU de 2 hilos es entre 5,9 y 11,3 veces mas lento que la NPU.
-- Opciones de despliegue: VMFB sobre NPU Torq mediante la libreria `torq`; los ejemplos y demos estan en el repositorio `synaptics-torq/torq-examples`, bajo `Google/Google-EmbeddingGemma-2`, y se instalan con `python setup_demos.py Google-EmbeddingGemma-2`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencias de 549 ms (texto, 128 tokens), 2825 ms (texto, 512 tokens), 3310 ms (vision 384x384), 279 ms (audio 1,4 s), 600 ms (audio 2,8 s), 1337 ms (audio 5,6 s) y 2670 ms (audio 11,2 s). No se proporcionan cifras de throughput.
+- Hardware objetivo: procesadores Synaptics Astra SL2610 con NPU Torq; el modelo esta compilado para esa NPU y no se distribuye en un formato portable estandar como GGUF o safetensors.
+- VRAM: no aplica; el modelo consume RAM del sistema. Por red, entre 198 MB (texto S=128) y 381 MB (audio 11,2 s); los ficheros en disco van de 165 MB a 357 MB, con un total de 2,3 GB para la build de 8 bits.
+- GPU: no se documenta soporte de GPU. La comparativa oficial es NPU frente a CPU (ONNX Runtime 1.27 sobre 2 nucleos).
+- Cabe en hardware de borde, no en el sentido habitual de GPU de consumo: no hay builds para RTX 4090, A100 o H100 en la informacion proporcionada.
+- Opciones de despliegue: torq-tools y el runtime Torq sobre la NPU; los grafos ONNX de origen en `onnx/` pueden ejecutarse con ONNX Runtime en CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; la NPU multiplica por 6,8 a 19,2 la velocidad de la CPU en el mismo chip. No se documenta throughput agregado en peticiones por segundo.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni de modelos comparables en la informacion disponible, por lo que no es posible establecer una comparativa de rendimiento. Como referencia estructural, se puede comparar con el modelo original del que deriva:
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Synaptics/Google-EmbeddingGemma-2 (esta ficha) | no disponible | 128 / 512 tokens | Texto, imagen, video, audio | Apache 2.0 | Hugging Face, compilado para NPU Astra SL2610 |
+| google/embeddinggemma-2 | no disponible | no disponible | Texto, imagen, video, audio | no disponible en la informacion proporcionada | Modelo base de Google |
+| onnx-community/embeddinggemma-2-ONNX | no disponible | no disponible | Texto, imagen, video, audio | no disponible en la informacion proporcionada | ONNX portable, ejecutable con ONNX Runtime |
 
-| Modelo | Relacion | Cuantizacion | Hardware objetivo | Licencia |
-|---|---|---|---|---|
-| `Synaptics/Google-EmbeddingGemma-2` | Derivado compilado | 4 bits por bloques (bloque 32), activaciones bf16 | NPU Torq en Astra SL2610 | `gemma` |
-| `google/embeddinggemma-2` | Modelo base original | no disponible | no disponible | `gemma` |
-| `onnx-community/embeddinggemma-2-ONNX` | Exportacion ONNX de origen de los pesos `*_q4` | 4 bits | CPU/GPU via ONNX Runtime | `gemma` |
-
-No se dispone de datos sobre alternativas de otros fabricantes con las que comparar en la misma categoria (embeddings multimodales en el borde).
+La comparacion con modelos de embeddings de terceros (por ejemplo familias tipo CLIP, SigLIP o E5) no esta disponible en la informacion proporcionada, por lo que no se incluyen cifras que no puedan contrastarse.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y esta publicado como artefacto de despliegue para hardware concreto; no es una distribucion de proposito general.
-- Dependencia de hardware: las redes VMFB estan compiladas para la NPU Torq de los procesadores Synaptics Astra serie SL2610. No se documenta su ejecucion en GPU ni en otros aceleradores.
-- Formatos no estandar: no se ofrecen pesos en safetensors ni GGUF, lo que complica su uso fuera del ecosistema Torq. La alternativa mas portable es la rama `bf16`, que consume mas memoria.
-- Al ser un modelo de embeddings, no genera texto ni mantiene conversaciones; no soporta tool calling ni razonamiento multi-paso.
-- Longitud de contexto limitada: el cuerpo de texto solo admite 128 o 512 tokens, muy por debajo de los modelos de embeddings de contexto largo.
-- Idiomas soportados: no disponible en la informacion proporcionada, lo que impide garantizar cobertura multilingue.
-- Alucinacion: no aplica en el sentido generativo, pero la calidad del ranking por similitud depende de la distribucion de los datos de entrenamiento del modelo base, no documentada.
-- Sesgos: no disponible. No se documentan evaluaciones de sesgo ni de equidad para este build.
-- Licencia `gemma`: es necesario revisar los terminos de la licencia Gemma de Google antes de cualquier uso comercial, ya que impone condiciones especificas de redistribucion y uso aceptable.
-- Latencia de vision elevada: 3310 ms por fotograma de 384x384 px, lo que limita el procesamiento de video a flujos de baja frecuencia de muestreo.
-- Peso del repositorio: 4,9 GB, una cifra considerable para un dispositivo de borde si se despliegan todas las redes simultaneamente.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling; cualquier caso de uso que requiera generacion necesita un LLM adicional.
+- Dependencia fuerte del hardware: los ficheros `.vmfb` son especificos de la NPU Torq de los procesadores Astra SL2610; fuera de esa plataforma solo sirven los grafos ONNX de origen, con el coste de CPU asociado.
+- La ventana de contexto efectiva es de 128 o 512 tokens; documentos o secuencias mas largas deben trocearse antes de embeddear.
+- La build de 4 bits pierde calidad de forma medible (coseno 0,976 frente a 0,997 de la de 8 bits); en recuperacion sensible conviene validar el impacto antes de adoptarla.
+- Idiomas soportados no documentados en la informacion disponible; no se puede garantizar cobertura multilingue sin verificacion previa.
+- Riesgo de sesgo y de falsos positivos en recuperacion heredado del modelo base de Google, cuyos detalles de entrenamiento y evaluacion no se incluyen en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `google/embeddinggemma-2` antes de desplegar en produccion.
+- El repositorio ocupa 12,3 GB por incluir todas las ramas y los grafos ONNX de origen; la descarga del demo selecciona solo la build correspondiente a la etiqueta de version.
+- No hay benchmarks publicados de calidad de recuperacion (MTEB u otros) en la informacion disponible; las unicas metricas son de latencia y de fidelidad de cuantizacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Synaptics/Google-EmbeddingGemma-2
+- Rama q4: https://huggingface.co/Synaptics/Google-EmbeddingGemma-2/tree/q4
 - Rama bf16: https://huggingface.co/Synaptics/Google-EmbeddingGemma-2/tree/bf16
-- Modelo base original: https://huggingface.co/google/embeddinggemma-2
-- Exportacion ONNX de origen: https://huggingface.co/onnx-community/embeddinggemma-2-ONNX
-- Repositorio de ejemplos y demos Torq: https://github.com/synaptics-torq/torq-examples
+- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Conversion ONNX: https://huggingface.co/onnx-community/embeddinggemma-2-ONNX
+- Repositorio de ejemplos y demos: https://github.com/synaptics-torq/torq-examples
 - Synaptics AI Developer Zone: https://developer.synaptics.com
 - Portal de soporte Astra: https://synacsm.atlassian.net/servicedesk/customer/portal/543
-- Sitio corporativo de Synaptics: https://www.synaptics.com/
-- Synaptics en Wikipedia: https://en.wikipedia.org/wiki/Synaptics
+- Synaptics (sitio corporativo): https://www.synaptics.com/

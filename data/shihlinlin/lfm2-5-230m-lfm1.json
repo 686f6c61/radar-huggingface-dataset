@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "ShihLinLin/lfm2.5-230m-lfm1",
+  "slug": "shihlinlin-lfm2-5-230m-lfm1",
+  "author": "ShihLinLin",
+  "url": "https://huggingface.co/ShihLinLin/lfm2.5-230m-lfm1",
+  "created_at": "2026-12-04T21:20:16.000Z",
+  "updated_at": "2026-12-05T22:36:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 161,
+  "trending_score": 0,
+  "parameters": 229693184,
+  "parameters_human": "229.7M",
+  "storage_bytes": 335909568,
+  "storage_human": "336 MB",
+  "context_length": 128000,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Today, we're releasing LFM2.5-230M, our smallest model yet. It’s ...",
+      "url": "http://go/v1/AQmjITfLIVfhaxSXrAFU20wSCH1YmN9bqzZnZIxYgVOQmMwzsgR2a2gjJc8gy6ZsL7icZa7Plm-reyJNDmSNrq002Y7oaoKi6uFxQOWxXKGjjB0QRYR8k073dVUjKSZYGy-tz6IOVlAJRPJxNeUJmm6IXkfHclBkROoTUCrGNZ2uPl_WV8jJuiyxwu-yp4ox8PMmMbpdtNcgC_oW3l1j0rHG-8AxQZsDuS79UflavrOOjr3GkNYRVYZB_L3TbQcIEJOTmVxAw13J2PwkccXOb2871DdpuwxPj1BZZtiqq-hBDA",
+      "snippet": "Today, we're releasing LFM 2.5-230 M, our smallest model yet. · It’s a fast, · lightweight foundation for developers to fine-tune and deploy in agentic"
+    }
+  ]
+}

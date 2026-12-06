@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 99,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 4157929984,
   "parameters_human": "4.16B",
@@ -54,5 +54,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Magasins Lidl autour de moi : 1 648 adresses en France",
+      "url": "https://autour-de-moi.com/enseigne/lidl/",
+      "snippet": "Les 1 648 magasins Lidl dans 1 461 villes : adresse, horaires d'ouverture, téléphone et itinéraire. Trouvez le magasin Lidl le plus …Read more"
+    },
+    {
+      "title": "Lidl autour de moi : trouvez un magasin proche rapidement",
+      "url": "https://www.telephone.city/enseigne/lidl/",
+      "snippet": "Vous cherchez un Lidl autour de vous ? Accédez en quelques secondes aux magasins Lidl proches, avec leurs horaires, leur …Read more"
+    }
+  ]
 }

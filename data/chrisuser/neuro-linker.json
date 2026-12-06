@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "chrisuser/Neuro-Linker",
+  "slug": "chrisuser-neuro-linker",
+  "author": "chrisuser",
+  "url": "https://huggingface.co/chrisuser/Neuro-Linker",
+  "created_at": "2026-12-05T21:09:59.000Z",
+  "updated_at": "2026-12-05T21:10:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "neural-linker",
+    "compiler",
+    "linker",
+    "cuda",
+    "elf",
+    "x86-64",
+    "neurocc",
+    "neuro-compiler",
+    "neurolinker",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 238756,
+  "storage_human": "238756 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "NeuroLinker – Decentralized AI Interface Platform",
+      "url": "http://go/v1/AVYOXqf5nwlmaxR95AGANrk5aRWqKz0NQsoHBgg6gQxlOOzYJ2P6oIftSDCT9QZ0qyc6GS5waigAxdqtIl_KnTgRXWkyJKL76tcBHcyyZKqFG6urQFpqoIlDWRftMls7KsoWVr4Gp1Dk79eCAQZt2uKLqxehNV8diKKg8FyFTx0syPh1fTZ1CPWmDQ",
+      "snippet": "NeuroLinker connects AI models across multiple blockchains, enabling secure, trustless, and verifiable execution of complex tasks for Web3 applications."
+    }
+  ]
+}

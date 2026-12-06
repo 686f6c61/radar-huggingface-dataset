@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 95,
+  "downloads_30d": 94,
   "trending_score": 0,
   "parameters": 33015632214,
   "parameters_human": "33.02B",
@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-BF16",
-      "url": "https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-BF16",
-      "snippet": "An abliterated fine-tune of nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16 produced by the Darkstar campaign (Model Forge). The model's refusal behavior has been removed via LoRA unlearning SFT (not weight projection): a rank-32 adapter on q/k/v/o_proj of the pristine language trunk, trained on ..."
-    },
-    {
-      "title": "Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-BF16",
-      "url": "https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-BF16/discussions",
-      "snippet": "HangGlidersRule / Darkstar-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Abliterated-BF16 like 0 Image-Text-to-Text Safetensors NemotronH_Nano_Omni_Reasoning_V3 nemotron-h darkstar abliterated lora-unlearning hybrid-mamba-moe conversational custom_code License:nvidia-open-model-license Model card FilesFiles and versions xet Community Copy to bucket ..."
-    }
-  ]
+  "sources": []
 }

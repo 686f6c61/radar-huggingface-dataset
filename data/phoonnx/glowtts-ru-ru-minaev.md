@@ -2,89 +2,92 @@
 
 ## Resumen
 
-GlowTTS-ru-ru-minaev es un modelo de síntesis de voz (text-to-speech) en ruso, distribuido por el usuario Phoonnx como un subconjunto del repositorio agregado `Phoonnx/phoonnx-glowtts`. Se trata de un checkpoint de GlowTTS, una arquitectura de TTS no autorregresiva basada en flujos normalizadores, que genera espectrogramas mel a partir de texto y depende de un vocoder externo para producir la forma de onda final. El modelo se publica en formato ONNX y está pensado para su uso con la librería `phoonnx`, un runtime de inferencia de TTS del ecosistema de TigreGotico.
+Glow-TTS ru-RU minaev es un modelo de sintesis de voz (text-to-speech) para ruso, empaquetado en formato ONNX por el proyecto Phoonnx a partir de los pesos originales publicados por Rhasspy dentro del desaparecido proyecto Larynx. El modelo original es un Glow-TTS de Rhasspy, un sistema de TTS no autorregresivo basado en normalizing flows que genera espectrogramas mel a partir de fonemas, y que en este paquete se combina con el vocoder HiFi-GAN multi-VCTK small para producir audio final.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: el repositorio no incluye model card descriptiva, no declara idiomas en los metadatos, no publica benchmarks ni especifica el número de parámetros, la longitud de contexto o los datos de entrenamiento. La información disponible se reduce a la identificación del pipeline (`text-to-speech`), la arquitectura declarada (GlowTTS), el formato (ONNX), el tamaño del repositorio (aproximadamente 0,1 GB) y un identificador de voz (`larynx/ru-ru-minaev-glow_tts`).
+El modelo no es un LLM ni un transformer generativo de texto: es un componente de sintesis acustica de un solo hablante (la voz "minaev") para ruso de Rusia. Su relevancia actual es practica: permite montar un pipeline TTS offline en Python o dentro del ecosistema OVOS/Mycroft sin depender de servicios en la nube, con un tamano de repositorio de 0,1 GB y ejecucion sobre ONNX Runtime.
 
-Por tanto, esta ficha documenta lo que se puede verificar y marca como "no disponible" todo aquello que el autor no ha hecho público. El modelo parece orientado a la síntesis de voz en ruso dentro de pipelines de phoonnx, y su tamaño reducido sugiere un despliegue ligero, pero cualquier afirmación sobre calidad, cobertura lingüística o rendimiento carece de respaldo en la documentación publicada.
+La ficha se centra en lo que la model card documenta. Cualquier dato no presente en la informacion proporcionada (parametros exactos, horas de entrenamiento, benchmarks) se marca como no disponible, ya que el autor no los publica en esta pagina.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (TTS no autorregresivo basado en flujos normalizadores) |
+| Arquitectura | Glow-TTS (normalizing flow, generacion de espectrograma mel) + vocoder HiFi-GAN multi-VCTK small |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ruso (inferido del identificador `ru-ru`); no declarado en metadatos |
-| Licencia | other (el autor no nombra licencia concreta para esta carpeta) |
+| Longitud de contexto | no disponible (no es un modelo de contexto; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; el paquete no documenta variantes) |
+| Idiomas soportados | ruso (ru-RU) |
+| Licencia | other (la model card indica que no hay licencia registrada para este empaquetado y remite a la release original) |
 | Formato de pesos | ONNX |
-| Libreria de inferencia | phoonnx |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Vocoder | hifigan-multi-vctk-small |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 | Pipeline | text-to-speech |
-| Tamano del repositorio | aproximadamente 0,1 GB |
-| ID de voz | `larynx/ru-ru-minaev-glow_tts` |
 
 ## Arquitectura y entrenamiento
 
-GlowTTS es una arquitectura de síntesis de voz no autorregresiva que combina un encoder de texto con un decoder basado en flujos normalizadores (normalizing flows) para transformar una distribución latente simple en un espectrograma mel. A diferencia de los modelos autorregresivos tipo Tacotron, GlowTTS genera la secuencia completa en paralelo, lo que reduce la latencia de inferencia. La arquitectura requiere un vocoder separado para convertir el espectrograma mel en audio, aunque el repositorio no especifica qué vocoder se debe emparejar ni si se incluye alguno.
+Glow-TTS es un modelo de sintesis acustica no autorregresivo que aprende una transformacion invertible (normalizing flow) entre la distribucion de espectrogramas mel y una distribucion latente condicionada por la secuencia de fonemas. A diferencia de los sistemas autorregresivos tipo Tacotron, permite sintetizar en paralelo y con alineamiento monotono aprendido, lo que reduce la latencia y evita fallos de atencion en frases largas. En este paquete, la salida del Glow-TTS (espectrograma mel) se convierte en audio mediante el vocoder HiFi-GAN multi-VCTK small, que phoonnx descarga junto con la voz.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el corpus de voz utilizado (el identificador "minaev" sugiere un hablante concreto, pero no se confirma), ni sobre si se aplicaron técnicas de alineamiento, RLHF o ajuste fino posterior. Tampoco se documentan innovaciones técnicas adicionales más allá de las propias de GlowTTS. El modelo se distribuye como un artefacto ONNX sin pesos en otros formatos, lo que limita su uso a runtimes compatibles con ONNX.
+El modelo procede de la release v1.0 de Larynx de Rhasspy (`ru-ru_minaev-glow_tts.tar.gz`), un proyecto que entrenaba voces TTS por idioma y hablante sobre corpus publicos. La model card no detalla el numero de tokens, horas de audio, composicion del dataset ni si hubo ajuste fino con RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada. La innovacion practica de este empaquetado es la conversion a ONNX y la integracion con la libreria phoonnx y su front-end de texto scriptconv, que normaliza el texto y lo convierte a fonemas gruut antes de la inferencia.
 
 ## Capacidades
 
-- Síntesis de voz en ruso a partir de texto, con salida de espectrograma mel (requiere vocoder externo para audio final).
-- Generación no autorregresiva, lo que permite inferencia en paralelo y menor latencia que modelos autoregresivos equivalentes.
-- Integración con la librería phoonnx mediante el identificador de voz `larynx/ru-ru-minaev-glow_tts`.
-- Ejecución en formato ONNX, compatible con runtimes ONNX estándar.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking.
-- Capacidades multilingües: no disponibles; el identificador sugiere únicamente ruso.
+- Sintesis de voz a partir de texto en ruso (ru-RU), con salida WAV.
+- Generacion de espectrogramas mel mediante Glow-TTS y conversion a audio con HiFi-GAN.
+- Fonemizacion de entrada mediante gruut (alfabeto IPA) a traves de scriptconv.
+- Voz de un solo hablante (la voz "minaev").
+- Ejecucion offline sobre ONNX Runtime, sin llamadas a servicios externos.
+- Integracion con OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
+- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Síntesis de voz para asistentes en ruso: el modelo puede generar espectrogramas mel a partir de texto ruso y, con un vocoder adecuado, producir audio para respuestas de un asistente conversacional. Es adecuado por su arquitectura no autorregresiva, que favorece la latencia baja en entornos interactivos.
-- Lectura de contenido en aplicaciones de accesibilidad: integrado en un pipeline phoonnx, puede convertir artículos o notificaciones en audio para usuarios con discapacidad visual, siempre que se valide la calidad del hablante "minaev" en el dominio concreto.
-- Generación de avisos y locuciones pregrabadas: para sistemas de megafonía o aplicaciones que necesiten locuciones en ruso de forma dinámica, el modelo permite sintetizar frases sin depender de grabaciones manuales.
-- Pruebas de concepto de TTS en ruso: dado su tamaño reducido (aproximadamente 0,1 GB) y formato ONNX, es útil para prototipar pipelines de TTS en entornos con recursos limitados antes de escalar a modelos mayores.
-- Integración en aplicaciones de escritorio o móviles con ONNX Runtime: al no requerir GPUs de gran capacidad, puede desplegarse en dispositivos con recursos moderados, aunque el rendimiento real no está documentado.
-- Investigación sobre arquitecturas GlowTTS: sirve como referencia para estudiar el comportamiento de flujos normalizadores en TTS para ruso, comparando con otros checkpoints del repositorio agregado `Phoonnx/phoonnx-glowtts`.
+- Asistentes de voz offline en ruso: integrar la voz en OVOS/Mycroft seleccionando `larynx/ru-ru-minaev-glow_tts` en `mycroft.conf`, de modo que el asistente sintetice respuestas sin conexion a internet.
+- Lectura de contenido en aplicaciones de accesibilidad: convertir articulos o avisos en audio para usuarios con discapacidad visual, aprovechando que el modelo corre en local y con un repositorio de 0,1 GB.
+- Generacion de avisos y locuciones pregrabadas: producir anuncios de voz para transporte, comercio o telefonia en ruso, con sintesis por frase y exportacion a WAV.
+- Prototipado de interfaces conversacionales: validar flujos de dialogo en ruso con una voz realista antes de invertir en un servicio TTS comercial.
+- Sistemas empotrados y edge computing: desplegar TTS en dispositivos con recursos limitados gracias al formato ONNX y al tamano reducido del paquete.
+- Investigacion en TTS: usar el modelo como referencia Glow-TTS para comparar vocoders o front-ends foneticos en ruso, o como base para experimentos de adaptacion de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas MOS, MCD ni comparaciones objetivas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (aproximadamente 0,1 GB) sugiere un modelo pequeño, pero no se confirma el número de parámetros ni el consumo real.
-- GPU recomendadas: no disponible. Por el tamaño del artefacto, es plausible que funcione en CPU, pero el autor no lo documenta.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente sí por el tamaño reducido, pero sin datos oficiales.
-- Opciones de despliegue: ONNX Runtime y la librería phoonnx. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a TTS).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano del repositorio (0,1 GB) y la arquitectura Glow-TTS + HiFi-GAN small, es esperable un consumo bajo, pero no hay cifras oficiales.
+- GPU recomendadas: no disponible. El modelo esta empaquetado para ONNX Runtime y puede ejecutarse en CPU.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer moderna e incluso en CPU, aunque no se documentan requisitos minimos.
+- Opciones de despliegue: ONNX Runtime a traves de phoonnx; plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Idiomas | Contexto | Rendimiento |
-|---|---|---|---|---|---|---|
-| GlowTTS-ru-ru-minaev (este) | GlowTTS | ONNX | other | ruso (inferido) | no disponible | no disponible |
-| Piper (voces rusas) | VITS | ONNX | MIT (segun voces) | multilingue | no aplica | no disponible en esta ficha |
-| Coqui TTS (voces rusas) | VITS / Tacotron2 | varios | MPL-2.0 / otras | multilingue | no aplica | no disponible en esta ficha |
-| Silero TTS | no especificada | ONNX / PyTorch | otras | ruso y otros | no aplica | no disponible en esta ficha |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Glow-TTS ru-RU minaev (este) | Glow-TTS + HiFi-GAN small | ru-RU | no aplica | other (sin licencia registrada) | Hugging Face, ONNX |
+| Otras voces Larynx de Rhasspy | Glow-TTS + vocoder | varios idiomas | no aplica | segun release original | GitHub de Larynx |
+| Piper (sucesor de Larynx) | VITS / otros | multilingue | no aplica | MIT en el proyecto | GitHub de Piper |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos alternativos en la información proporcionada, por lo que no se pueden establecer comparaciones cuantitativas fiables.
+La comparativa se limita a lo documentado en la model card; no se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no se documentan datos de entrenamiento, hablante, corpus ni proceso de evaluación, lo que impide valorar sesgos y calidad.
-- Licencia ambigua: el campo `license: other` no especifica condiciones; el uso comercial no está garantizado y requiere contactar con el autor o con el propietario del repositorio original.
-- Idioma no declarado en metadatos: aunque el identificador sugiere ruso, no se confirma oficialmente el alcance lingüístico.
-- Dependencia de vocoder externo: el modelo genera espectrogramas mel; sin un vocoder compatible, no produce audio final.
-- Riesgo de alucinación y artefactos: como todo TTS, puede generar pronunciaciones incorrectas, especialmente en palabras fuera del dominio de entrenamiento; no hay evaluaciones publicadas.
-- Sin benchmarks: no se puede comparar su calidad con alternativas de forma objetiva.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación por la comunidad.
-- Formato único ONNX: no se ofrecen pesos en safetensors ni GGUF, lo que limita la integración con otros ecosistemas.
+- La licencia figura como "other" y la model card advierte explicitamente de que no hay licencia registrada para este empaquetado: hay que revisar la release original de Larynx antes de cualquier uso, especialmente comercial.
+- Es un modelo de un solo hablante y un solo idioma (ru-RU); no admite cambio de voz ni otros idiomas.
+- No es un modelo de lenguaje: no razona, no responde preguntas y no mantiene contexto conversacional; solo convierte texto en audio.
+- Riesgo de errores de pronunciacion en palabras fuera del vocabulario, siglas, numeros o nombres propios, dependientes del front-end gruut.
+- No se documentan sesgos del hablante ni del corpus de entrenamiento; al ser una voz concreta, la representatividad es limitada.
+- No hay datos publicados de calidad objetiva (MOS), latencia ni robustez en produccion.
+- Depende de la libreria phoonnx y del extra `scriptconv[gruut]`; cambios en esas dependencias pueden afectar a la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-ru-ru-minaev
-- Repositorio agregado de origen: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Release original de Larynx: https://github.com/rhasspy/larynx/releases/download/v1.0/ru-ru_minaev-glow_tts.tar.gz
+- Vocoder HiFi-GAN multi-VCTK small: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv

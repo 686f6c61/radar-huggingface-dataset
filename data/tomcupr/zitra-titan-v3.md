@@ -1,110 +1,123 @@
 # tomcupr/Zitra-Titan-v3
 
 ## Resumen
-Zitra-Titan-v3 es un modelo fundacional de prediccion de series temporales desarrollado por tomcupr (Tomas Cupr) y publicado bajo licencia Apache-2.0. Resuelve el problema del forecasting zero-shot multivariante con covariables, sin necesidad de reentrenamiento por dominio, y se distribuye como un unico checkpoint de 1.061.831.429 parametros (2,1 GB en safetensors). Su relevancia actual radica en que es el primer modelo de pesos abiertos con licencia comercial estandar que supera el 50% de SQL skill en el benchmark fev-bench, y el primero en la categoria zero-shot Apache-2.0 en GIFT-Eval.
 
-La arquitectura es de tipo multi-arquitectura (mixture of experts con enrutamiento causal, segun la model card), orientada a pronostico probabilistico: devuelve mediana y cuantiles (por ejemplo q10/q90) en lugar de una unica prediccion puntual. Incluye covariables exogenas y un calendario de dias festivos publicos integrado para mas de 240 paises y subdivisiones, lo que simplifica los pipelines de retail, logistica y energia.
+Zitra-Titan-v3 es un modelo fundacional para predicción de series temporales desarrollado por el usuario independiente tomcupr y publicado bajo licencia Apache-2.0. Resuelve el problema del forecasting probabilístico multivariante con covariables, ofreciendo predicciones por cuantiles (mediana, q10, q90) en lugar de simples estimaciones puntuales. Su relevancia actual radica en que es el primer modelo de su categoría con licencia plenamente permisiva que supera el 80% de win rate en SQL dentro del benchmark fev-bench, compitiendo con alternativas como TimesFM-3, Chronos-2 o Toto-2.0-2.5B.
 
-El modelo se ejecuta en 3,46 GB de VRAM, por lo que cabe en cualquier GPU consumer de 6-8 GB, y declara una latencia de 122 ms en una B300. Se distribuye con la libreria propia `zitra-forecast`, instalable desde GitHub, y con un Space de demostracion en Hugging Face.
+El modelo cuenta con 1.061.831.429 parámetros (aproximadamente 1.060 millones) almacenados en formato safetensors, con un tamaño de repositorio de 4,2 GB. Emplea una arquitectura que el autor describe como "multi-architecture" con enrutamiento por series individuales (routing_summary expone pesos por experto y por serie), lo que sugiere un diseño de mezcla de expertos adaptativo, aunque la model card no detalla la topología interna. La longitud de contexto no está especificada explícitamente en la información disponible.
+
+El modelo se distribuye a través de la librería propia zitra-forecast y ofrece integración directa con Pandas, incluyendo calendarios de días festivos para más de 240 países y subdivisiones. Está pensado para ejecutarse en GPUs de consumo con unos 3,5 GB de VRAM, lo que lo sitúa en un rango de despliegue accesible frente a alternativas de mayor tamaño como Toto-2.0-2.5B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multi-arquitectura con enrutamiento causal de expertos (mixture of experts) para series temporales |
+| Arquitectura | Multi-architecture con enrutamiento por series (detalle interno no disponible) |
 | Parametros totales | 1.061.831.429 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa 512 pasos) |
-| Tipos de cuantizacion | no disponible (checkpoint en safetensors; no se documentan variantes GGUF/AWQ) |
-| Idiomas soportados | no disponible (modelo numerico; los identificadores de pais para festivos cubren 240+ paises) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de series temporales, no de texto) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
-La model card describe el modelo como "multi-architecture" con un mecanismo de enrutamiento causal de expertos ("live causal pop-quiz expert weights", expuesto mediante `fc.routing_summary()`). Esto sugiere una mezcla de expertos especializados por patron temporal, seleccionados dinamicamente por contexto, en lugar de un transformer denso unico. El modelo es probabilistico: genera una distribucion de pronostico de la que se extraen mediana y cuantiles arbitrarios (`fc.quantile(p)`), lo que permite calcular WQL, CRPS y otras metricas de calibracion.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF/DPO (poco habituales en forecasting). La model card afirma evaluacion "strictly causal zero-leakage" sobre un checkpoint congelado (`frozen.json`, SHA-256 `f61bde12f03830e9`), lo que es relevante para la validez de los resultados. Tambien incorpora de forma nativa un calendario de festivos publicos para mas de 240 paises y subdivisiones (por ejemplo `"CZ"`, `"DE-BY"`, `"US-CA"`), utilizado como covariable exogena.
+La model card describe el modelo como "multi-architecture" e incluye una función `routing_summary()` que devuelve pesos por experto para cada serie, lo que apunta a un mecanismo de enrutamiento que selecciona o pondera submodelos según las características de cada serie temporal de entrada. No se especifica en la información disponible si se trata de un transformer, un modelo de mezcla de expertos clásico o una combinación híbrida; tampoco se detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en forecasting).
+
+El autor declara que la evaluación se realizó con "evaluación estrictamente causal" y "0,0% de solapamiento con datos de benchmark", lo que indica que el checkpoint congelado no vio datos de GIFT-Eval ni de fev-bench durante el entrenamiento. El modelo incorpora de forma nativa calendarios de días festivos públicos para más de 240 países y subdivisiones (por ejemplo "CZ", "DE-BY", "US-CA"), lo que constituye una innovación práctica para forecasting empresarial con estacionalidad calendárica. No se dispone de información sobre la estrategia de tokenización de series, el mecanismo de atención ni innovaciones como decodificación especulativa.
 
 ## Capacidades
-- Pronostico zero-shot de series temporales univariantes y multivariantes, sin ajuste fino por dominio.
-- Pronostico probabilistico: mediana y cuantiles configurables (`quantile_levels=[0.1, 0.5, 0.9]`), adecuado para metricas como WQL y CRPS.
-- Soporte de covariables exogenas (pasadas y futuras), incluyendo el caso `past_cov_only`.
-- Integracion nativa de dias festivos publicos para 240+ paises y subdivisiones mediante el parametro `country`.
-- Interfaz sobre pandas DataFrame: `predict_df` con `id_column`, `timestamp_column`, `target` y `prediction_length`, apta para multiples series en un mismo lote.
-- Modo rapido (`fast=True`) con latencia declarada de aproximadamente 102 ms.
-- Introspeccion del enrutamiento de expertos mediante `routing_summary()`.
-- No se documentan capacidades de generacion de texto, codigo, vision, audio ni tool calling; es un modelo estrictamente numerico.
+
+- Predicción probabilística de series temporales mediante cuantiles configurables (por ejemplo q10, q50, q90).
+- Forecasting multivariante con soporte de covariables (42 tareas con covariables evaluadas en fev-bench).
+- Enrutamiento adaptativo por serie: `routing_summary()` expone los pesos de experto asignados a cada serie.
+- Integración con Pandas mediante `predict_df()`, con columnas de identificador, timestamp y variable objetivo.
+- Incorporación nativa de días festivos para más de 240 países y subdivisiones geográficas.
+- Modo `fast=True` que omite el enrutamiento con backtest para reducir latencia.
+- No se documentan capacidades de generación de texto, código, visión, audio, tool calling ni razonamiento multi-paso; es un modelo especializado exclusivamente en series temporales.
 
 ## Casos de uso
-- Prevision de demanda en retail: `predict_df` permite pronosticar ventas por tienda y SKU con horizontes de 1 dia o 1 semana, incorporando festivos locales mediante `country`; la model card reporta mejoras de WQL del 4,5-15,4% frente a Timestral-209M en el dataset publico de Rohlik.
-- Planificacion de operaciones logisticas: prevision horaria de pedidos en centros de fulfillment (caso documentado de 8 tareas y 10.859 pronosticos, con mejora de hasta 5,10% de WAPE en pedidos horarios a 7 dias).
-- Gestion de inventario en semanas festivas: el calendario integrado reduce el WAPE de 4,62% a 3,88% global y de 13,58% a 7,81% en 31 semanas con festivos en 12 centros europeos.
-- Prevision energetica: la model card cita mejoras del 26,3% en MASE y 24,3% en CRPS en el dataset `solar` de GIFT-Eval, util para dimensionar generacion y consumo.
-- Prediccion meteorologica y agroclimatica: mejora del 10,5% en MASE y 17,1% en CRPS en `temperature_rain`, aplicable a planificacion de riego o seguros agricolas.
-- Analisis financiero y de trafico: resultados en `kdd_cup_2018` y `loop_seattle` (mejoras de 3,4-5,3%) lo hacen util para predecir ocupacion viaria o demanda de servicios.
-- Prototipado rapido en cuadernos: al ejecutarse en 3,46 GB de VRAM y con instalacion via pip desde GitHub, permite validar hipotesis de forecasting en una GPU consumer sin infraestructura dedicada.
+
+- Predicción de demanda minorista: el modelo permite generar pronósticos probabilísticos por tienda y producto usando `predict_df()` con `id_column` y `timestamp_column`, aprovechando los calendarios de festivos para capturar picos estacionales. El caso de Rohlik (retail y fulfillment) se cita en la model card como prueba empresarial zero-shot.
+- Planificación de inventario y cadena de suministro: los cuantiles q10/q90 permiten dimensionar stocks de seguridad según el riesgo aceptado, en lugar de depender de una única predicción puntual.
+- Previsión de precios de energía: la model card reporta mejoras del 22,3% en SQL sobre `epf_de` frente a Timestral-209M, lo que lo hace adecuado para mercados eléctricos con estacionalidad horaria y semanal.
+- Forecasting financiero y macroeconómico: los resultados en `fred_md_2025/cee` (−19,4% SQL frente a Timestral-209M) lo sitúan como opción para series macro con covariables.
+- Monitorización de infraestructura y capacidad: series como `loop_seattle` (tráfico) muestran mejoras del 3,4% en MASE, útil para autoescalado y planificación de capacidad.
+- Predicción meteorológica y solar: las mejoras del 26,4% en MASE en el dataset `solar` lo hacen aplicable a previsión de generación fotovoltaica y demanda asociada.
+- Análisis epidemiológico: el resultado en `uk_covid_nation_1W` (−32,1% SQL) sugiere utilidad en seguimiento de incidencia con datos semanales.
 
 ## Benchmarks y rendimiento
-Datos declarados por el autor en el model-index (no verificados de forma independiente, `verified: false`).
 
-GIFT-Eval (97/97 configuraciones; menor es mejor):
+Resultados declarados por el autor (no verificados de forma independiente, `verified: false` en el model-index).
 
-| Modelo | Licencia | MASE | CRPS |
+GIFT-Eval (menor es mejor):
+
+| Modelo | Licencia | MASE ↓ | CRPS ↓ |
 |---|---|---:|---:|
-| Zitra-Titan-v3 | Apache-2.0 | 0,6522 | 0,4422 |
-| Timestral-209M | No comercial | 0,6575 | 0,4460 |
-| t0-gamma | Apache-2.0 | 0,6610 | 0,4520 |
-| TimesFM-3 | No comercial | 0,6670 | 0,4560 |
-| Toto-2.0-2.5B | Apache-2.0 | 0,6960 | 0,4760 |
-| Chronos-2 | Apache-2.0 | 0,6980 | 0,4850 |
+| Zitra-Titan-v3 | Apache-2.0 | 0.6523 | 0.4420 |
+| Zitra-Core-v3 | Apache-2.0 | 0.6551 | 0.4473 |
+| Timestral-209M | No comercial | 0.6575 | 0.4460 |
+| t0-gamma | Apache-2.0 | 0.6608 | 0.4520 |
+| TimesFM-3 | No comercial | 0.6668 | 0.4557 |
+| Toto-2.0-2.5B | Apache-2.0 | 0.6956 | 0.4759 |
+| Chronos-2 | Apache-2.0 | 0.6978 | 0.4854 |
 
-fev-bench (100/100 tareas; mayor es mejor):
+fev-bench (mayor es mejor; runtime menor es mejor):
 
-| Modelo | Licencia | SQL win rate | SQL skill | MASE skill |
-|---|---|---:|---:|---:|
-| Zitra-Titan-v3 (#6) | Apache-2.0 | 80,2% | 50,18% | 39,05% |
-| Timestral-209M (#7) | No comercial | 79,4% | 50,39% | 39,49% |
-| t0-gamma (#12) | Apache-2.0 | 73,8% | 49,42% | 37,99% |
-| TimesFM-3 (#17) | No comercial | 67,6% | 48,99% | 37,82% |
-| Chronos-2 (#23) | Apache-2.0 | 57,9% | 47,28% | 35,50% |
-| Toto-2.0-2.5B (#25) | Apache-2.0 | 56,9% | 44,42% | 32,54% |
+| Puesto | Modelo | Licencia | Win rate ↑ | SQL ↑ | MASE ↑ | Runtime ↓ |
+|---:|---|---|---:|---:|---:|---:|
+| 6 | Zitra-Titan-v3 | Apache-2.0 | 80.1% | 50.30% | 39.21% | 5.719 s |
+| 7 | Timestral-209M | No comercial | 78.7% | 50.39% | 39.49% | 3.827 s |
+| 11 | Zitra-Core-v3 | Apache-2.0 | 75.4% | 49.69% | 38.39% | 1.807 s |
+| 13 | t0-gamma | Apache-2.0 | 72.9% | 49.42% | 37.99% | 15.862 s |
+| 18 | TimesFM-3 | No comercial | 66.8% | 48.99% | 37.82% | 8.673 s |
+| 22 | iAmTime | Apache-2.0 | 60.5% | 46.78% | 35.36% | 599 s |
+| 24 | Chronos-2 | Apache-2.0 | 56.9% | 47.28% | 35.50% | 2.738 s |
+| 25 | Toto-2.0-2.5B | Apache-2.0 | 55.9% | 44.42% | 32.54% | 13.835 s |
 
-El autor declara ademas 54,52% de WQL skill y 79,4% de MASE win rate en fev-bench, y posiciones #1-#5 ocupadas por APIs cerradas, modelos no comerciales o licencias no Apache.
+El autor declara además un win rate del 78,9% en WQL (54,60% de skill, puesto 5 de 56) y del 79,4% en MASE (puesto 6 de 56). El modelo se presenta como 2,8 veces más rápido que t0-gamma, 2,4 veces más rápido que Toto-2.0-2.5B y 1,5 veces más rápido que TimesFM-3.
 
 ## Requisitos de hardware
-- VRAM de inferencia: 3,46 GB segun la model card, con un unico fichero de 2,12 GB.
-- Cabe en cualquier GPU consumer de 6-8 GB (por ejemplo RTX 3060, RTX 4060, RTX 2070).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM; el autor cita una latencia de 122 ms en una B300 (GPU de centro de datos).
-- Despliegue: libreria `zitra-forecast` (pip desde GitHub). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 122 ms declarados en B300; aproximadamente 102 ms con `fast=True`. Throughput no disponible.
+
+- VRAM estimada para inferencia: aproximadamente 3,5 GB según el autor.
+- Cabe en cualquier GPU de consumo con 6 GB o más de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 2060).
+- Puede ejecutarse en CPU, aunque el autor no especifica latencia en ese modo.
+- GPU recomendadas para producción: no especificadas; por tamaño, A100 o H100 no son necesarias, y tarjetas tipo RTX 4090, L4 o A10 son suficientes.
+- Opciones de despliegue: la librería oficial `zitra-forecast` (instalable desde GitHub) es el único método documentado. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, lo cual es esperable al no ser un modelo de lenguaje.
+- Latencia y throughput: el autor reporta un runtime de 5.719 segundos en el conjunto completo de fev-bench, frente a 15.862 s de t0-gamma.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GIFT-Eval MASE | fev-bench SQL skill | Licencia |
-|---|---|---:|---:|---:|---|
-| Zitra-Titan-v3 | 1,06 B | no disponible | 0,6522 | 50,18% | Apache-2.0 |
-| Timestral-209M | 209 M | no disponible | 0,6575 | 50,39% | No comercial |
-| TimesFM-3 | no disponible | no disponible | 0,6670 | 48,99% | No comercial |
-| Chronos-2 | no disponible | no disponible | 0,6980 | 47,28% | Apache-2.0 |
-| Toto-2.0-2.5B | 2,5 B | no disponible | 0,6960 | 44,42% | Apache-2.0 |
+| Modelo | Parámetros | Contexto | GIFT-Eval MASE ↓ | fev-bench SQL ↑ | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Zitra-Titan-v3 | 1.061 M | no disponible | 0.6523 | 50.30% | Apache-2.0 | Hugging Face |
+| Timestral-209M | 209 M | no disponible | 0.6575 | 50.39% | No comercial | Hugging Face |
+| TimesFM-3 | no disponible | no disponible | 0.6668 | 48.99% | No comercial | Hugging Face |
+| Chronos-2 | no disponible | no disponible | 0.6978 | 47.28% | Apache-2.0 | Hugging Face |
+| Toto-2.0-2.5B | 2.500 M (aprox.) | no disponible | 0.6956 | 44.42% | Apache-2.0 | Hugging Face |
 
-Zitra-Titan-v3 ofrece el mejor MASE y CRPS de la comparativa con licencia comercial, con un coste de parametros inferior al de Toto-2.0-2.5B y con soporte nativo de festivos que ninguno de los competidores documenta en la informacion disponible.
+Zitra-Titan-v3 ofrece el mejor MASE y CRPS de la comparativa con licencia Apache-2.0, a costa de un mayor número de parámetros que Timestral-209M (que no es comercial) y de un runtime superior al de Chronos-2 o Zitra-Core-v3.
 
 ## Limitaciones y advertencias
-- Los resultados de benchmarks son declarados por el autor (`verified: false`) y no han sido replicados de forma independiente.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- Es un modelo puramente numerico: no procesa texto, codigo ni imagenes, y no dispone de tool calling.
-- No se documentan sesgos especificos, pero al ser un modelo entrenado sobre datos historicos puede heredar sesgos de los dominios representados en su dataset de entrenamiento (no detallado).
-- Riesgo de degradacion fuera de distribucion en series con cambios estructurales, quiebres o eventos no representados en el calendario de festivos.
-- La longitud de contexto no esta documentada; el ejemplo de la model card usa 512 pasos, por lo que ventanas mas largas no estan garantizadas.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de validacion externa y de soporte oficial aconseja validar en cada dominio antes de desplegar.
-- La libreria `zitra-forecast` se instala desde GitHub (no aparece publicada en PyPI en la informacion disponible), lo que introduce riesgo de cambios de API.
+
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); no hay validación independiente publicada.
+- El modelo está especializado exclusivamente en series temporales; no sirve para generación de texto, código ni tareas multimodales.
+- No se documenta la longitud de contexto soportada, lo que dificulta dimensionar entradas largas en producción.
+- No se especifican los tipos de cuantización disponibles ni el comportamiento en precisión reducida.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el mantenimiento depende de un único desarrollador.
+- El ecosistema de despliegue es limitado: solo la librería `zitra-forecast` está documentada, sin integraciones con servidores de inferencia estándar.
+- El enrutamiento por series (`routing_summary`) añade transparencia, pero también complejidad de depuración si el comportamiento por serie es anómalo.
+- No se dispone de información sobre sesgos del dataset de entrenamiento ni sobre el riesgo de sobreajuste a dominios concretos (retail, energía, macro).
+- El número de descargas (97) y de likes (5) es bajo, lo que indica poca adopción comunitaria y escasa validación por terceros.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/tomcupr/Zitra-Titan-v3
+- Modelo compacto Zitra-Core-v3: https://huggingface.co/tomcupr/Zitra-Core-v3
 - Demo en vivo: https://huggingface.co/spaces/tomcupr/zitra-v3-demo
 - SDK en GitHub: https://github.com/tomascupr/zitra-forecast
-- Resultados GIFT-Eval (CSV): https://huggingface.co/tomcupr/Zitra-Titan-v3/blob/main/gift_eval_results.csv
-- Resultados fev-bench (CSV): https://huggingface.co/tomcupr/Zitra-Titan-v3/blob/main/fev_bench_results.csv
 - Leaderboard GIFT-Eval: https://huggingface.co/spaces/Salesforce/GIFT-Eval
 - Leaderboard fev-bench: https://huggingface.co/spaces/autogluon/fev-bench
+- Resultados GIFT-Eval en CSV: gift_eval_results.csv (en el repositorio del modelo)
+- Resultados fev-bench en CSV: fev_bench_results.csv (en el repositorio del modelo)

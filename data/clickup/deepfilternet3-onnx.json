@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "clickup/deepfilternet3-onnx",
+  "slug": "clickup-deepfilternet3-onnx",
+  "author": "clickup",
+  "url": "https://huggingface.co/clickup/deepfilternet3-onnx",
+  "created_at": "2026-12-05T20:43:56.000Z",
+  "updated_at": "2026-12-05T20:43:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "speech-enhancement",
+    "noise-suppression",
+    "deepfilternet",
+    "audio-to-audio",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7983136,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ClickUp™ | Maximize productivity • Software, AI, and humans converge",
+      "url": "https://clickup.com/",
+      "snippet": "One Workspace built to think and work ClickUp connects your work, knowledge, and conversations to AI that can find answers, take …Read more"
+    },
+    {
+      "title": "ClickUp™ | L’appli de tout votre travail",
+      "url": "https://clickup.com/fr-FR",
+      "snippet": "Les organisations ont économisé 92 400 heures avec ClickUp, réduisant le travail manuel et regagnant en productivité à grande …Read more"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://clickup.app.link/v4vtkbtqHib",
+      "snippet": "Built for teams of all sizes and industries, ClickUp is a powerful productivity platform that helps teams manage tasks, workflows, …Read more"
+    },
+    {
+      "title": "Login to clickUP",
+      "url": "https://clickup.up.ac.za/",
+      "snippet": "Blackboard (clickUP) will collect, use, and store your personal information that is necessary to use clickUP and the related …Read more"
+    }
+  ]
+}

@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF del modelo `gemma4-26b-a4b-mopd-merged-student-78steps`, un estudiante destilado por el usuario AlexHung29629 a partir de un merge DARE-TIES (drop rate 0.5) de dos modelos profesores contra `google/gemma-4-26B-A4B-it`. El modelo parte de la familia Gemma 4 en variante 26B-A4B, es decir, una arquitectura MoE con aproximadamente 25.233 millones de parametros totales y 4.000 millones activos por token (el sufijo A4B asi lo indica), y fue entrenado con destilacion on-policy (MOPD, sampled-token, con ventaja estilo REINFORCE e importance sampling truncado ICE-POP) durante 78 pasos de RL en un entorno de agentes OpenClaw sobre tareas de PinchBench.
+`AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps-GGUF` es una cuantización en formato GGUF de un modelo derivado de la familia Gemma 4, publicada por el usuario AlexHung29629 en Hugging Face. El nombre del repositorio indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parámetros totales y unos 4.000 millones de parámetros activos por token (el sufijo "a4b"), entrenada mediante destilación on-policy (OPD, on-policy distillation) a partir de un modelo profesor, en un proceso de 78 pasos ("78steps") documentado en el nombre.
 
-Lo relevante de esta publicacion no es el modelo en si, sino el artefacto de despliegue: cuantizaciones con matriz de importancia (imatrix) generadas con `llama.cpp` b11913, pensadas para inferencia local en CPU/GPU consumer. El texto conserva los pesos entrenados por RL, mientras que la torre de vision mantiene los pesos congelados del modelo base, ya que el entrenamiento fue exclusivamente de lenguaje. Se distribuye tambien el proyector multimodal (`mmproj`) en bf16 para poder usar entrada de imagen.
+El modelo base es `AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps`, del que este repositorio es una versión cuantizada lista para su uso con llama.cpp y ecosistemas compatibles. La información pública disponible es muy limitada: no se especifican idiomas, pipeline ni resultados de benchmarks, y el repositorio tiene acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
 
-El repositorio tiene traccion practicamente nula (0 descargas, 0 likes en el momento de la consulta) y no dispone de model card oficial mas alla de las notas de cuantizacion. La licencia declarada es Apache 2.0, lo que permite uso comercial, pero conviene verificar la licencia efectiva de los pesos base de Gemma 4 antes de llevarlo a produccion.
+Por su naturaleza (modelo de estudiante destilado, cuantizado, orientado a agentes según los tags "agent" y "pinchbench"), está pensado para despliegues de inferencia local o en servidores modestos donde el ahorro de memoria y el uso eficiente de parámetros activos (MoE) resultan críticos. La licencia Apache 2.0 permite uso comercial, aunque la condición de acceso restringido conviene verificarla antes de integrarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Gemma 4, variante 26B-A4B); torre de vision separada (mmproj) |
-| Parametros totales | 25.233.142.046 (~25,2B) |
-| Parametros activos | ~4B (segun nomenclatura A4B; 128 expertos, 8 activos por token) |
+| Arquitectura | Mezcla de expertos (MoE) derivada de Gemma 4; transformer con expertos enrutados (según nombre y tags) |
+| Parametros totales | 25.233.142.046 (≈25,2 B) |
+| Parametros activos | ≈4 B (sufijo "a4b" del nombre; no confirmado oficialmente) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (5,32 BPW), Q4_0 (4,59 BPW); mmproj en bf16; imatrix disponible |
-| Idiomas soportados | no disponible (la calibracion de la imatrix uso ingles y chino) |
+| Tipos de cuantizacion | GGUF (cuantizaciones múltiples; niveles concretos no especificados en la información disponible) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (cuantizado con llama.cpp e imatrix según tags) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de la familia Gemma 4: 25,2B parametros totales con 128 expertos y 8 activos por token, lo que resulta en unos 4B parametros activos por paso de decodificacion. Incluye una torre de vision independiente que, en esta version, conserva los pesos congelados del checkpoint original porque el proceso de RL solo afecto al stack de lenguaje. El estudiante se inicializo a partir de un merge DARE-TIES (drop rate 0.5) de dos profesores contra `google/gemma-4-26B-A4B-it` y despues recibio 78 pasos de destilacion on-policy (MOPD) con muestreo de tokens, ventaja estilo REINFORCE e importance sampling truncado ICE-POP, ejecutados con NeMo-RL en un entorno de agentes OpenClaw sobre tareas de PinchBench.
+La arquitectura es una mezcla de expertos (MoE) basada en la familia Gemma 4, con unos 25,2 mil millones de parámetros totales y aproximadamente 4 mil millones activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamaño. El nombre del repositorio indica que el modelo se obtuvo mediante destilación on-policy (OPD) con un profesor no especificado, en un proceso de 78 pasos, y que posteriormente se fusionaron los pesos ("merged") antes de cuantizar a GGUF. La cuantización se realizó con llama.cpp empleando imatrix, técnica que calibra las matrices de cuantización con estadísticas de activaciones para minimizar la pérdida de calidad en precisiones bajas.
 
-Las cuantizaciones se generaron con `llama.cpp` build b11913 (CUDA): conversion desde el checkpoint HF en bf16 (50,5 GB) a GGUF, calculo de matriz de importancia con `llama-imatrix` sobre 1014 chunks de 1024 tokens de contexto (~1,04 millones de tokens) mezclando wikitext-103 en ingles y Wikipedia en chino tradicional (OpenCC `s2twp`) al 50/50, y posterior `llama-quantize`. Segun las notas del autor, los tensores de expertos (`ffn_gate_up_exps`, `ffn_down_exps`) quedaron cubiertos al 98-100% por los datos de calibracion, lo que reduce el impacto tipico de cuantizar capas MoE con datos insuficientes.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni detalles sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). Los tags "agent" y "pinchbench" sugieren que el modelo fue evaluado o ajustado para tareas de agente, pero no se aportan métricas concretas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y, presumiblemente, otros idiomas de Gemma 4 (no confirmado en la informacion disponible).
-- Razonamiento y respuesta a instrucciones heredados del checkpoint base Gemma 4 y del proceso de RL sobre tareas de agente.
-- Entrada multimodal de imagen mediante el proyector `mmproj` en bf16 (vision con pesos congelados, sin ajuste por RL).
-- Comportamiento orientado a agentes: el entrenamiento se realizo en un entorno OpenClaw con tareas PinchBench, lo que sugiere capacidad para seguir instrucciones de varios pasos y usar herramientas, aunque no se documenta soporte explicito de function calling.
-- Capacidad de ejecucion en `llama.cpp` tanto en modo texto (`llama-cli`) como multimodal (`llama-mtmd-cli`).
-- No se documenta modo thinking, soporte de audio ni decodificacion especulativa en la informacion disponible.
+- Generación de texto conversacional (tag "conversational").
+- Razonamiento multi-paso y uso como agente (tags "agent" y "pinchbench").
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible.
+- Visión, audio u otras modalidades: no disponible.
+- Integración con llama.cpp y endpoints compatibles (tag "endpoints_compatible").
 
 ## Casos de uso
 
-- Despliegue local de un modelo MoE de ~25B con ~4B activos en una sola GPU consumer: la cuantizacion Q4_0 (14,5 GB) permite cargar el modelo completo en tarjetas de 16-24 GB y obtener velocidad de decodificacion propia de un modelo de 4B activos, util para asistentes personales y prototipado rapido.
-- Asistente conversacional con entrada de imagen: usando `llama-mtmd-cli` con el `mmproj` bf16 se pueden procesar capturas de pantalla, documentos escaneados o fotos junto a preguntas en texto, por ejemplo para extraer datos de recibos o describir diagramas.
-- Agentes de automatizacion de tareas: dado que el RL se hizo sobre PinchBench en un entorno OpenClaw, el modelo es candidato para pipelines de agentes que resuelven tareas encadenadas (buscar informacion, transformarla y generar una salida), siempre que se valide el comportamiento real en produccion.
-- Evaluacion e investigacion en destilacion on-policy: el repositorio incluye la imatrix y los pasos de cuantizacion documentados, lo que lo convierte en un artefacto util para estudiar como afecta la cuantizacion a un estudiante MOPD frente a su profesor.
-- Generacion de texto en ingles y chino en entornos sin GPU dedicada: la imatrix se calibro explicitamente con wikitext-103 y Wikipedia en chino tradicional, por lo que las cuantizaciones Q4 estan optimizadas para esos dos idiomas y son adecuadas para resumen o redaccion bilingue en CPU con llama.cpp.
-- Base para fine-tuning o experimentos de alineacion: al estar en Apache 2.0 y en formato GGUF, puede servir como referencia de comparacion frente al checkpoint bf16 original en estudios de degradacion por cuantizacion.
-- Prototipos de atencion al cliente con contexto multi-turno: el modelo puede mantener conversaciones encadenadas, aunque la longitud de contexto no esta documentada y debe medirse empiricamente antes de comprometerse a ventanas largas.
+- Despliegue local en estaciones de trabajo con GPU de consumo: al ser GGUF cuantizado y con solo ~4 B de parámetros activos, puede ejecutarse en GPUs de 24 GB o incluso en configuraciones con memoria unificada, manteniendo la calidad de un modelo de 25 B.
+- Asistentes conversacionales multi-turno: el tag "conversational" y la arquitectura MoE permiten gestionar diálogos con buen throughput en servidores modestos.
+- Automatización de tareas de agente: los tags "agent" y "pinchbench" indican que el modelo fue entrenado o evaluado para flujos de agente; puede integrarse en pipelines de razonamiento multi-paso con llamadas a herramientas.
+- Prototipado e investigación en destilación: al ser un estudiante destilado de 78 pasos, sirve como referencia para estudiar el efecto de la destilación on-policy en modelos MoE.
+- Inferencia en entornos con restricciones de memoria: la cuantización GGUF con imatrix permite ajustar el nivel de cuantización al presupuesto de VRAM disponible.
+- Servicio de generación de texto en endpoints compatibles con llama.cpp: el tag "endpoints_compatible" facilita su integración en APIs HTTP estándar.
+- Evaluación comparativa de cuantizaciones: útil para medir la degradación de calidad entre distintos niveles GGUF sobre un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_0 (4,59 BPW) ~14,5 GB de pesos mas overhead de contexto y cache KV; Q4_K_M (5,32 BPW) ~16,8 GB de pesos. Con `mmproj` bf16 hay que sumar ~1,19 GB.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para Q4_K_M con margen; RTX 4080/4070 Ti Super (16 GB) para Q4_0 con contexto moderado; A100/H100 solo si se busca throughput alto o servir varios usuarios.
-- Cabe en GPU consumer: si, en tarjetas de 16 GB o mas con Q4_0 y contexto contenido; en 12 GB no cabe completo y requeriria offload parcial a CPU (`-ngl`).
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`, `llama-mtmd-cli` para vision), Ollama (importando el GGUF), y cualquier frontend compatible con GGUF. vLLM y TGI no estan documentados para este artefacto GGUF.
-- Latencia y throughput: no disponibles. Al tener ~4B parametros activos, la decodificacion deberia ser sensiblemente mas rapida que un modelo denso de 25B, pero no hay mediciones publicadas.
+- VRAM estimada: para 25,2 B de parámetros en GGUF, una cuantización Q4_K_M ocuparía aproximadamente 15-16 GB; Q5_K_M en torno a 18 GB; Q8_0 cerca de 27 GB. Estas cifras son estimaciones basadas en el tamaño de parámetros, no datos publicados por el autor.
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4/Q5; A100 40 GB o H100 para Q8 o FP16; también viable en GPUs con 16 GB usando cuantizaciones Q3 o inferiores.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y GPUs con 24 GB para cuantizaciones Q4/Q5; en GPUs de 16 GB con cuantizaciones más agresivas.
+- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF (por ejemplo, llama-cpp-python, text-generation-webui); vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían los pesos originales en safetensors.
+- Latencia y throughput: no disponibles. Al tener ~4 B de parámetros activos, el throughput debería ser notablemente superior al de un modelo denso de 25 B, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Este modelo (Gemma4-26B-A4B MOPD student, GGUF) | ~25,2B | ~4B | no disponible | Apache 2.0 | GGUF Q4 | Estudiante destilado, 78 pasos RL, imatrix EN/ZH |
-| google/gemma-4-26B-A4B-it (base) | ~25B | ~4B | no disponible | Gemma (term-specific) | safetensors | Modelo original de Google, sin RL adicional |
-| Checkpoint bf16 del estudiante | ~25,2B | ~4B | no disponible | Apache 2.0 | safetensors (50,5 GB) | Referencia de calidad maxima; requiere ~50 GB de VRAM |
-| Modelos MoE consumer de ~4B activos (p. ej. familia Qwen MoE) | variable | ~3-4B | variable | variable | GGUF | Alternativas de despliegue local; comparacion no disponible con datos verificados |
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| gemma4-26b-a4b-mopd-merged-student-78steps-GGUF | ≈25,2 B | ≈4 B | no disponible | Apache 2.0 | GGUF |
+| Gemma 2 27B (referencia de familia) | 27 B | denso | 8K | Gemma license | safetensors, GGUF |
+| Mixtral 8x7B | 46,7 B | ≈12,9 B | 32K | Apache 2.0 | safetensors, GGUF |
+| Qwen2.5 32B | 32,5 B | denso | 128K | Apache 2.0 | safetensors, GGUF |
 
-No se dispone de resultados de benchmarks que permitan comparar rendimiento de forma cuantitativa con estas alternativas.
+La comparativa con Gemma 2 27B, Mixtral 8x7B y Qwen2.5 32B es orientativa por categoría de tamaño; no se dispone de benchmarks del modelo evaluado que permitan una comparación de rendimiento rigurosa.
 
 ## Limitaciones y advertencias
 
-- Traccion nula: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de calidad ni de estabilidad del modelo.
-- El proceso de RL fue exclusivamente de lenguaje: la torre de vision mantiene pesos congelados y no se beneficia del entrenamiento, por lo que su calidad multimodal es la del checkpoint base, no la de un modelo afinado.
-- Solo se documentan dos cuantizaciones (Q4_K_M y Q4_0); no hay Q5, Q6, Q8 ni variantes de mayor fidelidad para comparar degradacion.
-- La imatrix se calibro unicamente con ingles y chino tradicional; el comportamiento en castellano u otros idiomas tras la cuantizacion Q4 no esta verificado y podria degradarse mas que en esos dos idiomas.
-- Longitud de contexto no documentada: no se puede garantizar el rendimiento en ventanas largas ni en conversaciones multi-turno extensas.
-- Riesgo de alucinacion inherente a modelos generativos; no hay evaluaciones publicadas de factualidad.
-- Licencia: el repositorio declara Apache 2.0, pero los pesos derivan de `google/gemma-4-26B-A4B-it`; conviene revisar los terminos de la licencia Gemma aplicables al modelo base antes de un uso comercial.
-- Modelo de autor individual sin model card detallada, sin logs de TensorBoard en este repo y sin resultados de benchmarks: adecuado para experimentacion, arriesgado como dependencia en produccion sin evaluacion propia.
-- Entrenamiento de solo 78 pasos de RL: el efecto del ajuste puede ser limitado o inestable, y no hay evidencia de que supere al profesor en tareas generales.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo; verificar los términos antes de uso comercial.
+- Información pública muy escasa: no se documentan idiomas, contexto, dataset de entrenamiento ni benchmarks, lo que dificulta evaluar su idoneidad en producción.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se aportan evaluaciones de fiabilidad.
+- Sesgos: no documentados; al derivar de Gemma 4, podría heredar sesgos de la familia base, pero no se confirma.
+- Proceso de destilación de solo 78 pasos: el número de pasos es bajo para un ajuste completo, por lo que la calidad final puede depender fuertemente del profesor y del dataset, no especificados.
+- Cuantización GGUF: puede introducir degradación adicional respecto a los pesos originales en safetensors, especialmente en cuantizaciones bajas.
+- Sin garantías de soporte: repositorio de un autor individual, con 0 likes y 97 descargas en la fecha de consulta; no hay evidencia de mantenimiento activo.
+- Compatibilidad: al ser GGUF, no es directamente utilizable con frameworks que solo aceptan safetensors (vLLM, TGI) sin conversión.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps-GGUF
-- Modelo base (checkpoint bf16 del estudiante): https://huggingface.co/AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps
-- Modelo original de Google: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Herramienta de cuantizacion: https://github.com/ggml-org/llama.cpp
-- Framework de entrenamiento citado: https://github.com/NVIDIA-NeMo/RL
+- Repositorio Hugging Face (GGUF): https://huggingface.co/AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps-GGUF
+- Modelo base: https://huggingface.co/AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps
+- llama.cpp (herramienta de cuantización e inferencia): https://github.com/ggerganov/llama.cpp
+- Documentación de Gemma: https://ai.google.dev/gemma
+- Paper de destilación on-policy (referencia general): no disponible en la información proporcionada

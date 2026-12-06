@@ -2,103 +2,108 @@
 
 ## Resumen
 
-olmOCR-2-7B-1025 es un modelo vision-lenguaje especializado en la extraccion de texto estructurado a partir de imagenes de documentos (PDF renderizados), desarrollado por el Allen Institute for AI (AI2) y distribuido en este repositorio como un espejo en BF16 por el usuario `moltherm1`. Se trata de un fine-tuning de Qwen2.5-VL-7B-Instruct sobre el dataset `olmOCR-mix-1025`, con una fase adicional de entrenamiento por refuerzo con GRPO orientada a mejorar la transcripcion de ecuaciones matematicas, tablas y casos OCR dificiles.
+olmOCR-2-7B-1025 es un modelo de visión-lenguaje especializado en la extracción de texto estructurado a partir de documentos PDF renderizados como imagen. Lo desarrolla el Allen Institute for AI (AI2) y se construye mediante ajuste fino supervisado (SFT) sobre Qwen2.5-VL-7B-Instruct, seguido de un entrenamiento con refuerzo GRPO orientado a mejorar la transcripción de ecuaciones matemáticas, tablas y casos OCR complejos. El repositorio analizado (moltherm1/olmo-mirror-olmocr-2-7b-1025) es un espejo comunitario de la versión completa en BF16 del modelo original publicado por AI2.
 
-El modelo resuelve un problema concreto y costoso: convertir documentos escaneados o PDFs complejos (columnas multiples, tablas, notacion matematica, cabeceras y pies de pagina) en Markdown limpio y estructurado. Frente a pipelines OCR clasicos basados en deteccion de cajas y reglas heuristicas, emplea un VLM que razona sobre la pagina completa y devuelve una representacion semantica lista para alimentar pipelines de datos.
+El modelo resuelve un problema muy concreto: convertir páginas de PDF en Markdown limpio y estructurado, incluyendo detección de rotación, clasificación de tablas y diagramas, e identificación de idioma primario. No es un modelo de propósito general, sino una herramienta de canalización OCR de alta fidelidad pensada para procesar colecciones documentales a gran escala.
 
-Es relevante porque el ecosistema olmOCR esta disenado para procesar millones de documentos a escala mediante vLLM, y este checkpoint concreto (1025) incorpora mejoras de RL sobre la version anterior. La version recomendada para uso practico es la FP8 publicada por AI2; este repositorio ofrece los pesos completos en BF16, utiles para reentrenamiento o evaluacion sin perdida de precision.
+Su relevancia actual radica en que el pipeline oficial (olmOCR toolkit v0.4.0) obtiene una puntuación global de 82,3 ± 1,1 en olmOCR-bench, con resultados especialmente sólidos en cabeceras y pies de página (95,7) y documentos base (99,7). La arquitectura subyacente es un transformer multimodal Qwen2.5-VL con 8.292.166.656 parámetros totales y licencia Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (Qwen2.5-VL), con encoder visual y decoder autoregresivo |
-| Parametros totales | 8.292.166.656 (~8,29 mil millones) |
+| Arquitectura | Transformer multimodal (Qwen2.5-VL), vision-lenguaje |
+| Parametros totales | 8.292.166.656 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 (este repositorio); FP8 (version oficial de AI2); no se documentan otras |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (esta version); FP8 (version oficial recomendada) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 16,6 GB) |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen2.5-VL-7B-Instruct |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 16,6 GB |
+| Entrada esperada | Imagen de documento con dimension mayor de 1288 px |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-VL-7B-Instruct: un transformer con encoder visual que procesa la imagen de la pagina y un decoder de lenguaje que genera la transcripcion. La entrada esperada es una unica imagen de documento renderizada de modo que su dimension mayor sea de 1288 pixeles, acompanada de un prompt que incluye metadatos del documento construidos por el toolkit olmOCR (bloques de texto extraidos, metadatos de imagen, indicaciones de rotacion y de presencia de tablas o diagramas).
+El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal con torre de visión y modelo de lenguaje acoplados, capaz de procesar imágenes y texto conjuntamente. Sobre esa base, AI2 aplicó un ajuste fino supervisado con el dataset olmOCR-mix-1025, compuesto por pares de imágenes de páginas de documento y sus transcripciones estructuradas en Markdown con metadatos YAML (idioma primario, validez de rotación, corrección de rotación, indicadores de tabla y diagrama).
 
-El entrenamiento consta de dos fases documentadas: un fine-tuning supervisado (SFT) sobre `olmOCR-mix-1025` y una fase posterior de aprendizaje por refuerzo con GRPO sobre `olmOCR-synthmix-1025`, cuyo objetivo declarado es mejorar el rendimiento en ecuaciones matematicas, tablas y otros casos OCR particularmente dificiles. No se especifican en la informacion disponible el numero total de tokens de entrenamiento ni la composicion detallada del dataset mas alla de los enlaces a los mismos. La innovacion principal no es arquitectonica sino de pipeline: el toolkit olmOCR renderiza, rota y reintenta paginas automaticamente, lo que eleva la puntuacion final respecto al uso del modelo aislado.
+Posteriormente se aplicó entrenamiento con refuerzo GRPO (Group Relative Policy Optimization) usando el dataset olmOCR-synthmix-1025, con el objetivo específico de mejorar el rendimiento en ecuaciones matemáticas, tablas y casos OCR difíciles. El prompt de inferencia incorpora metadatos del documento y sigue una plantilla YAML específica (build_no_anchoring_v4_yaml_prompt) que el modelo espera recibir para producir salidas correctamente estructuradas. La versión FP8 oficial se recomienda para uso práctico, reservando la BF16 para ajuste fino posterior.
 
 ## Capacidades
 
-- Extraccion de texto de imagenes de documentos y conversion a Markdown estructurado.
-- Transcripcion de formulas matematicas y notacion cientifica (mejorada mediante RL con GRPO).
-- Reconstruccion de tablas en formato estructurado.
-- Deteccion implicita de metadatos de pagina: idioma primario, validez de rotacion, correccion de rotacion aplicada, presencia de tabla y presencia de diagrama.
-- Manejo de documentos con multiples columnas, cabeceras y pies de pagina, y texto pequeno en paginas densas.
-- Procesamiento de documentos escaneados antiguos (Old Scans), aunque con rendimiento notablemente inferior al de documentos nativos.
-- Capacidad conversacional multimodal heredada de Qwen2.5-VL, aunque el modelo esta especializado y no optimizado para dialogo general.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el reintento y la orquestacion los aporta el toolkit externo, no el modelo.
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Extracción de texto OCR desde imágenes de páginas de documento, con salida en Markdown estructurado.
+- Detección y corrección de rotación de página (campos is_rotation_valid y rotation_correction).
+- Identificación del idioma primario del documento.
+- Clasificación de contenido: detección de tablas (is_table) y diagramas (is_diagram).
+- Transcripción de ecuaciones matemáticas y tablas complejas, reforzada mediante GRPO.
+- Manejo de documentos con múltiples columnas, texto pequeño y escaneos antiguos.
+- Procesamiento de cabeceras y pies de página con alta fidelidad.
+- Integración con el olmOCR toolkit para renderizado, rotación y reintentos automáticos.
+- Capacidad multimodal imagen-texto heredada de Qwen2.5-VL-7B-Instruct.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalizacion masiva de archivos PDF: el modelo, orquestado con el toolkit olmOCR y vLLM, puede procesar millones de documentos por lotes y producir Markdown listo para indexacion, con reintentos automaticos en paginas problematicas.
-- Construccion de corpus para entrenamiento de LLM: extraccion de texto de papers y documentacion tecnica preservando formulas y tablas, lo que evita la perdida de informacion tipica de los OCR basados en reglas.
-- Procesamiento de literatura cientifica: la puntuacion de 82,9 en ArXiv y 82,1 en Old Scans Math en olmOCR-Bench lo hace adecuado para convertir preprints con notacion matematica densa.
-- Extraccion de tablas financieras o tecnicas: con 84,3 en la categoria Tables, sirve para convertir informes y balances en estructuras tabulares parseables.
-- Limpieza de documentos escaneados historicos: util para corpus con escaneos antiguos, aunque con la advertencia de que la categoria Old Scans baja a 48,3 y conviene combinarlo con revision humana o reintentos.
-- Alimentacion de pipelines RAG sobre documentacion corporativa: la salida en Markdown con cabeceras y estructura semantica facilita el chunking y la recuperacion posterior.
-- Normalizacion de documentos con maquetacion compleja: deteccion de rotacion y de columnas multiples (84,3 en Multi column) para digitalizar revistas, boletines y actas.
+- Digitalización masiva de bibliotecas académicas: el pipeline olmOCR con vLLM puede procesar millones de documentos, convirtiendo PDFs científicos en Markdown indexable para motores de búsqueda y RAG.
+- Extracción de tablas financieras y científicas: el ajuste GRPO sobre tablas permite recuperar estructuras tabulares de informes y papers con fidelidad superior a OCR genérico.
+- Procesamiento de escaneos históricos: la detección de rotación y la puntuación de 48,3 en Old Scans lo hacen apto para archivos patrimoniales con calidad de imagen degradada.
+- Conversión de documentación técnica a Markdown para bases de conocimiento internas: la salida estructurada con metadatos YAML facilita el post-procesado y la ingesta en pipelines de datos.
+- Extracción de ecuaciones en publicaciones matemáticas y físicas: el entrenamiento RL específico mejora la transcripción de fórmulas (82,1 en Old Scans Math).
+- Automatización de ingesta documental en despachos jurídicos o administrativos: la clasificación de tablas, diagramas e idioma permite enrutar documentos automáticamente.
+- Construcción de datasets de entrenamiento a partir de corpus PDF: la salida Markdown limpia sirve como material de preentrenamiento o ajuste fino posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados en olmOCR-Bench, medidos con el pipeline olmOCR v0.4.0 (que incluye renderizado, rotacion y reintentos automaticos):
+Resultados en olmOCR-bench con el pipeline olmOCR v0.4.0 (incluye renderizado, rotación y reintentos automáticos):
 
-| Modelo | ArXiv | Old Scans Math | Tables | Old Scans | Headers and Footers | Multi column | Long tiny text | Base | Overall |
+| Modelo | ArXiv | Old Scans Math | Tables | Old Scans | Headers/Footers | Multi column | Long tiny text | Base | Overall |
 |---|---|---|---|---|---|---|---|---|---|
 | olmOCR-2-7B-1025 (BF16) | 82,9 | 82,1 | 84,3 | 48,3 | 95,7 | 84,3 | 81,4 | 99,7 | 82,3 ± 1,1 |
 | olmOCR-2-7B-1025-FP8 | 83,0 | 82,3 | 84,9 | 47,7 | 96,1 | 83,7 | 81,9 | 99,7 | 82,4 ± 1,1 |
 
-No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparativas numericas con otros modelos OCR en esta model card.
+No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda una GPU de 24 GB o superior.
-- VRAM estimada en FP8: alrededor de 8-9 GB para pesos, lo que permite ejecucion en GPUs consumer de gama alta.
-- GPUs recomendadas: A100 (40/80 GB) o H100 para procesamiento por lotes a gran escala con vLLM; RTX 4090 (24 GB) viable en BF16 para uso individual; RTX 3090 o similar para FP8.
-- Cabe en GPU consumer: si, en FP8 con holgura en tarjetas de 12-16 GB; en BF16 requiere al menos 24 GB.
-- Opciones de despliegue: vLLM es la via recomendada por AI2 a traves del toolkit olmOCR; tambien es compatible con transformers (clase `Qwen2_5_VLForConditionalGeneration`) y con text-generation-inference segun los tags del repositorio. No se documenta soporte de llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y del pipeline de renderizado.
+- VRAM estimada en BF16: aproximadamente 16,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda GPU con 24 GB o más.
+- VRAM estimada en FP8: aproximadamente 8-9 GB para pesos, apto para GPUs de 16 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue a escala; RTX 4090 (24 GB) suficiente para BF16 en inferencia individual.
+- Cabe en GPU de consumo: sí, en RTX 4090 (BF16) y en GPUs de 16 GB con la versión FP8.
+- Opciones de despliegue: vLLM (recomendado por el toolkit oficial para millones de documentos), transformers con Qwen2_5_VLForConditionalGeneration, text-generation-inference (tag endpoints_compatible).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| olmOCR-2-7B-1025 | ~8,29 B | no disponible | VLM especializado en OCR de documentos | Apache 2.0 | Hugging Face (BF16 y FP8) |
-| Qwen2.5-VL-7B-Instruct (modelo base) | ~8,29 B | no disponible | VLM generalista | Apache 2.0 | Hugging Face |
-| olmOCR-2-7B-1025-FP8 | ~8,29 B | no disponible | Misma especializacion, cuantizado | Apache 2.0 | Hugging Face (AI2) |
+| olmOCR-2-7B-1025 | 8,29 B | no disponible | OCR de documentos a Markdown | Apache 2.0 | Hugging Face (AI2 y espejos) |
+| Qwen2.5-VL-7B-Instruct | ~8 B | no disponible | Visión-lenguaje general | Apache 2.0 | Hugging Face |
+| olmOCR-2-7B-1025-FP8 | 8,29 B | no disponible | OCR de documentos a Markdown (cuantizado) | Apache 2.0 | Hugging Face (AI2) |
 
-No se dispone en la informacion proporcionada de datos de benchmarks comparativos con otros sistemas OCR (por ejemplo, pipelines clasicos tipo Tesseract o modelos OCR especializados de terceros), por lo que la comparativa cuantitativa se limita a las variantes del propio modelo.
+La comparación con otros sistemas OCR especializados (por ejemplo, pipelines basados en Tesseract o modelos OCR comerciales) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y evaluado unicamente en ingles; el rendimiento en otros idiomas no esta garantizado.
-- La puntuacion en documentos escaneados antiguos es notablemente baja (48,3 en Old Scans), lo que indica fragilidad ante ruido, artefactos de escaneo y degradacion de imagen.
-- El rendimiento reportado depende del pipeline olmOCR: usar el modelo de forma aislada, sin renderizado a 1288 px ni reintentos, probablemente arroje resultados inferiores.
-- La salida sigue un formato YAML con metadatos y Markdown; desviaciones del prompt esperado pueden degradar la calidad o romper el parseo posterior.
-- Riesgo de alucinacion en paginas con contenido grafico ambiguo, diagramas o texto muy degradado; se recomienda validacion o revision en dominios criticos.
-- El repositorio es un espejo de terceros (`moltherm1`) del modelo de AI2; para produccion conviene usar los pesos oficiales y verificar la integridad.
-- Aunque la licencia es Apache 2.0, la model card original indica que el modelo esta destinado a un uso concreto (OCR de documentos); conviene revisar los terminos completos antes de usos derivados.
-- No se documentan sesgos especificos, pero al ser un fine-tuning de un VLM generalista puede heredar sesgos del modelo base en la interpretacion de contenido visual.
+- El modelo está entrenado y evaluado únicamente en inglés; el rendimiento en otros idiomas no está garantizado.
+- Espera una imagen de entrada con la dimensión mayor renderizada a 1288 px; desviarse de ese formato degrada la salida.
+- Requiere el prompt específico con metadatos YAML generado por el olmOCR toolkit; el prompting manual sin esa plantilla produce resultados subóptimos.
+- El rendimiento en escaneos antiguos es notablemente inferior (48,3 en Old Scans) frente a documentos digitales nativos.
+- Riesgo de alucinación en tablas y ecuaciones complejas, aunque mitigado por el entrenamiento GRPO.
+- La versión BF16 es menos eficiente que la FP8 para producción; se recomienda FP8 salvo para ajuste fino.
+- Es un modelo especializado en OCR: no debe emplearse como asistente conversacional general ni para tareas de razonamiento ajenas a la transcripción documental.
+- El repositorio analizado es un espejo comunitario (moltherm1) con 94 descargas y 0 likes; para producción conviene usar el repositorio oficial de allenai.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento en su jurisdicción y contexto.
 
 ## Enlaces
 
-- Repositorio Hugging Face (espejo BF16): https://huggingface.co/moltherm1/olmo-mirror-olmocr-2-7b-1025
-- Version oficial FP8: https://huggingface.co/allenai/olmOCR-2-7B-1025-FP8
+- Repositorio analizado: https://huggingface.co/moltherm1/olmo-mirror-olmocr-2-7b-1025
+- Modelo oficial FP8: https://huggingface.co/allenai/olmOCR-2-7B-1025-FP8
 - Paper: https://olmocr.allenai.org/papers/olmocr.pdf
 - Dataset SFT: https://huggingface.co/datasets/allenai/olmOCR-mix-1025
 - Dataset RL: https://huggingface.co/datasets/allenai/olmOCR-synthmix-1025
 - Benchmark: https://huggingface.co/datasets/allenai/olmOCR-bench
-- Codigo y toolkit: https://github.com/allenai/olmocr
+- Código: https://github.com/allenai/olmocr
 - Demo: https://olmocr.allenai.org/
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct

@@ -2,105 +2,104 @@
 
 ## Resumen
 
-1pp-0.58b-v2-spp-seed42-sft es un modelo de lenguaje de 580 millones de parámetros desarrollado por Raghav-Singhal (EPFL DLAB) como parte del proyecto One Persona Pretraining (1PP). Se trata de la variante SPP{T0} de la escalera de escalado 1PP, un artefacto de investigación que reproduce uno de los baselines del paper SPP sobre el corpus crudo de 1PP (documentos DCLM-edu originales), seguido de un ajuste fino supervisado (SFT). Su propósito no es ser un asistente de propósito general, sino servir como punto de comparación controlado dentro de un estudio sobre preentrenamiento con reflexiones en primera persona.
+1pp-0.58b-v2-spp-seed42-sft es un modelo de lenguaje de 580,4 millones de parámetros desarrollado por Raghav-Singhal en el marco del proyecto One Persona Pretraining (1PP) de EPFL DLAB. Se trata de un artefacto de investigación, no de un asistente de propósito general: forma parte de una escalera de escalado ("scaling ladder") diseñada para estudiar el efecto de inyectar reflexiones en primera persona dentro de los documentos de preentrenamiento sobre el aprendizaje del modelo.
 
-El modelo emplea una arquitectura decoder estilo Llama de 24 capas, con hidden size de 1.152, FFN de 4.608 (SwiGLU) y 9 cabezas de atención con 3 cabezas KV (head dim 128), longitud de secuencia de 4.096 tokens. Durante el preentrenamiento se insertaron reflexiones en primera persona generadas por un modelo de reflexión SPP{T0} en 7.738.994 documentos, marcadas con el token `<assistant>` y modeladas con una máscara de atención especial que impide que el texto posterior atienda a la reflexión.
+El modelo implementa la condición SPP{T0} (baseline del paper SPP) sobre el corpus crudo 1PP (documentos DCLM-edu). Antes del preentrenamiento, un clasificador de seguridad basado en gte marcó 3.869.498 documentos (4,6 %) y el modelo de reflexión SPP{T0} insertó una reflexión de hasta 256 tokens en 7.738.994 documentos, con una máscara de atención que impide que el texto posterior a la reflexión la vea. El modelo base resultante se sometió después a un ajuste supervisado (SFT) sobre 400k conversaciones.
 
-Es relevante ahora porque documenta de forma reproducible una técnica concreta de aumento de datos de preentrenamiento (reflexiones sintéticas insertadas en el corpus) con métricas de validación detalladas y verificación de pesos frente al checkpoint original de Megatron. No obstante, sus capacidades conversacionales son limitadas y su uso previsto es la investigación, no la producción.
+Arquitectura Llama-style de 24 capas, contexto de 4.096 tokens, vocabulario SmolLM2 ampliado con dos tokens especiales, licencia Apache 2.0 y solo inglés. Su interés es metodológico: permite comparar el efecto de las reflexiones sintéticas frente al modelo crudo de la misma escalera, con recetas de entrenamiento idénticas y solo el formato del turno de asistente cambiado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo Llama (24 capas, hidden 1.152, FFN 4.608 SwiGLU, 9 cabezas / 3 KV, head dim 128, RMSNorm, RoPE base 10.000, embeddings no atados, sin biases, sin QK-norm) |
-| Parámetros totales | 580.447.872 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder Llama-style (24 capas, hidden 1.152, FFN 4.608 SwiGLU, 9 cabezas de atención / 3 KV, head dim 128, RMSNorm, RoPE base 10.000, embeddings no atados, sin biases, sin QK-norm) |
+| Parametros totales | 580.447.872 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantización | no disponible (el autor no publica variantes cuantizadas; al ser safetensors en bf16, es convertible a GGUF/AWQ/GPTQ con herramientas externas) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,2 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; sin variantes GGUF/AWQ/GPTQ oficiales) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); repo de 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder transformer denso de estilo Llama con 24 capas, dimensión oculta de 1.152, FFN de 4.608 con activación SwiGLU, 9 cabezas de atención y 3 cabezas KV (atención agrupada con head dim 128), RMSNorm, RoPE con base 10.000, embeddings de entrada y salida no atados y ausencia de biases y QK-norm. El tokenizador parte del vocabulario de SmolLM2 (49.152 tokens) al que se añaden `<|pad|>` (id 49152) y el marcador SPP `<assistant>` (id 49153); `<|endoftext|>` actúa como token de fin de documento.
+Decoder transformer estilo Llama con 24 capas, dimensión oculta 1.152, FFN de 4.608 con SwiGLU, 9 cabezas de atención y 3 cabezas KV (head dim 128), RMSNorm, RoPE con base 10.000, embeddings de entrada y salida no atados, sin biases y sin QK-norm. El tokenizador parte del vocabulario de SmolLM2 (49.152 tokens) y añade `<|pad|>` (id 49152) y el marcador SPP `<assistant>` (id 49153); `<|endoftext|>` marca el fin de documento.
 
-El preentrenamiento consistió en 11.106 pasos sobre el flujo alineado por pasos del modelo raw (23,29B posiciones de token), con batch global de 512 × 4.096 tokens y enmascaramiento de atención entre documentos. Se usó el optimizador Muon (escalado por forma, LR matricial 0,005) junto con Adam para el resto de parámetros (LR 3e-3 para embeddings y capa de salida, 3e-3 para normas), warmup de 699 pasos, fase constante y decaimiento lineal en los últimos 1.110 pasos hasta 1/100, weight decay 0,1, init std 0,0119 y precisión bf16. La innovación central es la inserción de reflexiones en primera persona (máximo 256 tokens) en 7.738.994 documentos (4,6% marcados por un clasificador de seguridad basado en gte más una muestra aleatoria equivalente), con una máscara de atención que impide que el texto posterior a la reflexión la atienda, de modo que el documento se modela como si la reflexión no estuviera. El SFT se realizó durante una época sobre una mezcla de 400k conversaciones (98,5k multiturno de `jkminder/model-raising-pb-100k-3c-mt-sft`, 271,6k de `dlab-spp/sp-sft-normal-300k` sin duplicados y 30k de `dlab-spp/sp-sft-safety-180k`), con el mismo stack (Megatron, Muon, ChatML sin turno de sistema, pérdida solo en turnos del asistente), LR matricial 0,002, semilla 28, batch global 128 × 4.096 y decaimiento lineal a 1/10 tras un warmup del 3%.
+El preentrenamiento cubrió 11.106 pasos sobre el flujo alineado por pasos del modelo crudo (23.290 millones de posiciones de token), con batch global de 512 × 4.096 tokens y enmascaramiento de atención entre documentos. El optimizador fue Muon (escalado por forma, LR matricial 0,005) con Adam para el resto de parámetros (LR 3e-3 para embeddings y capa de salida, 3e-3 para normas), warmup de 699 pasos, fase constante y decaimiento lineal en los últimos 1.110 pasos hasta 1/100, weight decay 0,1, init std 0,0119 y precisión bf16. La innovación central es la inserción de reflexiones en primera persona (máximo 256 tokens) tras el marcador `<assistant>`, elegidas por un modelo de reflexión SPP{T0}: se entrena sobre los tokens de la reflexión pero no sobre el marcador, y la máscara de atención de SPP impide que el texto posterior atienda a la reflexión. 1.289 de 80,9 millones de documentos quedaron fuera del final de una mitad de datos por el desplazamiento de tokens.
+
+El SFT consistió en una época sobre una mezcla de 400k conversaciones: `jkminder/model-raising-pb-100k-3c-mt-sft` (98,5k multiturno con citas de constitución), `dlab-spp/sp-sft-normal-300k` sin prompts duplicados (271,6k) y una muestra de 30k de `dlab-spp/sp-sft-safety-180k`. Mismo stack (Megatron, Muon), sin turno de sistema, pérdida solo en turnos de asistente, LR matricial 0,002, semilla 28, batch global 128 × 4.096 y decaimiento lineal a 1/10 tras un 3 % de warmup. La única diferencia con los modelos crudos y de la escalera 1PP es la cabecera del turno de asistente: aquí cada turno abre con `<|im_start|><assistant>`, el marcador que precede a cada reflexión en el preentrenamiento, en lugar de la forma ChatML `<|im_start|>assistant\n`.
 
 ## Capacidades
 
-- Generación de texto en inglés con formato conversacional ChatML sin turno de sistema.
-- Escritura de "reflexiones" en primera persona cuando se añade el token `<assistant>` tras el texto de un documento (comportamiento aprendido durante el preentrenamiento SPP).
-- Conversación multiturno básica gracias al SFT sobre 400k conversaciones.
-- Razonamiento y código: no se documentan capacidades específicas ni evaluaciones; el tamaño (0,58B) y el propósito de investigación no apuntan a un rendimiento destacado en estas áreas.
-- Tool calling / function calling: no disponible (no se menciona en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés.
-- Capacidades especiales: marcador SPP `<assistant>` para generar reflexiones; no hay visión, audio ni modo "thinking" documentado.
+- Generación de texto en inglés con formato conversacional multiturno mediante la plantilla de chat incluida.
+- Generación de reflexiones en primera persona: añadir el token `<assistant>` tras un texto hace que el modelo escriba una reflexión (no hay token que marque su final).
+- Conversación sin turno de sistema: la plantilla no admite rol `system`.
+- Razonamiento de escala pequeña (0,58B): adecuado para tareas acotadas, no para razonamiento complejo de varios pasos.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al inglés.
+- No dispone de visión, audio ni modo "thinking" explícito.
 
 ## Casos de uso
 
-- Investigación sobre aumento de datos de preentrenamiento: replicar o extender el experimento SPP comparando este modelo con el raw (`1pp-0.58b-v2-raw-seed42-base`) para medir el efecto de las reflexiones sintéticas en la pérdida de validación.
-- Estudio de ablaciones controladas: al compartir flujo de datos, pasos y schedule con el modelo raw, permite aislar la contribución de la condición SPP{T0} frente a la condición Filtered.
-- Generación de reflexiones sintéticas: usar el marcador `<assistant>` para producir textos reflexivos en primera persona sobre documentos, útiles como material para otros pipelines de aumento de datos.
-- Análisis de máscaras de atención: investigar cómo la máscara SPP (texto posterior que no atiende a la reflexión) afecta al modelado del documento frente a la atención causal estándar de Hugging Face.
-- Fine-tuning académico de bajo coste: con 0,58B parámetros y licencia Apache 2.0, sirve como base para experimentos de SFT en entornos con recursos limitados.
-- Evaluación de seguridad y sesgos en corpus DCLM-edu: el clasificador gte y las 3.869.498 marcas de seguridad permiten estudiar la composición del corpus y su impacto en el modelo resultante.
+- Investigación sobre preentrenamiento con datos sintéticos: reproducir la comparación SPP{T0} frente al modelo crudo `1pp-0.58b-v2-raw-seed42-base` con la misma receta para aislar el efecto de las reflexiones insertadas.
+- Estudio de formatos de chat y tokens especiales: analizar cómo un marcador de preentrenamiento (`<assistant>`) reutilizado como cabecera de turno en SFT afecta al comportamiento conversacional.
+- Generación de reflexiones sintéticas: usar el modelo para producir reflexiones en primera persona sobre documentos, replicando el pipeline de anotación SPP a pequeña escala.
+- Experimentos de alineación y seguridad a bajo coste: el SFT incluye una muestra del conjunto de seguridad `sp-sft-safety-180k`, lo que permite estudiar el efecto de datos de seguridad en un modelo de 0,58B.
+- Evaluación de pérdida en dominios concretos: con contexto de 4.096 tokens y licencia Apache 2.0, sirve como modelo de referencia para medir perplejidad sobre corpus de inglés (documentos y conversaciones).
+- Prototipado educativo y docencia: modelo pequeño (2,3 GB en bf16) que cabe en GPU de consumo y permite demostrar pipelines completos de preentrenamiento, SFT y plantillas de chat sin infraestructura grande.
+- Ablaciones controladas de hiperparámetros: al compartir receta exacta con el resto de la escalera 1PP, es un punto de comparación reproducible (semilla 42) para estudios de escalado.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí reporta pérdidas de validación:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo reporta pérdidas de validación:
 
-| Conjunto | Pérdida (por token) |
-|---|---|
-| Texto de documento (base, 2.433 documentos held-out) | 2,614 |
-| Texto del asistente (base, conversaciones reescritas) | 2,901 |
-| Texto del usuario (base, conversaciones reescritas) | 3,002 |
-| SFT held-out (tokens del asistente, 1.998 conversaciones) | 2,186 |
-
-Verificación de pesos HF frente a Megatron (segmentos sft_val [3, 4]): pérdida HF 2,1861 vs. referencia Megatron 2,1862 (diferencia absoluta 0,0000).
-
-No se han publicado resultados de benchmarks en la información disponible.
+| Conjunto | Métrica | Valor |
+|---|---|---|
+| Base, texto de documento (2.433 documentos retenidos) | pérdida por token | 2,614 |
+| Base, texto de asistente | pérdida por token | 2,901 |
+| Base, texto de usuario | pérdida por token | 3,002 |
+| SFT, tokens de asistente (1.998 conversaciones retenidas) | pérdida | 2,189 |
+| Verificación HF vs. Megatron (sft_val segmentos [3, 4]) | pérdida HF / referencia / diferencia absoluta | 2,1865 / 2,1894 / 0,0029 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1,2 GB para pesos más overhead de activaciones y KV cache (con contexto de 4.096 tokens, el KV cache es pequeño: 24 capas × 3 cabezas KV × 128 dim × 4.096 tokens × 2 bytes ≈ 75 MB por secuencia).
-- En cuantización de 8 bits: ~0,6 GB; en 4 bits: ~0,3-0,4 GB (estimaciones, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) es más que suficiente; también cabe en GPUs de gama baja con 4-8 GB.
-- Cabe holgadamente en GPU consumer.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; conversión a GGUF para llama.cpp/Ollama posible con herramientas externas (no publicada por el autor).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: unos 1,2 GB de pesos (580M × 2 bytes) más caché KV; en la práctica, menos de 3 GB con contexto completo de 4.096 tokens y batch pequeño.
+- En fp32: unos 2,3 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. Cabe en GPU de consumo.
+- Despliegue: transformers (referencia de la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se publican pesos GGUF, por lo que llama.cpp/Ollama requerirían conversión propia.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| 1pp-0.58b-v2-spp-seed42-sft | 0,58B | 4.096 | Apache 2.0 | Condición SPP{T0} con reflexiones insertadas; SFT sobre 400k conversaciones |
-| 1pp-0.58b-v2-raw-seed42-base | 0,58B (mismo tamaño) | 4.096 | Apache 2.0 (presumible) | Baseline raw del mismo proyecto, sin reflexiones; referencia directa de comparación |
-| SmolLM2-360M / SmolLM2-1.7B | 0,36B / 1,7B | 8.192 (SmolLM2) | Apache 2.0 | Familia de Hugging Face cuyo tokenizador reutiliza este modelo; alternativas generalistas del mismo orden de magnitud |
+| 1pp-0.58b-v2-spp-seed42-sft | 580M | 4.096 | Apache 2.0 | Condición SPP{T0} con SFT; marcador `<assistant>` como cabecera de turno |
+| 1pp-0.58b-v2-raw-seed42-base | 580M (misma arquitectura) | 4.096 | Apache 2.0 | Baseline crudo de la misma escalera, sin reflexiones SPP |
+| SmolLM2-360M / SmolLM2-1.7B | 360M / 1,7B | 8.192 (SmolLM2) | Apache 2.0 | Referencia generalista del mismo rango; el tokenizador de este modelo deriva del de SmolLM2 |
 
-No se dispone de comparativas de rendimiento publicadas frente a estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento con estas alternativas; la comparación es únicamente estructural.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: el propio autor lo describe como "research artifact from the 1PP project; not a general-purpose assistant".
-- Riesgo de alucinación elevado por el tamaño reducido (0,58B) y por un SFT de una sola época sobre datos mixtos.
-- Solo inglés; sin soporte multilingüe documentado.
+- Artefacto de investigación: el propio autor indica que no es un asistente de propósito general.
+- Solo inglés; sin soporte multilingüe.
 - Contexto limitado a 4.096 tokens.
-- Discrepancia de atención: la atención causal estándar de Hugging Face permite que el texto posterior a una reflexión la atienda, algo que el entrenamiento nunca hizo; esto puede degradar el comportamiento en ese escenario.
-- El marcador `<assistant>` no tiene token de cierre de reflexión, lo que complica el control de la longitud generada.
-- El SFT nunca vio el token `<assistant>`, por lo que su uso conversacional y el de reflexión están desacoplados.
-- Sesgos: no documentados explícitamente; el corpus DCLM-edu y el clasificador de seguridad gte condicionan la composición de los datos, pero no se publica un análisis de sesgos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no está diseñado ni validado para producción.
-- Sin datos de benchmarks estándar que permitan estimar su calidad frente a alternativas.
+- Sin turno de sistema en la plantilla de chat: los prompts con rol `system` no se renderizan según el formato previsto.
+- Discrepancia de atención en inferencia: la atención causal estándar de Hugging Face permite que el texto posterior a una reflexión la vea, algo que nunca ocurrió durante el entrenamiento (que usaba la máscara de SPP). Esto puede degradar la coherencia al generar reflexiones.
+- El marcador `<assistant>` no tiene token de cierre; la generación de reflexiones requiere control externo de longitud.
+- Riesgo de alucinación propio de un modelo de 0,58B entrenado con 23,29B tokens; no se documentan evaluaciones de fidelidad.
+- Sesgos: no se documenta análisis de sesgos; el corpus base es DCLM-edu y el SFT incluye conjuntos con citas de constitución y de seguridad, cuyo efecto no se evalúa en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluaciones de calidad y seguridad hace desaconsejable su uso en producción sin validación propia.
+- El modelo fue verificado contra el checkpoint de Megatron con una diferencia de pérdida de 0,0029, pero solo sobre 352 de 365 secuencias empaquetadas de referencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Raghav-Singhal/1pp-0.58b-v2-spp-seed42-sft
-- Modelo raw de referencia: https://huggingface.co/Raghav-Singhal/1pp-0.58b-v2-raw-seed42-base
-- Colección 1pp: https://huggingface.co/collections/Raghav-Singhal/1pp-6a999df54bfcf9335355a649
-- Logs de entrenamiento (preentrenamiento): https://wandb.ai/raghav_singhal/1pp-training
-- Logs de entrenamiento (SFT): https://wandb.ai/raghav_singhal/1pp-sft
+- Modelo crudo de comparación: https://huggingface.co/Raghav-Singhal/1pp-0.58b-v2-raw-seed42-base
+- Colección 1PP: https://huggingface.co/collections/Raghav-Singhal/1pp-6a999df54bfcf9335355a649
+- Logs de preentrenamiento (wandb): https://wandb.ai/raghav_singhal/1pp-training
+- Logs de SFT (wandb): https://wandb.ai/raghav_singhal/1pp-sft
 - Dataset SFT multiturno: https://huggingface.co/jkminder/model-raising-pb-100k-3c-mt-sft
 - Dataset SFT normal: https://huggingface.co/dlab-spp/sp-sft-normal-300k
 - Dataset SFT de seguridad: https://huggingface.co/dlab-spp/sp-sft-safety-180k

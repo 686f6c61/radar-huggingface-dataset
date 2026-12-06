@@ -2,89 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-27B-tq4-g64 es una cuantización **4-bit** del modelo multimodal Qwen/Qwen3.8-27B, realizada con la herramienta TurboQuant-MLX para ejecutarse en Apple Silicon mediante MLX. El modelo base es un transformer denso de 27.800 millones de parámetros con una arquitectura híbrida de atención: 48 de sus 64 capas usan Gated DeltaNet (atención lineal) y las 16 restantes usan atención completa, una de cada cuatro. Incluye un torre de visión de 27 bloques y un vocabulario de 248.320 tokens.
+Qwen3.8-27B-tq4-g64 es una cuantización de 4 bits del modelo multimodal denso Qwen3.8-27B, publicada por el desarrollador independiente manjunathshiva bajo licencia Apache 2.0. No se trata de un modelo nuevo entrenado desde cero, sino de una compresión data-free realizada con TurboQuant-MLX, una herramienta propia del autor, orientada a ejecutar el modelo en Apple Silicon mediante la librería MLX. El resultado ocupa 15,15 GiB en disco frente a los 55,6 GB del original en bf16, una reducción de 3,7 veces.
 
-La cuantización es **data-free**: no requiere conjunto de calibración, usa rotación de Hadamard aleatoria, escala RMS por grupo y un codebook de Lloyd-Max para los pesos. El resultado reduce el tamaño en disco de 55,6 GB (bf16) a 15,15 GiB, una reducción de 3,7 veces, manteniendo las capacidades multimodales y de agente del modelo original. Está pensado para usuarios de Mac con suficiente memoria unificada (36 GB recomendados, 24 GB con ajustes) que necesiten un modelo local potente con visión y tool calling.
+El modelo base es un transformer denso de 27,8 mil millones de parámetros con una pila de atención híbrida: 64 capas de decodificador, de las cuales 48 son Gated DeltaNet (atención lineal) y 16 son atención completa, con una capa completa de cada cuatro. Incorpora una torre de visión de 27 bloques y un vocabulario de 248.320 tokens. La cuantización preserva las capacidades de visión y el bucle agéntico del original, según las pruebas del autor.
 
-La relevancia actual radica en que permite ejecutar un modelo de 27B multimodal en un Mac de gama alta sin perder funcionalidades clave, a costa de una velocidad de decodificación modesta (11,4 tokens/s). Es una opción para quienes priorizan el tamaño y la capacidad sobre la latencia.
+La relevancia de esta ficha es práctica: permite ejecutar un modelo multimodal de casi 28B en Macs de 24 GB y 36 GB de memoria unificada, algo imposible con los pesos en bf16. El precio a pagar es la velocidad: unos 11 tok/s en decodificación frente a 29,7 tok/s de la cuantización afín de 4 bits de la comunidad MLX. Es, por tanto, una build para memoria ajustada y uso agéntico, no para throughput alto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.8-27B (dense 27,8B, hybrid attention: 48 Gated DeltaNet + 16 full attention, 64 capas, vision tower 27 bloques) |
-| Parametros totales | 27,8B (modelo base); 4.372.870.064 según safetensors del repo (discrepancia sin aclarar) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 16.384 tokens (según proyección del planificador; el modelo base podría soportar más, no especificado) |
-| Tipos de cuantizacion | TurboQuant 4-bit (tq4-g64) |
+| Arquitectura | Transformer denso multimodal con atención híbrida: 64 capas, 48 Gated DeltaNet (atención lineal) y 16 de atención completa; torre de visión de 27 bloques |
+| Parametros totales | 4.372.870.064 según safetensors del repo cuantizado; el modelo base Qwen3.8-27B declara 27,8B |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 16.384 tokens en las proyecciones de memoria del autor; el vocabulario es de 248.320 tokens; la longitud máxima del modelo base no se detalla en la información disponible |
+| Tipos de cuantizacion | 4 bits con grupos de 64 (tq4-g64), rotación Hadamard aleatorizada, escala RMS por grupo y codebook Lloyd-Max; sin calibración |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors) |
+| Formato de pesos | Safetensors en formato MLX; librería mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer multimodal denso con una arquitectura de atención híbrida: 48 capas usan Gated DeltaNet, una variante de atención lineal que reduce el coste de la caché KV, y 16 capas usan atención completa (una de cada cuatro). Esto reduce drásticamente el uso de memoria para contexto largo: solo 16 de 64 capas almacenan caché, lo que supone 64 KB por token (1,07 GB a 16K de contexto).
+El modelo base Qwen3.8-27B combina atención lineal Gated DeltaNet en 48 de sus 64 capas con atención completa en las 16 restantes, una capa completa por cada cuatro. Esta proporción reduce el coste del caché KV: solo 16 capas almacenan estado, lo que da 64 KB por token y 1,07 GB a 16K de contexto. La torre de visión tiene 27 bloques y el vocabulario alcanza los 248.320 tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
-La cuantización TurboQuant es data-free: aplica una rotación de Hadamard aleatoria a los pesos, calcula escalas RMS por grupo y construye un codebook de Lloyd-Max óptimo para la distribución rotada. Los pesos se decodifican en línea mediante kernels de Metal fusionados. No se utilizan datos de calibración ni ajuste posterior. El proceso reduce el tamaño de 55,6 GB a 15,15 GiB, manteniendo la visión (4/4 en pruebas internas) y las capacidades de agente (pasa el bucle observe → read → edit → verify de Opencode).
-
-No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO) en la documentación proporcionada.
+La innovación de esta build es el método de cuantización. TurboQuant-MLX aplica una rotación Hadamard aleatorizada a los pesos, seguida de una escala RMS por grupo y un codebook Lloyd-Max, que es óptimo para la distribución gaussiana resultante tras la rotación. El proceso es data-free: no requiere conjunto de calibración ni dependencia de dataset. La decodificación se ejecuta en kernels Metal fusionados que no materializan tensores intermedios, lo que explica que con `--prefill-step-size 256` todas las capas TurboQuant permanezcan en el kernel fusionado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en lenguaje natural.
-- Comprensión de imágenes: OCR de texto renderizado, conteo de objetos, lectura de gráficos de barras y razonamiento espacial (4/4 en batería de pruebas internas).
-- Tool calling / function calling: produce llamadas nativas bien formadas (`finish_reason: tool_calls`) y puede integrarse en flujos de agente.
-- Capacidades de agente: ejecuta tareas de edición de código multi-paso (observar, leer, editar, verificar) con éxito en el entorno Opencode.
-- Soporte multimodal: entrada de imagen y texto, salida de texto.
-- Multilingüe: no especificado.
+- Generación de texto y razonamiento en conversaciones multi-turno.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): OCR, conteo de objetos, lectura de gráficos y razonamiento espacial.
+- Descripción libre de imágenes con bounding boxes correctos: el autor reporta que, ante una imagen con tres formas, devuelve las tres con colores y posiciones correctas.
+- Soporte de tool calling y function calling a través del servidor compatible con OpenAI (`turboquant-serve-vlm`).
+- Uso agéntico: supera el bucle observe → read → edit → verify de Opencode, con un pico medido de 17,63 GiB en un prompt agéntico de 7.211 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documentan modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Asistente de programación local en Mac: el modelo puede editar código, ejecutar tests y corregir errores de lógica (por ejemplo, un off-by-one en una función) siguiendo instrucciones de alto nivel, gracias a su tool calling y razonamiento multi-paso.
-- Análisis de documentos con imágenes: extraer texto de capturas (OCR), interpretar gráficos y diagramas, y responder preguntas sobre el contenido visual en un entorno sin conexión.
-- Automatización de tareas de oficina: leer capturas de pantalla, extraer datos de tablas o gráficos y generar resúmenes o informes en texto.
-- Agente de soporte técnico: gestionar conversaciones multi-turno con contexto largo (hasta 16K tokens) y consultar herramientas externas (bases de conocimiento, APIs) mediante function calling.
-- Prototipado de aplicaciones multimodales: construir demos de visión + lenguaje que se ejecutan íntegramente en un Mac, sin depender de servicios en la nube.
-- Educación e investigación: experimentar con un modelo de 27B en local para estudiar comportamientos de atención híbrida y cuantización data-free.
+- Agentes de código locales en Mac: el modelo pasa el ciclo observe → read → edit → verify de Opencode en un Mac de 24 GB con `--prefill-step-size 256`. Es adecuado porque mantiene tool calling y contexto suficiente para iteraciones agénticas sin salir de la máquina.
+- Análisis de documentos e imágenes en local: OCR de texto renderizado, lectura de gráficos de barras y conteo de objetos con 4/4 en la batería sintética del autor. Útil para extraer datos de capturas o informes sin enviar imágenes a la nube.
+- Servidor compatible con OpenAI en Apple Silicon: `turboquant-serve-vlm` expone visión y herramientas en un puerto local, lo que permite integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI.
+- Asistente conversacional con contexto largo: con 1,07 GB de caché KV a 16K tokens gracias a la atención híbrida, se pueden mantener conversaciones extensas en 36 GB de memoria con 12,34 GB de margen.
+- Prototipado de pipelines multimodales: al ser data-free y con licencia Apache 2.0, sirve para validar flujos image-text-to-text en equipos de desarrollo con Mac antes de escalar a GPUs.
+- Automatización de verificación visual en CI: el modelo puede comprobar capturas de pantalla o gráficos generados por tests y devolver respuestas estructuradas, integrándose como paso de validación en un pipeline local.
+- Evaluación de cuantizaciones: como build de referencia para comparar calidad y velocidad frente a la cuantización afín de 4 bits de MLX en tareas de visión y agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye pruebas internas específicas:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta métricas propias de velocidad, memoria y una batería de visión sintética:
 
-| Prueba | Resultado |
+| Metrica | Valor |
 |---|---|
-| Visión (4 casos: OCR, conteo, gráfico, espacial) | 4/4 correctos |
-| Tarea de agente (Opencode: corregir off-by-one y pasar pytest) | Correcto en 6m12s |
-| Decodificación | 11,4 tokens/s |
-| Prefill | 110–160 tokens/s |
-
-Estos datos son proporcionados por el autor y no han sido verificados de forma independiente.
+| Decodificacion (tok/s) | ~11 tok/s |
+| Decodificacion con affine 4-bit de MLX (referencia) | 29,7 tok/s |
+| Prefill con paso 2048 (sin chunking) | 162 tok/s, pico 21,28 GB |
+| Prefill con paso 256 | 77 tok/s, pico 16,77 GB |
+| Vision (bateria sintetica de 4 casos) | 4/4 correctos, pico 18,52 GiB, ~6,6 s por caso |
+| Pico agéntico (prompt de 7.211 tokens, paso 256) | 17,63 GiB |
+| Cache KV | 64 KB/token, 1,07 GB a 16K |
+| Pico a 16K de contexto | ~22,45 GB |
 
 ## Requisitos de hardware
 
-- Plataforma: Apple Silicon con memoria unificada (MLX).
-- Memoria mínima: 24 GB, pero requiere elevar el límite de Metal wired cap y usar `--prefill-step-size 256` (pico de 16,77 GB). No funciona en 16 GB.
-- Memoria recomendada: 36 GB (pico de 22,45 GB a 16K contexto, 12,34 GB de margen) o 64 GB (39,40 GB de margen).
-- Pico de memoria a 16K contexto: 22,45 GB (con prefill-step-size 2048) o 16,77 GB (con 256).
-- Despliegue: mediante la librería `turboquant-mlx-full[vlm]`, con scripts `generate_vlm`, `turboquant-serve-vlm` (servidor compatible con OpenAI para visión y tools) y `turboquant-plan` para planificar recursos.
-- Latencia: decodificación ~11,4 tokens/s, prefill 110–160 tokens/s (depende del tamaño del prompt y del paso de prefill). No es adecuado para aplicaciones en tiempo real.
+- VRAM o memoria unificada estimada: 22,45 GB de pico a 16K de contexto con el paso de prefill por defecto; 16,77 GB con `--prefill-step-size 256`.
+- Mac de 16 GB: no ejecuta el modelo. El pico de 18,44 GB supera los 15,46 GB utilizables en 2,98 GB, y al ser denso no hay tier de expertos para streaming.
+- Mac de 24 GB: funciona tras elevar el límite wired de Metal; 21,24 GB de 23,19 GB utilizables con paso 512 y holgado con paso 256.
+- Mac de 36 GB: residente con 12,34 GB de margen.
+- Mac de 64 GB: residente con 39,40 GB de margen.
+- GPU dedicadas (A100, H100, RTX 4090): no disponibles para este formato, que es específico de MLX y Apple Silicon.
+- Despliegue: `turboquant-mlx-full[vlm]>=0.25.0` con `generate_vlm` para texto y visión, y `turboquant-serve-vlm` para servidor compatible con OpenAI. No se documentan vLLM, llama.cpp, Ollama ni TGI para esta build.
+- Throughput: ~11 tok/s de decodificación y 77-162 tok/s de prefill según el tamaño de chunk.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa rigurosa. La model card menciona a **Laguna-XS.2** (3-bit) que completa la misma tarea de agente en 33 segundos frente a los 6 minutos de este modelo, lo que indica que hay alternativas más rápidas aunque con menor capacidad. No se proporcionan otros modelos comparables ni métricas estandarizadas.
+| Modelo | Parametros | Contexto | Velocidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-tq4-g64 (esta build) | 27,8B (4,37B en safetensors cuantizados) | 16K proyectado | ~11 tok/s | Apache 2.0 | MLX, Apple Silicon |
+| Qwen3.8-27B en bf16 | 27,8B | No disponible | No disponible | Apache 2.0 | Requiere ~55,6 GB |
+| Qwen3.8-27B affine 4-bit de MLX | 27,8B | No disponible | 29,7 tok/s | Apache 2.0 | MLX, Apple Silicon |
+
+La comparación con alternativas de otros fabricantes no está disponible en la información proporcionada. Frente a la cuantización afín de 4 bits de la comunidad MLX, esta build sacrifica aproximadamente 2,7 veces la velocidad de decodificación a cambio de un pico de memoria menor y de mantener las capas en kernels Metal fusionados.
 
 ## Limitaciones y advertencias
 
-- Velocidad de decodificación lenta (11,4 tokens/s): no apto para aplicaciones que requieran baja latencia o interacción en tiempo real.
-- Requiere hardware específico: solo funciona en Apple Silicon con suficiente memoria unificada; no hay soporte para GPU NVIDIA o AMD.
-- La cuantización 4-bit puede degradar ligeramente la calidad frente al modelo bf16, aunque el autor afirma que es mejor que la versión 3-bit.
-- Discrepancia en el número de parámetros: el modelo base declara 27,8B, pero el safetensors del repo reporta 4,37B; esto podría deberse a un error en el metadata o a un formato de almacenamiento compacto, y debe verificarse antes de usar el modelo en producción.
-- No se especifican idiomas soportados ni sesgos conocidos; se recomienda evaluar el modelo en el dominio de uso previsto.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B puede tener sus propias restricciones (no documentadas aquí).
-- El rendimiento de visión se probó solo con 4 imágenes sintéticas; no hay evidencia de robustez en escenarios reales.
+- Velocidad baja: ~11 tok/s de decodificación, insuficiente para aplicaciones interactivas de alto throughput o generación masiva.
+- Solo Apple Silicon: depende de MLX y de kernels Metal; no es desplegable en GPUs NVIDIA ni en servidores x86 convencionales.
+- Memoria: no cabe en Macs de 16 GB y en 24 GB exige elevar el límite wired de Metal y usar pasos de prefill pequeños, lo que reduce la velocidad de prefill a 77 tok/s.
+- El número de parámetros del safetensors (4,37B) no coincide con los 27,8B del modelo base; conviene verificar la integridad de los pesos antes de usarlo en producción.
+- Sesgos conocidos: no documentados en la información disponible, pero al derivar de Qwen3.8-27B hereda los del modelo base, que tampoco se detallan.
+- Riesgo de alucinación: no evaluado en la información disponible; la batería de visión es sintética y de solo cuatro casos, insuficiente para estimar robustez general.
+- Idiomas soportados: no disponibles, lo que impide garantizar calidad multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la calidad de la cuantización ni sobre el cumplimiento de las condiciones del modelo base.
+- El repositorio tiene 91 descargas y 1 like, con pocas señales de validación externa; la mayoría de las métricas proceden del propio autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/manjunathshiva/Qwen3.8-27B-tq4-g64
+- Modelo en Hugging Face: https://huggingface.co/manjunathshiva/Qwen3.8-27B-tq4-g64
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Herramienta TurboQuant-MLX: https://github.com/manjunathshiva/turboquant-mlx
+- Repositorio TurboQuant-MLX: https://github.com/manjunathshiva/turboquant-mlx
+- Documentación: https://manjunathshiva.github.io/turboquant-mlx/
+- Página del modelo en la documentación: https://manjunathshiva.github.io/turboquant-mlx/model-pages/qwen38-27b/
+- Guía de inicio: https://manjunathshiva.github.io/turboquant-mlx/getting-started/
+- Elección de modelo según memoria del Mac: https://manjunathshiva.github.io/turboquant-mlx/models/
+- Guía de servidor compatible con OpenAI: https://manjunathshiva.github.io/turboquant-mlx/guides/serve/
+- Guía de agentes de código locales: https://manjunathshiva.github.io/turboquant-mlx/guides/coding-agents/
+- Guía de modelos de visión: https://manjunathshiva.github.io/turboquant-mlx/guides/vision/
+- Guía de memoria y ajustes de macOS: https://manjunathshiva.github.io/turboquant-mlx/guides/memory/

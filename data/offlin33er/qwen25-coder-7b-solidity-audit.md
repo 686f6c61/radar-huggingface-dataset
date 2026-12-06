@@ -2,96 +2,95 @@
 
 ## Resumen
 
-El modelo `Offlin33er/qwen25-coder-7b-solidity-audit` es un adaptador LoRA (QLoRA, r=32) entrenado sobre el modelo base Qwen2.5-Coder-7B-Instruct para generar informes estructurados de auditoría de seguridad de contratos inteligentes en Solidity. Lo desarrolla el usuario Offlin33er en el contexto del proyecto "Solidity Audit Scanner" y su objetivo es detectar vulnerabilidades en código Solidity y emitir hallazgos con el formato `## Finding: <tipo>`, incluyendo análisis de funcionalidad, descripción y recomendación, o bien un veredicto explícito de ausencia de vulnerabilidad.
+El modelo `Offlin33er/qwen25-coder-7b-solidity-audit` es un adaptador LoRA (QLoRA) sobre el modelo base `Qwen/Qwen2.5-Coder-7B-Instruct`, desarrollado por el usuario Offlin33er en el marco del proyecto "Solidity Audit Scanner". Su propósito es generar informes estructurados de auditoría de seguridad para contratos inteligentes escritos en Solidity: dada una porción de código, el adaptador emite un bloque `## Finding: <tipo>` con análisis de funcionalidad, descripción del problema y recomendación, o bien un veredicto explícito de que no se ha identificado vulnerabilidad.
 
-El adaptador se entrena mediante SFT con TRL sobre un conjunto de datos propio (`Offlin33er/solidity-audit-instruct`) construido a partir de código auditado en Solodit, con 2.224 muestras de entrenamiento y 248 de validación. El entrenamiento se realizó en una única GPU A10G de 24 GB durante aproximadamente 2 horas y 16 minutos, con 2 épocas, 278 pasos, batch efectivo de 16 y longitud de secuencia de 2048 tokens.
+El adaptador se entrena mediante SFT (supervised fine-tuning) con QLoRA de rango 32 sobre todas las proyecciones de atención y MLP, utilizando un conjunto de 2.224 ejemplos de entrenamiento y 248 de validación construidos a partir de código auditado en Solodit. El resultado es un modelo especializado en una tarea vertical —detección de vulnerabilidades en Solidity— que hereda del modelo base Qwen2.5-Coder-7B-Instruct su ventana de contexto, sus capacidades de generación de código y su soporte de chat multi-turno.
 
-Es relevante porque aborda un nicho concreto, la auditoría automática de contratos inteligentes, con un modelo pequeño (7B) y desplegable en hardware modesto. No obstante, el propio autor advierte que la puntuación perfecta de detección es en gran medida un artefacto del conjunto de evaluación y que la clasificación fina del tipo de vulnerabilidad es débil (30 % de coincidencia), por lo que no debe interpretarse como un auditor listo para producción.
+Es relevante ahora porque aborda una necesidad concreta en el ecosistema de seguridad blockchain: la revisión automatizada de contratos antes de su despliegue. No obstante, el propio autor advierte que las métricas de detección perfectas son en gran medida un artefacto del conjunto de evaluación y que el modelo no sustituye una auditoría profesional. Existen versiones posteriores (V2 y V3) que corrigen parte de las limitaciones de esta V1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-7B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | 7B en el modelo base; el adaptador LoRA añade un conjunto reducido de parámetros (r=32, alpha=32, todas las proyecciones de atención y MLP); el número exacto de parámetros del adaptador no está disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita para el adaptador; el entrenamiento usó longitud de secuencia de 2048 tokens; el modelo base Qwen2.5-Coder-7B-Instruct soporta contextos largos (dato no confirmado en la información proporcionada) |
-| Tipos de cuantizacion | QLoRA NF4 con doble cuantización para el entrenamiento; el adaptador se distribuye en safetensors; cuantizaciones de inferencia (GGUF, AWQ, GPTQ) no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base Qwen/Qwen2.5-Coder-7B-Instruct |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA/QLoRA |
+| Parametros totales | 7B (modelo base) + adaptador LoRA r=32, alpha=32 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens durante el entrenamiento (heredada del modelo base, mayor en inferencia) |
+| Tipos de cuantizacion | QLoRA NF4 con doble cuantización y cómputo en bf16 para el entrenamiento; el adaptador se distribuye en safetensors |
+| Idiomas soportados | No disponible (el modelo base soporta multilingüe, pero la ficha no lo especifica) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parámetros. El ajuste se realiza con TRL `SFTTrainer` en modalidad QLoRA: cuantización NF4 con doble cuantización y cómputo en bf16, LoRA con r=32, alpha=32, dropout 0.05 y aplicación a todas las proyecciones de atención y MLP. El entrenamiento usó 2 épocas (278 pasos), batch efectivo de 16, longitud de secuencia de 2048, optimizador paged AdamW de 8 bits, learning rate 2e-4 con scheduler coseno y 10 pasos de warmup, sobre una única Nvidia A10G de 24 GB durante unas 2 horas y 16 minutos.
+El adaptador se construye sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parámetros. El fine-tuning emplea TRL `SFTTrainer` con QLoRA: cuantización NF4 de doble precisión, cómputo en bf16, rango LoRA 32, alpha 32, dropout 0,05 y adaptadores aplicados a todas las proyecciones de atención y MLP. El entrenamiento se ejecutó durante 2 épocas (278 pasos, batch efectivo 16, longitud de secuencia 2.048) con optimizador paged AdamW de 8 bits, tasa de aprendizaje 2e-4, scheduler coseno y 10 pasos de warmup, en una única GPU Nvidia A10G de 24 GB durante aproximadamente 2 horas y 16 minutos.
 
-Los datos provienen del dataset `Offlin33er/solidity-audit-instruct` (2.224 muestras de entrenamiento y 248 de test reservadas), construido a partir de código auditado en Solodit. La pérdida de entrenamiento descendió de 1,21 en el paso 5 a aproximadamente 0,52 al final de la cola coseno, con una precisión de token que pasó de 0,71 a 0,86. No se menciona uso de RLHF ni DPO; el procedimiento es SFT supervisado. La innovación principal es la especialización en un formato de salida estructurado de auditoría, no una innovación arquitectónica.
+Los datos proceden del conjunto `Offlin33er/solidity-audit-instruct`, con 2.224 ejemplos de entrenamiento y 248 de validación, construidos a partir de código auditado en Solodit. La pérdida de entrenamiento descendió de 1,21 en el paso 5 a aproximadamente 0,52 al final del ciclo coseno, con una precisión de token que pasó de 0,71 a 0,86. No se menciona uso de RLHF ni DPO; el proceso es exclusivamente SFT supervisado.
 
 ## Capacidades
 
-- Generación de informes estructurados de auditoría de seguridad en Solidity con el formato `## Finding: <tipo>` seguido de análisis de funcionalidad, descripción y recomendación.
-- Emisión de veredictos explícitos de ausencia de vulnerabilidad cuando el código analizado no presenta fallos identificables.
-- Detección de constructos vulnerables en fragmentos de contratos inteligentes (el autor reporta precisión y recall de 1,00 en su conjunto de evaluación estratificado).
-- Clasificación del tipo de vulnerabilidad, aunque con coincidencia fina limitada (30 % frente a la taxonomía de referencia).
-- Generación de texto conversacional y soporte de plantilla de chat (`apply_chat_template`) heredado del modelo base.
-- Capacidades de código y razonamiento heredadas de Qwen2.5-Coder-7B-Instruct (no evaluadas específicamente en esta ficha).
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada para el adaptador.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de informes estructurados de auditoría de seguridad en Solidity con el formato `## Finding: <tipo>`, incluyendo análisis de funcionalidad, descripción y recomendación.
+- Detección binaria de vulnerabilidades: distingue código vulnerable de código limpio y emite un veredicto explícito cuando no encuentra problemas.
+- Clasificación de tipos de vulnerabilidad, aunque con granularidad limitada (coincidencia de tipo del 30% frente a la taxonomía de referencia).
+- Análisis de código Solidity: comprensión de constructs propios del lenguaje (reentrancy, overflow aritmético, control de acceso, etc.).
+- Conversación multi-turno gracias a la plantilla de chat del modelo base Qwen2.5-Coder-7B-Instruct.
+- Herencia de las capacidades generales del modelo base: generación de código, razonamiento y matemáticas, aunque el adaptador está especializado y puede degradar el rendimiento en tareas generales.
+- No se documenta soporte específico de tool calling, function calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Revisión preliminar de contratos en pipelines de CI/CD: el adaptador puede invocarse sobre cada commit o pull request que modifique archivos `.solidity` para generar un informe de hallazgos y bloquear fusiones cuando se detecte un constructo vulnerable, aprovechando su formato de salida estructurado y su bajo coste de inferencia en una GPU de 24 GB.
-- Triaje de auditorías externas: usar el modelo como primera pasada sobre un repositorio de contratos para priorizar qué fragmentos requieren revisión humana, dado que el autor reporta alta detección de constructos con señal superficial fuerte.
-- Formación y documentación interna: generar explicaciones de funcionalidad y recomendaciones de remediación a partir de fragmentos de código, útiles para equipos de desarrollo que necesitan contexto sobre por qué un patrón es riesgoso.
-- Integración en herramientas de análisis estático: combinar el adaptador con analizadores como Slither o Mythril para enriquecer los hallazgos con descripciones en lenguaje natural y recomendaciones, usando el modelo como capa de explicación.
-- Prototipado de asistentes de auditoría en entornos de investigación: el adaptador es ligero (0,3 GB de repositorio) y puede cargarse junto al modelo base en una A10G o RTX 4090 para experimentar con prompts y formatos de salida sin grandes inversiones de infraestructura.
-- Evaluación comparativa de taxonomías de vulnerabilidades: el propio autor señala que la clasificación fina es el punto débil, por lo que el modelo puede usarse como caso de estudio para medir la brecha entre detección binaria y tipado correcto en conjuntos de datos de auditoría.
-- Generación de borradores de informes para clientes: el formato `## Finding: <tipo>` con descripción y recomendación puede servir como plantilla inicial que un auditor humano revisa y corrige, reduciendo el tiempo de redacción.
+- Revisión previa al despliegue de contratos: el modelo analiza un contrato o fragmento y devuelve hallazgos candidatos que el equipo revisa antes de publicar en mainnet. Es adecuado por su formato de salida estructurado y su capacidad de distinguir código limpio de vulnerable.
+- Triaje en pipelines de CI/CD: integrado como paso automatizado que marca contratos con posibles vulnerabilidades para revisión humana, reduciendo el volumen de código que llega a los auditores.
+- Formación y concienciación en seguridad: el modelo genera explicaciones de por qué un patrón es peligroso y qué recomendación aplicar, útil en entornos educativos o de revisión interna.
+- Auditoría de código heredado: análisis de contratos antiguos o de terceros para identificar constructs conocidos como problemáticos antes de integrarlos en un protocolo.
+- Asistencia a auditores junior: como primera pasada que sugiere hallazgos y recomendaciones, que el auditor profesional valida y refina.
+- Investigación sobre detección automática de vulnerabilidades: el adaptador y su conjunto de datos sirven como base para experimentos de fine-tuning y evaluación en seguridad de smart contracts.
+- Documentación de hallazgos: generación de borradores de informes con descripción y recomendación que luego se incorporan a un informe de auditoría formal.
 
 ## Benchmarks y rendimiento
 
-Evaluación medida sobre una muestra estratificada de 100 filas del split de test reservado (70 vulnerables / 30 limpias), semilla 42, decodificación greedy, prompt de sistema exacto del entrenamiento y 512 tokens nuevos:
+Evaluación medida sobre una muestra estratificada de n=100 del split de test retenido (70 filas vulnerables, 30 limpias, semilla 42, decodificación greedy, prompt de sistema exacto del entrenamiento, 512 tokens nuevos):
 
-| Metrica | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Precisión de detección de vulnerabilidades | 1,00 (70/70 filas marcadas eran verdaderas) |
+| Precisión de detección de vulnerabilidades | 1,00 (70/70 filas marcadas correctamente) |
 | Recall de detección | 1,00 (ninguna fila vulnerable omitida) |
 | Tasa de falsos positivos en código limpio | 0,00 (30/30 filas limpias correctamente descartadas) |
-| Coincidencia de tipo de hallazgo frente a taxonomía de referencia | 0,30 (21/70, coincidencia normalizada por subcadena/palabras clave) |
+| Coincidencia de tipo de hallazgo vs taxonomía de referencia | 0,30 (21/70, coincidencia normalizada por subcadena/palabra clave) |
 
-El autor advierte explícitamente que la puntuación perfecta de detección es en gran medida un artefacto del conjunto de datos: las filas vulnerables provienen de informes de auditoría reales donde los fragmentos presentan señales superficiales fuertes del constructo defectuoso, y las filas limpias son código no vulnerable curado, lo que hace la separación mucho más fácil que una auditoría real. La coincidencia de tipo del 30 % refleja que el modelo detecta que el código es defectuoso pero etiqueta la categoría de forma más gruesa que la taxonomía de referencia (por ejemplo, "integer overflow" de referencia frente a "arithmetic error" predicho, o "reentrancy" frente a "frontrunning"). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor advierte explícitamente que la puntuación perfecta de detección es en gran medida un artefacto del conjunto de datos: las filas vulnerables provienen de informes de auditoría reales donde los fragmentos presentan señales superficiales fuertes, y las filas limpias son código curado no vulnerable. Separar ambas es mucho más fácil que una auditoría real. La coincidencia de tipo del 30% refleja que el modelo detecta que el código es defectuoso pero etiqueta el fallo de forma más gruesa que la taxonomía de referencia (por ejemplo, "integer overflow" de referencia frente a "arithmetic error" predicho, o "reentrancy" frente a "frontrunning"). No se han publicado resultados en benchmarks públicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en safetensors ocupa 0,3 GB; el modelo base en bf16 requiere aproximadamente 14-15 GB, por lo que se necesita una GPU con al menos 16 GB para cargar el modelo completo en precisión bf16.
-- GPU recomendadas: el entrenamiento se realizó en una Nvidia A10G de 24 GB; para inferencia son adecuadas A10G, L4 (24 GB), RTX 4090 (24 GB), A100 y H100. En GPUs de 16 GB puede ser necesario cuantizar el modelo base.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) probablemente requiera cuantización del modelo base, dato no confirmado en la información proporcionada.
-- Opciones de despliegue: carga mediante `peft.PeftModel` + `transformers` con `device_map="auto"`, tal como muestra la model card. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base de 7B en bf16 requiere aproximadamente 14-16 GB; en cuantización de 8 bits, unos 8-10 GB; en 4 bits, unos 5-6 GB. El adaptador LoRA añade una sobrecarga mínima (el repositorio ocupa 0,3 GB).
+- GPU recomendadas: para bf16, una A100 de 40 GB, H100 o RTX 4090 de 24 GB. Para cuantización de 4-8 bits, una RTX 3090, RTX 4080 o similar con 12-24 GB.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y GPUs con al menos 8 GB si se cuantiza a 4 bits.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI para el modelo base; el adaptador PEFT se puede fusionar con el base o cargar mediante `PeftModel.from_pretrained`. El script de uso documentado emplea `transformers` con `device_map="auto"`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento se completó en 2h16m en una A10G, pero no se documentan métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Offlin33er/qwen25-coder-7b-solidity-audit (este) | 7B base + adaptador LoRA r=32 | Entrenado a 2048 tokens | Auditoría Solidity especializada | apache-2.0 | Hugging Face, 8 descargas |
-| Offlin33er/qwen25-coder-7b-solidity-audit-v2 | 7B base + adaptador LoRA | no disponible | Taxonomía canónica de 8 clases, 48,5 % de coincidencia de tipo | no disponible | Hugging Face |
-| Offlin33er/qwen25-coder-7b-solidity-audit-v3 | 7B base + adaptador LoRA | no disponible | Resolución de fallback verificada, mejor F1 de detección 0,986 | no disponible | Hugging Face |
-| Qwen/Qwen2.5-Coder-7B-Instruct (base) | 7B | no disponible en la información proporcionada | Generación de código general | no disponible en la información proporcionada | Hugging Face |
+| Offlin33er/qwen25-coder-7b-solidity-audit (V1) | 7B + LoRA r=32 | 2.048 en entrenamiento | Auditoría Solidity | Apache 2.0 | Hugging Face (102 descargas) |
+| Offlin33er/qwen25-coder-7b-solidity-audit-v2 | 7B + LoRA | No disponible | Auditoría Solidity, taxonomía de 8 clases, 48,5% de coincidencia de tipo | Apache 2.0 | Hugging Face |
+| Offlin33er/qwen25-coder-7b-solidity-audit-v3 | 7B + LoRA | No disponible | Auditoría Solidity, resolución de fallback verificada, F1 de detección 0,986 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-Coder-7B-Instruct (base) | 7B | No disponible en esta ficha | Generación de código general | Apache 2.0 | Hugging Face |
 
-Las versiones V2 y V3 del mismo autor son las alternativas más directas: V2 introduce una taxonomía canónica de 8 clases y V3 reporta un F1 de detección de 0,986 con resolución de fallback verificada. No se dispone de datos de benchmarks comparativos con modelos de auditoría de terceros en la información proporcionada.
+La comparativa más directa es con las versiones V2 y V3 del mismo autor, que corrigen la taxonomía y mejoran la coincidencia de tipos. No se dispone de datos de benchmarks cruzados con otros modelos de auditoría de smart contracts en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El conjunto de entrenamiento es estrecho: aproximadamente 2.500 fragmentos auditados, lo que limita la cobertura a patrones presentes en Solodit y deja fuera vulnerabilidades poco representadas.
-- La puntuación perfecta de detección (precisión y recall de 1,00) es en gran medida un artefacto del conjunto de evaluación; el propio autor advierte que no debe interpretarse como un auditor listo para producción.
-- La clasificación fina del tipo de vulnerabilidad es débil: 30 % de coincidencia con la taxonomía de referencia, con confusiones como "integer overflow" frente a "arithmetic error" o "reentrancy" frente a "frontrunning". El dataset tiene aproximadamente 200 tipos de cola larga con 6 ejemplos o menos cada uno.
-- Riesgo de alucinación: no evaluado en la información proporcionada; el modelo puede generar hallazgos plausibles pero incorrectos o recomendaciones genéricas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de idioma: los idiomas soportados no están documentados; el entrenamiento y los ejemplos están en inglés.
-- Restricciones de licencia: el adaptador se distribuye bajo apache-2.0, pero el uso comercial debe verificar también la licencia del modelo base Qwen2.5-Coder-7B-Instruct, no confirmada en la información proporcionada.
-- La model card incluye un banner promocional de un corpus comercial de evaluación ("Oxford Digital Solidity & AI Agent Security Remediation Benchmark v4") con licencia de pago; conviene tratarlo como material publicitario del autor y no como parte de las capacidades del modelo.
-- El repositorio tiene solo 8 descargas y 0 likes, lo que indica una validación externa muy limitada.
-- No se documentan integraciones con servidores de inferencia de alto rendimiento (vLLM, TGI) ni cuantizaciones GGUF para despliegue en CPU.
+- Entrenado sobre aproximadamente 2.500 fragmentos auditados, con cobertura estrecha: cerca de 200 tipos de vulnerabilidad aparecen 6 veces o menos cada uno, lo que limita la generalización a tipos poco representados.
+- La longitud de secuencia de 2.048 tokens trunca algunas descripciones más largas durante el entrenamiento.
+- La evaluación se realizó sobre n=100 estratificado del split retenido, no sobre un benchmark público; no se reclama ninguna puntuación cruzada entre benchmarks.
+- La puntuación perfecta de detección es en gran medida un artefacto del conjunto de datos y no debe interpretarse como "auditor listo para producción".
+- La coincidencia de tipo de hallazgo es baja (30%), por lo que las etiquetas de vulnerabilidad pueden ser imprecisas o demasiado gruesas.
+- Riesgo de alucinación: puede generar hallazgos plausibles pero incorrectos o descripciones que no se corresponden con el código analizado.
+- No sustituye una auditoría profesional: los hallazgos son candidatos para revisión humana.
+- Herramienta de seguridad defensiva: solo debe auditar contratos para los que se tenga autorización.
+- La model card incluye un banner promocional de Oxford Digital con enlaces a datasets de pago; conviene tratarlo como contenido promocional ajeno a la ficha técnica del modelo.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
 
 ## Enlaces
 
@@ -100,8 +99,8 @@ Las versiones V2 y V3 del mismo autor son las alternativas más directas: V2 int
 - Dataset de entrenamiento: https://huggingface.co/datasets/Offlin33er/solidity-audit-instruct
 - Versión V2: https://huggingface.co/Offlin33er/qwen25-coder-7b-solidity-audit-v2
 - Versión V3: https://huggingface.co/Offlin33er/qwen25-coder-7b-solidity-audit-v3
+- Demo (Solidity Audit Scanner): https://huggingface.co/spaces/Offlin33er/solidity-audit-scanner
+- Dashboard de entrenamiento (trackio): https://huggingface.co/spaces/Offlin33er/solidity-audit-sft-qwen25-coder-trackio
 - Resultados de evaluación: https://huggingface.co/Offlin33er/qwen25-coder-7b-solidity-audit/blob/main/eval_results.json
-- Demo (Space): https://huggingface.co/spaces/Offlin33er/solidity-audit-scanner
-- Panel de seguimiento del entrenamiento: https://huggingface.co/spaces/Offlin33er/solidity-audit-sft-qwen25-coder-trackio
-- Muestra gratuita del corpus v4: https://huggingface.co/datasets/Offlin33er/solidity-exploit-reasoning-v4-sample
-- Corpus comercial v4: https://oxforddigitals.com/datasets
+- Banner promocional del autor (Oxford Digital): https://oxforddigitals.com/datasets
+- Dataset en DataBazaar: https://databazaar.io/datasets/b6a088c8-fb9d-488e-a240-fa8215fd431b

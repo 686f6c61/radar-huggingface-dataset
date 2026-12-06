@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 100,
+  "downloads_30d": 102,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -43,5 +43,26 @@
   "renamed_to": "Phoonnx/vits-de_de-glados-high-espeak",
   "renamed_at": "2026-11-17T04:01:13.546Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to Create Story Highlights for Your Profile on TikTok",
+      "url": "https://www.youtube.com/watch?v=atFfn1_0REo",
+      "snippet": "May 25, 2026 · Learn how to create story highlights for your profile on TikTok in this easy step-by-step tutorial. If you want your …"
+    },
+    {
+      "title": "How to Create Story Highlights for Your Profile on TikTok || How to ...",
+      "url": "https://mokubetech.com/how-to-create-story-highlights-for-your-profile-on-tiktok-how-to-save-tiktok-stories-as-highlights-on-your-profile/",
+      "snippet": "May 27, 2026 · What Are TikTok Story Highlights? TikTok Story Highlights are collections of Stories that you choose to keep on your …"
+    },
+    {
+      "title": "#story_highlight_ - TikTok",
+      "url": "https://www.tiktok.com/tag/story_highlight_",
+      "snippet": "Did you know you can now add Story Highlights to your TikTok profile? In this quick tutorial, I'll show you exactly how to save your …"
+    },
+    {
+      "title": "TikTok Highlight Viewer for Public Collections | TTViewer",
+      "url": "https://ttviewer.org/tiktok-highlight-viewer/",
+      "snippet": "Sep 16, 2026 · Highlights are creator-organized collections that can keep selected Story media accessible for longer. TTViewer uses …"
+    }
+  ]
 }

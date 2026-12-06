@@ -2,118 +2,100 @@
 
 ## Resumen
 
-KAO-TerraMind-C es un modelo fundacional geoespacial adaptado especificamente al territorio de Tailandia para tareas de prediccion densa sobre imagenes de satelite. Lo desarrolla el usuario kaopanboonyuen a partir del modelo base ibm-esa-geospatial/TerraMind-1.0-base, y su proposito es trasladar las representaciones generales de un modelo fundacional de observacion de la Tierra hacia un dominio geografico concreto, en este caso Tailandia, donde las dinamicas agricolas, estacionales y de morfologia urbana difieren de las de otros contextos globales.
+KAO-TerraMind-C es un checkpoint de segmentación semántica densa obtenido mediante ajuste fino del modelo fundacional geoespacial TerraMind-1.0-base de IBM y la ESA sobre datos de observación de la Tierra de GISTDA (Tailandia). Lo publica el autor independiente kaopanboonyuen como artefacto de reproducibilidad de un envío a CVPR 2027, con la idea de aislar un único factor de cambio arquitectónico respecto al modelo base: un decodificador UperNet más ancho y con taps de características más profundos.
 
-El modelo trabaja sobre imagenes multiespectrales de Sentinel-2 con 12 bandas, en parches de 224 x 224 pixeles, y resuelve segmentacion semantica sobre 10 clases de cobertura del suelo (maiz, cana de azucar, mandioca, arroz, otros cultivos, agua, arboles, vegetacion inundada, area construida y otros). La adaptacion se ha realizado con datos de observacion de la Tierra de GISTDA que cubren aproximadamente 40.000 km2 en Tailandia, con cobertura temporal entre 2022 y 2025.
+El modelo resuelve un problema concreto de clasificación de cobertura terrestre en 10 clases (maíz, caña de azúcar, yuca, arroz, otros cultivos, agua, árboles, vegetación inundada, zona construida y otros) a partir de parches Sentinel-2 L2A de 12 bandas y 224 x 224 píxeles. Frente al TerraMind-1.0-base entrenado con la misma receta, la variante C mejora el mIoU de test en 0,30 puntos porcentuales, hasta 41,13, y ocupa el primer puesto de un conjunto de siete modelos comparados.
 
-Su relevancia radica en que aborda una pregunta abierta en el ambito de los modelos fundacionales geoespaciales: hasta que punto una adaptacion dirigida a un dominio geografico concreto mejora la transferencia de representaciones hacia tareas locales de prediccion densa. El modelo se publica bajo licencia Apache 2.0, integrado en la libreria transformers y con la etiqueta de pipeline image-segmentation.
+Con 121,74 millones de parámetros y una latencia declarada de 19,39 ms por parche en una T4 con fp16, es un modelo ligero y desplegable en hardware modesto. Su relevancia ahora es doble: por un lado demuestra que adaptaciones controladas del decodificador sobre un fundacional geoespacial aportan ganancias medibles en dominios regionales; por otro, sirve como referencia reproducible para la comunidad de teledetección que trabaja con TerraTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de ibm-esa-geospatial/TerraMind-1.0-base) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en), tailandes (th) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (libreria transformers) |
-| Modelo base | ibm-esa-geospatial/TerraMind-1.0-base |
-| Tarea | Prediccion densa / segmentacion semantica |
-| Dominio | Observacion de la Tierra |
-| Region | Tailandia |
-| Sensor | Sentinel-2 |
-| Bandas de entrada | 12 bandas multiespectrales |
-| Tamano de parche | 224 x 224 |
-| Clases de salida | 10 clases de cobertura del suelo |
-| Huella del dataset | ~40.000 km2 |
-| Cobertura temporal | 2022-2025 |
+| Arquitectura | Transformer con codificador TerraMind-1.0-base y decodificador UperNet (EncoderDecoderFactory de TerraTorch) |
+| Parametros totales | 121,74 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión por parches, entrada fija de 12 x 224 x 224) |
+| Tipos de cuantizacion | No disponible (checkpoint en PyTorch; fp16 usado en inferencia) |
+| Idiomas soportados | en, th (etiquetas y documentación; la tarea es de imagen, no de texto) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Checkpoint PyTorch `terramind_v1_kaoC_best.pt` (repo de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo mas alla de su origen como derivado de TerraMind-1.0-base, un modelo fundacional geoespacial. Se describe como un modelo de prediccion densa que toma como entrada imagenes multiespectrales de Sentinel-2 de 12 bandas y produce mapas de cobertura del suelo a resolucion de pixel. No se especifican en la documentacion proporcionada el numero de parametros, el tipo de backbone (transformer, hibrido u otro) ni la composicion completa del dataset de preentrenamiento del modelo base.
+El modelo parte del codificador TerraMind-1.0-base, un transformer preentrenado con datos multiespectrales Sentinel-2 L2A y normalización por banda según las estadísticas de preentrenamiento. Sobre él se monta un decodificador UperNet que combina características multiescala del codificador. La variante C modifica tres ajustes respecto al baseline: canales del decodificador de 256 a 512, dropout de la cabeza de 0,1 a 0,2 y taps de características del codificador de [2, 5, 8, 11] a [3, 6, 9, 11], lo que añade unos 22 M de parámetros y sesga la fusión hacia capas más profundas.
 
-El proceso de adaptacion se apoya en datos de observacion de la Tierra de GISTDA que cubren aproximadamente 40.000 km2 en Tailandia, con observaciones Sentinel-2 multiespectrales a lo largo de varios anos y periodos estacionales (2022-2025). El flujo descrito consiste en la toma de datos GISTDA, la division espacial en parches de 224 x 224 y la produccion de un mapa denso de cobertura del suelo. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo coherente con una tarea de segmentacion. Tampoco se detalla el numero de tokens o muestras de entrenamiento ni innovaciones tecnicas especificas mas alla de la propia adaptacion geografica dirigida.
+El entrenamiento es idéntico al de los otros seis modelos del estudio para que cualquier diferencia sea atribuible al cambio único: optimizador AdamW con LR base 1e-4 y multiplicador del backbone 0,1, weight decay 0,01, pérdida de entropía cruzada ponderada por clase (pesos sqrt-inverse-frequency) más Dice con peso 0,5, 30 épocas con paciencia de early stopping de 8 y selección del checkpoint por mIoU de validación. El lote es de 16, con sampler balanceado por clase de 6.000 ventanas por época, aumentación de volteos horizontal y vertical más rotaciones de 90 grados, precisión fp16 y semilla 42, todo sobre una única NVIDIA Tesla T4.
+
+Los datos de ajuste fino provienen del conjunto GISTDA Thailand, con imágenes Sentinel-2 L2A sobre unas 40.000 km² de Tailandia, pre-cortadas en chips de 224 x 224 y divididas espacialmente para evitar fuga de información entre entrenamiento y test. El autor no publica el código de entrenamiento mientras el artículo está en revisión; el repositorio incluye únicamente el helper de inferencia, la configuración exacta de arquitectura y receta, y los resultados completos de benchmark.
 
 ## Capacidades
 
-- Segmentacion semantica densa de imagenes satelitales multiespectrales de Sentinel-2 (12 bandas).
-- Clasificacion de cobertura del suelo en 10 categorias: maiz, cana de azucar, mandioca, arroz, otros cultivos, agua, arboles, vegetacion inundada, area construida y otros.
-- Prediccion a nivel de pixel sobre parches de 224 x 224, orientada a la generacion de cartografia de cobertura del suelo.
-- Adaptacion al contexto geografico, espectral, temporal y semantico especifico de Tailandia.
-- Capacidad de trabajar con observaciones multitemporales (cobertura 2022-2025), lo que permite capturar dinamicas estacionales.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
-- No se documenta soporte de vision general, audio, thinking mode ni generacion de texto; el modelo es especificamente de segmentacion de imagenes.
-- Idiomas declarados en la ficha: ingles y tailandes (relevantes para la documentacion y las etiquetas del dominio, no para la tarea de vision).
+- Segmentación semántica densa por píxel en 10 clases de cobertura terrestre sobre imágenes Sentinel-2 L2A de 12 bandas.
+- Procesamiento de reflectancia superficial multiespectral (bandas B1, B2, B3, B4, B5, B6, B7, B8, B8A, B9, B11 y B12) con la normalización de preentrenamiento de TerraMind.
+- Inferencia sobre parches de 224 x 224 píxeles, apta para mosaicos por ventana deslizante.
+- Integración nativa con TerraTorch (versión 1.2.4 o superior) y el ecosistema de TerraMind.
+- No dispone de tool calling, function calling, razonamiento multi-paso ni modo thinking: es un modelo puramente visual de predicción densa.
+- Capacidades multilingües limitadas a la documentación (inglés y tailandés); no genera texto.
 
 ## Casos de uso
 
-- Cartografia agricola nacional: el modelo genera mapas densos de cultivos (maiz, cana de azucar, mandioca, arroz y otros) sobre imagenes Sentinel-2, lo que permite a organismos como GISTDA monitorizar la superficie cultivada a escala de pixel.
-- Monitorizacion de arrozales y estacionalidad: gracias a la cobertura temporal 2022-2025 y a la clase especifica de arroz, permite seguir el ciclo del cultivo y detectar cambios de uso del suelo entre campanas.
-- Gestion de recursos hidricos: la discriminacion entre las clases de agua, vegetacion inundada y otros cultivos facilita el seguimiento de masas de agua y zonas anegadas para la gestion de inundaciones.
-- Planificacion urbana y seguimiento del crecimiento de area construida: la clase de area construida (Built Area) permite detectar expansion urbana y actualizar cartografia de asentamientos.
-- Monitorizacion forestal y de arbolado: la clase de arboles alcanza los F1 mas altos del modelo, lo que lo hace util para inventario y vigilancia de cubierta arborea.
-- Evaluacion de danos por inundaciones: la clase de vegetacion inundada permite identificar areas afectadas tras episodios de crecidas y apoyar tareas de respuesta.
-- Investigacion en modelos fundacionales geoespaciales: sirve como caso de estudio para medir cuanto aporta la adaptacion geografica dirigida frente a modelos genericos de la misma familia.
+- Monitorización agrícola regional: clasificar parcelas de maíz, caña de azúcar, yuca y arroz en imágenes Sentinel-2 de Tailandia para estimar superficies cultivadas y apoyar estadísticas agrarias. El modelo está ajustado específicamente a las clases y fenología de la región.
+- Detección de superficie de agua y vegetación inundada: la separación explícita entre las clases Water y Flooded Vegetation permite generar alertas tempranas de inundación a partir de escenas Sentinel-2, con la ventaja de que el modelo ya ha visto patrones de crecida en el dominio tailandés.
+- Cartografía de zonas construidas: identificar Built Area para estudios de expansión urbana o actualización de mapas de uso del suelo, usando parches de 224 x 224 y mosaico posterior.
+- Evaluación de cobertura arbórea y deforestación: la clase Trees y su distinción frente a otros cultivos facilitan el seguimiento de masas forestales en áreas tropicales.
+- Reproducibilidad de investigación: servir como checkpoint de referencia para replicar los resultados del envío a CVPR 2027 y comparar variantes A, B y C del estudio KAO-TerraMind con receta idéntica.
+- Prototipado rápido en GeoAI: con 121,74 M de parámetros y 19,39 ms por parche en T4, es viable desplegarlo en un servidor modesto o en una GPU de consumo para pipelines de prueba antes de escalar a modelos mayores.
+- Generación de capas base para sistemas de información geográfica: exportar las predicciones por píxel como rásteres de cobertura terrestre que alimenten visores GIS o modelos posteriores de cambio de uso del suelo.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados de F1 por clase (en porcentaje) comparando KAO-TerraMind-C con otras variantes de adaptacion (KAO-A, KAO-B) y con distintas escalas de TerraMind-1.0 (TM-Base, TM-Large, TM-Small, TM-Tiny).
+Resultados declarados por el autor sobre el conjunto de test de GISTDA Thailand (no verificados de forma independiente):
 
-| Clase | KAO-A | KAO-B | KAO-C | TM-Base | TM-Large | TM-Small | TM-Tiny |
-|---|---|---|---|---|---|---|---|
-| Maize | 6,21 | 12,75 | 13,36 | 12,06 | 12,98 | 13,61 | 12,41 |
-| Sugarcane | 52,55 | 36,90 | 37,09 | 36,83 | 37,39 | 37,28 | 35,27 |
-| Cassava | 28,10 | 21,19 | 21,61 | 21,39 | 21,29 | 21,45 | 17,94 |
-| Rice | 55,61 | 41,77 | 41,84 | 41,60 | 41,31 | 42,04 | 38,83 |
-| Other Crops | 78,59 | 78,16 | 79,07 | 78,52 | 74,71 | 78,65 | 74,76 |
-| Water | 82,11 | 82,41 | 82,54 | 81,99 | 81,21 | 80,08 | 78,41 |
-| Trees | 91,86 | 91,82 | 91,94 | 91,73 | 91,76 | 90,93 | 90,43 |
-| Flooded Vegetation | 26,83 | 27,55 | 28,46 | 27,13 | 26,21 | 23,77 | 21,44 |
-| Built Area | 85,30 | 85,22 | 85,41 | 85,01 | 84,88 | 83,34 | 81,29 |
-| Other | 47,55 | 48,28 | 48,68 | 48,36 | 47,22 | 44,58 | 42,24 |
+| Metrica | Valor |
+|---|---|
+| mIoU (%) | 41,13 |
+| Overall Accuracy (%) | 78,90 |
+| Macro F1 (%) | 52,80 |
+| Macro Precision (%) | 50,60 |
+| Macro Recall (%) | 56,44 |
 
-Observaciones destacadas por el autor: KAO-TerraMind-C obtiene los mejores resultados en Other Crops (79,07), Water (82,54), Trees (91,94), Flooded Vegetation (28,46), Built Area (85,41) y Other (48,68). Las clases con rendimiento mas bajo son Maize (13,36) y Cassava (21,61), y Flooded Vegetation se mantiene en valores bajos (28,46) en todas las variantes. KAO-A presenta el mejor F1 en Sugarcane (52,55), Rice (55,61) y Cassava (28,10), mientras que KAO-C es mas competitivo en el resto. No se aportan metricas globales agregadas (mIoU, accuracy global) ni resultados sobre conjuntos de validacion externos en la informacion disponible.
+El autor indica que la variante C supera en 0,30 puntos porcentuales de mIoU al TerraMind-1.0-base entrenado con la misma receta y que ocupa el primer puesto entre siete modelos comparados. No se han publicado en la información disponible resultados de otros benchmarks estándar (por ejemplo, MMLU, HumanEval o GSM8K), que además no aplican a un modelo de segmentación de imágenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion proporcionada. Dependera del numero de parametros del backbone, dato que tampoco se especifica.
-- GPU recomendadas: no disponible. Al operar sobre parches de 224 x 224 y con 12 bandas de entrada, el coste por inferencia tiende a ser moderado, pero no se aportan cifras concretas.
-- Viabilidad en GPU de consumo: no disponible. No se puede confirmar si el modelo cabe en tarjetas tipo RTX 4090 o similares sin los datos de parametros y precision.
-- Opciones de despliegue: el modelo se distribuye a traves de la libreria transformers y esta marcado como compatible con endpoints, por lo que el despliegue estandar pasaria por pipelines de transformers y servicios de inferencia gestionados. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI, que por otra parte estan orientados a modelos de lenguaje y no necesariamente a segmentacion de imagenes.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: con 121,74 M de parámetros, en fp16 el modelo ocupa aproximadamente 0,25 GB de pesos; sumando activaciones y buffers de inferencia, un parche de 224 x 224 cabe holgadamente en menos de 2 GB de VRAM.
+- GPU recomendadas: NVIDIA Tesla T4 (hardware usado en el entrenamiento y en la medición de latencia), así como A100, H100, L4 o RTX 4090 para mayor throughput en lotes grandes.
+- GPU de consumo: cabe sin problema en cualquier GPU con 4 GB o más de VRAM, incluidas RTX 3050, RTX 3060, RTX 4060 o superiores.
+- Opciones de despliegue: TerraTorch 1.2.4 o superior como vía principal; al ser un checkpoint PyTorch estándar puede servirse con TorchServe, FastAPI o un script de inferencia propio. No hay pesos GGUF ni soporte declarado para llama.cpp u Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: 19,39 ms por parche de 224 x 224 en T4 con fp16 y lote de 1, según el autor. El throughput agregado no está publicado, pero escalaría de forma aproximadamente lineal con el tamaño de lote hasta saturar la GPU.
 
 ## Comparativa con modelos similares
 
-Comparativa dentro de la propia familia TerraMind-1.0, segun los resultados de F1 por clase publicados.
+| Modelo | Parametros | Contexto / entrada | mIoU en GISTDA Thailand | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KAO-TerraMind-C | 121,74 M | 12 x 224 x 224 | 41,13 | Apache-2.0 | Hugging Face (este repo) |
+| TerraMind-1.0-base (receta idéntica) | Aproximadamente 100 M (sin confirmar) | 12 x 224 x 224 | 40,83 (inferido del delta de +0,30 pp) | Apache-2.0 | Hugging Face (ibm-esa-geospatial) |
+| Variantes KAO-A y KAO-B | No disponible | 12 x 224 x 224 | No disponible en esta ficha | Apache-2.0 | No disponible |
 
-| Modelo | Origen | Adaptacion geografica | Clases | Mejores clases destacadas |
-|---|---|---|---|---|
-| KAO-TerraMind-C | Derivado de TerraMind-1.0-base | Tailandia (GISTDA, ~40.000 km2) | 10 | Other Crops (79,07), Water (82,54), Trees (91,94), Built Area (85,41) |
-| KAO-TerraMind-A | Derivado de TerraMind (variante) | Tailandia | 10 | Sugarcane (52,55), Rice (55,61), Cassava (28,10) |
-| KAO-TerraMind-B | Derivado de TerraMind (variante) | Tailandia | 10 | Rendimiento intermedio en la mayoria de clases |
-| TerraMind-1.0-base | Modelo base de IBM/ESA | Generico | 10 (en esta evaluacion) | Maize 12,06; Trees 91,73 |
-| TerraMind-1.0-large | Modelo base de IBM/ESA | Generico | 10 (en esta evaluacion) | Similar al base, sin ventaja clara en estas clases |
-| TerraMind-1.0-small | Modelo base de IBM/ESA | Generico | 10 (en esta evaluacion) | Maize 13,61; Rice 42,04 |
-| TerraMind-1.0-tiny | Modelo base de IBM/ESA | Generico | 10 (en esta evaluacion) | Rendimiento inferior en la mayoria de clases |
-
-No se dispone de comparaciones con otros modelos fundacionales geoespaciales externos (por ejemplo, otros GFMs de segmentacion) en la informacion proporcionada. Los parametros, contexto y licencia de las variantes TerraMind-1.0 no se detallan en la documentacion disponible.
+La comparación con otros fundacionales geoespaciales de la misma categoría (por ejemplo, Prithvi, SatMAE o Clay) no está disponible en la información proporcionada, ya que no se aportan resultados de esos modelos sobre el conjunto GISTDA Thailand.
 
 ## Limitaciones y advertencias
 
-- Sesgos geograficos: el modelo esta adaptado especificamente a Tailandia y su rendimiento fuera de ese dominio no esta documentado; su uso en otras regiones puede degradarse de forma notable.
-- Clases con bajo rendimiento: Maize (13,36) y Cassava (21,61) presentan F1 muy bajos, y Flooded Vegetation (28,46) tambien es limitada, lo que desaconseja su uso fiable para esas categorias sin validacion adicional.
-- Alucinacion y errores de clasificacion: como modelo de segmentacion, el riesgo se manifiesta en falsos positivos y negativos por pixel; las clases minoritarias o espectralmente similares son especialmente propensas a confusion.
-- Datos de entrenamiento acotados: la adaptacion se basa en una huella de ~40.000 km2 y un rango temporal 2022-2025, lo que limita la generalizacion espacial y temporal.
-- Dependencia del sensor: el modelo espera entradas Sentinel-2 con 12 bandas y parches de 224 x 224; entradas de otros sensores o resoluciones no estan soportadas segun la documentacion.
-- Restricciones de licencia: el modelo se publica bajo Apache 2.0, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base ibm-esa-geospatial/TerraMind-1.0-base y de los datos GISTDA de origen.
-- Falta de documentacion tecnica: no se especifican parametros, arquitectura interna, cuantizaciones ni metricas globales, lo que dificulta la planificacion de despliegue en produccion.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la fecha de actualizacion es muy reciente respecto a la de creacion, lo que sugiere escasa validacion por parte de la comunidad.
+- El mIoU de 41,13 es moderado: la segmentación densa en 10 clases con clases raras sigue siendo difícil, y el rendimiento por clase puede variar mucho respecto a la media.
+- El modelo está ajustado al dominio de Tailandia y a la fenología y prácticas agrícolas locales; su transferencia a otras regiones o a otras fechas sin reentrenamiento no está validada.
+- Depende de la disponibilidad de imágenes Sentinel-2 L2A con las 12 bandas y la normalización exacta de preentrenamiento de TerraMind; un preprocesado distinto degradará las predicciones.
+- El autor no publica el código de entrenamiento mientras el artículo está en revisión, lo que limita la reproducibilidad completa pese al objetivo declarado del repositorio.
+- Los resultados de benchmark no están verificados de forma independiente (campo `verified: false` en el model-index).
+- Riesgo de alucinación no aplica en el sentido textual, pero sí existe riesgo de predicciones espacialmente inconsistentes en bordes de parcela o en zonas con nubosidad, sombras o mezcla de cultivos.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar los términos del modelo base TerraMind-1.0-base y de los datos GISTDA, que pueden tener condiciones adicionales.
+- El repositorio tiene un uso muy bajo (98 descargas y 2 likes en el momento de la consulta), por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kaopanboonyuen/KAO-TerraMind-C
-- Modelo base: https://huggingface.co/ibm-esa-geospatial/TerraMind-1.0-base
-- No se han proporcionado en la informacion disponible enlaces adicionales a papers, blogs, repositorios o demos.
+- Modelo base TerraMind-1.0-base: https://huggingface.co/ibm-esa-geospatial/TerraMind-1.0-base
+- Repositorio TerraTorch: https://github.com/IBM/terratorch
+- Perfil del autor en Hugging Face: https://huggingface.co/kaopanboonyuen
+- Artículo CVPR 2027: no disponible (en revisión según el autor)
+- Dataset GISTDA Thailand: no disponible como enlace público en la información proporcionada

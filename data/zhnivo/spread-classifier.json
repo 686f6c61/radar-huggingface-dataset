@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Jev classifier — typed classification without an LLM",
-      "url": "https://jevtypesafeai.com/jev/classifier",
-      "snippet": "Jev is TypeSafe AI's first System One model, and the choice primitive turns it into a fast, typed Jev classifier. You define up to 255 options, send the state you want labeled, and the Jev classifier returns one key, a probability for every option, and a single confidence score."
-    }
-  ]
+  "sources": []
 }

@@ -2,56 +2,55 @@
 
 ## Resumen
 
-vits-es_ar-daniela es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX homonima. El modelo original procede de larcanio/piper-voices y sintetiza voz en castellano con acento argentino (es-AR) a partir de texto. Su relevancia radica en que ofrece una voz TTS ligera (repo de 0,1 GB) y ejecutable en ONNX Runtime, lo que facilita su despliegue en entornos con recursos limitados, incluido el navegador mediante phoonnx.js.
+vits-es_ar-daniela es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo original procede del repositorio larcanio/piper-voices, una coleccion comunitaria de voces para Piper, y ha sido adaptado para funcionar con el ecosistema phoonnx, que incluye integracion con el asistente de voz OVOS. Su autoria original corresponde a larcanio, mientras que Phoonnx se encarga del empaquetado y la distribucion en formato ONNX.
 
-El modelo no es un LLM ni un modelo generativo de texto: es un sistema TTS condicionado por fonemas. La entrada de texto se convierte primero a fonemas IPA mediante espeak-ng (o su port espyak) y el front end de normalizacion de scriptconv. La salida es audio WAV sintetizado. Esta pensado para asistentes de voz, lectores de pantalla y sistemas de respuesta por voz, no para tareas de razonamiento o generacion de codigo.
+El modelo esta especializado en espanol de Argentina (es-AR) y utiliza fonemas espeak en alfabeto IPA como entrada de texto. Con un tamano de repositorio de aproximadamente 0,1 GB, es un modelo ligero disenado para inferencia eficiente, adecuado para despliegues en entornos con recursos limitados. Su licencia MIT facilita tanto el uso comercial como la modificacion.
 
-La licencia MIT y el formato ONNX lo hacen adecuado para integracion comercial sin restricciones significativas, aunque la calidad depende de la correcta instalacion de espeak-ng y de la normalizacion del texto en castellano rioplatense.
+La relevancia actual de este modelo radica en su integracion con el stack de phoonnx y OVOS, que permite incorporar sintesis de voz en castellano rioplatense en asistentes de voz open source, aplicaciones de accesibilidad y sistemas de respuesta por voz sin depender de servicios en la nube. Al estar empaquetado en ONNX, puede ejecutarse en CPU y en navegador mediante phoonnx.js.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | es-AR (castellano, variante argentina) |
+| Longitud de contexto | no disponible (modelo TTS, no procesa contexto de texto largo) |
+| Tipos de cuantizacion | no disponible (formato ONNX empaquetado; no se detallan variantes de cuantizacion) |
+| Idiomas soportados | espanol de Argentina (es-AR) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak, alfabeto IPA |
-| Front end | scriptconv (EspeakPhonemizer) + espeak-ng |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
 | Tamano del repositorio | 0,1 GB |
-| Libreria de ejecucion | phoonnx (Python, OVOS, phoonnx.js) |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un predictor de duracion, un flujo normalizador y un decoder generativo basado en redes adversarias generativas (GAN) condicionadas. El modelo toma fonemas IPA como entrada y genera directamente la forma de onda, evitando pipelines separados de alineamiento y vocoder. Esta version ha sido exportada a ONNX para su ejecucion con phoonnx.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un decoder generativo basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. El modelo genera audio de forma directa a partir de fonemas, sin necesidad de un vocoder separado, lo que simplifica el pipeline de inferencia y reduce la latencia. La entrada se compone de fonemas espeak en alfabeto IPA, generados mediante espeak-ng o su port espyak.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el hablante de origen ni si se aplicaron tecnicas de RLHF o fine-tuning especifico. La model card indica unicamente que el modelo procede de larcanio/piper-voices y que la autoria original es de larcanio. No se documentan innovaciones tecnicas adicionales mas alla del empaquetado ONNX y la integracion con el front end de scriptconv.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo original procede de larcanio/piper-voices, una coleccion comunitaria de voces para Piper, y ha sido empaquetado por Phoonnx sin cambios en los pesos, unicamente adaptando el formato a ONNX y proporcionando la integracion con su libreria. La normalizacion y conversion de texto se delega a scriptconv, que utiliza el fonemizador EspeakPhonemizer para transformar el texto en la secuencia de fonemas que consume el modelo.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en castellano con variante argentina (es-AR).
-- Conversion de texto a fonemas IPA mediante espeak-ng o el port espyak.
-- Normalizacion y conversion de texto mediante scriptconv antes de la sintesis.
-- Generacion de audio WAV directamente desde Python con phoonnx.
-- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx.
-- Ejecucion en navegador mediante phoonnx.js con entrada espeak o unicode.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un LLM).
+- Sintesis de voz en espanol de Argentina (es-AR) a partir de texto.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Entrada basada en fonemas espeak en alfabeto IPA, lo que permite un control preciso de la pronunciacion.
+- Integracion con el asistente de voz OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Ejecucion en navegador mediante phoonnx.js, con soporte para entrada espeak o unicode.
+- Inferencia en CPU gracias al formato ONNX y al reducido tamano del modelo.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo exclusivamente TTS).
 - No soporta vision, audio de entrada ni modo thinking.
-- Capacidad multilingue limitada al castellano rioplatense; no se documentan otros idiomas.
+- Capacidad multilingue limitada al espanol de Argentina; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Asistentes de voz para el hogar: integrado en OVOS mediante el plugin ovos-tts-plugin-phoonnx, el modelo puede leer respuestas del asistente en castellano argentino con baja latencia gracias a su ejecucion ONNX.
-- Lectores de pantalla y accesibilidad: sintesis de texto a voz para aplicaciones de escritorio o web que necesiten una voz en castellano rioplatense sin depender de servicios en la nube.
-- Respuesta por voz en aplicaciones de atencion al cliente: generacion de respuestas habladas en es-AR para IVR o chatbots telefonicos, con la ventaja de la licencia MIT y el despliegue local.
-- Audiolibros y contenido narrado: conversion de textos largos a audio WAV mediante phoonnx, adecuado para narracion automatizada en castellano argentino.
-- Sistemas embebidos y edge computing: el tamano reducido del repositorio (0,1 GB) y el formato ONNX permiten ejecutar el modelo en dispositivos con recursos limitados.
-- Demos y prototipado web: uso de phoonnx.js para sintetizar voz en el navegador sin backend, util para pruebas de concepto y demos interactivas.
-- Localizacion de contenido para Argentina: adaptacion de textos a voz con acento local en aplicaciones de formacion, noticias o entretenimiento.
+- Asistentes de voz open source: integracion en OVOS mediante el plugin ovos-tts-plugin-phoonnx para dotar de voz en castellano rioplatense a asistentes domesticos, con seleccion de voz mediante mycroft.conf y sintesis local sin dependencia de la nube.
+- Accesibilidad y lectores de pantalla: conversion de texto a voz en aplicaciones de lectura para personas con discapacidad visual, aprovechando el reducido tamano del modelo (0,1 GB) y su capacidad de ejecucion en CPU.
+- Sistemas de respuesta por voz (IVR): generacion de mensajes de audio dinamicos en espanol de Argentina para centralitas telefonicas y sistemas de atencion automatizada, con latencia baja gracias a la arquitectura end-to-end de VITS.
+- Contenido audiovisual y podcasting: sintesis de narraciones en castellano rioplatense para produccion de audiolibros, doblaje o locuciones, con control de pronunciacion mediante fonemas espeak.
+- Aplicaciones web interactivas: uso de phoonnx.js para sintetizar voz directamente en el navegador, sin servidor, en demos y aplicaciones educativas o de entretenimiento.
+- Prototipado rapido de interfaces de voz: su licencia MIT y su formato ONNX permiten integrarlo en pipelines de desarrollo y pruebas sin restricciones de uso comercial, facilitando la experimentacion con voces en espanol de Argentina.
+- Sistemas embebidos y edge computing: despliegue en dispositivos con recursos limitados (Raspberry Pi, moviles) gracias al bajo peso del modelo y a la inferencia ONNX en CPU.
 
 ## Benchmarks y rendimiento
 
@@ -59,39 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, por lo que la huella de memoria es reducida y probablemente inferior a 1 GB en la mayoria de configuraciones.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX ligero, puede ejecutarse en CPU y en GPU consumer sin requisitos especiales.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: phoonnx (Python), OVOS mediante ovos-tts-plugin-phoonnx, phoonnx.js en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en memoria RAM convencional y que la inferencia se realice en CPU sin necesidad de GPU.
+- GPU recomendadas: no se especifican; el modelo esta disenado para ejecucion en CPU mediante ONNX Runtime.
+- Compatibilidad con GPU de consumo: no disponible; no se documenta soporte CUDA ni requisitos de VRAM.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto/uso |
-|---|---|---|---|---|---|
-| vits-es_ar-daniela (este modelo) | VITS | es-AR | MIT | ONNX | TTS, 0,1 GB |
-| Otras voces de larcanio/piper-voices | VITS | varios | segun upstream | ONNX | TTS, empaquetadas para phoonnx |
-| Piper TTS (rhasspy/piper) | VITS | multilingue | MIT | ONNX | TTS, ecosistema amplio |
-| Modelos TTS comerciales en la nube | propietaria | multilingue | propietaria | API | TTS con latencia de red |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| vits-es_ar-daniela | VITS | es-AR | 0,1 GB | MIT | ONNX | Hugging Face (Phoonnx) |
+| Otras voces de piper-voices | VITS | multiidioma | variable | variable | ONNX | Hugging Face (larcanio/piper-voices) |
+| Modelos TTS comerciales (p. ej., ElevenLabs, Azure TTS) | no disponible | multiidioma | no disponible | propietaria | API | servicios en la nube |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. La principal ventaja diferencial de vits-es_ar-daniela frente a soluciones comerciales es su licencia MIT, su ejecucion local y su integracion con el ecosistema OVOS.
 
 ## Limitaciones y advertencias
 
-- La calidad de sintesis depende de la correcta instalacion de espeak-ng; con espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
-- El modelo esta limitado al castellano con variante argentina (es-AR); no se documenta soporte para otras variantes del castellano ni otros idiomas.
-- No es un modelo de lenguaje: no razona, no genera codigo ni responde preguntas; solo sintetiza voz a partir de texto.
-- Riesgo de pronunciacion incorrecta en palabras extranjeras, siglas o terminos tecnicos que el front end no normalice adecuadamente.
-- No se documentan sesgos especificos del hablante ni del dataset de entrenamiento.
-- La licencia MIT permite uso comercial, pero el modelo card remite a los terminos del release upstream (larcanio/piper-voices); conviene verificar dichos terminos antes de produccion.
-- No se documentan garantias de calidad, latencia ni estabilidad para cargas de produccion de alta concurrencia.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al ser una voz entrenada con datos comunitarios, puede reflejar sesgos de pronunciacion o prosodia del corpus original.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la sintesis puede producir pronunciaciones incorrectas en palabras no vistas durante el entrenamiento o con fonemas espeak mal generados.
+- Limitacion de idioma: el modelo solo soporta espanol de Argentina (es-AR); no se garantiza un rendimiento adecuado en otras variantes del espanol ni en otros idiomas.
+- Dependencia de espeak-ng: la calidad de la sintesis depende de la correcta generacion de fonemas por parte de espeak-ng; el uso del port espyak puede provocar errores de pronunciacion en algunas palabras, segun advierte la model card.
+- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion, pero el autor original (larcanio) establece sus propios terminos en la publicacion upstream, que deben verificarse.
+- Caveat para produccion: no se documentan pruebas de robustez, latencia ni calidad en entornos de produccion; se recomienda validar la pronunciacion y la prosodia en el dominio de aplicacion antes de desplegar.
+- Limitacion de contexto: al ser un modelo TTS, no procesa texto largo de forma nativa; la sintesis se realiza por fragmentos de texto, y la calidad puede degradarse en frases muy largas o con puntuacion compleja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-es_ar-daniela
-- Repositorio upstream: https://huggingface.co/larcanio/piper-voices
+- Repositorio upstream (piper-voices): https://huggingface.co/larcanio/piper-voices
 - Libreria phoonnx: https://github.com/TigreGotico/phoonnx
 - Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo en navegador: https://tigregotico.pt/demo
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Demo en vivo de phoonnx.js: https://tigregotico.pt/demo
+- Coleccion de modelos VITS empaquetados para phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

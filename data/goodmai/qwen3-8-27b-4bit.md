@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B-4bit es una conversión al formato MLX de cuantización a 4 bits del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario goodmai. El modelo original pertenece a la familia Qwen3.5 de Alibaba y está diseñado para tareas image-text-to-text, es decir, acepta entradas conjuntas de imagen y texto y genera respuestas textuales. Su pipeline_tag en Hugging Face es `image-text-to-text`, lo que confirma su naturaleza multimodal.
+Qwen3.8-27B-4bit es una cuantizacion a 4 bits en formato MLX del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario goodmai y derivada de la conversion original de mlx-community. El modelo base pertenece a la familia Qwen3.5 de Alibaba, con arquitectura transformer y 27.356.728.560 parametros totales, y esta orientado a tareas image-text-to-text (vision y lenguaje) con soporte conversacional.
 
-La versión aquí descrita es un artefacto derivado: no es un modelo entrenado desde cero, sino una conversión de pesos mediante mlx-vlm 0.6.8 a precisión de 4 bits, con un total de 27.356.728.560 parámetros y un tamaño de repositorio de 16,1 GB. Está pensada para ejecutarse en Apple Silicon mediante el framework MLX, lo que la hace relevante para desarrolladores que quieren desplegar un modelo multimodal de gran tamaño en hardware de Apple sin depender de CUDA.
+El paquete resuelve el problema de ejecutar un modelo multimodal de ~27B parametros en hardware Apple Silicon, donde el ecosistema MLX permite aprovechar la memoria unificada de los chips M-series. Al estar cuantizado a 4 bits, el repositorio ocupa 16,1 GB, lo que lo hace viable en equipos con 24-32 GB de RAM unificada, algo impensable con los pesos en bf16.
 
-La licencia Apache 2.0 del modelo base se mantiene, lo que facilita el uso comercial. No obstante, la información pública disponible sobre esta conversión concreta es muy limitada: el repositorio no incluye resultados de benchmarks, no detalla los idiomas soportados ni documenta el proceso de entrenamiento del modelo original.
+Es relevante ahora porque combina tres factores poco frecuentes en un solo artefacto: licencia Apache 2.0 (uso comercial sin restricciones adicionales), pipeline multimodal y un runtime nativo para macOS sin dependencia de Python en produccion (a traves de la herramienta Basalt del propio autor). No obstante, la model card es practicamente un stub: no documenta composicion del dataset, contexto, idiomas ni resultados de benchmarks, por lo que muchas especificaciones deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B, familia Qwen3.5) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5; detalles internos no disponibles |
+| Parametros totales | 27.356.728.560 (~27,36 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX) |
+| Tipos de cuantizacion | 4 bits (unica variante publicada en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx, mlx-vlm 0.6.8) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base Qwen/Qwen3.8-27B en la documentación proporcionada. La etiqueta `qwen3_5` sugiere que pertenece a la familia Qwen3.5, y el pipeline `image-text-to-text` indica que incorpora capacidades multimodales de entrada de imagen y texto. El recuento real de parámetros según los safetensors es de 27.356.728.560, lo que confirma un tamaño de aproximadamente 27 B de parámetros.
+El modelo base es Qwen/Qwen3.8-27B, de la familia Qwen3.5, con arquitectura transformer densa de aproximadamente 27,36 mil millones de parametros y capacidad multimodal de entrada (imagenes y texto). La model card disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron fases de RLHF, DPO o similares; toda esa informacion debe consultarse en la model card del modelo original de Qwen, que no forma parte de los datos proporcionados.
 
-Esta publicación concreta no documenta el proceso de entrenamiento del modelo original: no se indica el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se detalla ninguna innovación técnica específica. La única información técnica disponible sobre esta conversión es que se realizó con mlx-vlm versión 0.6.8 y que aplica cuantización a 4 bits sobre los pesos originales.
+La innovacion tecnica de este artefacto concreto no esta en el modelo sino en el pipeline de conversion y despliegue: la cuantizacion a 4 bits realizada con mlx-vlm 0.6.8 preserva los pesos en safetensors compatibles con MLX, y el autor distribuye ademas Basalt v0.11.0, un runtime en Swift 6.4 para macOS 27+ que permite servir el modelo via REST sin Python (`basalt serve --model goodmai/Qwen3.8-27B-4bit --rest`). No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional a partir de entradas de imagen y texto (pipeline image-text-to-text).
-- Procesamiento de imágenes junto con instrucciones textuales para tareas de descripción, respuesta a preguntas visuales y diálogo multimodal.
-- Conversación multi-turno (etiqueta `conversational`).
-- Capacidades de razonamiento, código y matemáticas: no documentadas explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas (idiomas no disponibles).
-- Modo thinking, visión, audio u otras capacidades especiales: solo se confirma visión por el pipeline; el resto no está documentado.
+- Generacion de texto conversacional multi-turno.
+- Comprension de imagenes y respuesta en texto (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales.
+- Capacidad de razonamiento y codigo heredada del modelo base Qwen3.8-27B (no verificada con benchmarks en este repo).
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no documentadas; los idiomas figuran como no disponibles.
+- Modo thinking (etiquetas think): no documentado en este artefacto.
+- Ejecucion nativa en Apple Silicon mediante MLX y el runtime Basalt (macOS, Swift, sin Python).
 
 ## Casos de uso
 
-- Descripción automática de imágenes: el modelo puede recibir una imagen y generar una descripción textual detallada, útil para accesibilidad, catalogación de imágenes o generación de metadatos.
-- Respuesta a preguntas visuales (VQA): integrado en aplicaciones de asistencia donde el usuario sube una imagen y formula preguntas sobre su contenido.
-- Diálogo multimodal en local sobre Apple Silicon: al estar en formato MLX, permite desplegar un asistente conversacional con visión en equipos Mac con chip Apple, sin conexión a la nube.
-- Prototipado rápido de aplicaciones de IA multimodal: la cuantización a 4 bits reduce el tamaño a 16,1 GB, lo que facilita experimentar en estaciones de trabajo Apple sin grandes infraestructuras.
-- Análisis de documentos escaneados o capturas: el modelo puede procesar imágenes de documentos y responder preguntas sobre su contenido en un flujo conversacional.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la pérdida de calidad de la cuantización a 4 bits frente al modelo original en tareas de imagen-texto.
+- Asistente visual local en macOS: un desarrollador puede lanzar `basalt serve` y consultar imagenes (capturas, diagramas, fotos) desde una app Swift sin enviar datos a la nube, gracias a la cuantizacion 4-bit que cabe en memoria unificada de 24-32 GB.
+- Prototipado rapido de producto multimodal: equipos que desarrollan en Mac pueden iterar sobre prompts y flujos image-text-to-text con `mlx_vlm.generate` antes de decidir el despliegue en servidor.
+- Procesamiento por lotes de documentos escaneados en local: descripcion y extraccion de informacion de imagenes de documentos en un portatil Apple Silicon, sin coste de API.
+- Evaluacion comparativa de cuantizaciones: investigadores que miden la degradacion de calidad entre bf16 y 4-bit en tareas de vision-lenguaje usando el mismo modelo base.
+- Integracion en pipelines de CI para macOS: validar regresiones de calidad de un asistente visual en runners Apple Silicon con un modelo de 16,1 GB de pesos.
+- Demostraciones y docencia: desplegar un asistente multimodal en un aula o taller con hardware consumer, dado que la licencia Apache 2.0 permite redistribucion sin friccion legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales, ni comparaciones con el modelo base en bf16 para medir la perdida por cuantizacion a 4 bits.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 16,1 GB, por lo que se necesita al menos esa cantidad de memoria unificada libre para cargar los pesos en 4 bits.
-- Diseñado para Apple Silicon mediante MLX; requiere macOS con chip de la familia M (M1, M2, M3, M4 o posteriores) y memoria unificada suficiente (se recomienda 32 GB o más para margen operativo).
-- No está pensado para GPUs NVIDIA ni para despliegue con CUDA; las opciones habituales como vLLM, TGI o llama.cpp no aplican directamente a este artefacto MLX.
-- Despliegue mediante mlx-vlm (Python) o mediante la aplicación Basalt para macOS (según la model card).
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada: ~16,1 GB solo para pesos; con overhead de contexto y cache KV, prever 20-24 GB de memoria unificada para uso comodo.
+- Hardware objetivo: Apple Silicon (M1/M2/M3/M4) con memoria unificada; MLX no esta pensado para GPU NVIDIA.
+- Cabe en consumer: si, en Mac con 24 GB o mas de memoria unificada; en equipos de 16 GB el margen es muy ajustado y probablemente insuficiente para contextos largos.
+- Despliegue: mlx-vlm 0.6.8 (Python) o Basalt v0.11.0 (Swift, macOS 27+, servidor REST).
+- GPU NVIDIA (A100, H100, RTX 4090): no soportado de forma nativa por este artefacto MLX; requeriria conversion a otro formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| goodmai/Qwen3.8-27B-4bit | 27,36 B | no disponible | MLX safetensors 4-bit | Apache 2.0 | Hugging Face |
-| mlx-community/Qwen3.8-27B-4bit | no disponible | no disponible | MLX safetensors 4-bit | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B (original) | no disponible | no disponible | safetensors | Apache 2.0 | Hugging Face |
+| goodmai/Qwen3.8-27B-4bit | ~27,36 B | no disponible | MLX safetensors 4-bit | Apache 2.0 | Objeto de esta ficha; runtime Apple Silicon |
+| mlx-community/Qwen3.8-27B-4bit | ~27,36 B | no disponible | MLX safetensors 4-bit | Apache 2.0 | Conversion upstream de la que deriva este repo |
+| Qwen/Qwen3.8-27B (base) | ~27,36 B | no disponible | safetensors (bf16) | Apache 2.0 | Modelo original; requiere ~55 GB en bf16 |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública sobre esta conversión es mínima: no hay benchmarks, idiomas documentados ni detalles de entrenamiento.
-- Al ser una cuantización a 4 bits, es previsible una degradación de calidad respecto al modelo original, aunque no se han publicado mediciones que la cuantifiquen.
-- Riesgo de alucinación inherente a los modelos generativos; no se documenta mitigación específica.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de contexto e idioma: no documentadas.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B por si el autor original añade restricciones adicionales.
-- Dependencia del ecosistema MLX y de hardware Apple Silicon; no es portable directamente a infraestructura CUDA sin reconversión.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
+- La model card es un stub: no documenta dataset, contexto, idiomas ni evaluaciones; la trazabilidad tecnica es minima.
+- La cuantizacion a 4 bits introduce degradacion de calidad respecto al modelo base en bf16, especialmente en tareas de razonamiento y vision fina; no se han publicado mediciones de esa perdida.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en tareas visuales con imagenes de baja calidad o fuera de distribucion.
+- Idiomas soportados no declarados: no se puede garantizar un rendimiento aceptable en castellano sin evaluacion previa.
+- Soporte de tool calling y agentes no confirmado; no asumir su disponibilidad en produccion.
+- Dependencia de hardware Apple Silicon: MLX no es portable a CUDA, lo que limita el despliegue en infraestructura cloud convencional.
+- Requiere macOS 27+ y Swift 6.4 si se usa el runtime Basalt; versiones anteriores necesitaran la ruta Python con mlx-vlm.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de validacion recae en el integrador.
+- Repositorio con solo 105 descargas y 0 likes: ecosistema de validacion practicamente nulo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-4bit
+- Modelo en Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-4bit
+- Conversion upstream: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Conversión upstream: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
-- Repositorio Basalt: https://github.com/goodmai/basalt
-- Demo Basalt (Apple Silicon MLX): https://goodmai-run-with-basalt.hf.space/?model=goodmai%2FQwen3.8-27B-4bit&role=chat
+- Runtime Basalt (release v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Web de Basalt: https://bas-alt.vercel.app
+- Demo de lanzamiento (Hugging Face Spaces): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-4bit&role=chat
+- Libreria mlx-vlm: no disponible como enlace directo en la informacion proporcionada

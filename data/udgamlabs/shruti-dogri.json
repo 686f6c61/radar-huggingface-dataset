@@ -55,16 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shruti | Udgam Labs",
-      "url": "https://udgamlabs.com/models/shruti",
-      "snippet": "A 29.5 MB speech-to-text model for Hindi, English and Hinglish by Udgam Labs, built on Cactus Whistle. It runs offline on a budget phone and in the browser. Open weights under Apache-2.0."
-    },
-    {
-      "title": "Shruti - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/udgamlabs/shruti",
-      "snippet": "🆔 Identity & Source id hf-model--udgamlabs--shruti slug udgamlabs--shruti source huggingface author udgamlabs license Apache-2.0 tags"
-    }
-  ]
+  "sources": []
 }

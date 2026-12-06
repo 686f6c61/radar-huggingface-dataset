@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-MXFP8-CT-AutoRound es una exportación cuantizada del checkpoint multimodal Qwen/Qwen3.6-35B-A3B, publicada por el equipo intel-ai. No es un modelo nuevo: es el mismo modelo base (arquitectura `Qwen3_5MoeForConditionalGeneration`, 35B parámetros totales y unos 3B activos, pipeline image-text-to-text) con las proyecciones de los expertos enrutados almacenadas en MXFP8, mientras el resto de componentes permanece en BF16.
+Qwen3.6-35B-A3B-MXFP8-CT-AutoRound es una version cuantizada del modelo multimodal Qwen/Qwen3.6-35B-A3B, publicada por el equipo de Intel AI. No se trata de un modelo entrenado desde cero, sino de una compresion mediante cuantizacion MXFP8 (formato de coma flotante de 8 bits con bloque de escala de grupo 32) generada con la herramienta AutoRound de Intel usando el algoritmo RTN (round-to-nearest). Su proposito es reducir el coste de memoria y el ancho de banda de pesos del modelo original manteniendo practicamente intacta la calidad.
 
-El problema que resuelve es de despliegue: el checkpoint BF16 ocupa 71.903.776.776 bytes, mientras que esta exportación ocupa 40.706.972.992 bytes, una compresión de 1,77x sobre los ficheros de pesos. Según la model card, la precisión media no ponderada en cuatro tareas de evaluación de lenguaje pasa de 81,30% (BF16) a 81,14% (MXFP8), un cambio relativo de -0,19%. Es relevante ahora porque permite servir un MoE de 35B con 262.144 tokens de contexto nativo en GPUs de consumo de gama alta (la validación se hizo con 4x RTX 5090 y vLLM 0.31.0).
+El modelo hereda la arquitectura del Qwen3.6-35B-A3B: un transformer MoE (mezcla de expertos) con atencion hibrida que combina atencion completa y atencion linear, torre de vision para entrada image-text-to-text y un modulo MTP (multi-token prediction). El identificador comercial indica 35B de parametros totales y 3B activos por token, aunque el recuento real de tensores en safetensors es de 2.894.927.216 parametros, dato que conviene contrastar con la model card original.
 
-La cuantización se generó con Intel AutoRound usando el algoritmo RTN (`iters=0`), sin dataset de calibración, y se exportó en formato compressed-tensors. Es, por tanto, una conversión selectiva y medida, no un cuantizado integral del modelo.
+La relevancia de esta ficha es doble: por un lado, demuestra que la cuantizacion MXFP8 con AutoRound conserva el 99,81 % de la calidad media del BF16 en los benchmarks publicados; por otro, es una pieza practica para desplegar un modelo multimodal de gran tamano en infraestructura Intel y en vLLM 0.31.0, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5MoeForConditionalGeneration` (transformer híbrido con atención lineal y atención completa, MoE, torre de visión) |
-| Parametros totales | 35B declarados en la model card; el campo de metadatos de Hugging Face derivado de safetensors indica 2.894.927.216 (discrepancia sin resolver, ver advertencias) |
-| Parametros activos | Aproximadamente 3B por token (top-8 sobre 256 expertos enrutados más un experto compartido) |
-| Longitud de contexto | 262.144 tokens nativos; límite de servicio validado: 131.072 tokens |
-| Tipos de cuantizacion | MXFP8 W8A8 solo en proyecciones de expertos enrutados (`mlp.experts`): pesos simétricos FP8 E4M3 con escalas E8M0 por grupo de 32 y activaciones de entrada dinámicas en 8 bits. Resto en BF16. No hay esquema de cuantización de KV cache |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (hereda la del modelo base) |
-| Formato de pesos | safetensors con compressed-tensors (`mxfp8-quantized` + tensores BF16), 9 shards, 63.171 claves de tensor |
+| Arquitectura | Transformer MoE con atencion hibrida (full + linear attention), torre de vision y MTP; clase `qwen3_5_moe` |
+| Parametros totales | 35B segun denominacion del modelo base; 2.894.927.216 segun safetensors del repo |
+| Parametros activos | 3B (segun denominacion A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP8 W8A8 con group_size 32 (RTN); resto de capas en BF16 |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con `compressed-tensors`; compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un decoder de 40 capas que combina 30 capas de atención lineal con 10 capas de atención completa, más una capa MoE con 256 expertos enrutados, enrutamiento top-8 y un experto compartido. También incorpora torre de visión y componentes MTP. La model card no detalla la composición del dataset de entrenamiento ni las etapas de alineación (RLHF/DPO) del checkpoint original; esa información corresponde al modelo base y no se incluye en la documentación proporcionada.
+El modelo base Qwen3.6-35B-A3B es un transformer de mezcla de expertos con atencion hibrida: alterna capas de atencion completa con capas de atencion linear, lo que reduce el coste computacional en contextos largos. Incluye ademas una torre de vision (de ahi el pipeline image-text-to-text), expertos compartidos, un router/gate para el enrutamiento MoE y un modulo MTP para prediccion multi-token. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
-La aportación de esta ficha es el proceso de cuantización: AutoRound con `--scheme MXFP8 --algorithm rtn --iters 0`, es decir, round-to-nearest sin calibración ni ajuste posterior. La lista `--ignore_layers` protege explícitamente `lm_head`, `embed_tokens`, `visual`, `linear_attn`, `shared_expert`, `self_attn`, `mtp` y `mlp.gate`, de modo que solo se cuantizan los expertos enrutados. El entorno medido fue Python 3.12.14, PyTorch 2.13.0+cu132, Transformers 5.17.0 y AutoRound 0.16.0.dev193+g22d6e28c, con la cuantización ejecutada en una única RTX 5090. La exportación resultante contiene 30.720 tensores de pesos `F8_E4M3`, 30.720 tensores de escalas `U8` (E8M0) y 1.731 tensores en BF16; el autor verificó que todas las referencias del índice existen en sus shards y que los tensores protegidos siguen en BF16.
+Esta version concreta no reentrena el modelo: aplica cuantizacion post-entrenamiento con AutoRound en modo RTN (sin iteraciones de ajuste, `--iters 0`). Se cuantizan unicamente los expertos enrutados a MXFP8; se mantienen en BF16 la atencion, la atencion linear, los expertos compartidos, el router/gate, los embeddings, el lm_head, la torre de vision y el MTP. Esta decision de diseno preserva las capas mas sensibles a la precision (atencion, vision, router) y concentra la compresion donde mas pesa en memoria: los expertos del MoE.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el mismo rango que el checkpoint BF16 del que deriva, con una degradación media declarada de -0,19% relativo en cuatro tareas de lenguaje.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`, torre de visión conservada en BF16), aunque la calidad multimodal no se ha evaluado en esta exportación.
-- Contexto largo: 262.144 tokens nativos, con 131.072 tokens validados en servicio.
-- Capacidad de ejecución como modelo denso-eficiente: ~3B parámetros activos por token sobre 35B totales, lo que reduce el coste de cómputo por token frente a un denso equivalente.
-- Compatibilidad declarada con vLLM (backend MARLIN MXFP8 MoE y FLASH_ATTN v2, sin código remoto) y con la etiqueta `endpoints_compatible` de Hugging Face.
-- Soporte de tool calling, function calling y flujos de agente: no verificado en esta exportación; la model card indica explícitamente que no se han evaluado tareas agénticas.
-- Capacidades multilingües: no disponible (no se declara lista de idiomas).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y matematicas, con resultados de GSM8K del 95,22 % en MXFP8.
+- Comprension y generacion a partir de imagen y texto (pipeline image-text-to-text).
+- Conocimiento general y sentido comun (MMLU 83,82; PIQA 82,21; HellaSwag 63,31).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible, aunque es habitual en la familia Qwen3.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo thinking: no confirmado en esta ficha; la model card no lo menciona.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: servir el modelo con vLLM a 131.072 tokens permite mantener historiales multi-turno largos y adjuntar capturas o documentos escaneados en la misma conversación, con un coste de pesos de 40,7 GB por réplica repartible entre dos GPUs.
-- Análisis de documentación técnica extensa con figuras: informes, planos o papers de cientos de páginas que caben en la ventana nativa de 262.144 tokens, aprovechando la entrada image-text-to-text para interpretar tablas y diagramas junto al texto.
-- RAG sobre corpus internos: indexar manuales completos y pasar los fragmentos recuperados sin recortes agresivos; el contexto nativo reduce la necesidad de reordenar y comprimir pasajes, y el formato MXFP8 abarata el despliegue en clústeres pequeños.
-- Generación y revisión de código en pipelines de CI/CD: el modelo puede recibir el diff completo de un repositorio mediano y devolver revisiones; conviene validar previamente el soporte real de tool calling, no evaluado en esta exportación.
-- Procesamiento por lotes de informes con tablas y gráficos: clasificación, extracción y resumen de documentos corporativos heterogéneos, con la ventaja de un solo checkpoint que cubre texto e imagen y de un peso en disco de 40,7 GB frente a 71,9 GB del BF16.
-- Asistentes de investigación sobre literatura científica: lectura de PDF con ecuaciones y figuras, resumen comparativo entre artículos y extracción de resultados, apoyándose en la ventana de 131.072 tokens validada en servicio.
-- Evaluación de la propia cuantización en pipelines internos: al ser una receta reproducible con AutoRound y `--format llm_compressor`, sirve como referencia para comparar MXFP8 frente a BF16 en tareas propias antes de adoptarlo en producción.
+- Asistente conversacional multimodal: el modelo acepta imagen y texto, por lo que puede emplearse en interfaces de soporte que reciban capturas, documentos escaneados o fotografias junto con la consulta del usuario.
+- Procesamiento de documentos con vision: extraccion de informacion de facturas, formularios o tickets combinando la torre de vision con generacion de texto estructurado.
+- Razonamiento matematico asistido: con un 95,22 % en GSM8K, es adecuado para tutoria, verificacion de calculos y generacion de explicaciones paso a paso.
+- Despliegue en infraestructura Intel: al estar generado con AutoRound y pensado para vLLM, encaja en servidores con CPU/GPU Intel donde el ahorro de memoria del MXFP8 reduce el numero de GPUs necesarias.
+- Clasificacion y respuesta sobre conocimiento general: con MMLU cercano al 84 %, sirve para sistemas de preguntas y respuestas de dominio amplio.
+- Evaluacion comparativa de tecnicas de cuantizacion: util como referencia para medir la perdida de calidad de MXFP8 frente a BF16 en un MoE multimodal de 35B.
+- Fine-tuning ligero o adaptadores sobre la version cuantizada: al conservar en BF16 las capas de atencion y vision, permite adaptar la cabeza y las capas sensibles sin descomprimir todo el modelo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BF16 (referencia) | MXFP8 (este checkpoint) | Diferencia |
-|---|---|---|---|
-| Media no ponderada de 4 tareas de lenguaje | 81,30% | 81,14% | -0,16 puntos porcentuales; -0,19% relativo (ratio) |
+Resultados publicados en la model card, comparando BF16 con MXFP8:
 
-Los nombres concretos de las cuatro tareas, sus resultados individuales y el protocolo de evaluación no estan disponibles en la informacion proporcionada (la model card aparece truncada en la seccion de evaluacion). No se han publicado resultados de benchmarks multimodales, de throughput ni de tareas agenticas; el autor lo indica expresamente. No se inventan cifras adicionales.
+| Benchmark | BF16 | MXFP8 | Recuperacion |
+|---|---:|---:|---:|
+| PIQA | 82,37 | 82,21 | 99,80 % |
+| HellaSwag | 63,49 | 63,31 | 99,72 % |
+| MMLU | 83,66 | 83,82 | 100,20 % |
+| GSM8K | 95,68 | 95,22 | 99,52 % |
+| Media | 81,30 | 81,14 | 99,81 % |
+
+No se han publicado en la informacion disponible resultados de HumanEval, MBPP ni benchmarks multimodales (MMMU, DocVQA, etc.).
 
 ## Requisitos de hardware
 
-- Peso de los ficheros de pesos: 40.706.972.992 bytes (40,7 GB) en MXFP8/BF16, frente a 71.903.776.776 bytes del checkpoint BF16. El repositorio completo ocupa 40,7 GB.
-- VRAM mínima: los pesos por sí solos superan los 32 GB de una RTX 5090, por lo que no cabe en una sola GPU de consumo sin offloading; se necesita reparto entre al menos dos aceleradores.
-- Configuración validada: 4x NVIDIA RTX 5090 con TP=2, DP=2, expert parallelism y PP=1 en vLLM 0.31.0, es decir, dos réplicas de dos GPUs cada una, con `--max-model-len 131072` y `--dtype bfloat16`.
-- KV cache en BF16 en la configuración validada; su tamaño a 131.072 tokens no se puede calcular con los datos disponibles (no se publican número de cabezas ni dimensión por cabeza).
-- GPUs recomendadas: RTX 5090 (validada), y por capacidad de memoria, A100 80 GB o H100 80 GB en configuraciones TP=1 o TP=2; no hay mediciones publicadas para estas últimas.
-- Opciones de despliegue: vLLM (única validada, con backend MARLIN MXFP8 MoE). No se ha validado llama.cpp, Ollama, TGI ni SGLang, y el formato compressed-tensors no es GGUF, por lo que la ruta de llama.cpp requeriría una conversión adicional no documentada.
-- Latencia y throughput: no disponibles. La model card indica explícitamente que no se ha evaluado el rendimiento en producción.
-- Cuantización reproducible en una sola GPU: el proceso AutoRound se ejecutó en 1x RTX 5090, con lo que generar una variante propia no requiere un nodo multi-GPU.
+- VRAM estimada: el repo ocupa 40,7 GB en safetensors; en inferencia con MXFP8 y capas BF16 se puede estimar un consumo cercano a 35-45 GB de pesos, mas cache KV y activaciones, por lo que conviene reservar 48-80 GB de VRAM segun longitud de contexto.
+- GPU recomendadas: Intel Gaudi, GPU Intel Arc Pro / Data Center GPU Max, NVIDIA A100 80 GB, H100 80 GB; en configuraciones multi-GPU tambien L40S o A6000.
+- GPU de consumo: no cabe en una RTX 4090 de 24 GB en MXFP8 sin offload o sin una cuantizacion adicional (por ejemplo, GGUF de 4 bits), no disponible en este repo.
+- Opciones de despliegue: vLLM 0.31.0 (soporte oficial segun la model card), transformers con `compressed-tensors`; llama.cpp/Ollama no soportan MXFP8 de forma nativa en esta publicacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision de pesos | Tamano de pesos | Benchmark | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-MXFP8-CT-AutoRound | 35B totales / ~3B activos | 262.144 nativos (131.072 validados) | MXFP8 en expertos enrutados + BF16 | 40,7 GB | Media 81,14% en 4 tareas | Apache-2.0 | Hugging Face, vLLM |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / ~3B activos | 262.144 nativos | BF16 | 71,9 GB | Media 81,30% en 4 tareas | Apache-2.0 | Hugging Face |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos verificados de terceros modelos comparables (ni de otras variantes cuantizadas del mismo base, como FP8 integral o AWQ/GPTQ) en la informacion proporcionada, por lo que no se establece comparacion numerica con ellos.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| intel-ai/Qwen3.6-35B-A3B-MXFP8-CT-AutoRound | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors MXFP8 | Version cuantizada del Qwen3.6-35B-A3B |
+| Qwen/Qwen3.6-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors BF16 | Modelo base sin cuantizar; mayor VRAM |
+| Qwen3-30B-A3B (generacion anterior) | 30B totales / 3B activos | 128K (segun familia Qwen3) | Apache 2.0 | safetensors, GGUF | Referencia MoE de tamano similar; sin vision confirmada |
+| Otros MoE cuantizados de la familia Qwen3 | variable | variable | Apache 2.0 | GGUF, AWQ, GPTQ | Alternativas de cuantizacion con mayor ecosistema en consumer GPU |
 
 ## Limitaciones y advertencias
 
-- Solo cuatro tareas de lenguaje evaluadas, sin resultados individuales publicados; la media de 81,14% no permite inferir el comportamiento en código, matemáticas o razonamiento multilingüe.
-- El límite de servicio validado es 131.072 tokens, la mitad del contexto nativo de 262.144; las tareas de evaluación no son pruebas de estrés a 128K, según advierte el propio autor.
-- Calidad multimodal no evaluada: la torre de visión se conserva en BF16, pero no hay mediciones de precisión en tareas de imagen.
-- Rendimiento y tareas agénticas no evaluados: no hay datos de latencia, throughput ni de uso de tool calling en esta exportación.
-- Cuantización RTN sin calibración (`iters=0`): no se usó dataset de calibración, de modo que el error de cuantización no está ajustado a dominios concretos. El -0,19% relativo es una media de cuatro tareas y puede ocultar degradaciones mayores en tareas específicas.
-- Solo se cuantizan los expertos enrutados; atención, atención lineal, experto compartido, router, embeddings, `lm_head`, torre de visión y MTP siguen en BF16. El ahorro de memoria es menor que el de una conversión integral y el consumo de VRAM sigue dominado por los componentes en BF16.
-- KV cache en BF16: el coste de memoria de contexto largo no se reduce con esta receta.
-- Discrepancia de parámetros: los metadatos de Hugging Face indican 2.894.927.216 parámetros derivados de safetensors, mientras que la model card declara 35B totales y ~3B activos. Conviene verificar el conteo real con la configuración del modelo antes de dimensionar hardware a partir del dato de Hugging Face.
-- Riesgo de alucinación y sesgos: no documentados para esta exportación; son los heredados del modelo base, cuya model card no se incluye en la información proporcionada.
-- Licencia Apache-2.0 heredada del base, permisiva para uso comercial; aun así, debe revisarse el LICENSE del modelo original y las condiciones de los datos de entrenamiento, no detalladas aquí.
+- La model card advierte de que el modelo puede producir salidas factualmente incorrectas y no debe usarse como fuente de verdad.
+- Riesgo de sesgos y contenido ofensivo heredado del modelo base y de sus datasets de preentrenamiento y ajuste.
+- La cuantizacion MXFP8 puede degradar tareas no cubiertas por los benchmarks publicados (codigo, vision, contextos muy largos); no hay datos al respecto.
+- El recuento real de parametros en safetensors (2,89B) no coincide con la denominacion 35B del modelo base; conviene verificar la configuracion antes de dimensionar infraestructura.
+- Requiere vLLM 0.31.0 o superior y `compressed-tensors`; no es compatible con llama.cpp, Ollama ni la mayoria de runtimes de consumer sin conversion adicional.
+- La licencia Apache 2.0 permite uso comercial, pero la model card recomienda consultar a un abogado antes de un despliegue comercial y realizar pruebas de seguridad previas.
+- No hay informacion sobre idiomas soportados, por lo que el rendimiento en castellano no esta garantizado.
 
 ## Enlaces
 
-- [intel-ai/Qwen3.6-35B-A3B-MXFP8-CT-AutoRound en Hugging Face](https://huggingface.co/intel-ai/Qwen3.6-35B-A3B-MXFP8-CT-AutoRound)
-- [Modelo base Qwen/Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)
-- [Licencia del modelo base (Apache-2.0)](https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE)
-- Papers, blogs, repositorios y demos adicionales: no disponible (la búsqueda web realizada no devolvió resultados técnicos relevantes sobre este modelo).
+- Modelo en Hugging Face: https://huggingface.co/intel-ai/Qwen3.6-35B-A3B-MXFP8-CT-AutoRound
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
+- Repositorio AutoRound: https://github.com/intel/auto-round
+- Intel Neural Compressor: https://github.com/intel/neural-compressor
+- Paper AutoRound: https://arxiv.org/abs/2309.05516

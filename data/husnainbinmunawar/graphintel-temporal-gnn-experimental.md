@@ -2,89 +2,90 @@
 
 ## Resumen
 
-GraphIntel temporal GNN es un modelo experimental de red neuronal sobre grafos (GNN) para predicción de enlaces en grafos temporales tipados, desarrollado por el usuario de Hugging Face husnainbinmunawar. El modelo implementa un esquema de paso de mensajes ("message passing") temporal, tipado y acotado, entrenado desde inicialización aleatoria sobre registros del dataset ICEWS14 (eventos políticos internacionales codificados), publicado bajo licencia Apache-2.0.
+GraphIntel temporal GNN experimental es un modelo de predicción de enlaces sobre grafos temporales tipados, desarrollado por el usuario de Hugging Face husnainbinmunawar dentro de su portfolio de investigación "Exceptional AI Portfolio V3 Research Lab". No es un modelo de lenguaje: se trata de una red neuronal sobre grafos (GNN) con paso de mensajes temporal y acotado, entrenada desde inicialización aleatoria sobre registros del dataset ICEWS14 (eventos políticos internacionales codificados como tripletas sujeto-relación-objeto con marca temporal). El modelo ocupa 258.227 parámetros en safetensors y se distribuye bajo licencia Apache-2.0.
 
-Su relevancia es limitada y de carácter fundamentalmente metodológico: el propio autor declara en la model card que el modelo queda por debajo de la línea base de popularidad en el split evaluado y que no constituye una afirmación de calidad para producción. Se trata, por tanto, de un artefacto de investigación que documenta un experimento de ablación (memoria online del nodo origen y protocolo de arranque en frío) más que de un modelo desplegable.
+El propio autor declara en la model card que el modelo queda por debajo de la línea base de popularidad (popularity baseline) en el split evaluado, y que no constituye una afirmación de calidad para producción. El estado de la matriz científica del proyecto es NEEDS_IMPROVEMENT. Se trata, por tanto, de un artefacto de experimentación con resultados negativos documentados de forma explícita, no de un modelo listo para despliegue.
 
-El tamaño real de los pesos es de 251.136 parámetros (0,25 M), lo que lo sitúa en la categoría de modelos minúsculos, muy alejados de los LLM: no procesa texto ni lenguaje natural, sino tripletas (sujeto, relación, objeto) con marca temporal. No dispone de pipeline declarado, no tiene descargas ni likes, y su repositorio ocupa 0,0 GB en el momento de la consulta.
+La relevancia de esta ficha es acotada: sirve como referencia para quien evalúe reproducibilidad de experimentos de link prediction temporal y como ejemplo de documentación de resultados negativos, pero no debe confundirse con un modelo generativo ni con un sistema de razonamiento de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal sobre grafos temporal tipada con paso de mensajes acotado (graphintel_temporal_gnn) |
-| Parametros totales | 251.136 (0,25 M) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: no es un modelo de lenguaje) |
+| Arquitectura | GNN de paso de mensajes temporal y tipado (temporal typed message-passing) |
+| Parametros totales | 258.227 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; opera sobre grafos, no sobre secuencias de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje natural; opera sobre entidades y relaciones de ICEWS14) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una GNN temporal tipada que aplica paso de mensajes acotado ("bounded typed temporal message-passing") para la tarea de predicción de enlaces. Incorpora dos mecanismos que el autor evalúa explícitamente: una memoria online del nodo origen (source-node memory) y un protocolo de arranque en frío (cold-start) para nodos sin historial previo. El modelo se entrena desde inicialización aleatoria, sin pesos preentrenados, lo que implica que toda la señal procede del dataset de entrenamiento.
+La arquitectura es una red neuronal sobre grafos con paso de mensajes temporal y tipado ("bounded typed temporal message-passing"), lo que implica que las aristas llevan un tipo de relación y una marca temporal, y que el paso de mensajes está acotado en su alcance. El modelo incorpora memoria online del nodo origen y un protocolo de arranque en frío (cold-start) que se evalúa de forma explícita. No se dispone de detalles sobre número de capas, dimensión de embeddings, mecanismo de agregación temporal ni función de pérdida en la información proporcionada.
 
-Los datos de entrenamiento son registros del dataset ICEWS14 (Integrated Crisis Early Warning System, eventos codificados con fecha), distribuidos bajo Apache-2.0. No se especifica en la información disponible el número de tokens ni de tripletas empleadas, la composición exacta del split, ni si se aplicaron técnicas de regularización, RLHF o ajuste fino preferencial (no aplicables en este dominio). La innovación declarada es la combinación de memoria online del nodo origen con el protocolo de cold-start, evaluada de forma comparativa frente a una línea base de popularidad.
+El entrenamiento se realizó desde inicialización aleatoria sobre registros del dataset ICEWS14 con licencia Apache-2.0. No se indica el número de tokens ni de eventos de entrenamiento, la composición exacta del dataset, ni si hubo ajuste fino con preferencias. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo. La model card incluye enlaces a un ledger de experimentos y a un artefacto de evaluación de calibración de popularidad, que constituyen la evidencia reproducible del protocolo.
 
 ## Capacidades
 
-- Predicción de enlaces en grafos temporales tipados: dado un par de entidades y una relación con marca temporal, estima la probabilidad de que el enlace exista.
-- Modelado de evolución temporal de interacciones mediante paso de mensajes con información de tiempo.
-- Manejo de relaciones tipadas (distintos tipos de evento en ICEWS14).
-- Memoria online del nodo origen para incorporar historial reciente del sujeto.
-- Protocolo de cold-start para entidades sin observaciones previas.
+- Predicción de enlaces (link prediction) sobre grafos temporales tipados: dado un par sujeto-objeto y una marca temporal, estima la probabilidad de una relación.
+- Modelado de evolución temporal de aristas mediante paso de mensajes con información de tiempo.
+- Memoria online del nodo origen, orientada a mantener estado entre consultas sucesivas.
+- Protocolo de arranque en frío para nodos sin historial previo.
 - No soporta generación de texto, razonamiento en lenguaje natural, código, matemáticas ni visión.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los agentes LLM.
-- Capacidades multilingües: no disponibles (no opera sobre lenguaje natural).
+- No dispone de tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Investigación en predicción de enlaces temporales: servir como implementación de referencia reproducible de un esquema de paso de mensajes temporal tipado sobre ICEWS14, útil para comparar variantes de memoria y cold-start en experimentos académicos.
-- Ablación de memoria online del nodo origen: el modelo permite aislar el efecto de mantener un estado del sujeto frente a no hacerlo, midiendo el impacto en métricas de ranking de enlaces.
-- Evaluación de protocolos de cold-start: útil para estudiar cómo se comporta una GNN temporal cuando aparecen entidades nuevas sin historial, un escenario frecuente en datos de eventos.
-- Docencia y formación en GNN temporales: por su tamaño (0,25 M de parámetros) y licencia permisiva, es adecuado para prácticas de laboratorio sobre grafos dinámicos sin requerir hardware especializado.
-- Reproducción de líneas base en análisis de eventos políticos: permite replicar el experimento declarado por el autor (comparación con la línea base de popularidad) sobre ICEWS14.
-- Prototipado rápido de pipelines de grafos temporales: integrable en cuadernos de PyTorch para validar preprocesado de tripletas temporales antes de escalar a modelos mayores.
+- Investigación en link prediction temporal: reproducción del experimento sobre ICEWS14 para contrastar la brecha frente a la línea base de popularidad y estudiar por qué el modelo no la supera.
+- Docencia sobre resultados negativos: uso del artefacto y su ledger como ejemplo de documentación honesta de un candidato rechazado en un pipeline de investigación.
+- Evaluación de protocolos de arranque en frío: el modelo implementa un protocolo cold-start que puede servir para comparar metodologías de evaluación en grafos con nodos nuevos.
+- Estudio de memoria online de nodos: la memoria del nodo origen permite experimentar con actualización incremental de estado en flujos de eventos.
+- Benchmarking de líneas base: sirve como referencia inferior para calibrar la dificultad de un split concreto de ICEWS14 antes de entrenar modelos mayores.
+- Análisis de grafos de eventos políticos: con las cautelas del caso, permite explorar predicciones sobre relaciones entre entidades en datos tipo ICEWS, siempre como ejercicio de investigación y no como sistema de decisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única afirmación cuantitativa de la model card es cualitativa: el modelo temporal queda por debajo de la línea base de popularidad en el split evaluado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que el modelo temporal queda por debajo de la línea base de popularidad en el split evaluado y que el estado de la matriz científica es NEEDS_IMPROVEMENT. No se proporcionan valores numéricos de MRR, Hits@1, Hits@10 ni AUC.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 251.136 parámetros en precisión fp32 los pesos ocupan aproximadamente 1 MB.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3060) es sobrada. También funciona en CPU.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: PyTorch nativo (safetensors); vLLM, llama.cpp, Ollama y TGI no son aplicables porque no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles; por el tamaño del modelo, la latencia será dominada por el preprocesado del grafo más que por el cómputo de la red.
+- VRAM estimada para inferencia: inferior a 1 GB; con 258.227 parámetros en fp32 el peso ocupa aproximadamente 1 MB, por lo que cualquier GPU consumer sirve.
+- GPU recomendadas: no se requiere GPU dedicada; una GTX 1650, RTX 3060 o incluso CPU son suficientes.
+- Cabe en cualquier GPU consumer e integrada; también en CPU sin problema.
+- Opciones de despliegue: PyTorch nativo y TorchScript; no aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; al tratarse de un grafo de pequeño tamaño, la latencia esperada es de milisegundos en CPU, pero no se han publicado medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GraphIntel temporal GNN (este) | 251.136 | no aplica | Predicción de enlaces temporales tipados | Apache-2.0 | Hugging Face, 0 descargas |
-| Modelos de referencia sobre ICEWS14 (p. ej. TTransE, TA-DistMult, RE-NET) | no disponible en la informacion proporcionada | no aplica | Predicción de enlaces temporales | habitualmente académica | publicaciones y repos, no verificados aquí |
-| Línea base de popularidad | no disponible | no aplica | Predicción de enlaces | no aplica | referencia interna del experimento |
+| GraphIntel temporal GNN experimental | 258.227 | Link prediction temporal | no aplica | Apache-2.0 | Hugging Face |
+| Línea base de popularidad | 0 (heurística) | Link prediction | no aplica | no aplica | Referencia interna del experimento |
+| Otros GNN temporales (p. ej. TGN, TGAT) | no disponible | Link prediction temporal | no aplica | habitualmente MIT/Apache-2.0 | Repositorios académicos |
 
-No se dispone de datos verificados de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada; la comparativa es, por tanto, incompleta y no permite establecer una jerarquía de calidad.
+No se dispone de datos de rendimiento comparables en la información proporcionada; la única comparación documentada es frente a la línea base de popularidad, que supera a este modelo.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo queda por debajo de la línea base de popularidad en el split evaluado y que no constituye una afirmación de calidad para producción.
-- Entrenado desde inicialización aleatoria sobre un único dataset (ICEWS14), lo que limita la generalización a otros dominios de grafos.
-- No es un modelo de lenguaje: no puede usarse para generación de texto, atención al cliente, código ni tareas de NLP.
-- Riesgo de sobreajuste y de resultados no reproducibles fuera del protocolo exacto del autor; no se documentan semillas, splits ni hiperparámetros en la información disponible.
-- Sesgos: los derivados del dataset ICEWS14 (cobertura geográfica y temporal sesgada hacia eventos políticos internacionales codificados).
-- Riesgo de alucinación: no aplica en el sentido de los LLM, pero las predicciones de enlaces pueden ser erróneas sin señal de calibración publicada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el estado experimental y la falta de validación desaconsejan cualquier uso en producción.
-- Sin descargas ni validación por la comunidad en el momento de la consulta; el repositorio ocupa 0,0 GB, lo que puede indicar pesos mínimos o ausencia de artefactos adicionales.
-- Idiomas y contexto: no disponibles por no ser aplicables.
+- El autor declara explícitamente que el modelo queda por debajo de la línea base de popularidad en el split evaluado; no debe usarse como sistema de producción.
+- Estado de la matriz científica: NEEDS_IMPROVEMENT, con resultados negativos y candidatos rechazados visibles en el historial.
+- Entrenado desde inicialización aleatoria sobre un único dataset (ICEWS14); riesgo alto de sobreajuste al dominio y de escasa generalización.
+- No es un modelo de lenguaje: no procesa texto, no responde preguntas ni genera contenido.
+- Sesgos conocidos: no documentados, pero heredables de los sesgos de codificación de eventos de ICEWS14.
+- Riesgo de alucinación: no aplica en el sentido de los LLM, pero sí riesgo de predicciones espurias en enlaces sin soporte empírico.
+- Limitaciones de contexto o idioma: no aplica por la naturaleza del modelo.
+- Licencia Apache-2.0 permite uso comercial, pero la falta de rendimiento validado desaconseja cualquier despliegue productivo.
+- Advertencia de gobernanza: cualquier uso sobre datos reales de relaciones internacionales exige validación humana y no debe automatizar decisiones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/husnainbinmunawar/graphintel-temporal-gnn-experimental
-- Dataset ICEWS14: no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
-- Repositorio de código: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/husnainbinmunawar/graphintel-temporal-gnn-experimental
+- Research & Experimentation Lab (Space): https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-09-graphintel
+- Tarjeta de investigación del proyecto: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-09-graphintel
+- Registro de portfolio legible por máquina: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/research_data.json
+- Ledger completo de experimentos: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/experiment_ledger.jsonl
+- Artefacto de evaluación V3 (calibración de popularidad): https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/evidence/graphintel_popularity_calibration_evaluation.json

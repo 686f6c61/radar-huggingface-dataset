@@ -2,96 +2,98 @@
 
 ## Resumen
 
-D1A-E2B-it QAT MLX 4-bit es una adaptación experimental del modelo Gemma 4 E2B-it (variante QAT w4a16-ct de Google) publicada por el usuario JohnP1. No es un modelo generativo al uso: se trata de un modelo de decisión ("system-one") que, dado un documento y una batería de preguntas, devuelve una probabilidad calibrada para cada opción de respuesta (sí/no, elección múltiple o puntuación) en un único forward pass, sin generar texto. De este modo, toda respuesta devuelta es siempre una opción válida del conjunto planteado.
+D1A-E2B-it QAT MLX 4-bit es un modelo de decisión experimental desarrollado por JohnP1, construido sobre el tronco de Gemma 4 E2B-it QAT de Google. Su propósito no es generar texto libre, sino responder preguntas cerradas sobre un documento: cada cuestión es de tipo sí/no, elección múltiple o puntuación, y el modelo devuelve una probabilidad calibrada para cada opción en un único forward pass, sin texto generado. Esto garantiza que toda respuesta sea una opción válida, algo útil en sistemas donde la alucinación de formato es inaceptable.
 
-El modelo combina tres piezas: el tronco Gemma 4 E2B-it con cuantización QAT int4 (2,7 GB), un adaptador LoRA de rango 16 sin fusionar (97 MB) y una cabeza de puntero ("pointer head") que produce las distribuciones sobre las opciones. Adicionalmente incluye los codificadores de visión y audio de Gemma 4 en bf16 (1,0 GB), lo que permite procesar fotos, clips de voz y vídeo a través del endpoint `/v1/systemone/media`. La versión v0.7, publicada el 30 de octubre de 2026, afina el adaptador sobre actos de diálogo e intenciones en inglés y japonés.
+Técnicamente es un adaptador LoRA (rango 16, 97 MB) sin fusionar sobre el tronco Gemma 4 E2B-it cuantizado a int4 con QAT, más una cabeza de puntero y una temperatura de calibración de 1.91. El conjunto ocupa 2.7 GB para el tronco y 1.0 GB adicionales de codificadores multimodales, pensado para ejecutarse en Apple Silicon mediante MLX. La versión v0.7 se afinó sobre actos de diálogo e intenciones en inglés y japonés, con mejoras medidas de +15.9 puntos en decisiones de acto de diálogo respecto a v0.6.
 
-Su relevancia radica en el despliegue local sobre Apple Silicon mediante MLX: ofrece decisiones calibradas y chat en formato OpenAI con un consumo de memoria moderado, orientado a aplicaciones on-device donde la latencia y la validez estructural de la respuesta importan más que la generación libre de texto. El modelo está marcado explícitamente como experimental.
+Es relevante ahora porque propone un patrón distinto al de los LLM generativos: un "modelo del sistema uno" que clasifica y calibra en lugar de redactar, con licencia Apache 2.0 y despliegue en hardware de consumo. Su alcance es deliberadamente estrecho y experimental, orientado a investigación sobre calibración y decisiones estructuradas.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E2B-it) con adaptador LoRA y cabeza de puntero para clasificación; cuantización QAT int4 |
-| Parametros totales | 4.628.569.379 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (Gemma 4 E2B-it) con adaptador LoRA y cabeza de puntero para clasificación |
+| Parámetros totales | 4.628.569.379 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX 4-bit, grupos de 64; tronco QAT int4 w4a16-ct); codificadores de visión y audio en bf16 |
-| Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX); repo de 6,8 GB |
+| Tipos de cuantización | int4 QAT en el tronco (276 capas lineales int4), embeddings 4-bit en grupos de 64; adaptador LoRA en precisión superior |
+| Idiomas soportados | inglés, japonés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), adaptador LoRA separado, cabeza en `head.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el checkpoint `google/gemma-4-E2B-it-qat-w4a16-ct` (revisión `971342c0`), cuyas 276 capas lineales int4 se almacenan bit a bit como MLX 4-bit (mismas palabras empaquetadas y escalas, con error de desquantización 0.0); los embeddings de token y por capa van en 4-bit con grupos de 64. Sobre ese tronco se añade un adaptador LoRA de rango 16 (sin fusionar) y una cabeza de puntero que emite las probabilidades por opción. La temperatura de calibración es 1.91, ajustada sobre 3.178 filas del split de calibración de decision-v7 y del conjunto de desarrollo de etiquetas de PR, con un error de calibración esperado (ECE) de 0,084 a 0,030 fuera de fold.
+El modelo parte del tronco Gemma 4 E2B-it QAT (revisión `971342c0`), cuyas 276 capas lineales int4 se almacenan bit a bit como MLX 4-bit, conservando las mismas palabras empaquetadas y escalas con error de desquantización 0.0. Sobre ese tronco se entrena un adaptador LoRA de rango 16 que no se fusiona, de modo que al desactivarlo el modelo equivale a Gemma 4 E2B-it QAT y puede mantener conversación. Se añade una cabeza de puntero que produce probabilidades por opción en un solo paso, sin decodificación autoregresiva.
 
-El entrenamiento de v0.7 parte del adaptador de v0.6 (warm start) sobre el mismo tronco QAT, con una época sobre 7.008 registros: 2.100 de MASSIVE 1.1 (inglés y japonés, 20 enunciados por intención e idioma, más todos los enunciados de las cuatro intenciones más raras), 1.248 preguntas de actos de diálogo escritas para D1A (privadas), 60 preguntas de confirmación de cantidades y 3.600 de replay de fuentes anteriores (etiquetas de PR, blast radius, hard, devtools, documents, JGLUE, routi...). No se documentan fases de RLHF o DPO. La innovación principal es el enfoque de decisión calibrada en un solo paso, sin decodificación generativa, que garantiza respuestas siempre válidas.
+El ajuste de v0.7 se realizó sobre actos de diálogo e intenciones en inglés y japonés, con evaluación en 498 preguntas retenidas escritas por un autor distinto al de las preguntas de entrenamiento y en diez dominios no vistos (videollamada, biblioteca, jardinería, guía de museo). La temperatura de calibración (1.91) se ajustó sobre 3.178 filas de los conjuntos de calibración de decision-v7 y del conjunto de desarrollo de etiquetado de PR, con error de calibración esperado de 0.084 a 0.030 fuera de pliegue. Existe además una temperatura de enrutamiento de 1.59 para peticiones con `"use_case": "routing"`. Los datos de intención provienen del dataset AmazonScience/massive.
 
 ## Capacidades
 
-- Decisiones calibradas: dada una pregunta con opciones (sí/no, elección múltiple o puntuación), devuelve una probabilidad por opción en un único forward pass, sin texto generado.
-- Clasificación de actos de diálogo en inglés y japonés: acuerdo/desacuerdo/ambigüedad ante una pregunta del asistente, distinción entre agradecimiento y petición, identificación de comandos frente a conversación.
-- Clasificación de intenciones sobre MASSIVE 1.1 (60 intenciones, inglés y japonés, con opción "none of these").
-- Chat en formato OpenAI (`/v1/chat/completions`) con streaming, usando el tronco Gemma 4 cuando el adaptador está desactivado.
-- Procesamiento multimodal de fotos, clips de voz y vídeo mediante `/v1/systemone/media`, gracias a los codificadores de visión y audio incluidos.
-- Endpoint de decisiones `/v1/systemone`.
-- Capacidades multilingües limitadas a inglés y japonés.
-- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso con agentes.
+- Clasificación de decisiones: responde preguntas de sí/no, elección múltiple y puntuación devolviendo probabilidades calibradas por opción, sin generar texto.
+- Actos de diálogo: distingue acuerdo, desacuerdo, aclaración, agradecimiento, petición o corrección en inglés y japonés.
+- Clasificación de intenciones: 60 intenciones sobre MASSIVE 1.1, con opción "ninguna de estas".
+- Chat en formato OpenAI (`/v1/chat/completions`) con streaming, usando el tronco Gemma subyacente.
+- Procesamiento multimodal: fotos, clips de voz y vídeo mediante el endpoint `/v1/systemone/media`, con 1.0 GB de codificadores.
+- Enrutamiento de peticiones mediante `"use_case": "routing"` con temperatura específica.
+- Etiquetado de pull requests y clasificación de tipos de datos (typesafe).
+- Capacidad multilingüe limitada a inglés y japonés.
+- Ejecución en dispositivo (on-device) sobre Apple Silicon con MLX.
 
 ## Casos de uso
 
-- Enrutado de intenciones en asistentes de voz on-device: el modelo clasifica el enunciado del usuario entre 60 intenciones (MASSIVE 1.1) en inglés o japonés y devuelve la probabilidad de cada una, lo que permite umbralizar y derivar a un flujo humano cuando la confianza es baja.
-- Detección de acuerdo en conversaciones multi-turno: dado el historial y la última pregunta del asistente, decide si el usuario aceptó, rechazó o fue ambiguo (contrapregunta, matiz, corrección), útil en sistemas de confirmación de reservas o pedidos.
-- Triaje de soporte con etiquetas de PR: clasifica pull requests y tickets con etiquetas predefinidas, aprovechando la calibración para priorizar revisiones con probabilidad alta.
-- Análisis de clips de voz para atención al cliente: con los codificadores de audio, procesa grabaciones y decide la intención (por ejemplo, "el cliente no está en casa" frente a "paquete dañado") sin transcripción intermedia.
-- Moderación y control de calidad en pipelines de datos: clasificación por lotes de documentos con preguntas binarias o de puntuación, donde la garantía de que la salida sea una opción válida simplifica la validación posterior.
-- Prototipado local en Apple Silicon: chat y decisiones en un portátil con MLX, con 2,7 GB de tronco más 1,0 GB de codificadores, adecuado para demos y pruebas de concepto sin infraestructura GPU.
+- Triaje de atención al cliente: dado un mensaje y una lista de intenciones, el modelo devuelve la probabilidad de cada una en un solo paso, lo que permite enrutar tickets sin riesgo de respuestas fuera de catálogo.
+- Detección de acuerdo en conversaciones: en un asistente multi-turno, decidir si el usuario ha aceptado, ha puesto una objeción o ha hecho una contrapregunta, usando las probabilidades calibradas para fijar umbrales de escalado.
+- Etiquetado automático de pull requests: clasificar PRs por tipo y urgencia con la cabeza de puntero, integrándolo en un pipeline de CI/CD que asigne revisores.
+- Análisis de notas de voz: transcribir y clasificar clips de audio (por ejemplo, "el cliente no está en casa" frente a "paquete dañado") mediante el endpoint de medios.
+- Enrutamiento de consultas en un chatbot: usar `"use_case": "routing"` para decidir qué subsistema debe atender cada petición, con temperatura de enrutamiento específica.
+- Moderación o verificación de formularios: responder preguntas cerradas sobre documentos (¿contiene fecha?, ¿menciona un importe?) con probabilidades calibradas en lugar de texto libre.
+- Investigación sobre calibración: servir como banco de pruebas para estudiar errores de calibración y decisiones estructuradas en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para v0.7 frente a v0.6, medidos en un Apple M1 Max con intervalos de confianza pareados del 95%:
+Resultados publicados en la model card, medidos en un Apple M1 Max con ambos versiones tal como se sirven, con intervalos de confianza del 95% pareados:
 
-| Suite | v0.6 | v0.7 | Delta |
+| Conjunto | v0.6 | v0.7 | Δ |
 |---|---|---|---|
-| Actos de diálogo, todos (498 preguntas held-out) | 72,1 | 88,0 | +15,9 [+12,2, +19,7] |
-| Actos de diálogo, inglés | 73,9 | 90,8 | +16,9 [+12,0, +22,1] |
-| Actos de diálogo, japonés | 70,3 | 85,1 | +14,9 [+9,2, +20,5] |
-| MASSIVE 1.1, escenarios vistos en entrenamiento | 70,8 | 69,7 | −1,2 [−3,7, +1,5] |
-| MASSIVE 1.1, escenarios held-out | 78,0 | 80,0 | +2,0 [−0,3, +4,3] |
-| Pooled sobre 22 suites D1A | — | — | −0,38 [−0,87, +0,09] |
-| devtools-v1 | — | — | +1,7 [+0,3, +3,0] |
+| Actos de diálogo, todos | 72.1 | 88.0 | +15.9 [+12.2, +19.7] |
+| Actos de diálogo, inglés | 73.9 | 90.8 | +16.9 [+12.0, +22.1] |
+| Actos de diálogo, japonés | 70.3 | 85.1 | +14.9 [+9.2, +20.5] |
+| MASSIVE intenciones, escenarios vistos | 70.8 | 69.7 | −1.2 [−3.7, +1.5] |
+| MASSIVE intenciones, escenarios retenidos | 78.0 | 80.0 | +2.0 [−0.3, +4.3] |
+| Agregado de 22 suites | — | — | −0.38 [−0.87, +0.09] |
+| devtools-v1 | — | — | +1.7 [+0.3, +3.0] |
 
-Calibración (ECE): typesafe 0,061 → 0,100; JGLUE test 0,027 → 0,048; WANLI 0,175 → 0,205 y 0,187 → 0,215; PRs revisados a mano 0,104 → 0,149; documents-v1 0,045 → 0,026; night2 dates 0,042 → 0,022. La latencia no cambió entre versiones (veto V3 con ratio 1,018 frente a 1,016 de línea base; una réplica idéntica de v0.6 dio 1,032, atribuido al servicio de ficheros distintos). No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos equivalentes.
+En calibración, el error esperado subió en typesafe (0.061 a 0.100), JGLUE test (0.027 a 0.048), WANLI (0.175 a 0.205) y PRs revisados a mano (0.104 a 0.149), y bajó en documents-v1 (0.045 a 0.026) y fechas night2 (0.042 a 0.022). En enrutamiento, sobre 640 preguntas de desarrollo, el error de calibración pasó de 0.027 a 0.018 y los errores confiados de 0.022 a 0.011, con precisión sin cambios (0.933). No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 2,7 GB para el tronco cuantizado más 1,0 GB de codificadores de visión y audio (bf16), más el adaptador de 97 MB y la cabeza de puntero.
-- Diseñado para Apple Silicon con MLX; validado en un Apple M1 Max.
-- No se documenta compatibilidad con GPU NVIDIA ni con CUDA.
-- Opciones de despliegue: librería MLX y los endpoints propios del proyecto (`/v1/systemone`, `/v1/chat/completions`, `/v1/systemone/media`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras absolutas; solo se indica que v0.7 mantiene la velocidad de v0.6.
+- VRAM/unified memory estimada: 2.7 GB para el tronco cuantizado más 1.0 GB de codificadores, aproximadamente 3.7 GB en total.
+- Hardware objetivo: Apple Silicon con MLX; las mediciones se realizaron en un Apple M1 Max.
+- Cabe en equipos de consumo con memoria unificada de 8 GB o superior, según el tamaño declarado.
+- Opciones de despliegue: librería MLX y el servidor propio del autor con endpoints `/v1/systemone`, `/v1/chat/completions` y `/v1/systemone/media`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card indica que la velocidad es "sin cambios" entre v0.6 y v0.7 y que realizan el mismo trabajo por respuesta; no se publican cifras absolutas de latencia o tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| D1A-E2B-it QAT MLX 4-bit (este) | 4.628.569.379 | no disponible | Decisiones calibradas + chat, multimodal, MLX | apache-2.0 | Hugging Face, 95 descargas |
-| google/gemma-4-E2B-it-qat-w4a16-ct | no disponible | no disponible | Modelo base generativo multimodal, QAT int4 | no disponible en la informacion | Hugging Face (checkpoint de Google) |
-| Gemma 4 E2B-it (sin adaptador) | no disponible | no disponible | Chat generativo multimodal | no disponible en la informacion | Incluido en este repo al desactivar el adaptador |
+| D1A-E2B-it QAT MLX 4-bit | 4.628.569.379 | no disponible | Clasificación por decisiones calibradas sobre Gemma 4 E2B | Apache 2.0 | Hugging Face, MLX |
+| google/gemma-4-E2B-it-qat-w4a16-ct | no disponible | no disponible | LLM generativo multimodal cuantizado int4 | no disponible en la información | Hugging Face |
+| Gemma 4 E2B-it (sin QAT) | no disponible | no disponible | LLM generativo multimodal | no disponible en la información | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+La comparación con alternativas de clasificación de intenciones o actos de diálogo no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental por el autor; no hay garantías de estabilidad para producción.
-- Solo soporta inglés y japonés; otros idiomas no están cubiertos.
-- El ajuste de calibración se realizó sobre conjuntos que provienen de corpus usados en entrenamiento, lo que puede sobreestimar la calibración en dominios nuevos.
-- La calibración empeoró en varias suites en v0.7 (typesafe, JGLUE, WANLI, PRs manuales), con temperatura refitada de 1,91 frente a 1,55.
-- En MASSIVE 1.1, v0.7 elige "none of these" con más frecuencia cuando una intención real encaja (37 frente a 30 veces en 600).
-- El veto de latencia V3 se activó en la auditoría; la versión se publicó por decisión del propietario, no por superar el criterio automático.
-- Riesgo de sesgo y alucinación no documentado en la información disponible; al no generar texto libre, el riesgo de alucinación se limita a la asignación de probabilidad sobre opciones.
-- Licencia apache-2.0, lo que permite uso comercial, pero las condiciones del modelo base de Google deben verificarse por separado.
-- No se documentan garantías de soporte, mantenimiento ni compatibilidad fuera de MLX/Apple Silicon.
+- Modelo experimental: el autor lo etiqueta como tal y su alcance es de investigación, no de producción general.
+- Solo inglés y japonés; no hay soporte declarado de castellano.
+- En intenciones, v0.7 elige "ninguna de estas" con más frecuencia de la debida (37 veces frente a 30 en 600).
+- La calibración empeoró en varias suites respecto a v0.6 (typesafe, JGLUE, WANLI, PRs), con temperatura refijada en 1.91.
+- Riesgo de alucinación reducido por diseño al no generar texto, pero las probabilidades pueden ser erróneas en dominios no vistos.
+- La evaluación de actos de diálogo se hizo sobre preguntas escritas para el propio modelo, lo que puede favorecerlo frente a benchmarks externos.
+- Los conjuntos de calibración provienen de corpus usados en entrenamiento, según reconoce la propia model card.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede tener sus propias condiciones que conviene verificar.
+- Dependencia de MLX y Apple Silicon; no hay soporte declarado para CUDA u otras plataformas.
 
 ## Enlaces
 
@@ -99,4 +101,4 @@ No se dispone de datos de benchmarks ni de especificaciones de contexto de los m
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it-qat-w4a16-ct
 - Model card de v0.6: https://huggingface.co/JohnP1/d1a-e2b-it-qat-mlx-q4/blob/v0.6/README.md
 - Dataset MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
-- Avatar del proyecto: https://huggingface.co/JohnP1/d1a-e2b-it-qat-mlx-q4/resolve/main/d1a-avatar.png
+- Repositorio del proyecto (referencia en la model card): jonpol01/d1a, issue #385

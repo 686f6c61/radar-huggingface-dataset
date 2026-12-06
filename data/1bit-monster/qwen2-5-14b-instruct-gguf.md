@@ -2,109 +2,95 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo nuevo, sino una redistribucion del GGUF oficial de Qwen para Qwen2.5-14B-Instruct en cuantizacion Q4_K_M, dividido en tres fragmentos y publicada por el usuario 1bit-MONSTER junto con mediciones de rendimiento de su propio motor de inferencia (1bit engine) sobre hardware Strix Halo con backend Vulkan. El modelo base lo desarrolla el equipo Qwen de Alibaba Cloud: un transformer decoder-only denso de 14.770.033.664 parametros (unos 14,8 mil millones), contexto de 131.072 tokens en el modelo original y licencia Apache 2.0.
+Qwen2.5-14B-Instruct-GGUF es un espejo (re-host) de los ficheros GGUF Q4_K_M publicados originalmente por Qwen para su modelo Qwen2.5-14B-Instruct, un transformer denso de 14.770.033.664 parámetros. El repositorio lo mantiene el usuario 1bit-MONSTER y no introduce ninguna modificación sobre los bytes originales: no cuantiza, no convierte ni reescribe la model card de Qwen, sino que redistribuye los tres shards Q4_K_M tal cual, junto con mediciones de rendimiento propias para su motor de inferencia sobre hardware Strix Halo.
 
-La relevancia practica del repositorio es acotada pero concreta: permite ejecutar un modelo de ~14,8 B en unos 9 GB de pesos, lo que lo hace viable en GPUs consumer de 12-16 GB y en APUs con memoria unificada como Strix Halo, y aporta cifras medidas de prefill y generacion (692 tok/s en pp512, 20,3 tok/s en tg128) que sirven como referencia para comparar motores de inferencia sobre ese hardware.
+El modelo base, desarrollado por el equipo Qwen de Alibaba, es un instructivo conversacional entrenado para generación de texto, razonamiento, código y matemáticas, con soporte multilingüe y de tool calling. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
-No obstante, conviene tener claro que el repositorio no aporta entrenamiento adicional, benchmarks de calidad ni ficha tecnica propia: todas las capacidades, el contexto y la licencia se heredan del modelo base de Qwen. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente sobre esta copia concreta.
+La relevancia de este repositorio concreto es acotada: sirve como punto de descarga alternativo y como referencia de rendimiento medido en un motor específico (1bit engine), pero el propio autor advierte que la cuantización Q4_K_M queda por debajo de su umbral de calidad (84,3 % de coincidencia top-1 frente al BF16), por lo que recomienda usar Q8_0 o superior si la fidelidad es prioritaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5), con Grouped Query Attention, RoPE, SwiGLU y RMSNorm |
-| Parametros totales | 14.770.033.664 (~14,8 B) |
-| Parametros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | 131.072 tokens en el modelo base; salida de hasta 8.192 tokens (modelo base) |
-| Tipos de cuantizacion | Q4_K_M en este repositorio (3 fragmentos, 9,0 GB); el modelo base publica otras cuantizaciones GGUF |
-| Idiomas soportados | 29 idiomas en el modelo base (no declarados explicitamente en este repositorio) |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (safetensors disponible en el modelo base original) |
+| Arquitectura | Transformer denso (decoder-only), familia Qwen2.5 |
+| Parametros totales | 14.770.033.664 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (3 shards); el autor recomienda Q8_0 o superior para calidad |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no realiza ningun entrenamiento ni ajuste: es una recuantizacion y rehost del GGUF Q4_K_M publicado por Qwen para Qwen2.5-14B-Instruct, con los pesos divididos en tres ficheros (`qwen2.5-14b-instruct-q4_k_m-00001-of-00003.gguf` y sucesivos). La arquitectura, por tanto, es la del modelo base: un transformer decoder-only denso de 48 capas, dimension oculta de 5120, 40 cabezas de atencion y 8 cabezas KV (atencion de consultas agrupadas, GQA), con un vocabulario de aproximadamente 151.643 tokens. El preentrenamiento del modelo base se realizo sobre 18 billones de tokens segun la documentacion de Qwen.
+El modelo subyacente es un transformer decoder-only denso de la familia Qwen2.5, con 14.770.033.664 parámetros. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron fases de RLHF o DPO; estos datos corresponden a la model card original de Qwen, que no forma parte del material disponible en este repositorio.
 
-En cuanto al post-entrenamiento y la composicion exacta del dataset, esta ficha no dispone de esos detalles: el informe tecnico del modelo base es la fuente adecuada para consultarlos, y este repositorio no los reproduce. La unica innovacion tecnica atribuible al autor del rehost es la publicacion de mediciones reproducibles con su motor (1bit engine) sobre Vulkan en Strix Halo, ademas de la invocacion del primer fragmento como punto de entrada para que llama.cpp localice automaticamente el resto.
+El repositorio en sí no aporta innovaciones de arquitectura ni de entrenamiento: es una redistribución byte a byte de la cuantización Q4_K_M oficial de Qwen, publicada en la revisión `b466e1f8c07172155743e8e1307507d8a4f91fbd`. El único valor añadido técnico son las mediciones de rendimiento del motor 1bit sobre Strix Halo con backend Vulkan (posteriormente retirado del motor, que ahora usa la ruta HRX GPU).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat propia de Qwen2.5.
-- Razonamiento, matematicas y generacion de codigo en varios lenguajes, heredados del modelo Instruct del que procede.
-- Soporte de function calling y tool calling a traves de la plantilla de chat del modelo base.
-- Salidas estructuradas, en particular JSON, gracias al post-entrenamiento del modelo base.
-- Capacidades multilingues en 29 idiomas (con calidad desigual: el rendimiento es mas solido en ingles y chino).
-- Manejo de documentos largos y resumen sobre contexto extenso (hasta 131.072 tokens en el modelo base).
-- Despliegue local en hardware de gama consumer o APUs, al ocupar los pesos Q4_K_M unos 9 GB.
-- No dispone de vision, audio ni modo de razonamiento explicito tipo "thinking"; la variante 14B-Instruct de Qwen2.5 es exclusivamente de texto.
+- Generación de texto conversacional multi-turno en modo instructivo.
+- Razonamiento y resolución de problemas de matemáticas (capacidad declarada del modelo base Qwen2.5-14B-Instruct).
+- Generación y comprensión de código (el repositorio se agrupa en la familia Qwen2.5 / Qwen2.5-Coder).
+- Soporte de tool calling / function calling, según las capacidades del modelo base.
+- Capacidades multilingües del modelo base (lista concreta de idiomas no disponible en la información proporcionada).
+- Ejecución local en CPU y GPU mediante la ruta GGUF de llama.cpp.
+- No se declaran capacidades de visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado: el modelo gestiona dialogos multi-turno con memoria larga gracias a una ventana de hasta 128K tokens en el modelo base, y el formato Q4_K_M permite mantenerlo en una unica GPU de 12-16 GB sin depender de APIs externas.
-- Analisis de documentacion extensa: contratos, informes o expedientes que superan lo que admite un modelo de 8K de contexto se pueden procesar en una sola pasada o con fragmentacion minima, reduciendo la perdida de informacion entre trozos.
-- Generacion y revision de codigo en pipelines de CI/CD: con soporte de tool calling, el modelo puede invocarse desde un agente que consulte el repositorio, ejecute linters o proponga parches, y desplegarse en un runner con GPU de gama media.
-- Extraccion de datos estructurados: conversion de facturas, correos o formularios a JSON con un esquema fijo, aprovechando el entrenamiento del modelo base en salidas estructuradas; util como paso previo a un ETL.
-- Atencion al cliente multilingue: cobertura de consultas en varios idiomas sin modelos separados por idioma, con coste marginal bajo por token al ejecutarse en hardware propio.
-- Agentes multi-paso: encadenamiento de llamadas a herramientas (busqueda, calculo, acceso a bases de datos) en tareas de investigacion o automatizacion de back-office, donde el contexto largo evita perder el hilo entre pasos.
-- Despliegue en APUs y mini-PC: sobre Strix Halo con Vulkan se miden 692 tok/s de prefill y 20,3 tok/s de generacion, suficiente para asistentes interactivos en un equipo de escritorio o portatil sin GPU dedicada.
-- Evaluacion comparativa de motores de inferencia: las cifras publicadas sirven como linea base reproducible para medir llama.cpp, el motor 1bit u otros backends sobre el mismo hardware y la misma cuantizacion.
+- Despliegue local en estaciones de trabajo con llama.cpp: el formato GGUF con shards permite cargar el modelo en equipos sin GPU de datacenter, apuntando al primer shard y dejando que la herramienta resuelva los restantes.
+- Asistente conversacional autoalojado: el modelo es instructivo y conversacional, adecuado para chat multi-turno en entornos donde no se quiere enviar datos a APIs externas.
+- Generación de código en flujos de desarrollo: integrable en asistentes de IDE o pipelines de revisión mediante la ruta GGUF, con la salvedad de que Q4_K_M introduce degradación medible frente a BF16.
+- Prototipado rápido y evaluación comparativa: útil para probar la familia Qwen2.5-14B en hardware modesto antes de comprometerse con una cuantización de mayor calidad.
+- Benchmarking de motores de inferencia: las mediciones publicadas (pp512 692 tok/s, tg128 20,3 tok/s en Strix Halo/Vulkan) sirven como referencia para comparar backends.
+- Tareas de razonamiento y matemáticas de complejidad media en local, siempre que la pérdida de calidad del 4-bit sea aceptable para el caso de uso.
+- Base para fine-tuning o destilación: al ser Apache 2.0, se puede usar como punto de partida, aunque para entrenamiento conviene partir de los safetensors BF16 originales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible sobre este repositorio. El autor unicamente reporta mediciones de inferencia con el motor 1bit sobre Strix Halo con backend Vulkan:
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Coincidencia top-1 vs BF16 | 84,3 % | 16 x 512 wikitext-2, CPU, 2026-11-29 |
+| KLD medio vs BF16 | 0,2187 | misma medición |
+| pp512 (prefill) | 692 tok/s | Strix Halo, backend Vulkan (retirado) |
+| tg128 (generación) | 20,3 tok/s | Strix Halo, backend Vulkan (retirado) |
 
-| Metrica | Valor medido |
-|---|---|
-| Prefill (pp512) | 692 tok/s |
-| Generacion (tg128) | 20,3 tok/s |
-| Hardware | Strix Halo (memoria unificada) |
-| Backend | Vulkan, motor 1bit |
-| Cuantizacion evaluada | Q4_K_M |
-
-Estas cifras describen velocidad, no calidad. Para comparar la calidad del modelo base hay que remitirse a los resultados publicados por Qwen para Qwen2.5-14B-Instruct, que no forman parte de la informacion proporcionada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras de prefill y generación corresponden a un backend que el autor indica que ya no está soportado por el motor.
 
 ## Requisitos de hardware
 
-- Pesos Q4_K_M: 9,0 GB en disco (tamano del repositorio), repartidos en tres fragmentos.
-- VRAM orientativa para Q4_K_M: ~10-11 GB con contexto moderado (8K-16K). Cabe en RTX 4090, RTX 3090, RTX 4080/4070 Ti Super (16 GB), RTX 4060 Ti 16 GB, A100 y H100.
-- VRAM orientativa para otras cuantizaciones del modelo base: Q5_K_M ~10,5 GB, Q6_K ~12,2 GB, Q8_0 ~15,8 GB, BF16 ~29,5 GB. Q8_0 requiere 16 GB o mas; BF16 requiere A100 40 GB, H100 o dos GPUs de 24 GB.
-- Cache KV: con 48 capas y 8 cabezas KV, la cache en FP16 ocupa aproximadamente 192 KiB por token, es decir, unos 24 GiB a 131.072 tokens. En Q8_0 baja a unos 12 GiB. Esto limita en la practica el contexto util en GPUs consumer, aunque los pesos quepan holgadamente.
-- GPUs por debajo de 12 GB: no es posible mantener todos los pesos en VRAM; hay que recurrir a offload parcial a CPU con llama.cpp, con la consiguiente caida de velocidad.
-- APUs con memoria unificada: Strix Halo es el escenario medido por el autor, con Vulkan y el motor 1bit.
-- Opciones de despliegue: llama.cpp (basta apuntar al primer fragmento y localiza el resto), Ollama, LM Studio, Jan, koboldcpp, text-generation-webui y el motor 1bit. El soporte de GGUF en vLLM es parcial y experimental; para produccion a gran escala conviene servir el modelo base en safetensors con vLLM o TGI.
-- Throughput medido: 692 tok/s de prefill y 20,3 tok/s de generacion en Strix Halo con Vulkan. No hay mediciones publicadas para GPUs dedicadas en esta informacion.
+- VRAM estimada: el repositorio ocupa 9,0 GB, por lo que la inferencia Q4_K_M requiere aproximadamente 9-10 GB de memoria (GPU o memoria unificada).
+- Cabe en GPUs de consumo con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080) y en sistemas de memoria unificada como Strix Halo.
+- GPUs de datacenter (A100, H100) no son necesarias para esta cuantización; quedan sobredimensionadas salvo para servir muchas peticiones concurrentes.
+- Opciones de despliegue: llama.cpp (ruta GGUF estándar), motor 1bit engine (`1bit serve ... --device hrx`), y cualquier runtime compatible con GGUF.
+- Rendimiento medido: 692 tok/s de prefill y 20,3 tok/s de generación en Strix Halo con Vulkan; no hay cifras publicadas para la ruta HRX actual ni para otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento comparado |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| 1bit-MONSTER/Qwen2.5-14B-Instruct-GGUF (Q4_K_M) | ~14,8 B | 131.072 tokens (modelo base) | GGUF | Apache 2.0 | No disponible |
-| Qwen/Qwen2.5-14B-Instruct (BF16) | ~14,8 B | 131.072 tokens | safetensors | Apache 2.0 | No disponible: sin benchmarks comparables en esta informacion |
-| Qwen/Qwen2.5-7B-Instruct-GGUF | ~7,6 B | 131.072 tokens | GGUF | Apache 2.0 | No disponible |
-| meta-llama/Llama-3.1-8B-Instruct | 8 B | 131.072 tokens | safetensors, GGUF comunitario | Llama 3.1 Community License | No disponible |
-| mistralai/Mistral-Nemo-Instruct-2407 | 12 B | 131.072 tokens | safetensors, GGUF comunitario | Apache 2.0 | No disponible |
+| Qwen2.5-14B-Instruct (BF16) | 14,77 B | no disponible | safetensors | Apache 2.0 | Referencia de calidad; requiere ~30 GB |
+| Qwen2.5-14B-Instruct-GGUF (Qwen oficial) | 14,77 B | no disponible | GGUF | Apache 2.0 | Origen de estos bytes; incluye otras cuantizaciones (Q8_0, etc.) |
+| Este repositorio (Q4_K_M) | 14,77 B | no disponible | GGUF | Apache 2.0 | Espejo con mediciones propias; 84,3 % top-1 vs BF16 |
+| Qwen2.5-Coder-14B-Instruct | 14,77 B | no disponible | safetensors/GGUF | Apache 2.0 | Variante especializada en código de la misma familia |
 
-La diferencia practica relevante no es de rendimiento —no hay datos comparables en la informacion disponible— sino de tamano y licencia: Qwen2.5-14B ofrece mas parametros que las alternativas de 7-12 B manteniendo contexto de 128K, y su licencia Apache 2.0 es mas permisiva que la licencia comunitaria de Llama 3.1.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para contrastar el rendimiento frente a modelos de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no entrena ni mejora nada: es una copia del GGUF oficial de Qwen. Cualquier limitacion del modelo base se hereda integra, y las mejoras futuras del modelo base no se reflejan aqui.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto a BF16, perceptible sobre todo en tareas de razonamiento encadenado, matematicas y generacion de codigo de baja frecuencia.
-- Riesgo de alucinacion: inherente al modelo; no es adecuado para decisiones de alto impacto (medicas, legales, financieras) sin verificacion humana.
-- Idiomas: el repositorio no declara idiomas soportados. El modelo base cubre 29 idiomas, pero el rendimiento fuera de ingles y chino es desigual, y puede producirse mezcla de idiomas en respuestas largas.
-- Contexto efectivo: aunque el modelo base soporte 128K tokens, la cache KV a esa longitud ronda los 24 GiB en FP16, por lo que en GPUs consumer el contexto util queda muy por debajo del maximo teorico.
-- Sin vision, sin audio y sin modo de razonamiento explicito; si se necesitan esas capacidades hay que acudir a otras familias o variantes.
-- Licencia Apache 2.0: permite uso comercial y redistribucion, pero obliga a conservar los avisos de copyright y atribucion, y a indicar los cambios realizados. El autor del rehost ya atribuye el modelo y la cuantizacion a Qwen.
-- Trazabilidad: 0 descargas y 0 likes, sin benchmarks propios ni validacion externa. Para produccion es preferible descargar el GGUF directamente del repositorio oficial de Qwen.
-- Metadatos: la fecha de creacion registrada en Hugging Face figura como 2026-09-26, incoherente con el resto de la informacion; conviene no tomarla como referencia.
+- Calidad por debajo del umbral del propio autor: 84,3 % de coincidencia top-1 y KLD medio de 0,2187 frente al BF16, cuando su criterio para una cuantización aceptable es el 95 %. Para producción con requisitos de fidelidad, usar Q8_0 o superior.
+- Las mediciones de rendimiento se hicieron con un backend Vulkan que el motor ya no soporta; las cifras HRX están pendientes de re-medición, por lo que no deben extrapolarse al estado actual del motor.
+- No es un modelo nuevo ni afinado: es una redistribución de bytes de Qwen, con las mismas limitaciones que el modelo base (sesgos, riesgo de alucinación, fecha de corte de conocimiento).
+- La información sobre idiomas soportados, longitud de contexto y detalles de entrenamiento no está disponible en este repositorio; debe consultarse la model card original de Qwen.
+- Riesgo de alucinación inherente a los modelos instructivos de esta escala, no mitigado por la cuantización.
+- El repositorio tiene un mantenimiento mínimo (0 likes, 248 descargas) y depende de que el autor conserve los shards; para uso crítico conviene descargar desde el repositorio oficial de Qwen.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar los términos del modelo base por si Qwen añade condiciones adicionales en su model card.
 
 ## Enlaces
 
-- Repositorio analizado: https://huggingface.co/1bit-MONSTER/Qwen2.5-14B-Instruct-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen2.5-14B-Instruct-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- GGUF oficial de Qwen para este modelo: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct-GGUF
-- Motor 1bit citado en la model card: https://github.com/1bit-MONSTER/engine
-- Blog de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Informe tecnico de Qwen2.5: https://arxiv.org/abs/2412.15115
-- llama.cpp (backend compatible con GGUF): https://github.com/ggml-org/llama.cpp
-- Ollama (catalogo Qwen2.5): https://ollama.com/library/qwen2.5
+- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct-GGUF
+- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- Familias del autor: https://huggingface.co/1bit-MONSTER#families

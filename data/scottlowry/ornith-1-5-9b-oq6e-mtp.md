@@ -2,97 +2,91 @@
 
 ## Resumen
 
-Ornith-1.5-9B-oQ6e-mtp es una distribucion cuantizada del modelo Ornith-1.5-9B, publicada por el usuario scottlowry en Hugging Face. Se trata de un artefacto de pesos, no de un modelo entrenado desde cero: la model card indica exclusivamente que ha sido cuantizado con la herramienta oQ (oMLX v0.7.1.dev1) mediante cuantizacion mixta de precision. El tag de tipo de modelo es qwen3_5, lo que sugiere que la arquitectura subyacente pertenece a la familia Qwen3.5, aunque la ficha del autor no lo confirma explicitamente.
+Ornith-1.5-9B-oQ6e-mtp es una cuantización mixta del modelo base ornith-ai/Ornith-1.5-9B, publicada por el usuario scottlowry. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada a inferencia eficiente en hardware Apple Silicon mediante la librería MLX. El checkpoint conserva el modelo de lenguaje, la torre de visión y una cabeza MTP (multi-token prediction), lo que indica que el modelo original es multimodal y emplea decodificación especulativa basada en predicción multi-token.
 
-El modelo cuenta con 9.653.104.368 parametros totales segun los metadatos de safetensors (aproximadamente 9,65 mil millones) y se distribuye en formato MLX safetensors con cuantizacion de 6 bits y tamano de grupo 64. El repositorio ocupa 8,5 GB. La libreria declarada es MLX, el framework de aprendizaje automatico de Apple, por lo que su uso previsto es la inferencia local en equipos con silicio de Apple.
+El artefacto pesa 8.654 GB en disco (8.060 GiB de pesos efectivos) para 9.653 millones de parámetros lógicos, con una media efectiva de 7.172 bits por peso. La cuantización se realizó con oQ, la herramienta de cuantización mixta de oMLX v0.7.4.dev1, que asigna precisión de forma selectiva: el 85,5 % de los pesos queda en affine 6-bit con grupo de 64, el 9,5 % en affine 8-bit y el 5,1 % restante se mantiene en BF16.
 
-La relevancia de esta publicacion es limitada por el momento: registra 0 descargas y 0 likes, no tiene licencia declarada, no especifica idiomas soportados ni pipeline, y la model card no aporta informacion sobre el modelo base, el entrenamiento, la longitud de contexto o el rendimiento. Debe tratarse, por tanto, como un artefacto experimental de cuantizacion cuya evaluacion requiere consultar la ficha del modelo original Ornith-1.5-9B, no incluida en la informacion disponible.
+La relevancia de esta ficha es acotada: es un artefacto de despliegue, no una publicación de investigación. No hay información pública sobre el entrenamiento del modelo base, sus datos, su licencia ni sus idiomas en la información disponible. Su interés práctico reside en que permite ejecutar un modelo de 9,6B con visión y MTP en equipos con memoria unificada de 16 GB o más, algo que un checkpoint BF16 completo (unos 19,3 GB) no permitiría con holgura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag de tipo de modelo es `qwen3_5`, sin mas detalle en la model card) |
-| Parametros totales | 9.653.104.368 (9,65 B) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | Transformer multimodal (lenguaje + visión) con cabeza MTP; familia qwen3_5 segun tags |
+| Parametros totales | 9.653.104.368 (9,653B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits, tamano de grupo 64, cuantizacion mixta de precision (oQ / oMLX v0.7.1.dev1) |
+| Tipos de cuantizacion | Mixta: affine 6-bit grupo 64 (8,250B), affine 8-bit grupo 64 (0,913B), BF16 (0,491B); media efectiva 7,172 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors |
-| Tamano del repositorio | 8,5 GB |
-| Libreria | mlx |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-11 |
-| Ultima actualizacion | 2026-10-11 |
+| Formato de pesos | safetensors (MLX), libreria mlx |
+| Tamano del repo | 8,7 GB (8,654 GB / 8,060 GiB de pesos) |
+| Desglose por componente | Lenguaje 8,954B (6,984 GiB); vision 0,456B (0,849 GiB); cabeza MTP 0,243B (0,226 GiB) |
+| Modelo base | ornith-ai/Ornith-1.5-9B |
+| Herramienta de cuantizacion | oQ de oMLX v0.7.4.dev1 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. La model card se limita a indicar el campo `model type: qwen3_5`, la libreria `mlx` y los parametros de cuantizacion. No se detalla si se trata de un transformer decoder-only denso, de una mezcla de expertos (MoE), de un modelo hibrido con atencion lineal u otra variante. Tampoco se especifica el numero de capas, la dimension oculta, el numero de cabezas de atencion ni el tipo de posicional encoding.
+La información disponible describe únicamente el proceso de cuantización, no el entrenamiento. El checkpoint contiene tres bloques diferenciados: un modelo de lenguaje de 8,954B parámetros, una torre de visión de 0,456B y una cabeza MTP de 0,243B. La presencia de la cabeza MTP sugiere que el modelo base incorpora predicción multi-token, técnica habitualmente asociada a decodificación especulativa para reducir la latencia de generación. Los tags del repositorio incluyen `qwen3_5`, lo que apunta a una arquitectura derivada de la familia Qwen 3.5, aunque no hay confirmación explícita en la model card.
 
-Respecto al entrenamiento, la informacion disponible no incluye numero de tokens, composicion del dataset, fases de ajuste (SFT, RLHF, DPO) ni ninguna innovacion tecnica declarada. Esta ficha describe exclusivamente el proceso de cuantizacion aplicado sobre el modelo Ornith-1.5-9B original: una cuantizacion mixta de precision a 6 bits con tamano de grupo 64, generada con oQ (oMLX v0.7.1.dev1), que produce pesos en formato MLX safetensors optimizados para ejecucion en Apple Silicon. El sufijo "mtp" del nombre del repositorio no aparece explicado en la model card, por lo que no se puede confirmar si hace referencia a multi-token prediction u otra caracteristica.
+El proceso de cuantización es el elemento técnico documentado con más detalle. oQ aplica precisión mixta por tensor: la mayoría de los pesos (8,250B, 85,464 %) se almacenan en affine 6-bit con grupo de 64 y un coste efectivo de 6,50 bits/peso; 0,913B (9,453 %) se mantienen en affine 8-bit (8,50 bits/peso); y 0,491B (5,083 %) conservan BF16 (16 bits/peso). Esta distribución busca preservar en mayor precisión las capas sensibles (probablemente embeddings, cabezas de salida y componentes de visión) mientras comprime el grueso de las matrices. El resultado es un checkpoint de 8,060 GiB frente a los aproximadamente 19,3 GB que ocuparía en BF16, es decir, una reducción de más del 58 %.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible. La model card del repositorio solo describe el proceso de cuantizacion, no las capacidades funcionales del modelo.
-- Generacion de texto: presumiblemente heredada del modelo base Ornith-1.5-9B, pero no confirmada en la documentacion consultada.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declara lista de idiomas).
-- Capacidades especiales (modo de razonamiento explicito, vision, audio): no disponible.
-- La unica capacidad verificable es la de ejecutar inferencia cuantizada a 6 bits sobre el framework MLX en hardware de Apple.
+- Generación de texto y razonamiento general, heredadas del modelo base de 9,6B.
+- Procesamiento de imágenes: la torre de visión de 0,456B parámetros está incluida en el checkpoint, por lo que el modelo es multimodal entrada-imagen.
+- Predicción multi-token (MTP): la cabeza dedicada permite generar varios tokens por paso, lo que habilita decodificación especulativa y reduce la latencia por token en inferencia.
+- Cuantización selectiva: mantiene en BF16 el 5 % de los pesos más sensibles, lo que mitiga la degradación típica de las cuantizaciones agresivas.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la información proporcionada.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac para asistentes de texto: al estar en formato MLX safetensors a 6 bits, el modelo puede cargarse con `mlx-lm` en un Mac con Apple Silicon y usarse como asistente de generacion de texto sin conexion a internet, con los pesos almacenados en disco (8,5 GB).
-- Prototipado con requisitos de privacidad: al ejecutarse integramente en el equipo del usuario, los datos no salen de la maquina local, lo que encaja en escenarios con datos sensibles donde no se permite enviar texto a APIs externas.
-- Experimentacion con cuantizacion mixta: el repositorio sirve como material de estudio para comparar el comportamiento de una cuantizacion mixta de 6 bits con grupo 64 frente a otras precisiones del mismo modelo base, siempre que se disponga de dichas variantes.
-- Ajuste fino ligero con LoRA sobre MLX: el ecosistema `mlx-lm` permite aplicar LoRA sobre pesos cuantizados en Apple Silicon, de modo que este checkpoint podria emplearse como punto de partida para adaptaciones de dominio en local, sujeto a que la licencia del modelo base lo permita (no declarada aqui).
-- Servicio local con API compatible con OpenAI: `mlx_lm.server` expone un endpoint HTTP sobre modelos MLX, lo que permitiria integrar este checkpoint en un flujo de desarrollo interno o en pruebas automatizadas sin depender de servicios en la nube.
-- Evaluacion comparativa de modelos de ~9,6 B en hardware de consumo: dado su tamano, es un candidato razonable para pruebas de calidad frente a otros modelos de rango similar ejecutados en el mismo Mac, aunque la ausencia de benchmarks publicados obliga a medir manualmente.
-- Despliegue en demos offline: para presentaciones o entornos sin red, el modelo puede empaquetarse junto a la aplicacion y ejecutarse en el portatil, sin coste de tokens por inferencia.
+- Inferencia local en Mac con memoria unificada: el checkpoint MLX de 8,06 GiB permite ejecutar un modelo de 9,6B con visión en equipos de 16 GB o 24 GB de memoria unificada, algo inviable con pesos BF16 completos. Adecuado para prototipado y demos en portátiles Apple Silicon.
+- Asistentes con entrada de imágenes: al incluir la torre de visión, puede emplearse para describir capturas, extraer información de documentos escaneados o responder preguntas sobre imágenes en aplicaciones de escritorio.
+- Generación de texto interactiva de baja latencia: la cabeza MTP y la cuantización a 6-bit reducen el coste por token, lo que resulta útil en interfaces de chat donde prima el tiempo hasta el primer token y la velocidad de decodificación.
+- Evaluación comparativa de cuantizaciones: sirve como artefacto de referencia para medir la pérdida de calidad de oQ frente al modelo base en tareas concretas, útil para equipos que calibran esquemas de compresión.
+- Despliegue en pipelines de investigación con MLX: integrable en scripts de evaluación o generación por lotes sobre hardware Apple, sin necesidad de GPUs dedicadas.
+- Prototipos de agentes multimodales: combinado con herramientas externas, puede servir de base para asistentes que alternan texto e imagen, siempre que se valide previamente el soporte real de tool calling del modelo base.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card del repositorio no incluye ninguna tabla de evaluacion (MMLU, HumanEval, GSM8K ni similares), y los resultados de la busqueda web no contienen referencias a este modelo. Tampoco se dispone de datos de latencia o throughput medidos.
-
 ## Requisitos de hardware
 
-- Pesos cuantizados de este repositorio: 8,5 GB en disco. El calculo aritmetico de los pesos a 6 bits para 9,65 B de parametros da aproximadamente 7,2 GB, mas el overhead de la cuantizacion mixta, los tensores no cuantizados y los metadatos.
-- Memoria unificada recomendada: 16 GB como minimo ajustado, 24-32 GB para trabajar con comodidad. El repositorio no publica requisitos oficiales.
-- Compatibilidad de plataforma: MLX solo se ejecuta en Apple Silicon (M1 o posterior). No es ejecutable directamente en GPUs NVIDIA o AMD mediante CUDA o ROCm.
-- Equivalencias estimadas para otras precisiones del mismo modelo (calculadas a partir del numero de parametros, no medidas): FP16 en torno a 19,3 GB, 8 bits en torno a 9,7 GB, 4 bits en torno a 4,8 GB. Son estimaciones aritmeticas, no datos publicados.
-- GPU recomendadas: para el formato MLX, un Mac con chip M-series; no aplica una recomendacion de A100, H100 o RTX 4090 porque esas plataformas no cargan MLX safetensors sin conversion previa.
-- Opciones de despliegue: `mlx-lm` (carga de modelos y generacion), `mlx_lm.server` (servidor con API compatible con OpenAI), oMLX (herramienta con la que se genero la cuantizacion) y entornos graficos con soporte MLX como LM Studio. El uso con vLLM, llama.cpp, Ollama o TGI no esta documentado para este checkpoint y requeriria reconvertir los pesos.
-- Latencia y throughput: no disponible.
-- Cabe en GPU de consumo: no aplica en el sentido habitual; cabe en Macs con memoria unificada de 16 GB o superior.
+- VRAM/memoria unificada: los pesos ocupan 8,06 GiB; con overhead de contexto y caché KV, se recomienda un mínimo de 16 GB de memoria unificada en Apple Silicon.
+- GPU Apple Silicon recomendadas: chips M2 Pro, M3 Pro, M4 o superiores con 16 GB o más; los modelos Max y Ultra ofrecen mayor margen para contextos largos.
+- GPU NVIDIA: el formato es MLX, por lo que no es directamente ejecutable en CUDA sin reconversión a otro formato (por ejemplo, GGUF o safetensors estándar).
+- Cabe en GPU de consumo: sí, en equipos Apple con memoria unificada de 16 GB o más; no está pensado para GPUs discretas de consumo convencionales.
+- Opciones de despliegue: MLX y mlx-lm son las vías naturales; no se dispone de versiones GGUF, Ollama, vLLM ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles. La cabeza MTP debería mejorar la velocidad de decodificación, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica modelos comparables de la misma categoria y no se dispone de datos de rendimiento del modelo evaluado, por lo que cualquier tabla comparativa seria especulativa.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-9B-oQ6e-mtp | 9,653B | no disponible | MLX safetensors (7,172 bits/peso) | no disponible | Hugging Face, 96 descargas |
+| ornith-ai/Ornith-1.5-9B (base) | 9,653B | no disponible | safetensors BF16 | no disponible | Hugging Face |
+| Alternativas de ~9B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Como referencia de contexto, los unicos elementos verificables son el tamano (9,65 B de parametros), el formato (MLX safetensors a 6 bits con grupo 64), el tamano en disco (8,5 GB), la licencia (no declarada) y la disponibilidad (repositorio publico con 0 descargas y 0 likes en el momento de la consulta). Los resultados de la busqueda web no aportan ningun modelo alternativo relacionado.
+No se dispone de datos de rendimiento ni de especificaciones de contexto de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tamaño, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica la licencia del modelo, lo que impide determinar si se permite el uso comercial. Es un bloqueo potencial para cualquier despliegue en produccion.
-- Ausencia de model card sustantiva: la documentacion solo cubre el proceso de cuantizacion. No hay informacion sobre el modelo base, los datos de entrenamiento ni las capacidades, lo que dificulta evaluar riesgos.
-- Riesgo de alucinacion: no cuantificado para este checkpoint; no hay evaluaciones publicadas.
-- Sesgos conocidos: no disponibles. Al no documentarse el dataset de entrenamiento, no se puede evaluar la composicion ni los sesgos potenciales.
-- Limitacion de contexto e idioma: no se declara la longitud de contexto ni los idiomas soportados.
-- Modelo base no identificado con certeza: el tag `qwen3_5` apunta a la familia Qwen3.5, pero la ficha no enlaza al modelo original ni confirma su identidad. Conviene verificar la procedencia antes de cualquier uso serio.
-- Cuantizacion de 6 bits: implica una perdida de precision respecto a los pesos originales en FP16 o BF16. No hay evaluaciones que cuantifiquen esa degradacion en este caso.
-- Sufijo "mtp" sin explicar: se desconoce si implica una capacidad adicional o es solo una etiqueta del autor.
-- Adopcion nula: 0 descargas y 0 likes indican que el checkpoint no ha sido validado por la comunidad.
-- Plataforma restringida: al ser MLX, su uso esta limitado a Apple Silicon, lo que excluye servidores con GPU NVIDIA sin conversion previa.
-- Fechas de creacion y actualizacion consecutivas (2026-10-11) sugieren una publicacion sin iteraciones posteriores.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene verificar la licencia del modelo base ornith-ai/Ornith-1.5-9B antes de cualquier despliegue en producción.
+- Artefacto de cuantización, no modelo oficial: la calidad depende del esquema oQ y puede diferir del modelo base, especialmente en tareas sensibles a la precisión numérica.
+- Solo MLX: no es utilizable directamente en CUDA, vLLM, TGI o llama.cpp sin conversión previa.
+- Idiomas y contexto desconocidos: no hay información sobre cobertura lingüística ni longitud de ventana, lo que impide garantizar su idoneidad en aplicaciones multilingües o con documentos largos.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay datos de evaluación que permitan cuantificarlo.
+- Sesgos: no disponibles; no se ha publicado información sobre la composición del dataset del modelo base.
+- Actualización del checkpoint: la model card indica una recuantización el 2026-11-11 con oMLX v0.7.4.dev1; las copias anteriores deben descargarse de nuevo.
+- Popularidad baja (96 descargas, 0 likes): no hay validación comunitaria extensa sobre su comportamiento real.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/scottlowry/Ornith-1.5-9B-oQ6e-mtp
-- Herramienta de cuantizacion oQ (oMLX), referenciada en la model card: https://github.com/jundot/omlx
-- Modelo base Ornith-1.5-9B: no disponible (no enlazado en la model card)
-- Articulos, papers o demos adicionales: no disponibles. Los resultados de la busqueda web no contenian ninguna referencia relevante al modelo.
+- Modelo en Hugging Face: https://huggingface.co/scottlowry/Ornith-1.5-9B-oQ6e-mtp
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx

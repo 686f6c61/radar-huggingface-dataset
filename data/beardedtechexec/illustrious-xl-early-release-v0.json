@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "beardedTechExec/Illustrious-xl-early-release-v0",
+  "slug": "beardedtechexec-illustrious-xl-early-release-v0",
+  "author": "beardedTechExec",
+  "url": "https://huggingface.co/beardedTechExec/Illustrious-xl-early-release-v0",
+  "created_at": "2026-12-06T01:43:38.000Z",
+  "updated_at": "2026-12-06T01:43:38.000Z",
+  "license": "fair-ai-public-license-1.0-sd",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "text-to-image",
+    "en",
+    "arxiv:2409.19946",
+    "base_model:KBlueLeaf/kohaku-xl-beta5",
+    "base_model:finetune:KBlueLeaf/kohaku-xl-beta5",
+    "license:other",
+    "endpoints_compatible",
+    "diffusers:StableDiffusionXLPipeline",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2567463684,
+  "parameters_human": "2.57B",
+  "storage_bytes": 34926825881,
+  "storage_human": "34.9 GB",
+  "context_length": null,
+  "base_model": "KBlueLeaf/kohaku-xl-beta5",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

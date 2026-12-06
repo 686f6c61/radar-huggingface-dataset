@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Muse-Picaro-12B-0.5-v2-GGUF",
+  "slug": "mradermacher-muse-picaro-12b-0-5-v2-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Muse-Picaro-12B-0.5-v2-GGUF",
+  "created_at": "2025-09-18T06:02:56.000Z",
+  "updated_at": "2026-12-06T02:34:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:AliCat2/Muse-Picaro-12B-0.5-v2",
+    "base_model:quantized:AliCat2/Muse-Picaro-12B-0.5-v2",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 157,
+  "trending_score": 0,
+  "parameters": 12247802880,
+  "parameters_human": "12.25B",
+  "storage_bytes": 84692433024,
+  "storage_human": "84.7 GB",
+  "context_length": 131072,
+  "base_model": "AliCat2/Muse-Picaro-12B-0.5-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

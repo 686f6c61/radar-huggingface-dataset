@@ -2,90 +2,104 @@
 
 ## Resumen
 
-North-Micro-Vision, think symbolic image es un adaptador LoRA de tipo PEFT sobre CohereLabs/North-Micro-Vision-Instruct, el modelo de visión de 2.500 millones de parámetros de Cohere Labs (encoder SigLIP 2 de 0,4B reentrenado a resolución nativa más un modelo de lenguaje de 2B con 28 capas). El adaptador, desarrollado por AbstractPhil, no busca mejorar la precisión genérica del modelo base sino imponerle un formato de salida muy concreto: una cadena de pensamiento simbólica y estructurada en la que cada línea es un paso nombrado (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say) seguido de la formulación final (caption, prompt, tags, crítica) y de las preguntas que un observador cuidadoso aún se haría, cada una etiquetada como `[record]`, `[chain]` o `[unknown]`.
+North-Micro-Vision v1.2 think symbolic image es un adaptador LoRA desarrollado por AbstractPhil sobre el modelo CohereLabs/North-Micro-Vision-Instruct, un modelo vision-language de 2.500 millones de parametros que combina un codificador visual SigLIP 2 de 0,4B con un modelo de lenguaje de 2B y 28 capas. El adaptador ensena al modelo a producir "lecturas" estructuradas de imagenes: una cadena corta de pensamientos en lenguaje llano, un paso nombrado por linea, seguida de formulaciones concretas (caption, prompt, etiquetas, critica) y de las preguntas que un observador cuidadoso aun se plantearia, cada una con su respuesta y lo que la resuelve.
 
-Es relevante porque aborda un problema práctico de los modelos de visión-lenguaje aplicados a patrimonio cultural y documentación de imágenes: la falta de estructura y de trazabilidad en las descripciones generadas. En lugar de una caption libre, el modelo produce un registro auditable donde se distingue lo que es un hecho de la imagen, lo que se ha inferido y lo que se desconoce. El adaptador tiene rango 32, 34,9 millones de parámetros entrenables guardados en fp32, y el repositorio ocupa 0,2 GB. Forma parte de una familia de cinco modelos entrenados con la misma receta (línea Lucia v1) junto a las líneas Qwen3.5 y Gemma 4.
+La relevancia de esta version radica en su receta de entrenamiento: se apoya en 91.138 filas (frente a las 20.836 de la version 1), todas ellas lecturas de fotografias de DOCCI y COCO 2017, de cuadros de la National Gallery of Art y de especificaciones dibujadas, escritas por modelos de OpenAI, Google y DeepSeek y admitidas por revision ciega. Incorpora un segundo objetivo que mantiene al adaptador cerca de su modelo base en peticiones ordinarias, de modo que el adaptador cambia como responde cuando se le pide una lectura y poco mas.
 
-La licencia es Apache 2.0 y el único idioma declarado es el inglés. El modelo no es un modelo de razonamiento con modo thinking conmutable: la cadena de pensamiento es el propio formato de salida entrenado, no un mecanismo interno de decodificación.
+El modelo forma parte de una familia de adaptadores entrenados junto a las lineas Lucia (Qwen3.5) y Ulisse (Gemma 4) y evaluados sobre los mismos conjuntos reservados. La version 1.2 es la receta de Lucia v1.2 aplicada a North-Micro-Vision. El repositorio de Hugging Face indicado es el registro de investigacion del run; la release oficial del modelo se publica en AbstractPowered/lora-north-micro-vision-think-symbolic-image.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer vision-language (encoder SigLIP 2 + LM de 28 capas) |
-| Parámetros totales | Modelo base de 2,5B (0,4B encoder de visión + 2B LM); adaptador LoRA de 34,9M entrenables |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (adaptador guardado en fp32; el base se carga en bfloat16 en el ejemplo oficial) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere transformers >= 5.16 y peft >= 0.18 |
+| Arquitectura | LoRA sobre CohereLabs/North-Micro-Vision-Instruct (encoder visual SigLIP 2 de 0,4B + LM de 2B y 28 capas) |
+| Parametros totales | 2.500 millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre CohereLabs/North-Micro-Vision-Instruct, cuya arquitectura combina un encoder visual SigLIP 2 de 0,4B parámetros reentrenado a resolución nativa con un modelo de lenguaje de 2B parámetros y 28 capas. El adaptador LoRA tiene rango 32 y 34,9 millones de parámetros entrenables, guardados en fp32; no existe un fine-tune completo del modelo base. En la inferencia se recomienda fusionar el adaptador con `merge_and_unload()` y ejecutar en bfloat16.
+El adaptador se aplica sobre North-Micro-Vision-Instruct, un modelo vision-language compuesto por un codificador SigLIP 2 de 0,4B reentrenado a resolucion nativa y un modelo de lenguaje de 2B con 28 capas. El adaptador LoRA se entrena con un objetivo doble: por un lado, aprender a producir lecturas estructuradas de imagenes; por otro, un segundo objetivo que mantiene las elecciones de siguiente palabra cercanas a las del modelo base en peticiones ordinarias.
 
-El entrenamiento se realizó sobre los datasets AbstractPhil/thought-symbolic-image-captions y AbstractPhil/qwen-thinking-images, con pares imagen-texto en el formato simbólico descrito. El adaptador fue entrenado con prompts exactos y fijos (formas completa y corta según profundidad de observación: vistazo rápido, mirada cercana, mirada larga); el autor advierte explícitamente que una petición reformulada constituye una entrada distinta. No se envió system prompt durante el entrenamiento ni se recomienda enviarlo en inferencia, y la decodificación debe ser greedy. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
+El conjunto de entrenamiento consta de 91.138 filas (10.137 pasos, una sola pasada), frente a las 20.836 filas de la version 1, que se entrenaron en dos pasadas. Las filas provienen de la parte Apache-2.0 de la release 5 del dataset thought-symbolic-image-recaptioned (95.481 filas), menos 3.718 filas de fotografias COCO 2017 bajo otras licencias, 609 filas de las imagenes reservadas para evaluacion y 16 filas cuyas imagenes no estan disponibles en ningun almacen. Son lecturas de fotografias DOCCI y COCO 2017, de cuadros de la National Gallery of Art y de especificaciones dibujadas, escritas por modelos de OpenAI, Google y DeepSeek y admitidas por revision ciega; 30.250 de ellas son "long looks". Ninguna fila fue escrita por un modelo Claude ni por modelos del proyecto entrenados sobre filas de Claude. El learning rate empleado es 2e-4, el mismo de la version 1.
+
+Las peticiones ordinarias de texto usadas en el segundo objetivo fueron escritas en voz de usuario por Qwen3.5-9B y Qwen3.5-4B, filtradas por reglas (493 peticiones) y respondidas por North-Micro-Vision-Instruct; el segundo objetivo mantiene al adaptador cerca de las respuestas propias del modelo base. En peticiones ordinarias reservadas, el adaptador se mantiene cerca del modelo base y no responde ninguna de las preguntas y peticiones de texto en la forma de una lectura; la version 1, entrenada sin este objetivo, responde 2 de las 238 de esa forma.
 
 ## Capacidades
 
-- Generación de descripciones estructuradas de imágenes en formato de cadena de pensamiento simbólica, con pasos nombrados por línea.
-- Producción de caption, prompt de generación, tags y crítica, en función de la profundidad solicitada (1-2 pensamientos para vistazo rápido, 3-5 para mirada cercana, 6-10 para mirada larga).
-- Formulación de preguntas de seguimiento clasificadas como hecho de la imagen (`[record]`), inferencia de la cadena (`[chain]`) o desconocido (`[unknown]`).
-- Análisis de imágenes de arte, fotografía y piezas de museo: medio, soporte, composición, iluminación, color, estado de ánimo e intención.
-- Identificación del tipo de imagen en el primer término de la línea de prompt (painting, print, drawing, photograph).
-- Conversación multi-turno mediante plantilla de chat del procesador.
-- No dispone de tool calling, function calling ni capacidades de agente documentadas.
-- No es un modelo de razonamiento con modo thinking conmutable; la cadena es el formato de salida, no un mecanismo interno.
+- Generacion de lecturas estructuradas de imagenes: cadena de pensamientos con pasos nombrados (`see`, `name`, `place`, `count`, `relate`, `form`, `light`, `colour`, `mood`, `mean`, `intend`, `story`, `compare`, `change`, `check`, `say`), seguida de caption, prompt, etiquetas y critica por profundidad.
+- Generacion de preguntas pendientes sobre una imagen, cada una con su respuesta y el criterio que la resuelve.
+- Image captioning y descripcion detallada de fotografias y obras de arte.
+- Generacion de prompts a partir de imagenes.
+- Etiquetado de imagenes.
+- Critica visual por niveles de profundidad.
+- Cadena de pensamiento visual (chain-of-thought sobre la imagen).
+- Conversacion multimodal (pipeline image-text-to-text).
+- Capacidades de texto ordinarias heredadas del modelo base, preservadas mediante el segundo objetivo de entrenamiento.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: modo "closer look" y "long look" con distinto numero de pensamientos (una mirada rapida contiene 1 o 2 pensamientos).
 
 ## Casos de uso
 
-- Catalogación de fondos museísticos: el modelo genera un registro estructurado por imagen con hechos verificables, inferencias y lagunas explícitas, lo que permite revisión humana selectiva solo sobre los campos marcados como `[unknown]`.
-- Documentación de archivos fotográficos: la línea de prompt con el tipo de imagen y la caption normalizada facilitan la generación de metadatos homogéneos para grandes colecciones.
-- Generación de prompts para modelos texto-a-imagen: la línea `prompt` produce términos de estilo, medio y composición directamente reutilizables en pipelines de síntesis.
-- Enriquecimiento de datasets de visión-lenguaje: las salidas etiquetadas como `[record]` frente a `[chain]` permiten filtrar automáticamente descripciones con distinto grado de fiabilidad.
-- Asistencia a investigadores de historia del arte: el desglose por pasos (medio, luz, color, estado de ánimo, intención) sirve como borrador de ficha analítica revisable.
-- Moderación y control de calidad de descripciones: la distinción explícita entre lo observado y lo inferido reduce el riesgo de que una alucinación se propague como hecho en un catálogo.
-- Etiquetado ligero en local: con 2,5B parámetros en el base, el conjunto puede desplegarse en GPUs de consumo para procesamiento por lotes de imágenes.
+- Descripcion automatica de fotografias para catalogos y archivos: el modelo genera captions y etiquetas estructuradas de fotografias de COCO y DOCCI, adecuado para poblar metadatos de bibliotecas de imagenes con descripciones en lenguaje llano.
+- Documentacion de obras de arte: dado que fue entrenado con cuadros de la National Gallery of Art, puede producir lecturas y criticas por profundidad de pinturas, util para fichas de museos o materiales divulgativos.
+- Generacion de prompts para modelos de difusion: el modelo produce un campo `prompt` a partir de una imagen, aprovechable para reescritura o aumento de datos en pipelines de generacion de imagen.
+- Analisis visual con razonamiento explicito: la cadena de pasos nombrados permite auditar como llego el modelo a una descripcion, util en entornos donde se requiere trazabilidad del razonamiento visual.
+- Anotacion de imagenes para conjuntos de datos: las etiquetas y las preguntas con respuesta permiten generar anotaciones estructuradas (nombre de objeto, color, relacion espacial) para entrenamiento de otros modelos.
+- Revision de especificaciones dibujadas: el modelo fue entrenado tambien con especificaciones dibujadas, por lo que puede leer y describir diagramas tecnicos sencillos.
+- Asistencia a fotografia: la critica por profundidad y el analisis de luz, color y composicion pueden emplearse en herramientas de revision fotografica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica únicamente comparaciones cualitativas dentro de su familia de cinco modelos: el adaptador escribe la forma completa de la fila y respalda sus pensamientos al nivel de la familia desde el base más débil de los cinco, con lecturas a medio plazo al nivel del Gemma E4B. No se aportan cifras de MMLU, HumanEval, GSM8K ni métricas de captioning.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente evaluaciones cualitativas sobre conjuntos reservados:
+
+| Evaluacion | Resultado |
+|---|---|
+| Peticiones ordinarias reservadas respondidas en forma de lectura | 0 (version 1: 2 de 238) |
+| Imagenes reservadas con rotulacion legible sin nombre, credito ni direccion web (de 300) | 245 |
+| De esas 245, el "closer look" nombra una palabra visible | 52 (modelo base: 111; "long look": 99) |
+| Pregunta directa sobre el texto rotulado (de 245) | 243 aciertan aproximadamente igual que el base (0,81 frente a 0,82) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 2,5B en bfloat16 requiere aproximadamente 5-6 GB de pesos; en cuantización de 8 bits bajaría a unos 3 GB y en 4 bits a unos 2 GB, aunque no se documentan cuantizaciones oficiales del adaptador.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16; A100, H100 o L40S para procesamiento por lotes a mayor throughput.
-- GPU de consumo: cabe en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB y RTX 4090; en tarjetas de 8 GB conviene cuantizar el base.
-- Despliegue: el ejemplo oficial usa transformers (>= 5.16) con peft (>= 0.18) y `AutoModelForMultimodalLM`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato de adaptador PEFT hace improbable el uso directo en llama.cpp sin conversión.
-- Latencia y throughput: no disponibles. La generación es greedy y el ejemplo oficial limita a 800 tokens nuevos.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El modelo base tiene 2.500 millones de parametros y el adaptador ocupa 0,3 GB en el repositorio.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo base (2,5B), pero no se confirma en la informacion disponible.
+- Opciones de despliegue: no disponible; el adaptador es PEFT/LoRA y requiere cargarse junto al modelo base CohereLabs/North-Micro-Vision-Instruct.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| North-Micro-Vision, think symbolic image | 2,5B base + 34,9M adaptador | No disponible | Captioning estructurado con cadena simbólica | Apache 2.0 | Hugging Face (PEFT) |
-| CohereLabs/North-Micro-Vision-Instruct | 2,5B | No disponible | Vision-language instructivo general | No disponible en la información | Hugging Face |
-| Línea Lucia v1 (Qwen3.5) | No disponible | No disponible | Misma receta de captioning simbólico | No disponible | Familia del mismo autor |
-| Línea Lucia v1 (Gemma 4) | No disponible | No disponible | Misma receta de captioning simbólico | No disponible | Familia del mismo autor |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas; la comparación disponible es únicamente cualitativa y procede de la propia model card.
+| North-Micro-Vision v1.2 think symbolic image | 2,5B (base) + LoRA | no disponible | apache-2.0 | Hugging Face (registro de investigacion) | Adaptador de lectura estructurada de imagenes |
+| North-Micro-Vision-Instruct (base) | 2,5B | no disponible | no disponible | Hugging Face | Modelo base sin adaptador; responde con listas de preguntas en lugar de lecturas |
+| Lucia v1.2 (qwen3.5-9b-think-symbolic-image) | 9B | no disponible | no disponible | Hugging Face | Misma receta sobre Qwen3.5; mayor tamano |
+| Ulisse 12B v1.2 | 12B | no disponible | no disponible | Hugging Face | Misma receta sobre Gemma 4; mayor tamano |
 
 ## Limitaciones y advertencias
 
-- El adaptador solo responde al formato de prompt exacto con el que fue entrenado; una reformulación de la petición produce una salida distinta y potencialmente fuera de formato.
-- No debe enviarse system prompt: el autor indica que el modelo base desaconseja su uso y que no se empleó durante el entrenamiento.
-- La decodificación debe ser greedy; no se documenta el comportamiento con sampling.
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- Riesgo de alucinación en las líneas marcadas como `[record]`: el etiquetado es una salida generada, no una verificación real, por lo que un hecho falso puede presentarse como certeza.
-- El autor sitúa el respaldo de sus pensamientos en el nivel del base más débil de la familia de cinco modelos, lo que sugiere menor profundidad analítica que las variantes sobre Qwen3.5 o Gemma 4.
-- Sin datos de benchmarks ni de sesgos evaluados; no hay evidencia publicada sobre robustez fuera del dominio de arte, fotografía y museo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa conocida.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación independiente hace recomendable una validación propia antes de producción.
+- Riesgo de alucinacion visual: en el ejemplo de la model card, el modelo describe "un camion amarillo" cuando la fotografia contiene al menos dos mas detras, y confunde una pickup con un coche; tambien omite objetos presentes (conos naranjas, barril a rayas).
+- Rendimiento limitado en la lectura de rotulacion: de 245 imagenes con texto legible, solo nombra una palabra visible en 52 casos, frente a 111 del modelo base en la misma tarea.
+- Idioma: entrenado y evaluado unicamente en ingles; no se declara soporte de otros idiomas.
+- Restricciones de licencia: licencia apache-2.0 para el adaptador; el modelo base tiene su propia licencia, que debe verificarse por separado antes de uso comercial.
+- El repositorio indicado es un registro de investigacion; la release oficial esta en AbstractPowered/lora-north-micro-vision-think-symbolic-image, por lo que conviene usar esa version para produccion.
+- El adaptador modifica el comportamiento del modelo base; aunque el segundo objetivo lo mantiene cerca en peticiones ordinarias, no se garantiza paridad total con el base fuera del dominio de las lecturas.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto: no disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AbstractPhil/north-micro-vision-think-symbolic-image
+- Release oficial: https://huggingface.co/AbstractPowered/lora-north-micro-vision-think-symbolic-image
 - Modelo base: https://huggingface.co/CohereLabs/North-Micro-Vision-Instruct
-- Dataset de captions simbólicas: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
-- Dataset de imágenes de razonamiento: https://huggingface.co/datasets/AbstractPhil/qwen-thinking-images
+- Dataset thought-symbolic-image-recaptioned: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned
+- Dataset thought-symbolic-image-captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
+- Receta Lucia v1.2: https://huggingface.co/AbstractPhil/qwen3.5-9b-think-symbolic-image
+- Ejemplo COCO 2017 (imagen 376084): https://cocodataset.org/#explore?id=376084

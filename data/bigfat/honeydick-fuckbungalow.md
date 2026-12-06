@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Honeydick-Fuckbungalow es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B, publicado por el usuario bigfat en Hugging Face. Se trata de un experimento personal, segun declara el propio autor en la model card ("First fine-tuned model"), sin documentacion tecnica asociada ni detalles sobre el dataset, el metodo de entrenamiento o los hiperparametros empleados. El modelo hereda la arquitectura y el tamano del modelo base, un transformer denso de 27.000 millones de parametros (segun la nomenclatura del identificador Qwen3.8-27B), pero no se dispone de informacion verificable sobre sus caracteristicas internas.
+Honeydick-Fuckbungalow es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.8-27B, publicado por el usuario bigfat en Hugging Face. Se distribuye exclusivamente en formato GGUF, lo que lo orienta a inferencia local con llama.cpp y derivados (Ollama, LM Studio, etc.) más que a despliegues en servidores con vLLM o TGI. El repositorio ocupa 28,6 GB y contiene 26.895.998.464 parámetros según los datos de safetensors, coherentes con un modelo denso de aproximadamente 27B.
 
-La relevancia de esta ficha es limitada desde el punto de vista practico: el modelo acumula cero descargas y cero likes en el momento de la consulta, fue creado y actualizado en noviembre de 2026, y el autor advierte explicitamente de que probablemente lo eliminara cuando produzca una version mejor. No se han publicado resultados de benchmarks, no se especifican los idiomas soportados ni el pipeline de inferencia, y la model card se reduce a dos frases.
+La model card es extremadamente escueta: el autor lo describe como su "primer modelo ajustado fino", advierte que probablemente lo eliminará cuando haga una versión mejor y lo califica como "quite overcooked" (sobrentrenado). No hay información sobre el dataset de ajuste, el método (LoRA, QLoRA, full fine-tune), la composición de datos ni los hiperparámetros empleados. La etiqueta `not-for-all-audiences` sugiere contenido para adultos en el corpus de ajuste.
 
-Por tanto, esta ficha documenta lo poco que se puede verificar del modelo y senala de forma explicita todos los datos no disponibles, de modo que el lector pueda evaluar con rigor la ausencia de informacion antes de considerar su uso en cualquier escenario, incluido el experimental.
+Por tanto, se trata de un experimento personal sin documentación técnica ni evaluación publicada. Su relevancia práctica es limitada: sirve como referencia de cómo se distribuye un fine-tune de Qwen3 sobre GGUF, pero no como un modelo recomendable para producción. La licencia zlib es permisiva, aunque el modelo base Qwen3.8-27B puede tener sus propias condiciones que conviene verificar por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base Qwen/Qwen3.8-27B; presumiblemente transformer denso, sin confirmar) |
-| Parametros totales | 27 000 millones (deducido del identificador del modelo base; no confirmado en la model card) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3.8-27B); detalles no disponibles |
+| Parametros totales | 26.895.998.464 (~26,9B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Idiomas soportados | No disponible |
 | Licencia | zlib |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo mas alla de su condicion de fine-tune del modelo base Qwen/Qwen3.8-27B. La model card no detalla si se trata de un transformer denso, un modelo de mezcla de expertos o una arquitectura hibrida, ni describe innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset de ajuste fino ni si se aplicaron tecnicas de RLHF, DPO o SFT supervisado.
+La arquitectura subyacente es la del modelo base Qwen/Qwen3.8-27B, un transformer denso de aproximadamente 27B parámetros. No se dispone de información sobre el número de capas, dimensiones ocultas, mecanismo de atención ni tipo de tokenizador, ya que la model card no los detalla y no se han publicado configuraciones en la información proporcionada.
 
-La unica informacion disponible sobre el proceso de entrenamiento es la declaracion del autor de que se trata de su "primer modelo ajustado" y que probablemente lo eliminara cuando produzca una version mejor. No hay repositorio de codigo, informe tecnico ni publicacion asociada que permita reconstruir el procedimiento. Cualquier afirmacion sobre el metodo de ajuste seria especulativa y, por tanto, se omite.
+Respecto al entrenamiento, el autor solo indica que es su primer fine-tune y que el resultado está "overcooked", lo que sugiere un ajuste agresivo, probablemente con pocos datos y muchas épocas, que puede haber degradado capacidades generales del modelo base. No se especifica el número de tokens de ajuste, la composición del dataset, si se usó RLHF, DPO o simplemente SFT, ni si se aplicaron técnicas como LoRA. Tampoco hay información sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas del fine-tune en la model card.
-- Se desconoce si conserva las capacidades del modelo base en generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
-- No se especifican los idiomas soportados ni el rendimiento multilingue.
-- No se indica si dispone de modo de pensamiento (thinking mode), vision, audio u otras capacidades especiales.
-- No se ha publicado ninguna evaluacion cualitativa ni ejemplo de uso.
+- Generación de texto conversacional: el tag `conversational` indica que está orientado a diálogo, aunque sin evaluación publicada.
+- Herencia parcial de las capacidades de Qwen3: razonamiento, código y matemáticas podrían estar presentes, pero el sobrentrenamiento puede haberlas degradado.
+- Soporte de tool calling / function calling: no confirmado; depende de si el fine-tune preservó las capacidades del base.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: no disponibles; el modelo base Qwen3 es multilingüe, pero el ajuste puede haber sesgado la distribución lingüística.
+- Modo thinking: no disponible; no se menciona en la model card.
+- Contenido para adultos: la etiqueta `not-for-all-audiences` sugiere que el ajuste está orientado a este tipo de contenido.
 
 ## Casos de uso
 
-- Exploracion de fine-tunes comunitarios: el modelo puede servir como caso de estudio de como se publican ajustes sin documentacion, util para quienes investigan practicas de publicacion en Hugging Face.
-- Reproduccion de experimentos de ajuste fino: un investigador podria descargarlo para inspeccionar los pesos y comparar con el modelo base, siempre que la licencia zlib y la disponibilidad del repositorio lo permitan.
-- Pruebas de robustez frente a model cards incompletas: util para disenar metodologias de evaluacion automatica de modelos con documentacion escasa.
-- Analisis de linaje de modelos: permite rastrear la genealogia de fine-tunes derivados de la familia Qwen y estudiar patrones de reutilizacion.
-- Docencia sobre buenas practicas de publicacion: sirve como ejemplo negativo de model card minimalista frente a estandares como los propuestos por Model Cards for Model Reporting.
-- Evaluacion de riesgos en modelos no documentados: util para equipos de gobernanza que necesiten ejemplos de modelos que no deberian desplegarse en produccion sin auditoria previa.
+- Experimentación con fine-tunes de Qwen3 en local: sirve para probar el flujo de descarga, carga en llama.cpp u Ollama y evaluación cualitativa de un ajuste comunitario sin documentación.
+- Investigación sobre sobrentrenamiento: útil como caso de estudio de un modelo "overcooked" para analizar degradación de capacidades frente al base.
+- Generación de texto creativo para adultos: el tag `not-for-all-audiences` y el nombre sugieren este uso, siempre con las advertencias legales y éticas correspondientes.
+- Pruebas de cuantización GGUF: al estar distribuido en este formato, permite comparar distintas cuantizaciones sobre un mismo checkpoint.
+- Docencia sobre riesgos de fine-tunes sin evaluación: ejemplo práctico de por qué conviene publicar model cards completas y benchmarks.
+- Prototipado interno no crítico: para demos locales donde no se requiera fiabilidad ni cumplimiento normativo, con revisión humana obligatoria.
+
+No se recomienda su uso en atención al cliente, generación de código en producción, pipelines de CI/CD ni entornos regulados, dada la ausencia de evaluación y la advertencia del propio autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano del modelo base (27 000 millones de parametros), en precision FP16 serian necesarios aproximadamente 54 GB de VRAM solo para los pesos, y en cuantizacion de 4 bits alrededor de 14-16 GB, pero estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible. Por tamano, un modelo de 27B en FP16 requeriria GPU de clase A100 80 GB, H100 80 GB o multiples GPU menores; en cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB, pero no hay verificacion.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no disponible. No se especifica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: un modelo de ~27B en GGUF requiere aproximadamente 16-18 GB en cuantización Q4_K_M, 20-22 GB en Q5_K_M y 26-30 GB en Q8_0, además del espacio para el contexto KV.
+- GPU recomendadas: RTX 4090 (24 GB) puede ejecutar cuantizaciones Q4 y Q5; para Q8 o contexto largo se recomienda A100 40/80 GB, H100 o RTX 6000 Ada.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4/Q5; en GPUs de 16 GB solo con cuantizaciones más agresivas (Q3) y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp; vLLM y TGI requerirían convertir el GGUF a safetensors, no disponible en el repo.
+- Latencia y throughput estimados: no disponibles; dependerán de la GPU y la cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Honeydick-Fuckbungalow | 27B (segun identificador del base) | no disponible | zlib | Hugging Face, 0 descargas | Minima (dos frases) |
-| Qwen/Qwen3.8-27B (modelo base) | 27B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | No consultada en esta busqueda |
-| Otros fine-tunes comunitarios de Qwen | Variable | Variable | Variable | Hugging Face | Variable |
+| Honeydick-Fuckbungalow | ~26,9B | No disponible | GGUF | zlib | Hugging Face (101 descargas) |
+| Qwen/Qwen3.8-27B (base) | ~27B | No disponible en la informacion | safetensors y otros | Segun Qwen | Hugging Face |
+| Fine-tunes comunitarios de Qwen3 en GGUF | ~27B | Variable | GGUF | Variable | Hugging Face |
 
-No se dispone de informacion suficiente para establecer una comparativa tecnica rigurosa con alternativas de la misma categoria. La comparacion con el modelo base se limita al linaje declarado, sin datos de rendimiento diferencial.
+La comparación con el modelo base es la más relevante: el fine-tune no documenta mejoras medibles y el propio autor lo califica de sobrentrenado, por lo que en la mayoría de tareas generales el base probablemente rinda mejor. No se dispone de datos de benchmarks para comparar con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay informacion sobre dataset, metodo de entrenamiento, hiperparametros ni evaluacion.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluacion publicada.
-- Sesgos desconocidos: al no documentarse la composicion del dataset de ajuste, no es posible evaluar sesgos de genero, raza, idioma o ideologia.
-- Idiomas soportados no especificados: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Licencia zlib: permisiva y compatible con uso comercial, pero el autor no ofrece garantias sobre el modelo ni sobre los datos de entrenamiento, lo que traslada todo el riesgo legal al usuario.
-- El autor advierte de que el modelo podria ser eliminado en cualquier momento, lo que compromete la reproducibilidad y la continuidad de cualquier proyecto que dependa de el.
-- Cero descargas y cero likes: no existe validacion por parte de la comunidad.
-- No apto para produccion sin una auditoria exhaustiva previa que incluya evaluacion de sesgos, seguridad y calidad.
-- El nombre del repositorio contiene terminos malsonantes que pueden incumplir politicas de aceptabilidad en entornos corporativos o educativos.
+- Modelo sin evaluación publicada: no hay benchmarks, por lo que su calidad real es desconocida.
+- Sobrentrenamiento declarado por el autor ("quite overcooked"): riesgo alto de degradación de capacidades generales, repeticiones y pérdida de coherencia.
+- Riesgo de alucinación: no medido; en fine-tunes agresivos suele aumentar.
+- Contenido para adultos (`not-for-all-audiences`): no apto para menores ni para entornos laborales sin filtrado.
+- Idiomas soportados no documentados: el ajuste puede haber reducido el multilingüismo del base.
+- Licencia zlib: permisiva, pero no exime de cumplir las condiciones del modelo base Qwen3.8-27B, que deben verificarse por separado.
+- El autor advierte que puede eliminar el repositorio: riesgo de desaparición del modelo.
+- No apto para producción, entornos regulados ni aplicaciones críticas sin revisión humana y auditoría previa.
+- Nombre del repositorio explícito: puede generar problemas en filtros corporativos o de cumplimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bigfat/Honeydick-Fuckbungalow
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Perfil del autor: https://huggingface.co/bigfat

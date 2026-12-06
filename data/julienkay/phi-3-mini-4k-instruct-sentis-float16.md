@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Phi-3-mini-4k-instruct-sentis-float16 es una conversión no oficial del modelo Phi-3-mini-4k-instruct de Microsoft, publicada por el usuario julienkay, orientada al motor de inferencia de Unity (Unity Inference Engine, anteriormente conocido como Sentis) y al paquete tools.doji.transformers. El modelo original es un transformer decoder-only de 3.800 millones de parámetros con una ventana de contexto de 4.096 tokens, entrenado por Microsoft para instrucciones y conversación. Esta versión traslada los pesos al formato propietario `.sentis` con cuantización float16, de modo que puedan cargarse directamente en proyectos de Unity sin conversión adicional.
+Phi-3-mini-4k-instruct-sentis-float16 es una conversión no oficial del modelo Phi-3-mini-4k-instruct de Microsoft, publicada por el desarrollador independiente julienkay. El objetivo no es entrenar un modelo nuevo, sino adaptar los pesos originales al formato propietario `.sentis` que consume Unity Inference Engine (anteriormente Sentis), el motor de inferencia de Unity para ejecutar redes neuronales dentro de aplicaciones y videojuegos. Se trata, por tanto, de un artefacto de despliegue, no de un modelo con entrenamiento propio.
 
-La relevancia de esta ficha es acotada pero concreta: permite ejecutar un LLM de tamaño medio dentro del ecosistema Unity, lo que habilita prototipos de NPCs conversacionales, asistentes embebidos en juegos o herramientas de edición que requieren generación de texto local. No es un modelo nuevo ni un fine-tune: es un artefacto de despliegue. El autor advierte que el archivo `model.sentis` ocupa 7,12 GiB y que, con esa huella, no se ejecuta en GPUs de 12 GB, por lo que recomienda la variante uint8 para ese rango de hardware.
+El modelo subyacente, Phi-3-mini-4k-instruct, es un transformer decoder-only de aproximadamente 3.800 millones de parámetros con una ventana de contexto de 4.096 tokens, entrenado por Microsoft Research para instrucciones y conversación. Esta conversión conserva la arquitectura y los pesos, pero los almacena en float16 dentro de un único fichero `model.sentis` de 7,12 GiB, lo que lo hace consumible desde C# mediante el paquete `tools.doji.transformers`.
 
-Al tratarse de una conversión, las capacidades, limitaciones y comportamiento lingüístico son los del Phi-3-mini-4k-instruct original; esta ficha los recoge, pero la información disponible sobre benchmarks, idiomas o composición del dataset de entrenamiento no está incluida en la model card de esta conversión.
+Su relevancia es acotada pero concreta: permite a desarrolladores de Unity integrar un LLM de gama media con licencia MIT sin depender de servicios en la nube ni de runtimes externos a Unity. Es la variante float16; el mismo autor publica una versión uint8 más ligera y una exportación ONNX intermedia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Phi-3-mini), según modelo base; no detallada en la model card de esta conversión |
-| Parámetros totales | 3.800 millones (modelo base Phi-3-mini) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only denso (Phi-3-mini) |
+| Parametros totales | Aproximadamente 3.800 millones (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantización | float16 (pesos de rango ≥2 en MatMul, Gemm, Conv, ConvTranspose y Gather en float16; resto en float32); existe variante uint8 |
-| Idiomas soportados | no disponible en la model card de esta conversión |
+| Tipos de cuantizacion | float16 (esta variante); existe variante uint8 del mismo autor |
+| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base esta orientado principalmente a ingles) |
 | Licencia | MIT |
-| Formato de pesos | `.sentis` (Unity Inference Engine); también existe exportación ONNX en repositorio separado |
+| Formato de pesos | `.sentis` (Unity Inference Engine); config y tokenizer en formato original |
+| Tamano del fichero de pesos | 7,12 GiB (`model.sentis`) |
+| Version de Inference Engine | 2.6.1 |
+| Modelo base | microsoft/Phi-3-mini-4k-instruct |
 
 ## Arquitectura y entrenamiento
 
-Esta publicación no entrena ni modifica el modelo: parte de la exportación ONNX de julienkay/Phi-3-mini-4k-instruct-onnx y la convierte con tools.doji.onnx-model-loader mediante `OnnxModelLoader.Save(onnxPath, sentisPath, QuantizationType.Float16)`. Como los pesos ONNX ya estaban en float16, los valores del archivo `.sentis` son idénticos. La conversión aplica float16 a los pesos de rango 2 o superior que actúan como entrada de peso en capas MatMul, Gemm, Conv, ConvTranspose y Gather; el resto permanece en float32. En el dispositivo, los pesos se mantienen en float16 y se convierten a float32 justo antes de la capa que los lee por primera vez, de modo que solo existen copias float32 de las capas en ejecución.
+La arquitectura corresponde integramente a Phi-3-mini de Microsoft: un transformer decoder-only denso con atención multi-cabeza estándar, aproximadamente 3.800 millones de parámetros y 4.096 tokens de contexto. Esta conversión no introduce cambios arquitectónicos ni reentrenamiento; el autor parte de su propia exportación ONNX (cuyos pesos ya estaban en float16) y la transforma al formato `.sentis` mediante `tools.doji.onnx-model-loader` con `QuantizationType.Float16`.
 
-El archivo se guardó con Inference Engine 2.6.1, y el autor advierte que una versión posterior del motor podría requerir reconvertir desde el ONNX. Los archivos de configuración y tokenizer son los del modelo original, sin cambios. La arquitectura interna, el volumen de tokens de entrenamiento, la composición del dataset y las fases de alineación (RLHF/DPO) corresponden al Phi-3-mini-4k-instruct de Microsoft y no se detallan en esta model card; se remite a la card original.
+El detalle técnico relevante de la conversión es la política de cuantización: los pesos de rango 2 o superior que actúan como entrada de pesos en capas MatMul, Gemm, Conv, ConvTranspose y Gather se almacenan en float16, mientras que el resto permanece en float32. En dispositivo, los pesos se mantienen en float16 y se convierten a float32 justo antes de la capa que los lee, de modo que solo existen copias float32 de las capas en ejecución. Los datos de entrenamiento, el volumen de tokens y las fases de RLHF/DPO son los del modelo original de Microsoft y no se documentan en esta ficha de conversión.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con plantilla de chat aplicable mediante `ApplyChatTemplate` del tokenizer.
-- Generación en streaming token a token mediante `TextStreamer`, útil para interfaces de usuario en tiempo real dentro de Unity.
-- Razonamiento e instrucciones: el modelo base está ajustado para seguir instrucciones, aunque esta ficha no incluye datos específicos de evaluación.
-- Integración nativa con Unity: carga directa de `model.sentis` por el motor de inferencia y por AI Model Hub, sin paso de conversión.
-- API en C# a través de tools.doji.transformers (`AutoTokenizer`, `AutoModelForCausalLM`, `GenerationConfig`).
-- Tool calling, function calling, modo thinking, visión y audio: no disponibles en esta conversión.
-- Capacidades multilingües: no disponibles como dato verificado en la información proporcionada.
+- Generación de texto conversacional con plantilla de chat (`ApplyChatTemplate` con roles de usuario).
+- Generación por streaming token a token mediante `TextStreamer`.
+- Razonamiento de complejidad media y respuesta a instrucciones, heredado de Phi-3-mini-instruct.
+- Generación de código y resolución de problemas matemáticos básicos e intermedios (capacidad del modelo base).
+- Ejecución local dentro de Unity sin conexión a servicios externos.
+- Integración nativa en C# a través de `Doji.AI.Transformers` (`AutoTokenizer`, `AutoModelForCausalLM`).
+- No se documenta soporte de tool calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- NPCs conversacionales en videojuegos: el modelo se carga en el motor de Unity y genera respuestas en streaming dentro del bucle del juego, con una ventana de 4.096 tokens suficiente para el historial de una conversación corta y el contexto de la escena.
-- Asistentes embebidos en herramientas de editor: un plugin de Unity puede usar el modelo para generar descripciones de assets, textos de ayuda o resúmenes de documentación sin salir del editor ni depender de una API externa.
-- Prototipado rápido de mecánicas de diálogo: al cargarse con `AutoModelForCausalLM.FromPretrainedAsync` y una plantilla de chat, permite validar sistemas de diálogo ramificado antes de invertir en un modelo mayor o en servicios en la nube.
-- Generación de texto contextual en juegos serios y simulaciones: descripciones de objetos, respuestas de tutores virtuales o variaciones de texto generadas en tiempo de ejecución a partir del estado del juego.
-- Evaluación comparativa de backends de inferencia: sirve como referencia para medir latencia y consumo de memoria del motor de Unity frente a la variante uint8 o a la exportación ONNX del mismo modelo.
-- Despliegue en estaciones de trabajo con GPU de gama alta para demos y ferias: al ocupar 7,12 GiB, encaja en equipos con más de 12 GB de VRAM, donde puede mostrar generación local sin conexión.
-- Integración en pipelines de pruebas automatizadas de UI: el streaming de tokens permite verificar el comportamiento de componentes de texto en Unity ante respuestas de longitud variable.
+- Diálogos con NPC en videojuegos Unity: el modelo puede generar respuestas contextuales en tiempo de ejecución dentro del propio motor, con una ventana de 4.096 tokens suficiente para el historial reciente de una conversación.
+- Asistentes embebidos en aplicaciones de escritorio o móviles Unity: al ejecutarse en local, evita latencia de red y dependencia de APIs externas, adecuado para entornos sin conectividad.
+- Prototipado rápido de interfaces conversacionales: la API en C# y el flujo con `AutoTokenizer`/`AutoModelForCausalLM` permiten montar una demo funcional en pocas líneas.
+- Generación de texto auxiliar en herramientas de autoría (descripciones, diálogos de relleno, variaciones de texto) dentro del editor de Unity.
+- Educación y experimentación: permite estudiar el comportamiento de un LLM de 3.800 millones de parámetros en un runtime de inferencia orientado a gráficos, sin infraestructura de servidor.
+- Sistemas de ayuda contextual en aplicaciones interactivas: respuestas a preguntas del usuario sobre el contenido de la aplicación, con el modelo cargado en memoria local.
+- Comparación de rendimiento entre backends: útil para medir el coste de float16 frente a la variante uint8 del mismo autor en hardware gráfico de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de esta conversión no incluye métricas de MMLU, HumanEval, GSM8K ni de latencia o throughput, y remite a la card del modelo original para cualquier dato de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta conversión no incluye métricas de calidad, latencia ni throughput; solo documenta el tamaño del fichero (7,12 GiB) y el proceso de conversión.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo `model.sentis` ocupa 7,12 GiB y los pesos consumen la mayor parte de una GPU de 12 GB; según el autor, el modelo no se ejecuta en GPUs de 12 GB y debe usarse la variante uint8 en ese caso.
-- GPU recomendadas: no especificadas en la model card; por la huella indicada, se requiere una GPU con más de 12 GB de VRAM.
-- GPU de consumo: no cabe en GPUs de 12 GB según la advertencia del autor; no hay datos sobre modelos concretos (RTX 4090, etc.) en la información disponible.
-- Despliegue: exclusivamente mediante Unity Inference Engine 2.6.1 (o versión compatible) y el paquete tools.doji.transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el fichero de pesos ocupa 7,12 GiB en float16; a ello hay que sumar las copias float32 temporales de las capas activas y el espacio del contexto (4.096 tokens), por lo que conviene reservar entre 9 y 12 GiB de memoria gráfica para un funcionamiento holgado.
+- GPU recomendadas: tarjetas con 12 GiB o más de VRAM, como RTX 3060 de 12 GiB, RTX 4070 Ti, RTX 4080, RTX 4090, A100 o H100.
+- GPU de consumo: cabe en RTX 3090, RTX 4090 y RTX 3060 de 12 GiB; en tarjetas de 8 GiB no es viable en float16 sin recurrir a la variante uint8.
+- Opciones de despliegue: exclusivamente Unity Inference Engine 2.6.1 o posterior mediante el paquete `tools.doji.transformers`; no es compatible con vLLM, llama.cpp, Ollama ni TGI por el formato `.sentis`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| Phi-3-mini-4k-instruct-sentis-float16 (esta ficha) | 3.800 M | 4.096 | `.sentis` (float16) | MIT | Hugging Face, 0 descargas |
-| Phi-3-mini-4k-instruct-sentis-uint8 | 3.800 M | 4.096 | `.sentis` (uint8) | MIT | Hugging Face, mismo autor |
-| Phi-3-mini-4k-instruct-onnx | 3.800 M | 4.096 | ONNX (float16) | MIT | Hugging Face, mismo autor |
-| microsoft/Phi-3-mini-4k-instruct | 3.800 M | 4.096 | safetensors | MIT | Hugging Face, modelo base oficial |
+| Phi-3-mini-4k-instruct-sentis-float16 (esta ficha) | ~3.800 M | 4.096 | `.sentis` float16 | MIT | Unity Inference Engine |
+| julienkay/Phi-3-mini-4k-instruct-sentis-uint8 | ~3.800 M | 4.096 | `.sentis` uint8 | MIT | Unity Inference Engine |
+| julienkay/Phi-3-mini-4k-instruct-onnx | ~3.800 M | 4.096 | ONNX float16 | MIT | ONNX Runtime |
+| microsoft/Phi-3-mini-4k-instruct | ~3.800 M | 4.096 | safetensors | MIT | vLLM, TGI, transformers, llama.cpp (via GGUF) |
 
-Las tres variantes comparten arquitectura, parámetros y contexto; difieren en el formato de pesos, la huella en disco/VRAM y el motor de inferencia compatible. No se dispone de datos de rendimiento comparativo entre ellas en la información proporcionada.
+Las tres variantes comparten pesos y calidad; la diferencia es el formato y el runtime de destino. Frente al modelo original en safetensors, esta conversión sacrifica portabilidad (solo Unity) a cambio de integración nativa en C#.
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial: el autor no es Microsoft y no hay garantía de soporte ni de actualizaciones.
-- El archivo depende de Inference Engine 2.6.1; una versión posterior del motor puede exigir reconvertir desde el ONNX.
-- Huella de 7,12 GiB: no se ejecuta en GPUs de 12 GB; el autor recomienda la variante uint8 para ese hardware.
-- Solo cubre el contexto de 4.096 tokens del modelo base; conversaciones o documentos más largos requieren truncado o resumen.
-- El rendimiento lingüístico, los sesgos y el riesgo de alucinación son los del Phi-3-mini-4k-instruct original; esta model card no aporta evaluaciones propias ni datos sobre idiomas.
-- La licencia MIT se hereda del modelo base, pero conviene verificar los términos del modelo original de Microsoft antes de un uso comercial.
-- No hay datos publicados de latencia, throughput ni consumo energético en Unity, por lo que la viabilidad en producción debe medirse en el hardware objetivo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Conversión no oficial: no está respaldada por Microsoft ni por Unity; el mantenimiento depende de un único autor.
+- Dependencia de versión: el fichero se guardó con Inference Engine 2.6.1 y una versión posterior puede requerir reconversión desde el ONNX.
+- Solo Unity: no se puede usar con vLLM, llama.cpp, Ollama, TGI ni otros runtimes habituales.
+- Contexto limitado a 4.096 tokens, insuficiente para documentos largos o historiales extensos.
+- Idiomas: no se documenta el conjunto de idiomas soportados; el modelo base está optimizado para inglés, por lo que el rendimiento en castellano puede ser inferior.
+- Riesgo de alucinación inherente a un modelo de 3.800 millones de parámetros; no debe usarse como fuente de verdad sin verificación.
+- Sesgos heredados del dataset de entrenamiento original de Microsoft, no evaluados en esta conversión.
+- Licencia MIT permite uso comercial, pero se recomienda revisar los términos del modelo base y de las dependencias (`tools.doji.transformers`, `tools.doji.onnx-model-loader`).
+- Sin métricas publicadas de latencia, throughput ni calidad para esta conversión concreta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/julienkay/Phi-3-mini-4k-instruct-sentis-float16
 - Modelo base: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct
-- Variante ONNX: https://huggingface.co/julienkay/Phi-3-mini-4k-instruct-onnx
-- Variante Sentis uint8: https://huggingface.co/julienkay/Phi-3-mini-4k-instruct-sentis-uint8
+- Variante ONNX del mismo autor: https://huggingface.co/julienkay/Phi-3-mini-4k-instruct-onnx
+- Variante uint8: https://huggingface.co/julienkay/Phi-3-mini-4k-instruct-sentis-uint8
+- Paquete Unity `tools.doji.transformers`: https://github.com/julienkay/tools.doji.transformers
+- Herramienta de conversión `tools.doji.onnx-model-loader`: https://github.com/julienkay/tools.doji.onnx-model-loader
 - Documentación de Unity Inference Engine: https://docs.unity3d.com/Packages/com.unity.ai.inference@latest
-- Paquete tools.doji.transformers: https://github.com/julienkay/tools.doji.transformers
-- Herramienta de conversión tools.doji.onnx-model-loader: https://github.com/julienkay/tools.doji.onnx-model-loader

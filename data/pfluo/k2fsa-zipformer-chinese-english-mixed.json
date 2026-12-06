@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "pfluo/k2fsa-zipformer-chinese-english-mixed",
+  "slug": "pfluo-k2fsa-zipformer-chinese-english-mixed",
+  "author": "pfluo",
+  "url": "https://huggingface.co/pfluo/k2fsa-zipformer-chinese-english-mixed",
+  "created_at": "2023-01-13T02:50:43.000Z",
+  "updated_at": "2026-12-06T02:55:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 15,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5985759937,
+  "storage_human": "6.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

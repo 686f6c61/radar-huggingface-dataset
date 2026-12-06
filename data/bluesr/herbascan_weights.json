@@ -5,7 +5,7 @@
   "author": "BlueSR",
   "url": "https://huggingface.co/BlueSR/HerbaScan_Weights",
   "created_at": "2026-08-10T00:36:27.000Z",
-  "updated_at": "2026-11-24T01:37:37.000Z",
+  "updated_at": "2026-11-30T06:07:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,12 +22,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 1524,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",
-  "storage_bytes": 79855750181,
-  "storage_human": "79.9 GB",
+  "storage_bytes": 86637639040,
+  "storage_human": "86.6 GB",
   "context_length": 32768,
   "base_model": null,
   "formats": [
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "BlueSR/HerbaScan_Weights · Hugging Face",
-      "url": "https://huggingface.co/BlueSR/HerbaScan_Weights",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "BlueSR/HerbaScan_Weights at main - Hugging Face",
-      "url": "https://huggingface.co/BlueSR/HerbaScan_Weights/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "HerbaScan_Weights: Model Details, Context & Pricing | Essa Mamdani",
-      "url": "https://essamamdani.com/ai-models/hf-bluesr-herbascan-weights",
-      "snippet": "Model card indexed from Hugging Face. Specs: sourced from Hugging Face. Compare HerbaScan_Weights&#x27;s parameters, context window, pricing and benchmarks against o"
-    },
-    {
-      "title": "GitHub - Karthikgowda-web/HerbalHeal-AI",
-      "url": "https://github.com/Karthikgowda-web/HerbalHeal-AI",
-      "snippet": "HerbaScan is a high-performance, full-stack application designed to bridge the gap between ancient Ayurvedic knowledge and modern digital accessibility. Utilizing a custom-trained MobileNetV2 CNN model, it identifies over 40 species of medicinal plants with high precision and delivers trilingual (EN, HI, KN) traditional remedy intelligence."
-    },
-    {
-      "title": "GitHub - Egabrielaladen/HerbaScan: AUTOMATIC RECOGNITION OF MEDICINAL ...",
-      "url": "https://github.com/Egabrielaladen/HerbaScan",
-      "snippet": "# Purpose The app addresses the challenge of recognizing medicinal plants for respiratory diseases, particularly for individuals with limited knowledge of traditional remedies. By utilizing AI and machine learning, HerbaScan aims to bridge the gap between traditional practices and contemporary healthcare."
-    }
-  ]
+  "sources": []
 }

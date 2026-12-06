@@ -2,104 +2,103 @@
 
 ## Resumen
 
-HW1 HC3 Detector es un clasificador binario de texto en inglés desarrollado por el usuario BiboyQG como entrega de la asignatura CS546. Se trata de un ajuste fino (fine-tuning) completo del encoder `sentence-transformers/all-MiniLM-L6-v2` sobre el corpus HC3 (Hello-SimpleAI/HC3), y su tarea es distinguir si una respuesta fue escrita por una persona (etiqueta 0) o generada por ChatGPT (etiqueta 1). El modelo tiene 22.713.986 parámetros y un peso en disco de aproximadamente 0,1 GB, por lo que es muy ligero.
+El modelo `BiboyQG/hw1-hc3-detector` es un clasificador binario de texto en ingles desarrollado por el usuario BiboyQG como parte de la asignatura CS546. Se trata de un fine-tuning del modelo de embeddings `sentence-transformers/all-MiniLM-L6-v2` sobre el corpus HC3 (Hello-SimpleAI/HC3), con el objetivo de distinguir respuestas escritas por humanos de respuestas generadas por ChatGPT. La tarea es, por tanto, deteccion de texto generado por IA en un dominio acotado: pares pregunta-respuesta en ingles.
 
-El problema que aborda es la detección de texto generado por IA en el dominio concreto de respuestas a preguntas, un área relevante para la curación de datasets, la investigación sobre procedencia de contenido y la evaluación de la calidad de corpus sintéticos. Su relevancia es sobre todo metodológica y educativa: proporciona una referencia reproducible con particiones train/validation/test disjuntas por pregunta (37.334 / 4.666 / 4.668 ejemplos) y métricas verificables.
+Arquitectonicamente es un transformer encoder de tipo BERT con 22,7 millones de parametros, una longitud maxima de entrada de 256 tokens y una cabeza de clasificacion de dos clases (0 = humano, 1 = ChatGPT). No es un modelo generativo: solo emite una etiqueta y su probabilidad asociada. Su relevancia es fundamentalmente educativa y metodologica, ya que documenta de forma reproducible el proceso de fine-tuning, la particion de datos y las metricas obtenidas, pero no esta validado frente a modelos de lenguaje actuales ni en otros idiomas o dominios.
 
-Arquitectónicamente es un transformer encoder de 6 capas heredado del modelo base, con una cabeza de clasificación de secuencias. No es un modelo generativo ni un modelo de razonamiento: únicamente emite una decisión de clasificación sobre los primeros 256 tokens del texto de entrada.
+El modelo acumula 101 descargas y no tiene likes en el momento de la consulta. Su licencia Apache 2.0 permite uso comercial, aunque el propio autor advierte de que se trata de un clasificador educativo evaluado sobre un benchmark historico y equilibrado, y que no debe usarse como evidencia fiable de que un estudiante haya empleado IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (familia BERT, MiniLM-L6) con cabeza de clasificacion de secuencias |
+| Arquitectura | Transformer encoder tipo BERT (MiniLM), con cabeza de clasificacion binaria |
 | Parametros totales | 22.713.986 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 256 tokens (longitud maxima empleada en el entrenamiento; el modelo base esta configurado para 256) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en precision completa; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (truncado en entrenamiento e inferencia) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `sentence-transformers/all-MiniLM-L6-v2` (revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`) y anade una cabeza de clasificacion binaria. En el ajuste fino se actualizaron todos los parametros del transformer con AdamW (learning rate 2e-05, weight decay 0.01), batch size 32, longitud maxima de 256 tokens, 5 epocas completas y semilla 42. El entrenamiento se ejecuto en dispositivo MPS con PyTorch 2.8.0, Transformers 4.57.1, SentenceTransformers 5.1.2, Datasets 4.1.1 y scikit-learn 1.7.2. La perdida media por batch registrada fue de 0,022178 y la validacion se monitorizo tras cada epoca; el artefacto subido corresponde a la quinta y ultima epoca, sin usar el conjunto de test para seleccionar checkpoint ni hiperparametros.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2` (revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`), un encoder MiniLM de 6 capas y 22,7 millones de parametros disenado originalmente para generar embeddings de frases. Sobre esa base se anade una cabeza de clasificacion y se ajustan todos los parametros del transformer, no solo la cabeza. La entrada es unicamente el texto de la respuesta, truncado a 256 tokens, sin incluir la pregunta.
 
-Los datos provienen de la revision inglesa del corpus HC3 (`4d0ff18143b5a7e1b1e79beb540c04549d1e59d3`), tomando la primera respuesta no vacia de cada clase por pregunta. La preparacion excluye preguntas vacias, pares de respuesta ausentes o identicos y preguntas repetidas. La particion se realizo sobre preguntas normalizadas en proporcion 80/10/10 con semilla 42 antes de aplanar las respuestas, garantizando que ninguna pregunta aparece en mas de un split. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, dado que no es un modelo generativo.
+El entrenamiento se realizo sobre la revision `4d0ff18143b5a7e1b1e79beb540c04549d1e59d3` del dataset HC3 en ingles, tomando la primera respuesta no vacia de cada clase por pregunta. El preprocesado excluye preguntas vacias, pares de respuesta identicos o ausentes y preguntas repetidas; las preguntas normalizadas se dividen 80/10/10 con semilla 42 antes de aplanar las respuestas, garantizando que ninguna pregunta aparece en mas de un split. Los tamanos resultantes son 37.334 ejemplos de entrenamiento, 4.666 de validacion y 4.668 de test. Se uso AdamW con learning rate 2e-05, weight decay 0.01, batch size 32, longitud maxima 256 y 5 epocas completas con semilla 42. La perdida media de entrenamiento por batch fue 0.022800. El entorno fue PyTorch 2.8.0, Transformers 4.57.1, SentenceTransformers 5.1.2, Datasets 4.1.1 y scikit-learn 1.7.2 sobre dispositivo MPS. El checkpoint subido corresponde a la quinta epoca; el conjunto de test no se uso para seleccionar checkpoints ni hiperparametros.
 
 ## Capacidades
 
-- Clasificacion binaria de texto en ingles: devuelve etiqueta 0 (humano) o 1 (ChatGPT) sobre el contenido de una respuesta.
-- Deteccion de texto generado por IA en el dominio especifico de respuestas a preguntas del corpus HC3.
-- Procesamiento de entradas de hasta 256 tokens, con truncado del resto.
-- Ejecucion en CPU y en GPU de gama baja gracias a sus 22,7 millones de parametros.
-- Integracion con la libreria transformers como pipeline de `text-classification`.
-- Compatibilidad declarada con text-embeddings-inference y con endpoints (etiqueta `endpoints_compatible`).
-- No dispone de tool calling, function calling, soporte de agentes, capacidades multimodales ni modo de razonamiento extendido.
-- No soporta otros idiomas distintos del ingles ni otros dominios fuera del evaluado.
+- Clasificacion binaria de texto en ingles: distingue respuestas humanas (etiqueta 0) de respuestas generadas por ChatGPT (etiqueta 1).
+- Deteccion de texto generado por IA en el dominio de pares pregunta-respuesta de HC3.
+- Salida de probabilidad asociada a cada clase, util para umbralizar decisiones.
+- Entrada limitada a 256 tokens; el texto mas largo se trunca.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No esta disenado para agentes ni razonamiento multi-paso.
+- Multilingue: no; solo ingles.
+- No dispone de modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Curación de datasets de instrucciones: filtrar pares pregunta-respuesta de origen sintetico antes de usar un corpus para entrenamiento, aprovechando que el modelo fue entrenado especificamente sobre el esquema de respuestas del corpus HC3.
-- Auditoria de corpus historicos de PLN: replicar el experimento de deteccion de Guo et al. (2023) sobre la revision inglesa de HC3 con una particion reproducible por pregunta y semilla 42.
-- Triage en revision academica: marcar respuestas sospechosas de generacion automatica para revision humana posterior, siempre como senal auxiliar y nunca como prueba concluyente.
-- Control de calidad en plataformas de contenido colaborativo: detectar respuestas de aspecto sintetico en foros de preguntas y respuestas en ingles para priorizar moderacion manual.
-- Investigacion sobre sesgos de detectores: usar las matrices de confusion publicadas (2265/69/0/2334 en el modelo ajustado) como punto de partida para estudiar falsos positivos en texto humano.
-- Docencia y practicas de ingenieria de machine learning: servir como ejemplo reproducible de ajuste fino completo sobre un encoder pequeno, con particionado a nivel de pregunta para evitar filtraciones.
-- Benchmark interno de tecnicas de clasificacion: comparar el ajuste fino completo frente a la linea base de embeddings congelados mas regresion logistica sobre el mismo split.
+- Analisis forense de respuestas en ingles: dado un par pregunta-respuesta de un corpus tipo HC3, el modelo devuelve la probabilidad de que la respuesta proceda de ChatGPT, lo que permite priorizar revisiones manuales en estudios de deteccion.
+- Investigacion academica sobre deteccion de texto generado: sirve como linea base reproducible (fine-tuning completo frente a embeddings congelados mas regresion logistica) para comparar estrategias de clasificacion en el mismo dataset.
+- Docencia y practicas de NLP: el modelo documenta de forma completa el pipeline de preparacion, particion y evaluacion, por lo que es util como ejemplo de referencia en asignaturas de aprendizaje automatico.
+- Filtrado de datos sinteticos en ingles: en un pipeline de curacion de corpus, puede usarse como primer filtro para marcar respuestas sospechosas de ser generadas por ChatGPT antes de una revision mas costosa.
+- Auditoria de calidad de datasets: permite estimar la proporcion de respuestas con estilo de ChatGPT en un subconjunto de HC3 o en corpus con distribucion similar, siempre con validacion humana posterior.
+- Experimentos de calibracion y umbralizacion: al devolver probabilidades, es adecuado para estudiar el efecto del umbral de decision sobre falsos positivos y falsos negativos en tareas de deteccion binaria.
+- Evaluacion comparativa de encoders pequenos: con 22,7 millones de parametros y 0,2 GB de repositorio, sirve para medir cuanto rendimiento se obtiene con un encoder MiniLM frente a modelos mayores en clasificacion de texto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos sobre el conjunto de test de 4.668 ejemplos:
+Resultados medidos por el autor sobre el conjunto de test (4.668 ejemplos):
 
-| Modelo | Exactitud en test | Precision macro | Recall macro | F1 macro |
+| Modelo | Test accuracy | Macro precision | Macro recall | Macro F1 |
 |---|---:|---:|---:|---:|
 | Embeddings congelados + regresion logistica | 0,844901 | 0,845073 | 0,844901 | 0,844882 |
-| Clasificador ajustado (este modelo) | 0,985219 | 0,985643 | 0,985219 | 0,985215 |
+| Clasificador fine-tuned | 0,991003 | 0,991162 | 0,991003 | 0,991002 |
 
 Matrices de confusion (filas = etiqueta real, columnas = etiqueta predicha; humano, ChatGPT):
 
 | Modelo | Matriz |
 |---|---|
-| Linea base | [[1946, 388], [336, 1998]] |
-| Ajustado | [[2265, 69], [0, 2334]] |
+| Baseline | `[[1946, 388], [336, 1998]]` |
+| Fine-tuned | `[[2292, 42], [0, 2334]]` |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible, algo esperable al tratarse de un clasificador y no de un modelo generativo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 90 MB en FP32 y unos 45 MB en FP16 para los 22,7 millones de parametros, mas el overhead del runtime. Cabe con holgura en cualquier GPU con 1 GB o mas de memoria.
-- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una NVIDIA T4, GTX 1650, RTX 3060 o superior es mas que suficiente. Tambien funciona en Apple Silicon mediante MPS, que es el dispositivo usado en el entrenamiento.
-- Inferencia en CPU: viable sin GPU dedicada, dado el tamano del modelo y la longitud maxima de 256 tokens.
-- Despliegue: pipeline de `transformers` para `text-classification`; la model card declara compatibilidad con text-embeddings-inference y con endpoints. No se documentan configuraciones para vLLM, llama.cpp u Ollama, y el formato safetensors no es directamente utilizable por llama.cpp sin conversion adicional (no disponible en el repositorio).
-- Latencia y throughput: no disponibles. No se publican mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 22,7 millones de parametros; el repositorio completo ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entreno en dispositivo MPS (Apple Silicon). No se requiere A100 ni H100.
+- Cabe en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: transformers con `pipeline("text-classification")`, Text Embeddings Inference (el modelo esta marcado como compatible con endpoints), y servidores de inferencia basados en transformers. No se documentan variantes GGUF para llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hw1-hc3-detector (BiboyQG) | 22.713.986 | 256 tokens | F1 macro 0,985215 en HC3 test | apache-2.0 | Hugging Face, 0 descargas |
-| Embeddings congelados de all-MiniLM-L6-v2 + regresion logistica | 22.713.986 (encoder compartido) | 256 tokens | F1 macro 0,844882 en HC3 test | apache-2.0 | reproduccion descrita en la model card |
-| Otros detectores de texto generado por IA (por ejemplo variantes basadas en RoBERTa o DeBERTa) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| BiboyQG/hw1-hc3-detector | 22,7 M | 256 tokens | Clasificacion binaria humano/ChatGPT en HC3 | Apache 2.0 | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 (base) | 22,7 M | 256 tokens | Embeddings de frases | Apache 2.0 | Hugging Face |
+| Clasificador de referencia del paper HC3 (Guo et al., 2023) | no disponible | no disponible | Deteccion de texto generado | no disponible | Paper |
 
-El unico punto de comparacion con datos medidos en el mismo conjunto de test es la linea base de embeddings congelados descrita por el propio autor; cualquier comparacion con detectores comerciales o academicos externos carece de datos verificables en la informacion disponible.
+No se dispone de datos comparativos de rendimiento frente a otros detectores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Se trata de un clasificador educativo evaluado sobre un benchmark historico y balanceado (HC3); el propio autor advierte que puede haber aprendido senales especificas del dataset, de la fuente o de la longitud de los textos.
-- No esta validado frente a modelos de lenguaje actuales, otras lenguas ni otros dominios, por lo que su exactitud fuera de HC3 es desconocida.
-- Puede producir falsos positivos: la matriz de confusion del modelo ajustado muestra 69 respuestas humanas clasificadas como ChatGPT.
-- No debe usarse como evidencia fiable de que un estudiante haya empleado IA. La model card lo indica de forma explicita.
-- Solo procesa ingles y trunca las entradas a 256 tokens, de modo que la informacion mas alla de ese limite se descarta.
-- La tarea es binaria (humano frente a ChatGPT) y no cubre otros generadores, por lo que la clase "IA" esta definida por un unico modelo y una unica version del corpus.
-- Licencia apache-2.0, que permite uso comercial y modificacion, pero el modelo base `sentence-transformers/all-MiniLM-L6-v2` tambien se distribuye bajo apache-2.0, sin restricciones adicionales conocidas.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validacion independiente por parte de la comunidad.
-- La fecha de publicacion indicada (2026-09-17) y el contexto de la asignatura sugieren que es un artefacto academico sin mantenimiento previsto.
+- El propio autor indica que es un clasificador educativo evaluado sobre un benchmark historico y equilibrado (HC3), y que puede aprender senales de estilo, fuente o longitud especificas del dataset.
+- No esta validado frente a modelos de lenguaje actuales, otros idiomas ni otros dominios; su generalizacion fuera de HC3 en ingles es incierta.
+- Puede producir falsos positivos y no debe usarse como evidencia fiable de que un estudiante haya utilizado IA.
+- La matriz de confusion muestra 42 falsos positivos (humanos clasificados como ChatGPT) y 0 falsos negativos en el test, lo que sugiere un comportamiento muy ajustado al dataset y posible sobreajuste a sus caracteristicas.
+- Entrada truncada a 256 tokens: respuestas mas largas pierden informacion.
+- Solo admite ingles.
+- La licencia Apache 2.0 permite uso comercial, pero las limitaciones tecnicas y la falta de validacion desaconsejan su uso en produccion sin evaluacion propia.
+- No se documentan sesgos especificos mas alla de los derivados del corpus HC3.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BiboyQG/hw1-hc3-detector
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Dataset: https://huggingface.co/datasets/Hello-SimpleAI/HC3
-- Paper del corpus HC3 (Guo et al., 2023): https://arxiv.org/abs/2301.07597
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo, al dataset ni al paper; los resultados devueltos corresponden a sitios de prevision meteorologica y no guardan relacion con esta ficha.
+- Dataset HC3: https://huggingface.co/datasets/Hello-SimpleAI/HC3
+- Paper de referencia (Guo et al., 2023): https://arxiv.org/abs/2301.07597

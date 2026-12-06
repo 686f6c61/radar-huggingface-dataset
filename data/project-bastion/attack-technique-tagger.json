@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 105,
+  "downloads_30d": 109,
   "trending_score": 0,
   "parameters": 149643314,
   "parameters_human": "149.6M",
@@ -59,6 +59,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "ATT&CK technique tagging (multi-label",
+      "dataset": "TRAM2 test (26 reports",
+      "metric": "micro F1",
+      "value": 0.593
+    },
+    {
+      "task": "ATT&CK technique tagging (multi-label",
+      "dataset": "TRAM2 test (26 reports",
+      "metric": "macro F1",
+      "value": 0.537
+    },
+    {
+      "task": "ATT&CK technique tagging (multi-label",
+      "dataset": "TRAM2 test (26 reports",
+      "metric": "any-technique detection F1",
+      "value": 0.73
+    }
+  ],
   "sources": []
 }

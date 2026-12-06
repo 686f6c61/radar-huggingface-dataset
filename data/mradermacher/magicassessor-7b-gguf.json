@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/MagicAssessor-7B-GGUF",
+  "slug": "mradermacher-magicassessor-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/MagicAssessor-7B-GGUF",
+  "created_at": "2025-09-16T08:36:18.000Z",
+  "updated_at": "2026-12-06T02:40:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:wj-inf/MagicAssessor-7B",
+    "base_model:quantized:wj-inf/MagicAssessor-7B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 777,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 70357186176,
+  "storage_human": "70.4 GB",
+  "context_length": 128000,
+  "base_model": "wj-inf/MagicAssessor-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

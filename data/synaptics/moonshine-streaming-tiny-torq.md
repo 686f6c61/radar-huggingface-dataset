@@ -2,86 +2,108 @@
 
 ## Resumen
 
-Moonshine Streaming Tiny es un modelo de reconocimiento automático de voz (ASR) de alta eficiencia diseñado para transcripción en tiempo real, desarrollado originalmente por Useful Sensors y posteriormente compilado por Synaptics para su plataforma de edge computing Torq, orientada a los procesadores Astra SL2600. A diferencia de arquitecturas como Whisper, que procesan audio en bloques fijos de 30 segundos, Moonshine utiliza una arquitectura de longitud variable que solo computa la duración real del habla recibida, reduciendo la latencia y el coste computacional. La versión *tiny* cuenta con 27 millones de parámetros y se basa en Moonshine V2, que incorpora atención de ventana deslizante en el encoder para permitir el streaming de la codificación sin esperar a la señal completa. Este modelo está pensado para ejecutarse en dispositivos de bajo consumo, ofreciendo un factor de tiempo real (RTF) inferior a 1 en el hardware objetivo.
+Synaptics/moonshine-streaming-tiny-torq es una compilación para hardware de borde del modelo de reconocimiento automático del habla (ASR) Moonshine Streaming Tiny, desarrollado originalmente por Useful Sensors. La versión que nos ocupa ha sido empaquetada por Synaptics para su despliegue en los microprocesadores (MPU) de la serie Astra SL2600 mediante el compilador Torq. Se trata, por tanto, de un artefacto de despliegue y no de un modelo entrenado desde cero: hereda la arquitectura y los pesos del modelo base y los adapta al formato ejecutable de Torq.
 
-## Especificaciones tecnicas
+El modelo base, Moonshine Streaming Tiny, emplea una arquitectura encoder-decoder de tipo transformer con atención de ventana deslizante en el encoder (introducida en Moonshine V2, 2026). Esta innovación permite emitir el primer token sin esperar a recibir la totalidad del audio, reduciendo el time-to-first-token (TTFT) y habilitando reconocimiento en tiempo real. Frente a Whisper, que procesa fragmentos fijos de 30 segundos, Moonshine calcula únicamente la duración real del habla recibida, lo que rebaja el coste computacional en audios cortos.
 
-| Parametro | Valor |
+La relevancia de esta ficha reside en su orientación a inferencia local en dispositivos con recursos muy limitados: el modelo tiny cuenta con unos 27 millones de parámetros y el repositorio completo ocupa 0,3 GB. Está pensado para aplicaciones de voz embebidas (asistentes, comandos por voz, transcripción en el dispositivo) donde no es viable enviar audio a la nube. La licencia MIT facilita su integración comercial.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Moonshine (encoder-decoder con atención de ventana deslizante) |
-| Parametros totales | 27 millones (version tiny) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 30 segundos de audio (16 kHz mono) |
-| Tipos de cuantizacion | Ninguna (modelo compilado con Torq) |
-| Idiomas soportados | Ingles (segun la documentacion del modelo original) |
+| Arquitectura | Transformer encoder-decoder con atención de ventana deslizante en el encoder (Moonshine V2) |
+| Parámetros totales | ~27 M (versión tiny del modelo base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | audio de hasta 30 segundos por entrada (ventana de audio, no tokens de texto) |
+| Tipos de cuantización | no disponible; la model card indica "Quantization: None" para el modelo base |
+| Idiomas soportados | inglés (el modelo base se publicó en inglés); no se detallan otros idiomas |
 | Licencia | MIT |
-| Formato de pesos | Modelo compilado para Torq (formato propietario de Synaptics) |
+| Formato de pesos | artefactos compilados para Torq (no safetensors ni GGUF); los ficheros fuente están marcados como "TBD" |
+| Entrada | waveform cruda mono a 16 kHz (array 1D de floats) |
+| Salida | secuencia de token IDs (enteros) |
+| Librería / runtime | torq (compilador Torq v2.1.0) |
+| Plataforma objetivo | Synaptics Astra SL2600 (SL2610) |
+| Tamaño del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Moonshine, un sistema encoder-decoder de longitud variable pensado para ASR en tiempo real. La version V2, sobre la que se basa este modelo, introduce atención de ventana deslizante en el encoder, lo que permite que los frames de audio se codifiquen y se transmitan al decoder de forma incremental, reduciendo el tiempo hasta el primer token (TTFT). El modelo acepta como entrada una forma de onda cruda de 16 kHz mono y produce una secuencia de identificadores de token. No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens utilizados ni el proceso de alineación (RLHF/DPO). La versión compilada en este repositorio ha sido generada con Torq, la herramienta de compilación de Synaptics, y no incluye cuantización adicional.
+El modelo sigue el esquema encoder-decoder de Moonshine. El encoder procesa la waveform de entrada y, gracias a la atención de ventana deslizante incorporada en Moonshine V2, puede ir emitiendo representaciones ("streaming" de frames) hacia el decoder antes de haber consumido todo el audio. El decoder genera la secuencia de tokens de texto de forma autorregresiva. Esta separación permite medir por separado el coste del encoder y del decoder, algo que la model card refleja en sus métricas de RTF.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card del artefacto Torq no detalla el proceso de entrenamiento del modelo base; únicamente describe la arquitectura y las capacidades de streaming. Tampoco se documenta en la información proporcionada ninguna innovación adicional más allá de la atención de ventana deslizante y el procesamiento de audio de longitud variable.
+
+Cabe subrayar que este repositorio no contiene el entrenamiento, sino los artefactos compilados por Torq para ejecutarse en el MPU Astra SL2610. La recompilación es posible siguiendo la documentación del compilador Torq.
 
 ## Capacidades
 
-- Reconocimiento de voz en tiempo real (streaming) con baja latencia gracias a la atención de ventana deslizante en el encoder.
-- Procesamiento de audio crudo a 16 kHz mono, sin necesidad de extracción previa de características.
-- Generación de transcripciones en inglés a partir de la entrada de audio.
-- Eficiencia energética y computacional optimizada para ejecución en hardware edge de bajo consumo (Synaptics Astra SL2600).
-- No incluye capacidades de tool calling, razonamiento multi-paso, visión ni otras modalidades; es exclusivamente un modelo de ASR.
+- Reconocimiento automático del habla (ASR) en inglés sobre audio mono a 16 kHz.
+- Procesamiento de audio de longitud variable de hasta 30 segundos por entrada, sin relleno a ventanas fijas.
+- Streaming de reconocimiento: el encoder emite frames de forma incremental, lo que reduce el TTFT y habilita transcripción en tiempo real.
+- Salida como secuencia de token IDs, apta para post-procesado o decodificación a texto.
+- Inferencia en dispositivo (on-device) sobre MPU de bajo consumo de la familia Astra SL2600.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada distinto de voz ni modo "thinking".
+- Capacidades multilingües: no disponibles; el modelo base se publicó en inglés.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos IoT: el modelo puede activarse y transcribir comandos de voz en tiempo real en altavoces inteligentes o electrodomésticos conectados, gracias a su bajo RTF y su capacidad de streaming.
-- Transcripción en vivo para subtitulado: al procesar audio de forma incremental, es adecuado para generar subtítulos en tiempo real en reuniones, conferencias o retransmisiones, sin esperar a que termine la frase.
-- Control por voz en entornos industriales: integrado en maquinaria o paneles de control, permite dictar órdenes o registrar incidencias sin necesidad de conexión a la nube, manteniendo la privacidad y reduciendo la latencia.
-- Sistemas de dictado portátiles: en dispositivos como grabadoras o wearables, el modelo puede transcribir notas de voz de forma continua, con un consumo energético lo suficientemente bajo para funcionar con batería.
-- Accesibilidad para personas con discapacidad motora: permite interactuar con ordenadores o móviles mediante voz, ofreciendo una respuesta inmediata gracias al streaming.
-- Automatización del hogar: comandos de voz para controlar luces, persianas o termostatos, ejecutados localmente en un MPU Astra SL2600, sin depender de servicios externos.
+- Comandos de voz en dispositivos empotrados: el modelo puede ejecutarse en el propio MPU Astra SL2610 y transcribir órdenes cortas sin conexión a la nube, aprovechando su reducido tamaño (~27 M de parámetros) y su RTF inferior a 1 en la plataforma objetivo.
+- Asistentes de voz locales para electrodomésticos e IoT: la licencia MIT y el despliegue sobre Torq permiten integrar el ASR en productos de consumo con presupuesto de cómputo y energía muy ajustado.
+- Transcripción en tiempo real de reuniones o notas de voz en el dispositivo: la atención de ventana deslizante del encoder permite empezar a emitir texto antes de que termine el audio, mejorando la sensación de inmediatez.
+- Subtitulado en directo de contenido audiovisual corto: al procesar únicamente la duración real del habla, el coste computacional se reduce frente a esquemas de ventana fija de 30 segundos.
+- Preprocesado de voz en pipelines de agentes: la salida en token IDs puede alimentar etapas posteriores (NLU, comandos, búsqueda) dentro de un sistema mayor ejecutado en el borde.
+- Prototipado e investigación en ASR eficiente: sirve como referencia para evaluar técnicas de streaming y atención deslizante en hardware embebido, comparando métricas de RTF y tokens/s por etapa.
+- Wearables y dispositivos portátiles con micrófono: el bajo consumo implícito en un modelo tiny y la ejecución local evitan el envío continuo de audio a servidores externos.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye métricas de rendimiento medidas en la plataforma SL2610 con Torq v2.1.0:
+La model card proporciona métricas de eficiencia medidas en la plataforma Synaptics Astra SL2610 con Torq v2.1.0 (media global). No se publican resultados de benchmarks de precisión (WER, MMLU, etc.) en la información disponible.
 
-| Plataforma | Modelo / Etapa | Entorno | Factor de tiempo real (RTF) | Tokens / s | Tipo de métrica |
+| Plataforma | Etapa del modelo | Entorno | RTF | Tokens/s | Tipo de métrica |
 |---|---|---|---|---|---|
-| SL2610 | Moonshine Tiny Encoder | Torq v2.1.0 | 0.38 | N/A | Media global |
-| SL2610 | Moonshine Tiny Decoder | Torq v2.1.0 | 0.68 | 36.6 | Media global |
+| SL2610 | Encoder Moonshine Tiny | Torq v2.1.0 | 0,38 | N/A | Media (promedio global) |
+| SL2610 | Decoder Moonshine Tiny | Torq v2.1.0 | 0,68 | 36,6 | Media (promedio global) |
 
-Estos valores indican que el modelo procesa audio más rápido que en tiempo real (RTF < 1), siendo adecuado para aplicaciones interactivas. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ya que no son aplicables a un modelo de ASR.
+Un RTF de 0,38 en el encoder y 0,68 en el decoder indica que ambas etapas se ejecutan por debajo del tiempo real en el hardware objetivo, lo que permite streaming continuo. El throughput del decoder es de 36,6 tokens por segundo.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: procesadores Synaptics Astra SL2600-Series (concretamente SL2610 en las métricas proporcionadas).
-- No requiere GPU ni VRAM; está diseñado para ejecutarse en MPU de bajo consumo.
-- El despliegue se realiza mediante la herramienta Torq, que compila el modelo para el hardware específico.
-- No se dispone de datos de latencia o throughput para otras plataformas (GPU, CPU de escritorio, etc.), ya que el modelo compilado es específico para Astra SL2600.
-- Para probar el modelo en otros entornos, sería necesario acceder al modelo fuente (aún no publicado, según la model card).
+- Plataforma objetivo oficial: Synaptics Astra SL2600 (concretamente SL2610) con runtime Torq v2.1.0.
+- VRAM estimada para GPU: no aplica; el modelo está compilado para MPU, no para GPU. El tamaño del repositorio (0,3 GB) incluye los artefactos compilados, no pesos en formato convencional.
+- GPU recomendadas: no disponibles; no es el destino de despliegue previsto.
+- ¿Cabe en GPU de consumo? No se documenta; el artefacto es específico de Torq/Astra y no se distribuye en formatos como GGUF o safetensors para su uso en llama.cpp u Ollama.
+- Opciones de despliegue: runtime Torq sobre Astra SL2600; recompilación mediante el compilador Torq (documentación oficial). Ejemplos de uso en el repositorio synaptics-torq/torq-examples (moonshine_streaming).
+- Latencia y throughput: RTF 0,38 (encoder) y 0,68 (decoder); 36,6 tokens/s en el decoder sobre SL2610.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas con otros modelos ASR en la información proporcionada. Sin embargo, se puede contextualizar frente a alternativas conocidas:
+La información proporcionada no incluye datos de otros modelos ASR comparables (por ejemplo, variantes de Whisper o el propio Moonshine base) medidos en la misma plataforma. Se ofrece una comparación cualitativa limitada a lo documentado:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto de audio | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Moonshine Streaming Tiny (este) | 27M | 30 s audio | MIT | Compilado para Torq |
-| Whisper tiny | 39M | 30 s audio | MIT | Multiplataforma (PyTorch, ONNX, etc.) |
-| Whisper base | 74M | 30 s audio | MIT | Multiplataforma |
+| Moonshine Streaming Tiny (Torq) | ~27 M | hasta 30 s, longitud variable, streaming | MIT | Repositorio HF con artefactos Torq |
+| Moonshine base (referencia del autor) | no disponible en la información | no disponible | no disponible | no disponible |
+| Whisper (referencia mencionada en la model card) | no disponible | ventanas fijas de 30 s | no disponible | no disponible |
 
-Moonshine destaca por su capacidad de streaming y su menor número de parámetros, lo que lo hace más ligero para edge, aunque está limitado a hardware Synaptics en esta versión compilada. No se dispone de datos de rendimiento comparativo en términos de WER o precisión.
+No se dispone de cifras de precisión (WER) ni de rendimiento cruzado que permitan una comparación cuantitativa rigurosa. Cualquier comparación numérica adicional sería especulativa.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se ha confirmado soporte para otros idiomas.
-- La ventana de audio está limitada a 30 segundos, por lo que no es adecuado para transcribir segmentos largos de una sola vez.
-- No se han publicado detalles sobre sesgos del modelo, pero al ser un ASR entrenado con datos de voz, puede presentar errores en acentos no representados o entornos ruidosos.
-- La versión compilada solo funciona en hardware Astra SL2600 con Torq; no es portable a otras arquitecturas sin recompilar desde el modelo fuente (aún no disponible).
-- No se incluye cuantización, lo que puede limitar la eficiencia en dispositivos con memoria muy restringida.
-- Para uso en producción, se recomienda validar el rendimiento en el hardware objetivo, ya que las métricas proporcionadas corresponden a una plataforma específica.
+- El artefacto está compilado específicamente para Synaptics Astra SL2600 con Torq; no es directamente ejecutable en GPU, CPU convencional ni en runtimes como vLLM, llama.cpp u Ollama.
+- Los ficheros de pesos fuente figuran como "TBD" en la model card; la reproducibilidad del pipeline de compilación depende de la documentación de Torq.
+- Idioma: el modelo base se publicó en inglés; no se documenta soporte multilingüe, por lo que su uso en castellano u otros idiomas no está garantizado.
+- Entrada limitada a audio mono a 16 kHz y hasta 30 segundos por invocación; audios más largos requieren segmentación externa.
+- No se publican métricas de precisión (WER) ni evaluación de sesgos; existe riesgo de errores de transcripción en acentos, ruido de fondo o vocabulario específico de dominio.
+- Riesgo de alucinación en la transcripción: como todo modelo generativo, el decoder puede producir tokens no presentes en el audio, especialmente con entradas ruidosas.
+- La licencia MIT permite uso comercial, pero el usuario debe verificar las condiciones del modelo base (UsefulSensors/moonshine-streaming-tiny) y de las dependencias del compilador Torq.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo es exclusivamente ASR.
+- Los enlaces de búsqueda web encontrados corresponden a la web corporativa de Synaptics y a controladores de touchpad, sin relación técnica con este modelo; no aportan información adicional verificable.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Synaptics/moonshine-streaming-tiny-torq
-- Modelo base (Useful Sensors): https://huggingface.co/UsefulSensors/moonshine-streaming-tiny
-- Ejemplos de Torq (GitHub): https://github.com/synaptics-torq/torq-examples
-- Documentación de Torq Compiler: https://synaptics-torq.github.io/torq-compiler/v/latest/
+- Modelo en Hugging Face: https://huggingface.co/Synaptics/moonshine-streaming-tiny-torq
+- Documentación del compilador Torq: https://synaptics-torq.github.io/torq-compiler/v/latest/
+- Repositorio de ejemplos Torq (moonshine_streaming): https://github.com/synaptics-torq/torq-examples
 - Synaptics AI Developer Zone: https://developer.synaptics.com
+- Portal de soporte Astra: https://synacsm.atlassian.net/servicedesk/customer/portal/543
+- Licencia MIT: https://huggingface.co/datasets/choosealicense/licenses/blob/main/markdown/mit.md
+- Página corporativa de Synaptics: https://www.synaptics.com/

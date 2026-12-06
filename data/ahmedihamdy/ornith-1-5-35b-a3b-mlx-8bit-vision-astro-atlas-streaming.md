@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-MLX-8bit-vision-astro-atlas-streaming es una redistribución del modelo multimodal Ornith-1.5-35B-A3B (base Qwen 3.5 MoE) en un formato de fichero propietario denominado Astro Atlas, creado por ahmedihamdy para la aplicación Astronomical, una app de código abierto para macOS que ejecuta modelos de IA más grandes que la memoria disponible. El modelo conserva los pesos originales byte a byte, sin recuantizar, pero reorganiza los expertos del MoE en registros contiguos de 3,2 MB alineados a 16 KiB para permitir lecturas directas desde el SSD de un Mac con Apple Silicon.
+Ornith-1.5-35B-A3B-MLX-8bit-vision-astro-atlas-streaming es una redistribucion del modelo multimodal Ornith-1.5-35B-A3B en formato MLX de 8 bits, reempaquetado por el usuario ahmedihamdy en el denominado formato Astro Atlas. No se trata de un modelo nuevo ni de un reentrenamiento: es el mismo checkpoint byte a byte, reorganizado en disco para que la aplicacion Astronomical (una app gratuita y de codigo abierto para macOS) pueda ejecutar un modelo de 35,15 GB en un Mac con un limite de memoria de 10 GB leyendo los expertos desde el SSD bajo demanda.
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) con 35 000 millones de parámetros totales y 3000 millones de parámetros activos por token (8 de 256 expertos en cada una de las 40 capas), más una torre de visión de 27 bloques y 447 millones de parámetros en bf16. El formato Astro Atlas permite ejecutar el modelo completo (35,15 GB) en Macs con tan solo 10 GB de memoria asignada al modelo, leyendo los expertos desde el SSD a medida que se necesitan.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 35 000 millones de parametros totales y aproximadamente 3000 millones activos por token (de ahi el sufijo A3B), con capacidad de vision (image-text-to-text) y una torre visual de 27 bloques y 447 millones de parametros en bf16. La arquitectura se etiqueta como qwen3_5_moe, lo que sugiere una base derivada de la familia Qwen 3.5, aunque la model card no detalla el linaje exacto ni los datos de entrenamiento.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de streaming de expertos que reduce los requisitos de memoria en un factor de ~3,5× para modelos MoE en hardware Apple; por otro lado, el modelo base está especializado en dominios astronómicos (según los tags astronomical y astro-atlas), lo que lo hace interesante para aplicaciones científicas de visión y texto.
+La relevancia de esta publicacion es fundamentalmente de infraestructura: demuestra una tecnica de streaming de expertos por SSD que permite inferencia de modelos MoE que exceden la memoria unificada disponible en Apple Silicon, con verificacion criptografica de integridad (SHA-256 por fichero) y pruebas de equivalencia funcional token a token frente al checkpoint original. El repositorio tiene 97 descargas y ningun "like" en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen 3.5 MoE) con torre de visión |
-| Parametros totales | 35B (35 000 millones) |
+| Arquitectura | Transformer MoE (etiqueta qwen3_5_moe), multimodal con torre de vision |
+| Parametros totales | 35B (35,15 GB en 8 bits) |
 | Parametros activos | 3B (8 de 256 expertos por capa, 40 capas) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (expertos y routers); bf16 en torre de visión |
+| Tipos de cuantizacion | 8-bit (expertos y routers); torre de vision en bf16 |
 | Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | Astro Atlas (manifest.json + experts/layer-XXX.atlas + resident.safetensors + optiq/optiq_vision.safetensors) |
+| Formato de pesos | Astro Atlas (manifest.json + experts/layer-XXX.atlas + resident.safetensors + optiq/optiq_vision.safetensors); libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 capas, 256 expertos por capa y 8 expertos activos por token, lo que resulta en 3000 millones de parámetros activos sobre un total de 35 000 millones. La torre de visión consta de 27 bloques con 447 millones de parámetros en bf16, integrada en un fichero separado (`optiq/optiq_vision.safetensors`). El formato Astro Atlas reorganiza los pesos de cada experto en un único registro contiguo de 3,2 MB (frente a los nueve fragmentos dispersos del checkpoint original), alineado a 16 KiB para lecturas directas desde el SSD sin pasar por la caché de ficheros de macOS. Los pesos de atención, router y embeddings que permanecen en memoria se agrupan en `resident.safetensors`.
+La arquitectura es un transformer de mezcla de expertos con 40 capas, 256 expertos por capa y 8 expertos activos por token (activacion dispersa del 3,125 %). Cada experto ocupa un registro de 3,2 MB en el formato Atlas, y cada capa suma 0,80 GB. Los pesos residentes en memoria (atencion, routers, expertos compartidos y embeddings) ocupan 2,42 GB en `resident.safetensors`, mientras que la torre de vision se almacena aparte en `optiq/optiq_vision.safetensors` (0,83 GB, 27 bloques, 447M parametros, bf16).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card indica que los pesos no se han recuantizado: los expertos y routers mantienen la cuantización 8-bit original de ornith-ai. La integridad se verificó mediante comparación byte a byte de cada experto, huellas SHA-256 en `manifest.json` y una prueba de generación determinista con una petición de 10 000 tokens que produjo la misma respuesta de 359 tokens en seis ejecuciones.
+No hay informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La innovacion tecnica destacable no esta en el modelo sino en el formato de almacenamiento: el Astro Atlas agrupa los nueve tensores de cada experto en un unico registro contiguo alineado a fronteras de 16 KiB, de modo que el lector C++ de Astronomical realiza una sola lectura directa a disco por experto (frente a nueve lecturas dispersas en un checkpoint convencional), evitando la copia intermedia a traves de la cache de ficheros de macOS. La integridad se verifico comparando cada byte de cada experto con el origen, registrando SHA-256 y tamano de cada fichero en `manifest.json`, y comprobando que una peticion sembrada de 10 000 tokens produce la misma respuesta de 359 tokens, token a token, seis veces, tanto desde el Atlas como desde el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Comprensión de imágenes y texto (pipeline image-text-to-text): la torre de visión lee títulos, eslóganes y direcciones web en imágenes.
-- Razonamiento multimodal: puede describir y analizar el contenido de una imagen junto con una pregunta textual.
-- Ejecución en memoria limitada: streaming de expertos desde SSD con un mínimo de 10 GB de memoria asignada.
-- Inferencia en Apple Silicon mediante la app Astronomical (MLX).
-- Capacidad de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a preguntas sobre imagenes (pipeline image-text-to-text).
+- Descripcion y lectura de contenido visual: la model card documenta que identifico correctamente el titulo, el eslogan y la direccion web de una imagen de vista previa social.
+- Procesamiento multimodal con la torre de vision intacta en bf16.
+- Capacidad MoE con enrutamiento disperso (8 de 256 expertos por capa).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de imágenes astronómicas en un Mac: el modelo puede recibir una captura de telescopio o un diagrama y responder preguntas sobre su contenido, gracias a la torre de visión de 447M de parámetros y al pipeline image-text-to-text.
-- Asistencia a investigadores con hardware limitado: un investigador con un Mac de 16 GB puede ejecutar un modelo de 35B asignando 10 GB al modelo y dejando que Astronomical lea los expertos desde el SSD, obteniendo 16,7 tokens/s.
-- Procesamiento de documentación científica multimodal: el modelo puede leer figuras, tablas e imágenes de papers y generar descripciones textuales, útil para indexación o resumen de literatura.
-- Prototipado de aplicaciones de visión por computador en local: al ejecutarse íntegramente en el Mac sin conexión, es adecuado para datos sensibles que no deben salir del dispositivo.
-- Evaluación de técnicas de streaming de MoE: el repositorio sirve como caso de estudio reproducible para medir el impacto del layout de ficheros en el rendimiento de inferencia con memoria limitada.
-- Generación de respuestas conversacionales de contexto largo: con una ventana de contexto no especificada pero capaz de procesar prompts de 10 000 tokens según las pruebas del autor, puede usarse para resumir o responder sobre documentos extensos acompañados de imágenes.
-- Despliegue en entornos educativos o de demostración: al ser MIT y ejecutarse en hardware de consumo Apple, permite mostrar modelos MoE multimodales sin infraestructura GPU dedicada.
+- Inferencia de modelos grandes en Mac con memoria limitada: con un limite de 10 GB, aproximadamente dos tercios de los 35,15 GB permanecen en el SSD y se leen experto a experto durante la generacion, lo que permite ejecutar el modelo en equipos Apple Silicon que no podrian cargarlo entero.
+- Procesamiento privado de documentos e imagenes en local: la app Astronomical ejecuta el modelo sin conexion, adecuado para flujos donde no se permite enviar imagenes a servicios en la nube.
+- Analisis de imagenes tecnicas o cientificas: la torre de vision lee texto y elementos visuales de imagenes, util para extraer titulos, etiquetas o descripciones de figuras.
+- Asistente conversacional de escritorio: al ser un modelo conversacional en ingles con plantilla de chat incluida, sirve para integrar un asistente local en herramientas de macOS.
+- Evaluacion de tecnicas de streaming de expertos: investigadores que estudien el rendimiento de lectura desde SSD en inferencia MoE pueden usar este repositorio como referencia reproducible con verificacion SHA-256.
+- Prototipado de pipelines multimodales con MLX: desarrolladores que trabajen con la libreria mlx y quieran experimentar con un MoE multimodal de 35B sin disponer de GPU con memoria suficiente.
+- Distribucion de modelos con integridad verificable: el `manifest.json` con SHA-256 por fichero permite desplegar el modelo en entornos donde se audita la procedencia y la integridad de los pesos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son las tasas de generación medidas por el autor en un Mac con Apple Silicon, con la caché de ficheros de macOS vaciada y una petición de 10 000 tokens:
-
-| Memoria asignada | Astro Atlas (tokens/s) | Layout estándar (tokens/s) | Mejora |
-|---|---|---|---|
-| 10 GB | 16,7 (60 ms/token) | 12,1 (82 ms/token) | 1,37× |
-| 20 GB | 23,7 (42 ms/token) | 16,8 (59 ms/token) | 1,41× |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta pruebas de equivalencia funcional (misma respuesta de 359 tokens en seis ejecuciones) y de integridad de bytes, no metricas de calidad como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el modelo completo ocupa 35,15 GB; con streaming de expertos puede ejecutarse con 10 GB de memoria asignada (dos tercios de los pesos permanecen en SSD) o 20 GB para mejor throughput.
-- GPU recomendadas: Apple Silicon (M-series) con la app Astronomical; no se mencionan GPU NVIDIA ni AMD en la información disponible.
-- ¿Cabe en GPU de consumo? El formato está diseñado específicamente para Apple Silicon con memoria unificada; en GPUs de consumo convencionales (RTX 4090, 24 GB) no cabría completo en 8-bit, y no se documenta soporte para ellas.
-- Opciones de despliegue: Astronomical (app de código abierto para macOS) con su lector C++ de expertos; la versión con lector directo llega después de la 0.2.117. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 60 ms/token con 10 GB de memoria y 42 ms/token con 20 GB, medidos en generación de una respuesta a un prompt de 10 000 tokens.
-- Almacenamiento: se requiere un SSD con al menos 35,15 GB libres y velocidad suficiente para sostener las lecturas de expertos (3,2 MB por experto, 8 expertos por capa, 40 capas).
+- VRAM/memoria unificada: el modelo completo ocupa 35,15 GB; con el formato Atlas y un limite de 10 GB, aproximadamente dos tercios se leen desde el SSD en cada generacion.
+- GPU: Apple Silicon (la libreria es mlx y el formato esta disenado para macOS); no se mencionan GPU NVIDIA ni CUDA.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon con memoria unificada suficiente; con el limite de 10 GB documentado, en equipos con al menos esa cantidad de memoria disponible para el motor.
+- Despliegue: aplicacion Astronomical (lector C++ con lectura directa de expertos desde la version posterior a 0.2.117); el formato Atlas solo lo lee Astronomical. Para mlx-lm, mlx-vlm u otros motores hay que usar el checkpoint original.
+- Almacenamiento: el repositorio ocupa 37,7 GB; se recomienda SSD, ya que el rendimiento depende de la velocidad de lectura secuencial del disco.
+- Latencia y throughput: no disponibles; la model card no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato/plataforma |
-|---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-MLX-8bit-vision-astro-atlas-streaming | 35B | 3B | no disponible | MIT | Astro Atlas / Astronomical (Apple Silicon) |
-| Ornith-1.5-35B-A3B-MLX-8bit-vision (stock) | 35B | 3B | no disponible | MIT | safetensors MLX / Astronomical |
-| Qwen 3.5 MoE (base genérica) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Vision | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| Ornith-1.5-35B-A3B (este, Atlas) | 35B | 3B | no disponible | si | MIT | Atlas/MLX |
+| Ornith-1.5-35B-A3B-MLX-8bit-vision (original) | 35B | 3B | no disponible | si | MIT | MLX safetensors |
+| Modelos MoE de la familia Qwen 3.5 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada.
+La unica comparacion documentada es con el checkpoint original del mismo autor: identico en pesos y respuestas, con la diferencia de que el Atlas permite lectura directa de expertos desde SSD en menos lecturas. No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card; no se declaran otros idiomas.
-- Es una redistribución de formato, no un modelo nuevo: hereda los sesgos y limitaciones del modelo base Ornith-1.5-35B-A3B, sobre los que no se aporta información.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de fidelidad factual.
-- La licencia MIT permite uso comercial, pero el modelo base y sus componentes podrían tener condiciones adicionales no reflejadas en esta ficha.
-- El rendimiento óptimo depende de la app Astronomical en versión posterior a 0.2.117; versiones anteriores cargan el Atlas por una ruta más lenta.
-- El streaming desde SSD introduce latencia dependiente del almacenamiento: con 10 GB de memoria se obtienen 16,7 tokens/s, lo que puede ser insuficiente para aplicaciones interactivas exigentes.
-- No hay soporte documentado para GPUs NVIDIA, CUDA ni servidores Linux; el despliegue está atado a macOS y Apple Silicon.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- La longitud de contexto no está especificada; las pruebas del autor usan prompts de 10 000 tokens, pero no se confirma el máximo soportado.
+- Solo soporta ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- La longitud de contexto no esta documentada, lo que impide planificar cargas con ventanas largas.
+- El formato Astro Atlas solo lo lee la aplicacion Astronomical; no es compatible con mlx-lm, mlx-vlm, llama.cpp, vLLM ni Ollama.
+- El rendimiento depende de la velocidad del SSD: cada palabra requiere lecturas de expertos en mas de 30 capas, por lo que discos lentos degradaran la latencia.
+- Riesgo de alucinacion inherente a los modelos generativos; la model card no documenta evaluaciones de fidelidad.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el modelo subyacente ni sobre el formato.
+- Es una redistribucion de un modelo de terceros (ornith-ai); la procedencia y el commit de origen se registran en `manifest.json`, pero no se detalla el proceso de entrenamiento original.
+- Requiere la version de Astronomical posterior a 0.2.117 para el lector directo de expertos y para modelos con torre de vision en fichero separado; versiones anteriores funcionan por una ruta mas lenta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision-astro-atlas-streaming
-- Modelo base (stock): https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision
-- Organización ornith-ai: https://huggingface.co/ornith-ai
-- Astronomical (app): https://getastronomical.com
+- Repositorio Hugging Face: https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision-astro-atlas-streaming
+- Modelo base (checkpoint original MLX 8-bit con vision): https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision
+- Autor original del modelo: https://huggingface.co/ornith-ai
+- Aplicacion Astronomical: https://getastronomical.com

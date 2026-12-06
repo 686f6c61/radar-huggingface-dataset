@@ -2,90 +2,98 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF IQ4_XS del modelo Qwen3.8-Flash-Next, publicada por el usuario DarkKitsune sobre los pesos dinámicos UD V3.1 de Unsloth (liberados el 4 de noviembre de 2026). No es un modelo entrenado desde cero, sino una variante derivada que aplica el parche de "abliteration" de Huihui (versión v2, fuerza 0, todas las capas) y sustituye el shard PLE/n-gram de la versión IQ4_NL por el de Q8_0 para reducir la perplejidad con un coste de rendimiento mínimo. El modelo base es de arquitectura MoE con 176.943.899.520 parámetros totales, orientado a generación de texto, razonamiento y conversación.
+Esta ficha describe una cuantizacion GGUF concreta de un modelo de lenguaje de gran escala, publicada por el usuario DarkKitsune el 10 de noviembre de 2026 y actualizada el 5 de diciembre del mismo ano. No se trata de un modelo entrenado desde cero, sino de una variante derivada del repositorio `unsloth/Qwen3.8-Flash-Next-GGUF`, que a su vez procede de la familia Qwen3.8 (etiquetada internamente como "Qwen3.8-Flash-Next"). El autor aplica el parche de abliteracion de Huihui en su version v2 con intensidad "0" y todas las capas seleccionadas, y sustituye el shard PLE/n-gram de la variante IQ4_NL por la version Q8_0 para reducir la perplejidad con un coste minimo de rendimiento.
 
-La relevancia de esta ficha es doble: por un lado documenta el ecosistema de cuantizaciones comunitarias que rodea a los modelos Qwen3 de gran tamaño; por otro, ejemplifica las prácticas de modificación de pesos (abliteration) que buscan eliminar rechazos del modelo, con las implicaciones éticas y de calidad que ello conlleva. El resultado es un artefacto de 119,3 GB en formato GGUF, ejecutable con llama.cpp, con licencia Apache 2.0 y declarado únicamente para inglés.
+El modelo base es de arquitectura MoE (mixture of experts) segun las etiquetas del repositorio, con 176.943.899.520 parametros totales reportados en safetensors, orientado a generacion de texto, codigo, uso agentico y conversacion. El repositorio ocupa 119,3 GB e incluye pesos GGUF cuantizados en formato UD-IQ4_XS V3.1 con el shard PLE en Q8_0. La licencia declarada es Apache 2.0 y el unico idioma listado es el ingles.
 
-Conviene subrayar que la información disponible es escasa: la model card es muy breve y no incluye datos de entrenamiento, benchmarks ni detalles de arquitectura más allá de las etiquetas. Todo lo que no consta se marca explícitamente como "no disponible".
+La relevancia de esta publicacion es doble: por un lado, ofrece una version "desensurada" (abliterated) del modelo base que elimina rechazos pero conserva advertencias, preservando en teoria la calidad del modelo original; por otro, documenta un esquema de cuantizacion hibrida con streaming del shard PLE desde SSD, lo que permite ejecutar un modelo de casi 177.000 millones de parametros en hardware con alrededor de 65 GB de VRAM/RAM combinada mas 54 GB de almacenamiento rapido. El autor afirma que mantiene capacidad de codigo, tool calling e integridad estructural incluso superados los 200.000 tokens de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (etiqueta `moe` en la model card; detalles de capas y expertos no disponibles) |
-| Parametros totales | 176.943.899.520 |
+| Arquitectura | MoE (mixture of experts), transformer; etiquetada como qwen3_8 y moe en el repositorio |
+| Parametros totales | 176.943.899.520 (176,9 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF IQ4_XS (UD V3.1) con shard PLE/n-gram en Q8_0 |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible de forma explicita; el autor afirma mantener calidad "incluso despues de 200K+ tokens" |
+| Tipos de cuantizacion | UD-IQ4_XS V3.1 (Unsloth Dynamic) con shard PLE/n-gram en Q8_0; el repo base ofrece otras variantes (IQ4_NL, entre otras) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (librería llama.cpp) |
+| Formato de pesos | GGUF (libreria llama.cpp); repo de 119,3 GB |
+| Modelo base | unsloth/Qwen3.8-Flash-Next-GGUF (relacion: quantized) |
+| Parche aplicado | Huihui abliteration v2, intensidad "0", todas las capas |
+| Compatibilidad | llama.cpp, Strata (probado con 0.2.11), endpoints_compatible |
+| Descargas / likes | 666 descargas, 2 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, un transformer con mezcla de expertos (MoE) según la etiqueta `moe` de la model card. No se dispone de información sobre el número de capas, el número de expertos, la dimensión oculta ni la ventana de contexto real. Tampoco se documentan los datos de entrenamiento (número de tokens, composición del corpus) ni si hubo fases de RLHF, DPO o post-entrenamiento específico; la etiqueta `post-training` aparece en los tags pero sin detalle.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio, que indican MoE y la familia Qwen3.8. El modelo base es `unsloth/Qwen3.8-Flash-Next-GGUF`, y la variante aqui descrita es una cuantizacion, no un reentrenamiento. El autor no publica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
-La innovación técnica documentada en este repositorio es la modificación de pesos: se aplica el parche de abliteration de Huihui v2 con fuerza "0" y todas las capas seleccionadas, lo que elimina los rechazos pero conserva los avisos, resultando en un modelo menos "descensurado" que las variantes agresivas. Además, se sustituye el shard PLE/n-gram de la versión IQ4_NL por el de Q8_0, lo que reduce la perplejidad con un coste de rendimiento mínimo. El autor indica compatibilidad total con Strata desde la versión 0.2.11.
+La innovacion tecnica documentada en esta publicacion es el pipeline de cuantizacion: parte de los pesos Unsloth Dynamic V3.1 UD-IQ4_XS publicados el 4 de noviembre de 2026, aplica el parche de abliteracion de Huihui v2 con intensidad "0" sobre todas las capas (elimina rechazos pero no advertencias, de forma deliberada para preservar calidad) y sustituye el shard PLE/n-gram de la variante IQ4_NL por el de Q8_0. Este ultimo cambio busca reducir la perplejidad con un coste de rendimiento minimo. El autor indica que el modelo conserva capacidad de codigo, tool calling e integridad estructural tras 200.000 tokens, lo que sugiere un contexto efectivo muy amplio, aunque no se especifica la cifra exacta.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento y modo "thinking" eficiente (etiquetas `reasoning`, `efficient-thinking`, `token-efficient`).
-- Soporte de cuantización dinámica Unsloth (`unsloth-dynamic`), que asigna precisión variable por capa.
-- Compatibilidad con llama.cpp y endpoints compatibles (`endpoints_compatible`).
-- Capacidad de ejecución con la herramienta Strata (versión 0.2.11 o superior).
-- Comportamiento "uncensored" parcial: elimina rechazos pero mantiene avisos, según el autor.
-- Soporte multilingüe: no disponible (solo se declara inglés).
-- Tool calling / function calling: no disponible en la información.
-- Capacidades de agente multi-paso: no disponible en la información.
-- Visión o audio: no disponible en la información.
+- Generacion de texto conversacional multi-turno en ingles.
+- Generacion de codigo y asistencia a programacion (etiquetas coding, code).
+- Tool calling y function calling, con integridad estructural preservada segun el autor.
+- Uso agentico y razonamiento multi-paso (etiqueta agentic).
+- Contexto largo: el autor reporta mantener calidad mas alla de 200.000 tokens.
+- Modo "abliterated": elimina rechazos del modelo base, manteniendo advertencias en lugar de un borrado agresivo.
+- Soporte de cuantizacion dinamica Unsloth (UD V3.1) y streaming del shard PLE desde SSD.
+- Compatibilidad con Strata (version 0.2.11 o superior) y con endpoints compatibles.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Vision, audio y thinking mode: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo con llama.cpp: el formato GGUF IQ4_XS permite cargar un modelo de ~177.000 millones de parámetros en hardware con suficiente memoria, usando la cuantización de 4 bits con shard n-gram en Q8_0 para preservar calidad.
-- Experimentación con razonamiento token-efficient: las etiquetas `efficient-thinking` y `token-efficient` sugieren un modo de pensamiento que reduce el consumo de tokens, útil en pipelines donde el coste por token es crítico.
-- Investigación sobre abliteration y alineación: el repositorio sirve como caso de estudio de cómo un parche de pesos afecta a los rechazos y a la calidad del modelo, con ajustes de fuerza configurables.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita el uso comercial y la redistribución, siempre que se respeten las obligaciones de atribución.
-- Evaluación comparativa de cuantizaciones: al existir variantes IQ4_NL e IQ4_XS con distintos shards PLE, permite medir el impacto de la precisión del n-gram en la perplejidad.
-- Prototipado de asistentes conversacionales en inglés: el modelo está orientado a conversación y generación de texto, adecuado para pruebas de concepto antes de escalar a infraestructura mayor.
-- Integración con Strata: para usuarios de esta herramienta, el modelo se carga como `UD-IQ4_XS-v31` sin configuración adicional.
+- Asistencia de codigo en local: el modelo puede generar y revisar codigo en ingles dentro de un flujo llama.cpp, aprovechando su contexto largo para mantener el estado de un proyecto completo en una sola sesion.
+- Agentes autonomos con tool calling: al conservar la integridad estructural de las llamadas a herramientas, es adecuado para pipelines de agentes que encadenan busquedas, ejecucion de codigo y escritura de ficheros.
+- Conversacion de investigacion sin restricciones de rechazo: la abliteracion ligera permite explorar temas que el modelo base rechazaria, manteniendo advertencias, lo que resulta util en entornos de investigacion controlados.
+- Procesamiento de documentos largos: con mas de 200.000 tokens de contexto efectivo reportado, puede resumir o extraer informacion de manuales tecnicos o bases de codigo extensas.
+- Despliegue en hardware de gama alta con cuantizacion hibrida: los ~65 GB de VRAM/RAM combinados mas el streaming del shard PLE desde SSD permiten ejecutar el modelo en estaciones de trabajo con una o dos GPU de 48 GB o en servidores con RAM abundante.
+- Evaluacion comparativa de tecnicas de abliteracion: sirve como referencia para medir el impacto de la intensidad "0" frente a variantes agresivas en tareas de codigo y razonamiento.
+- Integracion en entornos compatibles con endpoints: al declararse endpoints_compatible, puede conectarse a clientes que hablan la API de llama.cpp sin adaptadores adicionales.
+- Prototipado de asistentes en ingles: dado que solo soporta ingles, es adecuado para productos dirigidos a ese idioma, no para mercados multilingues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 119,3 GB en disco; la inferencia requiere al menos esa cantidad de memoria (VRAM o RAM unificada) para cargar los pesos completos, más overhead de contexto y caché KV.
-- GPU recomendadas: no disponible en la información. Por tamaño, se necesitan configuraciones multi-GPU de gama profesional (por ejemplo, varias A100/H100) o sistemas con memoria unificada de gran capacidad.
-- ¿Cabe en consumer GPU? No en una sola GPU de consumo; se requeriría offloading a RAM del sistema o configuraciones multi-GPU.
-- Opciones de despliegue: llama.cpp (librería declarada), Strata (versión 0.2.11 o superior), y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible en la información.
+- VRAM/RAM combinada para los pesos: aproximadamente 65 GB.
+- Shard PLE adicional: aproximadamente 54 GB, que puede transmitirse en streaming desde un SSD; cargar los 119 GB completos en VRAM/RAM puede ser mas rapido.
+- GPU recomendadas: no especificadas por el autor; por el volumen de pesos, se requiere al menos una GPU de 48 GB (A6000, L40S, A100 80 GB) o dos GPU de 24 GB, o bien una configuracion mixta GPU+RAM.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) de forma completa; requeriria offload a RAM del sistema y streaming del shard PLE.
+- Opciones de despliegue: llama.cpp (libreria declarada), Strata 0.2.11 o superior, endpoints compatibles.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este modelo (DarkKitsune/Qwen3.8-Flash-Next-UD-IQ4_XS-V3.1-Huihui-Abliterated-PLEQ8_0) | 176.943.899.520 | no disponible | apache-2.0 | GGUF | Cuantización IQ4_XS con abliteration ligera y shard PLE Q8_0 |
-| unsloth/Qwen3.8-Flash-Next-GGUF (base) | no disponible | no disponible | no disponible | GGUF | Pesos originales de Unsloth sin abliteration |
-| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF | no disponible | no disponible | no disponible | GGUF | Variante abliterated de referencia del parche aplicado |
+| Este modelo (DarkKitsune Qwen3.8-Flash-Next UD-IQ4_XS V3.1 Huihui Abliterated) | 176,9 mil millones (MoE) | >200K segun autor | Apache 2.0 | GGUF | Abliteracion ligera, shard PLE en Q8_0 |
+| unsloth/Qwen3.8-Flash-Next-GGUF (base) | 176,9 mil millones (MoE) | no disponible | Apache 2.0 | GGUF | Sin abliterar; referencia de calidad |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF | 176,9 mil millones (MoE) | no disponible | Apache 2.0 (presumible) | GGUF | Abliteracion v2 estandar de Huihui |
+| Otras variantes IQ4_NL del mismo base | 176,9 mil millones (MoE) | no disponible | Apache 2.0 | GGUF | Shard PLE en IQ4_NL, mayor perplejidad segun el autor |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa entre estas variantes.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo base sin ficha detallada, no se pueden evaluar sesgos específicos.
-- Riesgo de alucinación: no cuantificado; aplicable el riesgo general de los modelos generativos de gran tamaño.
-- Limitaciones de idioma: solo se declara inglés (`en`); el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben conservarse los avisos de licencia y atribución; el parche de abliteration puede introducir obligaciones adicionales según la licencia del modelo base, no verificadas aquí.
-- La abliteration con fuerza "0" elimina rechazos pero mantiene avisos; el autor advierte que puede ser necesario "persuadir" al modelo para tratar ciertos temas, lo que afecta a la previsibilidad en producción.
-- El modelo está marcado como "uncensored": puede generar contenido sensible o inapropiado; requiere filtros externos en aplicaciones de cara al usuario.
-- Compatibilidad con Strata limitada a versiones 0.2.11 o superiores; versiones anteriores pueden no cargar correctamente el formato UD V3.1.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria documentada.
-- No hay información sobre contexto máximo, parámetros activos ni rendimiento real; no se recomienda su uso en producción sin evaluación previa.
+- Solo soporta ingles; no es adecuado para produccion en castellano u otros idiomas sin evaluacion previa.
+- La abliteracion, aunque sea de intensidad "0", altera el comportamiento del modelo base y puede degradar la calidad en tareas sensibles; el autor reconoce que puede requerir "coaxing" para tratar ciertos temas.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser una cuantizacion de 4 bits, la perdida de precision respecto al modelo original no esta cuantificada.
+- La etiqueta not-for-all-audiences indica contenido potencialmente inapropiado; no es apto para productos dirigidos a publico general sin filtros adicionales.
+- El contexto efectivo no esta documentado de forma oficial; la afirmacion de "200K+ tokens" proviene del autor y no de una evaluacion independiente.
+- El despliegue requiere streaming del shard PLE desde SSD o una gran cantidad de VRAM/RAM, lo que complica el escalado horizontal y la latencia en produccion.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar la licencia del modelo base y de los pesos originales antes de uso comercial, dado que la cadena de derivacion incluye varios repositorios intermedios.
+- El numero de descargas (666) y likes (2) es bajo, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DarkKitsune/Qwen3.8-Flash-Next-UD-IQ4_XS-V3.1-Huihui-Abliterated-PLEQ8_0
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Parche de abliteration de Huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF/tree/main/patch-unsloth
+- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Parche de abliteracion de Huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF/tree/main/patch-unsloth
+- Strata (runtime compatible): no disponible enlace directo en la informacion proporcionada
+- llama.cpp: no disponible enlace directo en la informacion proporcionada

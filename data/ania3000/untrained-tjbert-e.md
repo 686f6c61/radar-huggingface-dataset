@@ -2,99 +2,96 @@
 
 ## Resumen
 
-`ania3000/untrained-tjbert-e` es un checkpoint publicado en Hugging Face por la usuaria ania3000 (Anna Shatskikh) con arquitectura BERT y cabeza de `fill-mask`. El propio identificador del repositorio incluye el término «untrained», lo que sugiere que los pesos no han pasado por un proceso de preentrenamiento y corresponden a una inicialización aleatoria de la arquitectura. El repositorio tiene 105.267.880 parámetros en formato safetensors y ocupa 0,4 GB, un tamaño coherente con un BERT de escala base en precisión fp32.
+`ania3000/untrained-tjbert-e` es un checkpoint de la familia BERT publicado en Hugging Face por el usuario ania3000. El nombre del repositorio indica explícitamente que se trata de un modelo "untrained" (no entrenado), es decir, un esqueleto de pesos con la arquitectura BERT inicializada pero sin un proceso de preentrenamiento supervisado o autosupervisado documentado. El pipeline declarado es `fill-mask`, lo que sugiere una intención de uso como modelo de lenguaje enmascarado, aunque sin entrenamiento efectivo esa capacidad no está operativa.
 
-La relevancia del modelo no está en sus capacidades —no las tiene en el estado actual— sino como caso práctico de dos fenómenos habituales en el ecosistema: repositorios generados automáticamente con la plantilla de model card vacía y publicaciones de checkpoints sin entrenar que pueden confundirse con modelos funcionales por su etiqueta de pipeline. La model card no aporta información sobre datos de entrenamiento, licencia, idiomas ni evaluación.
+El modelo cuenta con 105.267.880 parámetros totales según los tensores en formato safetensors, un tamaño coherente con la configuración BERT-base (12 capas, 768 dimensiones ocultas, 12 cabezas de atención). El repositorio ocupa 0,4 GB y se distribuye bajo la librería `transformers`. La model card es la plantilla automática de Hugging Face sin rellenar: no documenta autoría real, datos de entrenamiento, licencia, idiomas ni evaluación.
 
-Para un desarrollador o investigador, este repositorio sirve como base estructural para experimentos de preentrenamiento, pruebas de infraestructura de inferencia o docencia sobre arquitecturas transformer encoder-only, nunca como modelo listo para producción. Cualquier uso que espere salidas semánticamente válidas de `fill-mask` obtendrá tokens sin sentido.
+La relevancia de esta ficha es fundamentalmente descriptiva y de advertencia: el artefacto existe en el Hub, es descargable y técnicamente cargable con `transformers`, pero no debe confundirse con un modelo funcional para producción. Su interés práctico se limita a servir como plantilla de arquitectura para inicializar un BERT desde cero o para pruebas de infraestructura de despliegue.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder-only) con cabeza de enmascaramiento de tokens (`fill-mask`) |
-| Parámetros totales | 105.267.880 (dato real del safetensors) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la model card no lo especifica; no confirmado) |
-| Tipos de cuantización | No disponible en el repositorio; al ser BERT admite fp32, fp16, bf16 e int8 mediante cuantización posterior al entrenamiento |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card no declara licencia) |
-| Formato de pesos | safetensors (también compatible con `transformers`) |
-| Pipeline declarado | `fill-mask` |
-| Tamaño del repositorio | 0,4 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-28 |
+| Arquitectura | BERT (transformer encoder bidireccional), segun tags del repositorio |
+| Parametros totales | 105.267.880 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (BERT-base suele operar a 512 tokens, pero no se confirma en la model card) |
+| Tipos de cuantizacion | no disponible (no se publican variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Pipeline | fill-mask |
+| Tamano del repositorio | 0,4 GB |
+| Descargas | 87 |
+| Likes | 0 |
+| Fecha de creacion | 2026-11-03 |
+| Fecha de actualizacion | 2026-11-03 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer encoder-only de tipo BERT, con tokenizador y vocabulario no verificables desde la información disponible, y una cabeza de predicción de token enmascarado sobre la representación contextual. El número de parámetros (105,3 M) es ligeramente inferior al de `bert-base-uncased` (109,5 M), diferencia compatible con variaciones en el tamaño del vocabulario, la presencia o ausencia de la capa `pooler` o decisiones de configuración de las capas ocultas. No hay información que permita confirmar la configuración exacta (número de capas, dimensión oculta, cabezas de atención).
+La arquitectura declarada es BERT, un transformer encoder bidireccional. El recuento de 105.267.880 parámetros encaja con la variante BERT-base estándar (aproximadamente 110 millones en su configuración canónica, con ligeras diferencias según el vocabulario y la implementación). El tag `arxiv:1910.09700` corresponde al artículo de Lacoste et al. sobre el calculador de impacto medioambiental de ML, citado en la plantilla de model card, no a un paper del modelo.
 
-No se ha publicado información sobre datos de entrenamiento, número de tokens procesados, composición del corpus, objetivos auxiliares (MLM/NSP), ni sobre fases de ajuste como RLHF o DPO. El término «untrained» del identificador apunta a que el checkpoint no ha completado ninguna fase de preentrenamiento, de modo que los pesos serían una inicialización aleatoria. La etiqueta `arxiv:1910.09700` que aparece en el repositorio remite a Lacoste et al., el artículo del calculador de impacto de carbono citado en la plantilla de model card, no a un paper descriptivo del modelo.
+No hay información sobre datos de entrenamiento, número de tokens, composición del corpus, objetivos de preentrenamiento (MLM, NSP), ni sobre fases de ajuste como RLHF o DPO. El propio nombre del repositorio, "untrained", y la ausencia total de contenido en la model card apuntan a que los pesos no han pasado por un entrenamiento significativo. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal ni variantes híbridas.
 
 ## Capacidades
 
-- Generación de texto: no aplica; es un modelo encoder-only con cabeza de `fill-mask`, no un modelo generativo autorregresivo.
-- Relleno de tokens enmascarados (`fill-mask`): la arquitectura lo soporta, pero al no estar entrenado las predicciones no tienen valor semántico.
-- Extracción de embeddings contextuales: la estructura del encoder permite obtener representaciones por token y por secuencia, reutilizables tras un ajuste fino supervisado.
-- Ajuste fino para clasificación de secuencias, etiquetado de tokens (NER, POS), Question Answering extractivo y similitud semántica: viable a nivel arquitectónico, partiendo de un preentrenamiento previo.
+- Generación de texto: no disponible. Un modelo sin entrenamiento no produce texto coherente.
+- Razonamiento y matemáticas: no disponible.
+- Generación de código: no disponible.
+- Fill-mask: el pipeline está declarado, pero sin entrenamiento las predicciones de tokens enmascarados serán esencialmente aleatorias.
 - Tool calling / function calling: no soportado.
 - Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingües: no disponibles; no se declara vocabulario ni cobertura idiomática.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Compatibilidad con endpoints de Hugging Face: el repositorio lleva la etiqueta `endpoints_compatible`.
+- Capacidades multilingües: no documentadas.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Inicialización base para experimentos de preentrenamiento: útil para validar pipelines de MLM a pequeña escala antes de lanzar un entrenamiento completo, ya que la arquitectura y el tokenizador están definidos y el checkpoint carga sin errores.
-- Docencia sobre arquitecturas transformer: permite inspeccionar atención, dimensiones y número de parámetros de un BERT real sin la opacidad de un modelo ya entrenado, y demostrar empíricamente la diferencia entre pesos aleatorios y pesos preentrenados.
-- Pruebas de integración de infraestructura de inferencia: sirve como carga de 105 M de parámetros para verificar despliegues con `transformers`, TGI u ONNX Runtime, medir tiempos de arranque y validar rutas de servicio antes de sustituir por el modelo definitivo.
-- Test unitario en pipelines MLOps: útil como fixture estable en tests de serialización, conversión de safetensors a otros formatos y comprobación de contratos de API, al no depender de pesos externos ni de descargas grandes.
-- Referencia de línea base en investigación sobre dinámica de entrenamiento: punto de partida documentado para comparar métricas de pérdida MLM y convergencia frente a un modelo con el mismo número de parámetros pero ya preentrenado.
-- Evaluación comparativa de tokenizadores: permite aislar el comportamiento del tokenizador asociado del efecto de los pesos entrenados, útil en estudios sobre fertilidad de vocabulario en castellano u otras lenguas.
-- Demostración de riesgos de gobernanza de modelos: caso concreto para ilustrar por qué un repositorio sin model card, sin licencia y sin métricas no debería promoverse a producción.
+- Pruebas de infraestructura de despliegue: sirve para validar pipelines de carga con `transformers`, `vLLM` o `TGI` sin consumir recursos en un modelo grande, verificando que el contenedor, la GPU y las dependencias funcionan antes de desplegar un modelo real.
+- Plantilla de inicialización de arquitectura: puede usarse como punto de partida para entrenar un BERT-base desde cero sobre un corpus propio, aprovechando que los pesos ya están en formato safetensors y son compatibles con `BertForMaskedLM`.
+- Pruebas de integración de tokenizadores: útil para verificar el flujo de tokenización y el pipeline `fill-mask` en entornos de CI sin depender de descargas de modelos grandes.
+- Benchmarking de latencia de hardware: al ser un modelo de ~105 M de parámetros, permite medir throughput y latencia base de una GPU o CPU concreta antes de escalar a modelos mayores.
+- Docencia y demostraciones: ejemplifica la estructura de un repositorio de Hugging Face y el formato de una model card, útil en talleres sobre publicación de modelos.
+- Verificación de compatibilidad de versiones: permite comprobar que una versión concreta de `transformers` carga correctamente checkpoints BERT con pesos en safetensors.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye sección de evaluación con datos, la ficha de Hugging Face no reporta métricas y no existen descargas ni discusiones que permitan inferir validación por terceros. Al tratarse presumiblemente de un checkpoint sin entrenar, cualquier métrica de MMLU, GLUE, SQuAD o similar sería equivalente a la de una inicialización aleatoria y no resultaría informativa.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye sección de evaluación cumplimentada y, al tratarse de un modelo sin entrenar, no cabría esperar resultados significativos en MMLU, GLUE, SQuAD ni tareas similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 0,42 GB solo para pesos, más activaciones y memoria del tokenizador; por debajo de 1 GB en la práctica con lotes pequeños.
-- VRAM estimada en fp16/bf16: aproximadamente 0,21 GB para pesos.
-- VRAM estimada en int8: aproximadamente 0,11 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; sirve una GTX 1650, T4, L4, RTX 3060 o superior. No requiere A100 ni H100 salvo que se busque throughput masivo por lotes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier modelo con soporte CUDA, e incluso en CPU con latencias aceptables para lotes pequeños.
-- Opciones de despliegue: `transformers` (`pipeline("fill-mask")`), Text Generation Inference (soporta `fill-mask`), ONNX Runtime, Triton Inference Server y TorchServe. `llama.cpp` y Ollama no son la vía natural para un BERT con cabeza MLM; su soporte para arquitecturas encoder-only es limitado y orientado a embeddings.
-- Latencia y throughput: no se han publicado mediciones en la información disponible.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 (105 M parámetros × 4 bytes), unos 0,2 GB en fp16. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU consumer: sí, en cualquier tarjeta moderna e incluso en CPU.
+- Opciones de despliegue: `transformers` (carga directa), `vLLM` y `TGI` para servidores de inferencia, `ONNX Runtime` para exportación. No hay variantes GGUF publicadas para `llama.cpp` u `Ollama`, aunque podría convertirse manualmente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Estado de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ania3000/untrained-tjbert-e | 105,3 M | No disponible | Sin entrenar (según el identificador) | No disponible | Hugging Face, 0 descargas |
-| bert-base-uncased | ~109,5 M | 512 tokens | Preentrenado (MLM + NSP) | Apache 2.0 | Hugging Face, ampliamente usado |
-| distilbert-base-uncased | ~66 M | 512 tokens | Preentrenado por destilación | Apache 2.0 | Hugging Face |
-| roberta-base | ~125 M | 512 tokens | Preentrenado (MLM) | MIT | Hugging Face |
+| ania3000/untrained-tjbert-e | 105,3 M | no disponible | No (segun nombre) | no disponible | Hugging Face |
+| bert-base-uncased | ~110 M | 512 tokens | Si (Wikipedia + BooksCorpus) | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased | ~66 M | 512 tokens | Si (destilado de BERT) | Apache 2.0 | Hugging Face |
+| roberta-base | ~125 M | 512 tokens | Si (160 GB de texto) | MIT | Hugging Face |
 
-Los datos de los tres modelos de referencia provienen de su documentación pública habitual y no de la información proporcionada en esta ficha; se incluyen solo como contexto de categoría. La diferencia funcional determinante no es el tamaño ni el contexto, sino que los tres alternativos están entrenados y el modelo analizado no. Existe además `ania3000/demo-tjbert`, del mismo autor, que sí declara licencia Apache 2.0 y fue generado desde `Trainer`; no se ha confirmado la relación entre ambos repositorios.
+La comparación es meramente estructural: los tres modelos de referencia están entrenados y documentados, mientras que `untrained-tjbert-e` no aporta información sobre entrenamiento ni licencia, por lo que no es un sustituto funcional de ninguno de ellos.
 
 ## Limitaciones y advertencias
 
-- Pesos presumiblemente aleatorios: cualquier llamada a `fill-mask` devolverá tokens sin relación semántica con la frase de entrada. No debe usarse como sustituto de un modelo preentrenado.
-- Ausencia total de model card sustantiva: todos los campos relevantes (autoría, tipo, idiomas, licencia, datos, evaluación) figuran como `[More Information Needed]`.
-- Licencia no declarada: sin licencia explícita no hay autorización clara de uso comercial, y la situación jurídica es incierta incluso para uso interno en una organización.
-- Idiomas no declarados: no se puede asumir cobertura del castellano ni de ninguna otra lengua sin verificar el vocabulario del tokenizador.
-- Sesgos: no evaluables, al no existir datos de entrenamiento ni evaluación; un modelo sin entrenar no ha absorbido sesgos de corpus, pero tampoco ofrece ninguna garantía de comportamiento.
-- Riesgo de confusión: la etiqueta de pipeline `fill-mask` y el formato estándar de Hugging Face pueden llevar a integrar el modelo en un prototipo sin advertir que no está entrenado.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe el riesgo de interpretar como señal las salidas aleatorias del cabezal MLM en un análisis automático.
-- Sin validación de la comunidad: 0 descargas y 0 likes implican ausencia de revisión por terceros, de informes de errores y de evidencia de funcionamiento en producción.
-- Etiqueta `arxiv` engañosa: `arxiv:1910.09700` corresponde a Lacoste et al. sobre emisiones de carbono, no a un artículo que describa o valide este modelo.
-- Recomendación: si se necesita un BERT funcional en castellano o multilingüe, usar un checkpoint preentrenado con licencia declarada y métricas publicadas; este repositorio solo tiene sentido como material de pruebas o docencia.
+- Modelo sin entrenar: los pesos no han pasado por un preentrenamiento documentado, por lo que las salidas de `fill-mask` carecen de valor semántico.
+- Model card vacía: la plantilla automática no ha sido rellenada; no hay información sobre autoría, datos, sesgos ni evaluación.
+- Licencia no especificada: la ausencia de licencia impide determinar si el uso comercial está permitido. En la práctica, sin licencia explícita no se puede asumir ningún derecho de uso.
+- Idiomas no documentados: no se puede afirmar qué lenguas cubre el tokenizador ni el vocabulario.
+- Riesgo de alucinación: no aplica en el sentido habitual, pero cualquier texto generado será incoherente por falta de entrenamiento.
+- Sesgos conocidos: no documentados; al no haber datos de entrenamiento, no se pueden evaluar.
+- No apto para producción: no debe desplegarse en ningún flujo de usuario final sin un entrenamiento previo y una evaluación exhaustiva.
+- Fecha de creación futura: el repositorio figura creado el 2026-11-03, lo que puede indicar una fecha mal configurada o un artefacto de prueba; conviene verificarlo antes de confiar en los metadatos.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/ania3000/untrained-tjbert-e
-- Perfil del autor: https://huggingface.co/ania3000
-- Otro repositorio del mismo autor, con licencia Apache 2.0 declarada: https://huggingface.co/ania3000/demo-tjbert
-- Artículo referenciado por la etiqueta `arxiv` (Lacoste et al., impacto de carbono): https://arxiv.org/abs/1910.09700
-- Calculador de impacto medioambiental citado en la model card: https://mlco2.github.io/impact
+- Repositorio en Hugging Face: https://huggingface.co/ania3000/untrained-tjbert-e
+- Paper citado en la plantilla (Lacoste et al., 2019, impacto medioambiental): https://arxiv.org/abs/1910.09700
+- Calculador de impacto ML: https://mlco2.github.io/impact#compute
+- Documentación de BERT en transformers: https://huggingface.co/docs/transformers/model_doc/bert
+- Paper original de BERT (Devlin et al., 2018): https://arxiv.org/abs/1810.04805

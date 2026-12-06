@@ -2,88 +2,109 @@
 
 ## Resumen
 
-pocket-tts-french_24l es un modelo de síntesis de voz (text-to-speech) empaquetado en formato ONNX y distribuido por el usuario Phoonnx dentro del repositorio phoonnx-pocket-tts. Se trata de la carpeta `french_24l` de ese repositorio, extraída como modelo independiente para su uso con la librería phoonnx, un motor de TTS basado en ONNX Runtime desarrollado por TigreGotico. El modelo está orientado a la generación de voz en francés y expone 26 identificadores de voz distintos bajo el prefijo `pockettts/fr/`.
+Pocket TTS French 24l es un modelo de sintesis de voz (text-to-speech) para frances, desarrollado originalmente por Kyutai y empaquetado en formato ONNX por Phoonnx para su uso con la libreria de TTS homonima. El modelo forma parte de la familia Pocket TTS, una coleccion de modelos TTS ligeros orientados a inferencia en CPU y despliegue en entornos con recursos limitados. Esta variante concreta cubre el idioma frances con 26 voces predefinidas y un front-end de texto basado en puntos de codigo Unicode.
 
-El modelo deriva de los pesos de Kyutai (así lo indica la propia model card al exigir atribución a Kyutai), y conserva la licencia Creative Commons Attribution 4.0 International del repositorio de origen. La nomenclatura `24l` sugiere una configuración de 24 capas, aunque este dato no se confirma explícitamente en la información disponible. El repositorio ocupa 2,4 GB, un tamaño coherente con pesos en precisión completa o media para un modelo de tamaño moderado.
+La relevancia de este modelo reside en su eficiencia: la version cuantizada a int8 ocupa 393,9 MB y alcanza un factor de tiempo real (RTF) de 0,556 en una CPU de escritorio AMD Ryzen 5 7600 con 4 hilos, lo que significa que sintetiza audio aproximadamente al doble de velocidad que el tiempo real sin necesidad de GPU. La version fp32, con 1.347,2 MB, ofrece un RTF de 0,862.
 
-Su relevancia radica en que ofrece una vía de despliegue de TTS en francés sobre ONNX Runtime, lo que facilita la inferencia en entornos sin GPU dedicada o integrados en aplicaciones de escritorio y servidor. No obstante, el modelo no registra descargas ni interacciones en Hugging Face y la información técnica publicada es muy limitada: no se detallan parámetros, arquitectura interna ni datos de entrenamiento.
+El modelo se distribuye como un conjunto de cinco ficheros ONNX (flow_lm_main, text_conditioner, flow_lm_flow, mimi_decoder y mimi_encoder), lo que facilita su integracion en pipelines de inferencia basados en ONNX Runtime. Esta pensado para asistentes de voz, sistemas de lectura en voz alta y aplicaciones de accesibilidad en frances, con licencia CC-BY-4.0 que permite uso comercial con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de síntesis de voz; la nomenclatura `24l` sugiere 24 capas, sin confirmar) |
+| Arquitectura | Pocket TTS (Kyutai), compuesta por flow_lm_main, text_conditioner, flow_lm_flow, mimi_decoder y mimi_encoder |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato ONNX; el repo ocupa 2,4 GB) |
-| Idiomas soportados | francés (identificadores de voz `pockettts/fr/*`); otros idiomas no disponibles |
-| Licencia | CC BY 4.0 (Creative Commons Attribution 4.0 International), con atribución a Kyutai |
-| Formato de pesos | ONNX |
-| Libreria | phoonnx |
-| Pipeline | text-to-speech |
-| Voces incluidas | 26 voces con prefijo `pockettts/fr/` |
+| Tipos de cuantizacion | fp32 e int8 (int8 con text_conditioner y mimi_encoder en fp32) |
+| Idiomas soportados | frances (fr) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (5 ficheros por variante de precision) |
 | Tamano del repositorio | 2,4 GB |
+| Tamano fp32 | 1.347,2 MB |
+| Tamano int8 | 393,9 MB |
+| Memoria pico fp32 | 2.453 MiB |
+| Memoria pico int8 | 1.603 MiB |
+| Factor de tiempo real fp32 | 0,862 |
+| Factor de tiempo real int8 | 0,556 |
+| Entrada de texto | puntos de codigo Unicode del texto |
+| Voces disponibles | 26 (alba, anna, azelma, bill_boerst, caro_davy, charles, cosette, eponine, estelle, eve, fantine, george, giovanni, jane, javert, jean, juergen, lola, marius, mary, michael, paul, peter_yearsley, rafael, stuart_bell, vera) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publicada sobre la arquitectura interna del modelo en la documentación proporcionada. La model card únicamente indica que se trata de un modelo de TTS empaquetado en ONNX para la librería phoonnx y que los pesos provienen de Kyutai, sin detallar si se trata de un transformer, un modelo acústico con vocoder integrado, un modelo de difusión o una arquitectura híbrida. El sufijo `24l` apunta a una profundidad de 24 capas, pero no se confirma en el texto.
+La arquitectura Pocket TTS de Kyutai combina un modelo de lenguaje de flujo (flow_lm_main y flow_lm_flow) con un codificador de texto (text_conditioner) y un codec neural Mimi (mimi_encoder y mimi_decoder). El pipeline genera representaciones latentes de audio a partir del texto y las decodifica a forma de onda mediante el decoder Mimi. El front-end de texto de phoonnx delega en la libreria scriptconv, que normaliza el texto y lo convierte en puntos de codigo Unicode mediante `UnicodeCodepointPhonemizer`, sin pasar por un fonemizador linguistico tradicional.
 
-Tampoco se especifican los datos de entrenamiento: ni el número de horas de audio, ni la composición del corpus, ni si se aplicaron técnicas de ajuste fino, RLHF o destilación. La única información relevante sobre el origen es la exigencia de atribución a Kyutai, lo que vincula los pesos a la línea de modelos de audio de ese laboratorio, aunque sin más precisión.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que los ficheros int8 proceden de la release upstream de Kyutai y que la voz int8 supero una comprobacion de calidad frente a la voz fp32: un reconocedor de voz transcribio 5 frases de control con una tasa de error de palabras (WER) de 0,167 para la version int8, frente a 0,167 y 0,125 en dos ejecuciones fp32, lo que sugiere una degradacion minima por cuantizacion.
 
 ## Capacidades
 
-- Síntesis de voz en francés a partir de texto, con salida de audio generada por el modelo.
-- Selección entre 26 voces distintas mediante identificadores `pockettts/fr/<nombre>`, entre ellas alba, anna, azelma, bill_boerst, caro_davy, charles, cosette, eponine, estelle, eve, fantine, george, giovanni, jane, javert, jean, juergen, lola, marius, mary, michael, paul, peter_yearsley, rafael, stuart_bell y vera.
-- Ejecución mediante ONNX Runtime a través de la librería phoonnx.
-- No se documentan capacidades de clonación de voz, control de prosodia, emoción, cambio de velocidad ni soporte multilingüe más allá del francés.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por tratarse de un modelo de TTS y no de un modelo de lenguaje.
+- Sintesis de voz en frances a partir de texto plano, con salida en formato WAV.
+- 26 voces predefinidas con identificadores estables (`pockettts/fr/<voz>`), lo que permite seleccionar timbre por configuracion.
+- Inferencia en CPU sin GPU, con factor de tiempo real inferior a 1 en ambas precisiones sobre un Ryzen 5 7600 de 4 hilos.
+- Ejecucion mediante ONNX Runtime a traves de la libreria phoonnx, con soporte de cuantizacion int8 para reducir memoria y latencia.
+- Integracion con el asistente de voz OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Normalizacion de texto y conversion a la representacion de entrada del modelo mediante scriptconv.
+- No se documentan capacidades de clonacion de voz, control de emocion, multilingueismo ni streaming incremental.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en francés: el modelo convierte texto plano en audio, adecuado para aplicaciones de accesibilidad o lectura por voz en sitios web y aplicaciones móviles, con la ventaja de ejecutarse sobre ONNX Runtime.
-- Asistentes de voz para atención al cliente en francés: permite generar respuestas habladas en un pipeline de diálogo, eligiendo entre las 26 voces disponibles para adaptar el tono al contexto de la marca.
-- Audiolibros y contenido editorial: la variedad de voces facilita la narración de textos largos con distintos narradores, siempre que se gestione la segmentación del texto en fragmentos.
-- Sistemas de navegación y avisos por voz: integrable en aplicaciones de escritorio o embebidas gracias al formato ONNX, sin necesidad de infraestructura de GPU dedicada.
-- Generación de audio para vídeos y pódcast en francés: producción de locuciones sintéticas para prototipos y contenido interno, con la posibilidad de cambiar de voz entre secciones.
-- Pruebas de integración en pipelines de TTS: útil como modelo de referencia para validar el motor phoonnx en entornos de desarrollo antes de desplegar otros modelos de la misma familia.
-- Aplicaciones educativas de aprendizaje de francés: reproducción de frases y vocabulario con distintas voces para practicar la comprensión auditiva.
+- Asistentes de voz en frances sobre OVOS: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar la voz en `mycroft.conf` y sintetizar respuestas en CPU, sin necesidad de GPU en el dispositivo.
+- Lectura en voz alta de articulos y documentos: el modelo acepta texto Unicode normalizado por scriptconv y genera WAV directamente, adecuado para pipelines de conversion de texto a audio por lotes.
+- Accesibilidad para personas con discapacidad visual: la baja huella de memoria de la variante int8 (1.603 MiB pico) permite ejecutarlo en equipos de escritorio modestos y en servidores compartidos.
+- Sistemas de anuncios y notificaciones por voz: el RTF de 0,556 en int8 permite generar mensajes cortos mas rapido que el tiempo real, util para avisos en tiempo casi real.
+- Prototipado de interfaces conversacionales en frances: la disponibilidad de 26 voces facilita pruebas de UX con distintos timbres sin entrenar modelos propios.
+- Generacion de audio para contenido educativo o de entrenamiento linguistico: la licencia CC-BY-4.0 permite incorporar el audio generado a materiales publicados con atribucion.
+- Integracion en aplicaciones de escritorio o moviles mediante ONNX Runtime: los cinco ficheros ONNX pueden cargarse con el runtime estandar sin dependencias de frameworks de deep learning pesados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | fp32 | int8 |
+|---|---|---|
+| Tamano de ficheros | 1.347,2 MB | 393,9 MB |
+| Memoria pico (residente) | 2.453 MiB | 1.603 MiB |
+| Factor de tiempo real (RTF) | 0,862 | 0,556 |
+| WER en 5 frases de control | 0,167 y 0,125 (dos ejecuciones) | 0,167 |
+
+Las mediciones se realizaron en una CPU AMD Ryzen 5 7600 con 4 hilos. El RTF es la mediana de 3 ejecuciones y se define como el tiempo de sintesis dividido por la duracion del audio; un valor menor indica mayor velocidad. La memoria pico corresponde al maximo residente de un proceso nuevo que carga la voz y sintetiza una frase. No se han publicado resultados de benchmarks estandar de TTS (MOS, MCD, SECS) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. El repositorio ocupa 2,4 GB, por lo que los pesos en ONNX requieren al menos ese espacio en memoria o disco; la VRAM necesaria para inferencia no se documenta.
-- GPU recomendadas: no disponibles. Al ejecutarse sobre ONNX Runtime, el modelo puede funcionar tanto en CPU como en GPU compatibles con dicho runtime.
-- Cabe en GPU de consumo: probablemente sí en términos de memoria (2,4 GB de pesos), aunque no se confirma el consumo real durante la inferencia ni el rendimiento.
-- Opciones de despliegue: librería phoonnx sobre ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo de TTS en ONNX.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; el modelo esta disenado para inferencia en CPU mediante ONNX Runtime.
+- Memoria RAM: aproximadamente 2.453 MiB en fp32 y 1.603 MiB en int8 como pico residente por proceso.
+- CPU recomendada: AMD Ryzen 5 7600 o equivalente con al menos 4 hilos; no se documentan requisitos minimos oficiales.
+- GPU: no se documenta soporte de aceleracion por GPU en la model card; el rendimiento reportado es exclusivamente en CPU.
+- Cabida en hardware de consumo: si, tanto en equipos de escritorio como en portatiles con 4 GB de RAM libre o mas.
+- Opciones de despliegue: libreria phoonnx (`pip install --pre phoonnx`), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OVOS.
+- Latencia y throughput: RTF de 0,862 en fp32 y 0,556 en int8 sobre Ryzen 5 7600 con 4 hilos; no se documentan mediciones en otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| pocket-tts-french_24l (Phoonnx) | TTS | Francés | CC BY 4.0 | ONNX | Hugging Face, 0 descargas |
-| Modelos TTS de Kyutai (origen de los pesos) | TTS | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-| Otros modelos de la familia phoonnx-pocket-tts | TTS | No disponible | CC BY 4.0 (según repositorio de origen) | ONNX | Hugging Face |
+| Modelo | Idioma | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Phoonnx/pocket-tts-french_24l | fr | no disponible | no disponible | CC-BY-4.0 | ONNX | RTF 0,556 en int8, 26 voces |
+| Kyutai/pocket-tts (upstream) | multi | no disponible | no disponible | CC-BY-4.0 | no disponible | Origen del modelo; esta variante es un empaquetado ONNX |
+| KevinAHM/pocket-tts-onnx | multi | no disponible | no disponible | no disponible | ONNX | Conversion ONNX de referencia usada como base |
+| Otras variantes Phoonnx Pocket TTS | varios | no disponible | no disponible | CC-BY-4.0 | ONNX | Misma arquitectura para otros idiomas en la coleccion Pocket TTS |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos de benchmarks comparativos con otros sistemas TTS (por ejemplo, Piper, Coqui TTS o VITS) en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de calidad de sintesis.
 
 ## Limitaciones y advertencias
 
-- Información técnica muy escasa: no se publican parámetros, arquitectura interna, contexto ni detalles de entrenamiento, lo que dificulta evaluar su calidad antes de desplegarlo.
-- Modelo sin tracción verificable: 0 descargas y 0 likes en Hugging Face en el momento de la consulta, sin evidencia de uso en producción.
-- Idioma limitado al francés: no se documenta soporte para otras lenguas, a pesar de que algunas voces tengan nombres que podrían sugerir otros acentos.
-- Riesgo de alucinación y errores de pronunciación: como todo modelo de TTS, puede generar pronunciaciones incorrectas en nombres propios, siglas, números o texto con formato irregular; no se documenta ningún mecanismo de normalización.
-- Licencia CC BY 4.0: permite uso comercial con atribución obligatoria a Kyutai y al autor del empaquetado; es imprescindible conservar el aviso de licencia y dar crédito.
-- Dependencia de la librería phoonnx: el modelo está empaquetado para ese motor concreto, por lo que su uso fuera de él requiere adaptar los archivos ONNX y conocer las interfaces de entrada y salida, que no se documentan.
-- Sin garantías de mantenimiento: el repositorio se creó y actualizó el mismo día (14 de noviembre de 2026) y no hay indicios de soporte posterior.
-- Posibles sesgos en las voces: no se documenta la procedencia de los datos de voz ni la diversidad de los hablantes, lo que impide evaluar sesgos de género, edad o acento.
+- Solo soporta frances; no se documenta cobertura multilingue en esta variante.
+- No se han publicado evaluaciones de calidad perceptual (MOS) ni de similitud de hablante; el unico indicador de calidad es un WER de 0,167 sobre 5 frases de control.
+- El front-end de texto usa puntos de codigo Unicode sin fonemizacion linguistica, lo que puede afectar a la pronunciacion de palabras ambiguas, siglas o numeros no normalizados por scriptconv.
+- La cuantizacion int8 mantiene text_conditioner y mimi_encoder en fp32; no se documenta el impacto de cuantizar esos componentes.
+- Riesgo de alucinacion o artefactos acusticos en entradas fuera de dominio no evaluado en la model card.
+- La licencia CC-BY-4.0 exige atribucion; es compatible con uso comercial pero requiere citar la autoria de Kyutai y el empaquetado de Phoonnx.
+- No se documentan sesgos de voz (genero, acento, edad) ni la procedencia de los datos de entrenamiento de las 26 voces.
+- El rendimiento reportado corresponde a una unica CPU; en hardware mas lento el RTF podria superar 1 y dejar de ser tiempo real.
+- La version de phoonnx requerida es preliminar (`--pre`), lo que implica posible inestabilidad de API.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/pocket-tts-french_24l
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-pocket-tts
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo upstream de Kyutai: https://huggingface.co/kyutai/pocket-tts/tree/main/languages/french_24l
+- Conversion ONNX de referencia: https://huggingface.co/KevinAHM/pocket-tts-onnx/tree/main/onnx/french_24l
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Pocket TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/pocket-tts-6af8ea95fad812f585a5cb91

@@ -2,98 +2,98 @@
 
 ## Resumen
 
-attack-technique-tagger es un modelo de clasificación de texto multietiqueta desarrollado por Project-Bastion que etiqueta oraciones de informes de amenazas con las técnicas de MITRE ATT&CK que describen. Se trata de un fine-tuning de `cisco-ai/SecureBERT2.0-base`, un modelo de arquitectura ModernBERT especializado en ciberseguridad, y cubre un conjunto cerrado de 50 técnicas ATT&CK. El modelo está pensado como asistente para analistas de CTI (cyber threat intelligence) e ingenieros de detección que necesitan triar informes y mapear su contenido a tácticas y técnicas conocidas.
+attack-technique-tagger es un modelo de clasificación de texto multietiqueta desarrollado por Project-Bastion que identifica técnicas de MITRE ATT&CK en frases extraídas de informes de amenazas. Concretamente, etiqueta cada oración con las técnicas ATT&CK que describe, sobre un vocabulario cerrado de 50 técnicas, produciendo sigmoides independientes por técnica. Resuelve un problema clásico de inteligencia de amenazas (CTI): convertir prosa de informes en etiquetas estructuradas TTP que alimenten reglas de detección, mapeos de cobertura y bases de datos de adversarios.
 
-La relevancia del modelo reside en su enfoque práctico: en lugar de presentarse como una herramienta de automatización, el autor lo publica como una versión experimental (v0.1) con una precisión moderada declarada explícitamente (micro F1 de 0,593 en test sellado), y recomienda usar sus salidas como sugerencias a revisar por un humano. Incluye una implementación ONNX para ejecución local en navegador mediante transformers.js, lo que permite procesar informes confidenciales sin enviar texto a servidores externos.
+El modelo parte de cisco-ai/SecureBERT2.0-base, un encoder ModernBERT especializado en ciberseguridad, y se ha afinado para clasificación multietiqueta. Cuenta con 149.643.314 parámetros (~150 M), una ventana de entrada de 256 tokens que combina la oración objetivo con fragmentos de las oraciones contiguas (contexto de ±300 caracteres), y se distribuye tanto en safetensors como en ONNX (fp32 de 599 MB e int8 cuantizado de 151 MB). Su licencia Apache-2.0 y la posibilidad de ejecutarlo en CPU o en el navegador vía transformers.js lo hacen especialmente atractivo para integrarlo en herramientas de SOC sin infraestructura GPU.
 
-Con 149,6 millones de parámetros, licencia Apache-2.0 y un pipeline de clasificación de texto, el modelo es ligero y desplegable en hardware modesto. Su limitación principal es que solo reconoce 50 técnicas del conjunto de etiquetas TRAM2 y únicamente en inglés, por lo que no sustituye a un analista ni cubre el catálogo completo de ATT&CK.
+Su relevancia actual radica en que supera con margen amplio a alternativas abiertas de etiquetado ATT&CK en el benchmark TRAM2, manteniendo un coste de despliegue mínimo. No es un modelo generativo: es un tagger especializado, pensado como componente de un pipeline mayor de análisis de informes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder), fine-tuning de `cisco-ai/SecureBERT2.0-base` |
-| Parametros totales | 149.643.314 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud máxima de entrenamiento e inferencia) |
-| Tipos de cuantizacion | ONNX fp32 publicado (599 MB); int8 no soportado (cuatro recetas de cuantización dinámica retuvieron solo 91-94% de las decisiones) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch), ONNX (fp32) |
+| Arquitectura | Transformer encoder (ModernBERT), clasificación multietiqueta con 50 cabezas sigmoides |
+| Parametros totales | 149.643.314 (~150 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens de entrada (oración + contexto de oraciones contiguas, truncation longest_first) |
+| Tipos de cuantizacion | fp32 (ONNX, 599 MB) e int8 weight-only (ONNX, 151 MB); safetensors en precisión completa |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (model.onnx, model_quantized.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en SecureBERT2.0-base, un transformer encoder de la familia ModernBERT especializado en dominio de ciberseguridad. Sobre él se aplica una cabeza de clasificación multietiqueta con 50 salidas independientes (una por técnica ATT&CK del conjunto TRAM2), activadas mediante sigmoide y entrenadas con entropía cruzada binaria, con un peso de clase positiva elevado a la potencia 0,5 para compensar el desbalanceo. El entrenamiento usó learning rate 6e-5, 12 épocas, longitud máxima 256, precisión bf16 y una única GPU A10G, conservando la época con mejor micro F1 en validación.
+El modelo es un encoder ModernBERT (base) adaptado a clasificación de secuencias multietiqueta. La entrada no es solo la oración a etiquetar: el pipeline de referencia concatena la oración objetivo con los últimos 300 caracteres de la oración anterior y los primeros 300 de la siguiente, separados por un delimitador, y trunca a 256 tokens con estrategia longest_first. La salida son logits independientes sobre 50 identificadores de técnica ATT&CK, convertidos a probabilidad mediante sigmoide; el umbral por defecto recomendado es 0,2, ajustable para reducir falsos positivos.
 
-La innovación principal está en la formulación de la entrada: cada oración se acompaña de la oración anterior y la siguiente del mismo informe (hasta 300 caracteres de cada una), concatenadas como segundo segmento. Según el autor, añadir este contexto vecino mejoró ligeramente el F1 de validación. Los datos de entrenamiento provienen del corpus TRAM2 del Center for Threat-Informed Defense (Apache-2.0): 19.178 oraciones de 151 informes públicos, de las cuales 4.070 están etiquetadas con al menos una de las 50 técnicas. La partición se hizo por informe (105 entrenamiento, 20 validación, 26 test) para evitar fuga de datos entre splits, y dos técnicas con muy pocos informes se fijaron al conjunto de entrenamiento.
+El ajuste fino se realizó sobre datos TRAM2 del Center for Threat-Informed Defense (licencia Apache-2.0), derivados de informes públicos de amenazas etiquetados con técnicas MITRE ATT&CK. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF/DPO (no procede en un clasificador). La innovación práctica es el uso de contexto vecino a nivel de oración y la distribución dual safetensors/ONNX que permite inferencia en CPU y en navegador.
 
 ## Capacidades
 
-- Clasificación multietiqueta de oraciones de informes de amenazas contra 50 técnicas MITRE ATT&CK, con probabilidad independiente por técnica.
-- Detección de presencia de cualquier técnica ("has any technique") con F1 de 0,730 en test, útil como filtro previo de triaje.
-- Uso de contexto vecino (oración anterior y siguiente) para desambiguar técnicas que dependen del flujo del informe.
-- Ejecución local en navegador mediante ONNX y transformers.js, sin enviar texto a servidores externos.
-- Inferencia en CPU y GPU mediante transformers, con pesos safetensors y ONNX fp32.
-- Umbral de decisión configurable (0,2 por defecto, elegido en validación para favorecer el recall) para ajustar el equilibrio precisión/recall.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un clasificador.
+- Clasificación multietiqueta de técnicas MITRE ATT&CK sobre frases de informes de amenazas (50 técnicas del vocabulario TRAM2).
+- Detección de "existe alguna técnica" en la oración (señal binaria útil para filtrado previo).
+- Etiquetado sensible al contexto local: incorpora oraciones anterior y siguiente para desambiguar.
+- Inferencia en CPU y en navegador mediante ONNX y transformers.js (sin servidor, sin salida de datos del dispositivo).
+- Salida probabilística por técnica, con umbral configurable.
+- Integración con ecosistema transformers (AutoTokenizer / AutoModelForSequenceClassification) y text-embeddings-inference.
+- No soporta tool calling, agentes, visión, audio ni modo thinking: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Triaje de informes CTI: un analista pega las oraciones de un informe y obtiene sugerencias de técnicas ATT&CK que puede revisar, reduciendo el tiempo de mapeo manual sobre los 50 técnicas cubiertas.
-- Enriquecimiento de bases de conocimiento de amenazas: procesar por lotes informes públicos para preetiquetar oraciones con técnicas y priorizar la revisión humana en las de mayor confianza.
-- Filtro previo en pipelines de detección: usar la salida "has any technique" (F1 0,730) para descartar oraciones sin contenido técnico antes de pasarlas a un analista o a otro modelo más costoso.
-- Asistencia a ingenieros de detección: mapear descripciones de comportamiento malicioso a técnicas ATT&CK para localizar reglas de detección existentes o identificar huecos de cobertura.
-- Procesamiento de informes confidenciales en local: gracias al demo con transformers.js y ONNX, el texto no sale del dispositivo del analista, adecuado para entornos con restricciones de confidencialidad.
-- Integración en herramientas de gestión de casos: como clasificador ligero (149,6 M de parámetros) que sugiere técnicas al abrir un ticket o alerta, con revisión humana obligatoria antes de cerrar el caso.
+- Enriquecimiento de informes CTI en un SOC: procesar oraciones de informes entrantes y generar etiquetas ATT&CK que alimenten una base de datos de adversarios o un mapeo de cobertura de detecciones, sin coste de GPU.
+- Priorización de detección: usar la señal "has any technique" con umbral alto para filtrar oraciones irrelevantes y revisar manualmente solo las que describen TTPs, reduciendo el trabajo del analista.
+- Generación asistida de reglas: a partir de las técnicas etiquetadas, sugerir plantillas de reglas Sigma o consultas de detección que el ingeniero de detección valida y ajusta.
+- Etiquetado de corpus históricos: reetiquetar grandes volúmenes de informes públicos para construir datasets de entrenamiento o evaluación de otros modelos, aprovechando la inferencia en CPU.
+- Herramienta cliente en navegador: desplegar la demo estática con transformers.js para que analistas peguen texto sensible sin que salga de su equipo, útil en entornos con restricciones de transferencia de datos.
+- Mapeo de cobertura ATT&CK: agregar las etiquetas por informe para estimar qué técnicas cubre un conjunto de detecciones y detectar huecos.
+- Preprocesado en pipelines de threat intelligence: como primer paso antes de un LLM generativo, para reducir el texto a oraciones con TTPs y ahorrar tokens y coste.
 
 ## Benchmarks y rendimiento
 
-Evaluación en test sellado (26 informes, 2.920 oraciones, 683 con técnica; 48 de las 50 técnicas cubiertas en test):
+Resultados declarados por el autor (no verificados) sobre TRAM2 test: 26 informes, 2.920 oraciones, 683 con al menos una técnica, 50 técnicas.
 
-| Sistema | Micro F1 | Macro F1 | F1 "has any technique" |
+| Sistema | Micro F1 | Macro F1 | "has any technique" F1 |
 |---|---|---|---|
-| attack-technique-tagger (este modelo) | 0,593 | 0,537 | 0,730 |
-| TF-IDF + regresión logística (mismo split) | 0,536 | 0,496 | 0,672 |
-| nanda-rani/TTPXHunter (MIT; umbral ajustado en validación) | 0,296 | 0,243 | 0,499 |
+| attack-technique-tagger | 0.593 | 0.537 | 0.730 |
+| nanda-rani/TTPXHunter (mismas 50 técnicas) | 0.296 | 0.243 | 0.499 |
+| TF-IDF + regresión logística | 0.536 | 0.496 | 0.672 |
 
-Precisión y recall micro del modelo en test: 0,595 / 0,590. Micro F1 en validación: 0,605 (tres semillas: 0,597, 0,606, 0,596). El promedio de tres semillas puntuó 0,612 en validación (no publicado). El autor advierte que TTPXHunter se entrenó en un corpus distinto (ejemplos de procedimientos ATT&CK) y se ejecutó sin ajuste, por lo que su baja puntuación refleja tanto el cambio de dominio como la calidad del modelo.
+Precisión / recall micro del modelo: 0.595 / 0.590.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 para los pesos safetensors (149,6 M de parámetros); el archivo ONNX fp32 ocupa 599 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se hizo en una A10G, pero la inferencia cabe en GPUs consumer modestas (GTX 1650, RTX 3050, etc.).
-- Cabe en GPU consumer: sí, en cualquier GPU consumer con 2 GB o más de VRAM; también funciona en CPU.
-- Opciones de despliegue: transformers (PyTorch, safetensors), onnxruntime y transformers.js (ONNX fp32). No se publica versión int8, por lo que no se recomienda cuantización dinámica.
-- Latencia y throughput: no disponibles en la información proporcionada; el demo en navegador descarga una vez los 599 MB del modelo ONNX.
+- VRAM estimada: ~0,6 GB en fp32 y ~0,15 GB en int8 para los pesos ONNX; con safetensors en fp32, ~0,6 GB más overhead de activaciones (muy bajo a 256 tokens).
+- GPU recomendadas: cualquier GPU con ≥2 GB de VRAM sirve; A100/H100 no son necesarias. RTX 4090, RTX 3060 o incluso iGPU son suficientes.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: transformers (PyTorch), onnxruntime, transformers.js (navegador), text-embeddings-inference; no se ha validado vLLM/llama.cpp (no aplica a este tipo de modelo).
+- Latencia y throughput: no disponible en la información proporcionada; por el tamaño (~150 M) se espera inferencia por debajo de decenas de milisegundos en CPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Resultado en test (micro F1) |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| attack-technique-tagger | 149,6 M | 256 tokens | 50 técnicas ATT&CK, multietiqueta | Apache-2.0 | 0,593 |
-| nanda-rani/TTPXHunter | no disponible | no disponible | 193 clases ATT&CK, multietiqueta | MIT | 0,296 (sin ajuste, dominio distinto) |
-| TF-IDF + regresión logística | no aplica | no aplica | Baseline clásico sobre el mismo split | no aplica | 0,536 |
+| attack-technique-tagger | ~150 M | 256 tokens | Clasificador multietiqueta ATT&CK (50 técnicas) | Apache-2.0 | HF + ONNX + demo navegador |
+| nanda-rani/TTPXHunter | no disponible | no disponible | Tagger ATT&CK abierto | no disponible | HF |
+| TF-IDF + regresión logística (baseline) | no aplica | no aplica | Baseline clásico | no aplica | no aplica |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+TTPXHunter y el baseline TF-IDF se incluyen porque son las referencias que el autor compara en TRAM2; sus parámetros, contexto y licencia no se detallan en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada: solo 50 técnicas del conjunto TRAM2; las distinciones de sub-técnica se limitan a las presentes en ese conjunto y cualquier otra técnica es invisible para el modelo.
-- Precisión moderada: micro F1 de 0,593 en test; se esperan muchas técnicas omitidas y falsos positivos. El autor recomienda explícitamente no usarlo para automatizar decisiones.
-- Nivel de oración y contexto limitado: las etiquetas de los informes de entrenamiento son ruidosas y a veces dependen del informe completo, no de una sola oración.
-- Test pequeño (26 informes): los números pueden variar con otros estilos de informe, idiomas o malware más reciente.
-- Solo inglés: no evaluado en otros idiomas.
-- No evaluado en texto que no sea de informes (logs, alertas).
-- Cuantización int8 no soportada: las recetas probadas retuvieron solo el 91-94% de las decisiones, por lo que el despliegue requiere los 599 MB en fp32.
-- Licencia Apache-2.0 permite uso comercial, pero ATT&CK es una marca de The MITRE Corporation y su uso debe respetar los ATT&CK Terms of Use.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede asignar técnicas con alta confianza a oraciones que no las describen; el umbral de 0,2 favorece el recall a costa de precisión.
+- Cobertura restringida a las 50 técnicas del vocabulario TRAM2; no etiqueta técnicas fuera de ese conjunto.
+- Solo inglés y a nivel de oración: las etiquetas deben revisarse como sugerencias, no como verdad.
+- Entrenado sobre prosa de informes de amenazas; su uso sobre logs, alertas o texto de otro dominio requiere validación con muestras propias.
+- Riesgo de alucinación en sentido de falsos positivos: el umbral 0,2 es permisivo; conviene subirlo en producción.
+- La cuantización int8 puede añadir o eliminar una etiqueta de baja confianza cerca del umbral; usar fp32 para coincidencia exacta con la referencia Python.
+- Licencia Apache-2.0 permite uso comercial, pero ATT&CK es marca de The MITRE Corporation y su uso se rige por los ATT&CK Terms of Use.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
+- No se han publicado cifras de latencia ni de rendimiento fuera de TRAM2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Project-Bastion/attack-technique-tagger
-- Demo en navegador (transformers.js, ONNX): https://huggingface.co/spaces/Project-Bastion/attack-technique-tagger-demo
+- Demo en navegador: https://huggingface.co/spaces/Project-Bastion/attack-technique-tagger-demo
 - Modelo base: https://huggingface.co/cisco-ai/SecureBERT2.0-base
-- Código de entrenamiento: GitHub `Project-Bastion/models`, directorio `scripts/ttp/`
-- MITRE ATT&CK (consulta de técnicas): https://attack.mitre.org/techniques/
-- Proyecto TRAM (Center for Threat-Informed Defense): https://ctid.mitre-engenuity.org/our-work/tram/
-- Modelo comparable TTPXHunter: https://huggingface.co/nanda-rani/TTPXHunter
+- MITRE ATT&CK: https://attack.mitre.org/techniques/
+- Proyecto TRAM (Center for Threat-Informed Defense): no disponible en la información proporcionada
+- TTPXHunter: https://huggingface.co/nanda-rani/TTPXHunter

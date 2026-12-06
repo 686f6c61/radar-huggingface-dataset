@@ -2,98 +2,90 @@
 
 ## Resumen
 
-vits-en_us-kristin es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por agentvibe y empaquetado por Phoonnx para su librería de TTS sobre ONNX. El modelo genera audio en inglés estadounidense (`en-US`) a partir de texto, utilizando fonemas espeak como representación intermedia de entrada. Su relevancia radica en que ofrece una voz concreta (identificada como "kristin") en un formato ligero y portable (ONNX, repositorio de 0,1 GB) que puede ejecutarse tanto en Python como en el ecosistema OVOS y en el navegador mediante phoonnx.js.
+vits-en_us-kristin es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo original procede de agentvibes/piper-custom-voices, con autoría de agentvibe, y ha sido adaptado para funcionar con el ecosistema phoonnx, que incluye integracion con Python y con el asistente OVOS. Su proposito es convertir texto en ingles estadounidense en audio inteligible de forma ligera y ejecutable en local.
 
-El modelo no es un LLM ni un sistema multimodal general: es un sintetizador neuronal de voz de un único hablante, pensado para integrarse en asistentes de voz, pipelines de accesibilidad o aplicaciones de lectura en voz alta. Su licencia Apache 2.0 y su reducido tamaño lo hacen adecuado para despliegues en entornos con recursos limitados, incluidos dispositivos de borde.
+El modelo trabaja exclusivamente con fonemas espeak en alfabeto IPA como entrada de texto, lo que implica que el front-end debe fonemizar el texto antes de la sintesis. Esta orientado a voces personalizadas de la comunidad Piper y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en productos.
 
-La ficha se basa exclusivamente en la información publicada en la model card y en los metadatos de Hugging Face; los datos no disponibles se indican explícitamente.
+Con un tamano de repositorio de aproximadamente 0,1 GB y formato ONNX, es un modelo compacto pensado para despliegues de baja latencia en CPU o GPU modesta, mas que para sintesis de alta fidelidad. Su relevancia actual radica en la demanda de TTS local, privado y sin dependencias de servicios en la nube para asistentes de voz y aplicaciones embebidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Arquitectura | VITS |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS; la entrada es una frase en `en-US`) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato ONNX) |
-| Idiomas soportados | `en-US` (ingles estadounidense) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | en (en-US) |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,1 GB |
-| Entrada de texto | fonemas espeak, alfabeto IPA |
-| Autor original | agentvibe |
-| Empaquetado por | Phoonnx |
-| Libreria | phoonnx |
-| Pipeline | text-to-speech |
-| Descargas | 30 |
-| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema de síntesis de voz end-to-end que combina un encoder de texto, un prior variacional y un decoder generativo entrenado con aprendizaje adversarial, lo que permite generar waveforms directamente desde la secuencia de fonemas sin necesidad de un vocoder externo separado. La model card no detalla el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino; estos datos no están disponibles.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de sintesis neuronal end-to-end que combina un encoder de texto, un predictor de duracion, un flujo normalizador y un decoder generativo basado en GAN, con un discriminador multi-periodo durante el entrenamiento. El modelo recibe fonemas IPA generados por espeak-ng y produce directamente la forma de onda de audio.
 
-La innovación relevante en este empaquetado es la integración con el front-end de texto de phoonnx: el texto se normaliza mediante la librería `scriptconv`, que aplica el fonemizador `EspeakPhonemizer` (del módulo `scriptconv.phonemizers.mul`) para convertir el texto en fonemas espeak en alfabeto IPA antes de alimentar el modelo. La model card advierte que el uso del port `espyak` de espeak-ng (instalable con `phoonnx[espeak]`) puede producir diferencias fonéticas respecto a espeak-ng nativo, lo que puede provocar pronunciaciones incorrectas en algunas palabras; por ello se recomienda instalar espeak-ng del sistema.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino especifico. El modelo es una voz personalizada de la coleccion piper-custom-voices de agentvibes, empaquetada para phoonnx; el autor original es agentvibe. La innovacion practica principal es el empaquetado ONNX para inferencia local y su integracion con el front-end scriptconv, que normaliza el texto y lo convierte a fonemas espeak antes de la sintesis.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés estadounidense (`en-US`).
-- Generación de audio en formato WAV mediante la API `voice.synthesize_wav(text, wav_file)`.
-- Entrada basada en fonemas espeak (IPA), lo que permite control preciso de la pronunciación si se proporcionan fonemas directamente.
-- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Ejecución en navegador mediante phoonnx.js, con soporte de entrada por espeak o Unicode.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking; es exclusivamente un sintetizador TTS.
-- Capacidad multilingüe limitada a `en-US`; no se declaran otros idiomas.
+- Sintesis de voz a partir de texto en ingles estadounidense (en-US).
+- Entrada basada en fonemas espeak en alfabeto IPA; requiere fonemizacion previa.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Integracion con OVOS a traves del plugin ovos-tts-plugin-phoonnx.
+- Ejecucion en navegador mediante phoonnx.js con entrada espeak o unicode.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No soporta vision, audio de entrada ni modo thinking.
+- Capacidad multilingue limitada al ingles; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Asistentes de voz en OVOS: el modelo se integra como plugin TTS (`ovos-tts-plugin-phoonnx`) y permite dotar de voz a un asistente doméstico local sin depender de servicios en la nube, gracias a su tamaño reducido y licencia permisiva.
-- Lectura en voz alta de contenido web o documentos: el modelo puede sintetizar frases en `en-US` para aplicaciones de accesibilidad, convirtiendo texto en audio WAV de forma local y con baja latencia esperada por el tamaño del modelo.
-- Síntesis en el navegador: mediante phoonnx.js, la voz puede ejecutarse en el cliente para aplicaciones web que necesiten TTS sin backend, usando la demo disponible en tigregotico.pt/demo como referencia.
-- Generación de avisos y notificaciones por voz: en sistemas embebidos o de borde, el modelo puede producir mensajes hablados cortos (alertas, recordatorios) con un consumo de recursos mínimo.
-- Prototipado de pipelines TTS: investigadores y desarrolladores pueden usar esta voz como componente de referencia en experimentos de conversión texto-a-voz, comparándola con otras voces VITS del catálogo de Phoonnx.
-- Integración en aplicaciones de lectura de subtítulos o audiolibros ligeros: al aceptar fonemas IPA, permite ajustar pronunciaciones concretas en flujos donde la precisión fonética es importante.
-- Pruebas de integración continua de sistemas de voz: al ser un modelo ONNX pequeño, puede incorporarse en tests automatizados que verifiquen la generación de audio sin requerir GPU.
+- Asistentes de voz locales en OVOS: el modelo se integra como plugin TTS y permite sintetizar respuestas del asistente sin enviar texto a la nube, preservando la privacidad del usuario.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: su tamano reducido (0,1 GB) y formato ONNX permiten cargarlo en segundo plano y sintetizar mensajes cortos con baja latencia.
+- Audiolibros y lectura de articulos en ingles: se puede usar para convertir texto largo en audio por fragmentos, gestionando la fonemizacion con espeak-ng y concatenando los WAV resultantes.
+- Accesibilidad web: integrado mediante phoonnx.js en el navegador, permite ofrecer lectura en voz alta de contenido sin depender de APIs externas de TTS.
+- Prototipado de interfaces conversacionales: sirve para validar flujos de voz en ingles antes de invertir en voces comerciales de mayor calidad.
+- Sistemas embebidos y Raspberry Pi: al ser un modelo VITS compacto en ONNX, puede ejecutarse en hardware de bajos recursos para avisos de domotica o dispositivos IoT.
+- Generacion de contenido multimedia: sintesis de narraciones para videos o demos en ingles con una voz personalizada de la comunidad Piper.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad (MOS, WER, MCD), latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,1 GB) se espera que quepa en memoria de CPU y en GPUs de gama baja, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable dada la arquitectura VITS y el tamaño, pero no confirmado en la información proporcionada.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js para navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del repositorio (0,1 GB), es probable que quepa en menos de 1 GB de memoria, aunque no se confirma.
+- GPU recomendadas: no se especifican; al ser un modelo ONNX compacto, puede ejecutarse en CPU y en GPU de gama baja.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano reducido, aunque no hay confirmacion oficial.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto/entrada | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-en_us-kristin (este modelo) | VITS | en-US | ONNX | Apache 2.0 | Fonemas espeak (IPA) | Hugging Face (Phoonnx) |
-| Otras voces VITS de la colección Phoonnx | VITS | Variable (no detallado) | ONNX | Variable (no detallado) | Fonemas espeak | Colección VITS de Phoonnx en Hugging Face |
-| agentvibes/piper-custom-voices (upstream) | VITS (Piper) | en-US y otras | No detallado | Apache 2.0 | Fonemas espeak | Hugging Face (agentvibes) |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-en_us-kristin (Phoonnx) | VITS | en-US | ONNX | apache-2.0 | Hugging Face |
+| Otras voces de piper-custom-voices (agentvibes) | VITS | en-US y otras | ONNX/Piper | segun cada voz | Hugging Face |
+| Modelos VITS de la coleccion Phoonnx | VITS | varios | ONNX | segun cada modelo | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de las alternativas para una comparación cuantitativa; la comparativa se limita a formato, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés estadounidense (`en-US`); no se declaran otros idiomas.
-- La calidad de pronunciación depende del fonemizador: el uso de `espyak` en lugar de espeak-ng nativo puede producir errores en algunas palabras, según advierte la model card.
-- No se han publicado métricas de calidad (MOS, WER) ni evaluaciones de sesgos; se desconoce el comportamiento en dominios especializados (nombres propios, siglas, términos técnicos).
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existe riesgo de pronunciación incorrecta o entonación inadecuada en frases ambiguas.
-- La licencia Apache 2.0 permite uso comercial, pero la model card delega la declaración de licencia al repositorio upstream (agentvibes/piper-custom-voices); conviene verificar dicha declaración antes de un despliegue comercial.
-- El modelo tiene un número muy bajo de descargas (30) y ningún "like", lo que sugiere poca validación por parte de la comunidad; no hay evidencia de uso en producción a gran escala.
-- No se especifican límites de longitud de texto por llamada; la API de ejemplo sintetiza una frase, por lo que textos largos requerirán segmentación manual.
-- No se dispone de información sobre el dataset de entrenamiento, lo que impide evaluar posibles sesgos de hablante o de dominio.
+- Solo soporta ingles estadounidense; no es adecuado para otros idiomas.
+- Requiere espeak-ng instalado para la fonemizacion; con el port espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Es una voz personalizada de la comunidad, sin benchmarks publicados que garanticen su calidad frente a voces comerciales.
+- Riesgo de prosodia limitada y artefactos en frases largas o con puntuacion compleja, propio de modelos VITS compactos.
+- No se documentan sesgos especificos, pero al entrenarse con datos de una voz concreta puede reflejar caracteristicas del hablante original.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento originales de la voz.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta agentes ni tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-en_us-kristin
-- Repositorio upstream (agentvibes/piper-custom-voices): https://huggingface.co/agentvibes/piper-custom-voices
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Modelo upstream: https://huggingface.co/agentvibes/piper-custom-voices
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo en navegador: https://tigregotico.pt/demo
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Demo en vivo: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

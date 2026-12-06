@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Summary-llm-qwen-2.5-7b-GGUF",
+  "slug": "mradermacher-summary-llm-qwen-2-5-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Summary-llm-qwen-2.5-7b-GGUF",
+  "created_at": "2025-09-17T09:56:19.000Z",
+  "updated_at": "2026-12-06T02:36:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:shreyess/Summary-llm-qwen-2.5-7b",
+    "base_model:quantized:shreyess/Summary-llm-qwen-2.5-7b",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 401,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146890368,
+  "storage_human": "68.1 GB",
+  "context_length": 40960,
+  "base_model": "shreyess/Summary-llm-qwen-2.5-7b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

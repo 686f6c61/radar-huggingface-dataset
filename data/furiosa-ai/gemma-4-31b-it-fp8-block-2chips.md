@@ -2,110 +2,89 @@
 
 ## Resumen
 
-`furiosa-ai/gemma-4-31B-it-FP8-block-2chips` es una versión cuantizada a FP8 del modelo multimodal `google/gemma-4-31B-it`, publicada por Furiosa AI a partir del trabajo de cuantización de RedHatAI. El modelo original es un transformer multimodal de tipo `Gemma4ForConditionalGeneration` que acepta texto e imagen como entrada y produce texto, con 31.273.088.876 parámetros totales según los pesos en safetensors. La variante aquí descrita reduce pesos y activaciones de los operadores lineales de los bloques transformer a FP8 con escalado por bloques de 128×128, manteniendo en precisión original la torre de visión, los embeddings y la cabeza de salida.
+Gemma 4 31B IT es un modelo multimodal denso desarrollado por Google que combina un codificador de visión con un decodificador transformer. Esta ficha concreta, publicada por FuriosaAI, empaqueta el modelo base cuantizado a FP8 por Red Hat AI junto con un Furiosa Executable Bundle (FXB) optimizado para ejecutarse en aceleradores FuriosaAI RNGD mediante la librería Furiosa-LLM. El modelo acepta entradas de imagen y texto y produce texto, con soporte nativo de razonamiento opcional y llamada a herramientas.
 
-El interés práctico de esta ficha radica en que permite desplegar un modelo de 31B multimillonario en la mitad del espacio en disco y de VRAM respecto a su versión BF16, con una recuperación de precisión prácticamente completa en los benchmarks publicados por el autor de la cuantización. El sufijo `-2chips` del repositorio indica que está pensado para despliegue con paralelismo tensorial de 2 GPUs, tal como se refleja en los comandos de vLLM de la model card.
+La relevancia de esta variante radica en su despliegue sobre hardware especializado (RNGD) con una estrategia de paralelismo tensorial de 16 PEs distribuidos en dos tarjetas. La cuantización FP8 por bloques de 128×128 en las capas lineales del transformer de texto reduce el peso del repositorio a 35,1 GB para 31.273.088.876 parámetros, manteniendo el torre de visión, embeddings, cabeza de salida y caché KV en precisión de 16 bits.
 
-La licencia declarada en el repositorio es Apache 2.0, aunque la model card enlaza a la licencia específica de Gemma 4 de Google, lo que conviene verificar antes de un uso comercial. El modelo soporta tool calling, modo thinking y entrada multimodal de imagen y audio según los argumentos de despliegue documentados.
+El modelo se distribuye bajo licencia Apache 2.0 y expone una API compatible con OpenAI a través del servidor de Furiosa-LLM, lo que facilita su integración en pipelines existentes. Su template de chat admite modo de pensamiento híbrido (desactivado por defecto) y un formato nativo de tool calling con parser dedicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4ForConditionalGeneration (transformer multimodal, texto + imagen) |
+| Arquitectura | Gemma 4 (transformer denso con codificador de vision, capas de atencion deslizante y atencion completa intercaladas) |
 | Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM con `--max-model-len 32768`) |
-| Tipos de cuantizacion | FP8 block-wise (pesos, bloques 128×128) y FP8 dinámico por grupo (activaciones, group_size=128) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 por bloques 128×128 en capas lineales del transformer de texto; activaciones FP8 dinamicas en grupos de 128; torre de vision, embeddings, cabeza de salida y cache KV en 16 bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con enlace a la licencia Gemma 4 de Google) |
-| Formato de pesos | safetensors (compatible con transformers y vLLM; compressed-tensors) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con Furiosa Executable Bundle, FXB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de Google que combina un codificador de visión con un decodificador de lenguaje, empaquetado bajo la clase `Gemma4ForConditionalGeneration`. La entrada puede ser texto o imagen y la salida es siempre texto. Esta variante concreta no reentrena el modelo: aplica cuantización post-entrenamiento sin datos (`data-free PTQ`) mediante `llm-compressor` con el esquema `FP8_BLOCK`, cuantizando únicamente los operadores lineales dentro de los bloques transformer. La torre de visión, `lm_head` y `embed_tokens` se excluyen explícitamente de la cuantización y permanecen en su precisión original.
+Gemma 4 31B es un modelo denso multimodal que combina un codificador de visión con un decodificador transformer que intercala capas de atención deslizante (sliding-window) y capas de atención completa. Esta variante concreta aplica cuantización estática FP8 con bloques de 128×128 a los pesos de los operadores lineales del transformer de texto, mientras que las activaciones de entrada se cuantizan dinámicamente a FP8 en tiempo de ejecución en grupos de 128 valores, sin calibración offline. El resto de componentes (torre de visión, embeddings, cabeza de salida y caché KV) permanece en precisión de 16 bits.
 
-La innovación técnica principal es el doble esquema de escalado: pesos en FP8 con escalas por bloque de 128×128 y activaciones en FP8 con escalado dinámico por grupo de 128 elementos. Esto reduce a la mitad los bits por parámetro (de 16 a 8) y, por tanto, el tamaño en disco y los requisitos de VRAM en aproximadamente un 50 %. El repositorio pesa 33,3 GB. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card de `google/gemma-4-31B-it`, que no se ha proporcionado.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card menciona que el template de chat soporta razonamiento opcional y tool calling, y que el modelo base procede de Google, pero los detalles del proceso de alineación no están disponibles. La innovación técnica destacable de esta ficha es el empaquetado FXB para FuriosaAI RNGD con paralelismo tensorial de 16 PEs en dos tarjetas (8 PEs por tarjeta).
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo directo o con `enable_thinking` activado mediante `chat_template_kwargs`.
-- Comprensión de imágenes (pipeline `image-text-to-text`), con soporte de hasta 4 imágenes por prompt según el ejemplo de despliegue.
-- Entrada de audio, con límite de 1 clip por prompt en la configuración documentada.
-- Tool calling y function calling nativos, con parser `gemma4` y soporte de `--enable-auto-tool-choice` en vLLM.
-- Razonamiento multi-paso y agentes, con parser de razonamiento `gemma4` y caché de prefijos habilitada.
-- Capacidades multilingües: no se detallan los idiomas soportados en la información disponible.
-- Salida exclusivamente textual, aunque la entrada sea multimodal.
+- Generación de texto conversacional multi-turno con template de chat dedicado.
+- Comprensión de imágenes: acepta entradas de imagen y texto combinadas (pipeline image-text-to-text).
+- Razonamiento opcional (modo thinking) controlado mediante el parámetro `enable_thinking`, desactivado por defecto. El parser `gemma4` de Furiosa-LLM devuelve el razonamiento en un campo separado (`reasoning`) tanto en modo streaming como no streaming.
+- Tool calling / function calling nativo con formato propio, soportado por el parser `gemma4` y activable con `--enable-auto-tool-choice` y `--tool-call-parser gemma4`.
+- Soporte de agentes y razonamiento multi-paso a través del tool calling y el modo thinking.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- API compatible con OpenAI para chat completions, incluyendo contenido multimodal (`image_url` con URL remota, base64 inline o ruta local con `file://`).
 
 ## Casos de uso
 
-- **Atención al cliente multimodal:** el modelo puede recibir capturas de pantalla o fotos de producto junto con texto y responder en una ventana de 32.768 tokens, suficiente para conversaciones multi-turno con historial largo e imágenes adjuntas.
-- **Automatización de agentes con herramientas:** gracias al soporte nativo de tool calling y al parser `gemma4`, se puede integrar en orquestadores de agentes que encadenen llamadas a APIs externas, con modo thinking para planificación multi-paso.
-- **Análisis de documentos con imágenes:** extracción de información de facturas, formularios o gráficos escaneados combinando la torre de visión con el decodificador de texto, manteniendo la torre de visión en precisión original para no degradar la calidad perceptiva.
-- **Generación de código en pipelines de CI/CD:** el modelo se evalúa en LiveCodeBench v6 y puede integrarse como servicio OpenAI-compatible en vLLM para revisión automática de parches o generación de tests, con el ahorro de VRAM que supone FP8 frente a BF16.
-- **Razonamiento matemático asistido:** con resultados publicados en GSM8K Platinum, MATH-500 y AIME 2025, es adecuado para tutores o asistentes de resolución de problemas que se beneficien del modo thinking.
-- **Despliegue en infraestructura de 2 GPUs:** el sufijo `-2chips` y el `--tensor-parallel-size 2` del ejemplo apuntan a entornos con dos aceleradores, lo que encaja en clústeres pequeños de inferencia con requisitos de VRAM moderados.
-- **Evaluación de instrucciones y formato estricto:** con resultados en IFEval, sirve para tareas de seguimiento de instrucciones donde el formato de salida es crítico, como generación de JSON estructurado o informes con plantilla fija.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con entradas de texto e imagen (por ejemplo, capturas de pantalla o fotos de productos enviadas por el usuario), aprovechando la API compatible con OpenAI para integrarse en backends existentes sin reescribir la capa de integración.
+- Análisis de documentos e imágenes en pipelines de extracción: el soporte de `image_url` con URL remota, base64 o ruta local permite procesar facturas, formularios o capturas y generar resúmenes o respuestas estructuradas en un solo paso.
+- Asistentes con razonamiento controlado: el modo thinking opcional permite activar cadenas de razonamiento solo en consultas complejas (matemáticas, lógica) y desactivarlo en consultas simples para reducir latencia, devolviendo el razonamiento en un campo separado para auditoría.
+- Automatización de flujos con herramientas: el tool calling nativo permite conectar el modelo a APIs externas (calendarios, bases de datos, sistemas de ticketing) y orquestar acciones multi-paso dentro de un agente.
+- Despliegue en infraestructura con aceleradores FuriosaAI RNGD: organizaciones que ya operan hardware RNGD pueden servir el modelo con Furiosa-LLM y paralelismo tensorial de 16 PEs en dos tarjetas, obteniendo una API compatible con OpenAI sin depender de GPUs NVIDIA.
+- Prototipado e investigación multimodal: la disponibilidad de pesos safetensors y del bundle FXB permite evaluar el modelo tanto en Furiosa-LLM como en vLLM, SGLang o Transformers (usando el modelo upstream de Red Hat AI), facilitando comparativas entre backends.
+- Generación de código asistida: aunque no se detallan benchmarks específicos, el modelo puede integrarse en asistentes de programación mediante la API de chat, con tool calling para consultar documentación o ejecutar comandos en pipelines de CI/CD.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para el modelo base y la variante FP8, sin modo thinking (salvo BFCLv4, evaluado con thinking, y LiveCodeBench v6, solo sin thinking):
-
-| Categoria | Benchmark | google/gemma-4-31B-it | RedHatAI/gemma-4-31B-it-FP8-block | Recuperacion |
-|---|---|---|---|---|
-| Instruction following | IFEval (0-shot, prompt-level strict) | 90,70 | 91,25 | 100,6 % |
-| Instruction following | IFEval (0-shot, inst-level strict) | 93,45 | 94,00 | 100,6 % |
-| Razonamiento | GSM8K Platinum (0-shot, strict-match) | 95,78 | 95,78 | 100,0 % |
-| Razonamiento | MMLU-Pro (0-shot, custom-extract) | 85,41 | 85,44 | 100,0 % |
-| Razonamiento | MATH-500 (0-shot, pass@1) | 89,40 | no disponible en el extracto | no disponible |
-| Razonamiento | AIME 2025 | no disponible en el extracto | no disponible en el extracto | no disponible |
-| Razonamiento | GPQA Diamond | no disponible en el extracto | no disponible en el extracto | no disponible |
-| Codigo | LiveCodeBench v6 (sin thinking) | no disponible en el extracto | no disponible en el extracto | no disponible |
-| Function calling | BFCLv4 (con thinking) | no disponible en el extracto | no disponible en el extracto | no disponible |
-
-Los datos de MATH-500, AIME 2025, GPQA Diamond, LiveCodeBench v6 y BFCLv4 aparecen mencionados como evaluados en la model card, pero los valores numéricos no estaban incluidos en el extracto proporcionado, por lo que no se reproducen. No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** al reducir de 16 a 8 bits por parámetro, los pesos ocupan aproximadamente 31,3 GB en FP8, frente a unos 62,5 GB en BF16. A ello hay que sumar la caché KV y los buffers de activación; con `--gpu-memory-utilization 0.90` y contexto de 32.768 tokens, el consumo total por GPU depende de la configuración de paralelismo.
-- **Configuración de referencia:** el ejemplo oficial usa `--tensor-parallel-size 2`, es decir, dos GPUs. En ese escenario, cada GPU aloja aproximadamente la mitad de los pesos (unos 16 GB) más caché KV y activaciones.
-- **GPUs recomendadas:** el autor no especifica modelos concretos. Por capacidad de memoria, dos GPUs de 24 GB o más (por ejemplo, A100 40 GB, H100 80 GB, L40S 48 GB) encajan con el reparto documentado; dos RTX 4090 de 24 GB son una opción consumer plausible, aunque no está validada explícitamente en la información disponible.
-- **Consumer GPU:** una sola GPU consumer de 24 GB no puede alojar los 31,3 GB de pesos en FP8; sería necesario el reparto en dos GPUs o una cuantización adicional a 4 bits no publicada en este repositorio.
-- **Opciones de despliegue:** vLLM es el backend validado (vLLM 0.24.0, RHOAI 3.5 y RHAIIS 3.5). El formato compressed-tensors es compatible con transformers, pero no se documenta soporte para llama.cpp, Ollama o TGI en la información disponible.
-- **Optimización de contexto:** para cargas solo de texto, el autor recomienda `--limit-mm-per-prompt '{"image": 0, "audio": 0}'` para evitar reservar memoria del codificador de visión y liberar VRAM para una ventana de contexto mayor.
-- **Latencia y throughput:** no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 35,1 GB en FP8; se requiere al menos esa cantidad de memoria agregada para los pesos, más overhead de caché KV en 16 bits y activaciones.
+- GPU/aceleradores recomendados: FuriosaAI RNGD es el hardware objetivo de esta ficha, con paralelismo tensorial de 16 PEs repartidos en dos tarjetas RNGD (8 PEs por tarjeta).
+- Compatibilidad con GPU de consumo: no disponible. El bundle FXB está orientado a RNGD; para GPUs convencionales se recomienda usar el modelo upstream `RedHatAI/gemma-4-31B-it-FP8-block` con vLLM, SGLang o Transformers.
+- Opciones de despliegue: Furiosa-LLM (`furiosa-llm serve`) con parsers `gemma4` para razonamiento y tool calling; alternativamente vLLM, SGLang y Transformers con el modelo upstream.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue validado |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| furiosa-ai/gemma-4-31B-it-FP8-block-2chips | 31,27 B | 32.768 tokens (config. ejemplo) | FP8 block 128×128 | apache-2.0 | vLLM, RHOAI 3.5, RHAIIS 3.5 |
-| google/gemma-4-31B-it | 31,27 B (mismo base) | no disponible | BF16 original | licencia Gemma 4 | transformers, vLLM |
-| RedHatAI/gemma-4-31B-it-FP8-block | 31,27 B (mismo base) | no disponible | FP8 block 128×128 | apache-2.0 | vLLM |
+| furiosa-ai/gemma-4-31B-it-FP8-block-2chips | 31,27 B | no disponible | Imagen + texto | Apache 2.0 | FuriosaAI RNGD (2 tarjetas) |
+| RedHatAI/gemma-4-31B-it-FP8-block | 31,27 B (FP8) | no disponible | Imagen + texto | Apache 2.0 | vLLM, SGLang, Transformers |
+| Gemma 4 31B IT (base de Google) | 31 B | no disponible | Imagen + texto | Apache 2.0 (gemma_4_license) | Múltiple |
 
-Las tres entradas comparten el mismo modelo base y, por tanto, el mismo número de parámetros y capacidades. La diferencia entre `RedHatAI/gemma-4-31B-it-FP8-block` y esta variante de Furiosa AI no se detalla en la información disponible; el sufijo `-2chips` sugiere una configuración orientada a dos aceleradores. No se dispone de datos de benchmarks de alternativas de otros fabricantes (por ejemplo, Llama o Qwen de tamaño similar) en la información proporcionada, por lo que no se incluyen en la comparativa.
+La comparativa se limita al ecosistema Gemma 4 31B porque la información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de otros fabricantes. No se dispone de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- **Licencia:** el repositorio declara Apache 2.0, pero la model card enlaza a la licencia específica de Gemma 4 de Google. Es imprescindible revisar ese documento antes de un uso comercial, ya que puede imponer restricciones adicionales.
-- **Sesgos:** no se documentan en la información disponible; al derivar de un modelo base de Google, hereda los sesgos de sus datos de entrenamiento, no especificados aquí.
-- **Alucinación:** no se han publicado tasas de alucinación ni evaluaciones de factualidad para esta variante.
-- **Cuantización:** aunque la recuperación de precisión es del 100 % en los benchmarks publicados, la cuantización FP8 puede degradar casos límite no cubiertos por esas evaluaciones, especialmente en tareas de generación libre o contextos multimodales complejos.
-- **Idiomas:** no se detalla la cobertura lingüística; no se debe asumir un rendimiento uniforme en castellano sin evaluación propia.
-- **Contexto:** la ventana de 32.768 tokens es la configuración del ejemplo de despliegue, no necesariamente el máximo del modelo base; no se confirma en la información disponible.
-- **Formato de despliegue:** el modelo está optimizado para vLLM con compressed-tensors; otros backends como llama.cpp u Ollama no están validados y podrían no cargar los pesos correctamente.
-- **Recursos:** requiere al menos dos GPUs para el despliegue de referencia; no es viable en una única GPU consumer de 24 GB sin cuantización adicional.
-- **Madurez:** el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-26; se trata de una publicación muy reciente sin validación comunitaria independiente.
+- Sesgos conocidos: no disponibles en la información proporcionada; se recomienda evaluar sesgos antes de desplegar en producción.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir contenido factualmente incorrecto.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados en la ficha; deben verificarse en la model card del modelo base de Google antes de usarlo en producción.
+- Restricciones de licencia: la ficha declara Apache 2.0, pero enlaza a la licencia específica de Gemma 4 (`gemma_4_license`); conviene revisar los términos de uso comercial de Gemma antes de desplegar.
+- Dependencia de hardware: el bundle FXB está diseñado para FuriosaAI RNGD; no es portable directamente a GPUs NVIDIA o AMD. Para otros backends debe usarse el modelo upstream de Red Hat AI.
+- El campo `reasoning` no forma parte de la especificación de la API de OpenAI; acceder a él cuando no hay contenido de razonamiento lanza `AttributeError`.
+- La cuantización FP8 puede degradar ligeramente la calidad frente a la versión en 16 bits; no se han publicado métricas de degradación en la información disponible.
+- El modo thinking está desactivado por defecto; los resultados de razonamiento complejo pueden requerir activarlo explícitamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/furiosa-ai/gemma-4-31B-it-FP8-block-2chips
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Model card de referencia de la cuantización: https://huggingface.co/RedHatAI/gemma-4-31B-it-FP8-block/blob/main/README.md
+- Modelo en Hugging Face: https://huggingface.co/furiosa-ai/gemma-4-31B-it-FP8-block-2chips
+- Modelo upstream (Red Hat AI): https://huggingface.co/RedHatAI/gemma-4-31B-it-FP8-block
+- Documentación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/furiosa_llm/intro.html
+- Guía de instalación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm
+- FuriosaAI: https://furiosa.ai
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Guía de uso con vLLM para Gemma 4: https://recipes.vllm.ai/Google/gemma-4-31B-it
-- Documentación de vLLM: https://docs.vllm.ai/en/latest/
-- LLM Compressor: https://github.com/vllm-project/llm-compressor
-- lm-evaluation-harness (fork Neural Magic): https://github.com/neuralmagic/lm-evaluation-harness
-- lighteval (fork Neural Magic): https://github.com/neuralmagic/lighteval
-- Leaderboard BFCL: https://gorilla.cs.berkeley.edu/leaderboard.html

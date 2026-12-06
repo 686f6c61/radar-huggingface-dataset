@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 95,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,5 +41,11 @@
   "renamed_to": "Phoonnx/vits-it_it-leonardo-espeak",
   "renamed_at": "2026-11-17T04:04:00.870Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Bank Teller Job Description Explained",
+      "url": "https://americanprofessionguide.com/bank-teller-job-description/",
+      "snippet": "Nov 3, 2024 · Bank Teller Job Description: Duties, skills, hiring tips and career outlook to improve postings and resumes."
+    }
+  ]
 }

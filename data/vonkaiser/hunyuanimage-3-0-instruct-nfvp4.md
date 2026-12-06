@@ -2,95 +2,90 @@
 
 ## Resumen
 
-HunyuanImage-3.0-Instruct-NFVP4 es una conversión no oficial de los pesos de HunyuanImage-3.0-Instruct, el modelo nativo multimodal de generación de imágenes desarrollado por Tencent Hunyuan. Esta variante concreta, publicada por el usuario vonkaiser, aplica una cuantización NFVP4 (formato de 4 bits orientado a pesos de modelos de difusión y generación) sobre el checkpoint original, reduciendo el peso del repositorio hasta los 168,7 GB. El modelo base resuelve tareas de generación y edición de imágenes a partir de instrucciones en lenguaje natural, incluyendo razonamiento intermedio para mejorar los prompts.
+HunyuanImage-3.0-Instruct-NFVP4 es una cuantizacion del checkpoint tencent/HunyuanImage-3.0-Instruct, un modelo de generacion y edicion de imagenes de tipo Mixture of Experts (MoE) desarrollado originalmente por Tencent. Esta version, publicada por el usuario vonkaiser, aplica una cuantizacion mixta NVFP4/FP8 mediante TorchAO y kernels MSLK para reducir el peso residente de aproximadamente 169 GB en BF16 a unos 51,1 GB, permitiendo su ejecucion en una unica GPU NVIDIA RTX PRO 6000 Blackwell con 96 GB de VRAM.
 
-A diferencia de las arquitecturas DiT (Diffusion Transformer) dominantes en generación de imágenes, HunyuanImage-3.0 emplea un transformer autorregresivo de tipo Mixture-of-Experts que unifica comprensión y generación multimodal en un único marco. El checkpoint cuenta con 83.009.199.459 parámetros totales según los safetensors del repositorio, lo que lo sitúa en la categoría de modelos de gran escala que requieren hardware de datacenter para inferencia cómoda.
+El modelo conserva en un mismo checkpoint tanto la generacion texto-a-imagen como la edicion por instrucciones (image-to-image), lo que simplifica los despliegues que necesitan ambas capacidades. La cuantizacion afecta selectivamente a las proyecciones de los expertos enrutados (NVFP4) y a la atencion del backbone y MLP compartido (FP8), mientras que embeddings, normas, router, cabeza de salida, vision tower y VAE mantienen su precision original.
 
-La relevancia de esta ficha radica en que ofrece una alternativa cuantizada a 4 bits del modelo oficial, lo que reduce los requisitos de VRAM y facilita el despliegue en entornos con GPUs de menor capacidad, a costa de posibles pérdidas de calidad y de la ausencia de garantías de soporte por parte del autor original. Es importante señalar que se trata de una conversión de la comunidad, no avalada por Tencent.
+Es relevante ahora porque demuestra que un modelo MoE de imagen de ~49.000 millones de parametros puede desplegarse en hardware profesional de una sola tarjeta manteniendo un pico de memoria de 60,5 GB en generacion 1024x1024 a 30 pasos y 62,0 GB en edicion. El repo ocupa 220,3 GB e incluye codigo personalizado (`custom_code`) necesario para reconstruir los tensores empaquetados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo multimodal con Mixture-of-Experts (tag `hunyuan_image_3_moe`) |
-| Parametros totales | 83.009.199.459 |
+| Arquitectura | Transformer MoE (hunyuan_image_3_moe) con vision tower y VAE |
+| Parametros totales | 49.186.336.227 (~49,2 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NFVP4 (4 bits, variante de la comunidad); el modelo original admite otros formatos no detallados |
+| Tipos de cuantizacion | NVFP4 (E2M1, escala dinamica por tensor) + FP8 (activacion dinamica por tensor) |
 | Idiomas soportados | no disponible |
-| Licencia | other (licencia personalizada de Tencent Hunyuan, ver repositorio original) |
-| Formato de pesos | safetensors (con `custom_code`) |
+| Licencia | tencent-hunyuan-community (heredada del modelo base) |
+| Formato de pesos | safetensors con layout empaquetado (.qdata, .scale, .per_tensor_scale) y codigo custom |
 
 ## Arquitectura y entrenamiento
 
-HunyuanImage-3.0 se presenta como un modelo multimodal nativo que unifica comprensión y generación dentro de un marco autorregresivo, alejándose de las arquitecturas DiT habituales en difusión. El checkpoint emplea una estructura Mixture-of-Experts (MoE) según el tag del repositorio, con 83.000 millones de parámetros totales. No se dispone en la información proporcionada del número de parámetros activos por token, la longitud de contexto, ni la composición exacta del dataset de entrenamiento.
+El modelo base es un transformer de tipo Mixture of Experts orientado a generacion y edicion de imagenes, con un vision tower y un VAE para la ruta de imagen. Esta version cuantizada no reentrena el modelo: parte de los pesos BF16 originales de tencent/HunyuanImage-3.0-Instruct (unos 169 GB) y los cuantiza shard a shard con TorchAO y kernels MSLK. Los 4096 tensores de expertos enrutados (`gate_and_up_proj` y `down_proj`) pasan a NVFP4 con escala dinamica por tensor, mientras que los 128 tensores de atencion (`qkv_proj`, `o_proj`) y el MLP compartido pasan a FP8 con activacion dinamica. El resto de componentes se copia en su dtype original.
 
-El modelo base incorpora una variante Instruct con razonamiento (reasoning) para el enriquecimiento inteligente de prompts y generación image-to-image orientada a edición creativa. Tencent publicó un informe técnico (arXiv:2509.23951) que documenta la arquitectura y el entrenamiento, así como una versión destilada (HunyuanImage-3.0-Instruct-Distil) recomendada para 8 pasos de muestreo. Esta conversión NFVP4 no documenta en su model card el proceso de cuantización aplicado, los pasos de calibración ni las métricas de degradación respecto al original.
+La innovacion tecnica principal es el esquema de empaquetado: cada peso cuantizado se descompone en `.qdata`, `.scale` y, en el caso de NVFP4, `.per_tensor_scale`, documentado en `quantization_schema.json`. La carga requiere construir el modelo en el dispositivo meta con `trust_remote_code=True`, `moe_impl="eager"` y atencion SDPA, y reconstruir cada parametro cuantizado mediante `torchao.prototype.mx_formats.nvfp4_tensor.NVFP4Tensor` (con `use_dynamic_per_tensor_scale=True` y `use_triton_kernel=True`) o `torchao.quantization.Float8Tensor`. No se debe recuantizar (`do_not_requantize: true`). El autor advierte que la ruta FlashInfer fused-MoE no funciona con estos expertos empaquetados y que no debe usarse `torch.compile` hasta que un forward eager haya generado una imagen.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) con prompts en lenguaje natural.
-- Generación image-to-image: edición de imágenes existentes y fusión de múltiples imágenes de entrada.
-- Razonamiento intermedio (thinking) para enriquecer y descomponer prompts complejos antes de generar.
-- Comprensión multimodal integrada en el mismo marco autorregresivo que la generación.
-- Soporte de inferencia acelerada mediante vLLM según la documentación del modelo original.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes multi-paso: no disponible.
+- Generacion texto-a-imagen en el mismo checkpoint que la edicion por instrucciones.
+- Edicion de imagen guiada por instrucciones (image-to-image).
+- Ruta de atencion con mascara explicita en el camino de imagen (se uso PyTorch SDPA en la ejecucion verificada).
+- Soporte de atencion sin mascara mediante el modulo SM120 FlashAttention-4, cargable de forma opcional.
+- Vision tower y VAE integrados para el procesamiento de imagenes de entrada.
+- Ejecucion en una sola GPU Blackwell SM120 de 96 GB.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Edición de imágenes asistida por instrucciones: el modelo recibe una imagen y una instrucción textual y devuelve una versión editada, adecuado para flujos de retoque y variaciones creativas sin intervención manual de máscaras.
-- Fusión de múltiples imágenes: combinación de varios elementos visuales en una sola composición, útil en diseño gráfico y generación de mockups.
-- Generación de material visual para marketing: creación de banners, ilustraciones y assets a partir de descripciones textuales, con el modo Instruct para refinar prompts automáticamente.
-- Prototipado rápido de conceptos visuales: iteración sobre ideas de producto o escenas mediante image-to-image, aprovechando el razonamiento para interpretar instrucciones ambiguas.
-- Enriquecimiento automático de prompts en pipelines creativos: el modo reasoning del checkpoint Instruct permite transformar descripciones breves en prompts detallados antes de la generación.
-- Despliegue en entornos con VRAM limitada: la cuantización NFVP4 reduce el peso del checkpoint a 168,7 GB, lo que permite probar el modelo en configuraciones multi-GPU de menor coste que el checkpoint original en precisión completa.
-- Investigación sobre cuantización de modelos generativos: esta variante sirve como caso de estudio para evaluar la degradación de calidad de NFVP4 frente al checkpoint oficial.
+- Generacion de imagenes en produccion sobre una unica RTX PRO 6000 Blackwell: el checkpoint cuantizado cabe en 96 GB con un pico de 60,5 GB a 1024x1024 y 30 pasos, lo que permite servir generacion de alta resolucion sin granjas de GPU.
+- Edicion de imagenes por instrucciones en flujos creativos: el mismo modelo acepta una imagen y una instruccion de edicion, con un pico de 62,0 GB, adecuado para herramientas de retoque asistido o variaciones de producto.
+- Prototipado e investigacion en imagen: al reducir el peso residente de 169 GB a 51,1 GB, un equipo con una sola tarjeta profesional puede experimentar con un MoE de ~49.000 millones de parametros.
+- Pipelines de image-to-image para marketing: generar variantes de un creativo base aplicando instrucciones textuales sin cambiar de modelo ni de infraestructura.
+- Evaluacion de tecnicas de cuantizacion: sirve como referencia practica de NVFP4 y FP8 con TorchAO y kernels MSLK para estudiar el impacto de la cuantizacion mixta en modelos de difusion/MoE.
+- Despliegue en entornos con restricciones de memoria: el esquema de pesos empaquetados y el codigo custom permiten reconstruir el modelo en el dispositivo meta, util en servidores con VRAM limitada pero suficiente para 51,1 GB de pesos.
+- Generacion de assets para videojuegos o diseno: iterar sobre conceptos visuales con generacion y edicion en el mismo checkpoint, reduciendo el cambio de contexto entre herramientas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye métricas propias, y la información proporcionada no detalla los resultados de la sección de evaluación del modelo original.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas de memoria: pesos residentes de 51,1 GB, pico de 60,5 GB asignados en generacion 1024x1024 a 30 pasos y pico de 62,0 GB asignados (64,2 GB reservados) en la edicion correspondiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 83.000 millones de parámetros en 4 bits, el peso de los pesos ronda los 41,5 GB teóricos, aunque el repositorio ocupa 168,7 GB, lo que sugiere múltiples ficheros y posibles componentes adicionales (VAE, text encoder, etc.). Se recomienda un mínimo de 48 GB de VRAM para los pesos, con margen adicional para activaciones y caché.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con RTX 4090 (24 GB) en tensor parallel.
-- GPU de consumo: no cabe en una única RTX 4090; requiere al menos dos o tres unidades en paralelo, o bien descarga parcial a CPU.
-- Opciones de despliegue: el modelo original documenta soporte de Transformers con `custom_code`, instalación local desde el repositorio de GitHub y aceleración con vLLM. No se confirma compatibilidad de esta variante NFVP4 con llama.cpp u Ollama.
+- VRAM estimada: 51,1 GB de pesos residentes; pico de 60,5 GB en generacion 1024x1024 a 30 pasos y 62,0 GB (64,2 GB reservados) en edicion.
+- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell (SM120, 96 GB), unico hardware verificado por el autor.
+- Cabe en GPU de consumo: no disponible; el pico de memoria supera la VRAM de las tarjetas consumer habituales.
+- Opciones de despliegue: carga con Transformers y `trust_remote_code=True`, `moe_impl="eager"` y atencion SDPA; modulo opcional SM120 FlashAttention-4 para atencion sin mascara. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Nota de instalacion: descargar en un directorio cuyo nombre no contenga puntos, ya que Transformers gestiona mal rutas locales con puntos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HunyuanImage-3.0-Instruct-NFVP4 (esta ficha) | 83,0 B | no disponible | other | Hugging Face (comunidad) |
-| HunyuanImage-3.0-Instruct (original) | no disponible en la información | no disponible | other | Hugging Face (Tencent) |
-| HunyuanImage-3.0-Instruct-Distil | no disponible | no disponible | other | Hugging Face (Tencent) |
-| HunyuanImage-3.0 (text-to-image) | no disponible | no disponible | other | Hugging Face (Tencent) |
-
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos alternativos en la información proporcionada, por lo que la comparación se limita a disponibilidad y licencia.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HunyuanImage-3.0-Instruct-NFVP4 (esta ficha) | ~49,2 mil millones | no disponible | NVFP4 + FP8 | tencent-hunyuan-community | Hugging Face, 103 descargas |
+| tencent/HunyuanImage-3.0-Instruct (base) | ~49,2 mil millones (BF16, ~169 GB) | no disponible | BF16 | tencent-hunyuan-community | Hugging Face |
+| Otros modelos de generacion de imagen de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: esta variante NFVP4 ha sido publicada por un tercero (vonkaiser) sin aval de Tencent; no hay garantías de fidelidad respecto al checkpoint original.
-- Calidad degradada potencial: la cuantización a 4 bits puede introducir artefactos visuales o pérdida de coherencia en prompts complejos; no se documentan métricas de degradación.
-- Licencia "other": es imprescindible revisar los términos de la licencia personalizada de Tencent Hunyuan antes de cualquier uso comercial; la licencia del repositorio cuantizado no aclara restricciones adicionales.
-- Riesgo de alucinación visual: como modelo generativo, puede producir elementos no solicitados o incoherentes con la instrucción, especialmente en composiciones con múltiples objetos.
-- Sesgos: no se documentan sesgos conocidos en la información disponible, pero el modelo hereda los del dataset de entrenamiento original, no detallado.
-- Idiomas: no se especifican los idiomas soportados; se desconoce si las instrucciones en castellano funcionan con la misma calidad que en inglés o chino.
-- Sin soporte de la comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación por parte de terceros.
-- Requisitos de hardware elevados pese a la cuantización: 168,7 GB de repositorio exigen almacenamiento y VRAM considerables.
-- Compatibilidad de despliegue incierta: no se confirma que funcione con vLLM, llama.cpp u Ollama en esta variante cuantizada.
+- La cuantizacion NVFP4/FP8 puede degradar la fidelidad visual respecto al checkpoint BF16 original; no se han publicado evaluaciones comparativas.
+- No se debe recuantizar el checkpoint (`already_quantized: true`, `do_not_requantize: true`); hacerlo rompe el layout empaquetado.
+- Un `from_pretrained` convencional no reconstruye los tensores empaquetados: es obligatorio usar el codigo custom y el procedimiento de reconstruccion descrito.
+- La ruta FlashInfer fused-MoE no es compatible con los expertos empaquetados; debe usarse `moe_impl="eager"`.
+- Los expertos vacios deben omitirse, ya que una capa linear NVFP4 rechaza un lote de cero tokens.
+- No usar `torch.compile` hasta que un forward eager haya generado una imagen correctamente.
+- Las rutas locales con puntos en el nombre provocan fallos de carga en Transformers.
+- Licencia tencent-hunyuan-community: revisar las restricciones de uso comercial antes de desplegar en produccion.
+- Idiomas soportados y sesgos conocidos: no disponibles.
+- Riesgo de alucinacion visual y limitaciones de contexto: no documentados en la informacion disponible.
+- El repo ocupa 220,3 GB, muy por encima del peso residente, lo que exige espacio de almacenamiento considerable durante la descarga.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta variante: https://huggingface.co/vonkaiser/HunyuanImage-3.0-Instruct-NFVP4
-- Modelo original en Hugging Face: https://huggingface.co/tencent/HunyuanImage-3.0-Instruct
-- Repositorio GitHub oficial: https://github.com/Tencent-Hunyuan/HunyuanImage-3.0
-- Informe técnico (arXiv): https://arxiv.org/pdf/2509.23951
-- Sitio oficial: https://hunyuan.tencent.com/image
-- Demo oficial: https://hunyuan.tencent.com/chat/HunyuanDefault?from=modelSquare&modelId=Hunyuan-Image-3.0-Instruct
-- Prompt Handbook: https://docs.qq.com/doc/DUVVadmhCdG9qRXBU
-- Discord: https://discord.gg/ehjWMqF5wY
-- X (Twitter): https://x.com/TencentHunyuan
+- Modelo en Hugging Face: https://huggingface.co/vonkaiser/HunyuanImage-3.0-Instruct-NFVP4
+- Modelo base: https://huggingface.co/tencent/HunyuanImage-3.0-Instruct
+- Licencia Tencent Hunyuan Community: incluida como LICENSE en el repositorio del modelo
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada

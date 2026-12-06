@@ -5,7 +5,7 @@
   "author": "AiRukua",
   "url": "https://huggingface.co/AiRukua/kilat-small-150M",
   "created_at": "2026-11-15T06:07:11.000Z",
-  "updated_at": "2026-12-05T00:17:01.000Z",
+  "updated_at": "2026-12-05T05:23:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1167,
+  "downloads_30d": 1189,
   "trending_score": 0,
   "parameters": 170765124,
   "parameters_human": "170.8M",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AiRukua/Kilat2.0-150M-MoE-Base",
+  "renamed_at": "2026-12-06T02:16:53.731Z",
   "benchmarks": [],
   "sources": []
 }

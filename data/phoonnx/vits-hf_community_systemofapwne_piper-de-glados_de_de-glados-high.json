@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 100,
+  "downloads_30d": 102,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,5 +41,11 @@
   "renamed_to": "Phoonnx/vits-de_de-glados-high-espeak",
   "renamed_at": "2026-11-17T04:04:10.589Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "douglas salt - director at Frank Salt Real Estate Ltd | LinkedIn",
+      "url": "https://mt.linkedin.com/in/douglas-salt-1ba91356",
+      "snippet": "View douglas salt’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
 }

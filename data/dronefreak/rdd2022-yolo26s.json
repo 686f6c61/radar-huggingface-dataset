@@ -78,31 +78,5 @@
       "value": 57.13
     }
   ],
-  "sources": [
-    {
-      "title": "Windows download | TeamViewer",
-      "url": "https://www.teamviewer.com/en/download/windows/?msockid=191c9e9685ad655f2c82894c841d648a",
-      "snippet": "Download the latest version of TeamViewer for Windows. Control and access your devices remotely."
-    },
-    {
-      "title": "Windows ダウンロード | TeamViewer",
-      "url": "https://www.teamviewer.com/ja/download/windows/?msockid=191c9e9685ad655f2c82894c841d648a",
-      "snippet": "最新バージョンの TeamViewer Windows 版をダウンロード。デバイスへリモート アクセスし、コントロールします。"
-    },
-    {
-      "title": "TeamViewer",
-      "url": "https://web.teamviewer.com/",
-      "snippet": "Securely connect to any device from any device. No matter where you are"
-    },
-    {
-      "title": "TeamViewer",
-      "url": "https://web.teamviewer.com/Connect",
-      "snippet": "Access TeamViewer's web client to connect to remote devices directly from your browser."
-    },
-    {
-      "title": "TeamViewer",
-      "url": "https://service.teamviewer.com/front/en-us/customer",
-      "snippet": "Oops! JavaScript is disabled To browse the Teamviewer, enable JavaScript in your browser."
-    }
-  ]
+  "sources": []
 }

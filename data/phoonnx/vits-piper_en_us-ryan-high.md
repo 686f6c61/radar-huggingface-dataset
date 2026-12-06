@@ -2,94 +2,90 @@
 
 ## Resumen
 
-`vits-piper_en_US-ryan-high` es un modelo de síntesis de voz (text-to-speech) en formato ONNX derivado del ecosistema Piper, empaquetado por el usuario Phoonnx para su uso con la librería phoonnx. Se trata de una extracción concreta del repositorio agregador `Phoonnx/phoonnx-vits`, en la carpeta `piper__en_US-ryan-high`, que conserva las rutas de ficheros originales del repositorio fuente. El modelo emplea la arquitectura VITS, un sistema end-to-end de TTS que combina un codificador de texto, un prior variacional y un decodificador generativo basado en flujos normales y un vocoder HiFi-GAN integrado.
+vits-piper_en_US-ryan-high es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado en formato ONNX por el usuario Phoonnx para su uso con la librería phoonnx. El modelo original procede del proyecto Rhasspy, concretamente de la voz `en_US/ryan/high` dentro del repositorio `rhasspy/piper-voices`, y ha sido reempaquetado para integrarse en el ecosistema phoonnx y OVOS (Open Voice OS). Resuelve el problema de convertir texto en inglés estadounidense a audio de forma local, sin depender de servicios en la nube.
 
-La relevancia de este artefacto es fundamentalmente práctica: ofrece una voz inglesa estadounidense (identificador `en_US-ryan`, variante de calidad `high`) en un único fichero ONNX de pequeño tamaño (el repositorio completo ocupa aproximadamente 0,1 GB), lo que permite inferencia en CPU sin dependencias pesadas de PyTorch. Está pensado para integrarse en pipelines de phoonnx, una implementación alternativa de inferencia para voces Piper.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema neuronal extremo a extremo que genera formas de onda directamente a partir de fonemas. La entrada de texto se procesa mediante el fonemizador espeak-ng, que convierte el texto en fonemas IPA antes de pasarlos al modelo. La calidad "high" del nombre hace referencia a la configuración de mayor calidad dentro de las voces Piper para este hablante.
 
-La información publicada por el autor es mínima: no se documentan parámetros, contexto, dataset de entrenamiento ni resultados de evaluación. La model card se limita a indicar la licencia MIT, la etiqueta de pipeline `text-to-speech` y el identificador de voz `piper/en_US-ryan-high`. Cualquier dato técnico no presente en esa documentación se marca como no disponible en esta ficha.
+Su relevancia actual radica en que permite síntesis de voz offline en dispositivos de recursos limitados, con un tamaño de repositorio de solo 0,1 GB y licencia MIT, lo que facilita su integración en asistentes de voz, aplicaciones de accesibilidad y sistemas embebidos sin coste de licencia ni dependencia de infraestructura externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con decoder basado en flujos normales y vocoder integrado), exportado a ONNX |
+| Arquitectura | VITS (end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; la entrada es texto fonemizado, no una ventana de contexto) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; el autor no documenta variantes cuantizadas) |
-| Idiomas soportados | inglés estadounidense (`en_US`, voz `ryan`) |
+| Longitud de contexto | no aplica (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX, presumiblemente float32/float16) |
+| Idiomas soportados | en-US (ingles estadounidense) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | aproximadamente 0,1 GB |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
-| Identificador de voz | `piper/en_US-ryan-high` |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz condicional variacional que integra en un solo modelo el codificador de texto, el modelado de duración mediante alineamiento monotónico, el decodificador generativo con flujos normales inversos y un vocoder del tipo HiFi-GAN. El resultado es un sistema que genera波形 de audio directamente a partir de fonemas, sin necesidad de un vocoder externo separado. La variante `high` del ecosistema Piper corresponde a la configuración de mayor calidad dentro de las tres disponibles (low, medium, high), con mayor resolución de muestreo y mayor coste computacional.
+VITS es una arquitectura de síntesis de voz neuronal extremo a extremo que combina inferencia variacional, aprendizaje adversarial y alineamiento monotónico para generar audio directamente desde fonemas, sin necesidad de un modelo acústico y un vocoder separados. El modelo original fue entrenado por Rhasspy como parte del proyecto Piper, orientado a TTS local de alta calidad y bajo coste computacional. La variante "high" indica una configuración de mayor calidad dentro de las disponibles para el hablante `ryan`.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens o horas de audio utilizadas, ni sobre si se aplicaron técnicas de alineamiento forzado, destilación o ajuste fino adicional. El modelo procede del repositorio Piper original y ha sido únicamente reempaquetado en formato ONNX por Phoonnx para su consumo con la librería homónima. No se documentan innovaciones técnicas adicionales más allá de las propias de VITS y de la exportación a ONNX para inferencia portátil.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card no los detalla. El modelo recibe fonemas IPA generados por espeak-ng como entrada, lo que significa que la calidad de la síntesis depende del fonemizador externo. La innovación técnica principal es la propia arquitectura VITS, que permite generar audio de forma rápida y ligera en formato ONNX, adecuada para inferencia en CPU y dispositivos de bajos recursos.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés estadounidense, con la voz `ryan` (masculina) en calidad `high`.
-- Generación de audio waveform directamente desde fonemas, sin vocoder externo.
-- Inferencia en CPU mediante ONNX Runtime, sin requerir GPU ni PyTorch.
-- Integración con la librería phoonnx a través del identificador de voz `piper/en_US-ryan-high`.
-- Compatibilidad con el formato de ficheros del repositorio fuente `Phoonnx/phoonnx-vits`, conservando rutas originales.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades de lenguaje; es exclusivamente un modelo TTS.
-- No se documenta soporte multilingüe más allá del inglés estadounidense.
-- No se documentan modos especiales como clonación de voz, control de emoción o SSML avanzado.
+- Síntesis de voz (text-to-speech) en inglés estadounidense a partir de texto.
+- Conversión de texto a fonemas IPA mediante espeak-ng antes de la síntesis.
+- Generación de audio en formato WAV mediante la API de phoonnx.
+- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- No soporta visión, audio de entrada ni modo thinking.
+- Capacidad monolingüe: únicamente en-US.
 
 ## Casos de uso
 
-- **Lectura de artículos y documentos en aplicaciones de accesibilidad**: el modelo convierte texto plano en audio inteligible en inglés con una voz de calidad alta, y su formato ONNX permite ejecutarlo localmente en el dispositivo del usuario sin enviar contenido a servidores externos.
-- **Generación de avisos y notificaciones por voz en sistemas embebidos**: al ocupar aproximadamente 0,1 GB y funcionar sobre ONNX Runtime en CPU, puede desplegarse en dispositivos de recursos limitados (Raspberry Pi, routers, electrodomésticos conectados) para anuncios pregrabados dinámicamente.
-- **Locución automatizada de contenido breve en inglés**: útil para generar introducciones, resúmenes o avisos en podcasts, vídeos corporativos o tutoriales donde se requiere una voz consistente y de calidad sin coste por carácter.
-- **Prototipado rápido de interfaces conversacionales**: desarrolladores que construyen asistentes de voz en inglés pueden integrar el modelo vía phoonnx para validar flujos de TTS antes de invertir en soluciones comerciales o modelos de mayor tamaño.
-- **Sistemas de respuesta interactiva por voz (IVR) en inglés**: la baja latencia esperada de un modelo VITS pequeño en ONNX permite generar respuestas habladas en tiempo casi real para menús telefónicos o asistentes de atención básica.
-- **Generación de audio para pruebas automatizadas**: equipos de QA pueden sintetizar locuciones en inglés de forma reproducible y offline para validar pipelines de reconocimiento de voz, subtitulado o sincronización audiovisual.
-- **Contenido educativo y de aprendizaje de idiomas**: la voz `ryan` en calidad `high` sirve para generar ejercicios de listening o pronunciación en inglés estadounidense con una calidad superior a la de voces sintéticas básicas.
+- Asistentes de voz locales: el modelo puede sintetizar respuestas en inglés estadounidense dentro de OVOS, integrándose mediante el plugin `ovos-tts-plugin-phoonnx` y funcionando completamente offline sin depender de APIs externas.
+- Aplicaciones de accesibilidad: conversión de texto a voz para lectores de pantalla o sistemas de asistencia a personas con discapacidad visual, gracias a su bajo tamaño (0,1 GB) y su capacidad de ejecutarse en CPU.
+- Sistemas embebidos y dispositivos IoT: al estar en formato ONNX y ser ligero, puede desplegarse en dispositivos con recursos limitados como Raspberry Pi, donde un TTS en la nube sería inviable.
+- Síntesis de voz en navegador: mediante phoonnx.js, el modelo puede ejecutarse del lado del cliente para generar audio sin enviar texto a servidores externos, útil en aplicaciones web con requisitos de privacidad.
+- Generación de audiolibros o contenido narrado: para producir audio en inglés estadounidense de forma automatizada y a bajo coste, con la voz "ryan" de calidad alta.
+- Pruebas y desarrollo de pipelines TTS: al tener licencia MIT y formato ONNX, es adecuado como modelo de referencia para experimentar con la librería phoonnx y comparar configuraciones de fonemización.
+- Integración en sistemas de respuesta por voz (IVR): síntesis de mensajes pregrabados dinámicamente en inglés estadounidense para centralitas telefónicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del autor no incluye métricas de calidad (MOS, MCD, WER), latencia ni throughput, ni comparaciones con otras voces Piper o modelos TTS.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no aplica en el caso de inferencia en CPU; para ejecución en GPU mediante ONNX Runtime con provider CUDA, el modelo cabe holgadamente en cualquier GPU con al menos 1-2 GB de memoria, dado el tamaño del repositorio (aproximadamente 0,1 GB).
-- **GPU recomendadas**: cualquier GPU NVIDIA con soporte CUDA (GTX 1050 en adelante) es suficiente; también funciona en CPU sin GPU dedicada. No se requiere A100 ni H100.
-- **Compatibilidad con GPU de consumo**: sí, cabe en cualquier GPU de consumo moderna e incluso en iGPU y CPUs de gama baja.
-- **Opciones de despliegue**: phoonnx (librería nativa del modelo), ONNX Runtime (CPU o CUDA), y potencialmente otros runners compatibles con ONNX. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- **Latencia y throughput**: no disponibles. Por la naturaleza de VITS en calidad `high` y el tamaño del artefacto, se espera inferencia en tiempo real o superior en CPU moderna, pero el autor no publica cifras.
+- VRAM estimada: no disponible con precisión; al tratarse de un modelo de 0,1 GB en ONNX, es probable que requiera menos de 1 GB de memoria, pero no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible; el modelo está diseñado para inferencia en CPU, por lo que no requiere GPU dedicada.
+- Cabe en cualquier GPU de consumo e incluso en CPU sin GPU dedicada, dado su reducido tamaño.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, phoonnx.js en navegador. No se mencionan vLLM, llama.cpp ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Calidad | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `Phoonnx/vits-piper_en_US-ryan-high` (este) | VITS + HiFi-GAN | en_US | high | ONNX | MIT | Hugging Face, vía phoonnx |
-| Otras voces Piper `en_US` (p. ej. `lessac`, `amy`) | VITS + HiFi-GAN | en_US | low/medium/high | ONNX | MIT (mayoría) | Repositorio Piper y mirrors |
-| Coqui TTS (modelos VITS) | VITS | Multiidioma | variable | PyTorch/ONNX | MPL-2.0 / otras | Coqui TTS |
-| Kokoro TTS | Estilo VITS/flow | en_US y otros | alta | ONNX/PyTorch | Apache-2.0 | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamaño |
+|---|---|---|---|---|---|
+| vits-piper_en_US-ryan-high (este) | VITS | en-US | MIT | ONNX | 0,1 GB |
+| Otras voces Piper (p. ej. en_US-lessac) | VITS | en-US | MIT | ONNX | similar |
+| Modelos TTS comerciales en la nube | no disponible | multilingüe | propietaria | API | no aplica |
 
-La comparación directa con otras voces Piper es la más pertinente: comparten arquitectura y formato, y difieren principalmente en la voz concreta (hablante) y en la configuración de calidad. No se dispone de métricas objetivas para establecer diferencias de rendimiento entre ellas.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estas alternativas en la información proporcionada. La comparativa se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- **Información técnica ausente**: no se documentan parámetros, dataset, métricas ni condiciones de entrenamiento; esto dificulta evaluar su calidad frente a alternativas.
-- **Idioma único**: solo se declara inglés estadounidense; no se garantiza un comportamiento correcto con texto en otros idiomas o con code-switching.
-- **Riesgo de pronunciación incorrecta**: al ser un modelo TTS sin documentación sobre el front-end fonético (presumiblemente espeak-ng, según el ecosistema Piper), puede fallar en nombres propios, siglas, números y términos técnicos no presentes en el vocabulario de entrenamiento.
-- **Sesgos de voz**: la voz `ryan` representa un hablante concreto; no se documentan sesgos de género, edad o acento, pero al ser una voz única no ofrece diversidad.
-- **Licencia**: MIT para este empaquetado, aunque la model card advierte que las licencias del repositorio fuente siguen a los originales por subcarpeta; conviene verificar la procedencia de la voz `ryan` antes de un uso comercial a gran escala.
-- **Sin garantías de producción**: el autor no publica métricas de latencia, estabilidad ni calidad perceptual; se recomienda evaluar con MOS propio antes de desplegar en producción.
-- **Repositorio con 0 descargas y 0 likes**: no hay evidencia de uso comunitario ni de validación externa del empaquetado.
-- **Fecha de creación futura**: la model card indica fecha de creación 2026-11-14, lo que puede indicar un error de metadatos o un repositorio recién publicado; conviene verificar la integridad de los ficheros antes de confiar en ellos.
+- Modelo monolingüe: solo sintetiza inglés estadounidense; no soporta otros idiomas.
+- Dependencia de espeak-ng: la calidad de la síntesis depende del fonemizador externo; si se usa espyak en lugar de espeak-ng, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Riesgo de pronunciación incorrecta en palabras ambiguas, nombres propios o términos técnicos, al depender de la fonemización automática.
+- No es un modelo de lenguaje: no genera texto, no razona ni responde preguntas.
+- Licencia MIT: permite uso comercial, pero se recomienda verificar la procedencia upstream (rhasspy/piper-voices) para confirmar términos.
+- Sesgos: no se documentan sesgos específicos, pero al ser una voz sintética entrenada con datos de un hablante concreto, puede no representar diversidad de acentos o géneros.
+- Sin datos de benchmarks que permitan evaluar objetivamente su calidad frente a alternativas.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-piper_en_US-ryan-high)
-- [Repositorio fuente Phoohnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Repositorio original Piper (GitHub)](https://github.com/rhasspy/piper) (referencia del ecosistema, no enlazado en la model card)
-- [Paper VITS (arXiv)](https://arxiv.org/abs/2106.06103) (referencia de la arquitectura, no enlazado en la model card)
+- Hugging Face: https://huggingface.co/Phoonnx/vits-piper_en_US-ryan-high
+- Repositorio upstream (Rhasspy Piper voices): https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ryan/high
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Colección VITS para phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

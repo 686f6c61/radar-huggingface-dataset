@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`Noginowa/merge-experiment` es un repositorio experimental que agrupa una familia de modelos de difusion texto-a-imagen obtenidos mediante tecnicas de *merging* (fusion de pesos) de modelos base de las series Anima e Illustrious. El autor, Noginowa, publica aqui versiones etiquetadas como `alpha-mix` y `kirakira-mix`, cada una con su propio numero de version y fecha, orientadas a la generacion de ilustracion y arte digital. El repositorio es ante todo un banco de pruebas: la model card indica explicitamente que se trata de un "experimental merge model repository" y que algunas variantes han sido refinadas y relanzadas como modelos independientes (por ejemplo, `PrismPalette ANIMA v1`).
+Noginowa/merge-experiment es un repositorio experimental de modelos de difusion texto-a-imagen creados mediante la fusion (merge) de pesos de otras familias de modelos. Lo publica el usuario Noginowa en Hugging Face y no se trata de un modelo unico, sino de una coleccion de variantes organizadas en dos linajes: la serie Anima (construida sobre el modelo base Anima de CircleStone Labs) y la serie Illustrious (basada en la familia Illustrious). El repositorio actua como banco de pruebas y catalogo de versiones, con estados que van desde "oficial publicado" hasta "experimental", "descontinuado" o "obsoleto".
 
-El modelo se distribuye en formato diffusers y sigue el pipeline `text-to-image`, con pesos en `safetensors` y una arquitectura heredada de los modelos base: un UNet de difusion combinado con un text encoder Qwen 3 0.6B y un VAE de Qwen Image, segun los componentes que la propia model card indica para ComfyUI. El repositorio ocupa 179,1 GB, lo que refleja la acumulacion de multiples variantes de pesos en lugar de un unico checkpoint.
+El problema que aborda es el ajuste fino del estilo visual y la composicion mediante mezcla de pesos, una practica habitual en la comunidad de Stable Diffusion para combinar las fortalezas de varios modelos sin reentrenar. Cada variante (por ejemplo noginowa-alpha-mix-anima-05 o noginowa-alpha-mix-ill-09) se distribuye como un UNet en formato safetensors que debe combinarse con un text encoder y un VAE externos para funcionar en ComfyUI.
 
-Su relevancia actual es acotada y de nicho: interesa a quienes trabajan con *model merging* aplicado a difusion, a usuarios de ComfyUI que quieran probar mezclas concretas de estilos Anima/Illustrious, y como referencia historica de las variantes que dieron lugar a modelos publicados de forma estable. No es un modelo de proposito general ni un LLM, y la informacion publica sobre arquitectura interna, datos de entrenamiento y evaluacion es muy limitada.
+Es relevante ahora porque el repositorio se actualiza con frecuencia (ultima actualizacion en diciembre de 2026) y porque una de sus variantes, noginowa-alpha-mix-anima-01, dio lugar al modelo publicado de forma independiente PrismPalette ANIMA v1. El tamano del repositorio, 187,5 GB, refleja la acumulacion de multiples checkpoints. La informacion disponible no detalla la arquitectura interna de cada UNet ni el numero de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen (UNet + text encoder + VAE), derivado de las series Anima e Illustrious |
+| Arquitectura | Difusion texto-a-imagen (UNet, familia Stable Diffusion); detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a modelos de difusion en el sentido de LLM; el text encoder Qwen 3 0.6B tiene su propia ventana, no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente fp16/bf16) |
-| Idiomas soportados | en (ingles) |
-| Licencia | other (Anima: CircleStone Labs Non-Commercial License v1.2; Illustrious: Fair AI Public License 1.0-SD) |
-| Formato de pesos | safetensors (compatible con diffusers y ComfyUI) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors; cuantizaciones de la comunidad no documentadas) |
+| Idiomas soportados | en (prompts en ingles) |
+| Licencia | other (CircleStone Labs Non-Commercial License v1.2 para la serie Anima; Fair AI Public License 1.0-SD para la serie Illustrious) |
+| Formato de pesos | safetensors (UNet); requiere text encoder qwen_3_06b_base.safetensors y VAE qwen_image_vae.safetensors externos |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de los checkpoints fusionados. Por los componentes indicados en la model card (UNet en `diffusion_models/`, text encoder `qwen_3_06b_base.safetensors` y VAE `qwen_image_vae.safetensors`), se trata de un pipeline de difusion con un text encoder basado en Qwen 3 0.6B y el VAE de Qwen Image, sobre un UNet cuyos origenes concretos no se especifican. Las variantes se agrupan en dos linajes: Anima (versiones `alpha-mix-anima-01` a `-05`) e Illustrious (versiones `alpha-mix-ill-01` a `-09`, mas `kirakira-mix-ill-01`).
+Cada variante es el resultado de una fusion de pesos entre modelos de la misma familia. La serie Anima parte del modelo Anima de CircleStone Labs y emplea el text encoder Qwen 3 0.6B junto con el VAE de Qwen Image, segun las instrucciones de colocacion de ficheros de la model card. La serie Illustrious parte de la familia Illustrious y se distribuye bajo la Fair AI Public License 1.0-SD. No se especifica en la informacion disponible el metodo exacto de merge (por ejemplo, weighted sum, block merge o similares), ni los datos de entrenamiento, ni si hubo etapas de ajuste adicionales.
 
-No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF/DPO o fine-tuning por preferencias. Al tratarse de un repositorio de *merges*, el proceso subyacente es la fusion de pesos de modelos preexistentes (posiblemente mediante tecnicas como suma ponderada, block merge o similares), no un entrenamiento desde cero. Tampoco se describen innovaciones tecnicas como decodificacion especulativa o atencion lineal, que por otra parte no aplican al paradigma de difusion.
+La model card no documenta numero de tokens de entrenamiento, composicion del dataset ni procesos de RLHF o DPO, dado que no se trata de un modelo de lenguaje. La innovacion principal es la propia practica de mezcla iterativa: el autor publica versiones sucesivas (v0.1, v0.2, v0.4, v0.6) y marca su estado, lo que permite rastrear la evolucion del estilo. Algunas variantes se refinan y se publican como modelos independientes, como ocurre con PrismPalette ANIMA v1 a partir de noginowa-alpha-mix-anima-01.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto en ingles (pipeline `text-to-image`).
-- Produccion de ilustracion y arte digital con estilos derivados de las series Anima e Illustrious.
-- Control de la generacion mediante CFG scale (rango recomendado 4-5, con 4.5 como valor sugerido) y numero de pasos (la model card trunca la tabla de parametros recomendados, por lo que el resto de ajustes no esta disponible).
-- Integracion en flujos de trabajo ComfyUI mediante la colocacion manual de UNet, text encoder y VAE en sus directorios correspondientes.
-- Compatibilidad con la libreria `diffusers`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo *thinking*; no aplican a este tipo de modelo.
-- Capacidad multilingue limitada al ingles segun el campo `language: en`.
+- Generacion de imagenes a partir de descripciones textuales en ingles (pipeline text-to-image).
+- Mezcla de estilos visuales heredados de los modelos base Anima e Illustrious.
+- Compatibilidad con el ecosistema diffusers y con ComfyUI mediante la carga separada de UNet, text encoder y VAE.
+- Control del resultado mediante prompts y, presumiblemente, parametros de muestreo estandar, aunque la model card solo muestra el inicio de la seccion de ajustes recomendados.
+- No soporta tool calling ni function calling: no es un modelo de lenguaje.
+- No dispone de modo de razonamiento, vision de entrada ni audio.
+- Capacidad multilingue limitada: la model card declara unicamente ingles.
 
 ## Casos de uso
 
-- Exploracion de tecnicas de *model merging*: el repositorio sirve como banco de pruebas para comparar variantes `alpha-mix` y `kirakira-mix` y evaluar como afecta la fusion de pesos al estilo y la coherencia de la imagen generada.
-- Generacion de ilustracion para prototipado conceptual: artistas y disenadores pueden usar las variantes Anima o Illustrious para producir bocetos rapidos en ingles con CFG en torno a 4.5, aprovechando el sesgo estilistico de cada linaje.
-- Integracion en pipelines de ComfyUI: al estar pensado para colocarse manualmente en `diffusion_models/`, `text_encoders/` y `vae/`, encaja en flujos nodales existentes sin necesidad de conversion adicional.
-- Investigacion sobre linajes de modelos: las fechas y estados (oficial, deprecado, discontinuado) permiten trazar la evolucion de las mezclas de Noginowa y comparar que variantes acabaron dando lugar a modelos publicados de forma estable, como `PrismPalette ANIMA v1`.
-- Evaluacion comparativa de estilos: al convivir variantes Anima e Illustrious en el mismo repositorio, es posible generar un mismo prompt con cada una y analizar diferencias de estetica y fidelidad.
-- Base para *fine-tuning* o nuevos merges: los checkpoints en safetensors pueden servir como punto de partida para experimentos posteriores de fusion o ajuste, siempre respetando las licencias de los modelos originales.
+- Generacion de ilustracion de estilo anime: la serie Anima esta orientada a este tipo de estetica, y el modelo se usaria en ComfyUI cargando el UNet junto al text encoder Qwen 3 0.6B y el VAE de Qwen Image para producir imagenes a partir de prompts descriptivos.
+- Exploracion de estilos mediante mezcla de pesos: investigadores y artistas tecnicos pueden comparar las distintas versiones (alpha-mix-anima-01 a 06) para estudiar como la fusion de checkpoints altera el estilo y la composicion.
+- Prototipado rapido de conceptos visuales: al ser un modelo de difusion ligero en su componente UNet, permite iterar prompts y semillas para generar bocetos de personajes o escenarios antes de un render final.
+- Creacion de assets para proyectos personales: dado el caracter no comercial de la licencia de la serie Anima, encaja en proyectos de aficionado, fan art o maquetas internas.
+- Benchmarking de tecnicas de merge: el repositorio sirve como caso de estudio para evaluar metodologias de fusion de modelos de difusion, comparando versiones con estados documentados.
+- Base para ajuste fino posterior: una variante concreta puede servir como punto de partida para un LoRA o un ajuste adicional orientado a un estilo propio, siempre respetando la licencia del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio completo ocupa 179,1 GB, pero corresponde a la suma de multiples variantes; un unico checkpoint de difusion de este tipo suele requerir varios GB de VRAM, aunque la cifra concreta no se especifica.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende del checkpoint concreto elegido y de la precision de los pesos.
-- Opciones de despliegue: ComfyUI (con los tres componentes en sus directorios) y `diffusers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un UNet de la familia Stable Diffusion, el consumo dependera de la resolucion y del modelo base concreto, pero no se documenta en la model card.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada; depende del modelo base Anima o Illustrious subyacente.
+- Opciones de despliegue: ComfyUI (con rutas indicadas para diffusion_models, text_encoders y vae) y libreria diffusers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Noginowa/merge-experiment | Difusion texto-a-imagen (merge) | no disponible | no aplica | other (no comercial en Anima; FAIPL 1.0-SD en Illustrious) | Hugging Face |
-| PrismPalette ANIMA v1 (Noginowa) | Difusion texto-a-imagen (version refinada de alpha-mix-anima-01) | no disponible | no aplica | no disponible | Hugging Face |
-| Modelos base Anima (CircleStone Labs) | Difusion texto-a-imagen | no disponible | no aplica | CircleStone Labs Non-Commercial License v1.2 | Hugging Face |
-| Modelos base Illustrious | Difusion texto-a-imagen | no disponible | no aplica | Fair AI Public License 1.0-SD | Hugging Face |
+| Noginowa/merge-experiment | Merge de difusion (Anima / Illustrious) | no disponible | no aplica | other (no comercial en Anima; FAI PL 1.0-SD en Illustrious) | Hugging Face |
+| PrismPalette ANIMA v1 | Difusion (Anima refinado) | no disponible | no aplica | no disponible | Hugging Face (Noginowa/PrismPalette-ANIMA) |
+| circlestone-labs/Anima | Difusion base | no disponible | no aplica | CircleStone Labs Non-Commercial License v1.2 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparacion con otras familias de difusion (por ejemplo, modelos base de Stable Diffusion o Illustrious sin fusionar) no puede completarse con datos verificables a partir de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la propia model card lo describe como repositorio de pruebas; no hay garantia de estabilidad ni de soporte a largo plazo.
-- Licencia restrictiva: las variantes Anima se acogen a la CircleStone Labs Non-Commercial License v1.2, que prohibe el uso comercial; las variantes Illustrious usan la Fair AI Public License 1.0-SD. Es imprescindible revisar ambas antes de cualquier uso en produccion.
-- Idioma: solo se declara soporte de ingles (`language: en`); los prompts en otros idiomas pueden degradar la calidad.
-- Riesgo de sesgos y contenido: al derivar de modelos de ilustracion, puede reproducir sesgos estilisticos y de representacion de los modelos base; no se documentan mitigaciones.
-- Riesgo de alucinacion visual: como todo modelo generativo, puede producir imagenes incoherentes o anatomicamente incorrectas, especialmente con prompts ambiguos o ajustes de CFG fuera del rango recomendado.
-- Informacion tecnica incompleta: no se publican parametros, datos de entrenamiento, benchmarks ni requisitos de hardware, lo que dificulta una evaluacion rigurosa.
-- Variantes deprecadas o discontinuadas: varias entradas (`alpha-mix-ill-01`, `-03`, `kirakira-mix-ill-01`) estan marcadas como deprecadas o discontinuadas; conviene evitar su uso en nuevos proyectos.
-- Configuracion de inferencia truncada: la tabla de parametros recomendados de la model card aparece incompleta, por lo que no se conocen todos los ajustes sugeridos (sampler, scheduler, pasos).
-- Tamano del repositorio: 179,1 GB complican la descarga y el almacenamiento; conviene descargar solo los ficheros de la variante deseada.
+- Modelo experimental y de prueba: varias variantes estan marcadas como experimentales, descontinuadas u obsoletas, por lo que no son adecuadas para produccion sin validacion previa.
+- Licencia restrictiva: la serie Anima se rige por la CircleStone Labs Non-Commercial License v1.2, que limita el uso comercial; la serie Illustrious usa la Fair AI Public License 1.0-SD, cuyos terminos deben revisarse antes de cualquier despliegue.
+- Idiomas: solo se declara soporte de ingles en los prompts.
+- Dependencia de componentes externos: requiere descargar text encoder y VAE de repositorios de terceros, lo que anade complejidad y posibles incompatibilidades de version.
+- Riesgo de sesgos y alucinacion visual: no documentado en la model card; como todo modelo de difusion, puede generar contenido estereotipado o inexacto respecto al prompt.
+- Sin garantias de rendimiento: no se publican benchmarks ni metricas de calidad objetivas.
+- Tamano del repositorio elevado (187,5 GB), lo que implica costes de almacenamiento y descarga considerables.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Noginowa/merge-experiment
-- Modelo refinado PrismPalette ANIMA v1: https://huggingface.co/Noginowa/PrismPalette-ANIMA
-- Repositorio de componentes Anima (text encoder y VAE): https://huggingface.co/circlestone-labs/Anima
+- Repositorio principal: https://huggingface.co/Noginowa/merge-experiment
+- Modelo derivado PrismPalette ANIMA v1: https://huggingface.co/Noginowa/PrismPalette-ANIMA
+- Modelo base Anima: https://huggingface.co/circlestone-labs/Anima
 - Licencia CircleStone Labs Non-Commercial License v1.2: https://huggingface.co/circlestone-labs/Anima/blob/main/LICENSE.md
 - Licencia Fair AI Public License 1.0-SD: https://freedevproject.org/faipl-1.0-sd/
+- Text encoder qwen_3_06b_base.safetensors: https://huggingface.co/circlestone-labs/Anima/blob/main/split_files/text_encoders/qwen_3_06b_base.safetensors
+- VAE qwen_image_vae.safetensors: https://huggingface.co/circlestone-labs/Anima/blob/main/split_files/vae/qwen_image_vae.safetensors

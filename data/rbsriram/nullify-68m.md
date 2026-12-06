@@ -2,108 +2,127 @@
 
 ## Resumen
 
-Nullify 68M es un modelo de clasificación de tokens (token classification) especializado en la detección y el enmascaramiento de información personal y sensible (PII) en texto. Lo desarrolla el usuario independiente `rbsriram` y deriva de `jhu-clsp/ettin-encoder-68m`, un encoder de la familia ModernBERT de 68 millones de parámetros. Su propósito es actuar como filtro local de privacidad antes de enviar texto a servicios LLM en la nube, o para redactar documentación empresarial sensible.
+Nullify 68M es un modelo de clasificación de tokens (token classification) especializado en la detección y el enmascarado de información personal identificable (PII) y datos sensibles en texto en inglés. Lo desarrolla el usuario independiente rbsriram y se construye mediante fine-tuning del encoder jhu-clsp/ettin-encoder-68m, un transformer tipo ModernBERT de 68 millones de parámetros. Su función es localizar con precisión de carácter (offsets de inicio y fin) cada span sensible —nombres, correos, teléfonos, direcciones, credenciales, organizaciones, entre otros— y devolverlo listo para redactar.
 
-La relevancia del modelo está en su relación rendimiento/tamaño: con solo 68M de parámetros y ejecución en CPU (8,5 ms por mensaje en un Apple M4 con ONNX), obtiene 86,6 de F1 en Privacy-Bench, por encima de sistemas mucho mayores como PII-Tracer 0.6B (77,8) o el OpenAI Privacy Filter 1.5B (73,3). Devuelve posiciones exactas de cada span (offsets en puntos de código Unicode), lo que permite redactar sin reescribir el texto.
+El modelo resuelve un problema recurrente en pipelines de datos y aplicaciones conversacionales: filtrar PII antes de enviar texto a servicios externos, registrarlo o almacenarlo. Su principal atractivo es la eficiencia: con 68 M de parámetros procesa un mensaje típico en unos 8,5 ms en CPU de portátil y ocupa alrededor de 0,7 GB de memoria, lo que permite ejecutarlo íntegramente en local sin GPU y sin dependencia de APIs de terceros.
 
-El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y ONNX, y está pensado para inglés exclusivamente. Incluye una API Python propia (`nullify.py`) con decodificación Viterbi restringida y dos perfiles de enmascaramiento: por defecto (oculta datos personales pero deja visibles fechas y lugares) y `all` (oculta todas las clases).
+Es relevante ahora porque compite en la categoría de "privacy filters" ligeros frente a alternativas mucho mayores (0,6 B y 1,5 B de parámetros) y reporta resultados competitivos en benchmarks de redacción, con licencia Apache 2.0 y pesos en safetensors y ONNX. Todo el procesamiento es offline, lo que encaja con requisitos de cumplimiento y soberanía del dato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/ettin-encoder-68m`) con cabeza de clasificación de tokens BIOES de 53 etiquetas sobre 13 clases |
+| Arquitectura | Transformer encoder tipo ModernBERT (base: jhu-clsp/ettin-encoder-68m), cabeza de clasificación de tokens |
 | Parametros totales | 68.434.485 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (entradas mayores se procesan en ventanas cortadas en límites de línea) |
-| Tipos de cuantizacion | No disponible (el autor solo menciona float32 en las mediciones) |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | 1.024 tokens; entradas mayores se procesan en ventanas cortadas en límites de línea |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos float32; existen safetensors y ONNX) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PyTorch) y ONNX |
+| Formato de pesos | safetensors y ONNX |
+| Pipeline | token-classification |
+| Tamano del repositorio | 0,5 GB |
+| Backends de inferencia | PyTorch (transformers) u ONNX Runtime |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un token classifier construido sobre el encoder Ettin 68M, de la familia ModernBERT, con una cabeza de clasificación que emite 53 etiquetas en esquema BIOES para 13 clases de entidades. La decodificación no es argmax independiente por token, sino una pasada de Viterbi restringida implementada en `nullify.py`, que impone transiciones válidas entre etiquetas y agrupa nombres y apellidos contiguos en un único span `PERSON` (con las partes expuestas en el campo `parts`).
+El modelo es un encoder transformer de la familia ModernBERT (Ettin), con 68 M de parámetros, al que se le añade una cabeza de token classification para etiquetado BIO de spans de PII. Trabaja a nivel de token y devuelve offsets en puntos de código Unicode (semántica half-open), lo que permite reconstruir la posición exacta de cada entidad en el texto original. Las entradas de más de 1.024 tokens se segmentan en ventanas cortadas en límites de línea para no partir entidades.
 
-El entrenamiento se realizó sobre una combinación de tres datasets públicos —Nemotron-PII (NVIDIA, CC BY 4.0), gretel-pii-masking-en-v1 (Gretel, Apache 2.0) y SPY (CC BY 4.0)— más texto generado por el propio autor con valores sintéticos de Faker y listas de palabras. Según la model card, no se usó ningún dato de benchmark para entrenar y el ajuste se ejecutó en un único MacBook Air. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un modelo encoder de clasificación).
+El fine-tuning se realizó sobre tres conjuntos de datos orientados a PII: nvidia/Nemotron-PII, gretelai/gretel-pii-masking-en-v1 y mks-logic/SPY. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO; esos datos figuran como no disponibles. Sí se documenta el conjunto de etiquetas nativo (NAME_GIVEN, NAME_FAMILY, EMAIL, PHONE, ADDRESS, ID, USERNAME, URL, IP, SECRET, ORGANIZATION, DATE, LOCATION) y una capa de post-proceso (`nullify.py`) que unifica nombres y apellidos en un único span PERSON y aplica perfiles de enmascarado. El checkpoint ONNX produce la misma salida que el de PyTorch en 1.931 textos de prueba.
 
 ## Capacidades
 
-- Detección de entidades PII con offsets exactos: devuelve `start`, `end` (semirrecta, en puntos de código Unicode), `label`, `score` y `text` para cada span.
-- 13 clases de entidad: `PERSON`, `EMAIL`, `PHONE`, `ADDRESS`, `ID`, `USERNAME`, `URL`, `IP`, `SECRET`, `ORGANIZATION`, `DATE` y `LOCATION` (las dos últimas visibles por defecto).
-- Enmascaramiento con dos perfiles: `default` (oculta datos personales, deja visibles fechas y lugares) y `all` (oculta todas las clases).
-- Agrupación de nombres y apellidos contiguos en un solo span `PERSON`.
-- Procesamiento de entradas largas en ventanas de 1.024 tokens cortadas en límites de línea.
-- Inferencia en CPU sin PyTorch mediante backend ONNX (`backend="onnx"`), con salida idéntica al checkpoint PyTorch en 1.931 textos de prueba.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento: es un clasificador discriminativo, no un modelo generativo.
-- Capacidad multilingüe: no disponible; solo inglés.
+- Detección de entidades PII a nivel de span con offsets de carácter exactos (inicio, fin, etiqueta, score y texto).
+- Enmascarado configurable: `profile="default"` oculta PERSON, EMAIL, PHONE, ADDRESS, ID, USERNAME, URL, IP, SECRET y ORGANIZATION, y deja visibles DATE y LOCATION; `profile="all"` oculta todas las clases.
+- Fusión de nombre y apellido contiguos en un único span PERSON, con las partes disponibles bajo `parts`.
+- Procesamiento de textos largos mediante ventanas de 1.024 tokens cortadas en límites de línea.
+- Ejecución local en CPU (ONNX) o GPU (PyTorch), sin llamadas a servicios externos.
+- Salida determinista y reproducible entre backends (paridad ONNX/PyTorch verificada).
+- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de pensamiento: es exclusivamente un clasificador de tokens.
 
 ## Casos de uso
 
-- Filtro de privacidad previo a llamadas a LLM en la nube: se ejecuta localmente sobre el prompt del usuario, enmascara nombres, correos, teléfonos y credenciales antes de enviarlo a un proveedor externo, con 8,5 ms de latencia por mensaje en CPU.
-- Redacción de documentación empresarial: procesa contratos, correos y actas para ocultar datos de clientes y empleados antes de archivarlos o compartirlos, dejando fechas y lugares visibles con el perfil `default`.
-- Cumplimiento normativo y auditoría de datos: integrado en pipelines de ingesta para etiquetar y localizar PII en repositorios de documentos, generando informes de spans detectados con sus offsets.
-- Anonimización de logs y trazas de aplicaciones: aunque el autor señala los logs como uno de los tipos de documento más débiles en RedactionBench, el modelo puede aplicarse como primera capa para ocultar correos, IPs y credenciales antes del almacenamiento.
-- Base para fine-tuning con datos propios: al ser Apache 2.0 y de 68M de parámetros, una organización puede reentrenar la cabeza sobre su propio dominio (por ejemplo, identificadores internos o jerga sectorial) con recursos mínimos.
-- Protección en asistentes conversacionales locales: se puede insertar como paso previo en un chatbot que corre en el portátil del usuario para evitar que datos personales salgan del dispositivo.
-- Preprocesado en pipelines de moderación o DLP: detección de secretos, URLs e IPs en texto libre antes de indexarlo en un sistema de búsqueda o de entrenamiento.
+- Redacción de PII antes de enviar prompts a LLMs de terceros: el modelo enmascara nombres, correos y teléfonos en 8,5 ms por mensaje en CPU, lo que permite interponerlo como proxy local en cada petición sin añadir latencia perceptible.
+- Cumplimiento y privacidad en pipelines de datos: se aplica como paso previo al almacenamiento o al logging de conversaciones, sustituyendo entidades por etiquetas como [PERSON] o [EMAIL] y conservando la estructura del texto.
+- Atención al cliente automatizada: filtra datos personales de transcripciones multi-turno antes de que se guarden en sistemas de ticketing o se analicen con herramientas de analítica.
+- Anonimización de datasets para investigación o entrenamiento: procesa lotes de documentos en local y devuelve spans exactos que permiten construir versiones redactadas reproducibles, con el mismo mapeo de etiquetas entre ejecuciones.
+- Detección de secretos y credenciales en repositorios o registros: la clase SECRET (F1 84,5) y la clase IP (F1 86,3) permiten marcar claves y direcciones antes de publicar logs o artefactos.
+- Enmascarado selectivo en documentos legales o financieros: con `profile="default"` se preservan fechas y lugares (útiles para contexto temporal y geográfico) mientras se ocultan identificadores, cuentas y organizaciones.
+- Preprocesado en aplicaciones de escritorio o móviles sin conectividad: al ocupar unos 0,7 GB y funcionar con ONNX Runtime, cabe en entornos con CPU y sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (batch size 1, float32, sin umbral, una pasada):
+Resultados reportados en la model card (batch size 1, float32, sin umbral, una pasada):
 
 | Metrica | Nullify 68M | PII-Tracer 0.6B | OpenAI Privacy Filter 1.5B | GLiNER2 PII 307M |
 |---|---:|---:|---:|---:|
-| Privacy-Bench, F1 oficial | **86,6** | 77,8 | 73,3 | 84,6 |
-| PII-TRACE, F1 exact-span, mismo post-procesado | 93,4 | **97,0** | 89,4 | 68,7 |
-| PII-TRACE, F1 exact-span, salida por defecto | 92,7 | — | — | — |
-| PII-TRACE, F1 exact-span, salida cruda | 66,4 | 96,8 | 89,4 | 60,9 |
-| PII-TRACE, conversaciones limpias marcadas (de 50, menor es mejor) | 21 | **5** | 9 | 21 |
-| RedactionBench, R-Score, ajuste por defecto | 0,539 | **0,601** | 0,536 | 0,445 |
-| RedactionBench, R-Score, todas las clases ocultas | 0,446 | — | — | — |
-| RedactionBench, 101 documentos reales, contenido oculto (por defecto / todas las clases) | 68,7% / 77,9% | — | 69,3% | — |
+| Privacy-Bench, F1 oficial | 86,6 | 77,8 | 73,3 | 84,6 |
+| PII-TRACE, F1 exact-span (post-proceso común) | 93,4 | 97,0 | 89,4 | 68,7 |
+| PII-TRACE, F1 exact-span (salida por defecto) | 92,7 | — | — | — |
+| PII-TRACE, F1 exact-span (salida cruda) | 66,4 | 96,8 | 89,4 | 60,9 |
+| PII-TRACE, conversaciones limpias marcadas (de 50, menor es mejor) | 21 | 5 | 9 | 21 |
+| RedactionBench, R-Score (por defecto) | 0,539 | 0,601 | 0,536 | 0,445 |
+| RedactionBench, R-Score (todas las clases) | 0,446 | — | — | — |
+| RedactionBench, 101 documentos reales, contenido oculto (por defecto / todas las clases) | 68,7 % / 77,9 % | — | 69,3 % | — |
 
-Referencias adicionales de Privacy-Bench publicadas con el mismo scorer: Tonic Identity Synthesis 92,5; Tonic Textual 92,1; Claude Opus 5 88,3; Claude Sonnet 5 87,0; GPT-6 astra 86,8; GPT-5.6 sol 86,1; GPT-5.6 terra 84,8; Presidio 82,8; GLiNER2 75,1 en la configuración de sus autores. En RedactionBench, la cabeza de la tabla pública la ocupan Claude Opus 5.5 (0,832) y GPT-6.1 Sol (0,750).
+Resultados publicados de Privacy-Bench con el mismo scorer: Tonic Identity Synthesis 92,5; Tonic Textual 92,1; Claude Opus 5 88,3; Claude Sonnet 5 87,0; GPT-6 astra 86,8; GPT-5.6 sol 86,1; GPT-5.6 terra 84,8; Presidio 82,8; GLiNER2 75,1.
 
-Rendimiento medido en un Apple M4, batch size 1, cuatro hilos de CPU: mediana de 8,5 ms por mensaje en CPU con ONNX y 8,0 ms en GPU con PyTorch (434 mensajes, mediana de 39 tokens). Una entrada de 1.024 tokens tarda 307 ms en CPU y 84 ms en GPU. Arranque hasta el primer resultado con ONNX: 0,40 s. Memoria: unos 0,7 GB en CPU hasta 1.024 tokens y 1,5 GB en GPU.
+Precisión, recall y F1 por clase en el conjunto de test retenido (239 documentos):
+
+| Clase | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| EMAIL | 97,6 | 100 | 98,8 |
+| NAME_GIVEN | 98,3 | 98,8 | 98,6 |
+| NAME_FAMILY | 97,6 | 98,2 | 97,9 |
+| DATE | 100 | 95,5 | 97,7 |
+| URL | 88,9 | 100 | 94,1 |
+| ADDRESS | 94,7 | 90,0 | 92,3 |
+| PHONE | 89,7 | 87,5 | 88,6 |
+| IP | 84,6 | 88,0 | 86,3 |
+| SECRET | 96,8 | 75,0 | 84,5 |
+| USERNAME | 100 | 73,1 | 84,4 |
+| LOCATION | 88,2 | 78,9 | 83,3 |
+| ID | 59,3 | 95,2 | 73,1 |
+| ORGANIZATION | 55,8 | 92,8 | 69,7 |
+
+Latencia medida en Apple M4, batch 1, cuatro hilos de CPU: mediana de 8,5 ms por mensaje con ONNX en CPU y 8,0 ms con PyTorch en GPU (434 mensajes, mediana de 39 tokens). Una entrada de 1.024 tokens tarda 307 ms en CPU y 84 ms en GPU; 0,40 s desde el arranque hasta el primer resultado con ONNX.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,5 GB en GPU para entradas de hasta 1.024 tokens (float32); en CPU, unos 0,7 GB de memoria.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100. No requiere aceleradores de gama alta.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU y en CPU pura.
-- Opciones de despliegue: PyTorch + Transformers, ONNX Runtime (sin PyTorch), y la API propia `nullify.py` incluida en el repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un encoder de clasificación de este tamaño).
-- Latencia y throughput: 8,5 ms por mensaje de ~39 tokens en CPU (ONNX) y 8,0 ms en GPU (PyTorch); 307 ms / 84 ms para 1.024 tokens en CPU / GPU respectivamente; 0,40 s de arranque con ONNX.
+- Memoria: aproximadamente 0,7 GB en CPU hasta 1.024 tokens; 1,5 GB en GPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU con al menos 2 GB de VRAM es suficiente para el backend PyTorch. No se especifican modelos concretos en la documentación.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU de portátil; la latencia de referencia es de 8,5 ms por mensaje en un Apple M4.
+- Opciones de despliegue: ONNX Runtime (backend sin PyTorch) o PyTorch con transformers; el paquete se carga mediante `snapshot_download` y la clase `Nullify` del propio repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de tokens de este tamaño).
+- Throughput: no se publica una cifra agregada de mensajes por segundo; la latencia por mensaje es la métrica reportada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Privacy-Bench F1 | PII-TRACE F1 (exact-span) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Privacy-Bench F1 | PII-TRACE F1 (post-proceso) | Licencia | Disponibilidad |
 |---|---:|---:|---:|---:|---|---|
-| Nullify 68M | 68M | 1.024 | 86,6 | 93,4 (mismo post-procesado) | Apache 2.0 | Hugging Face |
-| PII-Tracer 0.6B | 600M (aprox.) | No disponible | 77,8 | 97,0 (mismo post-procesado) | No disponible | No disponible en la información |
-| OpenAI Privacy Filter 1.5B | 1.500M (aprox.) | No disponible | 73,3 | 89,4 | No disponible | No disponible en la información |
-| GLiNER2 PII 307M | 307M | No disponible | 84,6 | 68,7 | No disponible | No disponible en la información |
+| Nullify 68M | 68 M | 1.024 tokens | 86,6 | 93,4 | Apache 2.0 | Hugging Face (safetensors + ONNX) |
+| PII-Tracer 0.6B | 0,6 B | No disponible | 77,8 | 97,0 | No disponible | No disponible |
+| OpenAI Privacy Filter 1.5B | 1,5 B | No disponible | 73,3 | 89,4 | No disponible | No disponible |
+| GLiNER2 PII 307M | 307 M | No disponible | 84,6 | 68,7 | No disponible | No disponible |
 
-Nullify 68M destaca en Privacy-Bench y en eficiencia (8,5 ms en CPU), mientras que PII-Tracer 0.6B obtiene mejor F1 exact-span en PII-TRACE (97,0 frente a 93,4 con el mismo post-procesado) y menos falsos positivos en conversaciones limpias (5 frente a 21 de 50). El OpenAI Privacy Filter 1.5B queda por debajo en Privacy-Bench pero es competitivo en PII-TRACE. No se dispone de datos de licencia ni de contexto para los tres modelos comparados en la información proporcionada.
+Nullify 68M es el más pequeño de la comparativa y el que mejor F1 obtiene en Privacy-Bench, aunque PII-Tracer 0.6B lo supera en PII-TRACE y RedactionBench. La ventaja diferencial de Nullify es el coste: dos órdenes de magnitud menos parámetros que el filtro de OpenAI y ejecución en CPU sin GPU.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado con texto en inglés; no hay evidencia de funcionamiento en otros idiomas.
-- Clases más débiles en Privacy-Bench: organizaciones (51% de recall) y números de empleado y de cuenta (61-70%).
-- Tipos de documento más débiles en RedactionBench: código fuente, logs y listados de ficheros.
-- Entrenado para marcar todos los nombres de personas, incluidos personajes públicos, lo que puede generar falsos positivos en textos periodísticos o biográficos.
-- La salida cruda (sin post-procesado) baja el F1 exact-span en PII-TRACE a 66,4; el rendimiento alto depende del decodificador Viterbi incluido en `nullify.py`.
-- Marca 21 de 50 conversaciones limpias en PII-TRACE, frente a 5 de PII-Tracer; riesgo de sobre-redacción en producción.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y falsos negativos en la detección de spans.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; el repositorio incluye un fichero `NOTICE` con los detalles de atribución de los datasets.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema y validación externa muy limitados.
-- La model card está truncada en el listado de ficheros (solo se muestra `model.safeten`), por lo que no se puede verificar la lista completa de artefactos ni sus hashes.
+- Solo admite inglés; no se ha validado su comportamiento en otros idiomas.
+- Ventana de contexto de 1.024 tokens; los textos más largos se segmentan en ventanas, lo que puede partir entidades en los límites si no coinciden con saltos de línea.
+- Riesgo de falsos positivos: en PII-TRACE marca 21 de 50 conversaciones limpias como sensibles, frente a 5 de PII-Tracer y 9 del filtro de OpenAI.
+- Rendimiento desigual por clase: ORGANIZATION (F1 69,7) e ID (F1 73,1) son claramente más débiles que EMAIL o nombres; en ORGANIZATION la precisión es solo del 55,8 %, con muchos falsos positivos.
+- La salida cruda difiere mucho de la salida por defecto (F1 66,4 frente a 92,7 en PII-TRACE): el rendimiento depende del post-proceso de `nullify.py`; usar las etiquetas nativas sin ese mapeo degrada los resultados.
+- No cubre departamentos, roles, nombres de producto que no sean marcas, referencias operativas (pedidos, facturas, SKU) ni identificadores públicos de seguridad.
+- No se documentan sesgos demográficos ni evaluaciones de equidad; al tratar nombres propios, podría tener un rendimiento distinto según el origen cultural del nombre.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; el modelo es un proyecto personal con 100 descargas y 1 like en el momento de la consulta.
+- No es un modelo generativo: no puede explicar sus decisiones ni razonar sobre el contexto; solo etiqueta spans.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rbsriram/nullify-68m
-- Anuncio del autor: https://www.nullvelocity.com/nullify
-- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Dataset Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Dataset gretel-pii-masking-en-v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
-- Dataset SPY: https://huggingface.co/datasets/mks-logic/SPY
+- Modelo base (Ettin Encoder 68M): https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- Script de adaptación para PII-TRACE: https://huggingface.co/rbsriram/nullify-68m/blob/main/eval/piitrace_adapter.py
+- Dataset nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
+- Dataset gretelai/gretel-pii-masking-en-v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
+- Dataset mks-logic/SPY: https://huggingface.co/datasets/mks-logic/SPY

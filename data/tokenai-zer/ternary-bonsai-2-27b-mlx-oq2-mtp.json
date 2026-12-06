@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Home | Powerball",
-      "url": "https://www.powerball.com/",
-      "snippet": "4 days ago · The jackpot is won by matching all five white balls in any order and the red Powerball. Jackpot winners may choose to …"
-    },
-    {
-      "title": "Powerball Numbers | Latest Results",
-      "url": "https://www.powerball.net/numbers/",
-      "snippet": "4 days ago · Here you can find the latest winning Powerball numbers (including Double Play), the number of prize winners and …"
-    },
-    {
-      "title": "Powerball Winning Numbers & Past Drawings Results",
-      "url": "https://lotterycoast.com/lottery-results/powerball/winning-numbers/",
-      "snippet": "Jul 1, 2026 · Get the latest Powerball winning numbers, past results, and drawing updates. Find past winning numbers, and see if …"
-    },
-    {
-      "title": "Powerball - Texas Lottery",
-      "url": "https://www.texaslottery.com/export/sites/lottery/Games/Powerball/index.html",
-      "snippet": "Sep 5, 2026 · Get a Powerball playslip from your favorite Texas Lottery® retailer. Select five (5) numbers from 1 to 69 in the upper …"
-    },
-    {
-      "title": "Powerball - Lottery USA",
-      "url": "https://www.lotteryusa.com/powerball/",
-      "snippet": "4 days ago · Everything you need to know about the Powerball lottery, including winning numbers, prizes, how to play, ticket cost, …"
-    }
-  ]
+  "sources": []
 }

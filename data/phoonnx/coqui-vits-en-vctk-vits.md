@@ -2,90 +2,98 @@
 
 ## Resumen
 
-`Phoonnx/coqui-vits-en-vctk-vits` es un modelo de síntesis de voz (text-to-speech) en formato ONNX derivado del modelo `coqui/en-vctk-vits` de Coqui. Lo publica el usuario Phoonnx como un artefacto individual extraído del repositorio agregador `Phoonnx/phoonnx-coqui-vits`, pensado para su uso con la librería `phoonnx` (proyecto de TigreGotico orientado a inferencia TTS ligera sobre ONNX Runtime). El modelo resuelve la conversión de texto a audio en inglés (en-US) con voces del corpus VCTK.
+Phoonnx/coqui-vits-en-vctk-vits es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo toma texto en ingles estadounidense, lo convierte a fonemas IPA mediante espeak-ng y genera audio de voz. Su relevancia radica en que permite ejecutar TTS de calidad en entornos ligeros, incluidos navegadores y dispositivos embebidos, gracias a su formato ONNX y a su reducido tamano de repositorio (0,1 GB).
 
-La arquitectura subyacente es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos y un discriminador adversarial durante el entrenamiento, con un vocoder HiFi-GAN integrado. El repositorio pesa aproximadamente 0,1 GB y se distribuye bajo licencia Apache-2.0, lo que facilita su integración en productos comerciales.
+El modelo es un VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una arquitectura end-to-end que combina un encoder de texto, un predictor de duracion, un flujo normalizador y un decoder generativo basado en HiFi-GAN. Fue entrenado sobre el corpus VCTK, un conjunto de datos multihablante de ingles britanico y estadounidense con mas de 100 hablantes. El empaquetado para phoonnx facilita su integracion en asistentes de voz como OVOS y en aplicaciones web mediante phoonnx.js.
 
-Su relevancia práctica es la de un componente de inferencia listo para desplegar en CPU o GPU sin depender del framework completo de Coqui TTS: al estar exportado a ONNX, puede ejecutarse con ONNX Runtime en entornos donde PyTorch no es viable (edge, servidores sin GPU, contenedores mínimos). No obstante, la información pública disponible es muy limitada: no hay métricas de calidad, ni detalles de entrenamiento, ni ejemplos de uso más allá de la referencia al repositorio origen.
+La licencia Apache-2.0 permite uso comercial sin restricciones significativas, lo que lo hace atractivo para productos que necesitan sintesis de voz local sin dependencias de APIs en la nube. El modelo esta limitado al idioma ingles y a la entrada fonemica, por lo que requiere un front-end de normalizacion de texto (scriptconv) antes de la inferencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con decoder basado en flujos y vocoder HiFi-GAN integrado) |
+| Arquitectura | VITS (end-to-end TTS con flujo normalizador y decoder HiFi-GAN) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; la longitud de entrada la determina el texto, no una ventana de contexto) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en formato ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | inglés (en-US), según la model card del repositorio origen |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; cuantizacion no documentada) |
+| Idiomas soportados | en-US (ingles estadounidense) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | Fonemas espeak (alfabeto IPA) |
+| Tamano del repositorio | 0,1 GB |
+| Corpus de entrenamiento | VCTK |
+| Autor original | Coqui |
+| Empaquetador | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación ONNX de `coqui/en-vctk-vits`, un checkpoint VITS entrenado sobre el corpus VCTK (conjunto de voces multi-hablante en inglés con acentos variados). VITS combina en un único modelo end-to-end: un encoder de texto fonetizado, un módulo de duración, un prior variacional condicionado por el texto, un decoder normalizing flow y un decoder de audio que actúa como vocoder generativo. Esta integración elimina la necesidad de un vocoder externo y permite inferencia en un solo paso.
+VITS es una arquitectura de sintesis de voz end-to-end que integra en un unico modelo un encoder de texto basado en Transformer, un predictor de duracion estocastico, un flujo normalizador invertible y un decoder generativo adversarial (HiFi-GAN). La inferencia se realiza en una sola pasada, sin necesidad de alineamientos externos ni de un modelo acustico separado. El modelo fue entrenado sobre el corpus VCTK, que contiene grabaciones de mas de 100 hablantes de ingles con acentos variados, lo que proporciona al modelo capacidad de generalizacion entre voces.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset más allá de VCTK, ni sobre si se aplicaron etapas de fine-tuning, RLHF o ajuste perceptual adicional. Tampoco se documentan innovaciones técnicas específicas de esta exportación más allá del propio empaquetado ONNX para la librería `phoonnx`. Los ficheros conservan las rutas del repositorio agregador original.
+El empaquetado de Phoonnx convierte los pesos originales de Coqui TTS (formato PyTorch) a ONNX, lo que permite inferencia optimizada en CPU y en navegador. El front-end de texto utiliza espeak-ng para la fonemizacion; el texto se normaliza previamente mediante scriptconv. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni sobre el uso de RLHF o DPO, ya que VITS es un modelo generativo adversarial y no un modelo de lenguaje.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés estadounidense a partir de texto plano.
-- Soporte multi-hablante derivado de VCTK: el modelo origen está entrenado sobre múltiples hablantes del corpus, aunque esta exportación no documenta explícitamente los identificadores de voz disponibles.
-- Inferencia sobre ONNX Runtime, lo que permite ejecución en CPU sin PyTorch.
-- Integración con la librería `phoonnx` mediante el identificador de voz `coqui/en-vctk-vits`.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
-- No se documentan capacidades de clonación de voz zero-shot ni control de estilo o emoción.
+- Sintesis de voz a partir de texto en ingles estadounidense (en-US).
+- Conversion de texto a fonemas IPA mediante espeak-ng (requiere instalacion externa o el extra `phoonnx[espeak]`).
+- Generacion de audio en formato WAV mediante la API de phoonnx (`voice.synthesize_wav`).
+- Integracion con asistentes de voz OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- Soporte multihablante derivado del corpus VCTK (voces multiples, aunque la seleccion de hablante no esta documentada en la model card).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No soporta vision ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de artículos y contenido web: el modelo convierte texto plano en audio en inglés, adecuado para integrarse en pipelines de accesibilidad o lectores de noticias donde se requiere baja latencia y ejecución en CPU.
-- Asistentes de voz embebidos: al estar en formato ONNX y pesar ~0,1 GB, puede desplegarse en dispositivos edge o contenedores mínimos sin dependencias de PyTorch, sirviendo respuestas habladas en inglés.
-- Generación de audiolibros y pódcasts automatizados: la naturaleza multi-hablante del corpus VCTK permite alternar voces para narraciones con varios personajes, siempre que se validen los identificadores de hablante disponibles.
-- Sistemas de alertas y notificaciones por voz: integración en servicios de telefonía o mensajería que necesiten sintetizar mensajes cortos en inglés con throughput alto y coste bajo.
-- Pruebas de integración continua para pipelines TTS: al ser un artefacto ONNX pequeño y determinista, es útil como modelo de referencia en tests automatizados de sistemas de voz.
-- Prototipado de interfaces conversacionales: combinado con un modelo de lenguaje y un ASR, permite montar un bucle de voz completo en local para demos y validación de producto antes de escalar a modelos TTS de mayor calidad.
-- Localización de contenido en inglés: generación de pistas de voz para vídeos, tutoriales o cursos, con la salvedad de que solo cubre inglés y no se documenta control prosódico.
+- Asistentes de voz locales en OVOS: el modelo se integra como plugin de TTS en `mycroft.conf`, permitiendo sintesis de voz offline en dispositivos de domotica o altavoces inteligentes sin depender de servicios en la nube.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: al ser un modelo ONNX ligero (0,1 GB), puede empaquetarse dentro de una aplicacion de escritorio para leer en voz alta eventos del sistema con baja latencia.
+- Accesibilidad web: mediante phoonnx.js, el modelo puede ejecutarse en el navegador para leer contenido de paginas web a usuarios con discapacidad visual, sin enviar texto a servidores externos.
+- Generacion de audiolibros o podcasts automatizados: el modelo puede sintetizar parrafos largos en ingles, aunque requiere dividir el texto en frases y gestionar la prosodia manualmente.
+- Prototipado de interfaces conversacionales: desarrolladores que necesitan un TTS rapido para probar flujos de dialogo pueden usar el modelo con la API de phoonnx en Python sin infraestructura GPU.
+- Educacion de idiomas: el modelo puede generar pronunciaciones de palabras y frases en ingles para aplicaciones de aprendizaje, con la ventaja de funcionar offline y con licencia Apache-2.0.
+- Sistemas embebidos y Raspberry Pi: el formato ONNX y el reducido tamano permiten ejecutar el modelo en dispositivos con recursos limitados para tareas de anuncios verbales o interfaces de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del repositorio (~0,1 GB) es plausible ejecutarlo en menos de 1 GB de memoria, pero es una estimación no confirmada por el autor.
-- GPU recomendadas: no documentadas. Dado el tamaño reducido, cualquier GPU con soporte ONNX Runtime (incluso integradas) debería ser suficiente; no se confirma compatibilidad específica con A100, H100 o RTX 4090.
-- Cabe en GPU consumer: probablemente sí, por el tamaño del artefacto, aunque no hay confirmación oficial.
-- Opciones de despliegue: ONNX Runtime a través de la librería `phoonnx`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, la inferencia puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente, aunque no es necesario para el funcionamiento basico.
+- Cabe en GPU consumer: si, en cualquier GPU consumer (incluso integradas) y en CPU.
+- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), OVOS mediante `ovos-tts-plugin-phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Phoonnx/coqui-vits-en-vctk-vits | VITS (ONNX) | en-US | ONNX | Apache-2.0 | Hugging Face |
-| coqui/en-vctk-vits (origen) | VITS | en-US | PyTorch (checkpoint Coqui) | Apache-2.0 | Hugging Face / Coqui TTS |
-| Piper (rhasspy/piper-voices) | VITS (ONNX) | múltiples | ONNX | MIT (mayoría de voces) | Hugging Face / GitHub |
-| Kokoro-82M | StyleTTS2-like | varios | PyTorch / ONNX | Apache-2.0 | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamano | Contexto |
+|---|---|---|---|---|---|---|
+| Phoonnx/coqui-vits-en-vctk-vits | VITS | en-US | Apache-2.0 | ONNX | 0,1 GB | no aplica |
+| Coqui TTS VITS original (tts_models--en--vctk--vits) | VITS | en-US | Apache-2.0 | PyTorch | no disponible | no aplica |
+| Piper (voces en_US) | VITS | en-US y otros | MIT (segun voz) | ONNX | variable | no aplica |
+| Kokoro | StyleTTS2 / arquitectura propia | multiidioma | Apache-2.0 | ONNX/PyTorch | variable | no aplica |
 
-No se dispone de datos de rendimiento comparativo (MOS, RTF) para este modelo, por lo que la comparación se limita a parámetros estructurales y de licencia.
+La comparativa se basa en caracteristicas generales de la categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: la model card no documenta parámetros, datos de entrenamiento, métricas de calidad ni ejemplos de audio.
-- Solo inglés (en-US): no se documenta soporte multilingüe, lo que limita su uso en productos para otros idiomas.
-- Calidad no verificada: al no haber benchmarks ni muestras publicadas, no es posible evaluar su naturalidad frente a alternativas como Piper o Kokoro sin pruebas propias.
-- Riesgo de artefactos y prosodia limitada inherente a modelos VITS entrenados sobre VCTK, especialmente en textos largos o con puntuación compleja; no documentado por el autor.
-- Sin control de estilo, emoción ni clonación de voz documentados.
-- Posibles sesgos derivados del corpus VCTK (hablantes y acentos concretos), no analizados en la model card.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la procedencia y condiciones del checkpoint origen `coqui/en-vctk-vits` antes de producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
-- Dependencia de la librería `phoonnx`: el artefacto está empaquetado para ese runtime, lo que puede requerir adaptación para otros entornos ONNX.
+- El modelo solo soporta ingles estadounidense (en-US); no es multilingue.
+- Requiere espeak-ng instalado en el sistema o el extra `phoonnx[espeak]`; con espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- La entrada debe ser texto normalizado y fonemizado; no acepta texto crudo sin el front-end de scriptconv.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero puede producir pronunciaciones incorrectas en palabras fuera del vocabulario o con fonemas no cubiertos por espeak.
+- La seleccion de hablante multiple (VCTK) no esta documentada en la model card; el uso practico puede limitarse a una voz por defecto.
+- No se documentan sesgos de genero, acento o etnia en las voces del corpus VCTK.
+- La licencia Apache-2.0 permite uso comercial, pero el autor original (Coqui) declara la licencia en su lista de modelos; se recomienda verificar la procedencia de los pesos originales.
+- No hay informacion sobre cuantizacion ni sobre rendimiento en produccion a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-en-vctk-vits
-- Repositorio agregador: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Modelo origen Coqui: https://huggingface.co/coqui/en-vctk-vits
-- Paper VITS: https://arxiv.org/abs/2106.06103
-- Corpus VCTK: https://datashare.ed.ac.uk/handle/10283/3443
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Pesos originales de Coqui: https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--en--vctk--vits.zip

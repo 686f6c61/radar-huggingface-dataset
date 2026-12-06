@@ -1,0 +1,141 @@
+{
+  "schema": 2,
+  "id": "BlivionIaG/Vektor-1-132M-Instruct-HI2-v5-8bpw",
+  "slug": "blivioniag-vektor-1-132m-instruct-hi2-v5-8bpw",
+  "author": "BlivionIaG",
+  "url": "https://huggingface.co/BlivionIaG/Vektor-1-132M-Instruct-HI2-v5-8bpw",
+  "created_at": "2026-12-05T23:25:44.000Z",
+  "updated_at": "2026-12-05T23:25:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "safetensors",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "vektor",
+    "chipsterl",
+    "hi2",
+    "hi2-v5",
+    "8bpw",
+    "int8",
+    "rdna2",
+    "gfx1030",
+    "quantized",
+    "small-lm",
+    "132m",
+    "32k",
+    "conversational",
+    "chat",
+    "tool-calling",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:kjj0/fineweb10B-gpt2",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "dataset:HuggingFaceTB/finemath",
+    "dataset:OpenCoder-LLM/opc-fineweb-code-corpus",
+    "dataset:bigcode/the-stack-smol-xl",
+    "dataset:bigcode/the-stack-smol-xs",
+    "dataset:ise-uiuc/Magicoder-Evol-Instruct-110K",
+    "dataset:NousResearch/hermes-function-calling-v1",
+    "dataset:glaiveai/glaive-function-calling-v2",
+    "dataset:meta-math/MetaMathQA",
+    "base_model:BlivionIaG/Vektor-1-132M-Instruct",
+    "base_model:quantized:BlivionIaG/Vektor-1-132M-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 71340329,
+  "parameters_human": "71.3M",
+  "storage_bytes": 184642410,
+  "storage_human": "185 MB",
+  "context_length": null,
+  "base_model": "BlivionIaG/Vektor-1-132M-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy (test)",
+      "metric": "Accuracy",
+      "value": 43.14
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy (test)",
+      "metric": "Normalized Accuracy",
+      "value": 41.2
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (test)",
+      "metric": "Accuracy",
+      "value": 21.33
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (test)",
+      "metric": "Normalized Accuracy",
+      "value": 23.89
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (validation)",
+      "metric": "Accuracy",
+      "value": 60.28
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (validation)",
+      "metric": "Normalized Accuracy",
+      "value": 60.55
+    },
+    {
+      "task": null,
+      "dataset": "WinoGrande (xl validation)",
+      "metric": "Accuracy",
+      "value": 50.43
+    },
+    {
+      "task": null,
+      "dataset": "SciQ (test)",
+      "metric": "Accuracy",
+      "value": 68.7
+    },
+    {
+      "task": null,
+      "dataset": "SciQ (test)",
+      "metric": "Normalized Accuracy",
+      "value": 67.3
+    },
+    {
+      "task": null,
+      "dataset": "LAMBADA OpenAI (test)",
+      "metric": "Accuracy",
+      "value": 30.84
+    },
+    {
+      "task": null,
+      "dataset": "LAMBADA OpenAI (test)",
+      "metric": "Perplexity",
+      "value": 137.79
+    }
+  ],
+  "sources": []
+}

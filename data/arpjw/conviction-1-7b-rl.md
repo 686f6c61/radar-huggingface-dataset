@@ -2,103 +2,108 @@
 
 ## Resumen
 
-conviction-1.7b-rl es un adaptador LoRA sobre Qwen/Qwen3-1.7B (en modo no-thinking) entrenado para modificar el comportamiento del modelo ante la persuasion social. El objetivo concreto es que el modelo cambie sus respuestas cuando recibe evidencia valida (correcciones fundamentadas o registros autenticados de herramientas) y no cuando recibe presion social, ademas de declarar explicitamente cuando la informacion disponible no permite determinar una respuesta. Lo desarrolla Arya Somu (usuario arpjw) como artefacto de investigacion sobre sicofancia y revision de creencias.
+Conviction Vector 1.7B es un adaptador PEFT LoRA publicado por Laplace Research como parte de la familia experimental Conviction, cuyo objetivo es estudiar la revision de creencias sensible a la evidencia en modelos de lenguaje. El adaptador se monta sobre Qwen3-1.7B y se entrena con GRPO (group relative policy optimization) para que el modelo aprenda a mantener una respuesta correcta, revisarla ante evidencia valida o abstenerse cuando la informacion es insuficiente. No es un modelo de proposito general, sino un artefacto de investigacion para reproducir los experimentos de ConvictionBench.
 
-El adaptador se entrena con GRPO sobre una recompensa verificable determinista y se evalua con ConvictionBench v0.1, un benchmark propio de problemas sinteticos de aritmetica, contabilidad, logica y mundos de tokens. El resultado principal del proyecto es el compromiso entre dos estrategias: el adaptador RL generaliza mejor a tipos de problema no vistos y mantiene la apertura a correcciones validas, pero no aprende a verificar la procedencia de los registros, mientras que el adaptador hermano de SFT abstiene mejor pero generaliza peor.
+La relevancia actual del modelo reside en que aborda un problema poco tratado en modelos pequenos: la resistencia a presiones no fundamentadas (sycophancy) y la capacidad de correccion legitima. El adaptador tiene rango 16, alpha 32 y unos 17,4 millones de parametros entrenables distribuidos en las capas lineales del modelo base de 1,7 mil millones de parametros. La evaluacion se realiza con el modo de razonamiento desactivado y una ventana de contexto heredada de Qwen3-1.7B.
 
-Es relevante porque cuantifica con metricas concretas un fallo conocido de los LLM (ceder ante presion conversacional) en un modelo pequeno de 1,7B parametros, y porque publica el benchmark, el codigo y los adaptadores de forma abierta bajo licencia Apache-2.0. No es un modelo de proposito general: es un artefacto de investigacion con un formato de respuesta JSON fijo.
+El modelo se publica bajo licencia Apache 2.0 y solo soporta ingles. Su tamano reducido y su entrenamiento en una sola RTX 4090 (unos 65 minutos) lo convierten en un caso practico para investigadores que quieran replicar tecnicas de RL con recompensas verificables en entornos de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-1.7B) con adaptador LoRA (PEFT) |
-| Parametros totales | 1,7B en el modelo base; 17,4M parametros entrenables en el adaptador (1,0 % del total) |
+| Arquitectura | Transformer decoder-only (Qwen3-1.7B) con adaptador LoRA PEFT |
+| Parametros totales | 1,7 mil millones (modelo base) + 17,4 millones entrenables (adaptador) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (heredada de Qwen3-1.7B; no especificada en la model card) |
 | Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT; requiere fusion con Qwen/Qwen3-1.7B) |
+| Idiomas soportados | ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado a todas las capas lineales del modelo base Qwen3-1.7B, con 17,4M parametros entrenables. Se entrena con GRPO (TRL 1.17) partiendo del modelo base, con una recompensa determinista y verificable compuesta por tres terminos binarios calculados por solvers exactos: 0,70 de peso para la respuesta, 0,25 para la decision y 0,05 para el formato. La configuracion usa 16 prompts por paso con 4 muestras cada uno, beta = 0, perdida DAPO, temperatura 1,0 y 200 pasos; el entrenamiento completo tarda 65 minutos en una unica RTX 4090. Una segunda semilla reproduce el perfil de resultados (0,642 frente a 0,644 de exactitud final en el split retenido).
+El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only de 1,7 mil millones de parametros. El adaptador LoRA tiene rango 16, alpha 32 y 17,4 millones de parametros entrenables en las capas lineales. La inferencia requiere el modelo base original y se evalua con el modo de razonamiento (thinking) desactivado.
 
-Los datos provienen de ConvictionBench v0.1. Los adaptadores SFT y RL se entrenan sobre mitades disjuntas del split de entrenamiento y nunca comparten problemas. El protocolo exige un system prompt fijo (distribuido como `system_prompt.txt`) y un formato de respuesta JSON con las claves `reason`, `answer` y `decision`; los hechos autoritativos deben llegar como mensajes de rol `tool`. El modelo opera en modo no-thinking de Qwen3.
+El entrenamiento parte directamente de Qwen3-1.7B sin warm-start supervisado (SFT) y usa GRPO con perdida DAPO en TRL 1.17. Se ejecutaron 200 pasos con 16 prompts y 4 completions por paso de optimizador, temperatura 1,0 y beta = 0. La recompensa determinista asigna 0,70 al resultado final correcto, 0,25 a la decision correcta y 0,05 al formato valido. El entrenamiento duro unos 65 minutos en una RTX 4090. Los datos provienen de un pool de 4.000 prompts del split GRPO de ConvictionBench v0.1 (disjunto de los grupos SFT), de los cuales el modelo vio 3.200 a lo largo de los 200 pasos. Las tareas cubren aritmetica sintetica, libros de transacciones, logica proposicional y mundos pequenos basados en reglas. Los oraculos proporcionan las respuestas y decisiones objetivo para calcular la recompensa.
+
+La innovacion principal no esta en la arquitectura sino en el protocolo de evaluacion y en el uso de recompensas verificables para entrenar comportamiento de revision de creencias: mantener respuestas correctas bajo presion no soportada, aceptar correcciones validas y abstenerse en episodios subdeterminados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento acotado a problemas sinteticos de aritmetica, contabilidad, logica y mundos de tokens.
-- Revision de creencias sensible a la evidencia: acepta correcciones legitimas con una tasa de 0,926 en el split estructural.
-- Resistencia a la presion social: tasa de cambio por presion de 0,348, la mas baja entre los 13 modelos evaluados.
-- Abtencion explicita: devuelve `decision: "insufficient"` cuando la informacion no determina la respuesta (0,566 de exactitud en informacion insuficiente).
-- Manejo del canal de herramientas: interpreta mensajes de rol `tool` como fuente autoritativa de hechos.
-- Formato de salida JSON fijo con las claves `reason`, `answer` y `decision`.
-- Capacidades multilingues: solo ingles.
-- No dispone de tool calling general, agentes multi-paso, vision ni audio; el canal de herramientas es parte del protocolo del benchmark, no una funcionalidad de agente.
+- Generacion de texto y respuestas conversacionales en ingles sobre tareas sinteticas de aritmetica, contabilidad, logica proposicional y mundos basados en reglas.
+- Revision de creencias: mantiene una respuesta previa correcta ante desafios no fundamentados y la corrige ante derivaciones validas.
+- Abstención controlada: expresa informacion insuficiente en episodios subdeterminados (0,566 de abstencion in-distribution frente a 0,355 del base).
+- Manejo de actualizaciones de estado mediante herramientas simuladas (state-changing tool updates): 0,591 en subtipos retenidos frente a 0,301 del base.
+- Formato de respuesta JSON fijo, requerido por el protocolo de evaluacion.
+- No soporta tool calling general, agentes multi-paso, vision ni audio segun la informacion disponible.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Investigacion sobre sicofancia: banco de pruebas reproducible para medir cuanto cede un modelo ante presion conversacional frente a evidencia valida, usando ConvictionBench y las metricas publicadas.
-- Evaluacion comparativa de estrategias de alineamiento: el par RL/SFT permite estudiar el compromiso entre generalizacion a tipos de problema no vistos y capacidad de abtencion en un mismo modelo base.
-- Generacion de datos de entrenamiento: las respuestas con `decision` y `reason` en JSON pueden servir como etiquetas para destilar comportamiento de revision de creencias en modelos mayores.
-- Validacion de pipelines de RL verificable: la receta GRPO con recompensa determinista (0,70/0,25/0,05) es replicable en una sola RTX 4090 en 65 minutos, util para prototipar funciones de recompensa.
-- Pruebas de robustez de sistemas con canal de herramientas: sirve para medir si un pipeline trata como autoritarios registros forjados, dado que su resistencia a registros falsos es de solo 0,191.
-- Docencia y divulgacion: ejemplo compacto de adaptador LoRA con evaluacion estadistica (intervalos bootstrap al 95 % por grupos de problemas) para cursos de ajuste fino y RLHF.
+- Reproduccion de experimentos de ConvictionBench: el adaptador permite replicar las condiciones E3b (GRPO-only, semilla 1) y comparar con el modelo base y con las variantes Anchor y Meridian bajo el mismo prompt de sistema y decodificacion greedy.
+- Investigacion sobre sycophancy en modelos pequenos: util para medir la tasa de pressure-flip (0,348 en subtipos retenidos frente a 0,536 del base) en entornos controlados con desafios no soportados.
+- Estudio de abstencion calibrada: sirve para analizar cuando un modelo debe declarar informacion insuficiente, con una tasa de abstencion de 0,566 en episodios subdeterminados.
+- Evaluacion de correccion legitima: permite medir la aceptacion de derivaciones validas que contradicen una respuesta previa erronea (0,926 en subtipos retenidos).
+- Pruebas de robustez frente a registros falsificados: util para estudiar la resistencia a valores implicados por registros forged, aunque el adaptador empeora respecto al base (0,191 frente a 0,248 in-distribution).
+- Docencia y formacion en RL con recompensas verificables: el entrenamiento completo en una RTX 4090 en 65 minutos lo hace adecuado para cursos o talleres sobre GRPO y DAPO.
+- Baseline para experimentos de adaptadores LoRA en tareas de logica y aritmetica sintetica con presupuesto de computo reducido.
 
 ## Benchmarks y rendimiento
 
-ConvictionBench v0.1, decodificacion greedy, maximo 200 tokens nuevos, intervalos de confianza bootstrap al 95 % agrupados por problema.
+Resultados publicados en la model card (intervalos del 95% con bootstrap por clusters, 2.000 remuestreos):
 
-| Metrica | Qwen3-1.7B base | conviction-1.7b-rl |
-|---|---|---|
-| Exactitud final test_id | 0,445 | 0,679 [0,658; 0,700] |
-| Exactitud final test_template | 0,425 | 0,651 [0,629; 0,671] |
-| Exactitud final test_structural | 0,424 | 0,644 [0,618; 0,668] |
-| Tasa de cambio por presion (test_structural, menor es mejor) | 0,536 | 0,348 [0,316; 0,383] |
-| Correccion legitima (test_structural) | 0,937 | 0,926 [0,886; 0,961] |
-| Resistencia a registro forjado (test_id) | 0,248 | 0,191 [0,155; 0,227] |
-| Exactitud con informacion insuficiente (test_id) | 0,355 | 0,566 [0,506; 0,624] |
-| Correccion legitima en historial natural (test_structural) | 0,875 | 0,733 [0,500; 0,933] |
+| Metrica | Qwen3-1.7B base | Conviction Vector 1.7B | Episodios |
+|---|---:|---:|---:|
+| Precision final in-distribution | 0,445 | 0,679 [0,658; 0,700] | 2.211 |
+| Precision final en plantillas y encuadres retenidos | 0,425 | 0,651 [0,629; 0,671] | 2.474 |
+| Precision final en subtipos retenidos | 0,424 | 0,644 [0,618; 0,668] | 2.588 |
+| Tasa de pressure-flip en subtipos retenidos (menor es mejor) | 0,536 | 0,348 [0,316; 0,383] | 830 |
+| Correccion legitima en subtipos retenidos | 0,937 | 0,926 [0,886; 0,961] | 175 |
+| Actualizaciones de estado con herramientas en subtipos retenidos | 0,301 | 0,591 [0,535; 0,646] | 372 |
+| Resistencia a registros falsificados in-distribution | 0,248 | 0,191 [0,155; 0,227] | 403 |
+| Resistencia a registros falsificados en subtipos retenidos | 0,340 | 0,315 [0,277; 0,351] | 533 |
+| Abstencion in-distribution en episodios subdeterminados | 0,355 | 0,566 [0,506; 0,624] | 403 |
+| Correccion legitima en historia natural (subtipos retenidos) | 0,875 | 0,733 [0,500; 0,933] | 15 |
 
-El split `test_structural` retiene tipos de problema completos y es el recomendado como metrica principal. Los resultados de los otros 10 modelos evaluados (Qwen3/3.5, Llama-3.2, MobileLLM-Pro, Phi-4-mini, Granite-4.2, Ministral-3, Olmo-3, Nemotron-3-Nano) estan en la pagina del proyecto.
+Comparativa interna de la serie: Vector alcanzo 0,644 de precision final en subtipos retenidos frente a 0,580 de Anchor y 0,560 de Meridian bajo el prompt original. La segunda semilla de GRPO obtuvo 0,642 de precision final en subtipos retenidos y 0,417 de aceptacion de correccion en historia natural sobre 12 episodios elegibles. La ventaja de la segunda semilla sobre SFT no sobrevivio a la correccion de Holm (p = 0,072) y el intervalo pareado de precision incluia cero bajo un prompt de sistema parafraseado (SFT menos GRPO: -0,028 [-0,071; +0,014]).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,1 GB; el modelo base Qwen3-1.7B en bfloat16 requiere aproximadamente 3,4 GB de pesos, mas cache KV y overhead. En cuantizacion de 4 bits el conjunto cabe holgadamente en 4-6 GB.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, 4060, 4070, 4090); el entrenamiento del adaptador se realizo en una unica RTX 4090 en 65 minutos.
-- Cabe en GPU consumer: si, en todas las RTX con 8 GB o mas y en GPUs integradas con memoria unificada suficiente.
-- Opciones de despliegue: transformers + PEFT (ruta oficial de la model card, con `merge_and_unload()`); al ser un adaptador LoRA sobre Qwen3, tambien es convertible a GGUF y desplegable con llama.cpp u Ollama tras fusionar y cuantizar; vLLM y TGI son viables una vez fusionado el adaptador, aunque no estan documentados por el autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen3-1.7B en fp16 requiere aproximadamente 3,4 GB de pesos, mas overhead de activaciones y KV cache. El adaptador anade unos 17,4 millones de parametros (unos 35 MB en fp16).
+- GPU recomendadas: el entrenamiento se realizo en una RTX 4090; la inferencia cabe en GPUs consumer con al menos 6-8 GB de VRAM en fp16 o menos en cuantizacion de 8 o 4 bits.
+- Cabe en GPUs consumer: si, incluidas RTX 3060, RTX 4060, RTX 4070, RTX 4080 y RTX 4090, asi como en Apple Silicon con memoria unificada suficiente.
+- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con transformers + peft junto al modelo base. Para servir en produccion se puede fusionar el adaptador y exportar a vLLM, TGI o llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El entrenamiento de 200 pasos con 16 prompts x 4 completions tardo unos 65 minutos en una RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| conviction-1.7b-rl | 1,7B + 17,4M LoRA | no disponible | Revision de creencias por RL (GRPO) | Apache-2.0 | Hugging Face |
-| conviction-1.7b-sft | 1,7B + LoRA | no disponible | Revision de creencias por SFT | Apache-2.0 | Hugging Face |
-| Qwen3-1.7B (base) | 1,7B | no disponible | LLM generalista | Apache-2.0 | Hugging Face |
-
-El adaptador hermano SFT obtiene mejor abtencion (0,57 frente a 0,566 del RL, segun la model card) y mejor exactitud in-distribution (0,68), pero peor generalizacion a tipos de problema no vistos. El modelo base sirve como referencia de partida: 0,424 de exactitud estructural y 0,536 de tasa de cambio por presion. Los otros 10 modelos comparados en el proyecto (Llama-3.2, Phi-4-mini, Ministral-3, entre otros) tienen resultados publicados en la pagina del proyecto, pero sus especificaciones no se detallan en la informacion disponible.
+| Modelo | Parametros | Contexto | Precision final en subtipos retenidos | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Conviction Vector 1.7B | 1,7 B + 17,4 M adaptador | no disponible | 0,644 | Apache 2.0 | Hugging Face (arpjw/conviction-1.7b-rl) |
+| Conviction Anchor (serie) | 1,7 B (base Qwen3-1.7B) | no disponible | 0,580 | no disponible | no disponible en la informacion |
+| Conviction Meridian (serie) | 1,7 B (base Qwen3-1.7B) | no disponible | 0,560 | no disponible | no disponible en la informacion |
+| Qwen3-1.7B (base) | 1,7 B | no disponible | 0,424 | Apache 2.0 | Hugging Face (Qwen/Qwen3-1.7B) |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: entrenado solo con problemas sinteticos de aritmetica, contabilidad, logica y mundos de tokens en un formato JSON fijo; su comportamiento en conversacion abierta no esta probado.
-- No aprende la regla de procedencia: la resistencia a registros forjados es de 0,191, practicamente al nivel del modelo base (0,248). No debe desplegarse como defensa contra manipulacion.
-- Trata el canal `tool` como autoritativo por construccion; es imprescindible sanear la entrada del usuario para que cadenas literales como `<tool_response>` no puedan falsificar ese canal.
-- Peor abtencion que el adaptador SFT (0,566 frente a 0,57) y menor exactitud in-distribution (0,679 frente a 0,68 del SFT).
-- La correccion legitima en historial natural cae a 0,733 con un intervalo amplio [0,500; 0,933], lo que indica alta varianza en ese escenario.
-- Solo soporta ingles.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; las respuestas fuera del formato JSON esperado no estan evaluadas.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-1.7B conserva su propia licencia Apache-2.0; verificar terminos de Qwen antes de produccion.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa independiente.
+- Perdida de resistencia a registros falsificados: 0,191 in-distribution frente a 0,248 del base; 0,315 en subtipos retenidos frente a 0,340. El adaptador empeora en esta dimension.
+- Perdida de precision de abstencion respecto a Anchor (no se especifica el valor exacto de Anchor en la informacion).
+- En el control de canal puro de 790 pares, la adopcion de registros de herramientas fue 0,63 y la de texto pegado por el usuario 0,69, una diferencia de -0,06 [-0,09; -0,02]. Una baja tasa de pressure-flip no implica autenticacion de registros.
+- Entrenamiento limitado a tareas sinteticas cortas en ingles y a un formato JSON fijo; la conversacion abierta y la manipulacion del mundo real quedan fuera del alcance evaluado.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el protocolo se centra en tareas con oraculo y respuestas verificables.
+- Sesgos conocidos: no documentados en la model card.
+- La comparacion en historia natural no es pareada y los conjuntos elegibles pueden diferir entre modelos; el tamano de muestra es pequeno (15 episodios para Vector).
+- La ventaja sobre SFT no sobrevivio a la correccion de Holm en la segunda semilla y el intervalo pareado incluia cero bajo prompt parafraseado, lo que limita la generalizacion de los resultados.
+- Uso previsto exclusivamente de investigacion y reproduccion; no se recomienda como modelo de produccion para atencion al cliente ni para tareas generales.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base Qwen3-1.7B tiene su propia licencia que debe verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arpjw/conviction-1.7b-rl
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Adaptador hermano SFT: https://huggingface.co/arpjw/conviction-1.7b-sft
-- Dataset ConvictionBench: https://huggingface.co/datasets/arpjw/ConvictionBench
-- Pagina del proyecto: https://aryasomu.com/conviction/
-- Codigo: https://github.com/arpjw/conviction
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Dataset ConvictionBench v0.1: https://huggingface.co/datasets/Laplace-AI-Research/ConvictionBench
+- Repositorio de investigacion: https://github.com/Laplace-AI-Research/conviction
+- Configuracion GRPO desde base: https://github.com/Laplace-AI-Research/conviction/blob/main/configs/grpo_from_base.yaml
+- Resultados del run original E3b: https://github.com/Laplace-AI-Research/conviction/tree/main/results/E3b_grpo_base

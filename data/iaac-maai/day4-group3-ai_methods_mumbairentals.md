@@ -2,77 +2,94 @@
 
 ## Resumen
 
-`iaac-maai/day4-group3-ai_methods_MumbaiRentals` es un repositorio publicado en Hugging Face por el usuario `iaac-maai`, presumiblemente vinculado a un ejercicio academico del Institute for Advanced Architecture of Catalonia (IAAC) en el marco de un programa de maestria en inteligencia artificial aplicada a la arquitectura. El nombre del repositorio sugiere un trabajo practico del cuarto dia de un curso, realizado por el grupo 3, centrado en metodos de IA aplicados a datos de alquiler de vivienda en Mumbai.
+El modelo `iaac-maai/day4-group3-ai_methods_MumbaiRentals` es un perceptrón multicapa (MLP) de regresión tabular entrenado desde cero para estimar el alquiler mensual anunciado de propiedades en Mumbai (India) a partir de ocho características del inmueble. Lo desarrolla el grupo 03 del curso IAAC MaAI 2026–2027 (Term 1, AI Methods I, Track A1), formado por Ahmed Belahcen, Nandini Rathod, Sanjana Kiran y Akanksha Dhumal, como parte de la asignación 04 sobre redes neuronales.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion, sin arquitectura, sin datos de entrenamiento ni ejemplos de uso. El repositorio no registra descargas ni interacciones, y no tiene pipeline declarado, lo que indica que no se ha configurado como un modelo listo para inferencia en la plataforma.
+El objetivo declarado es comparar el rendimiento de una red neuronal frente al Random Forest del grupo entrenado sobre el mismo problema y los mismos datos. La arquitectura es muy compacta (23 → 64 → 32 → 1, con activación ReLU), con 3.649 parámetros entrenables y sin modelo preentrenado. El contexto de aplicación es la investigación sobre vivienda y la generación de escenarios presupuestarios preliminares, no la tasación real de alquileres.
 
-Por tanto, no es posible confirmar que se trate de un modelo de lenguaje o de otro tipo de artefacto (por ejemplo, un modelo de prediccion tabular, un cuaderno exportado o un conjunto de pesos de un ejercicio). Toda la informacion tecnica que sigue se limita a lo verificable en los metadatos publicos; el resto se marca explicitamente como no disponible.
+Se trata de un artefacto académico de alcance limitado: no es un modelo de lenguaje, no procesa texto libre ni imágenes, y su única salida es un valor continuo en rupias por mes. Su relevancia es metodológica (demostrar el flujo completo de entrenamiento, selección y evaluación de una red neuronal tabular) más que práctica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | MLP 23 → 64 → 32 → 1, activación ReLU, dropout 0 |
+| Parametros totales | 3.649 (todos entrenables) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt` de PyTorch) |
+| Idiomas soportados | no aplica (entrada tabular con categorías en inglés) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | `model.pt` (PyTorch), más `scaler.joblib` y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, de un modelo tabular clasico (regresion, gradient boosting), de una red neuronal de otro tipo o de un artefacto derivado de un cuaderno de practicas.
+La red es un perceptrón multicapa completamente conectado con dos capas ocultas de 64 y 32 neuronas, activación ReLU y una neurona de salida lineal. La entrada tiene 23 dimensiones tras el preprocesamiento: variables numéricas estandarizadas (área en pies cuadrados, número de habitaciones, baños y balcones) y variables categóricas codificadas one-hot (amueblado, orientación, ubicación y tipo de propiedad). La salida se multiplica por 100.000 y se recorta a cero para devolver rupias por mes. El pipeline completo de preprocesamiento (imputación por mediana/moda, estandarización y one-hot) está empaquetado en `scaler.joblib` y ajustado únicamente sobre las filas de entrenamiento.
 
-Tampoco hay datos sobre el volumen de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. El nombre del repositorio apunta a un posible uso de datos de alquiler de Mumbai, pero no se especifica la fuente, el tamano ni el preprocesamiento aplicado.
+Los datos provienen del *Property Rental Listings Dataset* de Harshal Honde en Kaggle (declarado CC BY 4.0), del que el grupo limpió el subconjunto de Mumbai hasta 18.846 filas. La partición es de 15.076 filas de entrenamiento externo y 3.770 de test (semilla 42); la selección de modelo usa 12.060 filas de ajuste y 3.016 de validación. El entrenamiento emplea Adam con tasa de aprendizaje 0,001, lotes de 256 y error cuadrático medio sobre el alquiler dividido entre 100.000. Se compararon dropout 0 y 0,2; la validación seleccionó dropout 0 y la época 28, tras lo cual se reentrenó una red nueva sobre todas las filas de entrenamiento durante exactamente 28 épocas. El hardware fue CPU con dos hilos de PyTorch.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad funcional del modelo en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales (thinking mode, audio, vision).
-- El repositorio no tiene pipeline declarado, por lo que la plataforma no lo reconoce como modelo desplegable directamente.
+- Regresión tabular: estima un valor continuo de alquiler mensual en INR a partir de ocho características del inmueble.
+- Manejo de variables numéricas y categóricas mediante un pipeline de preprocesamiento empaquetado y reproducible.
+- Inferencia determinista y ligera: 3.649 parámetros permiten ejecución en CPU con latencia mínima.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Auditoria de repositorios academicos: el artefacto puede utilizarse como ejemplo de publicacion de un ejercicio de curso en Hugging Face, para revisar buenas practicas de documentacion de model cards.
-- Reproducibilidad de practicas docentes: si el repositorio contiene pesos o cuadernos asociados a un ejercicio sobre alquileres en Mumbai, podria servir como referencia para estudiantes que cursen el mismo modulo.
-- Analisis de datos de alquiler: el nombre sugiere un posible uso para tareas de prediccion o analisis de precios de alquiler en Mumbai, aunque no hay documentacion que confirme el tipo de modelo ni su rendimiento.
-- Evaluacion de licencias abiertas: al estar bajo licencia MIT, puede estudiarse como caso de publicacion con permisos amplios para reutilizacion, sujeto a la ausencia de documentacion adicional.
-- Docencia sobre model cards: puede emplearse como ejemplo negativo de documentacion insuficiente en un taller sobre publicacion responsable de modelos.
-- Archivo historico: dado que no registra descargas ni likes, su interes practico es limitado fuera del contexto academico en el que se creo.
+- Comparación metodológica de algoritmos: sirve como referencia neuronal frente a un Random Forest sobre el mismo conjunto de datos, útil en docencia o en experimentos de selección de modelo tabular.
+- Exploración de escenarios presupuestarios de vivienda: un investigador puede introducir descripciones manuales de propiedades (área, habitaciones, baños, amueblado) y obtener una estimación preliminar para comparar alternativas.
+- Prototipado de pipelines de preprocesamiento: el archivo `scaler.joblib` ejemplifica cómo empaquetar imputación, escalado y codificación one-hot en un único objeto reutilizable.
+- Docencia de redes neuronales tabulares: el modelo ilustra el ciclo completo de entrenamiento con early stopping, selección por validación y reentrenamiento final.
+- Análisis de errores y sesgos en datos inmobiliarios: los casos de fallo documentados (propiedades con área o alquiler atípicos) sirven para estudiar la calidad del dataset de origen.
+- Benchmark de infraestructura de inferencia en CPU: por su tamaño mínimo, permite medir latencias base y comparar frameworks de despliegue ligero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | MAE (INR/mes) | RMSE (INR/mes) | R² |
+|---|---:|---:|---:|
+| Baseline de mediana | 67.123,75 | 140.522,95 | -0,0955 |
+| Random Forest (día 2) | 38.044,93 | 82.899,45 | 0,6187 |
+| MLP (día 4) | 38.008,45 | 82.594,83 | 0,6215 |
+
+La diferencia de MAE entre el MLP y el Random Forest es de aproximadamente 36 INR/mes, lo que el propio autor califica de resultado equivalente y no de ventaja significativa. Ambos modelos superan claramente al baseline de mediana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no declara pipeline ni formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplica; el modelo se entrenó y ejecuta en CPU.
+- GPU recomendadas: ninguna necesaria; cualquier CPU convencional es suficiente.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Despliegue: PyTorch en CPU con dos hilos; el pipeline requiere `model.pt`, `scaler.joblib` y `config.json`.
+- Entorno de referencia: Python 3.12.14, PyTorch 2.14.1+cpu, scikit-learn 1.9.1, NumPy 2.5.4, pandas 3.1.0 y joblib 1.6.0.
+- Latencia y throughput: no se publican cifras concretas; por el tamaño del modelo se espera latencia de milisegundos por muestra en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado la categoria del artefacto (modelo de lenguaje, modelo tabular u otro), por lo que no es posible establecer una comparacion tecnica con alternativas.
+| Modelo | Parametros | Contexto | MAE (INR/mes) | R² | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| MLP Mumbai Rentals (este) | 3.649 | no aplica | 38.008,45 | 0,6215 | MIT | Hugging Face |
+| Random Forest (día 2, mismo grupo) | no disponible | no aplica | 38.044,93 | 0,6187 | no disponible | Referenciado en la model card |
+| Baseline de mediana | 0 | no aplica | 67.123,75 | -0,0955 | no aplica | Referencia estadística |
+
+No se dispone de comparación con modelos de regresión tabular de terceros sobre este mismo conjunto de datos.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion sobre sesgos, datos de entrenamiento ni evaluaciones, por lo que no es posible valorar riesgos de sesgo.
-- No hay evidencia sobre el comportamiento del modelo frente a alucinaciones o errores de prediccion.
-- Se desconoce la cobertura linguistica y las limitaciones de contexto.
-- La licencia MIT permite uso comercial y modificacion, pero la ausencia de documentacion impide verificar la procedencia y las condiciones de los datos utilizados.
-- No se recomienda su uso en produccion sin una evaluacion previa del contenido real del repositorio y de la naturaleza del artefacto.
-- El repositorio no muestra actividad (0 descargas, 0 likes) y fue creado y actualizado en la misma marca temporal, lo que sugiere una publicacion puntual sin mantenimiento posterior.
+- El modelo no está validado para tasaciones de alquiler actuales, otras ciudades, elegibilidad de vivienda, concesión de préstamos ni decisiones sobre personas.
+- Sesgo geográfico: solo cubre Mumbai y la columna de ubicación es constante en esa ciudad.
+- Calidad de datos dudosa en el origen: hay propiedades con combinaciones de área y alquiler atípicas (por ejemplo, 655 ft² con 2.500.000 INR/mes o 10.000 ft² con 200.000 INR/mes) que generan errores grandes.
+- Tiende a subestimar anuncios caros y a sobreestimar propiedades inusualmente grandes.
+- La consistencia de unidades del área no está verificada.
+- El modelo se entrenó sobre anuncios históricos, por lo que puede reflejar patrones de mercado desactualizados.
+- No debe interpretarse la salida como probabilidad; es una regresión continua.
+- Aunque la licencia es MIT, la licencia del dataset de origen (CC BY 4.0 según la documentación del grupo) debe respetarse en cualquier redistribución.
+- El modelo no ha sido validado externamente ni sometido a pruebas de robustez más allá del conjunto de test documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/iaac-maai/day4-group3-ai_methods_MumbaiRentals
-- Perfil del autor: https://huggingface.co/iaac-maai
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/iaac-maai/day4-group3-ai_methods_MumbaiRentals
+- Modelo publicado (referencia de la model card): https://huggingface.co/iaac-maai/2627-t1-aim1-g03-mumbai-rent-mlp
+- Repositorio del proyecto: https://github.com/iaac-maai/2627-t1-aim1-g03-neural-networks
+- Dataset de origen: https://www.kaggle.com/datasets/harshalhonde/property-rental-listings-dataset

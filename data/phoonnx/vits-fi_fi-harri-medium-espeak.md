@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Phoonnx/vits-fi_fi-harri-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX homonima. El modelo original procede del repositorio Rhasspy Piper Voices, concretamente de la voz `fi_FI/harri/medium`, y ha sido reempaquetado para ejecutarse con la libreria `phoonnx` en Python y en el ecosistema OVOS.
+vits-fi_fi-harri-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo original procede del proyecto Rhasspy, concretamente de la voz `fi/fi_FI/harri/medium` de piper-voices, y sintetiza habla en finlandes (fi-FI) a partir de fonemas generados con espeak-ng en alfabeto IPA.
 
-Se trata de una voz monohablante en fines de Finlandia (`fi-FI`), de calidad media y con un peso de repositorio de aproximadamente 0,1 GB, lo que la situa en la categoria de modelos ligeros aptos para ejecucion en CPU o en dispositivos de bajos recursos. El modelo consume fonemas generados por espeak-ng en alfabeto IPA, por lo que la calidad de sintesis depende en gran medida de la correcta instalacion y version del fonemizador.
+El modelo resuelve el problema de la sintesis de voz offline en finlandes dentro del ecosistema Phoonnx y OVOS: es un unico artefacto ONNX de aproximadamente 0,1 GB que se ejecuta localmente sin dependencia de servicios en la nube. Su pipeline es text-to-speech y su licencia es MIT, lo que facilita su integracion en productos comerciales.
 
-Su relevancia actual radica en la disponibilidad de una voz finesa ligera, con licencia MIT y formato ONNX, integrable en asistentes de voz locales (OVOS) y en aplicaciones web mediante phoonnx.js. No obstante, el modelo no cuenta con descargas ni interacciones registradas en Hugging Face en el momento de la consulta, lo que limita la evidencia empirica sobre su rendimiento en produccion.
+Es relevante ahora por su caracter ligero y su integracion directa con el plugin `ovos-tts-plugin-phoonnx` para asistentes de voz. Conviene senalar que el autor indica que este repositorio ha sido reemplazado por la version v2 (`Phoonnx/vits-fi_fi-harri-medium-espeak-v2`), reentrenada sobre los modelos base de Piper 1.5, por lo que para nuevos desarrollos deberia evaluarse esa variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Arquitectura | VITS (text-to-speech end-to-end) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no generativo de texto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | fines (fi-FI) |
+| Longitud de contexto | no aplica (modelo TTS; entrada de texto por frase) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en formato ONNX) |
+| Idiomas soportados | finlandes (fi-FI) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto, un predictor de duracion, un flujo normalizador y un decoder generativo basado en redes adversarias generativas (GAN). El modelo original fue desarrollado por Rhasspy dentro del proyecto Piper Voices y entrenado presumiblemente sobre corpus de voz finesa, si bien la model card no detalla el volumen de datos, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en TTS).
+El modelo emplea la arquitectura VITS, un sistema de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial en entrenamiento, y que produce audio de forma directa sin pipeline de vocoder separado. La voz original fue entrenada por Rhasspy dentro del proyecto piper-voices; el autor del empaquetado no aporta detalles sobre el numero de tokens de audio, la composicion del corpus ni si hubo ajuste fino adicional.
 
-La innovacion tecnica destacable es el empaquetado para phoonnx: el modelo se distribuye en ONNX y se ejecuta mediante la libreria `phoonnx`, que delega la normalizacion y conversion de texto a la libreria `scriptconv`. El front-end utiliza `EspeakPhonemizer` del modulo `scriptconv_copyleft.phonemizers.mul`, que requiere espeak-ng instalado en el sistema o el extra `phoonnx[espeak]` (port espyak). Esta dependencia es critica: la model card advierte que algunos fonemas de espyak difieren de los de espeak-ng, lo que puede provocar pronunciaciones incorrectas.
+La innovacion principal de este empaquetado es la conversion a ONNX y su integracion en Phoonnx, que gestiona la normalizacion de texto mediante la libreria scriptconv y la fonemizacion con `EspeakPhonemizer` (extension `scriptconv[espeak]`). La entrada debe generarse con espeak-ng; el autor advierte que la alternativa espyak produce algunos fonemas distintos y puede pronunciar mal ciertas palabras. No se dispone de informacion sobre el uso de RLHF, DPO ni sobre detalles del dataset de entrenamiento.
 
 ## Capacidades
 
-- Sintesis de voz monohablante en fines (fi-FI) a partir de texto.
-- Entrada basada en fonemas espeak en alfabeto IPA, con normalizacion previa del texto mediante scriptconv.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav`.
-- Integracion como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), configurable via `mycroft.conf`.
-- Ejecucion en navegador mediante phoonnx.js (con entrada espeak o unicode).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- No dispone de modo thinking, vision ni audio de entrada.
-- Capacidad multilingue limitada exclusivamente al fines.
+- Sintesis de voz en finlandes (fi-FI) a partir de texto escrito.
+- Generacion de audio WAV mediante la API `synthesize_wav` de Phoonnx.
+- Fonemizacion con espeak-ng en alfabeto IPA como front-end de texto.
+- Normalizacion y conversion de texto mediante scriptconv.
+- Integracion como plugin TTS en OVOS (`ovos-tts-plugin-phoonnx`).
+- Ejecucion en navegador mediante phoonnx.js con entrada espeak o unicode.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo de sintesis de voz.
 
 ## Casos de uso
 
-- Asistentes de voz locales en fines: integracion en OVOS como modulo TTS para respuestas habladas en un asistente domestico, aprovechando su licencia MIT y su tamano reducido (0,1 GB) para ejecucion en Raspberry Pi o mini-PC.
-- Lectura de notificaciones y alertas en sistemas embebidos: sintesis de mensajes cortos en fines dentro de dispositivos IoT con recursos limitados, al poder ejecutarse en CPU via ONNX.
-- Accesibilidad para personas con discapacidad visual: conversion de texto a voz en aplicaciones de escritorio o web en fines, con despliegue local sin dependencia de servicios en la nube.
-- Prototipado de interfaces conversacionales: generacion rapida de locuciones de prueba en fines durante el desarrollo de chatbots o IVR, gracias a la instalacion sencilla via `pip install --pre phoonnx`.
-- Síntesis en el navegador: uso de phoonnx.js para generar audio en fines del lado del cliente en aplicaciones web educativas o de aprendizaje de idiomas, sin enviar texto a servidores externos.
-- Generacion de contenido audiovisual automatizado: produccion de narraciones en fines para videos, podcasts o audiolibros de bajo coste, con control local del pipeline.
+- Asistentes de voz locales en OVOS: el modelo se selecciona en `mycroft.conf` con el plugin `ovos-tts-plugin-phoonnx` y la voz `piper/fi_FI-harri-medium`, permitiendo respuestas habladas en finlandes sin conexion a internet.
+- Lectura de notificaciones y avisos en finlandes: al ser un artefacto ONNX de 0,1 GB, puede desplegarse en dispositivos de bajos recursos para convertir mensajes de texto en audio.
+- Accesibilidad para personas con discapacidad visual: sintesis de contenido textual en finlandes dentro de aplicaciones de escritorio o moviles que ejecuten ONNX Runtime.
+- Generacion de audiolibros o contenido narrado: el modelo sintetiza frases de forma secuencial, adecuado para narracion por lotes de documentos largos.
+- Pruebas de integracion continua de pipelines TTS: su tamano reducido permite incluirlo en tests automatizados que verifiquen la generacion de audio en cada build.
+- Demos web de sintesis de voz: phoonnx.js ejecuta la voz en el navegador con la demo publica en tigregotico.pt/demo, util para prototipos interactivos sin backend.
+- Sistemas de megafonia o anuncios en entornos finlandeses: sintesis local de avisos predefinidos con latencia baja al no requerir llamadas a servicios externos.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0,1 GB) y el formato ONNX, es previsible que la inferencia pueda ejecutarse en CPU sin GPU dedicada, aunque no se documentan cifras oficiales.
-- GPU recomendadas: no disponible; al ser un modelo ligero, no requiere GPU de gama alta, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: probable en cualquier GPU de consumo moderna por el reducido tamano, si bien no se confirma en la documentacion.
-- Opciones de despliegue: libreria `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y `phoonnx.js` para navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS VITS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, por lo que el modelo cabe holgadamente en memoria de GPU consumer.
+- GPU recomendadas: no se especifican; al ser un modelo VITS de tamano reducido, cualquier GPU con soporte ONNX Runtime es suficiente, incluidas RTX 3060, RTX 4090 o incluso aceleracion por CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime a traves de Phoonnx (Python), phoonnx.js en navegador y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS VITS.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-fi_fi-harri-medium-espeak | VITS | fi-FI | no aplica | MIT | ONNX | Hugging Face (0 descargas) |
-| Rhasspy piper-voices fi_FI/harri/medium (upstream) | VITS | fi-FI | no aplica | MIT | ONNX | Hugging Face (repositorio upstream) |
-| Otras voces VITS de la coleccion Phoonnx | VITS | variable | no aplica | variable (segun upstream) | ONNX | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Tamano | Licencia | Estado |
+|---|---|---|---|---|---|
+| vits-fi_fi-harri-medium-espeak (este) | VITS | fi-FI | 0,1 GB | MIT | Reemplazado por v2 |
+| vits-fi_fi-harri-medium-espeak-v2 | VITS | fi-FI | no disponible | MIT (heredada) | Version vigente |
+| Voz original rhasspy/piper-voices fi/fi_FI/harri/medium | VITS | fi-FI | no disponible | MIT | Upstream |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) entre estas alternativas en la informacion proporcionada.
+La comparativa con modelos de otras familias o tamanos no esta disponible en la informacion proporcionada; la unica referencia directa es la version v2 del mismo autor, que sustituye a este repositorio.
 
 ## Limitaciones y advertencias
 
-- Dependencia critica de espeak-ng: sin el instalado, el extra `phoonnx[espeak]` usa el port espyak, cuyos fonemas difieren y pueden producir pronunciaciones erroneas.
-- Calidad de voz "medium": la denominacion del modelo indica una calidad intermedia dentro de la escala de Piper, no equiparable a voces de alta fidelidad.
-- Monohablante y monoidioma: solo fines de Finlandia; no soporta otros idiomas ni cambios de hablante.
-- Sin evidencia empirica de uso: 0 descargas y 0 likes en Hugging Face, sin benchmarks publicados ni evaluaciones de calidad (MOS) disponibles.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de pronunciacion incorrecta o entonacion deficiente en palabras fuera del dominio de entrenamiento.
-- Restricciones de licencia: MIT permite uso comercial, pero la model card remite a la licencia declarada por el upstream (rhasspy/piper-voices); conviene verificar los terminos del repositorio original.
-- Modelo TTS, no generativo de texto: no debe evaluarse con metricas de LLM (MMLU, HumanEval, GSM8K) ni usarse para tareas de razonamiento o codigo.
-- Fecha de creacion futura (2026-11-16) en los metadatos de Hugging Face, lo que sugiere un posible error de marcado temporal o un empaquetado programado; conviene contrastar la vigencia del repositorio.
+- Repositorio obsoleto: el autor indica explicitamente que la version v2 lo reemplaza; para nuevos desarrollos debe usarse `Phoonnx/vits-fi_fi-harri-medium-espeak-v2`.
+- Dependencia de espeak-ng: sin esta herramienta instalada, la fonemizacion no funciona correctamente; la alternativa espyak puede producir pronunciaciones erroneas en algunas palabras.
+- Cobertura limitada a un unico idioma (finlandes, fi-FI); no soporta otros idiomas.
+- Riesgo de alucinacion en sentido estricto no aplica a TTS, pero puede haber errores de pronunciacion ante texto no normalizado, abreviaturas o simbolos.
+- No se dispone de informacion sobre sesgos del corpus de entrenamiento ni sobre la calidad de la voz en dominios especializados.
+- Licencia MIT declarada por el upstream en la model card de rhasspy/piper-voices; conviene verificar los terminos del proyecto original antes de un uso comercial a gran escala.
+- No hay datos publicados de benchmarks, latencia ni throughput que permitan validar su rendimiento en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-fi_fi-harri-medium-espeak
-- Upstream (Rhasspy Piper Voices, fi_FI/harri/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/fi/fi_FI/harri/medium
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-fi_fi-harri-medium-espeak
+- Version v2 que reemplaza a este modelo: https://huggingface.co/Phoonnx/vits-fi_fi-harri-medium-espeak-v2
+- Upstream en piper-voices: https://huggingface.co/rhasspy/piper-voices/tree/main/fi/fi_FI/harri/medium
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

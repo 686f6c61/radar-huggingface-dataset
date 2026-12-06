@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "dashi/Looped-Kumo-Tabular",
+  "slug": "dashi-looped-kumo-tabular",
+  "author": "dashi",
+  "url": "https://huggingface.co/dashi/Looped-Kumo-Tabular",
+  "created_at": "2026-12-05T23:01:48.000Z",
+  "updated_at": "2026-12-05T23:08:51.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "looped_kumo_tabular",
+    "tabular-classification",
+    "tabular-regression",
+    "looped-transformer",
+    "in-context-learning",
+    "zero-shot",
+    "structured-data-models",
+    "kumo-tabular",
+    "arxiv:2611.23001",
+    "base_model:nvidia/Kumo-Tabular",
+    "base_model:finetune:nvidia/Kumo-Tabular",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 388123770,
+  "storage_human": "388 MB",
+  "context_length": null,
+  "base_model": "nvidia/Kumo-Tabular",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PV Spreadsheet - DIVA Mod Archive",
+      "url": "https://divamodarchive.com/pv_spreadsheet",
+      "snippet": "... Ai, アイ, Doatz Song Pack. 3369, Round off the Square Earth, 四角い地球を丸くする ... Kumo no Ito - LaDD233 Song Pack https://gamebanana.com/mods/460275 ..."
+    },
+    {
+      "title": "Penglin Wang - Linguistic Mysteries of Ethnonyms in Inner Asia ...",
+      "url": "https://www.scribd.com/document/532632618/Penglin-Wang-Linguistic-Mysteries-of-Ethnonyms-in-Inner-Asia-Lexington-Books-2018",
+      "snippet": "and Kumo Xi. Accordingly, the conclusive statements of 'sameness' between ... model of the Kitan script, which was in turn based on the Chinese writing ..."
+    }
+  ]
+}

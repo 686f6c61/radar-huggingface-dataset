@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Phoonnx/vits-lt_lt-cv es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. El modelo esta especializado en lituano (lt-LT) y fue entrenado sobre el corpus Common Voice, segun se desprende del identificador `lt-cv` y de las notas de licencia incluidas en la model card.
+vits-lt_lt-cv es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui a partir de su toolkit TTS (version 0.8.0) y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo convierte texto en lituano (lt-LT) en audio, tomando como entrada los caracteres del texto (front-end de grafemas, sin fonemizacion fonetica compleja) y generando forma de onda directamente mediante un decoder generativo condicionado por variables latentes.
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura end-to-end que combina un encoder de texto, un decoder basado en flujo normalizador y un discriminador adversarial para generar audio de forma directa a partir del texto, sin necesidad de un vocoder separado. Este empaquetado concreto anade una capa de interoperabilidad: los pesos se distribuyen en ONNX y se consumen a traves de phoonnx, una libreria de inferencia TTS que tambien ofrece integracion con el ecosistema OVOS (Open Voice OS).
+El modelo esta entrenado sobre el corpus Common Voice en lituano, segun se desprende de la nomenclatura `lt-cv` y de la tabla de licencias de la model card. Su relevancia practica radica en que es una de las pocas opciones abiertas y ligeras (repo de 0,1 GB) para sintesis de voz en lituano, un idioma con escasa cobertura en el ecosistema TTS. El empaquetado en ONNX por parte de Phoonnx permite ejecutarlo sin depender del stack original de PyTorch/Coqui, integrarlo en pipelines ligeros y usarlo dentro del asistente OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
 
-La relevancia de esta ficha es acotada: se trata de un modelo de nicho, con 26 descargas y sin likes en el momento de la consulta, orientado a aplicaciones que necesitan sintesis de voz en lituano dentro de un stack Python/OVOS. No es un modelo de proposito general ni compite en la categoria de LLMs; su interes esta en la disponibilidad de un TTS lituano con licencia permisiva (BSD-3-Clause) y formato ONNX listo para desplegar.
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto (no aplica en TTS) ni el volumen exacto del dataset de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, Coqui) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de texto por caracteres, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Longitud de contexto | no aplica (modelo TTS; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; el repo ocupa 0,1 GB) |
 | Idiomas soportados | lituano (lt-LT) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX (empaquetado para phoonnx) |
+| Formato de pesos | ONNX (empaquetado para la libreria phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS original de Coqui, un sistema TTS end-to-end que integra en un unico modelo el encoder de texto, el modulo de alineamiento por atencion, el decoder generativo basado en flujos normalizadores y la generacion de waveform, evitando la necesidad de un vocoder neuronal separado. La entrada de texto se procesa a nivel de caracteres (graphemes) mediante el `GraphemePhonemizer` de la libreria scriptconv, que normaliza el texto y lo convierte en la secuencia de entrada del modelo.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto condicionado por alineamiento monotono (MAS, monotonic alignment search), un prior variacional y un decoder generativo basado en normalizing flows y un discriminador adversarial (GAN) para producir la forma de onda directamente, sin vocoder externo. El entrenamiento tipico de VITS combina perdidas adversariales, de reconstruccion espectral y de duracion, lo que permite generar audio de forma mas natural que los pipelines concatenativos clasicos.
 
-El entrenamiento se realizo sobre el corpus Common Voice en lituano, segun indica el identificador `lt-cv` y la tabla de licencias de la model card de Coqui. No se dispone en la informacion proporcionada del numero de horas de audio, del numero de tokens ni de si se aplicaron tecnicas de RLHF o DPO (no aplicables habitualmente en TTS). Tampoco se detallan innovaciones tecnicas adicionales mas alla de las propias de VITS. El empaquetado de Phoonnx se limita a exportar los pesos a ONNX y a integrarlos en su pipeline de inferencia.
+En este caso concreto, el modelo procede del release oficial de Coqui TTS v0.8.0 (`tts_models--lt--cv--vits`) y se ha reempaquetado en ONNX para phoonnx. El front-end de texto es de tipo grafema: phoonnx delega la normalizacion en la libreria scriptconv y usa `GraphemePhonemizer` de `scriptconv.phonemizers.base`, de modo que la entrada al modelo son directamente caracteres del texto lituano, sin conversion a fonemas IPA. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset (mas alla de la referencia a Common Voice) ni si se aplicaron tecnicas de RLHF o fine-tuning adicional.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en lituano (lt-LT), con salida en formato WAV.
-- Procesamiento de texto a nivel de grafemas mediante el `GraphemePhonemizer` de scriptconv.
-- Inferencia en formato ONNX, lo que permite ejecucion sin dependencia del framework original de Coqui.
-- Integracion con el ecosistema OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
-- Uso programatico en Python mediante `TTSModelManager` y la API `synthesize_wav`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un modelo TTS.
+- Sintesis de voz (text-to-speech) a partir de texto en lituano (lt-LT).
+- Entrada por grafemas: acepta texto plano y lo normaliza mediante scriptconv antes de la sintesis.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Integracion con el asistente de voz OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en ONNX, lo que permite inferencia sin PyTorch y despliegue ligero.
+- No soporta tool calling, function calling, agentes, vision ni audio de entrada; es exclusivamente un modelo TTS.
+- Capacidad multilingue limitada a un unico idioma (lituano).
 
 ## Casos de uso
 
-- Asistentes de voz en lituano: el modelo puede integrarse en OVOS como motor TTS para responder a comandos de voz, seleccionandolo en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Lectura de contenido en aplicaciones de accesibilidad: sintesis de texto a audio para usuarios con discapacidad visual que consuman contenido en lituano, con salida WAV directa a traves de la API de phoonnx.
-- Generacion de audiolibros o narraciones: conversion por lotes de textos largos en lituano a audio, dividiendo el texto en frases y sintetizando cada una con `synthesize_wav`.
-- Locuciones para sistemas de anuncios publicos o interfaces de voz: generacion de mensajes pregrabados en lituano para aplicaciones de transporte, comercio o telefonia.
-- Prototipado de productos de voz para el mercado lituano: al tener licencia BSD-3-Clause y formato ONNX, permite validar rapidamente un pipeline TTS sin ataduras de licencia restrictivas.
-- Investigacion en TTS de bajos recursos: servir como linea base VITS para experimentos de sintesis en lituano o para comparar con modelos mas recientes en el mismo idioma.
-- Integracion en pipelines de CI/CD para pruebas de regresion de audio: al ser ONNX, puede ejecutarse en entornos sin GPU y compararse la salida ante cambios en el front-end de texto.
+- Lectura de contenido en lituano: convertir articulos, documentacion o textos de interfaz a audio para aplicaciones de accesibilidad o consumo pasivo, aprovechando el front-end de grafemas que simplifica la integracion con texto sin procesar.
+- Asistente de voz para OVOS: el modelo se integra directamente como plugin de TTS en `mycroft.conf`, permitiendo dotar a un asistente domestico de voz en lituano con un unico cambio de configuracion.
+- Generacion de audiolibros o podcasts automatizados: sintesis por frases con salida WAV facilita el encadenado de segmentos y el post-procesado (normalizacion de volumen, concatenacion).
+- Sistemas de navegacion o avisos por voz en lituano: el tamano reducido del modelo (0,1 GB) permite empaquetarlo en dispositivos con recursos limitados y generar avisos dinamicos en tiempo de ejecucion.
+- Prototipado de interfaces conversacionales en lituano: al ser ONNX y no requerir GPU dedicada, sirve para validar flujos de voz en entornos de desarrollo antes de escalar a un modelo de mayor calidad.
+- Localizacion de aplicaciones: generar locuciones en lituano para tutoriales, menus o mensajes de error sin depender de servicios de TTS en la nube, manteniendo los datos en local.
+- Investigacion en TTS de bajos recursos: como punto de partida o baseline para comparar con modelos mas recientes en un idioma con poca cobertura, dado que el modelo es abierto y reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio es de 0,1 GB, lo que sugiere un modelo ligero que probablemente quepa en GPU de gama baja, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repositorio (0,1 GB) es plausible que funcione en CPU y en GPUs de consumo, pero no hay datos oficiales.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecucion ONNX en general. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; por el tamano del repo (0,1 GB) el modelo es muy ligero y cabe holgadamente en GPU de consumo e incluso en CPU.
+- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM es suficiente; no se requiere A100 ni H100. En CPU la inferencia es viable para sintesis por frases.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (GTX 1050 en adelante, RTX 3060, RTX 4090, etc.), asi como en Raspberry Pi y dispositivos embebidos para frases cortas.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime de forma directa. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto / entrada |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Phoonnx/vits-lt_lt-cv | VITS | lituano (lt-LT) | BSD-3-Clause | ONNX | texto por caracteres |
-| Coqui tts_models--lt--cv--vits (upstream) | VITS | lituano (lt-LT) | BSD-3-Clause | checkpoint Coqui | texto por caracteres |
-| Otros modelos VITS de la coleccion Phoonnx | VITS | varios idiomas | variable | ONNX | texto por caracteres |
+| vits-lt_lt-cv (este) | VITS | lt-LT | BSD-3-Clause | ONNX | Empaquetado para phoonnx, entrenado sobre Common Voice |
+| Piper (voces lituanas) | VITS | multi (incluye lt) | MIT (segun proyecto) | ONNX | Ecosistema alternativo de TTS ligero; disponibilidad de voz lituana no verificada en la informacion |
+| Coqui TTS VITS original | VITS | multi | BSD-3-Clause (segun lista Coqui) | PyTorch | Mismo modelo upstream, requiere stack PyTorch/Coqui |
+| Modelos TTS multilingues grandes (p. ej. XTTS) | GPT-based | multi | no disponible | PyTorch | Mayor calidad y clonacion de voz, pero mucho mas pesados |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros estructurales y de licencia.
+La comparativa con Piper y XTTS se ofrece como referencia de categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo soporta lituano (lt-LT); no es adecuado para otros idiomas.
-- Entrada a nivel de caracteres: la calidad depende del `GraphemePhonemizer` de scriptconv; no se documenta el manejo de numeros, abreviaturas o caracteres especiales mas alla de la normalizacion de scriptconv.
-- Sin datos de benchmarks: no hay evidencia publicada de calidad subjetiva (MOS) ni de inteligibilidad en la informacion disponible.
-- Sesgos: al entrenarse sobre Common Voice, puede heredar sesgos de representacion del corpus (variedad de acentos, edades y generos).
-- Riesgo de alucinacion: en TTS el riesgo se traduce en artefactos de audio o pronunciaciones incorrectas ante texto fuera de dominio; no cuantificado.
-- Licencia BSD-3-Clause: permisiva para uso comercial, pero conviene verificar las condiciones del corpus Common Voice subyacente y los terminos del empaquetado de Phoonnx.
-- Ecosistema acotado: la libreria phoonnx se instala con `pip install --pre phoonnx` (version preliminar), lo que implica posibles cambios de API.
-- Popularidad muy baja (26 descargas, 0 likes): escasa validacion comunitaria y soporte limitado.
+- Modelo mono-idioma: solo sintetiza lituano (lt-LT); el texto en otros idiomas producira una pronunciacion incorrecta o ruido.
+- Front-end de grafemas: al no usar fonemizacion fonetica, la pronunciacion de palabras ambiguas, siglas o numeros depende de la normalizacion de scriptconv y puede ser imprecisa.
+- Calidad acotada por el corpus: entrenado sobre Common Voice, un dataset de voz espontanea y ruidosa; la naturalidad y prosodia pueden ser inferiores a modelos entrenados con estudios de grabacion.
+- Riesgo de artefactos y alucinacion acustica: los modelos VITS pueden generar ruidos, silencios anomalos o pronunciaciones erroneas en entradas fuera de distribucion (simbolos, texto muy largo).
+- Sin datos de benchmarks: no hay metricas publicas de MOS, WER ni inteligibilidad en la informacion disponible, lo que dificulta evaluar su calidad objetiva.
+- Licencia BSD-3-Clause: permite uso comercial y modificacion con atribucion y sin endoso; conviene conservar el aviso de copyright y revisar la licencia del corpus Common Voice subyacente.
+- Dependencia del ecosistema phoonnx/scriptconv: el uso fuera de ese stack requiere manejar directamente el modelo ONNX y su preprocesado de texto.
+- Sin soporte de clonacion de voz ni control de estilo o emocion mas alla de lo que permita la arquitectura base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-lt_lt-cv
-- Repositorio upstream (Coqui TTS, modelo original): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--lt--cv--vits.zip
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Modelo upstream (Coqui TTS v0.8.0): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--lt--cv--vits.zip
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Paper de VITS: https://arxiv.org/abs/2106.06103

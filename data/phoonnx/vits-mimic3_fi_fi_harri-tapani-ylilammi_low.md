@@ -2,47 +2,50 @@
 
 ## Resumen
 
-`Phoonnx/vits-mimic3_fi_FI_harri-tapani-ylilammi_low` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado en formato ONNX para su uso con la libreria phoonnx. Lo publica el usuario Phoonnx como un subconjunto extraido del repositorio agregador `Phoonnx/phoonnx-vits`, conservando la estructura de carpetas original. El identificador interno de la voz es `mimic3/fi_FI/harri-tapani-ylilammi_low`, lo que indica que se trata de una voz en fines (fi_FI) procedente del ecosistema Mimic3 y asociada al locutor Harri Tapani Ylilammi en su variante de calidad "low".
+El modelo `vits-mimic3_fi_FI_harri-tapani-ylilammi_low` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI como parte de su colección de voces para el proyecto Mimic3. La voz concreta, identificada como `harri-tapani-ylilammi_low`, corresponde a un hablante finlandés y está pensada para producir audio en finlandés de Finlandia (fi-FI) a partir de texto. El modelo ha sido empaquetado por Phoonnx, un proyecto que distribuye voces VITS en formato ONNX para su uso con su propia librería de TTS.
 
-El modelo resuelve el problema de convertir texto en audio para fines de forma local y ligera: al estar exportado a ONNX y pesar solo 0,1 GB, esta pensado para inferencia en CPU o en GPU de gama baja sin depender de frameworks pesados. Su relevancia es practica: permite incorporar una voz finesa concreta en aplicaciones de lectura por voz, asistentes o sistemas de accesibilidad dentro de un pipeline basado en phoonnx.
+La relevancia de este modelo radica en su integración con el ecosistema phoonnx y OVOS (Open Voice OS), lo que facilita su despliegue en asistentes de voz y aplicaciones de síntesis en entornos Python. Al estar en formato ONNX, puede ejecutarse de forma portable tanto en servidores como en dispositivos locales sin necesidad de frameworks de deep learning pesados. Su licencia CC-BY-SA-4.0 permite uso comercial con atribución y compartir bajo la misma licencia.
 
-La informacion disponible es escasa: el repositorio no incluye una model card descriptiva propia, no declara idiomas de forma explicita y no publica datos de entrenamiento ni benchmarks. La licencia registrada es MIT, aunque el README advierte que las licencias siguen a los originales por subcarpeta y que ciertas voces del repositorio matriz carecen de licencia declarada.
+El modelo es de tamaño reducido (aproximadamente 0,1 GB en el repositorio) y está especializado exclusivamente en síntesis de voz en finlandés. No es un modelo de lenguaje general, sino un generador de audio condicionado por fonemas de entrada, lo que lo hace adecuado para aplicaciones de lectura en voz alta, asistentes y sistemas de accesibilidad en finlandés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (sintesis de voz extremo a extremo, exportada a ONNX) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada de texto variable, longitud no documentada) |
-| Tipos de cuantizacion | no disponible (el repositorio distribuido es ONNX; no se documentan variantes) |
-| Idiomas soportados | fines (fi_FI), inferido del identificador de voz; no declarado explicitamente en la model card |
-| Licencia | MIT (segun metadatos; el README advierte que las licencias siguen a los originales por subcarpeta) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por fonemas) |
+| Tipos de cuantizacion | no disponible (formato ONNX, posible cuantizacion posterior no documentada) |
+| Idiomas soportados | finlandes de Finlandia (fi-FI) |
+| Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz condicional de extremo a extremo que combina un codificador de texto, un predictor de duracion, un flujo normalizador y un decodificador generativo, entrenada de forma adversarial con un discriminador multiperiodo. Este modelo concreto es una exportacion ONNX de una voz ya existente en el ecosistema Mimic3, por lo que no aporta entrenamiento propio: hereda los pesos y el proceso de entrenamiento del checkpoint original de la voz `harri-tapani-ylilammi_low` en fines.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. El modelo original fue entrenado por Mycroft AI para la colección Mimic3, utilizando datos de voz del hablante Harri Tapani Ylilammi. La entrada al modelo no es texto crudo, sino fonemas en alfabeto IPA generados por espeak-ng (o su implementación espyak), lo que implica que el front-end de texto debe fonemizar correctamente el finlandés antes de la inferencia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales. La unica particularidad documentada es el empaquetado: los archivos conservan las rutas del repositorio `Phoonnx/phoonnx-vits` y se distribuyen para ser consumidos por la libreria phoonnx.
+El empaquetado de Phoonnx convierte los pesos originales a formato ONNX para su ejecución con la librería phoonnx, que gestiona la carga del modelo, la normalización de texto mediante scriptconv y la síntesis de audio. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables típicamente a TTS). La innovación principal es la integración de un pipeline completo de TTS en ONNX con soporte para phonemizer espeak y despliegue en OVOS.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en fines, con la voz identificada como `mimic3/fi_FI/harri-tapani-ylilammi_low`.
-- Inferencia via ONNX, lo que permite ejecucion con el runtime de ONNX en CPU o GPU sin dependencias de PyTorch.
-- Integracion con la libreria phoonnx mediante el identificador de voz `mimic3/fi_FI/harri-tapani-ylilammi_low`.
-- Variante de calidad "low", orientada a velocidad y bajo consumo de recursos.
-- No se documentan capacidades de clonacion de voz, control de emocion, multilingueismo ni tool calling.
+- Síntesis de voz en finlandés (fi-FI) a partir de texto fonemizado con espeak-ng.
+- Generación de audio en formato WAV mediante la API de phoonnx.
+- Integración con el ecosistema OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en Python y en navegador (phoonnx.js) con entrada espeak o unicode.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No tiene capacidades multilingües más allá del finlandés.
+- No dispone de modo thinking, visión ni audio de entrada.
+- Soporta normalización de texto y conversión de script mediante scriptconv.
 
 ## Casos de uso
 
-- Lectura por voz de articulos o documentos en fines: el modelo convierte texto plano en audio dentro de una aplicacion de lectura, con un coste de computo bajo gracias a su tamano de 0,1 GB y su variante "low".
-- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla o interfaces que necesiten una voz finesa local sin conexion a servicios en la nube.
-- Asistentes de voz embebidos: despliegue en dispositivos con recursos limitados mediante ONNX Runtime, usando la voz finesa para respuestas habladas.
-- Generacion de audiolibros o contenido narrado en fines: sintesis por lotes de textos largos, dividiendo el texto en segmentos y concatenando la salida.
-- Prototipado de interfaces conversacionales: uso de phoonnx para incorporar rapidamente una voz finesa en demos de chatbots o sistemas de atencion automatizada.
-- Pruebas de calidad y evaluacion de TTS: comparacion de esta variante "low" frente a otras voces del repositorio `Phoonnx/phoonnx-vits` para medir el compromiso entre calidad y velocidad.
+- Lectura en voz alta de textos en finlandés: el modelo puede sintetizar artículos, noticias o documentos para aplicaciones de accesibilidad, gracias a su especialización en fi-FI y su bajo requisito de recursos.
+- Asistentes de voz locales: integrado en OVOS mediante el plugin phoonnx, permite construir asistentes que respondan en finlandés sin depender de servicios en la nube, al ejecutarse en ONNX de forma local.
+- Sistemas de navegación o anuncios públicos: puede generar avisos hablados en finlandés para transporte público o aplicaciones de movilidad, con latencia baja al ser un modelo pequeño.
+- Audiolibros y contenido educativo: síntesis de material didáctico o libros en finlandés, con la posibilidad de procesar lotes de texto mediante la API de phoonnx.
+- Pruebas de integración continua para pipelines de TTS: al ser un modelo ONNX ligero, se puede usar en tests automatizados que verifiquen la generación de audio en finlandés sin necesidad de GPU.
+- Prototipado de interfaces de voz en navegador: mediante phoonnx.js, se puede desplegar una demo web que sintetice finlandés en el cliente, útil para validar experiencias de usuario antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0,1 GB) es plausible su ejecucion en CPU, pero no se documentan requisitos oficiales.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no documentada; el formato ONNX permite ejecucion en CPU y en GPU compatibles con ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime y la libreria phoonnx; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de ~0,1 GB, es probable que quepa en CPU y en GPUs de gama baja, pero no se especifica.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer moderna (GTX 1050, RTX 3060, etc.) sería suficiente, pero no hay datos oficiales.
+- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU con al menos 1 GB de VRAM, aunque no se confirma.
+- Opciones de despliegue: phoonnx (Python), OVOS con `ovos-tts-plugin-phoonnx`, phoonnx.js (navegador), y potencialmente ONNX Runtime directamente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamano | Idioma | Licencia | Formato |
-|---|---|---|---|---|---|
-| Este modelo (vits-mimic3_fi_FI_harri-tapani-ylilammi_low) | VITS | 0,1 GB (repo) | fines (inferido) | MIT | ONNX |
-| Otras voces de `Phoonnx/phoonnx-vits` | VITS | variable por voz | multiple | segun original por subcarpeta | ONNX |
-| Voces Piper para fines | VITS | no disponible | fines | segun voz original | ONNX |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| vits-mimic3_fi_FI_harri-tapani-ylilammi_low | VITS | fi-FI | no aplica | CC-BY-SA-4.0 | ONNX | Hugging Face (Phoonnx) |
+| Otras voces Mimic3 fi_FI (p. ej. de MycroftAI) | VITS | fi-FI | no aplica | CC-BY-SA-4.0 | ONNX / otros | GitHub MycroftAI/mimic3-voices |
+| Modelos TTS multilingües (p. ej. Coqui TTS) | VITS / otros | varios | no aplica | varía | varios | Hugging Face / GitHub |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no declara explicitamente los idiomas soportados; el idioma fines se infiere del identificador `fi_FI`.
-- No hay informacion sobre sesgos, calidad de la voz ni dominios de texto para los que el modelo haya sido entrenado.
-- Riesgo de alucinacion o artefactos de audio no documentado; al ser una variante "low", es esperable una calidad inferior a variantes de mayor fidelidad, aunque no se cuantifica.
-- La licencia MIT figura en los metadatos, pero el README advierte que las licencias siguen a los originales por subcarpeta y que algunas voces del repositorio matriz no declaran licencia; conviene verificar la procedencia antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y no incluye documentacion tecnica propia; el soporte y el mantenimiento no estan garantizados.
-- No se documentan limitaciones de longitud de texto ni de contexto.
+- El modelo solo sintetiza finlandés de Finlandia; no soporta otros idiomas ni acentos regionales.
+- La calidad de la síntesis depende de la fonemización con espeak-ng; el uso de espyak puede producir errores en algunas palabras, según advierte la model card.
+- No es un modelo de lenguaje: no genera texto, no razona ni responde preguntas; su única función es convertir texto en audio.
+- Riesgo de alucinación no aplica en el sentido de texto, pero puede producir pronunciaciones incorrectas si la entrada no está bien fonemizada.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obliga a compartir obras derivadas bajo la misma licencia; es necesario revisar los términos exactos para producción.
+- No se documentan sesgos específicos, pero al estar entrenado con una única voz, puede no representar diversidad de hablantes.
+- El repositorio tiene pocas descargas (99) y ninguna estrella, lo que sugiere poca validación comunitaria; se recomienda probar exhaustivamente antes de usarlo en producción.
+- No hay información sobre el número de parámetros ni sobre el dataset de entrenamiento, lo que limita la evaluación técnica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-mimic3_fi_FI_harri-tapani-ylilammi_low
-- Repositorio matriz: https://huggingface.co/Phoonnx/phoonnx-vits
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en el README): https://github.com/michsethowusu/kasanoma
+- Hugging Face: https://huggingface.co/Phoonnx/vits-mimic3_fi_FI_harri-tapani-ylilammi_low
+- Repositorio upstream (MycroftAI/mimic3-voices): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/fi_FI/harri-tapani-ylilammi_low
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Colección VITS en Hugging Face: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

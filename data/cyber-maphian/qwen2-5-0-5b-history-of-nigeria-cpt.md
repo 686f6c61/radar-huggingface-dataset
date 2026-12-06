@@ -2,89 +2,103 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-History-of-Nigeria-CPT es un adaptador LoRA de continued pre-training sobre el modelo base Qwen/Qwen2.5-0.5B, desarrollado por el usuario Cyber-Maphian. Su objetivo es especializar un modelo pequeno de 0,5 mil millones de parametros en el dominio de la historia de Nigeria, partiendo de un corpus de textos historicos recopilados en el dataset Cyber-Maphian/History_of_Nigeria. No se trata de un asistente conversacional, sino de un checkpoint base adaptado al dominio, pensado como punto de partida para un posterior ajuste supervisado (SFT) o alineamiento por preferencias (DPO/ORPO).
+Qwen2.5-0.5B-History-of-Nigeria-CPT es un adaptador LoRA desarrollado por Cyber-Maphian sobre el modelo base Qwen/Qwen2.5-0.5B, un transformer decoder-only de 0,5 mil millones de parametros. El adaptador se ha entrenado mediante preentrenamiento continuado (continued pre-training) con modelado de lenguaje causal sobre un corpus de textos historicos de Nigeria, con el objetivo de enriquecer el modelo base con conocimiento especifico de dominio antes de una eventual fase de ajuste supervisado.
 
-El modelo resuelve un problema concreto: disponer de una base ligera y de bajo coste computacional en la que el conocimiento sobre historia nigeriana este sobrerrepresentado en los pesos, de modo que un futuro fine-tuning instruccional requiera menos datos y menos pasos para alcanzar calidad aceptable en tareas de Q&A historico. Al estar construido sobre Qwen2.5-0.5B, hereda la arquitectura transformer decoder-only de Qwen y su licencia Apache 2.0, lo que facilita su uso comercial y su despliegue en hardware de consumo.
+La relevancia de esta publicacion es metodologica mas que de rendimiento: demuestra un flujo de adaptacion de dominio de bajo coste (LoRA con r=8 sobre todas las proyecciones de atencion y MLP) aplicado a un modelo pequeno, pensado como checkpoint intermedio para posteriores fases de SFT o alineamiento (DPO/ORPO). No es un asistente conversacional ni un modelo instruido: es un predictor de siguiente token especializado en continuar pasajes historicos.
 
-La relevancia actual es doble: por un lado, demuestra un flujo de trabajo de adaptacion de dominio de bajo coste (LoRA con r=8 sobre 1.500 ejemplos) accesible a cualquier desarrollador; por otro, ilustra las limitaciones de este enfoque en modelos de 0,5B, donde el adaptador mejora la continuacion de texto historico pero no convierte al modelo en una fuente fiable de datos sin verificacion.
+El modelo se distribuye bajo licencia Apache 2.0, heredada del base, con un repositorio de tamano practicamente nulo (0,0 GB), lo que confirma que solo contiene los pesos del adaptador y no una copia completa del modelo. El idioma declarado es unicamente ingles, y el contexto maximo no se especifica en la model card, aunque hereda la arquitectura Qwen2.5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), con adaptador LoRA |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B); el adaptador LoRA anade un numero no especificado de parametros entrenables |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-0.5B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA |
+| Parametros totales | 0,5 mil millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (heredada de Qwen2.5-0.5B) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA via PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-0.5B, un transformer decoder-only de 0,5B parametros. La configuracion LoRA utiliza r=8, lora_alpha=16, lora_dropout=0,05 y bias="none", con modulos objetivo que cubren tanto las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj) como las de MLP (gate_proj, up_proj, down_proj). La tarea es CAUSAL_LM, es decir, continued pre-training sobre texto crudo sin plantilla de chat.
+El adaptador se aplica sobre Qwen2.5-0.5B, un transformer decoder-only con atencion causal. La configuracion LoRA usa r=8, lora_alpha=16, lora_dropout=0.05, bias="none" y target_modules que cubren las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj) y de MLP (gate_proj, up_proj, down_proj). La tarea es CAUSAL_LM, es decir, preentrenamiento continuado sobre texto crudo sin plantilla de chat.
 
-El entrenamiento se realizo sobre el dataset Cyber-Maphian/History_of_Nigeria, con aproximadamente 1.500 ejemplos de entrenamiento, 196 de validacion y 197 de test. La evaluacion se hizo cada 50 pasos mediante entropia cruzada de validacion (eval_loss), con load_best_model_at_end=True; el mejor checkpoint fue el paso 350, con eval_loss de 2,0059 y training loss de 2,1246, antes de que la perdida de validacion empezara a divergir. No se especifica el numero total de tokens vistos, la composicion detallada del corpus ni si hubo tecnicas adicionales como RLHF o DPO (no las hubo, segun la model card). La innovacion tecnica es modesta: se trata de un flujo estandar de PEFT aplicado a un modelo pequeno para adaptacion de dominio.
+El dataset Cyber-Maphian/History_of_Nigeria contiene aproximadamente 1.500 ejemplos de entrenamiento, 196 de validacion y 197 de test. El entrenamiento se evaluo cada 50 pasos con entropia cruzada de validacion, seleccionando el checkpoint del paso 350 (eval_loss 2,0059) antes de que la perdida de validacion comenzara a divergir. La perdida de entrenamiento en ese punto fue 2,1246. No se menciona el numero total de tokens vistos ni la composicion detallada del corpus, ni si hubo RLHF, DPO u otra fase de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto causal: continuacion de pasajes historicos, lineas temporales y texto narrativo sobre Nigeria.
-- Adaptacion de dominio: el vocabulario y los patrones estilisticos del corpus historico nigeriano estan sobrerrepresentados respecto al modelo base.
-- Punto de partida para SFT: sirve como checkpoint intermedio para entrenar un asistente de Q&A historico.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Tool calling / function calling: no soportado de forma nativa (no es un modelo instruccional).
-- Agentes y razonamiento multi-paso: no soportado; el modelo no sigue instrucciones ni plantillas de chat.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto por continuacion causal: completa pasajes, cronologias y narrativa historica sobre Nigeria.
+- Conocimiento de dominio en historia nigeriana: fechas, figuras politicas y eventos historicos, con calidad limitada por el tamano del corpus y del modelo.
+- Punto de partida para SFT: sirve como checkpoint intermedio para ajuste supervisado en tareas de Q&A historico.
+- Base para alineamiento posterior: puede usarse como inicializacion para DPO/ORPO.
+- No soporta tool calling ni function calling de forma nativa.
+- No soporta razonamiento multi-paso ni uso como agente: no hay plantilla de chat ni entrenamiento instruido.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al ingles declarado.
 
 ## Casos de uso
 
-- Base para fine-tuning supervisado de Q&A historico: el adaptador se carga sobre Qwen2.5-0.5B y se entrena con pares pregunta-respuesta sobre historia de Nigeria, aprovechando que el conocimiento de dominio ya esta parcialmente en los pesos y reduciendo el volumen de datos necesario.
-- Generacion de material didactico preliminar: continuacion de pasajes sobre eventos, periodos y figuras de la historia nigeriana para borradores que un historiador revisa y corrige.
-- Prototipado rapido de asistentes de nicho: al caber en hardware de consumo, permite iterar sobre la adaptacion de dominio antes de invertir en modelos mayores.
-- Investigacion sobre adaptacion de dominio de bajo coste: sirve como caso de estudio reproducible de LoRA con r=8 sobre 1.500 ejemplos y evaluacion por eval_loss.
-- Aumento de datos sinteticos: generar continuaciones de texto historico que, tras filtrado humano, amplien un corpus de entrenamiento para modelos mayores.
-- Experimentos academicos de sesgo y fidelidad historica: comparar las continuaciones del adaptador con las del modelo base para estudiar como el corpus moldea fechas, nombres y narrativas.
-- Despliegue en entornos con recursos limitados: inferencia en CPU o GPU de gama baja para demos y pruebas internas, dado el tamano de 0,5B.
+- Investigacion en adaptacion de dominio: permite estudiar el efecto del preentrenamiento continuado con LoRA sobre un modelo pequeno, comparando la perdida de validacion antes y despues del ajuste en un dominio concreto.
+- Generacion de borradores de texto historico: util para producir continuaciones de pasajes sobre historia de Nigeria que un historiador revisaria y corregiria manualmente.
+- Punto de partida para SFT en Q&A historico: el adaptador se puede cargar con PeftModel y ajustar sobre un dataset de preguntas y respuestas, aprovechando el conocimiento de dominio ya inyectado.
+- Experimentos academicos de bajo coste: al requerir solo 0,5B de parametros y un adaptador de pocos megabytes, es viable en una unica GPU consumer para ciclos rapidos de iteracion.
+- Generacion de material didactico preliminar: puede producir cronologias y resumenes de eventos que luego se validan contra fuentes primarias.
+- Base para alineamiento con preferencias: sirve como inicializacion para DPO/ORPO en tareas de historia nigeriana, reduciendo el coste frente a partir del modelo base sin adaptar.
+- Prototipado de pipelines de generacion aumentada por recuperacion (RAG): el adaptador puede combinarse con un recuperador de documentos historicos para mejorar la coherencia tematica de las respuestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye curvas de perdida de validacion (mejor eval_loss de 2,0059 en el paso 350) y una comparacion cualitativa de continuaciones entre el modelo base y el adaptador, sin metricas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica reportada es la perdida de validacion durante el entrenamiento:
+
+| Paso | Perdida de entrenamiento | Perdida de validacion |
+|---|---|---|
+| 50 | 2,3644 | 2,0954 |
+| 100 | 2,4235 | 2,0565 |
+| 150 | 2,2683 | 2,0307 |
+| 200 | 2,3226 | 2,0173 |
+| 250 | 2,2013 | 2,0122 |
+| 300 | 2,2392 | 2,0087 |
+| 350 (mejor) | 2,1246 | 2,0059 |
+| 400 | 2,1892 | 2,0082 |
+| 450 | 2,1885 | 2,0097 |
+
+La model card incluye ademas una comparacion cualitativa frente al modelo base en la que se observa que el adaptador genera continuaciones con referencias historicas (por ejemplo, "Nigeria gained independence on 1 October 1960") frente a respuestas incoherentes del base, aunque con artefactos de corpus como encabezados de capitulo y numeros de pagina.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en fp16 requiere aproximadamente 1 GB de VRAM; en cuantizacion de 8 bits, alrededor de 0,5 GB; en 4 bits, por debajo de 0,5 GB. El adaptador LoRA anade una huella minima.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien funciona en CPU para pruebas.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; llama.cpp y Ollama requeririan fusionar el adaptador con el modelo base y convertir a GGUF; vLLM y TGI son posibles tras fusionar los pesos, aunque para 0,5B el beneficio de estos motores es limitado.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1 GB en bfloat16 para el modelo base de 0,5B, mas el adaptador LoRA (de pocos megabytes); en cuantizacion de 4 bits puede bajar de 1 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); tambien funciona en CPU, aunque con mayor latencia.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers + peft (metodo documentado en la model card), llama.cpp u Ollama tras fusionar el adaptador con el base y convertir a GGUF, y vLLM o TGI tras fusionar los pesos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU modernas, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen2.5-0.5B-History-of-Nigeria-CPT | 0,5B (base) + LoRA | no disponible | Continued pre-training de dominio (Nigeria) | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| Qwen/Qwen2.5-0.5B (base) | 0,5B | no disponible en esta ficha | Modelo base generalista | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 0,5B | no disponible en esta ficha | Ajuste instruccional generalista | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen2.5-0.5B-History-of-Nigeria-CPT | 0,5B (base) + LoRA | No disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-0.5B (base) | 0,5B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B | 1,5B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Adaptadores de dominio comparables sobre modelos pequenos | Variable | Variable | Variable | No disponible |
 
-La comparacion con alternativas de dominio especifico no esta disponible en la informacion proporcionada. Frente al modelo base y a la variante Instruct, este adaptador se diferencia por su especializacion en historia nigeriana, pero pierde la capacidad de seguir instrucciones que ofrece la version Instruct.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un asistente instruccional: al no haberse entrenado con plantilla de chat, las preguntas directas producen continuaciones estilo documento en lugar de respuestas concisas.
-- Riesgo alto de alucinacion: puede inventar fechas, figuras politicas y eventos; no debe usarse como referencia historica autoritativa sin verificacion.
-- Artefactos del corpus: tiende a repetir encabezados de capitulo, numeros de pagina y fragmentos de los documentos fuente.
-- Generacion de continuaciones excesivamente largas (run-on) y divagaciones.
-- Sesgos: no documentados en la model card; el corpus de historia nigeriana puede introducir sesgos regionales, etnicos o politicos no evaluados.
-- Limitacion de idioma: solo ingles; no se ha evaluado su comportamiento en otras lenguas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la calidad ni la exactitud del contenido generado.
-- Tamano reducido: 0,5B parametros limita la coherencia a largo plazo y la profundidad de razonamiento; para produccion seria se recomienda un modelo mayor o un SFT posterior.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base mas alla de la perdida de validacion.
+- No es un asistente instruido: al no usar plantilla de chat, las preguntas directas producen continuaciones de estilo documental en lugar de respuestas concisas.
+- Riesgo alto de alucinacion: puede inventar fechas, figuras politicas y eventos historicos; no debe usarse como referencia autoritativa sin verificacion.
+- Artefactos de corpus: tiende a repetir encabezados de capitulo, numeros de pagina y fragmentos de los documentos fuente.
+- Sesgos desconocidos: la model card no documenta sesgos especificos del corpus de historia de Nigeria.
+- Limitacion de idioma: solo se declara ingles; el rendimiento en otros idiomas no esta evaluado.
+- Limitacion de contexto: la longitud de contexto no se especifica y el corpus de entrenamiento es pequeno (unas 1.500 muestras), lo que limita la generalizacion.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo no esta disenado para produccion sin una fase posterior de SFT y validacion.
+- Tamano reducido: con 0,5B de parametros, la capacidad de razonamiento y la fidelidad factual son limitadas en comparacion con modelos mayores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Cyber-Maphian/Qwen2.5-0.5B-History-of-Nigeria-CPT
-- Dataset de entrenamiento: https://huggingface.co/datasets/Cyber-Maphian/History_of_Nigeria
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/Cyber-Maphian/History_of_Nigeria
 - Perfil del autor: https://huggingface.co/Cyber-Maphian
-- Libreria PEFT: https://huggingface.co/docs/peft

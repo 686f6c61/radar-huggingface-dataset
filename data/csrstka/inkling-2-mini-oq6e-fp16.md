@@ -2,79 +2,91 @@
 
 ## Resumen
 
-Inkling-2-Mini-oQ6e-fp16 es una cuantización mixta del modelo Inkling-2-Mini, publicada por el usuario csrstka en Hugging Face. Se trata de un checkpoint convertido con oQ (oMLX v0.8.1), una herramienta de cuantización de precisión mixta orientada al ecosistema MLX de Apple, por lo que su formato de pesos y su librería de inferencia están ligados a hardware Apple Silicon. El repositorio ocupa 18,5 GB y contiene 26.388.646.400 parámetros en el modelo de lenguaje, más un componente de visión de 0,318B de parámetros.
+Inkling-2-Mini-oQ6e-fp16 es una cuantizacion mixta del modelo multimodal Inkling-2-Mini, publicada por el usuario csrstka en Hugging Face. El checkpoint conserva el modelo de lenguaje completo (26.388 millones de parametros) y un codificador de vision de 318 millones de parametros, empaquetados en un total de 26.707 millones de parametros logicos con un peso efectivo medio de 5,543 bits por parametro. El resultado ocupa 18,5 GB en disco, lo que lo hace viable en equipos con memoria unificada de gama alta.
 
-La particularidad del checkpoint es su estrategia de cuantización heterogénea: la mayor parte de los pesos (76,3%) se almacena en NVFP4 con grupo de 16, mientras que bloques seleccionados se conservan en affine 6-bit y 8-bit, y una fracción pequeña permanece en BF16, FP16 y FP32. El resultado es una media efectiva de 5,543 bits por peso, lo que reduce el espacio de almacenamiento hasta 17,232 GiB manteniendo capas sensibles en mayor precisión.
+La cuantizacion se ha realizado con oQ (oMLX v0.8.3), una herramienta de cuantizacion de precision mixta que asigna distintos formatos numericos a cada tensor segun su sensibilidad. La mayor parte del peso (76,3 %) se almacena en NVFP4 con grupo de 16, mientras que las capas mas delicadas conservan 6 u 8 bits afines, y pequenas porciones permanecen en BF16, FP16 y FP32. El formato de pesos es safetensors y la libreria de inferencia es MLX, el framework de Apple Silicon.
 
-No se dispone de información sobre el modelo base original (autor, arquitectura, datos de entrenamiento, licencia o idiomas), ya que la model card únicamente documenta el proceso de cuantización. La relevancia de esta publicación es, por tanto, operativa: permite ejecutar un modelo de ~26B parámetros con capacidades multimodales en equipos Apple Silicon con memoria unificada, algo inviable con el checkpoint en precisión completa.
+El modelo es relevante para quienes despliegan modelos multimodales de ~26B en hardware Apple (M-series con memoria unificada) y necesitan un equilibrio entre calidad y tamano. No se dispone de informacion publica sobre el modelo base original, su licencia, idiomas ni datos de entrenamiento; esta ficha se limita a lo que el repositorio documenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base no se documenta; el checkpoint usa `inkling2_loop` como tag) |
-| Parametros totales | 26.388.646.400 (language model) + 0,318B (vision) = 26.707B logicos |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (modelo de lenguaje + codificador de vision); detalles internos no disponibles |
+| Parametros totales | 26.707 millones logicos (26.388 M en el modelo de lenguaje, 318 M en vision) |
+| Parametros activos | no disponible (no se documenta si es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 grupo 16 (76,327%), affine 6-bit grupo 64 (15,265%), affine 8-bit grupo 64 (5,887%), BF16 (1,190%), FP16 (0,005%), FP32 (1,325%); media efectiva 5,543 bits/peso |
+| Tipos de cuantizacion | NVFP4 grupo 16, affine 6-bit grupo 64, affine 8-bit grupo 64, BF16, FP16, FP32; media efectiva 5,543 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (MLX), cuantizacion mixta oQ |
-| Tamano del repo | 18,5 GB (17,232 GiB) |
-| Libreria de inferencia | MLX |
-| Fecha de publicacion | 2026-11-21 |
+| Formato de pesos | safetensors (libreria mlx) |
+| Tamano del repositorio | 18,5 GB (17,232 GiB) |
+| Descargas | 102 |
+| Fecha de creacion | 2026-11-23 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base Inkling-2-Mini: no se especifica si es un transformer denso, un MoE, un modelo híbrido o si incorpora mecanismos de atención lineal. El tag `inkling2_loop` sugiere alguna forma de procesamiento recurrente o iterativo, pero no hay documentación que lo confirme. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del corpus ni si hubo fases de RLHF, DPO u otro ajuste por preferencias.
+El repositorio no documenta la arquitectura interna del modelo base mas alla de su naturaleza multimodal: un modelo de lenguaje de 26.388 millones de parametros junto a un modulo de vision de 318 millones. No se especifica si emplea atencion completa, atencion lineal, mezcla de expertos o una combinacion hibrida, ni se detalla la longitud de contexto ni el esquema de atencion. Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-Lo que sí está documentado es el proceso de cuantización. oQ (oMLX v0.8.1) aplica precisión mixta asignando formatos distintos según la sensibilidad de cada tensor: el grueso de los pesos va en NVFP4 con grupo de 16 (4,50 bits efectivos), una porción relevante en affine 6-bit y 8-bit con grupo de 64 (6,50 y 8,50 bits efectivos), y se preservan en BF16, FP16 y FP32 las capas o componentes críticos (0,318B en BF16 y 0,354B en FP32, probablemente normas, embeddings o cabezas de salida). El componente de visión (0,318B de parámetros, 1,186 GiB) se almacena aparte del modelo de lenguaje.
+La innovacion tecnica documentada es la propia cuantizacion. oQ distribuye el peso en cinco formatos: NVFP4 con grupo de 16 para el 76,3 % de los parametros (4,50 bits efectivos), affine 6-bit con grupo de 64 para el 15,3 % (6,50 bits), affine 8-bit con grupo de 64 para el 5,9 % (8,50 bits), BF16 para el 1,19 % y FP32 para el 1,33 %. Esta asignacion por capas busca preservar la precision en los tensores mas sensibles (normalizaciones, embeddings o proyecciones criticas) mientras comprime agresivamente el resto. El codificador de vision completo se almacena en 1,186 GiB, lo que sugiere que se mantiene en un formato de mayor precision relativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el checkpoint incluye el modelo de lenguaje completo de 26,388B parámetros, por lo que conserva las capacidades del modelo base (no documentadas en detalle).
-- Procesamiento de visión: el checkpoint incorpora un módulo de visión de 0,318B parámetros (1,186 GiB), lo que indica capacidades multimodales imagen-texto.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento: el modelo de lenguaje de 26,4B soporta tareas generativas generales, aunque no se publican evaluaciones que cuantifiquen su calidad.
+- Procesamiento de vision: el modulo de 318 M parametros permite entrada de imagenes junto a texto, habilitando tareas de descripcion, respuesta visual a preguntas y comprension de documentos.
+- Conversacion multi-turno: al ser un modelo de lenguaje completo, puede mantener dialogos con historial, si bien se desconoce la ventana de contexto efectiva.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se declaran idiomas en los metadatos.
+- Modo thinking o decodificacion extendida: no disponible en la informacion proporcionada.
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el checkpoint está en formato MLX y ocupa 17,232 GiB, por lo que puede cargarse en Macs con memoria unificada de 24 GB o superior, permitiendo ejecutar un modelo de ~26B parámetros sin GPU dedicada.
-- Prototipado de aplicaciones multimodales en local: al incluir módulo de visión, sirve para experimentar con pipelines imagen-texto en entornos de desarrollo sobre macOS sin depender de APIs externas.
-- Evaluación de técnicas de cuantización mixta: el repositorio documenta con precisión la distribución de bits por tensor, lo que lo convierte en un caso de estudio útil para investigar el impacto de NVFP4 frente a affine 6/8-bit en la calidad de salida.
-- Despliegue de asistentes conversacionales offline: un modelo de este tamaño cuantizado a ~5,5 bits permite mantener conversaciones multi-turno en local con requisitos de memoria moderados para su escala.
-- Generación de código y texto en estaciones de trabajo Mac: para desarrolladores que trabajan en macOS y quieren un modelo de gran tamaño integrado en su flujo de trabajo sin salir del ecosistema MLX.
-- Investigación en eficiencia de memoria: la separación entre pesos NVFP4 y capas en FP32/BF16 permite medir empíricamente qué componentes requieren mayor precisión, útil para diseñar futuras estrategias de cuantización.
+- Inferencia local en Apple Silicon: el checkpoint esta pensado para MLX y ocupa 18,5 GB, por lo que encaja en equipos con 32 GB o mas de memoria unificada. Se usaria para ejecutar un modelo multimodal de ~26B sin conexion a la nube, con la privacidad que ello implica.
+- Analisis de documentos con imagenes: gracias al codificador de vision, puede procesar capturas, diagramas o paginas escaneadas y generar descripciones o extraer informacion en texto, integrado en un pipeline local de gestion documental.
+- Prototipado de asistentes multimodales: util para equipos que desarrollan asistentes que combinan texto e imagen y necesitan un modelo de referencia ejecutable en un portatil Mac antes de escalar a infraestructura mayor.
+- Investigacion sobre cuantizacion: el repositorio sirve como caso de estudio de precision mixta (NVFP4 + affine 6/8-bit + BF16/FP32) para medir el impacto de cada formato en la perplejidad y en tareas downstream.
+- Evaluacion comparativa de formatos: al conservar porciones en FP32 y BF16, permite analizar que capas requieren mayor precision y cuales toleran 4 bits, informando futuras recetas de cuantizacion.
+- Despliegue en entornos con restricciones de red: al ser un paquete autocontenido de safetensors para MLX, puede distribuirse a estaciones de trabajo aisladas para tareas de generacion y vision sin dependencias externas.
+- Educacion y demos: su tamano moderado y su formato MLX lo hacen adecuado para demostraciones en vivo de modelos multimodales en portatiles de gama alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 17,232 GiB de pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB de memoria unificada y 32 GB para contexto largo.
-- GPU recomendadas: hardware Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra). No es compatible con CUDA de forma nativa al estar en formato MLX.
-- ¿Cabe en consumer GPU? No en GPUs NVIDIA de consumo en su formato actual; en Apple Silicon sí, en configuraciones con 24 GB o más de memoria unificada.
-- Opciones de despliegue: MLX (librería nativa), oMLX. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM/memoria unificada estimada: el checkpoint pesa 17,232 GiB (18,5 GB) en disco; la inferencia en MLX requiere cargar los pesos completos, por lo que se recomienda un minimo de 24 GB de memoria unificada y 32 GB para trabajar con margen de contexto y cache KV.
+- GPU recomendadas: Apple Silicon M-series con memoria unificada (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max y superiores). No es compatible de forma nativa con CUDA sin conversion previa a otro formato.
+- Cabe en GPU de consumo: si, en equipos Apple con 32 GB o mas de memoria unificada. En GPUs NVIDIA de consumo (RTX 4090 con 24 GB) requeriria conversion del formato MLX y posiblemente cuantizacion adicional para ajustar el margen.
+- Opciones de despliegue: MLX (libreria nativa del checkpoint) y mlx-lm para el modelo de lenguaje; para otros runtimes seria necesaria una conversion a GGUF o a formatos compatibles con vLLM/TGI, no documentada en el repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos sobre el modelo base ni sobre alternativas comparables en parámetros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre el modelo base Inkling-2-Mini ni sobre alternativas directamente comparables en la documentacion proporcionada. La siguiente tabla recoge unicamente los datos del checkpoint frente a categorias genericas, marcando como no disponible lo que no se conoce.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-oQ6e-fp16 | 26,7B (26,4B LM + 0,3B vision) | no disponible | no disponible | safetensors (MLX) | Hugging Face, 102 descargas |
+| Alternativa multimodal ~26B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativa multimodal ~26B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el modelo base: se desconoce el autor original, la arquitectura exacta, los datos de entrenamiento y las capacidades reales más allá de la presencia de un módulo de visión.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo original antes de cualquier despliegue en producción.
-- Idiomas no documentados: no hay garantía sobre el rendimiento en castellano u otros idiomas distintos del inglés (si el modelo base está orientado a inglés).
-- La cuantización mixta a 5,543 bits/peso puede degradar la calidad respecto al checkpoint original, especialmente en tareas de razonamiento matemático o código; no se han publicado evaluaciones comparativas.
-- Compatibilidad limitada al ecosistema MLX/Apple Silicon: no es directamente utilizable en GPUs NVIDIA, AMD o TPUs sin reconversión.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni informes de uso en producción.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
+- Licencia no declarada: al no especificarse la licencia, no puede confirmarse el uso comercial; es imprescindible contactar con el autor o con el propietario del modelo base antes de desplegarlo en produccion.
+- Modelo derivado: es una cuantizacion de un modelo original no identificado en el repositorio; los terminos del modelo base podrian imponer restricciones adicionales.
+- Precision reducida: el 76,3 % de los pesos esta en NVFP4 (4,50 bits efectivos), lo que puede degradar tareas sensibles a la precision numerica, como matematicas o generacion de codigo, en comparacion con el modelo original.
+- Idiomas no declarados: no hay garantia de calidad en castellano ni en otros idiomas; se desconoce el reparto linguistico del entrenamiento.
+- Contexto desconocido: sin datos sobre la ventana de contexto, no puede planificarse su uso en tareas de documento largo sin pruebas previas.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones ni evaluaciones de fidelidad.
+- Sesgos: no se publica informacion sobre sesgos demograficos, culturales o linguisticos del modelo base.
+- Dependencia de MLX: el formato esta atado al ecosistema Apple; migrar a CUDA o a servidores x86 exige conversion y validacion adicionales.
+- Repositorio de baja traccion: 102 descargas y 0 likes en la fecha de consulta, sin senales de validacion por parte de la comunidad.
+- Fecha de creacion futura respecto a la consulta: el repositorio figura creado el 2026-11-23, lo que conviene verificar antes de tratarlo como referencia estable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/csrstka/Inkling-2-Mini-oQ6e-fp16
-- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
+- Repositorio en Hugging Face: https://huggingface.co/csrstka/Inkling-2-Mini-oQ6e-fp16
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

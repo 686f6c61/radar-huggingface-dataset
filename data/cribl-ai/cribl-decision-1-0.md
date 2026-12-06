@@ -2,108 +2,101 @@
 
 ## Resumen
 
-cribl-decision-1.0 es un adaptador LoRA de predicción de decisiones estructuradas publicado por cribl-ai, la división de inteligencia artificial de Cribl, empresa centrada en plataformas de gestión de telemetría. A diferencia de un modelo conversacional convencional, este adaptador no genera respuestas de texto libre: recibe un estado, una o varias preguntas tipadas y un conjunto explícito de opciones candidatas, y devuelve una distribución de probabilidad normalizada sobre esas candidatas. El repositorio contiene únicamente el adaptador; los pesos del modelo base deben descargarse por separado.
+cribl-decision-1.0 es un adaptador LoRA de parametros eficientes (PEFT) publicado por cribl-ai sobre el modelo base Qwen/Qwen3.5-4B-Base. Su proposito no es generar texto libre, sino producir distribuciones de probabilidad calibradas sobre un conjunto de candidatos tipados: dada una representacion del estado, una o varias preguntas y una lista de opciones, el adaptador devuelve la probabilidad asignada a cada opcion. Resuelve el problema de convertir un LLM generativo en un clasificador estructurado y estable, sin necesidad de parsear salidas de texto.
 
-El modelo se apoya en el backbone transformer de Qwen/Qwen3.5-4B-Base (4.000 millones de parámetros) mediante una adaptación LoRA de bajo rango, y reutiliza el lm_head nativo de Qwen para puntuar las candidatas en la posición de decisión. Soporta tres tipos de salida tipada: `choice` (elección entre opciones con probabilidades), `noul` (probabilidad de una proposición booleana) y `score` (distribución sobre niveles ordenados con puntuación esperada). El formato admite hasta 255 opciones candidatas.
+El adaptador ocupa 57,6 MB y contiene 304 tensores, lo que permite congelarlo o intercambiarlo de forma independiente del modelo base de 4 mil millones de parametros. Soporta tres tipos de decision: `choice` (seleccion categorica con distribucion completa), `noul` (probabilidad booleana para una proposicion y su negacion) y `score` (distribucion ordinal con valor esperado). Admite hasta 255 candidatos por pregunta y multiples preguntas en una sola pasada de inferencia.
 
-Su relevancia actual radica en que cubre un nicho poco atendido: servicios de decisión locales que necesitan probabilidades calibradas sobre un conjunto cerrado de opciones, en lugar de texto generado. Está pensado para llamarse desde software (clasificación, enrutado de intención, selección de acciones de agente, juicios de política o seguridad) y no como interfaz de chat. La licencia es Apache 2.0.
+Su relevancia actual radica en que ofrece un mecanismo de lectura estructurada (readout) determinista: la probabilidad se obtiene proyectando el estado oculto del token `(` a traves del `lm_head` nativo, restringido a los tokens de las etiquetas candidatas, sin decodificacion autoregresiva. Esto reduce la varianza y el riesgo de alucinacion en tareas de enrutamiento, clasificacion y puntuacion, y se evalua con metricas de calibracion sobre 26 tareas retenidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5) mas adaptador LoRA; lectura estructurada sobre lm_head nativo |
-| Parametros totales | Modelo base de 4B (Qwen/Qwen3.5-4B-Base); el adaptador LoRA no incluye los pesos base |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-4B-Base |
+| Parametros totales | 4B en el modelo base; adaptador de 57,6 MB (304 tensores) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; la cuantizacion depende del modelo base) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors, base en bfloat16 segun el ejemplo) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se descarga aparte |
+| Formato de pesos | safetensors (adaptador LoRA); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre el backbone transformer decoder-only de Qwen/Qwen3.5-4B-Base (revision 1001bb4d826a52d1f399e183466143f4da7b741b) mediante LoRA y PEFT. La innovación técnica no está en el backbone, sino en la lectura estructurada: el modelo toma el estado oculto en la ranura de decisión, lo proyecta contra los pesos de las candidatas (`candidate_logits = candidate_weights @ decision_hidden_state`), aplica softmax sobre esos logits y produce una salida tipada. Es decir, reutiliza el lm_head nativo de Qwen como cabeza de puntuación de candidatas en lugar de decodificar texto libre, lo que da distribuciones de probabilidad normalizadas sobre el conjunto de opciones aportado por el llamante.
+El adaptador se monta sobre Qwen/Qwen3.5-4B-Base en la revision `1001bb4d826a52d1f399e183466143f4da7b741b`. La inferencia se realiza en una sola pasada forward por el submodulo `language_model`; se toma el estado oculto en la posicion del token `(` (ultimo token del prefijo `Answer: (`), se extraen las filas del `lm_head` correspondientes a los tokens de las etiquetas candidatas y se calcula el producto escalar, seguido de softmax. No hay generacion de texto ni decodificacion especulativa.
 
-Los datos de entrenamiento consisten en una mezcla amplia de decisiones estructuradas que, segun la model card, abarca familias de clasificación pública, intención, preferencia, seguridad, conocimiento, razonamiento, agente/herramienta y reglas programáticas. No se especifica el número total de tokens, la composición exacta del dataset ni si hubo fases de RLHF o DPO. Tampoco se documentan hiperparámetros de entrenamiento (rango LoRA, alpha, tasa de aprendizaje), por lo que esos datos quedan como no disponibles.
+El modelo fue entrenado para tres tipos de decision y multiples preguntas empaquetadas en una misma pasada, cada una leida en su propio slot `Answer k: (` y tratadas como condicionalmente independientes. La model card indica que el formato de prompt es critico: usar una plantilla distinta degrada la precision de forma significativa. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de decisiones estructuradas: devuelve una distribución de probabilidad sobre las candidatas aportadas, en lugar de texto libre.
-- Tipo `choice`: selecciona una candidata y asigna una probabilidad a cada opción suministrada.
-- Tipo `noul`: calcula la probabilidad de una proposición booleana (por ejemplo, si una acción es necesaria o si una condición es cierta).
-- Tipo `score`: produce una distribución sobre niveles ordenados y una puntuación esperada (útil para rúbricas o escalas ordinales).
-- Clasificación y enrutado de intención sobre conjuntos de etiquetas explícitos.
-- Juicios estructurados de política y seguridad.
-- Selección de acciones de herramienta y de agente.
-- Comparaciones de preferencia y de calidad.
-- Respuesta a preguntas de conocimiento cuando las respuestas son candidatas explícitas.
-- Soporte de hasta 255 opciones candidatas en el formato de entrenamiento y evaluación.
-- Despliegue local, sin servicio de inferencia alojado.
-- Soporte de tool calling / function calling: no disponible explícitamente como tal; la selección de acciones de agente y herramienta se realiza mediante el mecanismo de decisiones estructuradas.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido (thinking), visión o audio: no disponible.
+- Prediccion de decisiones estructuradas y tipadas sobre candidatos suministrados.
+- Tipo `choice`: seleccion categorica con distribucion de probabilidad completa sobre las opciones.
+- Tipo `noul`: probabilidad booleana para una proposicion y su negacion.
+- Tipo `score`: distribucion ordinal sobre niveles ordenados y valor esperado calculado.
+- Soporte de hasta 255 candidatos por pregunta (etiquetas A-Z y etiquetas de dos letras de un solo token: AA, AB, etc.).
+- Multiples preguntas en una sola pasada forward, cada una con su propio slot de lectura.
+- Lectura determinista sin generacion de texto: reduce varianza y alucinacion en la salida.
+- No soporta tool calling ni function calling segun la informacion disponible.
+- No se documentan capacidades de agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Enrutado de intención en asistentes: dado un mensaje de entrada y una lista de intenciones candidatas, el modelo devuelve la intención más probable con su distribución de probabilidad, lo que permite fijar umbrales de confianza antes de derivar a un humano.
-- Clasificación de telemetría y eventos de seguridad: permite asignar categorías a eventos o trazas dentro de un conjunto cerrado de etiquetas y obtener probabilidades calibradas, útil en pipelines de detección y triaje.
-- Selección de acciones de agente: ante un estado y un conjunto de herramientas o acciones disponibles, el modelo puntúa cada candidata y devuelve la probabilidad de cada acción, lo que facilita la construcción de políticas de decisión multi-paso con umbrales.
-- Juicios de política y seguridad automatizados: evalúa si una acción cumple o infringe una política concreta mediante decisiones `noul` o `choice`, integrable como filtro previo a la ejecución.
-- Puntuación ordinal y rúbricas: con el tipo `score`, permite clasificar respuestas, candidatos o contenidos en niveles ordenados y obtener una puntuación esperada, aplicable a evaluación de calidad de respuestas o de currículos.
-- Comparación de preferencias: dado un par o conjunto de opciones, devuelve qué alternativa es preferible con su probabilidad, útil en pipelines de anotación asistida o de evaluación de modelos.
-- Respuesta a preguntas sobre candidatas explícitas: en lugar de generar una respuesta abierta, selecciona la candidata correcta entre un conjunto dado, con probabilidad asociada; adecuado para sistemas de soporte donde las respuestas están predefinidas.
-- Servicio de decisión local embebido en software: el endpoint local `/v1/systemone` permite llamar al modelo desde una aplicación sin depender de APIs externas, manteniendo los datos en la infraestructura propia.
+- Enrutamiento de tickets de soporte: dado el texto de una incidencia como estado y una pregunta del tipo "que departamento debe gestionarlo", el modelo devuelve una distribucion sobre departamentos (facturacion, soporte tecnico, ventas) que puede usarse para asignacion automatica o para umbral de escalado a humano.
+- Triaje de riesgo o prioridad: con el tipo `score`, se obtiene una distribucion ordinal (bajo, medio, alto) y un valor esperado que permite ordenar colas de trabajo de forma continua en lugar de con etiquetas discretas.
+- Moderacion y verificacion booleana: con el tipo `noul`, se calcula la probabilidad de que una proposicion sea cierta (por ejemplo, "el mensaje contiene una amenaza"), util para filtros con umbral configurable.
+- Clasificacion de intenciones en asistentes conversacionales: el adaptador puntua un conjunto cerrado de intenciones predefinidas sobre el estado de la conversacion, con distribuciones calibradas que permiten decidir cuando la confianza es insuficiente.
+- Extraccion de etiquetas en pipelines de datos: sobre registros estructurados (JSON) como contexto, se asignan categorias a cada registro en una sola pasada, con hasta 255 candidatos por pregunta.
+- Enrutamiento de consultas en sistemas RAG: decidir a que indice, herramienta o fuente documental dirigir una consulta, usando la distribucion sobre candidatos como senal de confianza para el orquestador.
+- Evaluacion de calidad o sentimiento ordinal: puntuar respuestas generadas o comentarios de usuario en niveles ordenados con valor esperado, integrable en dashboards de monitorizacion.
 
 ## Benchmarks y rendimiento
 
-Evaluación en 26 tareas con 29.743 registros reservados (no usados para selección de checkpoint):
+Evaluacion del autor sobre un conjunto retenido de 26 tareas:
 
-| Metrica | Resultado |
-|---|---:|
-| Exactitud global | 77,34 % |
-| Exactitud macro por tarea | 78,64 % |
+| Metrica | Valor |
+|---|---|
+| Registros | 29.743 |
+| Tareas | 26 |
+| Precision global | 77,34 % |
+| Precision macro por tarea | 78,64 % |
 | Macro-F1 macro por tarea | 78,65 % |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. No se dispone de comparaciones directas con modelos similares en los datos proporcionados.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en benchmarks estandar (MMLU, HumanEval, GSM8K).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base Qwen3.5-4B. Como referencia general para un modelo de 4.000 millones de parámetros, en FP16/BF16 rondaría los 8-10 GB, en cuantización de 8 bits unos 5-6 GB y en 4 bits aproximadamente 3-4 GB. Estas cifras son estimaciones generales, no datos publicados para este adaptador.
-- El adaptador LoRA en sí es pequeño (el repositorio ocupa 0,1 GB), por lo que el coste de memoria lo determina el modelo base.
-- GPU recomendadas: para FP16, GPU con 16 GB o más (RTX 4080/4090, A100 40 GB, etc.); con cuantización de 4 bits cabe en GPU de consumo con 6-8 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, etc.).
-- Cabe en GPU de consumo si se cuantiza el modelo base; en FP16 requiere GPU de gama alta o profesional.
-- Opciones de despliegue: la model card indica despliegue local mediante un servidor de lectura estructurada que expone `POST /v1/systemone`. Carga vía PEFT con `transformers` y `peft`. No se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI, y la lectura estructurada personalizada probablemente requiere la implementación de scoring de candidatas del autor.
-- Latencia y throughput estimados: no disponible.
+- El modelo base de 4B en bfloat16 requiere aproximadamente 8 GB de VRAM para los pesos, mas memoria para el estado de activaciones y el adaptador (57,6 MB).
+- GPU recomendadas: A100, H100 o L40S para despliegues de produccion con concurrencia; RTX 4090 o RTX 3090 para desarrollo y prototipado.
+- Cabe en GPU de consumo con 8-12 GB de VRAM si se cuantiza el modelo base; el ejemplo de la model card usa bfloat16 en CUDA.
+- Opciones de despliegue: transformers con peft (ruta documentada), y potencialmente vLLM o TGI con soporte de adaptadores LoRA, aunque no se documenta explicitamente en la informacion disponible.
+- Advertencia de compatibilidad: debe usarse `Qwen3_5ForConditionalGeneration`, no `AutoModelForCausalLM`, porque en transformers >= 5.19 este ultimo resuelve a `Qwen3_5ForCausalLM` e ignora silenciosamente el adaptador LoRA.
+- En algunos sistemas (por ejemplo, nodos DGX sin `Python.h` para Triton JIT) hay que aplicar un workaround con `triton_utils.deregister_op_overrides()` antes de importar transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de otros adaptadores de decisión estructurada comparables en la información proporcionada. Como referencias de categoría pueden considerarse los adaptadores LoRA de clasificación sobre modelos pequeños y los propios modelos base de la familia Qwen, pero no se ofrecen cifras comparables.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cribl-decision-1.0 | Base 4B + LoRA | no disponible | 77,34 % exactitud global (26 tareas) | apache-2.0 | Adaptador en Hugging Face |
-| Qwen/Qwen3.5-4B-Base | 4B | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Alternativas de clasificación/decision | no disponible | no disponible | no disponible | no disponible | no disponible |
+| cribl-decision-1.0 | 4B base + LoRA 57,6 MB | no disponible | Decisiones estructuradas tipadas | apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B-Base | 4B | no disponible | LLM generativo base | no disponible | Hugging Face |
+| Alternativas de clasificacion con LLM | no disponible | no disponible | Clasificacion generativa o embeddings | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de modelos comparables directos con el mismo enfoque de lectura estructurada sobre candidatos.
 
 ## Limitaciones y advertencias
 
-- El modelo no está pensado para generar texto libre: usarlo con generación no restringida produce resultados no representativos de su diseño.
-- Para reproducir exactamente las salidas estructuradas hay que emplear la misma implementación de scoring de candidatas, el mismo tokenizador, el mismo orden de candidatas, el mismo formato de prompt, el mismo dtype y la misma revisión del modelo.
-- No sustituye la revisión humana en decisiones críticas de seguridad, legales, médicas, financieras o de alto impacto, según advierte la propia model card.
-- No se documentan sesgos conocidos, por lo que no puede afirmarse nada al respecto con la información disponible.
-- Riesgo de alucinación: aunque el mecanismo restringe la salida a las candidatas aportadas, sigue existiendo el riesgo de asignar alta probabilidad a una opción incorrecta cuando el estado de entrada es ambiguo o está fuera de la distribución de entrenamiento.
-- Limitaciones de contexto e idioma: no disponible. No se especifica la longitud de contexto soportada ni los idiomas cubiertos por el entrenamiento.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero no se detallan condiciones adicionales del modelo base Qwen3.5-4B-Base, cuya licencia debería verificarse por separado.
-- Advertencia para producción: al ser un adaptador que depende de una revisión concreta del modelo base, actualizar el modelo base sin fijar la revisión puede romper la compatibilidad de la lectura estructurada.
-- El repositorio registra 0 descargas y 2 me gusta en el momento de la consulta, lo que indica una adopción todavía muy baja y poca validación externa.
+- El formato de prompt es estricto: desviarse de la plantilla documentada degrada la precision de forma significativa.
+- El modelo no genera texto; solo devuelve distribuciones sobre los candidatos suministrados, por lo que no sirve para tareas generativas.
+- Maximo de 255 candidatos por pregunta.
+- La lectura se realiza en el token `(`; un tokenizador distinto al esperado puede invalidar el readout.
+- Riesgo de calibracion deficiente fuera de la distribucion de las 26 tareas evaluadas; la precision global del 77,34 % implica un margen de error no despreciable en produccion.
+- No se documentan sesgos conocidos ni evaluaciones de robustez multilingue; los idiomas soportados no estan disponibles.
+- Licencia apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-4B-Base, que no se detalla en la informacion disponible.
+- La integracion requiere atencion a versiones de transformers y peft; la eleccion incorrecta de clase de modelo ignora el adaptador sin error visible.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/cribl-ai/cribl-decision-1.0
+- Hugging Face: https://huggingface.co/cribl-ai/cribl-decision-1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Cribl (empresa): https://cribl.io/
-- Cribl AI: https://cribl.io/products/cribl-ai/
-- Cribl AI en documentacion: https://docs.cribl.io/copilot/
-- Anuncio de Cribl Detect: https://www.publicnow.com/view/C6E1A245A7C1B78440A5A5CE6E65E87E057971FF
-- Cobertura de Cribl Detect: https://www.sourcesecurity.com/news/cribl-detect-ai-siem-modern-security-co-1713267193-ga.1790769218.html
+- Script de ejemplo: https://huggingface.co/cribl-ai/cribl-decision-1.0/blob/main/example_readout.py

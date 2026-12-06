@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "oytunistrator/sarkuteri-llm · Hugging Face",
-      "url": "https://huggingface.co/oytunistrator/sarkuteri-llm",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

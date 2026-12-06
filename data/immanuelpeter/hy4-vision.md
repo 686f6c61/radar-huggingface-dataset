@@ -2,82 +2,87 @@
 
 ## Resumen
 
-Hy4-Vision es un extractor de características visuales derivado de Tencent Hy4, un modelo multimodal desarrollado por Tencent. Este repositorio, publicado por el usuario immanuelpeter, contiene únicamente la torre de visión (vision tower) y el proyector (projector) del modelo original en precisión BF16, eliminando por completo el modelo de lenguaje. El resultado es un componente de 1.235.126.784 parámetros (aproximadamente 1,24 mil millones) orientado exclusivamente a la extracción de características de imágenes congeladas (frozen-feature probing).
+Hy4-Vision es un extractor de características visuales derivado de Tencent Hy4, un modelo multimodal desarrollado por Tencent. Este repositorio, publicado por el usuario immanuelpeter, no contiene el modelo completo, sino únicamente la torre de visión (vision tower) y el proyector (projector) extraídos del modelo original, empaquetados como un módulo autónomo para transformers. El problema que resuelve es el de aislar y reutilizar el codificador visual de Hy4 sin necesidad de cargar el modelo multimodal completo, lo que facilita su integración en pipelines de visión por computador o en arquitecturas propias.
 
-El modelo resuelve un problema concreto: permitir a investigadores y desarrolladores reutilizar el codificador visual de Hy4 de forma aislada, sin cargar el coste computacional y de memoria del modelo lingüístico completo. Se distribuye con la etiqueta de pipeline `image-feature-extraction` y requiere `trust_remote_code=True` para su carga mediante `AutoModel`, ya que emplea código personalizado.
+El modelo tiene 1.235.126.784 parámetros (unos 1,23 mil millones) y un tamaño de repositorio de 2,5 GB en formato safetensors. La torre consta de 40 bloques con dimensión oculta de 1536, MLP de 6144, 16 cabezas de atención, parches de 16x16 y posiciones absolutas aprendidas de 128x128. El proyector utiliza RMSNorm seguido de dos convoluciones 2D que reducen la resolución espacial y elevan la dimensión a 6144.
 
-La relevancia de esta ficha radica en su carácter de componente especializado: no es un modelo generativo ni conversacional, sino una pieza de infraestructura para pipelines de visión por computador, sistemas de recuperación multimodal o experimentos de representación visual. La información pública disponible es muy limitada (cero descargas y cero likes en el momento de la consulta), y la model card se centra en detalles de uso técnico más que en resultados de evaluación.
+Es relevante ahora porque permite a desarrolladores e investigadores reutilizar un componente visual de un modelo de frontera bajo la licencia Tencent Hy, con verificación de paridad tensor a tensor frente al modelo padre, y con código de modelado autónomo que no requiere descargar los pesos completos de Hy4.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Torre de visión (vision tower) de 40 bloques con proyector convolucional, extraída de Tencent Hy4 |
-| Parámetros totales | 1.235.126.784 (1,24 mil millones) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de extracción de características, no generativo) |
-| Tipos de cuantización | No disponible (pesos publicados en BF16) |
-| Idiomas soportados | No disponible (componente visual, sin capacidades lingüísticas) |
-| Licencia | Tencent Hy License 1.0 (`tencent-hy-license`) |
-| Formato de pesos | safetensors |
+| Arquitectura | Vision transformer (torre de 40 bloques) con proyector convolucional |
+| Parametros totales | 1.235.126.784 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (es un modelo de visión; a 512 px produce 1024 tokens de torre, 256 tokens fusionados y 256 tokens proyectados) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | No disponible (modelo de visión, sin capacidades lingüísticas propias) |
+| Licencia | Tencent Hy License, Version 1.0 (código MIT) |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la torre de visión de Tencent Hy4, compuesta por 40 bloques (blocks) que procesan imágenes RGB de 512×512 píxeles normalizadas con media y desviación estándar de 0,5. La torre produce una rejilla raster de 32×32 con una anchura (width) de 1536. A continuación, un proyector convolucional genera rejillas de 16×16 con una anchura de 6144. El repositorio preserva los 649 tensores de visión del modelo original y elimina el modelo de lenguaje.
+La arquitectura es una torre de visión tipo transformer con 40 bloques, dimensión oculta de 1536, MLP de 6144 y 16 cabezas de atención. Usa activación GELU, parches de 16x16 y posiciones absolutas aprendidas de 128x128. A una resolución de 512 px genera 1024 tokens de torre de dimensión 1536, que tras un proceso de fusión (merge) se convierten en 256 tokens de dimensión 6144. El proyector aplica RMSNorm, una `Conv2d(1536, 6144, 2, stride 2)` con GELU y una `Conv2d(6144, 6144, 1)`, produciendo 256 tokens proyectados de dimensión 6144.
 
-El diseño incluye dos etapas de salida diferenciadas: la etapa `merged`, que agrupa vecindades 2×2 normalizadas con RMS, y la etapa `projected`, que emite la salida de la convolución sin delimitadores de fila. El modelo permite solicitar salidas de la torre a profundidades de bloque concretas (indexadas desde uno), lo que facilita el análisis por capas. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que este repositorio es una extracción de pesos de un modelo base y no documenta su proceso de entrenamiento.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si hubo fases de RLHF o DPO, ya que este repositorio solo empaqueta los pesos ya entrenados por Tencent. La innovación técnica destacable es la verificación de paridad: el autor comprueba los 649 tensores (643 de la torre y 6 del proyector) contra el modelo padre fijado mediante `torch.equal`, y compara las salidas forward con la referencia `hy_v4_vl` de Transformers. El script de exportación lee por rangos los tensores `vit.*` del padre y escribe los tensores BF16 originales.
 
 ## Capacidades
 
-- Extracción de características visuales a partir de imágenes RGB de 512×512 normalizadas.
-- Salida de características de la torre a profundidades de bloque seleccionables (una-indexadas).
-- Generación de características `merged` mediante agrupación de vecindades 2×2 normalizadas con RMS.
-- Generación de características `projected` a partir de la salida convolucional.
-- Soporte de procesamiento por lotes (batch) de tensores RGB.
-- Carga mediante `AutoModel.from_pretrained` con `trust_remote_code=True`.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni capacidades multilingües, al haberse eliminado el modelo de lenguaje.
+- Extracción de características visuales a partir de imágenes, devolviendo tokens de torre (1536-d), tokens fusionados (6144-d) y tokens proyectados (6144-d).
+- Codificación de imágenes a resolución configurable; a 512 px produce 1024 tokens de torre.
+- Integración con `AutoModel.from_pretrained(..., trust_remote_code=True)` mediante el archivo `modeling_hy4.py`.
+- Uso como componente visual en arquitecturas multimodales propias que necesiten un codificador de imagen compatible con el espacio latente de Hy4.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso por sí mismo.
+- No tiene capacidades multilingües ni de audio.
 
 ## Casos de uso
 
-- Investigación en representaciones visuales: el modelo permite extraer características congeladas de imágenes para entrenar clasificadores lineales o sondas (probes) sobre ellas, evaluando la calidad de las representaciones del codificador visual de Hy4 sin cargar el modelo completo.
-- Recuperación de imágenes (image retrieval): las características `projected` de 16×16 con anchura 6144 pueden indexarse en bases vectoriales para búsqueda por similitud entre imágenes.
-- Sistemas de búsqueda multimodal: combinando estas características visuales con un codificador de texto independiente, se pueden construir pipelines de búsqueda texto-a-imagen o imagen-a-texto.
-- Detección y segmentación con cabezas ligeras: las rejillas de 32×32 (torre) y 16×16 (proyector) sirven como entrada a cabezas de detección o segmentación entrenadas de forma específica.
-- Análisis por capas: la posibilidad de solicitar salidas a distintas profundidades de bloque permite estudiar cómo evoluciona la representación visual a lo largo de la red.
-- Clasificación de imágenes con bajo coste de ajuste: al congelar el extractor y entrenar solo una cabeza de clasificación, se reduce drásticamente el coste de entrenamiento frente a un fine-tuning completo.
-- Preprocesamiento en pipelines de visión industrial: extracción de características para control de calidad o inspección visual, donde se requiere un codificador fijo y reproducible.
+- Extracción de embeddings visuales para sistemas de búsqueda y recuperación de imágenes: el modelo produce 256 tokens proyectados de 6144-d que pueden indexarse en bases vectoriales para búsqueda semántica.
+- Componente visual en pipelines multimodales propios: al aislar la torre y el proyector de Hy4, un equipo puede conectar un decodificador de lenguaje propio al espacio latente de 6144-d sin cargar el modelo completo.
+- Clasificación y etiquetado de imágenes por transferencia: los tokens fusionados de 6144-d sirven como entrada a cabezas de clasificación ligeras entrenadas sobre características congeladas.
+- Preprocesado en sistemas de visión para robótica o conducción: la codificación de imágenes a 512 px en 1024 tokens permite alimentar módulos de percepción con representaciones compactas.
+- Investigación en alineación de espacios latentes: la paridad verificada con el modelo padre permite estudiar cómo se comporta la torre visual de Hy4 de forma aislada frente a la referencia completa.
+- Prototipado rápido de aplicaciones de visión sin infraestructura para el modelo multimodal completo: al pesar 2,5 GB en BF16, puede cargarse en una sola GPU consumer para experimentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de 1,24 mil millones de parámetros en BF16, los pesos ocupan aproximadamente 2,5 GB (coincide con el tamaño del repositorio). La VRAM adicional depende del tamaño del lote y de las activaciones intermedias.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para lotes pequeños; para lotes grandes o procesamiento por lotes de imágenes de 512×512, se recomienda una GPU de 16 GB o superior (RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4070, RTX 4080 y RTX 4090, siempre que el tamaño de lote se ajuste a la memoria disponible.
-- Opciones de despliegue: la model card solo documenta la carga mediante `transformers` con `AutoModel` y `trust_remote_code=True`. No se dispone de información sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI, que en general no están orientados a extractores de características visuales.
+- VRAM estimada para inferencia en BF16: aproximadamente 2,5 GB solo para pesos, más memoria para activaciones; en la práctica se recomienda al menos 6-8 GB de VRAM para imágenes a 512 px.
+- GPU recomendadas: RTX 3090, RTX 4090, A100, H100. Cabe holgadamente en cualquier GPU consumer con 8 GB o más.
+- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 y similares.
+- Opciones de despliegue: transformers con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que es un extractor de características y no un modelo generativo.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (extractores de características visuales derivados de modelos multimodales) con datos verificables de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto / resolucion | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4-Vision (este) | 1.235 M | 512 px, 1024 tokens de torre | Extraccion de caracteristicas visuales | Tencent Hy License 1.0 | Hugging Face |
+| CLIP ViT-L/14 | ~428 M (vision) | 224 px | Extraccion de caracteristicas imagen-texto | MIT | Hugging Face, ampliamente disponible |
+| SigLIP ViT-SO400M | ~878 M | 384 px | Extraccion de caracteristicas imagen-texto | Apache 2.0 | Hugging Face |
+| DINOv2 ViT-L/14 | ~300 M | 518 px | Extraccion de caracteristicas visuales auto-supervisadas | Apache 2.0 | Hugging Face |
+
+La comparación es aproximada: Hy4-Vision es una torre visual sin cabecera de texto, por lo que no compite directamente con CLIP o SigLIP en tareas imagen-texto, sino como codificador visual puro. Su ventaja es la compatibilidad con el espacio latente de Hy4; su desventaja es la licencia restrictiva y la falta de benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto ni mantiene conversaciones: es exclusivamente un extractor de características visuales.
-- No se dispone de información sobre sesgos del codificador visual subyacente; pueden existir sesgos heredados de los datos de entrenamiento originales de Tencent Hy4.
-- El riesgo de alucinación no aplica en el sentido generativo, pero las características extraídas pueden no ser representativas para dominios alejados de los datos de entrenamiento originales.
-- La licencia Tencent Hy License 1.0 impone restricciones que deben revisarse antes de cualquier uso comercial; no se trata de una licencia permisiva estándar (Apache 2.0 o MIT).
-- El repositorio tiene cero descargas y cero likes, y fue creado y actualizado el mismo día, lo que indica que no ha sido validado por la comunidad.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor del repositorio; debe auditarse antes de su uso en producción.
-- La entrada debe ser estrictamente RGB de 512×512 normalizada con media y desviación estándar de 0,5; otras resoluciones o normalizaciones pueden degradar las características.
-- No hay información sobre idiomas, ya que el componente lingüístico fue eliminado.
+- Licencia Tencent Hy License 1.0: la sección 10 añade términos específicos para grandes empresas de Model-as-a-Service, lo que puede restringir el uso comercial a escala. Revisar el archivo LICENSE antes de producción.
+- El código es MIT, pero los pesos están sujetos a la licencia Tencent Hy; la atribución se detalla en NOTICE.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni agentes.
+- No se han publicado benchmarks de rendimiento; no hay evidencia pública de calidad frente a alternativas como CLIP o DINOv2.
+- Riesgo de sesgos heredados del entrenamiento original de Hy4, no documentados en este repositorio.
+- Solo se ha verificado la paridad numérica con el modelo padre; no se documentan evaluaciones downstream.
+- El repositorio tiene muy pocas descargas (100) y cero likes, por lo que la validación comunitaria es mínima.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; auditar `modeling_hy4.py` antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/immanuelpeter/Hy4-Vision
 - Modelo base Tencent Hy4: https://huggingface.co/tencent/Hy4
-- Revisión específica del modelo base referenciada: https://huggingface.co/tencent/Hy4/tree/c10c0de5b6f850703fb0a90e65d1c32b558b9167
-- Licencia (referenciada en el repositorio): LICENSE
-- Atribución y cambios (referenciado en el repositorio): NOTICE
+- Script de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/hy4.py
+- Script de exportación: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/hy4.py
+- Referencia `hy_v4_vl` en Transformers: https://github.com/huggingface/transformers/commit/1031277cef60200fda98628e9adc8fb15f0e1549

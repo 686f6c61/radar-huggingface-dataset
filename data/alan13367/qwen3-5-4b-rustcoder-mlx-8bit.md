@@ -2,107 +2,115 @@
 
 ## Resumen
 
-Qwen3.5-4B-RustCoder-MLX-8bit es un ajuste fino del modelo Qwen3.5-4B de Alibaba Qwen, especializado en la generacion de codigo Rust que compile, supere tests ocultos y pase el linter clippy. Lo publica el usuario alan13367 en Hugging Face y se distribuye como checkpoint MLX cuantizado a 8 bits (group size 64), con el adaptador LoRA fusionado en los pesos de mlx-community/Qwen3.5-4B-MLX-8bit. Esta pensado para ejecutarse en Apple Silicon mediante la libreria MLX y mlx-vlm.
+Qwen3.5-4B-RustCoder-MLX-8bit es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-4B, desarrollado por el usuario alan13367, especializado en la generacion de codigo Rust que compila, pasa tests y cumple con clippy (el linter oficial de Rust). Se distribuye como checkpoint en formato MLX de 8 bits, pensado para ejecutarse en Apple Silicon, y conserva el modo de razonamiento (thinking mode) del modelo base, asi como la torre de vision del mismo. Su proposito es mejorar la fiabilidad del codigo Rust generado respecto al modelo base, manteniendo al mismo tiempo las capacidades generales de este.
 
-El modelo parte de una arquitectura Qwen3.5 con 4.539.265.536 parametros totales (aproximadamente 4,5B) y conserva el modo thinking del modelo base, asi como la torre de vision original sin entrenar. El entrenamiento se realizo mediante LoRA SFT sobre las ultimas 16 capas del decoder, con un total de 739 muestras y 784k tokens entrenados en 402 pasos, filtrando cada respuesta con una compuerta que compila el codigo, ejecuta tests ocultos y aplica lint.
+El modelo tiene 4.539.265.536 parametros totales y hereda la arquitectura Qwen3.5 del modelo base (no se detalla en la informacion disponible si es densa o MoE). La version 2, publicada el 2026-11-20, es una fusion ponderada de dos fine-tunes LoRA y mejora en 3,2 puntos porcentuales la tasa de exito de la primera version. La licencia es Apache 2.0, lo que permite uso comercial.
 
-Su relevancia radica en que demuestra una mejora medible y acotada sobre el modelo base en una tarea dificil (Rust) con un presupuesto de entrenamiento muy reducido, manteniendo ademas las capacidades generales casi intactas (KL de 0,026 nats/token y 94,2% de acuerdo top-1 respecto al base en texto general). Es un caso practico de ajuste fino con datos generados por el propio modelo y trazas de profesor filtradas.
+La relevancia de este modelo radica en su enfoque de entrenamiento con verificacion: cada respuesta de entrenamiento fue validada por un sistema que compila el codigo, ejecuta tests ocultos y aplica lint, descartando las respuestas que fallaban. Ademas, el autor documenta con detalle el rendimiento con y sin compilador en el bucle, lo que lo convierte en un caso de estudio util para quienes trabajan con generacion de codigo verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5, con torre de vision del base) |
+| Arquitectura | Qwen3.5 (transformer multimodal con torre de vision; no se especifica si es densa o MoE) |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits, group size 64 (MLX); existe version bf16 safetensors en alan13367/Qwen3.5-4B-RustCoder |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | 8 bits (MLX); existen versiones bf16 safetensors y GGUF en otros repositorios del mismo autor |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX 8-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3.5, con 4,54B parametros, que conserva el layout del base, incluida la torre de vision (no entrenada). El checkpoint distribuido aqui es la version MLX a 8 bits con group size 64, obtenida al fusionar el adaptador LoRA en los pesos de mlx-community/Qwen3.5-4B-MLX-8bit. El ajuste fino se realizo con LoRA SFT durante una epoca, rango 16, alpha 32, dropout 0,05, aplicado sobre las ultimas 16 capas del decoder, con learning rate 1e-4, batches de hasta 4096 tokens y un total de 402 pasos. La perdida de validacion fue 0,411.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con torre de vision (pipeline image-text-to-text) y modo de razonamiento. El fine-tune se realizo mediante dos LoRA de rango 16, alpha 32 y dropout 0,05, aplicadas sobre las ultimas 16 capas del decodificador, con una epoca a tasa de aprendizaje 1e-4 y lotes de hasta 4096 tokens. Ambas LoRA se fusionaron por peso: 0,7 veces la actualizacion de la primera mas 0,3 veces la de la segunda, con un merge exacto (las dos actualizaciones de bajo rango se concatenan, rango 32 en total) y sin entrenamiento adicional.
 
-El dataset de entrenamiento (739 muestras, 784k tokens) se compone mayoritariamente de datos generados y filtrados por una compuerta automatica: 238 intentos propios del modelo base que pasaron tests ocultos y lint, 277 autorreparaciones (el modelo corrige sus propios fallos a partir de la salida del compilador o de los tests), 175 trazas de profesor procedentes de DeepSeek V4.1 Flash (159 de ellas reparan intentos fallidos del 4B, filtradas por longitud y estilo) y 88 muestras de replay con prompts generales no relacionados con Rust para preservar capacidades. La perdida cubre solo la respuesta final; en los registros de reparacion, el intento fallido y el feedback son contexto, no objetivos de entrenamiento. Los experimentos del autor muestran que el modelo aprende mejor de su propio estilo: soluciones de referencia con razonamiento escrito por el modelo empeoraron el resultado (easy 41,4% a 26,7%), y las trazas de profesor sin filtrar tambien lo degradaron (easy 34,5%) por ensenar razonamiento excesivamente dubitativo.
+El primer fine-tune uso 739 muestras y 784k tokens: 238 intentos exitosos del propio modelo base en las tareas de entrenamiento, 277 autorreparaciones (el modelo corrigiendo su propio intento fallido a partir de la salida del compilador o de los tests) y 175 trazas exitosas de DeepSeek V4.1 Flash, conservadas solo cuando coincidian con las del modelo de 4B. Como replay se usaron respuestas del propio modelo base a prompts generales no relacionados con Rust. La innovacion clave es el gate de verificacion: cada respuesta de entrenamiento fue compilada, testeada con tests ocultos y pasada por lint, y las que fallaban se descartaron.
 
 ## Capacidades
 
-- Generacion de codigo Rust: funciones, correccion de errores de compilacion (E0308, E0277, E0599), refactorizacion, escritura de tests y tareas en dominios nuevos.
-- Modo thinking activable (enable_thinking), heredado del modelo base.
-- Razonamiento multi-paso dentro del bloque de pensamiento, con respuestas finales separadas.
-- Reparacion iterativa de codigo a partir de la salida del compilador o de los tests.
-- Generacion de texto general y respuesta conversacional (pipeline text-generation, etiqueta conversational).
-- Capacidades multilingues limitadas al ingles segun la model card.
-- Torre de vision presente en la arquitectura, aunque no entrenada ni evaluada en este ajuste.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generacion de codigo Rust que compila, pasa tests y es clippy-clean, incluyendo tareas de dificultad alta.
+- Reparacion de codigo: autorreparacion a partir de errores de compilador o de tests.
+- Refactorizacion y escritura de tests (tier Quality), con requisito de lint limpio.
+- Modo de razonamiento (thinking mode) activable mediante `enable_thinking=True`.
+- Capacidades multimodales heredadas del modelo base (torre de vision, pipeline image-text-to-text).
+- Capacidades generales de texto, matematicas y conocimiento conservadas respecto al base (ver benchmarks).
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codificacion Rust en local sobre Apple Silicon: el checkpoint MLX 8 bits permite ejecutar el modelo en un Mac con memoria unificada suficiente, sin GPU dedicada, usando mlx-vlm con modo thinking activado y limite de 4096 tokens.
-- Reparacion de errores de compilacion en bucle: dado el codigo fallido y la salida de rustc como siguiente turno del usuario, el modelo corrige una parte de sus fallos (autorreparaciones entrenadas con este formato); encaja en un pipeline que itere compilar, pasar el error y regenerar.
-- Generacion de tests unitarios: el tier Quality del entrenamiento incluye escritura de tests; el modelo puede proponer casos de prueba para funciones Rust existentes, que luego se validan con cargo test.
-- Refactorizacion con lint limpio: el modelo fue entrenado para que las refactorizaciones pasen clippy; util en tareas de limpieza de codigo donde se exige que el resultado no introduzca warnings.
-- Prototipado de funciones pequenas y medianas: con un pass rate agrupado del 22,9% en el tier Dev y 51,7% en Easy, es adecuado para generar borradores que un desarrollador revisa y corrige, no para generacion autonoma sin supervision.
-- Filtrado y generacion de datos de entrenamiento para Rust: el propio flujo del autor (compuerta de compilacion, tests y lint) puede reutilizarse para producir datasets de codigo verificados a partir de las salidas del modelo.
-- Experimentacion academica con LoRA SFT y datos autogenerados: el modelo documenta de forma detallada el efecto de distintas fuentes de datos (intentos propios, autorreparaciones, trazas de profesor filtradas), lo que lo convierte en una referencia para estudiar tecnicas de ajuste con presupuesto reducido.
+- Generacion de funciones Rust en produccion: el modelo puede escribir funciones como `median` con firmas concretas y verificar el resultado con el compilador antes de integrarlo en un pipeline de CI/CD, gracias a su tasa de exito del 53% en tareas faciles y del 81,2% cuando se reintenta con los errores del compilador.
+- Reparacion automatica de errores de compilacion: dado un fallo de `cargo build` o de tests, el modelo puede generar un parche a partir de la salida del compilador, ya que fue entrenado con 277 ejemplos de autorreparacion.
+- Refactorizacion con lint limpio: en tareas de refactorizacion donde se exige que el resultado pase clippy, el modelo alcanza un 15,9% en primera respuesta y un 33,1% con compilador en el bucle, lo que lo hace util como asistente de refactorizacion supervisada.
+- Generacion de tests unitarios: el modelo puede escribir modulos `#[cfg(test)]` a partir de la descripcion de la tarea, capacidad que el autor usa incluso para rankear sus propias respuestas (84,5% en tareas faciles con 8 intentos).
+- Asistente de codigo en local para desarrolladores con Mac: al ser un checkpoint MLX de 8 bits, se puede ejecutar en Apple Silicon sin GPU dedicada, lo que permite un flujo de trabajo offline para tareas de Rust.
+- Prototipado de dominios nuevos en Rust: el tier Quality incluye dominios nuevos, por lo que el modelo sirve para explorar APIs y patrones poco comunes siempre que se valide con el compilador.
+- Evaluacion de pipelines de generacion verificada: dado que el autor publica resultados con y sin compilador en el bucle, el modelo es un banco de pruebas realista para medir el impacto de la verificacion en la calidad final.
 
 ## Benchmarks y rendimiento
 
-Pass rate (proporcion de respuestas cuyo codigo pasa los tests ocultos de la tarea; 4 muestras por tarea, thinking activado, sin system prompt; los tiers de test nunca se usaron en entrenamiento):
+Tasa de exito (pass rate): proporcion de respuestas cuyo codigo pasa los tests ocultos de la tarea. Cada tarea se muestreo 4 veces en cada una de dos ejecuciones, con thinking activado y sin system prompt. Los tiers de test nunca se usaron en entrenamiento.
 
-| Pass rate | Easy (29 tareas) | Hard (40) | Quality (29) | Dev (82) |
-|---|---|---|---|---|
-| Qwen3.5-4B (8-bit) | 41,4% | 7,5% | 8,6% | 20,7% |
-| Qwen3.5-4B-RustCoder | 51,7% | 8,8% | 17,2% | 22,9% |
+| Pass rate | Easy (29 tareas) | Hard (40) | Quality (29) | Dev (82) | All (180) |
+|---|---|---|---|---|---|
+| Qwen3.5-4B (8-bit) | 43,5% | 6,9% | 8,6% | 20,1% | 19,1% |
+| Qwen3.5-4B-RustCoder v2 | 53,0% | 8,1% | 15,9% | 23,6% | 23,7% |
 
-Agregado sobre las 180 tareas: +4,3 puntos sobre el base (IC 95% +0,6 a +8,2) y +0,046 de recompensa graduada (IC +0,012 a +0,081). Al menos 1 de los 4 intentos pasa en el 82,8% de las tareas Easy y en el 22,5% de las Hard. El autor advierte que los tiers son pequenos: un solo tier solo detecta ganancias de unos 9 puntos (Hard, Quality) o 14 puntos (Easy), por lo que solo la ganancia agregada queda establecida.
+Mejora sobre el base: +4,6 puntos en las 180 tareas (IC 95%: +1,8 a +7,4); 52 tareas mejoraron y 25 empeoraron. Sobre la primera version: +3,2 puntos (IC 95%: +1,0 a +5,3). El tier Quality (+7,3; IC +1,3 a +14,2) es la mejora mas clara; Easy (+9,5) probablemente real; Hard (+1,2) no se movio. Al menos 1 de cada 4 intentos pasa en el 86% de las tareas faciles y en el 21% de las dificiles.
+
+Con compilador en el bucle (los tests ocultos solo califican la respuesta conservada):
+
+| Configuracion | Easy | Hard | Quality | Dev | All |
+|---|---|---|---|---|---|
+| Primera respuesta | 53,0% | 8,1% | 15,9% | 23,6% | 23,7% |
+| 4 respuestas, conservar una que compile y sea clippy-clean, hasta dos reintentos con errores del compilador | 81,2% | 22,4% | 33,1% | 34,0% | 38,9% |
+| Igual con 8 respuestas, rankeadas por tests que el modelo escribe | 84,5% | 26,2% | 36,0% | 39,0% | 43,0% |
 
 Capacidad general frente al base (subconjuntos de cada benchmark):
 
 | | MMLU (200) | ARC-Challenge (150) | GSM8K (100) | HellaSwag (150) |
 |---|---|---|---|---|
-| Qwen3.5-4B (8-bit) | 69,5% | 89,3% | 92,0% | 80,7% |
-| Qwen3.5-4B-RustCoder | 69,0% | 90,0% | 92,0% | 82,0% |
+| Qwen3.5-4B (8-bit) | 69,5% | 89,3% | 91,0% | 80,7% |
+| Qwen3.5-4B-RustCoder v2 | 69,5% | 90,0% | 94,0% | 80,7% |
 
-En texto general, la distribucion de tokens se mantiene cercana al base: KL de 0,026 nats/token y 94,2% de acuerdo top-1.
+En texto general, la distribucion de tokens se mantiene cercana al base: KL 0,024 nats/token y 94,3% de acuerdo top-1.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 5,2 GB en 8 bits; se necesita memoria unificada suficiente para cargar el checkpoint completo mas la cache KV durante la generacion.
-- Plataforma objetivo: Apple Silicon (MLX); el autor indica mlx-vlm como via de ejecucion.
-- GPU dedicadas (A100, H100, RTX 4090): no se documenta soporte en la informacion disponible; para transformers y herramientas no MLX el autor remite a la version bf16 alan13367/Qwen3.5-4B-RustCoder.
-- Opciones de despliegue: mlx-vlm (comando python -m mlx_vlm.generate o API de Python load/generate); vLLM, llama.cpp, Ollama y TGI no se mencionan en la informacion disponible.
-- Parametros recomendados de generacion: temperatura 0,6, top-p 0,95, top-k 20, max-tokens 4096, thinking activado y sin system prompt.
-- Latencia y throughput: no disponibles. Como referencia de longitud, las respuestas que terminan consumen una mediana de unos 1,2k tokens.
+- VRAM estimada: el checkpoint MLX de 8 bits ocupa aproximadamente 10,3 GB en disco (tamano del repo), por lo que la memoria unificada necesaria ronda esa cifra mas el overhead de inferencia.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (el formato MLX esta pensado para chips M-series); no se documentan requisitos para GPU NVIDIA.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con al menos unos 16 GB de memoria unificada; no se especifica compatibilidad con RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: mlx-vlm (recomendado por el autor); existen versiones bf16 safetensors para transformers y GGUF para llama.cpp en repositorios hermanos del mismo autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Se recomienda limitar la salida a unos 4096 tokens; las respuestas medias ocupan entre 1,2k (tareas faciles) y 1,8k tokens (dificiles).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pass rate Rust (agregado) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Pass rate Rust (All) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-RustCoder-MLX-8bit | 4,54B | no disponible | +4,3 pts sobre el base (180 tareas) | apache-2.0 | safetensors MLX 8-bit |
-| Qwen3.5-4B (8-bit) | no disponible | no disponible | referencia base | no disponible | MLX 8-bit |
-| alan13367/Qwen3.5-4B-RustCoder (bf16) | no disponible | no disponible | mismo ajuste, sin cuantizar | apache-2.0 | safetensors bf16 |
+| Qwen3.5-4B-RustCoder-MLX-8bit v2 | 4,54B | no disponible | 23,7% (38,9% con compilador) | apache-2.0 | Hugging Face (MLX 8-bit) |
+| Qwen3.5-4B (base, 8-bit) | 4,54B | no disponible | 19,1% | apache-2.0 | Hugging Face |
+| Qwen3.5-4B-RustCoder v1 (primera version) | 4,54B | no disponible | 20,5% (calculado: 23,7 - 3,2) | apache-2.0 | Hugging Face (revision 225e85b) |
+| DeepSeek V4.1 Flash | no disponible | no disponible | no disponible (solo usado como fuente de trazas de entrenamiento) | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de otros modelos comparables de la misma categoria (por ejemplo, otros ajustes de codigo Rust de ~4B), por lo que la comparativa se limita al modelo base y a la version bf16 del mismo ajuste.
+No se dispone de datos de benchmarks de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de 4B y Rust es dificil para el: aproximadamente la mitad de sus respuestas del base y del ajuste previo no compilan, con errores tipicos de tipos, trait bounds y metodos (E0308, E0277, E0599).
-- Las tareas multiparte dificiles rara vez pasan (tier Hard 8,8%); funciona mucho mejor con el compilador en el bucle, ya que corrige parte de sus fallos dados los errores, y el mejor de 4 intentos pasa con mucha mas frecuencia que uno solo.
-- Sobrerrazona en ocasiones: conviene limitar la salida a unos 4096 tokens y remuestrear cuando una respuesta se queda atascada; un intento que llega al limite suele estar en un bucle de razonamiento.
-- Solo se entreno la parte de texto; la torre de vision es la del base, sin cambios y sin probar en este ajuste.
-- Idiomas: solo se declara ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible; al derivar de Qwen3.5-4B hereda los del modelo base, no evaluados aqui.
-- Riesgo de alucinacion: no se cuantifica en la model card; el filtrado por compilacion y tests reduce el riesgo en codigo, pero no en texto general.
-- Licencia apache-2.0, que permite uso comercial; conviene verificar las condiciones del modelo base Qwen3.5-4B y de mlx-community/Qwen3.5-4B-MLX-8bit antes de desplegar en produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de uso en produccion ni validacion externa de los resultados.
+- Solo soporta ingles de forma declarada; el codigo Rust es independiente del idioma, pero los prompts y explicaciones en castellano pueden degradar la calidad.
+- Riesgo de bucles de razonamiento: el autor advierte que un intento que llega al limite de 4096 tokens suele estar atascado en un bucle, por lo que conviene remuestrear en lugar de subir el limite.
+- No usar system prompt: el entrenamiento y la evaluacion se hicieron sin el, y un prompt de estilo largo provoco razonamiento desbocado en el modelo base.
+- Tasa de exito limitada sin verificacion: 23,7% en primera respuesta sobre las 180 tareas; el rendimiento realista en produccion depende de integrar el compilador en el bucle.
+- Los tiers de evaluacion son pequenos, por lo que un tier individual tiene un margen amplio; la mejora en tareas dificiles (+1,2) no es concluyente.
+- Riesgo de alucinacion en APIs y crates de Rust no vistos en entrenamiento; se recomienda validacion con compilador y tests.
+- El formato MLX limita el despliegue a Apple Silicon; para otros entornos hay que usar las versiones bf16 o GGUF del autor.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3.5-4B.
+- No se documentan sesgos especificos en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alan13367/Qwen3.5-4B-RustCoder-MLX-8bit
-- Version bf16 para transformers: https://huggingface.co/alan13367/Qwen3.5-4B-RustCoder
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Checkpoint MLX de origen: https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-8bit
-- mlx-vlm (repositorio): https://github.com/Blaizzy/mlx-vlm
+- Version bf16 safetensors: https://huggingface.co/alan13367/Qwen3.5-4B-RustCoder
+- Version GGUF para llama.cpp: https://huggingface.co/alan13367/Qwen3.5-4B-RustCoder-GGUF
+- Revision de la primera version: https://huggingface.co/alan13367/Qwen3.5-4B-RustCoder-MLX-8bit/tree/225e85b13d37eb9deeaa0cff8085ebd22d0d192f
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- mlx-vlm (libreria de inferencia): https://github.com/Blaizzy/mlx-vlm

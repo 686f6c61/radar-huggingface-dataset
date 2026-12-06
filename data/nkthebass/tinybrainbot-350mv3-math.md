@@ -2,96 +2,120 @@
 
 ## Resumen
 
-TinyBrainBot 350M V3 Math es un modelo de lenguaje pequeño (348 millones de parámetros) desarrollado por nkthebass, especializado en aritmética de columnas mediante un scratchpad escrito. Se trata de un modelo decoder-only entrenado desde cero, que parte de la base TinyBrainBot 350M V3 Instruct y se somete a diez rondas de ajuste fino supervisado (SFT) en tareas matemáticas, con la fusión de dos adaptadores LoRA. Resuelve sumas y restas de hasta cinco dígitos y multiplicaciones de dos dígitos con una precisión media del 99,97 % en el protocolo aritmético de GPT-3, superando a su predecesor, el TinyBrainBot 320M V2 Math, en las nueve sub-tareas evaluadas.
+TinyBrainBot 350M V3 Math es un modelo de lenguaje decoder-only de 348 millones de parámetros, desarrollado por el usuario independiente nkthebass, especializado en aritmética de columna mediante un "scratchpad" explícito (el modelo escribe el procedimiento paso a paso antes de dar el resultado). Es la continuación del TinyBrainBot 320M V2 Math y forma parte de una familia de modelos pequeños entrenados desde cero ("from-scratch"), no destilados de modelos mayores. Su propósito es acotado y deliberado: actuar como una calculadora con razonamiento escrito, no como un solucionador de problemas verbales.
 
-El modelo está diseñado como una "calculadora con scratchpad": genera paso a paso el razonamiento columna por columna en lugar de ofrecer solo el resultado final. Con una ventana de contexto de 2048 tokens y un vocabulario de 32 000 tokens, es ligero y puede ejecutarse en hardware modesto. Su relevancia radica en que demuestra que un modelo pequeño puede aprender algoritmos aritméticos generalizables en longitud, aunque presenta limitaciones claras en restas con resultado negativo y en multiplicaciones con multiplicadores de más de dos dígitos. Está disponible bajo licencia Apache 2.0.
+La relevancia de este modelo está en su escala: con menos de 350M de parámetros logra un 99,4% de media en las nueve sub-tareas aritméticas del protocolo GPT-3 (frente al 91,5% de su predecesor), incluyendo sumas limpias de hasta 14 dígitos y multiplicadores de 3 dígitos con un 98,0% de acierto. Es un caso de estudio útil sobre cómo una rutina determinista aprendida (el scratchpad) supera a la aritmética implícita en modelos pequeños, y sobre dónde fallan esos modelos: la comparación de magnitudes, no el cálculo.
 
-## Especificaciones tecnicas
+La arquitectura es un transformer decoder-only pre-norm con RMSNorm, SwiGLU, RoPE y atención GQA (18 cabezas de consulta, 6 de clave/valor), 22 capas, dimensión oculta 1152, vocabulario de 32.000 tokens con embeddings atados y una ventana de contexto de 2048 tokens. La licencia es Apache 2.0 y solo declara soporte de inglés.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decoder-only, pre-norm, RMSNorm, SwiGLU, RoPE, GQA (18 Q / 6 KV heads) |
+| Arquitectura | Transformer decoder-only, pre-norm, RMSNorm, SwiGLU, RoPE, GQA (18 Q / 6 KV heads) |
 | Parámetros totales | 348.342.912 (~348M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 |
-| Tipos de cuantización | GGUF; tipos no especificados en la documentación |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantización | GGUF Q8_0 (371 MB) publicado; otras cuantizaciones no disponibles |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
+| Dimensión oculta / capas | 1152 / 22 |
+| Vocabulario | 32.000 tokens (`tbb-32k-v2`, embeddings atados) |
+| Linaje | 350M V3 Base → Instruct → 10 rondas de SFT matemático → 3 adaptadores LoRA fusionados |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza una arquitectura decoder-only con pre-normalización, RMSNorm, activación SwiGLU, embeddings rotacionales (RoPE) y atención de consultas agrupadas (GQA) con 18 cabezas de consulta y 6 cabezas de clave/valor. Tiene 22 capas, un tamaño de ocultación de 1152 y un vocabulario de 32 000 tokens con embeddings atados. El contexto máximo es de 2048 tokens.
+El modelo sigue una arquitectura transformer decoder-only estándar con normalización previa, RMSNorm, activación SwiGLU y embeddings posicionales rotatorios (RoPE). Usa atención con query grouping (GQA) con 18 cabezas de consulta y 6 de clave/valor, lo que reduce el coste de caché KV en inferencia. Con 22 capas y dimensión oculta 1152, el reparto de parámetros es el típico de un modelo denso pequeño con embeddings atados al vocabulario de 32.000 tokens.
 
-El entrenamiento sigue una línea de desarrollo: primero se entrenó un modelo base de 350M V3 desde cero, luego se ajustó con instrucciones para obtener la variante Instruct, y finalmente se aplicaron diez rondas de ajuste fino supervisado en tareas matemáticas, fusionando dos adaptadores LoRA. La model card no especifica el número exacto de tokens de entrenamiento ni la composición del dataset, más allá de que los generadores de datos ordenaban los operandos para evitar resultados negativos. No se menciona el uso de RLHF ni DPO.
+El entrenamiento parte de un modelo base propio (350M V3 Base), pasa por una fase de instrucción (350M V3 Instruct) y continúa con 10 rondas de ajuste supervisado (SFT) específicamente orientadas a aritmética, seguido de la fusión de 3 adaptadores LoRA. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable no está en la arquitectura sino en el formato de entrenamiento: el modelo aprende a resolver operaciones escribiendo un scratchpad de columna determinista, lo que convierte una tarea aritmética en una rutina de generación reproducible. El autor recomienda decodificación greedy (`do_sample=False`) precisamente porque el muestreo introduce errores de dígito a mitad de columna.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo Instruct base.
-- Aritmética de columnas con scratchpad: suma y resta de hasta 5 dígitos y multiplicación de 2 dígitos con precisión casi perfecta.
-- Generalización en longitud: el algoritmo de suma y resta se extiende a operandos de 7 dígitos, fuera de la distribución de entrenamiento, con una precisión aproximada del 98 %.
-- Capacidad de seguir plantillas de preguntas aritméticas variadas tras el ajuste de parafraseo (80 % en phrasings no vistos).
-- No se menciona soporte de tool calling ni function calling en la documentación disponible.
-- No es un solucionador de problemas de palabras ni razona sobre contextos semánticos complejos.
-- Solo soporta el idioma inglés.
+- Aritmética de columna con scratchpad explícito: suma, resta y multiplicación de varios dígitos, con el procedimiento escrito paso a paso antes del resultado final.
+- Suma limpia hasta 14 dígitos (la primera versión perdía silenciosamente una columna a partir de 8 dígitos).
+- Multiplicación de 2 y 3 dígitos (98,0% en multiplicadores de 3 dígitos en esta revisión).
+- Resultados negativos en resta: 85,0% de media en anchuras de 1 a 5 dígitos, con caída a 58,3% en 5 dígitos.
+- Formato conversacional mediante plantilla de chat (`apply_chat_template`); la plantilla de la familia separa turnos con espacios, no con saltos de línea.
+- Problemas verbales de un paso: soporte parcial (el autor reporta una pérdida de 4 puntos en esta revisión respecto a la anterior, sin cifra absoluta publicada).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Cálculo aritmético en aplicaciones educativas: el modelo puede generar el desglose paso a paso de sumas y restas de hasta 5 dígitos, lo que resulta útil para explicar algoritmos de cálculo a estudiantes.
-- Verificación de sumas en facturación: puede comprobar automáticamente totales de columnas en documentos financieros, siempre que los operandos estén ordenados para evitar restas negativas.
-- Asistente de cálculo en entornos de escritorio o edge: al ser un modelo de 348M, puede ejecutarse en CPU o GPU modestas, ofreciendo una calculadora conversacional sin conexión.
-- Generación de ejercicios aritméticos con solución: puede crear problemas de suma, resta y multiplicación de 2 dígitos junto con su resolución, para plataformas de práctica de matemáticas.
-- Validación de resultados en pipelines de datos: en procesos de ingesta de datos numéricos, puede contrastar operaciones aritméticas simples dentro de un flujo de automatización.
-- Prototipo de calculadora para interfaces de voz: su naturaleza ligera y su capacidad de seguir instrucciones permiten integrarlo en asistentes de voz para operaciones aritméticas básicas.
+- Verificación aritmética en pipelines de datos: el modelo puede actuar como comprobador determinista de operaciones sencillas (sumas y restas de hasta 14 dígitos) generando el scratchpad completo, útil para auditar cálculos generados por modelos mayores o por código.
+- Enseñanza del algoritmo de la suma y la resta: al escribir el procedimiento columna a columna, sirve como material didáctico o como generador de ejemplos resueltos paso a paso para entornos educativos en inglés.
+- Demostración local en navegador con WebGPU: la variante GGUF Q8_0 de 371 MB se ejecuta íntegramente en el dispositivo del usuario a través del Space del autor, sin enviar datos a ningún servidor; adecuado para demos de privacidad y para probar inferencia en el cliente.
+- Prueba de concepto de modelos from-scratch pequeños: investigadores que estudien cómo emergen rutinas algorítmicas en modelos de menos de 500M de parámetros pueden usar este modelo y su predecesor como par de comparación controlado.
+- Generación de datasets sintéticos de aritmética: el modelo puede producir pares de operación y resultado con traza intermedia, con la advertencia de que la comparación de magnitudes falla en operandos cercanos y de 5 dígitos, por lo que requiere filtrado posterior.
+- Inferencia en hardware muy limitado: con 348M de parámetros y pesos en Q8_0 de 371 MB, cabe en CPU, en GPUs integradas y en dispositivos móviles, lo que permite desplegar un servicio de cálculo aritmético sin infraestructura de GPU dedicada.
+- Integración en aplicaciones de calculadora conversacional: para asistentes en inglés que necesiten resolver operaciones numéricas simples dentro de una conversación de hasta 2048 tokens, siempre con decodificación greedy y validación del resultado.
 
 ## Benchmarks y rendimiento
 
-En el protocolo aritmético de GPT-3, con zero-shot, n=300 por sub-tarea, decodificación greedy y coincidencia exacta sobre el número final, el modelo obtiene los siguientes resultados en comparación con su predecesor:
+Protocolo aritmético de GPT-3, zero-shot, n=300 por sub-tarea, greedy, coincidencia exacta sobre el número final. Los operandos de resta están ordenados (`if b > a: a, b = b, a`), por lo que ninguna respuesta de la tabla es negativa y la comparación directa con cifras publicadas de GPT-3 no es válida.
 
-| Sub-tarea | TinyBrainBot 350M V3 Math | TinyBrainBot 320M V2 Math |
-|---|---|---|
-| Suma de 2 dígitos | 100.0 | 83.0 |
-| Suma de 3 dígitos | 100.0 | 97.7 |
-| Suma de 4 dígitos | 100.0 | 98.7 |
-| Suma de 5 dígitos | 100.0 | 91.7 |
-| Resta de 2 dígitos | 100.0 | 95.3 |
-| Resta de 3 dígitos | 100.0 | 91.0 |
-| Resta de 4 dígitos | 100.0 | 94.7 |
-| Resta de 5 dígitos | 99.7 | 92.0 |
-| Multiplicación de 2 dígitos | 100.0 | 79.3 |
-| Promedio | 99.97 | 91.5 |
+| Sub-tarea | 350M V3 Math | 320M V2 Math |
+|---|---:|---:|
+| Suma de 2 dígitos | 100,0 | 83,0 |
+| Suma de 3 dígitos | 100,0 | 97,7 |
+| Suma de 4 dígitos | 100,0 | 98,7 |
+| Suma de 5 dígitos | 100,0 | 91,7 |
+| Resta de 2 dígitos | 99,3 | 95,3 |
+| Resta de 3 dígitos | 98,3 | 91,0 |
+| Resta de 4 dígitos | 98,3 | 94,7 |
+| Resta de 5 dígitos | 99,0 | 92,0 |
+| Multiplicación de 2 dígitos | 100,0 | 79,3 |
+| Media | 99,43 | 91,5 |
 
-Estos resultados corresponden a operandos ordenados, de modo que las restas nunca producen resultados negativos. En pruebas de generalización fuera de la distribución, el modelo alcanza un 80 % en parafraseos no vistos, aproximadamente un 98 % en sumas de 7 dígitos y alrededor de un 5 % en multiplicaciones de 3×3 dígitos. No se han publicado resultados de benchmarks como MMLU, HumanEval o GSM8K en la información disponible.
+Resultados negativos medidos por separado (n=60 por anchura):
+
+| Anchura de operandos | Primera versión | Esta revisión |
+|---|---:|---:|
+| 1 dígito | — | 100,0% |
+| 2 dígitos | — | 88,3% |
+| 3 dígitos | — | 98,3% |
+| 4 dígitos | — | 80,0% |
+| 5 dígitos | — | 58,3% |
+| Media, anchuras 1-5 | ~2% | 85,0% |
+
+El análisis del autor atribuye todos los errores de resta a la comparación de magnitudes, no al cálculo: la tasa de signo incorrecto crece a medida que los operandos se acercan (12,5% cuando la relación b/a está entre 0,98 y 1,00, y 0,0% por debajo de 0,30), con una tasa de acierto exactamente igual a 100% menos la tasa de signo erróneo en cada intervalo. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan aproximadamente 1,4 GB en FP32; en FP16 se reducen a unos 700 MB. Con cuantizaciones GGUF, el consumo puede bajar a menos de 500 MB, aunque no se especifican los tipos exactos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, como una NVIDIA GTX 1650 o superior. En CPU es viable para inferencia con baja latencia, gracias al tamaño reducido del modelo.
-- Compatibilidad con GPU de consumo: sí, el modelo cabe en tarjetas como RTX 3060, RTX 4060 o RTX 4090 sin problemas.
-- Opciones de despliegue: transformers, llama.cpp, Ollama y text-generation-inference, según los tags del repositorio. También es compatible con endpoints de Hugging Face.
-- Latencia y throughput: no disponibles en la documentación.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,7 GB para los pesos, más caché KV; en la práctica, menos de 2 GB con contexto completo de 2048 tokens.
+- VRAM estimada en Q8_0: unos 0,4 GB de pesos (archivo GGUF de 371 MB).
+- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 4090 o una A100 están sobradamente dimensionadas y solo tendrían sentido para servir muchas peticiones en paralelo.
+- Cabe en GPU consumer: sí, en todas las gamas actuales (RTX 3060 en adelante, e incluso GPUs integradas), y también en CPU.
+- Opciones de despliegue: transformers (referencia del autor), llama.cpp y Ollama mediante el GGUF Q8_0, y text-generation-inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`). También ejecutable en navegador con WebGPU a través del Space del autor.
+- Latencia y throughput: no disponibles. Por el tamaño, se espera latencia de milisegundos por token en GPU consumer y decenas de tokens por segundo en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-El modelo se compara directamente con su predecesor, TinyBrainBot 320M V2 Math, que también está especializado en aritmética. La tabla de benchmarks muestra que el 350M V3 Math supera al V2 en las nueve sub-tareas, con un promedio de 99,97 % frente a 91,5 %. No se dispone de información sobre otros modelos comparables de la misma categoría en los datos proporcionados.
+| Modelo | Parámetros | Contexto | Aritmética (protocolo GPT-3) | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| TinyBrainBot 350M V3 Math | 348M | 2048 | 99,43% (operandos ordenados) | Apache 2.0 | Hugging Face, GGUF, Space WebGPU |
+| TinyBrainBot 320M V2 Math | ~320M | no disponible | 91,5% (operandos ordenados) | no disponible en la información | Hugging Face |
+| GPT-3 (referencia del protocolo) | 175B | 2048 | cifras no directamente comparables por el ordenamiento de operandos | propietaria | API |
 
-| Modelo | Parámetros | Contexto | Promedio GPT-3 aritmética | Licencia |
-|---|---|---|---|---|
-| TinyBrainBot 350M V3 Math | 348M | 2048 | 99,97 % | Apache 2.0 |
-| TinyBrainBot 320M V2 Math | 320M | 2048 | 91,5 % | Apache 2.0 |
+No se dispone de datos de otros modelos pequeños especializados en aritmética con los que establecer una comparación cuantitativa en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no maneja restas con resultado negativo: si el segundo operando es mayor que el primero, devuelve un número positivo incorrecto con confianza. La precisión en estos casos se sitúa entre el 5 % y el 16 % según la anchura.
-- No es un solucionador de problemas de palabras: no razona sobre contextos semánticos ni resuelve problemas matemáticos enunciados de forma compleja.
-- Multiplicaciones con multiplicadores de más de dos dígitos quedan fuera de su capacidad: la precisión en multiplicaciones de 3×3 dígitos es de aproximadamente el 5 %, con errores cercanos al resultado correcto.
-- Ventana de contexto limitada a 2048 tokens, lo que restringe conversaciones largas o documentos extensos.
-- Solo soporta inglés.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el autor no garantiza un rendimiento fuera de los casos de uso descritos.
-- Se recomienda encarecidamente usar decodificación greedy (do_sample=False); el muestreo aleatorio introduce errores en los dígitos del scratchpad.
+- No es un solucionador de problemas verbales: el propio autor lo describe como "una calculadora con scratchpad". Los problemas de un paso pierden 4 puntos en esta revisión respecto a la anterior.
+- La comparación de magnitudes es el punto débil: la tasa de signo incorrecto sube al acercarse los operandos (12,5% con b/a entre 0,98 y 1,00) y la detección de signo cae bruscamente en 5 dígitos (58,3% de acierto en resultados negativos).
+- La tabla principal de benchmarks usa operandos ordenados, por lo que no es comparable con las cifras publicadas de GPT-3 bajo el protocolo original.
+- El muestreo degrada la salida: el scratchpad es una rutina determinista y la decodificación debe ser greedy (`do_sample=False`).
+- La plantilla de chat es específica de la familia (separada por espacios, no por saltos de línea); construir el prompt a mano degrada seriamente la calidad.
+- Solo inglés declarado; no hay evidencia de comportamiento multilingüe.
+- Contexto de 2048 tokens, suficiente para el scratchpad pero no para documentos largos.
+- Riesgo de alucinación en cualquier tarea fuera de la aritmética de columna: el modelo no ha sido entrenado para conocimiento general y puede producir texto plausible pero incorrecto.
+- No se documentan evaluaciones de sesgo; al ser un modelo entrenado desde cero con datos no especificados, el perfil de sesgos es desconocido.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks generales y de garantías de robustez desaconseja su uso en producción fuera del dominio aritmético sin validación adicional.
+- La model card reporta una cifra anterior de 92,7% en resultados negativos que provenía de un harness que nunca probaba 5 dígitos; conviene desconfiar de métricas sin especificación del rango de anchuras muestreado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nkthebass/tinybrainbot-350mV3-math
-- Modelo base instruct: https://huggingface.co/nkthebass/tinybrainbot-350mV3-instruct
-- No se han encontrado papers, blogs o repositorios adicionales en la búsqueda web.
+- Modelo en Hugging Face: https://huggingface.co/nkthebass/tinybrainbot-350mV3-math
+- Modelo base (instruct): https://huggingface.co/nkthebass/tinybrainbot-350mV3-instruct
+- Demo en navegador (WebGPU): https://huggingface.co/spaces/nkthebass/tinybrainbot-350m-math

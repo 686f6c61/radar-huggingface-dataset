@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 98,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,21 +41,5 @@
   "renamed_to": "Phoonnx/vits-ar_ae-emirati_female-espeak",
   "renamed_at": "2026-11-17T04:04:13.078Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ky Luu - Chief Scientist at MKS Instruments | LinkedIn",
-      "url": "https://www.linkedin.com/in/ky-luu-1b021129",
-      "snippet": "View Ky Luu’s profile on LinkedIn, a professional community of 1 billion members."
-    },
-    {
-      "title": "Ky Luu - International Medical Corps | LinkedIn",
-      "url": "https://www.linkedin.com/in/ky-luu-27199352",
-      "snippet": "View Ky Luu’s profile on LinkedIn, a professional community of 1 billion members."
-    },
-    {
-      "title": "Ky Luu - Executive Director, Disaster Resilience Leadership ... - LinkedIn",
-      "url": "https://www.linkedin.com/in/ky-luu-50792144",
-      "snippet": "View Ky Luu’s profile on LinkedIn, a professional community of 1 billion members."
-    }
-  ]
+  "sources": []
 }

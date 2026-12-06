@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "urakozz/flint-40B-A2.5B-W4A16-g64-AutoRound-GPTQ · Hugging Face",
-      "url": "https://huggingface.co/urakozz/flint-40B-A2.5B-W4A16-g64-AutoRound-GPTQ",
-      "snippet": "Instructions to use urakozz/flint-40B-A2.5B-W4A16-g64-AutoRound-GPTQ with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Flint 40B A2.5B | AI Model | There&#x27;s An AI For That",
-      "url": "https://theresanaiforthat.com/model/flint-40b-a2-5b/",
-      "snippet": "Flint is a 40B-parameter mixture-of-experts coding model from Recursive that activates only 2.5B parameters per token. Built for fast agentic coding on local hardware, it supports context windows up to 512K tokens and runs at over 125 tokens per second on an M4 Pro MacBook Pro. Released with open weights under Apache 2.0."
-    },
-    {
-      "title": "Recursive Flint 40B-A2.5B: The Fast Local Coding Model",
-      "url": "https://www.orcarouter.ai/blog/flint-40b-a2-5b-local-coding",
-      "snippet": "The number that decides whether Recursive Flint 40B-A2.5B is worth your disk space is not 54.9%. It is 2.5. Recursive&#x27;s first open-weight coding model carries 39.8 billion parameters and wakes up roughly 2.5 billion of them for each token it writes, and almost every other decision in the release — the attention layout, the quantisation recipe, the custom Metal kernel, the inference engine ..."
-    },
-    {
-      "title": "Makdok/Flint-40B-A2.5B-24GB-128k-GGUF · Hugging Face",
-      "url": "https://huggingface.co/Makdok/Flint-40B-A2.5B-24GB-128k-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Recursive Flint: 40B Local Coding Model, Specs and Scores - cellcog.ai",
-      "url": "https://cellcog.ai/blog/recursive-flint/",
-      "snippet": "Recursive&#x27;s Flint is an open-weight 40B coding model with 2.5B active per token, built to run on a laptop. Specs, reported scores, speed and license."
-    }
-  ]
+  "sources": []
 }

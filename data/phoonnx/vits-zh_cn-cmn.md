@@ -2,55 +2,55 @@
 
 ## Resumen
 
-vits-zh_cn-cmn es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria de inferencia ONNX homonima. El modelo original procede de BricksDisplay, concretamente de la variante ONNX del repositorio BricksDisplay/vits-cmn, y ha sido reempaquetado para integrarse en el ecosistema phoonnx, que lo ejecuta tanto en Python como en el asistente de voz OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+vits-zh_cn-cmn es un modelo de sintesis de voz (text-to-speech) en formato ONNX basado en la arquitectura VITS, empaquetado por Phoonnx para su uso con su libreria de inferencia TTS sobre ONNX. El modelo original procede de BricksDisplay (repositorio BricksDisplay/vits-cmn/onnx) y Phoonnx lo redistribuye listo para consumir mediante su gestor de voces, sin necesidad de conversion adicional. Esta orientado a la sintesis de mandarin (zh-CN) a partir de texto en caracteres o pinyin.
 
-El modelo sintetiza voz en chino mandarin (zh-CN) a partir de texto en caracteres o en pinyin, y se distribuye en formato ONNX con un tamano de repositorio de aproximadamente 0,1 GB. La licencia declarada es Apache 2.0, lo que permite uso comercial sin restricciones adicionales mas alla de las obligaciones de atribucion propias de dicha licencia.
+El modelo resuelve el problema de disponer de un TTS ligero, ejecutable en CPU y con pesos ya exportados a ONNX, lo que simplifica el despliegue en entornos sin GPU y en asistentes de voz embebidos. Su integracion con el ecosistema OVOS (Open Voice OS) mediante el plugin ovos-tts-plugin-phoonnx lo hace especialmente adecuado para asistentes de voz autoalojados. El repositorio ocupa aproximadamente 0,1 GB, lo que confirma que se trata de un modelo compacto.
 
-Su relevancia radica en que ofrece una via de despliegue ligera y estandarizada para TTS en chino dentro de un stack de codigo abierto orientado a asistentes de voz, con una integracion directa en OVOS y una API Python sencilla. No obstante, la informacion publica disponible sobre el modelo es muy limitada: no se detallan datos de entrenamiento, numero de parametros ni resultados de benchmarks.
+La relevancia actual radica en su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y en su formato ONNX, que lo hace portable entre runtimes (ONNX Runtime, etc.) sin depender de PyTorch en produccion. No se dispone de informacion sobre el numero de parametros ni la longitud de contexto en el sentido de los modelos de lenguaje, ya que es un modelo acustico TTS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Arquitectura | VITS (variational inference TTS con generacion adversarial) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de LLM) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Longitud de contexto | no aplica (TTS; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo ocupa ~0,1 GB) |
 | Idiomas soportados | chino mandarin (zh-CN) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 | Entrada de texto | caracteres del texto y pinyin |
-| Tamano del repositorio | aproximadamente 0,1 GB |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
-| Autor original | BricksDisplay |
-| Empaquetador | Phoonnx |
+| Front-end de texto | GraphemePhonemizer de scriptconv (modo graphemes) |
+| Libreria de inferencia | phoonnx (Python), plugin ovos-tts-plugin-phoonnx |
+| Tamano del repositorio | ~0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un predictor de duracion basado en alineamiento monotono, un prior normalizador condicionado por texto y un decoder generativo entrenado con aprendizaje adversarial, junto con un discriminador de multiples periodos y escalas. Este diseno permite generar audio de forma directa desde texto sin necesidad de un vocoder externo, con salida de forma de onda en una sola pasada.
+VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial multi-periodo durante el entrenamiento. El resultado es un modelo que genera formas de onda directamente a partir de la representacion fonetica, sin necesidad de un vocoder separado, lo que reduce la latencia y la complejidad del pipeline. En este caso, el modelo se distribuye ya exportado a ONNX, por lo que el entrenamiento no forma parte del repositorio.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el corpus de habla utilizado, ni sobre si se aplicaron tecnicas de ajuste fino adicionales. El front-end de texto de phoonnx delega la normalizacion y conversion en la libreria scriptconv, que aplica un `GraphemePhonemizer` para transformar el texto de entrada en la representacion que consume el modelo, admitiendo tanto caracteres como pinyin.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o ajuste fino preferencial (no aplicables habitualmente a TTS). El front-end de texto delega en scriptconv, que normaliza el texto y lo convierte en la entrada del modelo mediante el GraphemePhonemizer; el modelo acepta tanto caracteres como pinyin. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Sintesis de voz en chino mandarin (zh-CN) a partir de texto en caracteres o en pinyin.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Integracion como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), seleccionable desde `mycroft.conf`.
-- Normalizacion y conversion de texto de entrada mediante scriptconv.
-- Ejecucion sobre runtime ONNX, lo que facilita el despliegue en entornos sin dependencias de frameworks de aprendizaje profundo completos.
-- No se documentan capacidades de clonacion de voz, control de emocion, multilingueismo ni tool calling.
+- Sintesis de voz en mandarin (zh-CN) a partir de texto en caracteres o pinyin.
+- Generacion directa de forma de onda (WAV) sin vocoder externo, gracias a la arquitectura VITS.
+- Normalizacion y conversion de texto mediante scriptconv (GraphemePhonemizer).
+- Inferencia sobre ONNX Runtime, lo que permite ejecucion en CPU y en entornos sin PyTorch.
+- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx para asistentes de voz.
+- Gestion de voces mediante TTSModelManager de phoonnx (carga y fusion de voces por defecto).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de vision, audio de entrada ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistentes de voz en OVOS: el modelo se integra como plugin de TTS y permite respuestas habladas en chino mandarin dentro de un asistente domestico o de escritorio, con configuracion declarativa en `mycroft.conf`.
-- Lectura de notificaciones y alertas en aplicaciones de escritorio o moviles: la API Python de phoonnx permite generar un WAV a partir de una cadena de texto y reproducirlo, con un peso de modelo de aproximadamente 0,1 GB que reduce el coste de distribucion.
-- Sistemas de accesibilidad para personas con discapacidad visual: sintesis de contenido textual en chino para lectores de pantalla o interfaces de audio, ejecutable en CPU mediante ONNX.
-- Generacion de audio para contenidos educativos o de aprendizaje de idiomas: produccion de locuciones en mandarin estandar a partir de transcripciones o de pinyin.
-- Prototipado de interfaces conversacionales en chino: su ligereza y su licencia Apache 2.0 permiten incorporarlo en pruebas de concepto y entornos de desarrollo sin coste de licencia.
-- Integracion en pipelines de automatizacion de audio: generacion por lotes de ficheros WAV a partir de listas de frases, al poder invocarse desde Python de forma programatica.
-- Despliegue en dispositivos con recursos limitados: el formato ONNX y el reducido tamano del repositorio facilitan su ejecucion en entornos sin GPU dedicada.
+- Asistentes de voz autoalojados en OVOS: el modelo se selecciona como modulo TTS en mycroft.conf y sintetiza respuestas del asistente en mandarin sin depender de servicios en la nube, gracias al plugin ovos-tts-plugin-phoonnx.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio o moviles: al ser un modelo ONNX compacto (~0,1 GB), puede empaquetarse dentro de la aplicacion y generar audio en local sin conexion.
+- Accesibilidad para personas con discapacidad visual: conversion de texto de pantalla a voz en mandarin con baja latencia, ejecutable en CPU en equipos de gama baja.
+- Sistemas de megafonia o anuncios automatizados en comercios y transporte: sintesis de mensajes predefinidos o dinamicos en zh-CN con un pipeline simple de texto a WAV.
+- Prototipado rapido de productos de voz: la instalacion con pip install --pre phoonnx y la carga de la voz mediante TTSModelManager permiten integrar TTS en pocas lineas de Python.
+- Investigacion en sintesis de voz: al ser un VITS exportado a ONNX con licencia Apache 2.0, sirve como linea base reproducible para comparar calidad acustica o para experimentar con front-ends alternativos en scriptconv.
+- Generacion de audiolibros o contenido educativo en mandarin: sintesis por frases de textos largos con un modelo ligero que no requiere GPU.
 
 ## Benchmarks y rendimiento
 
@@ -58,31 +58,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (aproximadamente 0,1 GB), la huella de memoria es reducida y compatible con ejecucion en CPU.
-- GPU recomendadas: no se especifican; al ejecutarse sobre ONNX Runtime, puede aprovechar aceleracion por GPU compatible con dicho runtime, pero no hay datos publicados.
-- Cabe en GPU de consumo: previsiblemente si, dado el reducido tamano, aunque no se documenta una lista de modelos verificados.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y runtime ONNX subyacente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de ~0,1 GB, es previsible que quepa en memoria de CPU sin GPU, aunque no se documenta el consumo exacto.
+- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion sobre ONNX Runtime, que soporta CPU y GPU, pero no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible; por tamano del repositorio, es plausible que funcione en cualquier equipo moderno, pero no hay confirmacion en la informacion proporcionada.
+- Opciones de despliegue: phoonnx (Python) y el plugin ovos-tts-plugin-phoonnx para OVOS; al ser ONNX, puede ejecutarse con ONNX Runtime.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / notas |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto/entrada |
 |---|---|---|---|---|---|
-| Phoonnx/vits-zh_cn-cmn | VITS | zh-CN | ONNX | Apache 2.0 | Empaquetado para phoonnx y OVOS |
-| BricksDisplay/vits-cmn | VITS | zh-CN | ONNX | Apache 2.0 (segun model card de origen) | Repositorio upstream del que deriva este modelo |
-| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | ONNX | variable | Misma libreria de inferencia, distintos idiomas |
+| vits-zh_cn-cmn (este) | VITS | zh-CN | ONNX | Apache 2.0 | texto por frase (caracteres/pinyin) |
+| BricksDisplay/vits-cmn (upstream) | VITS | zh-CN | ONNX | Apache 2.0 | texto por frase |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | ONNX | segun modelo | texto por frase |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- La informacion publica es muy escasa: no se documentan parametros, datos de entrenamiento ni evaluaciones objetivas, lo que dificulta estimar su calidad frente a alternativas.
-- Solo soporta chino mandarin (zh-CN); no se documenta soporte multilingue ni de otros dialectos.
-- Al ser un modelo TTS, puede presentar errores de pronunciacion en palabras fuera de vocabulario, nombres propios, siglas o texto no normalizado correctamente por el front-end.
-- No se documentan sesgos de generacion (por ejemplo, de genero o de prosodia) ni su comportamiento ante entradas ambiguas.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia y las condiciones del modelo upstream BricksDisplay/vits-cmn antes de un despliegue en produccion.
-- El modelo se distribuye unicamente en ONNX y esta pensado para la libreria phoonnx; no se garantiza su funcionamiento con otros runtimes sin conversion adicional.
-- No se documentan mecanismos de control de prosodia, emocion ni velocidad mas alla de los que ofrezca la propia API de phoonnx.
+- Solo soporta chino mandarin (zh-CN); no se documenta soporte multilingue.
+- Es un modelo TTS, no un modelo de lenguaje: no realiza razonamiento, generacion de codigo ni tool calling.
+- No se dispone de informacion sobre sesgos en la voz generada (genero, edad, acento) ni sobre la composicion del dataset de entrenamiento.
+- Riesgo de pronunciacion incorrecta en palabras fuera del dominio de entrenamiento, polifonia del chino o nombres propios; el front-end basado en graphemes puede no resolver todos los casos.
+- No se documentan limitaciones de longitud de texto; habitualmente los modelos VITS sintetizan por frases, por lo que textos largos requieren segmentacion previa.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento del modelo upstream (BricksDisplay) para descartar riesgos de derechos de voz.
+- El modelo depende de la libreria phoonnx en version preliminar (pip install --pre phoonnx), lo que implica posible inestabilidad de API.
+- No se han publicado metricas de calidad (MOS, WER) en la informacion disponible, por lo que la calidad acustica no puede evaluarse objetivamente a priori.
 
 ## Enlaces
 
@@ -90,4 +91,4 @@ No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) entre est
 - Modelo upstream: https://huggingface.co/BricksDisplay/vits-cmn/tree/main/onnx
 - Libreria phoonnx: https://github.com/TigreGotico/phoonnx
 - Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion de modelos VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

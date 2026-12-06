@@ -2,92 +2,84 @@
 
 ## Resumen
 
-feishengmt-ONNX es la exportación a formato ONNX de hsilvosa/feishengmt, un ajuste fino mediante LoRA del modelo Hy-MT2-1.8B de Tencent, especializado en la traducción de chino a inglés de novelas web. El modelo se distribuye cuantizado en int4 para los pesos con activaciones en fp16 y está construido con ONNX Runtime GenAI para el proveedor de ejecución WebGPU, lo que permite ejecutarlo directamente dentro de una pestaña del navegador mediante transformers.js sin necesidad de servidor.
+feishengmt-ONNX es la exportación a formato ONNX del modelo hsilvosa/feishengmt, un ajuste fino de tencent/Hy-MT2-1.8B especializado en traducción del chino al inglés de ficción wuxia y xianxia. Lo desarrolla el usuario hsilvosa y se distribuye bajo licencia Apache 2.0. El modelo base Hy-MT2-1.8B pertenece a la familia Hunyuan de Tencent y emplea una arquitectura transformer densa (tag hunyuan_v1_dense) con aproximadamente 1.800 millones de parámetros.
 
-La arquitectura subyacente es Hunyuan v1 dense (etiqueta `hunyuan_v1_dense` en el repositorio), con aproximadamente 1.800 millones de parámetros según la nomenclatura del modelo base. El repositorio ocupa 1,1 GB y está pensado para inferencia en cliente, no para despliegue en servidor. Se trata de una versión preview v0.1 (publicada en noviembre de 2026) que el propio autor advierte que contiene errores.
+La relevancia de esta versión concreta está en su orientación a la inferencia en navegador: la exportación se realizó con el ONNX Runtime GenAI model builder para el execution provider WebGPU, con pesos cuantizados a int4 y activaciones en fp16, lo que reduce el artefacto a 1,07 GB y permite ejecutar el modelo dentro de una pestaña del navegador mediante transformers.js. Está pensado principalmente para inglés, pero se ha adaptado para responder también en francés, portugués, español, indonesio, japonés y coreano.
 
-Su relevancia radica en dos factores: por un lado, demuestra un caso práctico de traducción literaria especializada (novela web china) ejecutada íntegramente en el navegador; por otro, la licencia Apache 2.0 y el formato ONNX facilitan su integración en aplicaciones web sin infraestructura de GPU dedicada.
+La versión documentada es la 1.2, publicada como etiqueta del repositorio (por ejemplo, revision: "v1.2"). El autor advierte que se trata de una versión modificada de Hy-MT2-1.8B no respaldada por Tencent, y remite a la model card del modelo principal para los detalles de entrenamiento, resultados y límites.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Hunyuan v1 dense, etiqueta `hunyuan_v1_dense`) |
-| Parámetros totales | ~1,8 mil millones (heredados de Hy-MT2-1.8B; no confirmado en la model card) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | int4 en pesos con activaciones fp16 (`q4f16`) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer densa (familia Hunyuan, tag hunyuan_v1_dense) |
+| Parametros totales | aproximadamente 1,8 mil millones (heredados de Hy-MT2-1.8B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (la model card recomienda ventanas de hasta unos 400 caracteres) |
+| Tipos de cuantizacion | int4 en pesos con activaciones fp16 (dtype q4f16 en transformers.js) |
+| Idiomas soportados | zh, en, fr, pt, es, id, ja, ko (inglés como idioma principal) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ONNX Runtime GenAI, proveedor WebGPU) |
+| Formato de pesos | ONNX (exportado con ONNX Runtime GenAI model builder para WebGPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Hy-MT2-1.8B de Tencent, un transformer denso de la familia Hunyuan v1 orientado a traducción. Sobre él se aplicó un ajuste fino con LoRA para especializarlo en traducción de chino a inglés de novelas web, dando lugar a hsilvosa/feishengmt. La exportación ONNX se realizó con el model builder de ONNX Runtime GenAI, configurando el proveedor WebGPU y cuantizando los pesos a int4 manteniendo las activaciones en fp16.
+El modelo es una exportación ONNX de hsilvosa/feishengmt, que a su vez es un ajuste fino de tencent/Hy-MT2-1.8B, un transformer denso de unos 1.800 millones de parámetros. La exportación se generó con el ONNX Runtime GenAI model builder dirigida al execution provider WebGPU, con pesos en int4 y activaciones en fp16. Según el autor, los pesos son los mismos que los de la versión GGUF, pero cuantizados de otra forma, por lo que la calidad es cercana aunque no se midió por separado.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card tampoco detalla innovaciones arquitectónicas más allá de la cuantización int4/fp16 para ejecución en navegador. El prompt de sistema esperado por el modelo está en chino y sigue el patrón «将以下文本翻译为English，注意只需要输出翻译后的结果，不要额外解释» (traduce el siguiente texto al inglés, sin explicaciones adicionales).
+La model card de esta exportación no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información se remite a la model card del modelo principal. Como innovación destacable, el autor menciona que el planificador de ventanas, las comprobaciones de la respuesta y el Glossary v2 (175 términos curados del género, emparejamiento de spans sin solapamiento y reglas culturales de unidades de tiempo) residen en el pipeline en Python del repositorio principal y en el frontend del navegador, y funcionan directamente sobre estos pesos ONNX v1.2 sin necesidad de reexportar el modelo.
 
 ## Capacidades
 
-- Traducción chino a inglés de fragmentos cortos de texto narrativo (novelas web).
-- Generación de texto autoregresiva con decodificación greedy (`do_sample: false`).
-- Ejecución en navegador mediante transformers.js y WebGPU, sin backend propio.
-- Soporte de plantilla de chat con roles (`user`) para estructurar la petición.
-- Capacidad multilingüe limitada a chino e inglés.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Traducción de texto del chino al inglés de ficción wuxia y xianxia, con envío de párrafos completos en ventanas de hasta unos 400 caracteres.
+- Respuesta en francés, portugués, español, indonesio, japonés y coreano, indicando el nombre del idioma en el prompt (por ejemplo, 法语, 葡萄牙语, 西班牙语, 印尼语, 日语 o 韩语).
+- Generación de texto mediante pipeline de text-generation de transformers.js con decodificación determinista (do_sample: false).
+- Conservación de las comillas del texto de origen: el modelo escribe por sí mismo las comillas del texto en inglés.
+- Ejecución en navegador mediante WebGPU, sin servidor.
+- Integración con el Glossary v2 y las comprobaciones de respuesta del pipeline del repositorio principal.
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Traducción asistida en lectores de novelas web: integración en una extensión o aplicación web que traduzca párrafos al vuelo mientras el usuario lee, aprovechando la ejecución local en WebGPU y evitando enviar el texto a un servidor.
-- Prototipado de pipelines de traducción literaria: evaluación rápida de calidad de traducción zh→en sin desplegar infraestructura, usando el propio navegador como entorno de pruebas.
-- Aplicaciones de privacidad estricta: al ejecutarse en el cliente, el texto original nunca abandona el dispositivo, lo que encaja en escenarios con contenido sensible o bajo regulación de datos.
-- Herramientas de subtitulado o traducción de diálogos: el modelo está entrenado para fragmentos de unos 250 caracteres cortados en comillas, lo que se ajusta a líneas de diálogo y subtítulos.
-- Demo educativa de inferencia ONNX en navegador: sirve como referencia técnica para desarrolladores que quieran replicar el flujo con ONNX Runtime GenAI y transformers.js.
-- Preprocesado de corpus chinos para investigación: traducción preliminar de textos narrativos antes de una revisión humana o de un modelo mayor, dado su bajo coste de despliegue.
-- Integración en herramientas de escritura bilingüe: asistencia a traductores que trabajen con narrativa china y necesiten un primer borrador en inglés.
+- Traducción de novelas wuxia y xianxia en el navegador: el modelo traduce párrafos completos del chino al inglés en ventanas de hasta unos 400 caracteres, por lo que encaja en lectores o editores web que necesitan traducción bajo demanda sin backend.
+- Herramienta de traducción para aficionados y traductores de ficción china: al conservar las comillas del original y apoyarse en el Glossary v2 de 175 términos del género, reduce la inconsistencia terminológica en textos largos.
+- Aplicación web estática de traducción: la exportación ONNX con WebGPU y 1,07 GB permite desplegar la traducción como parte de una página con transformers.js, sin infraestructura de servidor.
+- Localización de contenido multilingüe: además del inglés, puede responder en francés, portugués, español, indonesio, japonés y coreano indicando el idioma en el prompt, útil para equipos que preparan versiones en varios mercados.
+- Prototipado e investigación en traducción literaria: sirve para experimentar con pipelines de traducción de género sobre pesos ONNX sin reexportar el modelo, integrando el planificador de ventanas y las comprobaciones del repositorio principal.
+- Demos interactivas y pruebas de concepto: al ejecutarse en una pestaña con WebGPU, permite mostrar traducción chino-inglés en ferias, tutoriales o entornos sin GPU dedicada accesible.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación sobre una muestra reservada, comparando con la versión GGUF Q4_K_M del mismo modelo base:
-
-| Métrica | Oraciones | Párrafos |
-|---|---|---|
-| BLEU | 22,3 | 15,6 |
-| chrF | 46,3 | 47,3 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio pesa 1,07 GB en int4, por lo que la huella en memoria es del orden de 1-2 GB durante la inferencia.
-- GPU recomendadas: cualquier GPU con soporte WebGPU en navegador (Chrome/Edge con WebGPU habilitado). No se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: sí, siempre que el navegador exponga WebGPU; el tamaño reducido permite ejecución en equipos de gama media.
-- Opciones de despliegue: transformers.js con `device: "webgpu"` y `dtype: "q4f16"`; también puede ejecutarse con ONNX Runtime GenAI en otros entornos, aunque la model card solo documenta el flujo web.
-- Latencia y throughput: no disponibles.
+- El artefacto ONNX ocupa 1,07 GB (pesos int4, activaciones fp16); el repositorio completo ocupa 4,3 GB.
+- Requiere un navegador con soporte de WebGPU; sin WebGPU no puede ejecutarse en el navegador.
+- No se especifican GPU recomendadas ni VRAM estimada para esta exportación; el consumo vendrá determinado por el tamaño del artefacto y el backend WebGPU del navegador.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para estos pesos ONNX; la vía prevista es transformers.js con device: "webgpu".
+- No se dispone de datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| feishengmt-ONNX | ~1,8 B | No disponible | zh, en | Apache 2.0 | ONNX (int4/fp16) |
-| hsilvosa/feishengmt (base) | ~1,8 B | No disponible | zh, en | Apache 2.0 | Safetensors/GGUF (según repo) |
-| Hy-MT2-1.8B (Tencent) | 1,8 B | No disponible | Multilingüe (no detallado) | No disponible | No disponible |
-
-No se dispone de datos de rendimiento comparativo con alternativas de la misma categoría en la información proporcionada.
+| feishengmt-ONNX | aproximadamente 1,8 mil millones | no disponible | Apache 2.0 | Hugging Face (ONNX para transformers.js) | Exportación int4/fp16 para WebGPU, especializada en wuxia/xianxia |
+| hsilvosa/feishengmt | aproximadamente 1,8 mil millones | no disponible | Apache 2.0 | Hugging Face | Modelo principal del que deriva esta exportación; incluye pipeline en Python y Glossary v2 |
+| tencent/Hy-MT2-1.8B | aproximadamente 1,8 mil millones | no disponible | no disponible en la información proporcionada | Hugging Face | Modelo base de traducción de Tencent sobre el que se hizo el ajuste fino |
 
 ## Limitaciones y advertencias
 
-- Versión preview v0.1: el autor advierte explícitamente de que pueden aparecer errores.
-- Entradas largas provocan bucles de generación; se recomienda traducir fragmentos de unos 250 caracteres cortados en comillas, no capítulos completos.
-- Especializado únicamente en chino a inglés; no se documenta traducción inversa ni otros pares de idiomas.
-- Es un modelo modificado de Hy-MT2-1.8B y no está respaldado por Tencent.
-- Riesgo de alucinación y de deriva en textos narrativos con nombres propios, referencias culturales o terminología específica.
-- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado con datos web es probable que herede sesgos de ese corpus.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original de Tencent antes de un despliegue en producción.
-- Sin soporte documentado de tool calling, agentes o contexto largo, lo que limita su uso fuera de la traducción de fragmentos.
+- El autor indica que es una versión modificada de Hy-MT2-1.8B y que no está respaldada por Tencent.
+- La calidad de esta cuantización no se midió por separado; el autor solo afirma que es cercana a la versión GGUF.
+- Requiere un navegador con WebGPU; no funciona en entornos sin ese soporte.
+- Está construido principalmente para inglés; el resto de idiomas son una adaptación y no el objetivo principal.
+- Se recomienda enviar ventanas de hasta unos 400 caracteres, lo que limita el contexto práctico por petición.
+- La model card no detalla sesgos conocidos ni tasas de alucinación; no hay datos disponibles al respecto.
+- La información de entrenamiento, dataset y resultados se remite a la model card del modelo principal y no se incluye aquí.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Hy-MT2-1.8B antes de un uso comercial en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hsilvosa/feishengmt-ONNX
-- Modelo base: https://huggingface.co/hsilvosa/feishengmt
+- Modelo en Hugging Face: https://huggingface.co/hsilvosa/feishengmt-ONNX
+- Modelo principal: https://huggingface.co/hsilvosa/feishengmt
+- Modelo base: https://huggingface.co/tencent/Hy-MT2-1.8B
 - transformers.js: https://github.com/huggingface/transformers.js

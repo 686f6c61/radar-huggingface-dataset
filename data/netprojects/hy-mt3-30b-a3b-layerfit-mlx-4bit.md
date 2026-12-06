@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Hy-MT3-30B-A3B-LayerFit-MLX-4bit es una cuantizacion de 4 bits del modelo de traduccion `tencent/Hy-MT3-30B-A3B`, preparada por NetProjects para su ejecucion en Apple Silicon mediante la libreria MLX. El modelo base es el modelo de traduccion mas potente de Tencent de la familia Hy-MT3, una arquitectura de mezcla de expertos (MoE) con unos 30.000 millones de parametros totales y alrededor de 3.000 millones activos por token, orientada a traduccion multilingue en cerca de 100 idiomas.
+Hy-MT3-30B-A3B LayerFit MLX 4-bit es una cuantizacion de 4 bits del modelo de traduccion tencent/Hy-MT3-30B-A3B, publicada por NetProjects (Paris Michalas) para su ejecucion en Apple Silicon mediante MLX. El modelo base es un transformer de mezcla de expertos (MoE) de Tencent con aproximadamente 30.000 millones de parametros totales y unos 3.000 millones activos por token, disenado especificamente para traduccion automatica multilingue en torno a 100 idiomas.
 
-La aportacion especifica de esta build es la tecnica LayerFit, un procedimiento de busqueda por capas que distribuye el presupuesto de bits de forma no uniforme, asignando mas precision a las partes del modelo que mas degradan su comportamiento a baja precision (expertos, experto compartido, atencion, embeddings y cabeza de salida). El resultado ocupa 16,9 GB en disco y, segun el autor, se aproxima mas al modelo original en bf16 que una cuantizacion estandar del mismo tamano.
+La aportacion de esta build no es el modelo en si, sino la tecnica de cuantizacion LayerFit: en lugar de asignar el mismo numero de bits a todas las capas, se mide la sensibilidad de cada componente (expertos, experto compartido, atencion, embeddings y cabeza de salida) y se distribuye el presupuesto de bits donde mas reduce el error. Segun el autor, esto mejora la concordancia top-1 con bf16 del 90,4 % al 91,6 % y reduce la divergencia KL un 38 % respecto a una cuantizacion estandar de 4 bits del mismo tamano.
 
-Es relevante para desarrolladores que necesitan ejecutar un modelo de traduccion de gran calidad en local sobre Macs con memoria unificada moderada (24 GB recomendados), sin depender de GPUs dedicadas ni de servicios en la nube, manteniendo la licencia Apache-2.0 del modelo original.
+Es relevante ahora porque permite ejecutar un modelo de traduccion de 30B en Macs con 24 GB de memoria unificada, un escenario hasta hace poco reservado a GPUs de datacenter o a modelos mucho mas pequenos. El repositorio ocupa 16,9 GB y la licencia es Apache-2.0, la misma del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`hy_v3`), implementacion MLX incluida en el repo (`hy_v3.py`) |
-| Parametros totales | 30.064.725.888 (aproximadamente 30B) |
-| Parametros activos | Aproximadamente 3B por token (segun model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (esta build, LayerFit); existen builds del mismo autor en 3, 6 y 8 bits |
-| Idiomas soportados | Aproximadamente 100 idiomas (segun model card del autor); lista concreta no disponible |
+| Arquitectura | Transformer MoE (arquitectura `hy_v3`) |
+| Parametros totales | 30.064.725.888 (~30B) |
+| Parametros activos | ~3B por token (segun model card) |
+| Longitud de contexto | no disponible (la model card menciona hasta 4.096 tokens nuevos de generacion, no la ventana de contexto) |
+| Tipos de cuantizacion | 4 bits con mezcla de precision por capa (LayerFit); existen builds de 3, 6 y 8 bits del mismo autor |
+| Idiomas soportados | ~100 idiomas (traduccion); lista concreta no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (MLX), repositorio de 16,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con la arquitectura `hy_v3`, que mlx-lm no incluye de serie; por ello el repositorio incorpora una implementacion propia (`hy_v3.py`) y un `config.json` que la referencia, lo que obliga a usar `trust-remote-code`. El router del MoE se mantiene en float32 y no se cuantiza, un detalle relevante para la estabilidad del enrutado a baja precision.
+El modelo base es un transformer de mezcla de expertos con unos 30B de parametros totales y aproximadamente 3B activos por token, lo que reduce el coste de inferencia frente a un denso del mismo tamano. La arquitectura se identifica como `hy_v3`, que mlx-lm no incluye de serie; por eso el repositorio incorpora `hy_v3.py`, una implementacion MLX propia, y `config.json` apunta a ella, requiriendo `trust_remote_code=True`. El router de la MoE se mantiene en float32 y no se cuantiza, lo que preserva la seleccion de expertos.
 
-Sobre el entrenamiento del modelo base (composicion del dataset, numero de tokens, uso de RLHF o DPO) no hay informacion en la documentacion proporcionada; la model card remite a la ficha original de Tencent. La innovacion tecnica de esta build es LayerFit: en lugar de aplicar el mismo numero de bits a todas las capas, se mide la degradacion de cada componente (expertos, experto compartido y atencion de cada capa, embeddings y cabeza de salida) y se reparte el mismo presupuesto de tamano donde mas mejora la fidelidad. La receta exacta esta en `layerfit-recipe.json` dentro del repositorio.
+Sobre el entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO) no hay informacion en la documentacion proporcionada; debe consultarse la model card de tencent/Hy-MT3-30B-A3B. La innovacion tecnica de esta build es LayerFit: un search por capa que mide la degradacion de cada bloque a baja precision y asigna bits de forma no uniforme dentro del mismo presupuesto de tamano. El autor reporta que a 6 bits o mas la mejora de LayerFit es marginal, por lo que la tecnica esta pensada para 3 y 4 bits.
 
 ## Capacidades
 
-- Traduccion multilingue entre aproximadamente 100 idiomas, con prompts de traduccion directa (se citan ejemplos hacia griego, chino, japones, aleman, frances, espanol, arabe y ruso, y desde griego y chino hacia ingles).
-- Generacion de texto condicionada por instrucciones de traduccion con formato estricto (salida solo del texto traducido, sin explicaciones).
-- Configuracion de decodificacion recomendada por Tencent: temperatura 0.7, top_p 1.0 y hasta 4096 tokens nuevos.
-- Ejecucion nativa en Apple Silicon mediante MLX (mlx-lm >= 0.32.2).
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Traduccion automatica multilingue en torno a 100 idiomas, con prompts que piden salida solo del texto traducido.
+- Traduccion en ambos sentidos: la model card cita pruebas hacia griego, chino, japones, aleman, frances, espanol, arabe y ruso, y desde griego y chino hacia ingles.
+- Generacion de texto condicionada por prompt de traduccion, con temperatura recomendada de 0,7 y top_p de 1,0.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta orientado a traduccion, no a tareas agenticas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica en local: el modelo permite traducir manuales y guias entre idiomas europeos y asiaticos desde un Mac, sin enviar contenido propietario a servicios externos.
-- Localizacion de productos de software: integrado en un pipeline que procesa ficheros de cadenas (por ejemplo, recursos de aplicaciones) y traduce cada entrada con el prompt de traduccion estricta que evita explicaciones adicionales.
-- Traduccion de correspondencia y soporte multilingue: para equipos que gestionan correos o tickets en varios idiomas y necesitan una traduccion de calidad sin salir del portatil.
-- Procesamiento por lotes de corpus multilingues: al ejecutarse con mlx-lm, se puede automatizar la traduccion de grandes volumenes de texto en una estacion de trabajo Apple Silicon con 24 GB o mas de memoria unificada.
-- Prototipado e investigacion en traduccion automatica: util para comparar salidas frente al modelo bf16 original o frente a cuantizaciones estandar, dado que el autor publica metricas de acuerdo top-1 y KL.
-- Evaluacion de tecnicas de cuantizacion: la receta LayerFit y las builds de 3, 4, 6 y 8 bits del mismo autor permiten estudiar el compromiso entre tamano, fidelidad y calidad de traduccion en hardware de consumo.
-- Despliegue en entornos con requisitos de privacidad: al ser Apache-2.0 y ejecutarse en local, encaja en flujos donde no se permite el envio de datos a APIs de terceros.
+- Traduccion de documentacion tecnica en local: un equipo puede procesar manuales y guias en varios idiomas sin enviar contenido a APIs externas, usando el modelo en un Mac con 24 GB y prompts con instruccion explicita de salida limpia.
+- Localizacion de productos de software: traducir cadenas de interfaz y textos de ayuda a decenas de idiomas con un unico modelo, ajustando el prompt para preservar marcadores y placeholders.
+- Traduccion de correspondencia y contratos en entornos con requisitos de privacidad: al ejecutarse en hardware propio, los textos no salen del dispositivo, lo que encaja en despachos y departamentos legales con politicas estrictas de datos.
+- Preprocesado multilingue para pipelines de datos: traducir corpus a un idioma comun antes de indexarlos o analizarlos, aprovechando que el modelo cubre cerca de 100 idiomas.
+- Prototipado rapido en Apple Silicon: investigadores que quieran evaluar el comportamiento del modelo base de Tencent sin acceso a GPUs pueden usar esta build de 16,9 GB en un portatil Mac y comparar con la version bf16.
+- Traduccion de subtitulos y contenido editorial: procesar lotes de frases cortas con temperatura 0,7 y hasta 4.096 tokens nuevos por generacion, revisando la salida por la posibilidad de alucinacion en segmentos ambiguos.
+- Integracion en herramientas de escritorio para macOS: al usar MLX y `mlx-lm`, el modelo se puede empaquetar en aplicaciones nativas de Apple Silicon que ofrezcan traduccion sin conexion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la build (comparados contra su conversion bf16 de `tencent/Hy-MT3-30B-A3B`):
+Los unicos datos publicados son los del autor de la cuantizacion, medidos contra su propia conversion bf16 del modelo base, no contra el modelo original de Tencent.
 
 | Metrica | 4-bit estandar | LayerFit 4-bit |
 |---|---|---|
-| Acuerdo top-1 con bf16 | 90,4 % | 91,6 % |
-| Error KL | 0,1270 | 0,0787 (38 % menor) |
+| Concordancia top-1 con bf16 | 90,4 % | 91,6 % |
+| Divergencia KL | 0,1270 | 0,0787 (38 % menor) |
+| Concordancia de siguiente token en 204 posiciones de traduccion | 97,1 % | 98,0 % |
 | Prompts de traduccion superados | no disponible | 10/10 |
-| Acuerdo de siguiente token con bf16 (204 posiciones) | 97,1 % | 98,0 % |
 
-Medido en un MacBook Pro M5 Max el 27 de noviembre de 2026 con mlx-lm 0.32. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BLEU, COMET) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, BLEU, COMET) en la informacion disponible. Las mediciones se realizaron en un MacBook Pro M5 Max el 27 de noviembre de 2026 con mlx-lm 0.32.
 
 ## Requisitos de hardware
 
-- Memoria recomendada por el autor: 24 GB de memoria unificada para la build de 4 bits (16,9 GB en disco); 18 GB para la build de 3 bits (13,2 GB).
-- Hardware objetivo: Apple Silicon (se cita como referencia un MacBook Pro M5 Max). No esta pensado para GPUs NVIDIA.
-- Cabe en Macs consumer con 24 GB o mas de memoria unificada (por ejemplo, configuraciones de MacBook Pro o Mac Studio); en equipos de 16 GB no es recomendable esta build de 4 bits.
-- Despliegue: mlx-lm >= 0.32.2 con `--trust-remote-code` (obligatorio por la arquitectura `hy_v3`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta build.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria recomendada: 24 GB de memoria unificada para la build de 4 bits (16,9 GB en disco); 18 GB para la de 3 bits (13,2 GB).
+- GPU recomendadas: Apple Silicon (series M1 a M5); el autor midio en un MacBook Pro M5 Max. No hay datos de rendimiento en GPUs NVIDIA.
+- Cabe en GPU de consumo: si, en Macs con memoria unificada de 24 GB o mas; en GPUs discretas no se documenta, ya que el formato es MLX.
+- Despliegue: `mlx-lm>=0.32.2` con `mlx_lm.generate` y `--trust-remote-code`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles; solo se indica que la medicion se hizo con mlx-lm 0.32 en M5 Max, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / plataforma | Notas |
-|---|---|---|---|---|---|
-| Hy-MT3-30B-A3B-LayerFit-MLX-4bit (esta build) | 30B totales, ~3B activos | no disponible | Apache-2.0 | MLX 4 bits, Apple Silicon | 16,9 GB, 91,6 % acuerdo top-1 con bf16 |
-| Hy-MT3-30B-A3B-MLX-4bit (build estandar del mismo autor) | 30B totales, ~3B activos | no disponible | Apache-2.0 | MLX 4 bits, Apple Silicon | Mismo tamano; 90,4 % acuerdo top-1 y KL 0,1270 |
-| Hy-MT3-30B-A3B-LayerFit-MLX-3bit | 30B totales, ~3B activos | no disponible | Apache-2.0 | MLX 3 bits, Apple Silicon | 13,2 GB, 18 GB de memoria recomendada |
-| tencent/Hy-MT3-30B-A3B (modelo base) | 30B totales, ~3B activos | no disponible | Apache-2.0 | Pesos originales | Referencia bf16 del autor; resultados en su model card |
+| Modelo | Parametros | Contexto | Licencia | Formato / plataforma |
+|---|---|---|---|---|
+| Hy-MT3-30B-A3B LayerFit MLX 4-bit | 30B totales, ~3B activos | no disponible | Apache-2.0 | MLX safetensors, Apple Silicon |
+| Hy-MT3-30B-A3B MLX 4-bit (estandar, mismo autor) | 30B totales, ~3B activos | no disponible | Apache-2.0 | MLX safetensors, Apple Silicon |
+| Hy-MT3-30B-A3B LayerFit MLX 3-bit | 30B totales, ~3B activos | no disponible | Apache-2.0 | MLX safetensors, 13,2 GB, 18 GB de memoria |
+| tencent/Hy-MT3-30B-A3B (original) | 30B totales, ~3B activos | no disponible | Apache-2.0 | safetensors bf16, requiere GPU o gran memoria |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de traduccion en la informacion proporcionada.
+Frente a la build estandar de 4 bits del mismo autor, LayerFit mejora la concordancia con bf16 (98,0 % frente a 97,1 % en posiciones de traduccion) sin aumentar el tamano. Frente al modelo original en bf16, esta build sacrifica precision a cambio de caber en 24 GB. No se dispone de comparaciones con otros modelos de traduccion (por ejemplo, NLLB o modelos comerciales) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce desviaciones respecto al modelo bf16: el propio autor reporta un 8,4 % de desacuerdo top-1 en su prueba, por lo que no es equivalente al modelo original.
-- El repositorio requiere `trust-remote-code` porque incluye codigo Python propio (`hy_v3.py`); conviene auditar ese codigo antes de ejecutarlo en entornos sensibles.
-- Solo esta probado y empaquetado para MLX en Apple Silicon; no hay soporte documentado para CUDA, vLLM, llama.cpp u otros runtimes.
-- La lista concreta de idiomas soportados no esta disponible; la cifra de "aproximadamente 100 idiomas" proviene de la model card del autor.
-- No se han publicado resultados de benchmarks estandar de calidad de traduccion (BLEU, COMET) ni evaluaciones independientes; las metricas disponibles son internas del autor.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; como modelo generativo, puede producir traducciones incorrectas o inventar contenido, especialmente fuera de los pares de idiomas probados.
-- La licencia Apache-2.0 permite uso comercial, pero se debe conservar el fichero `LICENSE.txt` de Tencent y el `NOTICE` que describe la conversion.
-- El proyecto no esta afiliado a Tencent; LayerFit es una marca de NetProjects, lo que puede afectar a soporte y mantenimiento a largo plazo.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- La cuantizacion introduce degradacion: la concordancia top-1 con bf16 es del 91,6 %, por lo que aproximadamente 1 de cada 12 predicciones difiere del modelo completo.
+- Los benchmarks del autor son internos, con su propia conversion bf16 y un conjunto reducido de 10 prompts y 204 posiciones; no equivalen a una evaluacion estandarizada de calidad de traduccion.
+- No hay datos publicados sobre sesgos del modelo base ni sobre su comportamiento en idiomas de bajos recursos dentro del conjunto de ~100.
+- Riesgo de alucinacion y de anadir explicaciones no solicitadas: la model card insiste en instruir al modelo para que solo emita la traduccion.
+- El contexto maximo no esta documentado; el limite de 4.096 tokens nuevos se refiere a la generacion, no a la ventana de entrada.
+- Requiere `--trust-remote-code` por la arquitectura `hy_v3` y el codigo incluido en el repositorio; conviene auditar `hy_v3.py` antes de usarlo en produccion.
+- Solo funciona en Apple Silicon con MLX; no es portable a CUDA sin reconvertir los pesos.
+- La licencia Apache-2.0 permite uso comercial, pero el autor declara no estar afiliado a Tencent y LayerFit es una marca de NetProjects; el archivo `LICENSE.txt` es el de Tencent sin modificar.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta build: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-LayerFit-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-LayerFit-MLX-4bit
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
-- Build estandar de 4 bits del mismo autor: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-4bit
 - Build de 3 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-LayerFit-MLX-3bit
 - Build de 6 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-6bit
 - Build de 8 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-8bit
+- Build estandar de 4 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-4bit
+- Coleccion de builds LayerFit: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
 - Sitio del autor: https://netprojects.com

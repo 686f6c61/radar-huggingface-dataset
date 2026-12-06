@@ -5,7 +5,7 @@
   "author": "Dumi2025",
   "url": "https://huggingface.co/Dumi2025/hdfs-line-anomaly-albert-base-v2",
   "created_at": "2026-11-12T05:20:11.000Z",
-  "updated_at": "2026-11-12T05:20:24.000Z",
+  "updated_at": "2026-12-05T23:22:12.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": 11685122,
   "parameters_human": "11.7M",

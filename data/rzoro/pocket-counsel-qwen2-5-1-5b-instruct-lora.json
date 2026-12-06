@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "Rzoro/pocket-counsel-qwen2.5-1.5b-instruct-lora",
+  "slug": "rzoro-pocket-counsel-qwen2-5-1-5b-instruct-lora",
+  "author": "Rzoro",
+  "url": "https://huggingface.co/Rzoro/pocket-counsel-qwen2.5-1.5b-instruct-lora",
+  "created_at": "2026-12-05T09:00:34.000Z",
+  "updated_at": "2026-12-05T09:08:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "legal",
+    "agentic-rag",
+    "tool-use",
+    "pocket-counsel",
+    "text-generation",
+    "en",
+    "dataset:Rzoro/legal-rag-suite",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 221733336,
+  "storage_human": "222 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "deploy-storage-spaces-direct.md - GitHub",
+      "url": "https://github.com/MicrosoftDocs/windowsserverdocs/blob/master/WindowsServerDocs/storage/storage-spaces/deploy-storage-spaces-direct.md",
+      "snippet": "Nov 24, 2025 · description Step-by-step instructions to deploy software-defined storage with Storage Spaces Direct in Windows …Read more"
+    }
+  ]
+}

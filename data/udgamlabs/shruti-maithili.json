@@ -56,16 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shruti | Udgam Labs",
-      "url": "https://udgamlabs.com/models/shruti",
-      "snippet": "Small offline speech-to-text models by Udgam Labs, one per language, each with English, built on Cactus Whistle. 11 languages. They run on a phone and in the browser. Open weights under Apache-2.0."
-    },
-    {
-      "title": "udgamlabs/shruti-tamil · Hugging Face",
-      "url": "https://huggingface.co/udgamlabs/shruti-tamil",
-      "snippet": "udgamlabs / shruti-tamil Like 1 Follow Udgam Labs 25 Automatic Speech Recognition 6 datasets Tamil English cactus-needle udgamlabs shruti speech-recognition tamil code-switching on-device offline webassembly small-model License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket Shruti Tamil Quick start Results Where it falls short How it was trained Intended use and ..."
-    }
-  ]
+  "sources": []
 }

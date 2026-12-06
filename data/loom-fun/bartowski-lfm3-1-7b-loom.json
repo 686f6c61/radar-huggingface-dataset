@@ -45,29 +45,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
-      "title": "LiquidAI/LFM3-1.7B · Hugging Face",
-      "url": "https://huggingface.co/LiquidAI/LFM3-1.7B",
-      "snippet": "In the system prompt, tell the model when to search: You only have one tool right now: search_tools, which searches a catalog of many more tools. If none of your current tools can handle a request, call search_tools to find one, then call the tool it returns. Works with vLLM, SGLang, and LFM3-compatible llama.cpp builds."
-    },
-    {
-      "title": "Log into Loom | Loom",
+      "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
-    },
-    {
-      "title": "LFM3-1.7B - Liquid AI Docs",
-      "url": "https://docs.liquid.ai/lfm/models/lfm3-1.7b",
-      "snippet": "1.7B text model for local agents and specialized applications, with a 256K context window and native tool calling ← Back to Text Models LFM3-1.7B is Liquid AI’s text model for local agents and specialized applications, based on the new LFM3 tri-hybrid architecture."
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
       "title": "Vêtements Homme · Loom",
       "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
       "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
+    },
+    {
+      "title": "Flexible Workspaces - Offices and Rooms for Rent | LOOM",
+      "url": "https://loom.es/en/",
+      "snippet": "Discover LOOM, flexible workspaces. Offices, private offices, dedicated workstations, and meeting rooms in prime locations. Switch …Read more"
     }
   ]
 }

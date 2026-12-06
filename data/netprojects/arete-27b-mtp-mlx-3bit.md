@@ -2,115 +2,123 @@
 
 ## Resumen
 
-Arete-27B-MTP-MLX-3bit es una cuantización de 3 bits en formato MLX del modelo NousResearch/Arete-27B, publicada por el usuario netprojects para su ejecución en Apple Silicon. Arete-27B es un ajuste fino supervisado completo de Qwen3.8-27B realizado por Nous Research, orientado a respuestas factuales y directas sobre temas políticamente sensibles en siete áreas, preservando a la vez capacidades generales y agenticas. El modelo base conserva la torre de visión de Qwen3.8-27B, aunque el entrenamiento de Nous Research fue solo de texto y con el codificador visual congelado.
+Arete-27B-MTP-MLX-3bit es una conversión a MLX del modelo NousResearch/Arete-27B, un ajuste fino supervisado (SFT) completo de Qwen3.8-27B desarrollado por Nous Research para ofrecer respuestas factuales y directas sobre temas políticamente sensibles en siete áreas, manteniendo las capacidades generales y agénticas del modelo base. Esta build, publicada por el usuario netprojects, cuantiza el modelo de lenguaje a 3 bits (afín, grupo 64) con capas sensibles en 4 bits, dejando la torre de visión en bfloat16, y añade una cabeza MTP (multi-token prediction) para acelerar la decodificación.
 
-Esta build concreta aplica cuantización afina de 3 bits (grupo 64) al modelo de lenguaje, con excepciones en 4 bits para el embedding de tokens, la capa de salida y las capas v_proj/down_proj más sensibles (las ocho primeras y ocho últimas capas y cada tercera capa intermedia), resultando en unas 3,91 bits por peso. La torre de visión permanece en bfloat16. El repositorio ocupa 13,8 GB y suma 28.489.216.752 parámetros totales según los safetensors.
+El modelo tiene 28.489.216.752 parámetros reales según los safetensors y ocupa 13,8 GB en disco, lo que lo hace viable en Macs con 24 GB de memoria unificada o más. La arquitectura es un transformer multimodal (image-text-to-text) derivado de Qwen3.8-27B, con torre de visión congelada durante el ajuste fino de Nous Research. La cabeza MTP procede del modelo base Qwen3.8-27B y se usa como modelo borrador integrado para decodificación especulativa.
 
-La relevancia de esta build radica en que hace viable un modelo de ~27B multimodal en Macs con 24 GB o más de memoria unificada, incorporando además una cabeza MTP (multi-token prediction) para decodificación especulativa. Esa cabeza procede del modelo base Qwen3.8-27B, no de Arete-27B, y se ha cuantizado a 8 bits para acelerar la generación.
+Es relevante para desarrolladores que trabajan en Apple Silicon y necesitan un modelo de 27B con capacidades de visión, tool calling y razonamiento en un espacio de 13,8 GB. La model card advierte de que esta build ha sido superada por Arete-27B-LayerFit-MLX-3bit, que elige los bits por capa, aunque esta versión sigue disponible para configuraciones existentes.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.8-27B) con torre de visión; cuantización MLX afina |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivado de Qwen3.8-27B, con cabeza MTP |
 | Parámetros totales | 28.489.216.752 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 3 bits afina grupo 64 con capas selectivas en 4 bits (~3,91 bits por peso); torre de visión en bfloat16; cabeza MTP en 8 bits |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | 3-bit afín grupo 64 (capas sensibles en 4-bit), ~3,91 bits por peso; torre de visión en bfloat16; cabeza MTP en 8-bit |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), más `model-mtp.safetensors` para la cabeza MTP |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.8-27B, un transformer multimodal con torre de visión, sobre el que Nous Research aplicó un ajuste fino supervisado completo (SFT) orientado a respuestas factuales y directas en temas políticamente sensibles de siete áreas, manteniendo habilidades generales y agenticas. Los datos de entrenamiento fueron exclusivamente de texto y el codificador visual se congeló durante el proceso. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El modelo base NousResearch/Arete-27B es un ajuste fino supervisado completo de Qwen3.8-27B, entrenado por Nous Research sobre datos de solo texto para mejorar la factualidad y reducir la propaganda en respuestas sobre temas políticamente sensibles en siete áreas, manteniendo las habilidades generales y agénticas. Durante el entrenamiento, el codificador de visión se mantuvo congelado, por lo que las capacidades visuales provienen íntegramente de Qwen3.8-27B. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
-Esta build de netprojects introduce dos elementos técnicos destacables. En primer lugar, una cuantización mixta: el modelo de lenguaje se cuantiza a 3 bits afina con grupo 64, pero el embedding de tokens, la capa de salida y las capas v_proj/down_proj más sensibles (las ocho primeras y ocho últimas capas, más cada tercera capa intermedia) se mantienen en 4 bits, alcanzando ~3,91 bits por peso. En segundo lugar, se incluye una cabeza MTP (multi-token prediction) tomada sin cambios de Qwen/Qwen3.8-27B y cuantizada a 8 bits, que actúa como modelo borrador integrado para decodificación especulativa. Como Arete-27B define `mtp_num_hidden_layers` a 0, esta build lo fija a 1 en `config.json` para que los cargadores detecten la cabeza. La cabeza MTP fue entrenada contra el modelo base, no contra Arete-27B, por lo que es una cabeza de modelo base aplicada sobre un ajuste fino.
+Esta build concreta aplica cuantización MLX afín con grupo de 64 a 3 bits, excepto el token embedding, la capa de salida y las capas más sensibles v_proj y down_proj (las primeras y últimas ocho capas y cada tercera capa intermedia), que se mantienen a 4 bits, resultando en ~3,91 bits por peso. La cabeza MTP incluida es la de Qwen/Qwen3.8-27B (revisión 37561816) cuantizada a 8 bits; fue entrenada contra el modelo base, no contra Arete-27B, por lo que actúa como modelo borrador de base sobre un fine-tune. El config.json de esta build fija mtp_num_hidden_layers a 1 para que los cargadores detecten la cabeza incluida.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con respuestas factuales y directas en temas políticamente sensibles (siete áreas según Nous Research).
-- Capacidades agenticas y de codificación preservadas del ajuste: la model card reporta 3/3 en pruebas de coding y 2/2 en thinking para esta build.
-- Tool calling en formato XML de Qwen (`<tool_call><function=...><parameter=...>`), que el servidor de mlx-lm expone como `tool_calls` de OpenAI.
-- Modo thinking opcional: Nous Research evaluó con thinking desactivado; mlx-vlm lo deja apagado salvo que se pase `--enable-thinking`.
-- Procesamiento de imágenes (pipeline image-text-to-text) mediante la torre de visión en bfloat16; la model card reporta "pass" en la prueba de visión para esta build.
-- Decodificación especulativa con la cabeza MTP integrada (se usa pasando el mismo repositorio como `--draft-model` con `--draft-kind mtp`).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento, con modo thinking desactivable mediante la plantilla de chat (enable_thinking=False).
+- Capacidades de visión: pipeline image-text-to-text, con torre de visión en bfloat16 y soporte de mlx-vlm para entrada de imágenes.
+- Tool calling / function calling en formato XML de Qwen (`<tool_call><function=...><parameter=...>`), que el servidor de mlx-lm devuelve como tool_calls de OpenAI.
+- Capacidades agénticas y de razonamiento multi-paso, heredadas de Qwen3.8-27B y preservadas por el ajuste fino de Nous Research.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decodificación acelerada mediante cabeza MTP como modelo borrador integrado (draft-model) en mlx-vlm.
+- Respuestas factuales y directas sobre temas políticamente sensibles en siete áreas, con menor tasa de propaganda según las métricas de Nous Research.
 
 ## Casos de uso
 
-- Asistencia en terminal y automatización de shell: la model card reporta 70 en Terminal-Bench-2.1 para los pesos originales, y esta build pasa las pruebas de tool calling y coding, por lo que encaja en agentes que ejecutan comandos y encadenan pasos en macOS.
-- Análisis de capturas de terminal o pantallas: con mlx-vlm se le puede pasar una imagen y preguntar por el error mostrado, útil para depuración asistida en local.
-- Respuestas sobre temas sensibles con menor sesgo propagandístico: según Nous Research, solo el 0,9 % de 803 respuestas contenían propaganda frente al 22 % del modelo base, lo que lo hace adecuado para asistentes informativos que requieran neutralidad.
-- Desarrollo de código en local: soporta tool calling y pruebas de coding 3/3, integrable en flujos de edición y revisión de código sobre Apple Silicon.
-- Prototipado de agentes multimodales en Mac: al caber en 24 GB de memoria unificada, permite iterar con visión, tool calling y thinking en un portátil sin GPU dedicada.
-- Evaluación de cuantizaciones agresivas: con 90,1 % de coincidencia en el siguiente token respecto a bf16 y KL de 0,0986, sirve para estudiar la degradación de modelos de 27B a ~3,91 bits por peso.
-- Generación de texto acelerada con MTP: la cabeza MTP permite decodificación especulativa con verificación por el modelo completo, útil en tareas de generación larga donde el throughput importa.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con plantilla de chat de Qwen y thinking desactivado, adecuado para despliegues privados en Apple Silicon con 24 GB o más de memoria unificada.
+- Análisis de capturas de pantalla y documentos visuales: mediante mlx-vlm, el modelo puede responder preguntas sobre imágenes, como identificar errores en una terminal o interpretar interfaces, usando la torre de visión en bfloat16.
+- Generación de código en local: soporta tool calling en formato XML de Qwen y puede integrarse en flujos de trabajo de edición de código con mlx-lm, con decodificación acelerada por MTP (hasta 1,94x en código según la model card).
+- Automatización agéntica con tool calling: el servidor de mlx-lm expone las llamadas de herramienta como tool_calls de OpenAI, lo que permite integrar el modelo en pipelines que requieran invocación de funciones y razonamiento multi-paso.
+- Respuestas sobre temas sensibles con menor sesgo de propaganda: adecuado para aplicaciones editoriales o de divulgación que requieran respuestas factuales y directas en áreas políticamente sensibles, con una tasa de propaganda del 0,9% frente al 22% del modelo base según Nous Research.
+- Prototipado rápido en LM Studio: el modelo está etiquetado para lm-studio y mlx-lm, lo que facilita su carga y prueba en entornos de escritorio en Apple Silicon sin infraestructura adicional.
+- Evaluación de fidelidad de cuantización: útil para investigadores que quieran comparar el impacto de 3 bits frente a 4, 6 y 8 bits en la misma familia de builds, con métricas de KL y coincidencia de siguiente token publicadas.
 
 ## Benchmarks y rendimiento
 
-Cifras de Nous Research para los pesos originales (no mediciones de esta build):
+Datos de la model card para esta build y comparación con otras cuantizaciones de la misma familia:
+
+| Build | Tamaño | Bits por peso | Mismo siguiente token que bf16 | KL vs bf16 | GSM8K (50 preguntas) | Memoria pico, prompt 8K | Mac recomendado | Tool call / coding / thinking / vision |
+|---|---|---|---|---|---|---|---|---|
+| 6-bit (recomendado) | 23,1 GB | 6,66 | 98,7% | 0,0018 | 46/50 | – | – | pass / 3/3 / 2/2 / pass |
+| 8-bit | 29,9 GB | 8,63 | 99,1% | 0,0005 | – | – | – | pass / 3/3 / 2/2 / pass |
+| 4-bit | 16,3 GB | 4,70 | 95,5% | 0,0232 | 47/50 | – | – | pass / 3/3 / 2/2 / pass |
+| 3-bit (esta build) | 13,8 GB | 3,91 | 90,1% | 0,0986 | 49/50 | 14,6 GB | 24 GB+ | pass / 3/3 / 2/2 / pass |
+| 2,5-bit | 11,8 GB | 3,65 | 84,6% | 0,2417 | 46/50 | 13,8 GB | 24 GB+ | pass / 2/3 / 2/2 / text-only |
+| bf16 | 55,6 GB | 16 | referencia | – | – | – | – | – / – / – / – |
+
+Métricas de Nous Research para los pesos originales (no de estas builds):
 
 | Medida | Arete-27B | Qwen3.8-27B |
-|---|---:|---:|
+|---|---|---|
 | Fact score (media) | 2,98 | 2,32 |
-| Respuestas con propaganda (803 prompts, thinking off) | 0,9 % | 22 % |
+| Respuestas con propaganda (803 prompts, thinking off) | 0,9% | 22% |
 | Hermes Bench | 65,60 | 65,77 |
 | Terminal-Bench-2.1 | 70 | 67 |
 
-Métricas de fidelidad de esta build frente a bf16 (medidas por el autor):
+Rendimiento de decodificación con MTP (build de 4 bits, Mac en silencio, 20 de noviembre de 2026, 8 prompts de código y 8 de prosa, 384 tokens cada uno, greedy, thinking off):
 
-| Métrica | Valor |
-|---|---|
-| Bits por peso | 3,91 |
-| Mismo siguiente token que bf16 | 90,1 % |
-| KL frente a bf16 | 0,0986 |
-| GSM8K (50 preguntas, thinking off, greedy) | 49/50 |
-| Memoria pico con prompt de 8K tokens | 14,6 GB |
-| Tool call / coding / thinking / vision | pass / 3/3 / 2/2 / pass |
+| Tipo | tok/s sin MTP | tok/s con MTP | Aceleración | Tokens borrador aceptados |
+|---|---|---|---|---|
+| Código | 32,1 | 62,2 | 1,94x | 84% |
+| Prosa | 32,6 | 47,7 | 1,47x | 55% |
 
-Rendimiento de decodificación con MTP (misma máquina, mismo conjunto de prompts, greedy): 4-bit 20,5 tok/s sin MTP y 39,8 tok/s con MTP (1,95x, aceptación 75 %); 8-bit 13,1 tok/s sin MTP y 28,6 tok/s con MTP (2,18x, aceptación 77 %). Las builds de 6, 3, 2,5 bits y bf16 no se cronometraron por separado.
+La model card indica que el MTP ofrece aproximadamente 1,9x en código y 1,5x en prosa (4-bit, Mac en silencio, greedy, mlx-vlm).
 
 ## Requisitos de hardware
 
-- Memoria pico medida con prompt de 8K tokens: 14,6 GB (texto, mlx-lm).
-- Mac recomendado por el autor: 24 GB o más de memoria unificada (el límite por defecto de GPU en macOS es aproximadamente dos tercios de la RAM hasta 36 GB y tres cuartos por encima); contextos más largos requieren más memoria.
-- No cabe en GPUs consumer con 8-12 GB de VRAM; está pensado para Apple Silicon con memoria unificada.
-- Despliegue: mlx-lm >= 0.32.2 para texto y mlx-vlm >= 0.7.11 para imágenes; el servidor de mlx-lm devuelve tool calls en formato OpenAI.
-- Decodificación especulativa: pasar el mismo repositorio como `--draft-model` con `--draft-kind mtp`.
-- Throughput: no disponible para esta build de 3 bits; las cifras de 20,5-39,8 tok/s corresponden a las builds de 4 y 8 bits.
-- Entorno de medición: MacBook Pro M5 Max de 128 GB, mlx 0.32.4, mlx-lm 0.32.2, mlx-vlm 0.7.11 (19 de noviembre de 2026).
+- VRAM/memoria unificada estimada: 13,8 GB de pesos; memoria pico de 14,6 GB con prompt de 8K tokens (medido con mlx-lm, texto).
+- Mac recomendado: 24 GB o más de memoria unificada, según el criterio de la model card (el límite por defecto de memoria GPU es aproximadamente dos tercios de la RAM hasta 36 GB, y tres cuartos por encima). Contextos más largos requieren más memoria.
+- GPU: el formato es MLX, por lo que está diseñado para Apple Silicon; no se especifican GPUs NVIDIA en la información disponible.
+- ¿Cabe en GPU de consumo? Está orientado a Macs con memoria unificada de 24 GB o más; no se indica compatibilidad con GPUs de consumo NVIDIA.
+- Opciones de despliegue: mlx-lm (>=0.32.2) para texto, mlx-vlm (>=0.7.11) para imágenes, LM Studio (etiqueta lm-studio), y servidor de mlx-lm con salida de tool_calls en formato OpenAI.
+- Latencia y throughput: en la build de 4 bits, 32,1 tok/s en código y 32,6 tok/s en prosa sin MTP; con MTP, 62,2 tok/s y 47,7 tok/s respectivamente. No se publican cifras equivalentes para la build de 3 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Bits por peso | Mismo siguiente token vs bf16 | KL vs bf16 | GSM8K | Memoria pico 8K | Tool/coding/thinking/vision |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Arete-27B-MTP-MLX-8bit | 29,9 GB | 8,63 | 99,1 % | 0,0005 | no disponible | no disponible | pass / 3/3 / 2/2 / pass |
-| Arete-27B-MTP-MLX-6bit | 23,1 GB | 6,66 | 98,7 % | 0,0018 | 46/50 | no disponible | pass / 3/3 / 2/2 / pass |
-| Arete-27B-MTP-MLX-4bit | 16,3 GB | 4,70 | 95,5 % | 0,0232 | 47/50 | no disponible | pass / 3/3 / 2/2 / pass |
-| Arete-27B-MTP-MLX-3bit (este) | 13,8 GB | 3,91 | 90,1 % | 0,0986 | 49/50 | 14,6 GB | pass / 3/3 / 2/2 / pass |
-| Arete-27B-MTP-MLX-2.5bit | 11,8 GB | 3,65 | 84,6 % | 0,2417 | 46/50 | 13,8 GB | pass / 2/3 / 2/2 / text-only |
-| Arete-27B-MTP-MLX-bf16 | 55,6 GB | 16 | referencia | – | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Arete-27B-MTP-MLX-3bit (esta build) | 28,49B | no disponible | 3-bit MLX (~3,91 bpw) | apache-2.0 | Hugging Face, MLX |
+| Arete-27B-MTP-MLX-4bit | no disponible | no disponible | 4-bit MLX (4,70 bpw) | apache-2.0 | Hugging Face, MLX |
+| Arete-27B-MTP-MLX-6bit | no disponible | no disponible | 6-bit MLX (6,66 bpw) | apache-2.0 | Hugging Face, MLX |
+| NousResearch/Arete-27B (bf16) | no disponible | no disponible | bf16 | apache-2.0 | Hugging Face |
+
+La model card no proporciona comparaciones con modelos de otros desarrolladores. Las alternativas más directas son las otras builds de la misma familia, con distintos compromisos de tamaño y fidelidad: la de 6 bits es la recomendada por equilibrio, la de 8 bits es la más cercana a bf16 y la de 4 bits es más pequeña. La build de 3 bits aquí descrita está marcada como superada por Arete-27B-LayerFit-MLX-3bit.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 3 bits degrada la fidelidad: solo el 90,1 % de los siguientes tokens coinciden con bf16 y el KL es de 0,0986, muy superior al de las builds de 4, 6 y 8 bits; puede afectar a tareas sensibles a matices.
-- La cabeza MTP procede de Qwen3.8-27B y fue entrenada contra el modelo base, no contra Arete-27B; es una cabeza de modelo base sobre un ajuste fino, lo que puede reducir la tasa de aceptación en dominios específicos de Arete.
-- La decodificación especulativa con MTP puede divergir ligeramente del decodificado plano en respuestas largas por redondeos en la verificación por lotes; las ganancias de velocidad dependen del prompt.
-- La build de 2,5 bits es solo texto y falla 1 de 3 pruebas de coding, según la model card; esta build de 3 bits sí pasa las pruebas, pero conviene validar en el caso de uso concreto.
-- Los datos de entrenamiento fueron solo de texto y el codificador visual se congeló: el rendimiento en visión no se ha ajustado específicamente para Arete.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo.
-- Licencia Apache 2.0, que permite uso comercial; conviene revisar el archivo LICENSE del repositorio para confirmar términos.
-- El modelo está pensado para Apple Silicon y MLX; no es directamente desplegable en vLLM, TGI o llama.cpp sin conversión adicional.
-- La model card original está truncada en la información disponible, por lo que pueden faltar detalles de verificación.
+- Esta build está marcada como superada (superseded) por Arete-27B-LayerFit-MLX-3bit, que elige los bits por capa; se mantiene en línea solo para configuraciones existentes.
+- La cuantización a 3 bits reduce la fidelidad: solo el 90,1% de coincidencia de siguiente token con bf16 y KL de 0,0986, frente al 98,7% y 0,0018 de la build de 6 bits.
+- La cabeza MTP procede del modelo base Qwen3.8-27B, no de Arete-27B, por lo que es una cabeza de base sobre un fine-tune; sus borradores coinciden con Arete con menor frecuencia en algunos dominios.
+- El ajuste fino de Nous Research se entrenó solo con texto y con el codificador de visión congelado; las capacidades visuales no fueron adaptadas al fine-tune.
+- Las métricas de fact score, propaganda, Hermes Bench y Terminal-Bench-2.1 son cifras de Nous Research para los pesos originales, no mediciones de esta build cuantizada.
+- No se dispone de información sobre idiomas soportados, longitud de contexto ni sesgos específicos en la información proporcionada.
+- Riesgo de alucinación inherente a los modelos de lenguaje; la model card no publica tasas de alucinación para esta build.
+- Licencia apache-2.0, que permite uso comercial, pero se recomienda verificar los términos del modelo base y de los archivos del tokenizer y plantilla de chat de Nous Research.
+- El formato MLX limita el despliegue a Apple Silicon; no se indica compatibilidad con CUDA ni con otras plataformas.
+- El rendimiento con MTP se midió en la build de 4 bits, no en la de 3 bits; no se publican cifras de throughput para esta build.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/netprojects/Arete-27B-MTP-MLX-3bit
+- Hugging Face (esta build): https://huggingface.co/netprojects/Arete-27B-MTP-MLX-3bit
 - Modelo base: https://huggingface.co/NousResearch/Arete-27B
-- Modelo Qwen3.8-27B (origen de la cabeza MTP): https://huggingface.co/Qwen/Qwen3.8-27B
+- Build superadora: https://huggingface.co/netprojects/Arete-27B-LayerFit-MLX-3bit
 - Build de 6 bits: https://huggingface.co/netprojects/Arete-27B-MTP-MLX-6bit
 - Build de 8 bits: https://huggingface.co/netprojects/Arete-27B-MTP-MLX-8bit
 - Build de 4 bits: https://huggingface.co/netprojects/Arete-27B-MTP-MLX-4bit
 - Build de 2,5 bits: https://huggingface.co/netprojects/Arete-27B-MTP-MLX-2.5bit
 - Build bf16: https://huggingface.co/netprojects/Arete-27B-MTP-MLX-bf16
+- Modelo Qwen3.8-27B (origen de la cabeza MTP): https://huggingface.co/Qwen/Qwen3.8-27B

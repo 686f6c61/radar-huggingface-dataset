@@ -2,52 +2,52 @@
 
 ## Resumen
 
-TontaubeV1.1 es un modelo de síntesis de voz (text-to-speech) multilingüe desarrollado por TontaubeAI, orientado a clonación de voz expresiva, generación de audio de formato largo y streaming de baja latencia. Se construye como un fine-tuning sobre la familia Qwen3 (Qwen/Qwen3-1.7B y Qwen/Qwen3-0.6B) y se distribuye con pesos en precisión completa (bf16) más una variante int4 de 1,8 GB pensada para GPUs pequeñas y CPU. El modelo cubre siete idiomas, con inglés y alemán como lenguas principales, y añade controles de estilo explícitos que no estaban en la versión V1.
+TontaubeV1.1 es un modelo de text-to-speech (TTS) multilingue desarrollado por TontaubeAI, disenado para clonacion de voz expresiva, generacion de audio de formato largo y streaming de baja latencia. Se construye sobre los modelos de lenguaje Qwen3-1.7B y Qwen3-0.6B como base, y emplea cuatro predictores causales de codebook (CB0-CB3): CB0 genera audio semantico y duracion a partir del texto, mientras que CB1-CB3, progresivamente mas pequenos, anaden detalle acustico. Esta version anade cinco controles de estilo (velocidad, pausas, entonacion, tono y articulacion) y un adaptador VibeVoice que refina el audio decodificado.
 
-La arquitectura se apoya en cuatro predictores de codebook causales: CB0 genera audio semántico y duración a partir del texto, mientras que CB1–CB3, progresivamente más pequeños, añaden detalle acústico. El texto hablado se tokeniza a nivel de carácter, con codificaciones BPE compactas para los controles de idioma y estilo. La versión 1.1 incorpora cinco deslizadores de estilo (velocidad, pausas, entonación, tono y articulación), un adaptador VibeVoice que refina el audio decodificado y un build de 4 bits.
+El modelo esta pensado para usarse exclusivamente a traves del servidor de inferencia propio del proyecto (repositorio `craitech/tontaube`), ya que no es un checkpoint compatible con `AutoModelForCausalLM`. El backend vLLM requiere una GPU NVIDIA con al menos 24 GiB de memoria, aunque existe una version int4 de 1,8 GB que funciona en GPUs pequenas y CPUs.
 
-El modelo no es un checkpoint `AutoModelForCausalLM` de uso directo: requiere el servidor de inferencia propio del proyecto (backend vLLM o lite) y su formato de entrada específico. Esta ficha describe la versión de precisión completa alojada en el repositorio principal, que sirve además como fuente para los builds cuantizados.
+Los idiomas principales son ingles y aleman, con soporte adicional para espanol, frances, italiano, neerlandes y portugues. La licencia es la `tontaube-community-model-license-1.0`, que no es de codigo abierto estandar y debe revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal multi-codebook (4 predictores: CB0 semántico + CB1–CB3 acústicos), fine-tune sobre Qwen3 |
-| Parametros totales | no disponible (repo de 6,3 GB en bf16; modelos base Qwen3-1.7B y Qwen3-0.6B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (generación de formato largo con contexto acotado, sin cifra publicada) |
-| Tipos de cuantizacion | bf16 (este repo), int4 (repo separado), int8 (construible con `tontaube quantize`) |
-| Idiomas soportados | en, de, es, fr, it, nl, pt |
-| Licencia | tontaube-community-model-license-1.0 (licencia propia, categoría "other") |
+| Arquitectura | Predictores causales de codebook (CB0-CB3) sobre base Qwen3; adaptador VibeVoice para refinado de audio |
+| Parametros totales | No disponible (repo de 6,3 GB en bf16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Contexto acotado para generacion de formato largo (valor numerico no disponible) |
+| Tipos de cuantizacion | bf16 (pesos completos) e int4 (version separada `TontaubeV1.1-int4`); cuantizacion int8 construible con `tontaube quantize` |
+| Idiomas soportados | Ingles, aleman, espanol, frances, italiano, neerlandes, portugues |
+| Licencia | tontaube-community-model-license-1.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una pila de cuatro predictores de codebook causales que descomponen la generación de voz en etapas. CB0 produce audio semántico y duración a partir del texto de entrada; CB1, CB2 y CB3, de tamaño decreciente, refinan progresivamente el detalle acústico hasta la señal final. El texto se tokeniza a nivel de carácter, y los controles de idioma y estilo se codifican con BPE compacto. Sobre la decodificación se aplica un adaptador VibeVoice que refina el audio resultante, novedad introducida en la versión 1.1.
+TontaubeV1.1 no es un transformer de texto convencional, sino un sistema de TTS jerarquico construido sobre Qwen3. El componente CB0 predice audio semantico y duracion a partir del texto tokenizado a nivel de caracter, mientras que CB1, CB2 y CB3, de tamano decreciente, refinan progresivamente los detalles acusticos. El texto hablado usa tokenizacion por caracteres, complementada con controles compactos codificados en BPE para idioma y estilo de habla. Los estilos publicos son `audiobook`, `conversational` y `agentic`.
 
-El modelo parte de Qwen/Qwen3-1.7B y Qwen/Qwen3-0.6B como modelos base, según los metadatos del repositorio, y se distribuye como fine-tune. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La generación semántica usa por defecto temperatura de muestreo 0,7 y penalización de frecuencia 0,1; temperaturas más bajas favorecen la corrección textual y más altas una entrega más variada y expresiva. La inferencia se sirve mediante el backend vLLM del servidor propio del proyecto.
+El modelo se sirve mediante el backend vLLM del servidor de inferencia Tontaube (version v1.4.1 en el momento de la publicacion) y es la fuente para las builds cuantizadas. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El sampling semantico por defecto usa temperatura 0,7 y frequency penalty 0,1; temperaturas mas bajas favorecen la correccion textual y mas altas una entrega mas variada y expresiva.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en inglés, alemán, español, francés, italiano, neerlandés y portugués.
-- Clonación de voz zero-shot a partir de 5–60 segundos de audio de referencia limpio y de un solo hablante.
-- Voces sintéticas incluidas de fábrica, además de la clonación.
-- Tres estilos públicos de habla: `audiobook`, `conversational` y `agentic`.
-- Cinco deslizadores de estilo: `rate` (0–4), `pause` (0–4), `pitch_range` (0–5), `pitch_level` (0–4) y `legato` (0–2).
-- Generación de formato largo con contexto acotado.
+- Sintesis de voz multilingue en ingles, aleman, espanol, frances, italiano, neerlandes y portugues.
+- Clonacion de voz zero-shot a partir de 5-60 segundos de audio de referencia limpio y de un solo hablante.
+- Voces sinteticas incluidas en el paquete.
+- Tres estilos de habla: `audiobook`, `conversational` y `agentic`.
+- Cinco controles de estilo: `rate` (0-4), `pause` (0-4), `pitch_range` (0-5), `pitch_level` (0-4) y `legato` (0-2).
+- Generacion de formato largo con contexto acotado.
 - Salida en WAV y streaming de baja latencia en MP3 u Opus.
-- Verbalizador opcional de texto en inglés, distribuido por separado (`TontaubeAI/TontaubeV1-Verbalizer`).
-- Normalización automática de nivel en referencias de voz muy silenciosas o muy altas antes de la codificación.
+- Verbalizador de texto en ingles opcional, distribuido por separado (`TontaubeAI/TontaubeV1-Verbalizer`).
+- Normalizacion automatica de nivel en referencias de voz muy bajas o muy altas antes de la codificacion.
 
 ## Casos de uso
 
-- Audiolibros y narración de formato largo: el estilo `audiobook` junto con la generación de contexto acotado permite sintetizar capítulos completos manteniendo consistencia de voz, y los deslizadores `rate` y `pause` ajustan la cadencia de narración.
-- Asistentes conversacionales por voz: el estilo `conversational` y el streaming en MP3/Opus de baja latencia encajan en pipelines de diálogo en tiempo real donde la primera respuesta debe empezar a sonar antes de completarse.
-- Agentes de voz automatizados: el estilo `agentic` está pensado para respuestas de agentes; combinado con `legato` en pasos 0–1 se obtiene una articulación más nítida y pausas más cortas, útil en turnos breves.
-- Clonación de voz para locución de marca: con 5–60 segundos de referencia se replica una voz concreta para generar variaciones de un mismo guion sin regrabar al locutor.
-- Localización de contenido audiovisual: un mismo texto puede sintetizarse en los siete idiomas soportados para doblaje o subtitulado hablado, ajustando `pitch_level` y `rate` por idioma.
-- Prototipado de interfaces de voz en GPU de consumo: la variante int4 de 1,8 GB permite ejecutar el modelo en GPUs pequeñas y en CPU para demos y pruebas de integración antes de desplegar la versión bf16.
-- Generación de material accesible: conversión de documentos a audio con control fino de pausas y velocidad para distintos perfiles de oyentes.
+- Audiolibros y narracion de formato largo: el modelo soporta generacion de formato largo con contexto acotado y el estilo `audiobook`, lo que permite narrar capitulos completos manteniendo consistencia de voz.
+- Asistentes conversacionales y agentes de voz: el estilo `agentic` y el streaming MP3/Opus de baja latencia lo hacen adecuado para integrarse en pipelines de atencion al cliente o asistentes interactivos que requieren respuesta hablada casi en tiempo real.
+- Clonacion de voz para accesibilidad: a partir de 5-60 segundos de referencia se puede reconstruir una voz personal para usuarios que han perdido la capacidad de hablar, con controles de velocidad y tono ajustables.
+- Localizacion de contenido multimedia: con soporte para siete idiomas europeos, permite doblar videos o podcasts manteniendo la identidad vocal del hablante original mediante clonacion.
+- Prototipado de interfaces de voz: los cinco sliders de estilo permiten ajustar rapidez, pausas y expresividad sin reentrenar, util para pruebas de UX en productos de voz.
+- Generacion de material educativo: el control de `rate` y `pause` permite producir locuciones a distintas velocidades para aprendizaje de idiomas o contenido infantil.
+- Despliegue en entornos con recursos limitados: la version int4 (1,8 GB) permite ejecutar TTS en CPUs o GPUs pequenas, adecuado para demos locales o dispositivos edge.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El backend vLLM del servidor de inferencia exige una GPU NVIDIA con al menos 24 GiB de memoria para los pesos bf16 de este repositorio (6,3 GB de descarga).
-- La variante `TontaubeV1.1-int4` (1,8 GB) está pensada para GPUs pequeñas y CPU; es la opción por defecto del servidor cuando no se activa `TTS_BACKEND=vllm`.
-- GPU recomendadas: no se detallan modelos concretos (A100, H100, RTX 4090, etc.) en la información disponible; el requisito publicado es el mínimo de 24 GiB para vLLM.
-- Despliegue: servidor de inferencia propio del repositorio `craitech/tontaube` (rama `v1.1.0`), con backend vLLM o backend lite; se mencionan instrucciones para interfaz de navegador y Docker, pero no integración directa con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el modelo declara streaming de baja latencia en MP3/Opus pero sin cifras publicadas.
+- VRAM para pesos bf16: el backend vLLM exige una GPU NVIDIA con al menos 24 GiB de memoria.
+- Version int4: descarga de 1,8 GB frente a 6,4 GB del repo bf16; funciona en GPUs pequenas y en CPUs.
+- GPUs recomendadas: A100, H100 o cualquier GPU NVIDIA con 24 GiB o mas para el backend vLLM; para int4 basta una GPU consumer con suficiente VRAM o incluso CPU.
+- Cabe en GPU consumer: si, mediante la version int4.
+- Opciones de despliegue: servidor de inferencia Tontaube con backend vLLM (`TTS_BACKEND=vllm`), backend lite sin vLLM (que descarga int4 por defecto), interfaz de navegador y Docker segun el repositorio de inferencia. No es compatible con llama.cpp, Ollama ni TGI como checkpoint directo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TontaubeV1.1 | no disponible (base Qwen3-1.7B/0.6B) | no disponible | 7 | tontaube-community-model-license-1.0 | Hugging Face + servidor propio |
-| TontaubeV1.1-int4 | misma arquitectura, cuantizado | no disponible | 7 | tontaube-community-model-license-1.0 | Hugging Face |
-| TontaubeV1 | no disponible | no disponible | no disponible | no disponible | Hugging Face (versión previa) |
+| TontaubeV1.1 | No disponible (base Qwen3-1.7B/0.6B) | Acotado (no disponible) | 7 (en, de, es, fr, it, nl, pt) | tontaube-community-model-license-1.0 | Hugging Face + servidor propio |
+| TontaubeV1 | No disponible | No disponible | No disponible | tontaube-community-model-license-1.0 | Hugging Face |
+| Alternativas TTS open source | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos de otros modelos TTS comparables (parámetros, contexto, rendimiento o licencia) para establecer una comparación con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo con otras alternativas de TTS en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint `AutoModelForCausalLM` de uso directo: requiere el servidor de inferencia Tontaube y su formato de entrada; no funciona como un modelo transformers estándar.
-- Licencia propia (`tontaube-community-model-license-1.0`) de categoría "other": es imprescindible revisar el texto completo en el repositorio antes de cualquier uso comercial, ya que no se detallan aquí las restricciones.
-- La clonación de voz plantea riesgos de suplantación y uso indebido; la model card no documenta salvaguardas, filtros de consentimiento ni marcas de agua en el audio generado.
-- El modelo está orientado principalmente a inglés y alemán; el rendimiento en español, francés, italiano, neerlandés y portugués no está cuantificado en la información disponible.
-- Riesgo de alucinación o errores de pronunciación en textos con nombres propios, siglas o dominios especializados; el verbalizador opcional en inglés puede mitigar parte de estos casos, pero solo cubre inglés.
-- La clonación requiere referencias limpias y de un solo hablante de 5–60 segundos; referencias ruidosas o con varios hablantes degradan el resultado.
-- La temperatura de muestreo afecta a la fidelidad textual: valores altos pueden producir una entrega más expresiva pero menos fiel al texto de entrada.
-- El repositorio no registra descargas ni interacciones en el momento de la consulta, por lo que no hay evidencia pública de uso en producción.
+- No es un checkpoint compatible con `AutoModelForCausalLM`; requiere el servidor de inferencia Tontaube y su layout de entrada especifico.
+- La licencia `tontaube-community-model-license-1.0` no es una licencia open source estandar; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- La clonacion de voz conlleva riesgos eticos y legales (suplantacion, deepfakes); no se documentan mecanismos de consentimiento o deteccion en la model card.
+- El ingles y el aleman son los idiomas principales; el rendimiento en espanol, frances, italiano, neerlandes y portugues puede ser inferior y no se cuantifica.
+- La longitud de contexto para generacion de formato largo esta acotada y no se especifica el valor exacto.
+- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- El backend vLLM requiere 24 GiB de VRAM, lo que excluye muchas GPUs consumer salvo que se use la version int4.
+- El verbalizador de ingles es opcional y se descarga por separado, lo que anade una dependencia adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TontaubeAI/TontaubeV1.1
-- Variante int4: https://huggingface.co/TontaubeAI/TontaubeV1.1-int4
-- Verbalizador inglés: https://huggingface.co/TontaubeAI/TontaubeV1-Verbalizer
-- Licencia: https://huggingface.co/TontaubeAI/TontaubeV1.1/blob/main/LICENSE
-- Informe técnico de TontaubeV1: https://tontaube.ai/papers/tontaube-v1-technical-report.pdf
-- Playground: https://tontaube.ai/playground
+- Version int4: https://huggingface.co/TontaubeAI/TontaubeV1.1-int4
+- Verbalizador en ingles: https://huggingface.co/TontaubeAI/TontaubeV1-Verbalizer
+- Informe tecnico (TontaubeV1): https://tontaube.ai/papers/tontaube-v1-technical-report.pdf
+- Playground online: https://tontaube.ai/playground
 - Repositorio de inferencia: https://github.com/craitech/tontaube
+- Licencia: https://huggingface.co/TontaubeAI/TontaubeV1.1/blob/main/LICENSE

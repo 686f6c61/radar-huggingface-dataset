@@ -2,97 +2,93 @@
 
 ## Resumen
 
-ThinkingCap-Qwen3.8-27B-oQ5e-fp16-mtp es una version cuantizada en formato MLX del modelo ThinkingCap-Qwen3.8-27B, publicado por el usuario scottlowry. Se trata de una cuantizacion mixta de 5 bits generada con la herramienta oQ (oMLX v0.7.0), pensada para ejecucion local en hardware Apple Silicon mediante la libreria MLX. El modelo subyacente es un transformer denso de 27.781.427.952 parametros (27,78B) derivado de la familia Qwen3.8 de Alibaba.
+ThinkingCap-Qwen3.8-27B-oQ5e-fp16-mtp es una cuantizacion mixta del modelo bottlecapai/ThinkingCap-Qwen3.8-27B, publicada por el usuario scottlowry. El checkpoint conserva la arquitectura del modelo base (identificada en los tags como qwen3_5) y aplica cuantizacion de precision mixta mediante la herramienta oQ de oMLX v0.7.4.dev1, con un promedio efectivo de 6,154 bits por peso sobre el checkpoint completo. El resultado ocupa 21,4 GB en disco (19,9 GiB de pesos) frente a los aproximadamente 55 GB que requeriria el modelo en FP16, lo que lo hace viable en equipos Apple Silicon con memoria unificada de 32 GB o mas.
 
-El modelo base, ThinkingCap-Qwen3.8-27B, es el segundo miembro de la serie ThinkingCap de bottlecapai. Su propuesta consiste en reducir la longitud del razonamiento interno (thinking) en torno a un 37% respecto al Qwen3.8-27B original, manteniendo la calidad de las respuestas. Esto lo hace atractivo para despliegues donde el coste de tokens de razonamiento y la latencia importan, sin renunciar a la calidad.
+El modelo base es un transformer de 27.781 millones de parametros con capacidad de vision (0,461B de pesos dedicados) y una cabeza MTP (multi-token prediction) de 0,425B, orientado a tareas de razonamiento con modo thinking. La cuantizacion preserva en FP32 y FP16 los componentes mas sensibles (0,516B de pesos en total) y aplica 8 bits a 1,282B de pesos, 6 bits a 1,544B y 5 bits al 88% restante, una distribucion pensada para minimizar la perdida de calidad en capas criticas.
 
-La relevancia de esta ficha concreta radica en su empaquetado: una cuantizacion de 5 bits en safetensors MLX ocupa 21,2 GB, lo que permite ejecutar un modelo de ~28B en equipos de consumo con memoria unificada suficiente. Es, por tanto, una opcion practica para inferencia local en Mac, si bien la ficha del repositorio es muy escasa en documentacion sobre licencia, idiomas y capacidades.
+La relevancia de esta ficha es practica: permite ejecutar un modelo de 27B con vision y decodificacion especulativa via MTP en hardware de consumo Apple, usando la libreria MLX. Es una publicacion de la comunidad, sin model card propia mas alla de los datos de cuantizacion, por lo que muchas especificaciones del modelo base no estan confirmadas en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atencion hibrida (Gated DeltaNet lineal + atencion completa), segun la arquitectura del base Qwen3.8-27B |
-| Parametros totales | 27.781.427.952 (27,78B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer (familia Qwen3.5, tag qwen3_5) con cabeza MTP y torre de vision |
+| Parametros totales | 27.781.427.952 (27,781B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 5 bits, tamano de grupo 64, precision mixta (oQ / oMLX v0.7.0) |
+| Tipos de cuantizacion | Mixta: affine 5-bit grupo 64 (24,440B), affine 6-bit grupo 64 (1,544B), affine 8-bit grupo 64 (1,282B), FP16 (0,055B), FP32 (0,461B); promedio 6,154 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors (tambien etiquetado como safetensors) |
-
-Datos adicionales confirmados: tipo de modelo declarado `qwen3_5`, repositorio de 21,2 GB, biblioteca `mlx`, 0 descargas y 0 likes en el momento de la consulta. Fechas de creacion y actualizacion: 2026-10-07.
+| Formato de pesos | safetensors (libreria mlx) |
+| Tamano del repositorio | 21,4 GB (19,904 GiB de pesos) |
+| Desglose por componente | Lenguaje 26,896B / 17,848 GiB; vision 0,461B / 1,716 GiB; cabeza MTP 0,425B / 0,340 GiB |
+| Modelo base | bottlecapai/ThinkingCap-Qwen3.8-27B |
+| Herramienta de cuantizacion | oQ (oMLX v0.7.4.dev1) |
+| Fecha de publicacion | 2026-10-07 (re-cuantizado 2026-11-11) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso de 64 capas, con tamano oculto de 5.120 y un vocabulario de 248.320 tokens. Su pila de atencion es hibrida: 48 capas emplean atencion lineal Gated DeltaNet y el resto atencion completa, un diseno orientado a reducir el coste computacional del contexto largo. Segun la informacion disponible, el modelo base ronda los 28B parametros si se cuenta un codificador de vision de aproximadamente 1B, lo que sugiere una componente multimodal en la version original; no se documenta si la cuantizacion MLX conserva dicho codificador.
+La informacion disponible no detalla el entrenamiento del modelo base. Por los tags y el nombre se deduce una arquitectura transformer de la familia Qwen3.5 con tres componentes diferenciados: el modelo de lenguaje (26,896B de parametros), una torre de vision (0,461B) que habilita entrada multimodal, y una cabeza MTP (multi-token prediction, 0,425B) que permite decodificacion especulativa para acelerar la generacion. El sufijo "ThinkingCap" del modelo base sugiere un ajuste orientado a razonamiento explicito, aunque no se confirma en la informacion proporcionada.
 
-Sobre el entrenamiento de ThinkingCap no hay datos en la informacion proporcionada: no se especifica numero de tokens, composicion del dataset, ni si hubo fases de RLHF o DPO. Lo unico documentado es el objetivo del ajuste: reducir la cantidad de tokens de razonamiento (~37%) manteniendo la calidad de las respuestas respecto al Qwen3.8-27B. La innovacion tecnica del repositorio que nos ocupa es la propia cuantizacion: oQ aplica precision mixta de 5 bits con grupo de 64, generando pesos MLX listos para `mlx-lm`.
+El proceso de cuantizacion es el elemento tecnico mejor documentado. oQ aplica precision mixta por tensor: el 87,971% de los pesos logicos se almacena en 5 bits con grupo de 64, el 5,558% en 6 bits, el 4,614% en 8 bits, y se mantienen 0,055B en FP16 y 0,461B en FP32. Esta ultima fraccion en FP32 coincide en tamano con la torre de vision, lo que sugiere que el proceso preserva la vision en alta precision. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo "thinking", con presupuesto de razonamiento reducido respecto al base segun el autor.
-- Razonamiento matematico y de codigo, heredado de la familia Qwen3.8 (no hay evaluacion publicada en la informacion disponible).
-- Capacidad multimodal (vision): el base incluiria un codificador de vision de ~1B; no se confirma si se conserva tras la cuantizacion MLX.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no documentadas; la familia Qwen3.8 suele ser multilingue, pero no hay confirmacion para este repositorio.
-- Modo thinking: si, es la caracteristica central del ajuste ThinkingCap (reduccion del razonamiento).
+- Generacion de texto y razonamiento: el modelo base esta orientado a tareas de razonamiento, presumiblemente con modo thinking (etiquetas think), aunque no se detalla en la informacion disponible.
+- Vision: incorpora torre de vision de 0,461B de parametros, por lo que acepta entrada de imagenes ademas de texto.
+- Decodificacion especulativa: la cabeza MTP de 0,425B permite prediccion multi-token para acelerar la inferencia.
+- Codigo y matematicas: no confirmado explicitamente en la informacion disponible, pero esperable en la familia Qwen3.5.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Ejecucion en Apple Silicon: soporte nativo via MLX.
 
 ## Casos de uso
 
-- Inferencia local en Mac: al ser un paquete MLX de 21,2 GB, se puede ejecutar en equipos Apple Silicon con memoria unificada de 32 GB o mas, usando `mlx-lm`, sin depender de GPU dedicada.
-- Prototipado de agentes con razonamiento: el presupuesto de thinking reducido abarata el coste por consulta en bucles de razonamiento multi-paso, util para pruebas rapidas de pipelines.
-- Asistencia de codigo en local: un modelo denso de ~28B con razonamiento puede emplearse para generacion y revision de codigo en un entorno de desarrollo privado, evitando enviar codigo a APIs externas.
-- Educacion y tutoria: la reduccion de tokens de razonamiento mejora la latencia percibida en conversaciones interactivas de tipo explicativo.
-- Procesamiento de documentos largos: si se confirma una ventana de contexto amplia (la arquitectura hibrida Gated DeltaNet esta pensada para ello), seria apto para resumir y consultar documentacion extensa; el valor exacto de contexto no esta disponible.
-- Experimentacion en investigacion: sirve como punto de comparacion entre cuantizaciones (5, 6 y 8 bits del mismo autor) para estudiar el impacto de la precision en la calidad del razonamiento.
-- Despliegue de bajo coste en edge: al no requerir GPU de datacenter, encaja en flujos de trabajo sobre portatiles y estaciones de trabajo Apple.
+- Inferencia local en Mac con memoria unificada: con 19,9 GiB de pesos, el modelo cabe en equipos Apple Silicon de 32 GB o mas, permitiendo ejecutar un modelo de 27B con vision sin GPU dedicada. Adecuado para desarrollo y prototipado en estacion de trabajo.
+- Asistente de razonamiento con imagenes: la torre de vision permite analizar capturas, diagramas o documentos escaneados junto a preguntas de texto, util para tareas de analisis tecnico en local.
+- Procesamiento por lotes en local con MTP: la cabeza de prediccion multi-token acelera la generacion en MLX, lo que reduce el tiempo en tareas de resumen o clasificacion de volumen medio sin depender de la nube.
+- Prototipado de agentes con contexto largo: si el modelo base soporta ventanas amplias (no confirmado), puede usarse para desarrollo de pipelines agenticos en local antes de migrar a infraestructura mayor.
+- Evaluacion de calidad de cuantizacion: util para investigadores que comparan el rendimiento del modelo base frente a esta version mixta de 6,154 bits/peso en tareas de razonamiento y vision.
+- Entornos con requisitos de privacidad: al ejecutarse integramente en local, permite procesar datos sensibles (imagenes medicas, documentos internos) sin salida a servicios externos.
+- Fine-tuning ligero o adaptadores: el checkpoint cuantizado no es ideal para entrenamiento, pero sirve como referencia de inferencia para validar adaptadores entrenados sobre el modelo base antes de cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es cualitativa: el autor de ThinkingCap afirma una reduccion del 37% en la cantidad de razonamiento (thinking) manteniendo la calidad de las respuestas frente al Qwen3.8-27B original. No hay cifras de MMLU, HumanEval, GSM8K ni comparativas numericas verificables.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 21,2 GB en disco (pesos cuantizados a 5 bits).
-- Inferencia en Apple Silicon (MLX): memoria unificada recomendada de 32 GB o superior para acomodar los pesos mas la cache KV; 36, 48 o 64 GB ofrecen mayor margen para contextos largos.
-- Cabe en GPU de consumo: el formato nativo es MLX (Apple Silicon). Para GPU NVIDIA/AMD habria que convertir los pesos (por ejemplo a GGUF), lo que no esta documentado en este repositorio.
-- Alternativa GGUF: existe una version GGUF del modelo ThinkingCap-Qwen3.8-27B en un repositorio de terceros (local-ai-zone), de 56,7 GB, ejecutable con llama.cpp u Ollama; la cifra de 56,7 GB corresponde a una cuantizacion de mayor precision, no a la variante de 5 bits de esta ficha.
-- Herramientas de despliegue: `mlx-lm` (nativo), y potencialmente llama.cpp, Ollama o LM Studio si se dispone de una conversion GGUF equivalente.
-- Latencia y throughput: no disponibles.
+- VRAM / memoria unificada: aproximadamente 20 GiB para los pesos; con overhead de contexto y cache KV, se recomienda un minimo de 24-32 GB de memoria. Para ventanas de contexto largas, 48 GB o mas.
+- GPU recomendadas: Apple Silicon (M2 Pro/Max/Ultra, M3 Pro/Max/Ultra, M4 Pro/Max) con 32 GB o mas de memoria unificada. El formato MLX no es directamente compatible con CUDA; para GPUs NVIDIA habria que reconvertir los pesos.
+- Cabe en GPU de consumo: si, en Mac con memoria unificada suficiente; no en GPUs consumer de 24 GB o menos en su formato actual sin reconversion.
+- Opciones de despliegue: MLX (libreria nativa del checkpoint), mlx-lm para servidor local; llama.cpp y Ollama requeririan conversion a GGUF; vLLM y TGI no soportan este formato directamente.
+- Latencia y throughput: no disponible. La cabeza MTP deberia mejorar el throughput frente a decodificacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Formato | Tamano | Licencia | Estado |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| scottlowry/ThinkingCap-Qwen3.8-27B-oQ5e-fp16-mtp (este) | 27,78B | 5 bits (oQ) | MLX safetensors | 21,2 GB | no disponible | Publicado |
-| scottlowry/ThinkingCap-Qwen3.8-27B-oQ8e-fp16-mtp | 27,78B (base) | 8 bits (oQ) | MLX safetensors | no disponible | no disponible | Publicado |
-| scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp | ~27B | 6 bits (oQ) | MLX safetensors | no disponible | no disponible | Publicado |
-| bottlecapai/ThinkingCap-Qwen3.8-27B (base) | ~27-28B | Original (sin cuantizar) | no disponible | no disponible | no disponible | Publicado |
-| Qwen3.8-27B (Alibaba) | ~28B (con vision ~1B) | Original | no disponible | no disponible | Apache 2.0 | Publicado |
+| ThinkingCap-Qwen3.8-27B-oQ5e-fp16-mtp | 27,781B | no disponible | Si | no disponible | safetensors MLX | Cuantizacion mixta 6,154 bits/peso, 21,4 GB |
+| bottlecapai/ThinkingCap-Qwen3.8-27B (base) | 27,781B | no disponible | Si | no disponible | safetensors | Modelo sin cuantizar, aproximadamente 55 GB en FP16 |
+| Qwen3.5 27B (familia de referencia) | ~27B | no disponible | no disponible | no disponible | safetensors | Referencia arquitectonica; no confirmado |
 
-Las variantes del mismo autor permiten elegir el compromiso entre precision y tamano en disco dentro del ecosistema MLX. No hay datos de rendimiento para comparar la calidad entre las distintas cuantizaciones.
+La comparativa con alternativas de la misma categoria no puede completarse con datos verificados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada en la ficha, lo que impide confirmar si el uso comercial esta permitido para esta cuantizacion concreta, aunque el Qwen3.8-27B original se publico bajo Apache 2.0.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingue optimo.
-- Longitud de contexto no documentada: no se conoce la ventana real soportada, dato critico para aplicaciones de documentos largos.
-- Riesgo de alucinacion inherente a los modelos de razonamiento; no hay evaluacion de fidelidad publicada para este ajuste.
-- La reduccion del 37% en razonamiento no cuenta con validacion independiente publicada; conviene verificar la calidad en el caso de uso concreto antes de produccion.
-- Incertidumbre sobre si la cuantizacion MLX conserva el codificador de vision del modelo base; si no lo hace, la capacidad multimodal se pierde.
-- Compatibilidad limitada al ecosistema MLX de forma nativa; desplegar en GPU NVIDIA/AMD requiere conversion a otros formatos no incluidos en este repositorio.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: escasa validacion por parte de la comunidad.
-- El sufijo `mtp` del nombre no esta explicado en la model card; no se puede confirmar si implica decodificacion multi-token.
+- Publicacion de la comunidad: no es un checkpoint oficial de bottlecapai ni de Qwen; la calidad depende del proceso de cuantizacion de oQ y de la validacion del autor.
+- Licencia no declarada: no se especifica licencia, lo que impide confirmar el uso comercial. Es imprescindible verificar la licencia del modelo base antes de cualquier despliegue en produccion.
+- Perdida por cuantizacion: aunque la precision mixta preserva capas criticas, el 88% de los pesos esta en 5 bits, lo que puede degradar tareas de razonamiento complejo o generacion de codigo frente al modelo base.
+- Idiomas no declarados: no se confirma el soporte multilingue; asumir comportamiento limitado fuera del ingles y chino sin validacion previa.
+- Contexto no confirmado: no se indica la longitud de contexto; no planificar aplicaciones de contexto largo sin medir el consumo real de memoria.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; el modo thinking no elimina errores factuales.
+- Sesgos: no documentados en la informacion disponible; se heredan los del dataset de entrenamiento del modelo base.
+- Re-cuantizacion reciente: el aviso del 2026-11-11 indica que versiones anteriores deben descargarse de nuevo; verificar el hash al integrar en pipelines.
+- Ecosistema restringido: el formato MLX limita el despliegue a Apple Silicon; no es portable directamente a CUDA sin conversion.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/scottlowry/ThinkingCap-Qwen3.8-27B-oQ5e-fp16-mtp
-- Variante 8 bits: https://huggingface.co/scottlowry/ThinkingCap-Qwen3.8-27B-oQ8e-fp16-mtp
-- Variante Qwen3.8-27B 6 bits: https://huggingface.co/scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp
+- Hugging Face: https://huggingface.co/scottlowry/ThinkingCap-Qwen3.8-27B-oQ5e-fp16-mtp
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
-- Blog de bottlecapai sobre ThinkingCap-Qwen3.8-27B: https://bottlecapai.com/post/thinkingcap-qwen3-8-27b/
-- Documentacion de oQ (oMLX), herramienta de cuantizacion: https://github.com/jundot/omlx
-- Version GGUF de terceros (local-ai-zone): https://local-ai-zone.github.io/models/thinkingcap-qwen3-8-27b.html
-- Informacion sobre Qwen3.8-27B: https://www.llm-releases.com/models/qwen3-8-27b
+- Herramienta oQ (oMLX): https://github.com/jundot/omlx

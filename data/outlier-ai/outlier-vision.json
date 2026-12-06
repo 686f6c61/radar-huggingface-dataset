@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 97,
+  "downloads_30d": 99,
   "trending_score": 0,
   "parameters": 35107181936,
   "parameters_human": "35.11B",
@@ -50,29 +50,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Train the Next Generation of AI as a Freelancer | Outlier AI",
+      "title": "Where experts shape the future of AI | Outlier",
       "url": "https://outlier.ai/",
-      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community for freelancers, and shape the next generation of AI."
-    },
-    {
-      "title": "Outlier-Ai/Outlier-Vision · Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Vision",
-      "snippet": "Outlier Vision is the multimodal tier of the Outlier model family. Architecture: Qwen3_5MoeForConditionalGeneration with vision tower, audio encoder, and video support. Context: 256K tokens. Part of the Outlier desktop app — vision, audio, and video understanding on Apple Silicon. Local backup ..."
-    },
-    {
-      "title": "Explore Our Story, Mission, and Vision | Outlier AI",
-      "url": "https://outlier.ai/about-us",
-      "snippet": "Discover how Outlier AI, powered by Scale AI, trains AI models, making them smarter and more reliable. Explore our company and the future of AI!"
+      "snippet": "Outlier is an expert network for PhDs, researchers and domain professionals. Bring your expertise to AI training work in your field, on …Read more"
     },
     {
       "title": "Outlier",
-      "url": "https://app.outlier.ai/expert/login",
-      "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …"
+      "url": "https://app.outlier.ai/opportunities",
+      "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "README.md · Outlier-Ai/Outlier-Vision at main - Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Vision/blob/main/README.md",
-      "snippet": "Outlier-Ai / Outlier-Vision like 0 Follow Outlier 4 Visual Question Answering MLX Safetensors 13 languages qwen3_5_moe vision multimodal image-to-text apple-silicon mac macos metal m1 m2 m3 m4 on-device offline local-llm mixture-of-experts Mixture of Experts qwen3 qwen3-vl outlier outlier-app chat conversational 4-bit precision 4bit Eval Results (legacy) License:apache-2.0 Model card ..."
+      "title": "Train the Next Generation of AI as an Expert| Outlier AI",
+      "url": "https://outlier.ai/faq",
+      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community of experts and shape the …Read more"
+    },
+    {
+      "title": "Outlier",
+      "url": "https://app.outlier.ai/opportunities/4749649005",
+      "snippet": "Page not found The page you are looking for does not exist or has been moved. Go back"
+    },
+    {
+      "title": "Outlier",
+      "url": "https://www.outlier.org/",
+      "snippet": "You can work on your Outlier course anywhere in the universe with Wi-Fi and a laptop or desktop computer. A full list of technical …Read more"
     }
   ]
 }

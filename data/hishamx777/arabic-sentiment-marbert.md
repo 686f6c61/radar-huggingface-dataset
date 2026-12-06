@@ -2,92 +2,92 @@
 
 ## Resumen
 
-`hishamx777/arabic-sentiment-marbert` es un modelo de clasificacion de texto publicado en Hugging Face por el usuario hishamx777. Por su identificador y por los tags del repositorio, se trata de un ajuste fino (fine-tuning) de la familia MARBERT, un modelo BERT preentrenado especificamente para dialectos arabes. El modelo resuelve una tarea de analisis de sentimiento sobre texto en arabe, devolviendo una etiqueta de clasificacion por cada entrada.
+arabic-sentiment-marbert es un modelo de clasificación de sentimiento binario (negativo/positivo) para tuit en árabe, obtenido mediante fine-tuning de UBC-NLP/MARBERTv2, un encoder BERT de 162,8 millones de parámetros preentrenado específicamente con texto árabe. Lo publica el usuario hishamx777 en Hugging Face y está pensado como una solución acotada y reproducible para análisis de opinión sobre redes sociales en árabe, no como un modelo generativo de propósito general.
 
-El repositorio cuenta con 162.842.882 parametros almacenados en formato safetensors, lo que lo situa en la escala de un BERT-base (aproximadamente 163 millones de parametros). El tamano del repositorio es de 0,7 GB. La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva sobre datos de entrenamiento, hiperparametros, metricas ni procedencia del ajuste.
+El problema que aborda es concreto: clasificar automáticamente la polaridad de mensajes cortos en árabe, un idioma con una variación dialectal muy alta y con recursos anotados escasos. El autor reporta un macro F1 de 0,730 en un conjunto de test de 6.225 tuit, frente a 0,666 de una línea base TF-IDF con regresión logística, lo que sitúa la mejora en torno a seis puntos porcentuales.
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: registra 0 descargas y 0 likes, no declara licencia ni idiomas, y no aporta documentacion tecnica verificable. Su interes practico radica en ser un ejemplo de ajuste fino de MARBERT para sentimiento en arabe, pero cualquier evaluacion rigurosa exige validacion propia antes de usarlo en produccion.
+Su relevancia es fundamentalmente práctica: es un ejemplo de fine-tuning ligero (1,3 GB de repositorio, arquitectura BERT estándar) que puede ejecutarse en hardware modesto y sirve como referencia para tareas de clasificación de texto árabe. No obstante, sus limitaciones son explícitas y significativas: las etiquetas del corpus se derivaron de emojis (supervisión distante), el modelo aprende tanto el estilo del tuit como el sentimiento, y el autor desaconseja su uso en moderación o decisiones de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (familia MARBERT, encoder transformer) |
+| Arquitectura | Transformer encoder tipo BERT (MARBERTv2) |
 | Parametros totales | 162.842.882 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (tipico de BERT: 512 tokens, no confirmado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (por el nombre, orientado a arabe) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de MARBERTv2; no confirmada en la informacion proporcionada) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; admite cuantizacion estandar via herramientas externas) |
+| Idiomas soportados | arabe (etiqueta `ar` en la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Libreria | transformers |
-| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer de tipo BERT, coherente con el tag `bert` y con el recuento de parametros (162,8 M), que coincide con la escala de un BERT-base. El nombre del repositorio sugiere que parte de MARBERT, un modelo preentrenado sobre grandes volumenes de texto arabe que incluye dialectos, aunque la model card no lo confirma de forma explicita ni indica el checkpoint base exacto.
+El modelo parte de UBC-NLP/MARBERTv2, un encoder transformer de la familia BERT entrenado con grandes volúmenes de texto árabe y orientado a representaciones robustas del idioma. Sobre esa base se aplica un fine-tuning supervisado para clasificación binaria de sentimiento, con una cabeza de clasificación estándar de dos etiquetas (neg/pos). No se documenta en la informacion proporcionada el uso de RLHF, DPO ni técnicas de alineación adicionales, algo esperable en un modelo discriminativo de este tipo.
 
-No hay informacion disponible sobre el conjunto de datos de ajuste fino, el numero de ejemplos, la composicion del corpus, el regimen de entrenamiento (fp32, fp16, bf16), la funcion de perdida, el numero de clases de salida ni si se aplicaron tecnicas de balanceo o aumento de datos. Tampoco se documenta si hubo validacion, early stopping o busqueda de hiperparametros. La unica referencia tecnica en la model card es la cita a Lacoste et al. (2019) para el calculo de emisiones, que forma parte de la plantilla estandar y no aporta informacion sobre el entrenamiento real.
+Los datos de entrenamiento proceden del Arabic Sentiment Twitter Corpus (originalmente en Kaggle, autor mksaad), cargado desde el espejo de Hugging Face `asas-ai/Arabic_Sentiment_Twitter_Corpus`. El pipeline de preparación incluye normalización Unicode NFKC, eliminación de diacríticos, tatweel y emojis, eliminación de duplicados y de etiquetas contradictorias, y supresión del solapamiento entre train y test. El conjunto de test final, tras limpieza, contiene 6.225 tuit. La innovación técnica destacable es mínima por diseño: se trata de un fine-tuning convencional, y el valor está en la limpieza del corpus y en la reproducibilidad del preprocesado.
 
 ## Capacidades
 
-- Clasificacion de texto: el pipeline declarado es `text-classification`, orientado a asignar una etiqueta de sentimiento a una entrada de texto.
-- Analisis de sentimiento en arabe: por el identificador del modelo, la tarea prevista es la polaridad (positivo, negativo, neutro u otras etiquetas definidas por el autor, no documentadas).
-- Inferencia via `transformers`: compatible con la libreria transformers y con el tag `text-embeddings-inference` y `endpoints_compatible`, lo que sugiere despliegue en Hugging Face Inference Endpoints.
-- Generacion de texto: no disponible; es un encoder de clasificacion, no un modelo generativo.
-- Tool calling / function calling: no soportado.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingues: no documentadas; el nombre indica arabe, pero no se especifica que variantes (MSA, dialectos) cubre.
-- Vision, audio, thinking mode: no soportado.
+- Clasificación de sentimiento binario (negativo/positivo) de texto en árabe, especialmente tuit.
+- Salida de etiqueta única con puntuación de confianza por clase.
+- Funciona sobre textos cortos; no está diseñado para documentos largos.
+- Soporte de tool calling / function calling: no.
+- Soporte de agentes y razonamiento multi-paso: no.
+- Capacidades multilingües: no; está orientado al árabe.
+- Capacidades especiales (modo thinking, visión, audio): no.
+- Inferencia reproducible siempre que se aplique la función `clean()` del repositorio de GitHub del autor.
 
 ## Casos de uso
 
-- Monitorizacion de reputacion en redes sociales arabes: el modelo puede clasificar publicaciones y comentarios en arabe para detectar polaridad negativa y activar alertas tempranas. Es adecuado por su tamano reducido, que permite procesar volumenes altos con coste bajo, aunque requiere validacion previa de su calidad real.
-- Analisis de encuestas de satisfaccion: clasificar respuestas abiertas de clientes en arabe para agregar sentimiento por producto o region. Su naturaleza de clasificador ligero lo hace apto para lotes grandes en CPU.
-- Moderacion de comentarios en plataformas de contenido: priorizar revision humana de mensajes con sentimiento negativo o toxico, siempre que se valide el umbral de decision sobre datos propios.
-- Analisis de opinion de producto en comercio electronico: procesar resenas en arabe para generar puntuaciones agregadas de sentimiento por articulo.
-- Investigacion en procesamiento de lenguaje natural arabe: servir como linea base de ajuste fino de MARBERT para comparar con otros clasificadores en experimentos academicos.
-- Enrutamiento de tickets de soporte: clasificar el tono de las solicitudes entrantes para derivar las negativas a colas prioritarias, con validacion previa en el dominio concreto.
-- Extraccion de senales en paneles de analitica: alimentar dashboards con series temporales de sentimiento a partir de fuentes de texto arabe.
+- Monitorización de opinión en redes sociales: el modelo puede etiquetar grandes volúmenes de tuit en árabe como positivos o negativos para agregar tendencias por tema o marca, aprovechando su bajo coste de inferencia al ser un encoder de 162 millones de parámetros.
+- Análisis de campañas de marketing en el Golfo Pérsico: dado que el corpus es mayoritariamente de dialecto del Golfo, es adecuado para medir la reacción a lanzamientos de producto en esa región, con la cautela de validar antes en muestras locales.
+- Investigación académica en procesamiento de lengua árabe: sirve como línea base reproducible para experimentos de clasificación de sentimiento, con métricas y particiones documentadas.
+- Enriquecimiento de datasets: puede usarse para preetiquetar corpus no anotados que después se revisen manualmente, reduciendo el coste de anotación.
+- Análisis de opinión de clientes en árabe: clasificación de reseñas cortas o comentarios en plataformas de atención al cliente, siempre con revisión humana y sin uso en decisiones automatizadas sensibles.
+- Detección de polaridad en foros y comunidades: filtrado previo de mensajes para priorizar la revisión humana de contenido negativo, como paso de triaje y no como decisor final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud, F1, precision o recall, ni comparaciones con otros modelos.
+| Modelo | Macro F1 |
+|---|---|
+| TF-IDF + regresion logistica | 0,666 |
+| arabic-sentiment-marbert | 0,730 |
+
+Resultados por clase reportados por el autor: recall de 0,87 para la clase negativa y de 0,59 para la positiva. La mayoría de los errores son tuit positivos clasificados como negativos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, algo lógico al tratarse de un modelo de clasificación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp32 para los pesos (162,8 M de parametros), con overhead adicional de activaciones y tokenizador; en la practica, menos de 2 GB en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; una RTX 3060, RTX 4090, T4, L4, A10 o A100 pueden ejecutarlo sin problemas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para lotes moderados.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (tag presente), Hugging Face Inference Endpoints (tag `endpoints_compatible`), y exportacion a ONNX para servir con runtime optimizado.
-- Latencia y throughput: no disponibles; al ser un BERT-base, el throughput en GPU es alto (miles de documentos por segundo en lote), pero no hay mediciones publicadas para este checkpoint concreto.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp32 (162,8 millones de parámetros), y menos de 0,5 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en CPU con latencia aceptable para lotes pequeños.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en hardware integrado.
+- Opciones de despliegue: transformers (biblioteca nativa), ONNX Runtime, TorchScript, y servidores de inferencia como TGI o vLLM para clasificación por lotes.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hishamx777/arabic-sentiment-marbert | 162,8 M | no disponible | Clasificacion de sentimiento en arabe | no disponible | Hugging Face, 0 descargas |
-| UBC-NLP/MARBERT | ~163 M | 512 tokens (BERT) | Modelo base preentrenado en arabe | no disponible en la informacion | Hugging Face, ampliamente usado |
-| CAMeL-Lab/bert-base-arabic-camelbert-msa | ~110-163 M (segun variante) | 512 tokens (BERT) | Modelo base en arabe (MSA) | no disponible en la informacion | Hugging Face |
-| aubmindlab/bert-base-arabertv02 | ~136 M | 512 tokens (BERT) | Modelo base en arabe | no disponible en la informacion | Hugging Face |
+| arabic-sentiment-marbert | 162,8 M | no disponible | Clasificacion binaria de sentimiento en arabe | no disponible | Hugging Face |
+| UBC-NLP/MARBERTv2 (base) | 162,8 M | no disponible | Encoder general para arabe | no disponible | Hugging Face |
+| TF-IDF + regresion logistica (linea base del autor) | no aplica | no aplica | Clasificacion binaria | no disponible | Reproducible localmente |
 
-La comparativa se limita a la familia de encoders BERT para arabe; no se dispone de metricas de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+No se dispone de datos comparativos adicionales con otros modelos de sentimiento en árabe en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla autogenerada; no hay informacion sobre datos, entrenamiento, clases de salida ni metricas.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o verificar la licencia del checkpoint base antes de cualquier uso en produccion.
-- Idiomas no declarados: aunque el nombre indica arabe, no se especifica la variedad (MSA, dialectos del Golfo, egipcio, magrebi) ni el dominio de entrenamiento.
-- Riesgo de alucinacion y sesgo: como clasificador, el riesgo se traduce en etiquetas erroneas sistematicas sobre dominios o dialectos no representados en el ajuste fino; sin datos de validacion no es posible cuantificarlo.
-- Cero adopcion: 0 descargas y 0 likes implican ausencia de validacion por la comunidad; no hay evidencia externa de calidad.
-- Fecha de creacion futura (2026-11-11): el metadato del repositorio es anomalo, lo que sugiere que el modelo puede no estar consolidado o que el registro es reciente o incompleto.
-- Contexto limitado: si sigue la configuracion estandar de BERT, la ventana es de 512 tokens; textos mas largos requeriran truncamiento o segmentacion.
-- Recomendacion: validar con un conjunto de test propio y representativo del dominio objetivo antes de cualquier despliegue, y no usar como unico criterio en decisiones sensibles.
+- Las etiquetas del corpus se derivaron de emojis (supervisión distante): el modelo aprende tanto el estilo del tuit como el sentimiento real.
+- Los tuit neutros reciben una etiqueta forzada pos/neg, lo que introduce ruido sistemático.
+- El corpus es mayoritariamente de dialecto del Golfo; el rendimiento en egipcio y otros dialectos es más débil y no se ha medido en un conjunto externo etiquetado.
+- El sarcasmo, las bromas y las frases religiosas cortas se clasifican mal con frecuencia.
+- El autor desaconseja explícitamente su uso en moderación de contenido o decisiones de seguridad.
+- Es obligatorio aplicar la función `clean()` del repositorio de GitHub en inferencia; sin ese preprocesado los resultados se degradan.
+- La licencia no está disponible, lo que impide confirmar si el uso comercial está permitido; debe consultarse la licencia de MARBERTv2 y la del dataset.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos con impacto en análisis agregados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hishamx777/arabic-sentiment-marbert
-- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental ML: https://mlco2.github.io/impact
-- Repositorio de MARBERT (modelo base presumible): https://huggingface.co/UBC-NLP/MARBERT
+- Modelo base: https://huggingface.co/UBC-NLP/MARBERTv2
+- Dataset: https://huggingface.co/datasets/asas-ai/Arabic_Sentiment_Twitter_Corpus
+- Repositorio de GitHub con la función `clean()`: no disponible en la informacion proporcionada (mencionado en la model card sin URL explícita)

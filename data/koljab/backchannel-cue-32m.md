@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Backchannel Cue 32M es un clasificador de texto en ingles disenado para asistentes de voz. Su funcion es decidir, en cada pausa del usuario, si un oyente humano emitiria una senal de escucha activa (un "backchannel" como "mhm", "ya veo" o "oh no") y con que formulacion concreta. Resuelve un problema especifico de la interaccion conversacional: los asistentes de voz suelen permanecer en silencio hasta que el usuario termina de hablar, lo que resulta artificial, mientras que las personas intercalan pequenas reacciones mientras escuchan.
+Backchannel Cue 32M es un clasificador de texto de muy pequeno tamano desarrollado por KoljaB, orientado a asistentes de voz. Su funcion es decidir, a partir de la transcripcion parcial de lo que dice el usuario, si un oyente humano emitiria una senal de escucha (un "backchannel", del tipo "mhm", "ya", "oh no") y con que formulacion. Resuelve un problema concreto de interaccion conversacional: los asistentes de voz suelen permanecer en silencio hasta que el usuario termina, lo que resulta artificial, mientras que las personas intercalan micro-respuestas mientras escuchan.
 
-El modelo parte del encoder `jhu-clsp/ettin-encoder-32m` (MIT) y se distribuye como grafo ONNX en float32 de 129 MB, con un repositorio total de 0,1 GB. No procesa audio: recibe unicamente el texto del turno actual y cinco contadores temporales, y devuelve probabilidades de reaccion, estado de animo, formulaciones y preguntas de eco. Esta pensado para ejecutarse en CPU en milisegundos (unos 5 ms en textos cortos y 12 ms en 40 palabras con un solo hilo), de modo que puede invocarse en cada pausa sin recurrir a un LLM.
+El modelo no genera texto de forma generativa ni procesa audio: recibe palabras de la transcripcion y cinco contadores temporales, y devuelve una probabilidad de intervencion, puntuaciones por tipo de reaccion, un estado de animo del texto y la formulacion concreta entre 61 clases. Se apoya en el encoder Ettin de 32M parametros del JHU CLSP y se distribuye en formato ONNX, con inferencia de unos 5 ms en texto corto y 12 ms en 40 palabras sobre un solo hilo de CPU.
 
-Su relevancia practica esta en el coste y la latencia: permite anadir comportamiento de escucha a un asistente de voz sin cargar un modelo generativo, integrandolo como una capa de politica ligera sobre la transcripcion en vivo. La licencia es MIT y el modelo es solo en ingles.
+Su relevancia practica esta en que permite anadir comportamiento de escucha a un asistente sin invocar un LLM en cada pausa, con un coste computacional minimo y una latencia compatible con la conversacion en tiempo real. Es un modelo especializado y de alcance limitado: solo ingles, solo texto y pensado como pieza de una politica mayor que el desarrollador debe implementar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (base `jhu-clsp/ettin-encoder-32m`), exportado a ONNX |
-| Parametros totales | 32M (segun el modelo base) |
+| Arquitectura | Encoder transformer (base: jhu-clsp/ettin-encoder-32m), exportado a ONNX |
+| Parametros totales | 32M (modelo base); el repositorio ocupa 129 MB en float32 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la model card recomienda usar las 30 palabras mas recientes del turno) |
-| Tipos de cuantizacion | No disponible (el repositorio publica pesos ONNX en float32) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | No disponible; la model card recomienda usar las ultimas 30 palabras del turno actual |
+| Tipos de cuantizacion | No disponible (el repositorio publicado es ONNX float32) |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | ONNX (ejecutable con `onnxruntime`); 129 MB en float32 |
+| Formato de pesos | ONNX (ejecutable con onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 32M parametros derivado de `jhu-clsp/ettin-encoder-32m`, reutilizado como cabecera de clasificacion multitarea. La entrada combina el texto del turno actual del usuario (en minusculas, sin puntuacion, las 30 palabras mas recientes) con cinco caracteristicas temporales calculadas por el autor: numero de palabras del turno, segundos desde la ultima senal emitida, palabras desde la ultima senal, numero de senales ya emitidas en el turno y un quinto contador derivado de estos. La salida se descompone en varias cabeceras: `gate` (probabilidad de que un oyente responda), `reactions` (puntuacion por tipo de reaccion: continuer, receipt, agree, surprise, wow, sympathy, praise, laugh, echo), `mood` (neutral, bad, good, funny), `forms` (61 clases de formulacion) y `echo` (que pregunta de retorno encaja).
+El modelo parte del encoder Ettin de 32M parametros (MIT) del JHU CLSP, un transformer encoder de tipo BERT, y se exporta a ONNX para inferencia ligera. La entrada combina el texto del turno actual del usuario con cinco caracteristicas numericas derivadas de la temporalidad: numero de palabras del turno, segundos desde la ultima senal emitida, palabras desde la ultima senal, senales emitidas en el turno y un quinto contador calculado por el script de ejemplo. La salida es multi-cabeza: probabilidad de intervencion (gate), puntuaciones por tipo de reaccion, clasificacion de estado de animo (neutral, bad, good, funny), una de 61 formulaciones y una puntuacion de pregunta de eco.
 
-El entrenamiento combina dos fuentes. Por un lado, unas 295.000 pausas reales, el 63% procedentes del dataset Open Yap 1K y el 37% de transcripciones Switchboard (MS-State), que ensenan cuando responde la gente y con que palabras. Por otro, etiquetas de profesor sobre unas 7.100 pausas y 18.400 frases escritas, generadas por un modelo Qwen local y por modelos OpenAI GPT-5.4, anotando reacciones, estado de animo y ecos a partir unicamente de las palabras visibles. Los modelos de OpenAI nunca vieron texto de Open Yap. El repositorio contiene solo pesos, no datos de entrenamiento.
+El entrenamiento combina dos fuentes. Por un lado, unas 295.000 pausas de conversaciones reales, el 63% procedentes de Open Yap 1K y el 37% de transcripciones Switchboard (MS-State), que ensenan cuando responde la gente y con que palabras. Por otro, etiquetas de profesor sobre unas 7.100 pausas y 18.400 frases escritas, generadas por un modelo Qwen local y por modelos GPT-5.4 de OpenAI, que aportan las reacciones adecuadas, el estado de animo y los ecos a partir solo de las palabras visibles. Los modelos de OpenAI nunca vieron texto de Open Yap. El repositorio contiene unicamente pesos, sin datos de entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de texto multitarea: probabilidad de intervencion (`gate`), tipo de reaccion, estado de animo, formulacion concreta (61 clases) y pregunta de eco.
-- Deteccion de senales de escucha activa en pausas conversacionales, con umbrales calibrados por posicion (0,09 al final de clausula y 0,018 a mitad de frase).
-- Inferencia en CPU con latencia de milisegundos (aproximadamente 5 ms en texto corto y 12 ms en 40 palabras con un hilo).
-- Reglas de seguridad integradas en la politica de ejemplo: supresion de risa, elogio o sorpresa cuando el estado de animo `bad` supera 0,3; risa solo con `funny` >= 0,5 y `sympathy` <= 0,25.
-- Generacion de preguntas de eco ("About what?") cuando la frase queda incompleta y la puntuacion de eco es >= 0,7.
-- No soporta tool calling, function calling, agentes, vision ni audio; es un clasificador, no un generador.
+- Clasificacion de la idoneidad de una senal de escucha en una pausa concreta, con probabilidad de intervencion (gate).
+- Puntuacion por tipo de reaccion: continuer, receipt, agree, surprise, wow, sympathy, praise, laugh y echo.
+- Clasificacion del estado de animo del texto en neutral, bad, good o funny.
+- Seleccion de la formulacion concreta entre 61 clases ("mhm", "oh no", "right", etc.).
+- Generacion de preguntas de eco ("About what?" tras "I wanted to tell you about") cuando la frase queda suspendida.
+- Inferencia en CPU en milisegundos, apta para llamarse en cada pausa sin LLM.
+- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso; es exclusivamente un clasificador de texto en ingles.
 
 ## Casos de uso
 
-- Asistentes de voz con escucha activa: en cada pausa del usuario, el modelo recibe la transcripcion del turno y decide si emitir "mhm", "I see" o "Oh no", reproduciendo audio pre-renderizado para evitar latencia de sintesis.
-- Sistemas de turn-taking en telefonia o call centers: la senal `gate` permite modular cuando el agente virtual interviene y cuando conviene callar, reduciendo la sensacion de silencio incomodo.
-- Deteccion de estado de animo en conversaciones: la salida `mood` (neutral, bad, good, funny) puede alimentar logica de escalado a un agente humano cuando el usuario transmite malas noticias.
-- Enrutado de preguntas de aclaracion: la cabecera `echo` identifica frases truncadas ("I wanted to tell you about") y sugiere la pregunta de retorno adecuada, util en asistentes de dictado o toma de notas.
-- Filtro de naturalidad en agentes conversacionales basados en LLM: se ejecuta como capa previa barata en CPU y solo invoca el LLM cuando el usuario ha terminado el turno.
-- Prototipado e investigacion en interaccion conversacional: su tamano (129 MB) y licencia MIT permiten experimentar con politicas de backchannel en entornos con recursos limitados o en el propio portatil.
-- Sistemas embebidos o edge: al ejecutarse con `onnxruntime` en un solo hilo de CPU, encaja en dispositivos sin GPU junto a un motor de reconocimiento de voz.
+- Asistentes de voz con escucha activa: llamar al modelo en cada pausa del usuario (unos 0,45 s despues) y reproducir una senal pre-renderizada si el gate supera el umbral, evitando el silencio prolongado tipico de los asistentes actuales.
+- Atencion al cliente por voz: intercalar "mhm" o "entiendo" mientras el cliente explica un problema largo, mejorando la percepcion de escucha sin interrumpir el turno.
+- Sistemas de dictado y transcripcion en vivo: usar la senal como realimentacion conversacional mientras el usuario habla, sin coste de un LLM.
+- Agentes conversacionales con control de turnos: integrar el gate en la logica de deteccion de fin de turno para decidir si conviene intervenir o dejar hablar.
+- Investigacion en interaccion humano-maquina: estudiar el efecto de las senales de escucha en la percepcion del usuario, con un modelo barato y reproducible en CPU.
+- Prototipado rapido de asistentes: al ser un ONNX de 129 MB y ejecutarse en un hilo de CPU, permite iterar politicas de interaccion sin infraestructura GPU.
+- Moderacion de tono en respuestas: usar la salida de mood para bloquear reacciones alegres (laugh, praise, wow) cuando el texto se clasifica como bad por encima de 0,3.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
+| Comprobacion | Resultado |
 |---|---|
-| AUC de `gate` en pausas de corpus reservado | 0,733 |
-| AUC de `gate` en turnos cortos con texto del turno actual | 0,714 (Switchboard 0,76; Open Yap 0,61) |
-| Precision de `mood` en conjunto de desarrollo escrito | 86% |
-| Frases tristes nuevas | 12 de 12 leidas como `bad`, 0 risas |
-| Ecos con umbral 0,7 en conjunto escrito a mano | 14 de 14 buenos disparados, 2 de 12 malos disparados |
-| Mismos ecos con errores sinteticos de transcripcion | 99% buenos disparados, 30% malos disparados |
+| Gate AUC, pausas de corpus reservado | 0,733 |
+| Gate AUC, turnos cortos con texto del turno actual | 0,714 (Switchboard 0,76; Open Yap 0,61) |
+| Precision de mood, conjunto de desarrollo escrito | 86% |
+| Frases tristes nuevas | 12 de 12 leidas como bad, 0 risas |
+| Ecos con umbral 0,7, conjunto escrito a mano | 14 de 14 buenos disparados, 2 de 12 malos disparados |
+| Mismos ecos con errores sinteticos de transcripcion | 99% de buenos disparados, 30% de malos disparados |
 
-El propio autor advierte que los conjuntos escritos a mano son pequenos y algunos se usaron durante el ajuste, por lo que estas cifras deben tratarse como aproximadas.
+El propio autor advierte que los conjuntos escritos a mano son pequenos y que algunos se usaron durante el ajuste, por lo que estas cifras deben tomarse como aproximadas.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo corre en CPU con `onnxruntime`. Los pesos ONNX en float32 ocupan 129 MB en disco y una huella de memoria del orden de cientos de MB incluyendo el runtime.
-- GPU recomendadas: no aplica; cualquier GPU es innecesaria. Si se desea, puede ejecutarse en CUDA con el proveedor de `onnxruntime`, pero no aporta ventaja frente a CPU.
-- Cabe en cualquier equipo consumer, incluidos portatiles modestos y dispositivos edge, al ser un encoder de 32M parametros.
-- Opciones de despliegue: `onnxruntime` (libreria declarada), con dependencias `tokenizers`, `numpy` y `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: aproximadamente 5 ms en texto corto y 12 ms en 40 palabras con un solo hilo de CPU, segun la model card.
+- VRAM: no requiere GPU; el modelo corre en CPU.
+- Memoria: repositorio de 129 MB en ONNX float32; el proceso necesita ademas onnxruntime, tokenizers y numpy.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
+- Cabe en cualquier equipo consumer, incluidos portatiles de gama baja y dispositivos embebidos.
+- Despliegue: onnxruntime (libreria oficial del repositorio); el ejemplo usa huggingface_hub para descargar pesos y tokenizers para el preprocesado.
+- Latencia: aproximadamente 5 ms en texto corto y 12 ms en 40 palabras sobre un solo hilo de CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Backchannel Cue 32M | 32M | No disponible (30 palabras recomendadas) | Clasificacion de backchannel, estado de animo y eco | MIT | ONNX en Hugging Face |
-| `jhu-clsp/ettin-encoder-32m` | 32M | No disponible | Encoder general (modelo base) | MIT | Hugging Face |
-| Clasificadores de turn-taking basados en LLM | Variable (miles de millones) | Amplio | Prediccion de fin de turno | Variable | Requiere GPU |
+| Backchannel Cue 32M | 32M | No disponible (ultimas 30 palabras) | Clasificacion de senales de escucha | MIT | Hugging Face, ONNX |
+| Ettin Encoder 32M | 32M | No disponible | Encoder generico de texto | MIT | Hugging Face |
+| Clasificadores de dialog act (genericos) | Variable | Variable | Clasificacion de actos de habla | Variable | Hugging Face |
 
-No se dispone de datos publicados de benchmarks comparativos frente a alternativas especificas de la misma tarea en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas especificas de clasificacion de backchannels en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en ingles; no hay soporte multilingue.
-- No detecta humor a partir del texto, por lo que rara vez se rie en historias divertidas.
+- Solo funciona en ingles.
+- No detecta humor a partir del texto, por lo que rara vez se rie de historias divertidas.
 - Solo lee palabras: el tono de voz y la entonacion le son invisibles.
-- La senal `gate` es debil por si sola; cabe esperar algunas intervenciones mal colocadas.
-- Con entrada limitada al turno actual olvida turnos previos, de modo que una mala noticia mencionada antes no frena una reaccion alegre.
+- El gate es debil por si solo; cabe esperar senales mal colocadas.
+- Con entrada limitada al turno actual olvida turnos anteriores, de modo que una mala noticia previa no impide una senal alegre.
 - Las preguntas de eco pierden fiabilidad con transcripciones ruidosas, y "Like what?" puede dispararse tras un "like" de relleno.
-- Los umbrales bajos (0,018 a mitad de frase) implican falsos positivos si no se aplican las reglas de espaciado (minimo 6 segundos entre senales y unas 4 por minuto).
-- Se probo en conversaciones simuladas y por una sola persona, no en un estudio con usuarios.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- Las puntuaciones son bajas en general; la politica recomendada exige umbrales calibrados (0,09 a fin de clausula, 0,018 a mitad de frase) y reglas de espaciado (minimo 6 segundos entre senales, maximo unas 4 por minuto).
+- Se ha probado en conversaciones simuladas y por una sola persona, no en un estudio con usuarios.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KoljaB/backchannel-cue-32m
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- GitHub del autor: https://github.com/KoljaB/
+- Perfil en X: https://x.com/LonLigrin
+- Canal de YouTube: https://www.youtube.com/@Linguflex
+- Discord: https://discord.com/invite/f556hqRjpv
 - Dataset Open Yap 1K: https://huggingface.co/datasets/TheAgenticDataCompany/open-yap-1k

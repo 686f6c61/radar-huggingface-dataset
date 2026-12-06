@@ -2,54 +2,53 @@
 
 ## Resumen
 
-vits-kbd-male es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por anzorq y empaquetado por Phoonnx para su librería ONNX de TTS. El modelo está especializado en el idioma cabardiano (`kbd`, cabardino-circasiano), una lengua caucásica noroccidental con alfabeto cirílico y una comunidad de hablantes reducida, lo que lo convierte en un recurso poco habitual para tecnologías del habla en lenguas minoritarias.
+vits-kbd-male es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado en formato ONNX por Phoonnx para su uso con su librería de TTS. El modelo original fue entrenado por el usuario anzorq bajo el identificador `anzorq/kbd-vits-tts-male`, y Phoonnx lo redistribuye como un paquete listo para ejecutar dentro de su ecosistema, incluyendo integración con el asistente de voz OVOS.
 
-La relevancia de este modelo radica en su formato de distribución: los pesos se ofrecen como ONNX, lo que permite inferencia en CPU y GPU sin depender de frameworks de deep learning pesados, y su integración con el ecosistema phoonnx y OVOS (Open Voice OS) facilita su despliegue en asistentes de voz de código abierto. El repositorio ocupa aproximadamente 0,1 GB, lo que sugiere un modelo compacto y adecuado para entornos con recursos limitados.
+El modelo está especializado en el idioma cabardiano (código ISO `kbd`), una lengua caucásica noroccidental hablada principalmente en Rusia y Turquía, y produce una voz masculina. Su entrada de texto es a nivel de grafemas: el front-end convierte los caracteres del texto directamente en la secuencia de entrada del modelo mediante el fonemizador `GraphemePhonemizer` de la librería scriptconv, sin pasar por un diccionario fonético específico.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto (no aplica en TTS) ni datos de entrenamiento en la información proporcionada. El modelo se distribuye bajo licencia MIT y está pensado para síntesis de voz a partir de caracteres del texto de entrada, sin fonemización basada en diccionario más allá del `GraphemePhonemizer` de scriptconv.
+Es relevante para desarrolladores que necesitan TTS en lenguas de bajos recursos: el modelo es pequeño (repo de 0,1 GB), se distribuye con licencia MIT y puede desplegarse en entornos con recursos limitados o embebidos gracias a su formato ONNX y a su integración como plugin de OVOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Arquitectura | VITS |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada por caracteres) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
 | Idiomas soportados | cabardiano (`kbd`) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | caracteres del texto |
-| Front-end de texto | `GraphemePhonemizer` de scriptconv |
-| Tamano del repositorio | ~0,1 GB |
+| Entrada de texto | grafemas (caracteres) mediante `GraphemePhonemizer` de scriptconv |
+| Tamano del repositorio | 0,1 GB |
 | Libreria de inferencia | phoonnx (Python y plugin OVOS) |
+| Autor del modelo original | anzorq |
+| Empaquetado por | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. Este diseño permite generar audio de forma directa desde texto sin necesidad de un vocoder externo, y es conocido por producir voz natural con un modelo relativamente compacto.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y de coincidencia temporal. El resultado es un modelo que genera formas de onda directamente a partir de la secuencia de texto, sin necesidad de un vocoder separado.
 
-El modelo deriva del checkpoint original `anzorq/kbd-vits-tts-male`, empaquetado por Phoonnx para su librería ONNX. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el hablante de referencia ni si se aplicaron técnicas de fine-tuning o adaptación. El front-end de texto utiliza `GraphemePhonemizer` de scriptconv, que normaliza el texto y lo convierte en la secuencia de caracteres de entrada del modelo, sin un fonemizador específico para cabardiano más allá del tratamiento a nivel de grafema.
+En este caso, el modelo opera sobre grafemas del cabardiano en lugar de fonemas: el texto se normaliza y se convierte en la entrada del modelo mediante `GraphemePhonemizer`, incluido en scriptconv. No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de RLHF o ajuste fino adicional; la model card no detalla el proceso de entrenamiento del modelo original de anzorq. El empaquetado de Phoonnx se limita a la exportación a ONNX y a la integración con su pipeline de inferencia.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en cabardiano (`kbd`).
-- Entrada basada en caracteres del texto, con normalización previa mediante scriptconv.
-- Generación de audio en formato WAV mediante la API de phoonnx (`voice.synthesize_wav`).
-- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en Python a través de `TTSModelManager` de phoonnx.
-- Inferencia en formato ONNX, lo que permite despliegue sin frameworks de deep learning completos.
-- No se ha documentado soporte de tool calling, agentes, razonamiento multi-step, visión, audio de entrada ni modo thinking (no aplica a un modelo TTS).
+- Síntesis de voz a partir de texto en cabardiano (`kbd`), con voz masculina.
+- Generación de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Entrada basada en grafemas: no requiere diccionario fonético específico del idioma.
+- Integración como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), configurable mediante `mycroft.conf`.
+- Ejecución sobre runtime ONNX, lo que permite desplegarlo en CPU y en entornos con recursos limitados.
+- No soporta tool calling, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- **Asistentes de voz en cabardiano**: integración en OVOS mediante `ovos-tts-plugin-phoonnx` para dotar de voz a un asistente doméstico en esta lengua, aprovechando que el modelo se carga directamente desde el gestor de voces de phoonnx.
-- **Lectura de textos y accesibilidad**: conversión de documentos, noticias o contenido educativo en cabardiano a audio para personas con discapacidad visual o dificultades de lectura, usando la API `synthesize_wav` sobre fragmentos de texto.
-- **Preservación lingüística**: generación de material audio para proyectos de documentación y revitalización del cabardiano, una lengua con pocos recursos tecnológicos, aprovechando la licencia MIT para uso comunitario.
-- **Aplicaciones educativas de aprendizaje de idiomas**: producción de pronunciaciones sintéticas de frases en cabardiano para herramientas de aprendizaje, dado el bajo coste computacional del modelo (~0,1 GB).
-- **Sistemas de anuncios y avisos automatizados**: generación de mensajes de voz dinámicos en cabardiano para transporte público, comercios o servicios locales, con despliegue en CPU por el formato ONNX.
-- **Prototipado de pipelines TTS multilingües**: uso del modelo como una voz más dentro de un sistema que selecciona el idioma del usuario, integrándolo en la colección de voces VITS de phoonnx junto a otros modelos.
-- **Investigación en TTS para lenguas minoritarias**: base para experimentos de adaptación, evaluación o comparación de calidad en cabardiano, al ser uno de los pocos modelos TTS públicos para esta lengua.
+- Asistentes de voz en cabardiano: el modelo puede integrarse en OVOS como motor TTS para responder oralmente a los usuarios en su lengua materna, seleccionándolo como voz en la configuración del asistente.
+- Lectura de contenido textual en aplicaciones de accesibilidad: convierte artículos, noticias o documentos en audio para hablantes de cabardiano con discapacidad visual o dificultades de lectura.
+- Sistemas de anuncios y avisos automatizados: generación de mensajes de voz dinámicos en cabardiano para transporte público, aeropuertos o servicios públicos en regiones donde se habla la lengua.
+- Preservación lingüística y divulgación: producción de material audio en cabardiano para proyectos de documentación y enseñanza de lenguas minoritarias, aprovechando la licencia MIT para su redistribución.
+- Prototipado de aplicaciones de voz de bajo coste: al ser un modelo pequeño en ONNX, puede ejecutarse en dispositivos embebidos o servidores modestos para validar productos de voz antes de invertir en modelos mayores.
+- Integración en pipelines de generación de contenido multimedia: síntesis por lotes de narraciones en cabardiano para vídeos, podcasts o audiolibros, usando la API de Python de phoonnx dentro de un script de procesamiento.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (~0,1 GB) es plausible que el modelo quepa en menos de 1 GB de memoria, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible; el formato ONNX permite ejecución en CPU y en GPU, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente, aunque el tamaño reducido sugiere que podría ejecutarse en GPUs de consumo e incluso en CPU.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución de ONNX mediante runtime compatible (no se detalla el runtime concreto).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,1 GB, por lo que el modelo cabe holgadamente en memoria de cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se especifican; al ser un modelo VITS pequeño en ONNX, cualquier GPU con unos pocos GB de memoria es suficiente, y la inferencia en CPU es viable.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna (por ejemplo, series RTX 20xx en adelante) e incluso en hardware integrado.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y runtime ONNX estándar (ONNX Runtime). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| vits-kbd-male (Phoonnx) | VITS | cabardiano (kbd) | no disponible | no aplica | MIT | ONNX |
-| anzorq/kbd-vits-tts-male | VITS | cabardiano (kbd) | no disponible | no aplica | MIT (declarada upstream) | no disponible |
-| Otras voces VITS de la colección Phoonnx | VITS | varios | no disponible | no aplica | variable | ONNX |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-kbd-male (este modelo) | VITS | cabardiano (`kbd`) | MIT | ONNX | Hugging Face, phoonnx, OVOS |
+| anzorq/kbd-vits-tts-male | VITS | cabardiano (`kbd`) | MIT | no disponible | Hugging Face (modelo upstream) |
+| Otros modelos VITS empaquetados por Phoonnx | VITS | varios idiomas | según modelo | ONNX | colección VITS de Phoonnx en Hugging Face |
 
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas. El modelo upstream `anzorq/kbd-vits-tts-male` es la referencia directa, y la colección VITS de Phoonnx agrupa modelos equivalentes para otros idiomas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en cabardiano (`kbd`); no soporta otros idiomas.
-- No se dispone de información sobre sesgos del hablante, calidad de la voz ni naturalidad del audio.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero la síntesis puede producir pronunciaciones incorrectas en palabras fuera del dominio de entrenamiento.
-- El front-end basado en grafemas (`GraphemePhonemizer`) puede no capturar reglas fonéticas específicas del cabardiano, lo que podría afectar a la precisión de la pronunciación.
-- No se documentan restricciones adicionales de licencia más allá de MIT, pero conviene verificar la licencia del checkpoint upstream antes de uso comercial.
-- El modelo tiene muy pocas descargas (27) y ningún "like", lo que indica escasa validación por parte de la comunidad.
-- No se especifican requisitos de normalización de texto más allá de lo que hace scriptconv; textos con números, abreviaturas o símbolos pueden requerir preprocesado adicional.
-- No hay información sobre latencia, throughput ni calidad objetiva (MOS) para planificación en producción.
+- Modelo especializado en un único idioma (cabardiano); no es multilingüe y no debe esperarse calidad en otras lenguas.
+- La entrada es a nivel de grafemas, sin fonemización específica del idioma; esto puede afectar a la pronunciación de palabras irregulares o préstamos léxicos.
+- Solo se ofrece una voz masculina; no hay variantes de voz en este paquete.
+- No se han publicado métricas objetivas (MOS, WER, latencia) ni detalles del corpus de entrenamiento, por lo que la calidad real debe validarse empíricamente antes de usarlo en producción.
+- Riesgo de artefactos o pronunciaciones incorrectas en texto fuera del dominio de entrenamiento, algo habitual en modelos TTS de bajos recursos.
+- La licencia MIT permite uso comercial y redistribución, pero se recomienda verificar la procedencia de los datos de entrenamiento del modelo upstream por posibles derechos sobre las grabaciones originales.
+- El modelo depende del ecosistema phoonnx y scriptconv para el preprocesado de texto; cambios en esas librerías pueden afectar a la integración.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: Phoonnx/vits-kbd-male](https://huggingface.co/Phoonnx/vits-kbd-male)
-- [Modelo upstream: anzorq/kbd-vits-tts-male](https://huggingface.co/anzorq/kbd-vits-tts-male)
-- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
-- [Colección de modelos VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-kbd-male
+- Modelo upstream: https://huggingface.co/anzorq/kbd-vits-tts-male
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

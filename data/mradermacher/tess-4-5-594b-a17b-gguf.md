@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Tess-4.5-594B-A17B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Tess-4.5-594B-A17B, publicado originalmente por migtissera. El repositorio lo mantiene mradermacher, autor habitual de conversiones GGUF en Hugging Face, y su funcion es facilitar la ejecucion del modelo con llama.cpp y herramientas compatibles sin necesidad de realizar la conversion desde pesos originales.
+Tess-4.5-594B-A17B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por migtissera, orientado a tareas de razonamiento, generacion de codigo, uso de herramientas (tool-use) y flujos agenticos. El repositorio que nos ocupa es la cuantizacion GGUF estatica realizada por mradermacher a partir del modelo original en formato transformers. El modelo declara 594B parametros totales con 17B activos por token, lo que lo situa en la categoria de modelos masivos de activacion dispersa.
 
-El nombre del modelo sugiere una arquitectura de mezcla de expertos (MoE) con 594B parametros totales y 17B parametros activos, aunque esta informacion no se confirma en la model card disponible. El unico dato de parametros verificable en el repositorio es el de los safetensors del modelo base (327.693.312 parametros), que resulta llamativamente bajo frente a la cifra que indica el nombre y no permite validar la arquitectura declarada.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 594B parametros en hardware mas modesto gracias a la cuantizacion a 2-5 bits, aunque los tamanos resultantes (desde 215 GB en Q2_K hasta mas de 300 GB en Q4) siguen exigiendo infraestructura de servidor o configuraciones multi-GPU. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
 
-La relevancia de esta ficha es limitada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, no declara licencia ni idiomas, y la model card solo contiene metadatos de la conversion (version de cuantizacion, tipos de cuantos generados y referencia al modelo base). Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion debe hacerse sobre el modelo original de migtissera.
+El modelo incluye un componente multimodal (archivos mmproj) que anade capacidad de vision, y esta etiquetado para cargas de trabajo de tipo agentico, coding, reasoning e inkling2. La model card no proporciona detalles sobre arquitectura interna, datos de entrenamiento ni benchmarks, por lo que muchos apartados de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 594B segun el nombre del modelo; 327.693.312 segun los safetensors del repo (dato contradictorio) |
-| Parametros activos | 17B segun el nombre del modelo (no confirmado) |
+| Arquitectura | Mixture-of-Experts (MoE); detalles internos no disponibles |
+| Parametros totales | 594B (segun nombre del modelo); el campo safetensors del repo indica 327.693.312, dato inconsistente con el nombre |
+| Parametros activos | 17B (segun nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (multi-parte), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura interna, los datos de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El nombre del modelo indica "594B-A17B", patron habitual en modelos MoE donde la primera cifra corresponde a parametros totales y la segunda a parametros activos por token, pero no se aporta ninguna confirmacion tecnica.
+La informacion disponible confirma que el modelo es un Mixture-of-Experts con 594B parametros totales y 17B activos, segun la nomenclatura del repositorio. No se detalla el numero de expertos, la estrategia de enrutamiento, el numero de capas ni la dimension del modelo. La etiqueta nvfp4 en los tags sugiere que el modelo base fue entrenado o publicado con precision FP4 (NVFP4), aunque no se confirma en la model card.
 
-La unica informacion tecnica disponible procede de los metadatos de conversion: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que la conversion se realizo desde pesos en formato Hugging Face con la herramienta de cuantizacion de llama.cpp. El repositorio ocupa 338,6 GB, coherente con un modelo de gran tamano cuantizado en multiples precisiones, aunque el dato de parametros de los safetensors (327 millones) no cuadra con esa cifra y sugiere que ese campo puede referirse a un componente auxiliar o estar mal reportado.
+No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o tecnicas de alineacion, ni sobre innovaciones como decodificacion especulativa o atencion lineal. El repositorio incluye archivos mmproj (multi-modal supplement) que indican la presencia de un encoder visual, pero se desconoce su arquitectura y el proceso de entrenamiento multimodal. La cuantizacion GGUF la realiza mradermacher de forma estatica, sin versiones ponderadas/imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card del repositorio.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking, vision, audio).
-- La unica capacidad verificable es la de ejecucion en formato GGUF mediante llama.cpp y herramientas compatibles.
+- Generacion de texto y razonamiento multi-paso, segun los tags reasoning y agentic.
+- Generacion de codigo, segun el tag coding.
+- Uso de herramientas y function calling, segun el tag tool-use.
+- Capacidad multimodal (vision) mediante los archivos mmproj Q8_0 y f16 incluidos en el repositorio.
+- Soporte de flujos agenticos y razonamiento encadenado.
+- Capacidad de razonamiento extendido (el tag inkling2 sugiere soporte de modo de pensamiento, no confirmado en la model card).
+- Multilingue limitado: la model card solo declara ingles (en).
+- Compatible con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Evaluacion local de modelos de gran escala: las cuantizaciones Q2_K a Q8_0 permiten probar el modelo en hardware con distinta VRAM, desde configuraciones muy ajustadas hasta precision casi completa, sin partir de los pesos originales.
-- Despliegue en llama.cpp: el formato GGUF es nativo de llama.cpp, por lo que el modelo puede cargarse directamente en este runtime para inferencia en CPU o GPU.
-- Integracion en Ollama o LM Studio: ambos aceptan GGUF, lo que facilita pruebas rapidas en estaciones de trabajo sin infraestructura dedicada.
-- Comparacion de precisiones: disponer de 12 variantes de cuantizacion permite medir la degradacion de calidad frente al coste de memoria en un mismo modelo.
-- Investigacion sobre cuantizacion: util para estudiar el impacto de IQ4_XS frente a Q4_K_M o de Q2_K frente a Q3_K_L en un modelo de este tamano.
-- Servido con llama.cpp server: expone una API compatible con OpenAI para prototipos internos, siempre que el hardware soporte la variante elegida.
+- Asistentes de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y refactorizacion, aprovechando su capacidad de tool calling para invocar linters o ejecutar comandos.
+- Agentes autonomos de resolucion de tareas: con 17B parametros activos y soporte agentico, puede orquestar llamadas a APIs externas en flujos multi-paso con latencia contenida por token generado.
+- Analisis de documentos con imagenes: gracias al componente mmproj, puede procesar capturas, diagramas o PDFs escaneados junto con texto para extraer informacion estructurada.
+- Razonamiento tecnico y matematico: adecuado para asistencia en investigacion, resolucion de problemas de ingenieria y explicacion de conceptos complejos.
+- Automatizacion de soporte tecnico especializado: conversaciones multi-turno con contexto tecnico, aunque la longitud de contexto no esta documentada y debe validarse antes de desplegar.
+- Generacion de codigo en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede embeberse en productos comerciales sin obligaciones de atribucion adicionales.
+- Prototipado de agentes de investigacion: combinacion de razonamiento, tool-use y vision para tareas de analisis de datos y sintesis.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable, ya que el tamano real del modelo no esta confirmado. El repositorio completo ocupa 338,6 GB, pero incluye todas las cuantizaciones.
-- Como referencia orientativa, un modelo de 594B parametros en Q4_K_M requeriria del orden de 340-360 GB de memoria, y en Q2_K del orden de 200-220 GB; estas cifras son estimaciones basadas en el nombre del modelo, no en datos verificados.
-- GPU recomendadas: no disponible. Para un modelo de ese tamano haria falta un nodo multi-GPU (varias A100 80 GB o H100 80 GB); no cabe en una RTX 4090 de 24 GB en ninguna cuantizacion si se confirma el tamano de 594B.
-- Opciones de despliegue: llama.cpp (nativo), Ollama, LM Studio y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 215 GB en Q2_K, 256 GB en Q3_K_S, 284 GB en Q3_K_M, 307 GB en Q3_K_L, 320 GB en IQ4_XS, y creciendo hasta mas de 400 GB en Q8_0 y f16.
+- El repositorio completo ocupa 4028,6 GB, lo que refleja la suma de todas las cuantizaciones; una sola cuantizacion requiere descargar solo sus partes.
+- GPU recomendadas: configuraciones multi-GPU con A100 80GB (3-5 unidades segun cuantizacion), H100 80GB, o servidores con memoria unificada. No cabe en una sola GPU consumer.
+- No cabe en GPU consumer (RTX 4090 24GB, RTX 3090 24GB) ni en configuraciones de 2-4 GPUs consumer para las cuantizaciones mas bajas.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores GGUF compatibles. Para el modelo base en safetensors, vLLM o TGI si el soporte MoE esta disponible.
+- Latencia y throughput: no disponibles. Con 17B parametros activos se espera un throughput por token razonable para el tamano total, pero la carga en memoria y el ancho de banda requerido dominan el rendimiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre modelos comparables de la misma familia, tamano o tarea en la documentacion proporcionada.
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Tess-4.5-594B-A17B | 594B | 17B | no disponible | Apache 2.0 | GGUF, safetensors |
+| DeepSeek-V3 | 671B | 37B | 128K | MIT-like | safetensors, GGUF |
+| Qwen3-235B-A22B | 235B | 22B | 128K | Apache 2.0 | safetensors, GGUF |
+| Llama 4 Maverick | 400B | 17B | 1M | Llama license | safetensors |
+
+La comparativa se basa en caracteristicas publicas de modelos de categoria similar; no se dispone de datos de rendimiento de Tess-4.5 para contrastar calidad. La licencia Apache 2.0 es mas permisiva que la de Llama 4, y el tamano total es superior a Qwen3-235B pero inferior a DeepSeek-V3.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, por lo que no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo original de migtissera.
-- No se declaran idiomas soportados ni sesgos conocidos.
-- El riesgo de alucinacion no esta evaluado en la informacion disponible.
-- Existe una contradiccion entre el nombre del modelo (594B) y los parametros reportados en safetensors (327 millones); conviene verificar el modelo base antes de invertir recursos.
-- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en modelos grandes; se recomienda validar con evaluaciones propias.
-- El consumo de almacenamiento y memoria es muy elevado (338,6 GB de repo), lo que exige infraestructura de disco y RAM/VRAM considerable.
+- No se han publicado datos de benchmarks, por lo que el rendimiento real frente a competidores es desconocido.
+- La longitud de contexto no esta documentada; desplegar en produccion sin validarla es arriesgado.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- El campo de parametros en safetensors (327.693.312) es inconsistente con el nombre del modelo (594B); conviene verificar el modelo base antes de confiar en las cifras.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, sin datos de mitigacion publicados.
+- Sesgos desconocidos: no hay informacion sobre la composicion del dataset ni evaluaciones de sesgo.
+- Las cuantizaciones de 2-3 bits pueden degradar notablemente la calidad; se recomienda Q4 o superior para uso en produccion.
+- El modelo base usa nvfp4 segun los tags; la conversion a GGUF puede introducir perdidas adicionales de precision.
+- Los archivos estan divididos en multiples partes; es necesario descargar todas y concatenarlas correctamente.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin benchmarks publicados conlleva riesgo de calidad no evaluada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Tess-4.5-594B-A17B-GGUF
 - Modelo base: https://huggingface.co/migtissera/Tess-4.5-594B-A17B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Tess-4.5-594B-A17B-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

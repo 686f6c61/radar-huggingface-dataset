@@ -2,89 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17 es un modelo multimodal de tipo image-text-to-text publicado por LTM-Lab, un laboratorio independiente, como una revisión de la versión V16 de su propia familia "Qwen3.8-Flash-Next". El checkpoint conserva los pesos, tokenizador y recursos del modelo fuente V16 y añade una capa de comportamiento orientada a memoria episódica persistente, procedimientos respaldados por evidencia y previsión temporal de eventos en tiempo de inferencia. Se distribuye en formato safetensors de 8 bits bajo la licencia nvidia-open-model-agreement, con un total de 187.931.804.131 parámetros y un repositorio de 102,3 GB.
+Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17 es un modelo multimodal de tipo image-text-to-text publicado por LTM-Lab, un laboratorio independiente que parte de la familia Qwen y aplica un proceso de "abliteration" (eliminación de direcciones de rechazo en el espacio de activaciones) junto con una capa propietaria de memoria episódica denominada V17. El checkpoint deriva de la versión v16 del mismo autor y conserva su cuantización NVFP4 en los expertos y MXFP8 en las proyecciones, además del componente MTP (multi-token prediction). El modelo declara 187.931.804.131 parámetros totales en safetensors y un repositorio de 102,3 GB distribuido en 21 shards.
 
-El modelo se presenta como un transformer multimodal con soporte de texto e imagen, cargable mediante `AutoModelForImageTextToText` con `trust_remote_code=True`, lo que indica la presencia de código personalizado en el repositorio. La nomenclatura del identificador sugiere una cuantización FP4/FP8 orientada a despliegue local, aunque la model card no detalla el esquema exacto de cuantización más allá de la etiqueta "8-bit" y "modelopt".
+La innovación principal no está en los pesos, que según la model card son idénticos a los de la release anterior, sino en el motor de servicio: una imagen Docker de vLLM parcheada que añade un libro de eventos versionado, procedimientos validados sobre relaciones confirmadas y pronósticos con marca temporal. La arquitectura subyacente combina 12 capas de atención indexada (QSA) con 36 capas Gated DeltaNet, lo que da un total de 48 capas y un perfil híbrido entre atención completa y estado recurrente.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un modelo derivado y experimental, con cero descargas y cero interacciones en el momento de la consulta, sin benchmarks publicados ni documentación técnica sobre datos de entrenamiento. Su interés radica en la propuesta de memoria episódica persistente en inferencia, un patrón poco habitual en modelos abiertos, y en su licencia de origen NVIDIA, que condiciona fuertemente el uso comercial.
+Es relevante ahora porque propone un patrón poco habitual: memoria episódica persistente fuera de los pesos, con captura de claves y valores en FP8, consolidación en reposo y recuperación mediante votación de las queries de atención. El contexto configurado en el perfil de servicio alcanza 262.144 tokens, con un presupuesto de memoria de 4.096 tokens para eventos recordados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parámetros totales | 187.931.804.131 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 8-bit (etiquetas "8-bit" y "modelopt"); se desconoce si existen otros formatos publicados |
+| Arquitectura | Transformer híbrido: 12 capas de atención indexada (QSA) + 36 capas Gated DeltaNet, con componente MTP |
+| Parametros totales | 187.931.804.131 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (perfil de servicio b12x) |
+| Tipos de cuantizacion | NVFP4 en expertos, MXFP8 en proyecciones, KV en FP8; pesos en 8-bit según tag del repo |
 | Idiomas soportados | no disponible |
 | Licencia | nvidia-open-model-agreement (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors, con código personalizado (`custom_code`) |
+| Formato de pesos | safetensors (21 shards, 102.192.011.716 bytes), custom_code |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no permite reconstruir la arquitectura interna. El pipeline declarado es image-text-to-text, lo que implica un codificador visual acoplado a un decodificador de lenguaje, pero no se especifican dimensiones de capas, número de cabezas, tipo de atención ni si emplea mezcla de expertos. El tamaño de 187.931.804.131 parámetros y el repositorio de 102,3 GB son compatibles con un modelo denso de gran escala cuantizado a 8 bits, aunque no se puede confirmar sin la configuración del modelo.
+El backbone se ejecuta como `Qwen4ExpForConditionalGeneration` dentro del runner b12x de vLLM, mientras que el checkpoint declara la clase `Qwen4ExpV17ForConditionalGeneration`. La combinación de 12 capas QSA y 36 capas Gated DeltaNet sugiere un diseño híbrido en el que la atención indexada aporta recuperación selectiva sobre el historial y las capas DeltaNet mantienen estado recurrente comprimido. El componente MTP permite decodificación especulativa multi-token, y el perfil de servicio activa kernels b12x junto con KV en FP8.
 
-Respecto al entrenamiento, la model card no documenta número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) ni proceso de destilación. La única información técnica relevante es que V17 "retiene los pesos, tokenizador y recursos" de V16, es decir, no hay un reentrenamiento de los pesos base: la revisión se centra en el comportamiento en inferencia. Las capacidades añadidas declaradas son memoria episódica persistente en "FORMAT 8", procedimientos respaldados por evidencia y previsión temporal de eventos. No se detalla cómo se implementan estos mecanismos ni si requieren prompts específicos, herramientas externas o un estado de sesión gestionado por el código personalizado del repositorio.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card únicamente documenta el proceso de cuantización FP4-Local y la conversión que preserva el componente MTP. La capa V17 no modifica los pesos: opera mediante hooks sobre las capas QSA y sobre el estado recurrente, almacenando las claves y valores como eventos junto con un registro de bajo rango del estado. En reposo, el servidor reproduce observaciones con el modelo congelado y valida relaciones y correcciones contra sus spans de origen; tanto el formato de captura como el de archivo son FP8, y un intervalo de inactividad no degrada la precisión del KV almacenado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta "conversational".
-- Procesamiento conjunto de imagen y texto (image-text-to-text): descripción, respuesta a preguntas sobre imágenes y tareas derivadas.
-- Memoria episódica persistente en inferencia (FORMAT 8), orientada a mantener estado entre interacciones.
-- Procedimientos respaldados por evidencia: la model card indica soporte para procedimientos fundamentados en evidencia, sin especificar el mecanismo.
-- Previsión temporal de eventos en tiempo de inferencia.
-- Carga mediante `AutoModelForImageTextToText` con `trust_remote_code=True`, lo que implica dependencia de código del autor.
-- Soporte de tool calling, function calling, agentes o modo de razonamiento explícito: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Generación de texto conversacional multi-turno con recuperación de eventos previos almacenados en el banco de memoria.
+- Procesamiento image-text-to-text, según el pipeline declarado en el repositorio.
+- Memoria episódica persistente: las claves y valores de las capas QSA se guardan como eventos y se recuperan mediante votación de queries en prompts posteriores.
+- Procedimientos validados: una secuencia demostrada de campos de relación puede convertirse en procedimiento candidato y activarse tras validación con casos positivos y negativos independientes; puede reutilizarse sobre sujetos nunca vistos.
+- Pronósticos estructurados: estimación del siguiente estado y del tiempo de espera a partir de trazas etiquetadas con estado, tiempo y condiciones opcionales; las trazas incompletas aportan su duración observada.
+- Correcciones cualificadas por tiempo: el procedimiento devuelve valores distintos según el instante de consulta, incorporando eventos de corrección posteriores.
+- API HTTP específica: endpoints `/v17/memory/occurrences`, `/v17/memory/run_procedure` y `/v17/memory/forecast`, más el parámetro `vllm_xargs.v17_query` en chat.
+- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales con estado: la memoria episódica declarada permitiría mantener contexto de sesiones anteriores en un asistente de atención al cliente, aunque la ausencia de especificaciones sobre el formato de almacenamiento obliga a validar el comportamiento empíricamente antes de producción.
-- Análisis de documentos con imágenes: al ser image-text-to-text, puede emplearse para extraer información de capturas, diagramas o formularios combinados con texto, integrándolo en pipelines de digitalización documental.
-- Previsión de eventos con series temporales textualizadas: la capacidad declarada de event-time forecasting permitiría prototipar sistemas de alerta temprana a partir de descripciones textuales de eventos, siempre que se valide la calidad de las predicciones.
-- Investigación sobre memoria en modelos: útil como banco de pruebas para estudiar cómo afecta la memoria episódica persistente a la coherencia multi-turno y a la latencia, dado su carácter experimental.
-- Generación de procedimientos auditables: en entornos donde se requiere trazabilidad, la orientación a "procedimientos respaldados por evidencia" puede servir para generar guías paso a paso con referencias, previa verificación de que el modelo realmente cita fuentes.
-- Prototipado local en hardware de gama alta: con pesos de 8 bits y 102,3 GB, es viable en estaciones de trabajo con varias GPU para experimentación interna, no así en equipos de consumo.
-- Evaluación comparativa de cuantizaciones: al estar etiquetado como FP4/8-bit y modelopt, puede usarse para medir la degradación de calidad frente al checkpoint sin cuantizar de origen, si estuviera disponible.
+- Gestión de historiales de dispositivo en soporte técnico: el modelo almacena eventos como número de serie, pieza sustituida y ubicación, y responde consultas posteriores recuperando el evento correcto mediante el endpoint de procedimientos. El ejemplo medido en la model card (dispositivo retenido, pieza de repuesto y contenedor) ilustra este flujo con resultado `S-973`.
+- Atención al cliente con memoria entre sesiones: manteniendo el volumen `/memory` entre reinicios, el servicio conserva las notas de conversaciones anteriores y las recupera en nuevas sesiones, lo que evita repetir contexto al usuario.
+- Corrección de datos con vigencia temporal: cuando un valor cambia en un instante conocido, el procedimiento devuelve el valor anterior antes de la corrección y el nuevo después, como muestra el caso con `S-973` en el tiempo 15 y `S-864` en el tiempo 20.
+- Planificación con estimación de tiempos: el endpoint de pronóstico permite estimar el tiempo restante hasta un estado objetivo a partir de trazas históricas, con gestión de observaciones censuradas por la derecha.
+- Automatización de flujos con procedimientos reutilizables: un procedimiento validado sobre un sujeto puede aplicarse a un sujeto nuevo nunca visto, lo que sirve para replicar rutinas operativas entre entidades homogéneas.
+- Análisis de documentos e imágenes con seguimiento: al ser un modelo image-text-to-text, puede procesar entradas visuales y registrar los resultados como eventos consultables después.
+- Auditoría y trazabilidad: el libro de eventos conserva observaciones y decisiones previas, y el flag `VLLM_V17_TRACE=1` registra las decisiones de recuperación para depuración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye únicamente mediciones funcionales del sistema de memoria sobre una RTX PRO 6000 Blackwell de 96 GB, con pesos FP4, MTP y contexto de 262.144 tokens:
+
+| Comprobacion | Resultado observado |
+|---|---|
+| Dispositivo retenido → pieza de repuesto → contenedor | El procedimiento cargó tres eventos de origen; la respuesta generada fue `S-973` |
+| Corrección de contenedor en el tiempo de prueba 20 | `S-973` en el tiempo 15 y `S-864` en el tiempo 20, con el evento de corrección incluido |
+| Pronóstico temporal | Tres trazas, una censurada por la derecha; mediana de espera restante de 9 nanosegundos de prueba; una observación `ready` posterior liquidó el pronóstico en 12 nanosegundos de prueba |
+
+Estas cifras corresponden a pruebas internas del autor y no son comparables con evaluaciones estándar de capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 187,9 mil millones de parámetros en 8 bits, el peso ronda los 94 GB solo en parámetros, a lo que hay que sumar caché KV, activaciones y overhead del runtime; un despliegue realista requiere del orden de 110-130 GB de VRAM, aunque la cifra exacta no está publicada.
-- GPU recomendadas: configuraciones multi-GPU con A100 80 GB (2 unidades como mínimo), H100 80 GB o H200; no es viable en una única GPU de 80 GB sin paralelismo de tensor.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090; sería necesario un esquema de offloading a RAM/SSD con penalización severa de latencia.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada; vLLM, TGI, llama.cpp u Ollama no están confirmados para este checkpoint y requerirían validación por el código personalizado.
+- VRAM estimada: el repositorio ocupa 102,3 GB en safetensors, por lo que la inferencia requiere al menos una GPU de 96 GB con los pesos FP4 y KV en FP8; no se documenta una variante que quepa en GPU de consumo.
+- GPU recomendadas: RTX PRO 6000 Blackwell de 96 GB (configuración medida por el autor); previsiblemente H100 o H200 de 80 GB y 141 GB, aunque no se confirma en la información disponible.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en modelos similares con los pesos publicados.
+- Despliegue: imagen Docker `lovewin10/vllm-v17:release-10152026-v17` sobre vLLM parcheado, con volúmenes separados para el banco de memoria (`/memory`) y la caché de runtime compilado (`/cache`). No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Variables de entorno relevantes: `VLLM_V17_MEMORY=0` desactiva la memoria episódica y `VLLM_V17_SLEEP_AFTER` fija el intervalo de inactividad antes de la consolidación (600 segundos por defecto).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17 | 187,9 B | no disponible | nvidia-open-model-agreement | Sí (imagen-texto) | Hugging Face, 0 descargas |
-| LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v16 | no disponible | no disponible | no disponible | Sí (según pipeline heredado) | Hugging Face (modelo base) |
-| Alternativas de la misma categoría (p. ej. Qwen2.5-VL, Llama 3.2 Vision) | no comparable directamente | no disponible | licencias propias de cada familia | Sí | Hugging Face |
+No se dispone de información sobre modelos comparables directos en la documentación proporcionada. La tabla siguiente recoge únicamente la comparación con el checkpoint del que deriva:
 
-La comparación con modelos de otras familias no es fiable porque no se dispone de especificaciones de contexto, benchmarks ni datos de entrenamiento de este checkpoint. La única comparación defendible es con su predecesor V16, del que hereda pesos y tokenizador.
+| Modelo | Parametros | Contexto | Memoria episodica | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17 | 187,9 B | 262.144 tokens | Si, V17 con libro de eventos y procedimientos | nvidia-open-model-agreement | Hugging Face + imagen Docker |
+| Qwen3.8-Flash-Next-FP4-Local-Abliterated-v16 | mismos pesos | no disponible | no disponible | nvidia-open-model-agreement | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia nvidia-open-model-agreement: impone condiciones específicas de uso, redistribución y atribución; es imprescindible revisar el texto de la licencia antes de cualquier uso comercial.
-- Modelo derivado y experimental: se trata de una revisión de un checkpoint previo de un laboratorio independiente, con cero descargas y cero validación comunitaria en el momento de la consulta.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni tareas multimodales.
-- Riesgo de alucinación: sin datos de alineación ni evaluaciones, no se puede acotar; las capacidades de "procedimientos respaldados por evidencia" y "previsión de eventos" son especialmente sensibles a fabricación de referencias y predicciones.
-- Dependencia de `trust_remote_code=True`: ejecutar código del autor implica un riesgo de seguridad que debe mitigarse en un entorno aislado.
-- Idiomas y contexto no documentados: no se puede garantizar cobertura del castellano ni una ventana de contexto concreta.
-- Nombre del checkpoint ("Abliterated") sugiere modificaciones de comportamiento no documentadas; no hay información sobre qué se ha alterado respecto al modelo original.
-- Huella de hardware elevada: 102,3 GB de repositorio y ~94 GB de pesos en 8 bits limitan el despliegue a infraestructura de gama alta.
-- Sin garantías de mantenimiento: la actualización del repositorio fue inmediata a la creación, sin historial posterior documentado.
+- Los pesos son idénticos a los de la versión v16; las capacidades nuevas dependen del motor vLLM parcheado y no de un reentrenamiento, por lo que sin la imagen Docker el modelo se comporta como la release anterior.
+- El proceso de abliteration elimina direcciones de rechazo y puede degradar la calibración de seguridad del modelo base; es esperable una mayor propensión a generar contenido que el modelo original rechazaría.
+- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de fidelidad factual en la información disponible.
+- La memoria episódica persiste datos del usuario en el volumen `/memory`; es necesario separar bancos por usuario y gestionar el borrado, ya que la model card no documenta mecanismos de eliminación selectiva.
+- El presupuesto de memoria recordada está limitado a 4.096 tokens, de modo que historiales largos compiten por ese espacio y pueden perder eventos relevantes.
+- El pronóstico temporal se ha validado con tres trazas y una censurada; la evidencia estadística es muy limitada y no permite extrapolar a dominios con alta varianza.
+- Los idiomas soportados no están documentados; la model card está redactada en inglés y chino tradicional, pero no se confirma cobertura multilingüe.
+- La licencia `nvidia-open-model-agreement` impone condiciones específicas de uso comercial que deben revisarse en el archivo `LICENSE` antes de desplegar en producción.
+- El modelo requiere una GPU de 96 GB y una imagen Docker concreta; no hay soporte documentado para otros runtimes, lo que limita la portabilidad.
+- El repositorio usa `custom_code`, por lo que la carga con `transformers` estándar puede fallar sin la implementación `modeling_qwen4_exp_v17.py`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17
-- Modelo base V16: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v16
-- Revisión concreta del checkpoint V16 referenciada en la model card: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v16/tree/ed803ba8cc0eab0dea471a386fd2db97595f0b90
-- Licencia NVIDIA Open Model Agreement: referencia incluida en el archivo LICENSE del repositorio (no se dispone de URL directa en la información proporcionada).
+- Repositorio Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17
+- Checkpoint base v16: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v16/tree/ed803ba8cc0eab0dea471a386fd2db97595f0b90
+- Configuración de memoria V17: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17/blob/main/configuration_qwen4_exp_v17.py
+- Implementación del modelo: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17/blob/main/modeling_qwen4_exp_v17.py
+- Imagen Docker en Docker Hub: https://hub.docker.com/r/lovewin10/vllm-v17
+- Receta de compilación del parche: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v17/blob/main/vllm-v17-patch/Dockerfile
+- Paper referenciado en los tags (arXiv:2406.11717): https://arxiv.org/abs/2406.11717

@@ -24,8 +24,8 @@
     "base_model:quantized:inclusionAI/Ming-Image-0.2-Design",
     "region:us"
   ],
-  "likes": 12,
-  "downloads_30d": 7423,
+  "likes": 13,
+  "downloads_30d": 7547,
   "trending_score": 10,
   "parameters": 6154901056,
   "parameters_human": "6.15B",

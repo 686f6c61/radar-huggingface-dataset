@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`vits-te_in-cmu_indic-low-epitran` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para el motor Mimic3 y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo está especializado en telugu (código ISO `te`, variante `te-IN`) y forma parte del catálogo de voces de Mimic3 derivadas del corpus CMU Indic.
+vits-te_in-cmu_indic-low-epitran es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su suite de voces Mimic 3. El modelo se distribuye empaquetado en formato ONNX por el proyecto phoonnx, una biblioteca de TTS en Python orientada a entornos OVOS (OpenVoiceOS). Su proposito es convertir texto en telugu (te-IN) en audio inteligible, con una calidad calificada como "low" por el propio autor del empaquetado, lo que indica un modelo compacto y ligero.
 
-La relevancia de este modelo reside en su empaquetado ligero (0,1 GB) y su integración con el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, lo que permite desplegar síntesis de voz en telugu en asistentes de voz locales y sistemas embebidos sin depender de servicios en la nube. El modelo consume fonemas en alfabeto IPA generados por Epitran a partir del texto de entrada, en lugar de caracteres crudos.
+El modelo esta disenado para recibir fonemas en alfabeto IPA generados mediante Epitran (a traves de la libreria scriptconv), no texto plano directamente. Esta orientado a aplicaciones de asistencia por voz en entornos embebidos y de escritorio, donde el tamano reducido (repo de 0,1 GB) y la inferencia ONNX son prioritarios frente a la calidad de sintesis maxima.
 
-Se trata de un modelo de nicho, con muy pocas descargas (17) y sin likes, orientado a desarrolladores que necesiten TTS offline en telugu dentro del stack de Phoonnx/OVOS. No se dispone de información sobre el número de parámetros, la longitud de contexto ni los datos exactos de entrenamiento en la documentación proporcionada.
+Es relevante para desarrolladores que trabajen con OVOS o que necesiten un TTS offline para telugu con requisitos minimos de recursos, aunque su calidad y su cobertura idiomatica son limitadas.
 
 ## Especificaciones tecnicas
 
@@ -16,42 +16,41 @@ Se trata de un modelo de nicho, con muy pocas descargas (17) y sin likes, orient
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | telugu (`te`, variante `te-IN`) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | telugu (te-IN) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Autor original | Mycroft AI (upstream: `mimic3-voices/voices/te_IN/cmu-indic_low`) |
-| Empaquetado por | Phoonnx |
-| Entrada de texto | Fonemas Epitran en alfabeto IPA |
+| Entrada de texto | fonemas Epitran en alfabeto IPA |
 | Tamano del repositorio | 0,1 GB |
-| Libreria | `phoonnx` |
+| Libreria de inferencia | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema end-to-end de síntesis de voz que combina un codificador variacional, un decoder basado en flujo normalizador y un discriminador adversarial entrenado con pérdidas GAN, junto con alineamiento monotónico para el ajuste texto-audio. Esta arquitectura permite generar audio directamente desde la secuencia de entrada sin necesidad de un modelo acústico separado y un vocoder posteriores.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial multi-periodo para el entrenamiento. Permite generar audio de forma directa desde fonemas sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue. El modelo aqui presentado es la variante "low" de la voz cmu-indic para telugu, lo que sugiere una configuracion de menor capacidad que otras variantes de la misma familia.
 
-El modelo original procede del repositorio `MycroftAI/mimic3-voices`, en la ruta `voices/te_IN/cmu-indic_low`, lo que indica que fue entrenado sobre el corpus CMU Indic para telugu, con la variante "low" (probablemente una configuración de menor calidad o tamaño). No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a TTS). La innovación destacable es el front-end de texto: el modelo no recibe caracteres directamente, sino fonemas IPA producidos por `EpitranPhonemizer` de la librería `scriptconv`, lo que requiere instalar el extra `scriptconv[epitran]`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables tipicamente a TTS). El modelo original proviene del repositorio mimic3-voices de Mycroft AI, y phoonnx lo ha reempaquetado en ONNX para su uso con su libreria. La unica innovacion tecnica destacable en el empaquetado es el front-end de texto: se utiliza Epitran para convertir texto telugu a fonemas IPA antes de la sintesis.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en telugu (`te-IN`) a partir de texto escrito.
-- Conversión de texto a fonemas IPA mediante Epitran antes de la síntesis.
-- Generación de audio en formato WAV mediante la API `voice.synthesize_wav(text, wav_file)`.
-- Integración con el gestor de voces de Phoonnx (`TTSModelManager`), incluyendo `merge_default_voices()`.
-- Soporte como plugin de TTS en OVOS mediante `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Ejecución offline en local (modelo ONNX de 0,1 GB), sin dependencia de API externa.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Sintesis de voz a partir de texto en telugu (te-IN), previa conversion a fonemas IPA.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Integracion con OVOS a traves del plugin ovos-tts-plugin-phoonnx.
+- Ejecucion offline en CPU mediante ONNX Runtime (no requiere GPU).
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada exclusivamente al telugu.
+- No dispone de modo thinking, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz locales en telugu: integración en OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx` para que un asistente doméstico responda en telugu sin conexión a internet, aprovechando el reducido tamaño del modelo (0,1 GB).
-- Lectura de contenido en telugu: conversión de artículos, noticias o documentación a audio WAV usando `voice.synthesize_wav`, adecuado para pipelines de accesibilidad o podcasts automatizados.
-- Sistemas embebidos y dispositivos de bajo consumo: al distribuirse como ONNX de pequeño tamaño, puede ejecutarse en hardware modesto donde no caben modelos TTS más grandes.
-- Pruebas de integración TTS en aplicaciones Python: el patrón `TTSModelManager` + `merge_default_voices()` + `load()` permite incorporar la voz en prototipos rápidamente.
-- Localización de interfaces de voz: añadir telugu a un producto que ya usa el stack Phoonnx, seleccionando la voz `mimic3/te_IN/cmu-indic_low` en la configuración.
-- Investigación en TTS multilingüe de bajos recursos: servir como punto de comparación o base para experimentos con el corpus CMU Indic y el front-end Epitran.
-- Generación de avisos y notificaciones habladas: para sistemas de megafonía o alertas automatizadas en telugu con latencia local baja.
+- Asistente de voz offline en OVOS: el modelo se integra como plugin TTS y permite que un asistente domotico responda en telugu sin conexion a internet, gracias a su formato ONNX y su bajo consumo de recursos.
+- Lectura de notificaciones y alertas en telugu: en sistemas embebidos o Raspberry Pi, el modelo puede sintetizar mensajes cortos del sistema con latencia baja y sin GPU.
+- Accesibilidad para personas con discapacidad visual: lectura de texto en telugu en aplicaciones de escritorio, usando la API de phoonnx para generar WAV al vuelo.
+- Pruebas de integracion en pipelines de CI: al ser un repo de 0,1 GB y ejecutarse en CPU, es adecuado para tests automatizados de sistemas de voz sin necesidad de infraestructura pesada.
+- Prototipado de interfaces de voz para hablantes de telugu: permite validar flujos conversacionales antes de invertir en un modelo TTS de mayor calidad.
+- Generacion de avisos pregrabados en aplicaciones de kiosco o punto de venta: sintesis bajo demanda de mensajes en telugu en entornos con recursos limitados.
+- Educacion y aprendizaje de idiomas: generacion de pronunciaciones de referencia en telugu a partir de texto, util para materiales didacticos.
 
 ## Benchmarks y rendimiento
 
@@ -59,37 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB en disco, por lo que la huella de memoria es reducida y compatible con CPU.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX pequeño, la inferencia en CPU es viable y no requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: previsiblemente sí (cualquier GPU consumer con soporte ONNX Runtime), aunque no se documenta oficialmente.
-- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, y ONNX Runtime como backend subyacente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no aplica; el modelo se ejecuta en CPU mediante ONNX Runtime.
+- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente.
+- Cabe en GPU consumer: si, aunque no es necesario; el modelo es muy ligero (repo de 0,1 GB).
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS, ONNX Runtime.
+- Latencia y throughput estimados: no disponibles; al ser un modelo "low" y ONNX, se espera latencia baja en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Tamano | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Formato | Licencia | Contexto |
 |---|---|---|---|---|---|
-| `Phoonnx/vits-te_in-cmu_indic-low-epitran` | Telugu (`te-IN`) | VITS (ONNX) | 0,1 GB | CC-BY-SA-4.0 | Hugging Face, via phoonnx |
-| Otras voces VITS de la coleccion Phoonnx | Multiples idiomas | VITS (ONNX) | Variable | Segun upstream | Coleccion `Phoonnx/vits` en Hugging Face |
-| Voces originales de Mycroft Mimic3 | Multiples idiomas | VITS | Variable | Segun upstream | Repositorio `MycroftAI/mimic3-voices` |
+| vits-te_in-cmu_indic-low-epitran | VITS | telugu | ONNX | CC-BY-SA-4.0 | no aplica |
+| Otras voces VITS de phoonnx (coleccion) | VITS | varios | ONNX | variable | no aplica |
+| Voces Mimic 3 originales (Mycroft AI) | VITS | varios | varios | variable | no aplica |
+| Piper TTS | VITS | varios | ONNX | MIT (segun proyecto) | no aplica |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) entre este modelo y alternativas, por lo que la comparativa se limita a parametros estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho con muy baja adopcion (17 descargas, 0 likes), lo que implica escasa validacion comunitaria y soporte limitado.
-- Solo soporta telugu (`te-IN`); no es multilingue.
-- Requiere un front-end especifico: el texto debe convertirse a fonemas IPA con Epitran (`scriptconv[epitran]`); pasar texto crudo directamente no funcionara correctamente.
-- No se dispone de informacion sobre sesgos, calidad de sintesis (MOS) ni tasas de error de pronunciacion.
-- Riesgo de alucinacion acustica o artefactos en entradas fuera de dominio, comun en modelos VITS pequenos, aunque no esta cuantificado.
-- La licencia CC-BY-SA-4.0 impone atribucion y compartir-igual: las obras derivadas deben distribuirse bajo la misma licencia, lo que puede condicionar su uso en productos comerciales cerrados.
-- El modelo original pertenece a Mycroft AI y la licencia se declara en el repositorio upstream; conviene verificar los terminos exactos antes de un uso en produccion.
-- No se documentan limitaciones de longitud de contexto ni de velocidad de inferencia.
+- Calidad de sintesis calificada como "low" por el propio autor del empaquetado; no apta para produccion con requisitos de calidad alta.
+- El modelo solo acepta fonemas IPA generados por Epitran; no procesa texto plano directamente, lo que anade una dependencia (scriptconv[epitran]).
+- Cobertura limitada a telugu (te-IN); no soporta otros idiomas ni cambio de voz.
+- Riesgo de pronunciacion incorrecta en palabras fuera del vocabulario de entrenamiento o con grafias no estandar.
+- Licencia CC-BY-SA-4.0: permite uso comercial pero obliga a atribuir y a compartir obras derivadas bajo la misma licencia; revisar implicaciones antes de integrar en productos propietarios.
+- No hay informacion publica sobre sesgos del dataset de entrenamiento ni sobre el numero de hablantes utilizados.
+- El modelo esta empaquetado para phoonnx; su uso fuera de esa libreria requiere adaptar el pipeline ONNX manualmente.
+- No dispone de benchmarks publicados que permitan evaluar su calidad objetivamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-te_in-cmu_indic-low-epitran
-- Upstream (Mycroft AI, `te_IN/cmu-indic_low`): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/te_IN/cmu-indic_low
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Hugging Face: https://huggingface.co/Phoonnx/vits-te_in-cmu_indic-low-epitran
+- Repositorio upstream (MycroftAI/mimic3-voices): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/te_IN/cmu-indic_low
+- phoonnx (libreria): https://github.com/TigreGotico/phoonnx
+- scriptconv (front-end de texto): https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

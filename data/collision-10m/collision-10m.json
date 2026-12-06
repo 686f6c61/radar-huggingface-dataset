@@ -72,29 +72,24 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "Collision - Film 2004 - AlloCiné",
+      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=54587.html",
+      "snippet": "Collision est un film réalisé par Paul Haggis avec Sandra Bullock, Don Cheadle. Synopsis : Deux voleurs de voitures. Un serrurier …"
+    },
+    {
       "title": "Collision — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Collision",
-      "snippet": "Une collision est un choc direct entre deux objets. Un tel impact transmet une partie de l' énergie cinétique et de l' impulsion de l'un …"
-    },
-    {
-      "title": "GitHub - AICPS/sg-collision-prediction: This repository includes the ...",
-      "url": "https://github.com/AICPS/sg-collision-prediction",
-      "snippet": "Spatio-Temporal Scene-Graph Embedding for Autonomous Vehicle Collision Prediction This repository includes the code and dataset information required for reproducing the results in our paper, Spatio-Temporal Scene-Graph Embedding for Autonomous Vehicle Collision Prediction."
-    },
-    {
-      "title": "Définitions : collision - Dictionnaire de français Larousse",
-      "url": "https://www.larousse.fr/dictionnaires/francais/collision/17223",
-      "snippet": "collision - Définitions Français : Retrouvez la définition de collision, ainsi que les synonymes, expressions, difficultés... - synonymes, …"
-    },
-    {
-      "title": "harshithaha12/AI-Collision-Risk-Detection- - GitHub",
-      "url": "https://github.com/harshithaha12/AI-Collision-Risk-Detection-",
-      "snippet": "An AI-based collision risk prediction system that simulates real-time vehicle collisions by analyzing factors like car speed, rain, fog, and road visibility, and sends alerts when the collision risk increases."
+      "url": "https://fr.m.wikipedia.org/wiki/Collision",
+      "snippet": "Les collisions élastiques, aussi appelées « chocs durs », se caractérisent par leur absence de perte d'énergie cinétique et de …"
     },
     {
       "title": "Collision (film) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Collision_(film)",
+      "url": "https://fr.m.wikipedia.org/wiki/Collision_(film)",
       "snippet": "Collision (Crash) est un film choral américano - allemand réalisé par Paul Haggis sorti en 2005, duquel a été adaptée une série …"
+    },
+    {
+      "title": "Collision - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Collision",
+      "snippet": "In physics, a collision is any event in which two or more bodies exert forces on each other in a relatively short time. Although the …"
     }
   ]
 }

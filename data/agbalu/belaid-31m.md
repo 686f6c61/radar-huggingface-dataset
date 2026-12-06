@@ -2,63 +2,68 @@
 
 ## Resumen
 
-Belaid-31M es un modelo de restauración de puntuación y capitalización (punctuation and casing restoration) para el kabyle (Taqbaylit, código `kab`), una lengua bereber hablada en el norte de Argelia. Desarrollado por la organización AƔBALU, es el primer modelo publicado de este tipo para el kabyle o cualquier lengua bereber. El modelo recibe una frase sin puntuación ni mayúsculas —el formato de salida típico de un reconocedor de voz— y predice para cada palabra qué signo de puntuación le sigue y si debe escribirse con mayúscula.
+Belaid-31M es un modelo de restauración de puntuación y uso de mayúsculas para cabilio (taqbaylit, código `kab_Latn`), una lengua bereber de Argelia con recursos digitales muy limitados. Lo desarrolla el autor agbalu y se obtiene por ajuste fino del encoder `agbalu/Masinissa-31M`. Su función es tomar texto sin puntuar y todo en minúsculas —típicamente transcripciones crudas de ASR— y predecir, token a token, el signo de puntuación final de cada palabra y si esta debe llevar mayúscula inicial, sin alterar la grafía de los caracteres.
 
-Es un fine-tune de `agbalu/Masinissa-31M`, un encoder de 31,4 millones de parámetros diseñado para tareas de clasificación de tokens. Se construyó específicamente para el post-procesado de la salida del reconocedor de voz `agbalu/Fadhma-300M`, cuyo vocabulario CTC contiene 40 caracteres y ninguna puntuación. El modelo nunca modifica la ortografía de las palabras, lo que evita introducir errores de transcripción en el texto procesado. Licenciado bajo Apache-2.0, está disponible en Hugging Face con pesos en safetensors y requiere `trust_remote_code=True` para cargar su arquitectura personalizada.
+El modelo tiene 31.423.751 parámetros, de los cuales solo 299.911 corresponden a las dos cabezas de clasificación. Es un transformer encoder de 12 capas, 384 dimensiones ocultas y 6 cabezas de atención, con ventana de contexto de 128 subwords y vocabulario SentencePiece Unigram de 16.000 entradas. Se distribuye bajo licencia Apache 2.0 y está pensado para entradas de una sola emisión oral, no para párrafos largos.
 
-## Especificaciones técnicas
+Su relevancia actual es práctica: cierra el pipeline de ASR en cabilio junto a `agbalu/Fadhma-300M`, un modelo de reconocimiento de voz del mismo autor, y permite normalizar corpus web o transcripciones antes de publicarlas. Con 31M de parámetros se ejecuta en CPU y en GPU de consumo con un coste mínimo, lo que lo hace viable para procesar lotes grandes de texto.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer personalizado (no es arquitectura estándar de transformers, requiere `trust_remote_code=True`) |
-| Parametros totales | 31.423.751 |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | Kabyle (Taqbaylit, `kab`, escritura latina) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer encoder (12 capas, 384 ocultas, 6 cabezas de atención) con dos cabezas lineales de clasificación de tokens |
+| Parametros totales | 31.423.751 (299.911 en las dos cabezas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 subwords |
+| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; al ser un modelo de 31M, la cuantización es poco relevante) |
+| Idiomas soportados | cabilio (taqbaylit, `kab_Latn`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code=True`) |
+
+Otros datos técnicos: dimensión intermedia 1.280 con GLU con compuerta, embeddings posicionales relativos con agrupación logarítmica (32 buckets, ventana máxima 512), vocabulario de 16.000 entradas de `agbalu/Mammeri-Tok`, tamaño del repositorio 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no está documentada públicamente más allá de ser un encoder de 31,4 millones de parámetros, fine-tune de `agbalu/Masinissa-31M`. El modelo no es una arquitectura estándar de la librería transformers, por lo que el código de modelado viaja en el repositorio y se carga con `trust_remote_code=True`. El entrenamiento se realizó sobre el split de entrenamiento de Common Voice 22.0 Kabyle, donde cada registro es una frase individual. El modelo predice dos salidas por token: `punctuation_logits` (cuatro marcas posibles: coma, punto, interrogación, dos puntos, más `NONE`) y `case_logits` (mayúscula o no). No se ha publicado información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se usaron técnicas de alineamiento como RLHF o DPO.
+El modelo parte del encoder `agbalu/Masinissa-31M` y añade dos cabezas lineales independientes sobre los estados ocultos: una predice el signo de puntuación (5 clases: `NONE`, `COMMA`, `PERIOD`, `QUESTION`, `COLON`) y otra el uso de mayúsculas (2 clases: `LOWER`, `UPPER_INIT`). No genera texto: es clasificación de tokens pura, de modo que nunca modifica la ortografía subyacente, solo inserta signos y aplica mayúsculas. El helper `restore()` alinea las predicciones de subwords con palabras superficiales completas antes de aplicar los cambios.
+
+El entrenamiento se realizó sobre 1.262 ejemplos (la información disponible se corta en ese punto de la receta; no se detallan épocas, tasa de aprendizaje ni composición exacta del dataset). El esquema de etiquetas agrupa los signos de exclamación y los puntos y coma en `PERIOD` por falta de soporte suficiente en los datos. La evaluación se hizo sobre el split de test descontaminado de Common Voice 22.0 en cabilio (5.160 frases, 26.969 palabras) y sobre prosa larga fuera de dominio de `imsidag/kabyle-corpus-hca` (45.028 registros, 1.000.928 palabras).
 
 ## Capacidades
 
-- Restauración de puntuación en texto kabyle sin puntuar: predice si cada palabra va seguida de coma, punto, interrogación, dos puntos o nada.
-- Restauración de mayúsculas, incluyendo nombres propios no iniciales (F1 de 0,933 en el test de Common Voice).
-- Post-procesado de transcripciones de ASR: pensado para añadir puntuación y capitalización a la salida del reconocedor `agbalu/Fadhma-300M`.
-- Procesado de texto en minúsculas o sin puntuación para prepararlo para lectura o publicación.
-- Interfaz simple vía método `restore()` que acepta una cadena o lista de cadenas.
-- No modifica la ortografía de las palabras: garantiza que no introduce errores de transcripción en texto ya correcto.
-- Funciona con una sola frase a la vez, no con párrafos o páginas completas.
-- Multilingüe: no, exclusivamente kabyle.
+- Restauración de puntuación: predice coma, punto, interrogación y dos puntos al final de cada palabra, con etiqueta `NONE` para las que no llevan signo.
+- Restauración de mayúsculas: marca la inicial de palabras que deben capitalizarse, incluidos nombres propios no iniciales.
+- Clasificación de tokens sin alteración ortográfica: no reescribe ni corrige caracteres, solo añade marcas y mayúsculas.
+- Postprocesado de ASR: pensado para limpiar transcripciones crudas de `agbalu/Fadhma-300M`.
+- Normalización de corpus: recasing y puntuación de texto web o en minúsculas.
+- Detección de interrogación apoyada en marcadores léxicos del cabilio (`acu`, `anida`, `amek`, `melmi`), que explica su F1 de 0,898 en esa clase.
+- Manejo de entradas de una sola emisión de hasta 128 subwords; no soporta párrafos ni segmentación documental.
+- No dispone de tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento: es un modelo discriminativo especializado.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones de voz en kabyle: el caso principal. La salida de `agbalu/Fadhma-300M` (u otro ASR kabyle) es texto sin puntuación ni mayúsculas; Belaid-31M lo convierte en texto legible con marcas y capitalización correctas, listo para publicación o subtítulos.
-- Generación de subtítulos y captions para vídeo: las transcripciones automáticas de contenido audiovisual en kabyle pueden pasarse por el modelo para añadir puntuación y mayúsculas, mejorando la legibilidad de los subtítulos.
-- Preparación de corpus para lectura: textos kabyle en minúsculas o sin puntuación que van a ser leídos por una persona (no para entrenar modelos) pueden normalizarse con este modelo.
-- Restauración de puntuación en textos históricos o digitalizados: documentos kabyle escaneados o transcritos sin marcas pueden ser procesados para facilitar su lectura.
-- Enriquecimiento de datos para ASR: el modelo puede usarse para generar texto puntuado a partir de transcripciones crudas, útil para entrenar o evaluar sistemas de reconocimiento de voz en kabyle.
-- Evaluación de calidad de ASR: al restaurar puntuación y mayúsculas, se puede medir mejor la calidad de una transcripción comparándola con el texto puntuado de referencia.
+- Postprocesado de transcripciones ASR en cabilio: encadenar `Fadhma-300M` con Belaid-31M para obtener texto con puntuación y mayúsculas listo para publicar, con un 86,3 % de coincidencia exacta por frase en el test de Common Voice.
+- Normalización de corpus web: aplicar recasing y puntuación a colecciones de texto cabilio raspadas en minúsculas antes de usarlas para entrenar otros modelos o para indexarlas en buscadores.
+- Subtitulado y transcripción de audio: generar subtítulos legibles a partir de reconocimiento de voz, ya que la ventana de 128 subwords cubre emisiones cortas típicas de una frase hablada.
+- Enriquecimiento de datasets para NLP de bajos recursos: añadir puntuación y mayúsculas a corpus existentes para tareas posteriores de traducción automática o etiquetado.
+- Preprocesado en pipelines de TTS: preparar texto con puntuación correcta para que un sintetizador de voz en cabilio module pausas y entonación de forma adecuada.
+- Herramientas de accesibilidad y lectura: mejorar la legibilidad de transcripciones automáticas en aplicaciones de subtitulado o de dictado para usuarios de cabilio.
+- Procesamiento por lotes en CPU: al tener 31M de parámetros y 0,1 GB de pesos, se puede ejecutar en servidores sin GPU para normalizar grandes volúmenes de frases cortas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card. No se han publicado comparaciones con otros modelos de restauración de puntuación en kabyle (no existen) ni con modelos multilingües de propósito general.
+Resultados declarados por el autor (no verificados de forma independiente) sobre Common Voice 22.0 cabilio, test descontaminado de 5.160 frases y 26.969 palabras, frente a una línea base heurística que capitaliza la primera palabra y añade punto final:
 
-### Common Voice 22.0 Kabyle, test decontaminado (5.160 frases, 26.969 palabras)
-
-| Metrica | Baseline (regla) | Belaid-31M |
+| Metrica | Baseline | Belaid-31M |
 |---|---|---|
 | Macro-F1 sobre las cuatro marcas y NONE | 0,227 | 0,793 |
-| Exactitud de la marca final de frase | 0,837 | 0,970 |
-| Exactitud completa de la frase (marcas y mayúsculas) | 0,592 | 0,863 |
-| F1 de nombres propios no iniciales | 0,000 | 0,933 |
+| Exactitud del signo final de frase | 0,837 | 0,970 |
+| Coincidencia exacta (marcas y mayúsculas, frase completa) | 0,592 | 0,863 |
+| F1 de mayúsculas en nombres propios no iniciales | 0,000 | 0,933 |
 
-Desglose por etiqueta (test Common Voice):
+Rendimiento por clase de puntuación en el mismo test:
 
-| Etiqueta | Soporte | Predichos | Precisión | Recall | F1 |
+| Etiqueta | Soporte | Predichas | Precision | Recall | F1 |
 |---|---|---|---|---|---|
 | `NONE` | 20.904 | 20.897 | 0,989 | 0,988 | 0,988 |
 | `COMMA` | 804 | 843 | 0,680 | 0,713 | 0,696 |
@@ -66,46 +71,55 @@ Desglose por etiqueta (test Common Voice):
 | `QUESTION` | 861 | 838 | 0,911 | 0,886 | 0,898 |
 | `COLON` | 43 | 40 | 0,625 | 0,581 | 0,602 |
 
-### Fuera de dominio (45.028 registros de prosa larga, 1.000.928 palabras)
+Evaluación fuera de dominio sobre prosa larga de `imsidag/kabyle-corpus-hca` (45.028 registros, 1.000.928 palabras):
 
-| Metrica | Baseline (regla) | Belaid-31M |
+| Metrica | Baseline | Belaid-31M |
 |---|---|---|
-| Macro-F1 sobre las cuatro marcas y NONE | 0,168 | 0,635 |
-| Precisión de la marca final de frase | 0,925 | 0,955 |
-| F1 de nombres propios no iniciales | 0,000 | 0,674 |
-| F1 de coma | 0,000 | 0,580 |
-| F1 de dos puntos | 0,000 | 0,721 |
-
-Nota: el F1 de `COLON` en el test de Common Voice se basa en solo 43 ejemplos y el autor recomienda citar el macro-F1 con ese soporte o el valor de cuatro clases. En el split fuera de dominio, con 13.544 casos de dos puntos, el F1 es 0,721.
+| Macro-F1 sobre marcas | 0,168 | 0,635 |
+| Exactitud del signo final de frase | 0,925 | 0,955 |
+| F1 de mayúsculas en nombres propios no iniciales | 0,000 | 0,674 |
+| F1 de `COMMA` | 0,000 | 0,580 |
+| F1 de `COLON` | 0,000 | 0,721 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 31,4 millones de parámetros, la inferencia requiere muy poca memoria. En fp32, el modelo pesa aproximadamente 126 MB; en fp16 o cuantizado a 8 bits, la VRAM necesaria es inferior a 1 GB.
-- GPUs recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente. Una NVIDIA GTX 1050 Ti, RTX 3060, o incluso CPU es viable para inferencia por lotes pequeños.
-- Cabe en cualquier GPU de consumo moderna (RTX 30xx, 40xx, etc.) sin problema.
-- Opciones de despliegue: al ser una arquitectura custom, no se puede usar directamente con vLLM, llama.cpp, Ollama o TGI sin adaptar el código. La forma estándar es usar `transformers` con `trust_remote_code=True` en un script Python. Se puede servir con un simple contenedor FastAPI o usando `transformers.pipeline` con el modelo cargado.
-- Latencia: no disponible, pero para un modelo de este tamaño la inferencia es del orden de milisegundos por frase en GPU y de decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: por debajo de 1 GB en fp32 (31M de parámetros, unos 126 MB de pesos); en fp16 o bf16, unos 63 MB. Cabe holgadamente en cualquier GPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona bien en CPU. En GPU, cualquier tarjeta moderna sirve, incluida una RTX 3060 o superior, aunque el cuello de botella será el procesamiento por lotes, no la memoria.
+- Cabe en GPU de consumo: sí, en todas las actuales y en muchas integradas.
+- Opciones de despliegue: transformers con `AutoModelForTokenClassification` y `trust_remote_code=True`; al ser un modelo de clasificación de tokens con código personalizado, no es directamente compatible con vLLM, llama.cpp u Ollama, que están orientados a generación de texto. Se puede servir con un endpoint propio de transformers o con TGI solo si se adapta la tarea, algo no documentado por el autor.
+- Latencia y throughput: no disponibles en la información proporcionada. Por tamaño, se espera un throughput alto en CPU para lotes de frases cortas, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables publicados para la restauración de puntuación en kabyle o en otras lenguas bereberes. El propio autor indica que es "el primer modelo de restauración de puntuación y mayúsculas publicado para kabyle, o para cualquier lengua berbere". Los sistemas multilingües de restauración de puntuación (como `xlm-roberta` fine-tuneado en inglés u otras lenguas) no están entrenados para kabyle y no pueden aplicarse directamente. La comparación más relevante es con el baseline de regla (capitalizar la primera palabra y añadir un punto), que el modelo supera ampliamente (0,793 vs 0,227 de macro-F1 en test).
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Belaid-31M | 31,4M | 128 subwords | Puntuación y mayúsculas en cabilio | Apache 2.0 | Hugging Face |
+| Belaid-75M | no disponible | 1.024 tokens | Puntuación y mayúsculas en cabilio, prosa larga | no disponible | Hugging Face |
+| Masinissa-31M | 31,4M (aproximado) | no disponible | Encoder base en cabilio (modelo del que deriva) | no disponible | Hugging Face |
+| Masinissa-73M | 73M (aproximado) | no disponible | Encoder base en cabilio | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tamaño, contexto y propósito. Frente a Belaid-75M, la diferencia clave es la ventana: Belaid-31M está optimizado para emisiones cortas y Belaid-75M para párrafos.
 
 ## Limitaciones y advertencias
 
-- Sesgos: entrenado exclusivamente en Common Voice Kabyle, que es un corpus de voz leída, por lo que puede no generalizar bien a todos los registros de la lengua.
-- Alucinación: no aplica, el modelo nunca edita la ortografía de las palabras, solo añade marcas y mayúsculas. No puede introducir errores de transcripción.
-- Limitaciones de contexto: procesa una frase a la vez, no segmenta un párrafo en frases. Para textos largos, hay que pre-segmentar las frases, lo que degrada el rendimiento (el macro-F1 cae de 0,793 a 0,635 en texto largo fuera de dominio).
-- El rendimiento en coma y dos puntos es notablemente inferior al de punto e interrogación, y el macro-F1 está influenciado por el bajo soporte de dos puntos en el test de Common Voice.
-- No adecuado para: segmentación de párrafos en frases, decisiones sobre personas, o cualquier idioma distinto del kabyle.
-- La arquitectura es custom y requiere `trust_remote_code=True`; esto implica ejecutar código del repositorio, con el riesgo de seguridad que conlleva. Se recomienda revisar el código antes de usarlo en producción.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento pueden tener licencias propias (el autor indica que cada modelo lleva la composición de licencias de los datos en su tarjeta).
-- No hay información pública sobre la composición exacta del dataset de entrenamiento más allá de Common Voice 22.0 Kabyle.
+- Ventana de contexto de solo 128 subwords: no admite párrafos ni documentos largos; para prosa continua el autor remite a Belaid-75M.
+- Rendimiento fuera de dominio notablemente inferior: la macro-F1 cae de 0,793 a 0,635 y el F1 de nombres propios de 0,933 a 0,674 en prosa larga.
+- Clases con poco soporte: la coma (F1 0,696) y los dos puntos (F1 0,602) son las más débiles; los signos de exclamación y el punto y coma se agrupan en `PERIOD`, por lo que el modelo no los distingue.
+- Solo cabilio: no está entrenado para otras lenguas bereberes ni para variantes dialectales distintas de `kab_Latn`.
+- No corrige ortografía ni gramática: es clasificación de tokens y no modifica los caracteres de entrada.
+- Riesgo de alucinación estructural: puede insertar puntuación donde no corresponde, especialmente comas y dos puntos, en textos atípicos o ruidosos.
+- Resultados no verificados: los benchmarks los declara el autor (`verified: false`) y no hay evaluación independiente publicada.
+- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar código del repositorio; conviene revisarlo antes de usarlo en producción.
+- Licencia Apache 2.0: permite uso comercial, pero no se documentan garantías ni soporte por parte del autor.
+- No apto para segmentación documental ni reestructuración de párrafos, según el propio autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/Belaid-31M
-- Organización AƔBALU: https://huggingface.co/agbalu
-- Modelo base (Masinissa-31M): https://huggingface.co/agbalu/Masinissa-31M
-- Modelo ASR asociado (Fadhma-300M): https://huggingface.co/agbalu/Fadhma-300M
-- Repositorio GitHub de la organización: https://github.com/abderahmane-ai/agbalu
-- README del repositorio en GitHub: https://github.com/abderahmane-ai/agbalu/blob/main/README.md
+- Modelo base: https://huggingface.co/agbalu/Masinissa-31M
+- Versión para prosa larga: https://huggingface.co/agbalu/Belaid-75M
+- Encoder de la versión de 75M: https://huggingface.co/agbalu/Masinissa-73M
+- Tokenizador: https://huggingface.co/agbalu/Mammeri-Tok
+- Modelo ASR complementario: https://huggingface.co/agbalu/Fadhma-300M
+- Dataset de evaluación fuera de dominio: https://huggingface.co/datasets/imsidag/kabyle-corpus-hca
+- Dataset de evaluación en dominio: https://huggingface.co/datasets/fsicoli/common_voice_22_0

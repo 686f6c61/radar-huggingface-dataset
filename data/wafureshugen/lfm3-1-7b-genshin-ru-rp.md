@@ -2,50 +2,52 @@
 
 ## Resumen
 
-LFM3-1.7B-genshin-ru-rp es un ajuste fino (fine-tuning) experimental del modelo base LiquidAI/LFM3-1.7B, desarrollado por el usuario wafureshugen y publicado en Hugging Face. El modelo está especializado en roleplay (juego de rol conversacional) con personajes del videojuego Genshin Impact, y está entrenado exclusivamente en ruso. Su propósito es evaluar cómo un modelo pequeño con atención limitada se desenvuelve en diálogos de rol interpretando fichas de personaje concretas (Sidgwin, Arlecchino, Ye Lan, Furina, entre otras).
+LFM3-1.7B-genshin-ru-rp es un ajuste fino experimental del modelo LiquidAI/LFM3-1.7B, desarrollado por el usuario wafureshugen, orientado a roleplay en ruso con personajes del videojuego Genshin Impact. El modelo parte de la arquitectura LFM3 (Liquid Foundation Model) de Liquid AI, con 1.728.801.536 parámetros reales según los pesos en safetensors, y se ha adaptado mediante dos etapas de LoRA fusionadas: un continued pre-training sobre fanfics y un supervised fine-tuning sobre diálogos generados.
 
-El entrenamiento se realizó en dos etapas sobre el modelo base: primero un entrenamiento continuado (CPT) sobre fanfiction de Genshin Impact y textos de Disco Elysium en ruso, y después un ajuste supervisado (SFT) con diálogos generados con razonamiento, diálogos extraídos del propio juego y datos de varios conjuntos rusos. Los adaptadores LoRA resultantes se fusionaron en los pesos finales, por lo que el repositorio contiene un modelo completo listo para inferencia.
+El objetivo declarado por el autor es comprobar hasta qué punto un modelo pequeño con atención limitada puede sostener diálogos de rol coherentes con cartas de personaje. La model card indica que el sistema de prompting se basa en una ficha de personaje sin reglas de formato explícitas, con respuestas en Markdown y acciones entre asteriscos. El modelo incorpora un modo de razonamiento opcional (etiquetas think) con una traza muy reducida, de dos o tres frases en ruso.
 
-El modelo hereda la arquitectura tri-híbrida de la familia LFM3 de Liquid AI y una ventana de contexto de 256K tokens según la documentación oficial del modelo base. Es relevante ahora como ejemplo de adaptación de un modelo compacto (1.700 millones de parámetros) a una tarea de nicho (roleplay en ruso con personajes concreto), con un modo de razonamiento opcional y un formato de respuesta en Markdown.
+Se trata de un modelo de nicho, con 99 descargas y sin likes en el momento de la consulta, publicado bajo licencia lfm1.0 (heredada del modelo base) y con soporte exclusivo del idioma ruso. No hay pipeline declarado ni resultados de benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 tri-híbrida (base LiquidAI/LFM3-1.7B); pesos con código personalizado (custom_code) y LoRA fusionado |
-| Parametros totales | 1.728.801.536 (≈1,73 B) |
-| Parametros activos | no disponible (no es un modelo MoE según los datos disponibles) |
-| Longitud de contexto | 256K tokens (heredada del modelo base LFM3-1.7B) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | LFM3 (Liquid Foundation Model), transformer con atención limitada según la model card del base |
+| Parametros totales | 1.728.801.536 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF ni otras variantes) |
 | Idiomas soportados | ruso (ru) |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (con código personalizado, custom_code) |
+| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | safetensors (repo de 3,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre LiquidAI/LFM3-1.7B, un modelo de texto de la familia LFM3 basado en la arquitectura tri-híbrida de Liquid AI, que combina mecanismos de atención con componentes de estado (state space) para gestionar contextos largos de forma eficiente. El ajuste se realizó con dos etapas de LoRA posteriormente fusionadas: una etapa CPT de una época completa sobre fanfiction de Genshin Impact procedente de ficbook y textos de Disco Elysium en ruso; y una etapa SFT que alcanzó 1769 de 1974 pasos (aproximadamente el 90 %), entrenada sobre diálogos generados con razonamiento, diálogos del juego, MERC, pippa_ru y march228.
+El modelo hereda la arquitectura del base LiquidAI/LFM3-1.7B, un transformer de la familia LFM3 de Liquid AI. La model card del ajuste menciona explícitamente que se trata de un modelo pequeño con atención limitada, lo que condiciona su comportamiento en diálogos largos. Sobre esa base se aplicaron dos etapas de LoRA que posteriormente se fusionaron en los pesos finales:
 
-El sistema de prompting se basa en una tarjeta de personaje (sin reglas de formato explícitas) y las respuestas se estructuran en Markdown, con las acciones del personaje delimitadas por asteriscos. El modelo también fue entrenado con tarjetas cortas (solo el primer párrafo del prompt). El modo de razonamiento se controla mediante `enable_thinking=True` (por defecto) o `False`, y el razonamiento generado está deliberadamente reducido a 2-3 frases en ruso. No se documentan detalles sobre volumen total de tokens de entrenamiento ni sobre uso de RLHF o DPO.
+1. Continued pre-training (CPT) durante una época completa sobre fanfics de Genshin Impact provenientes de ficbook y material de Disco Elysium en ruso.
+2. Supervised fine-tuning (SFT) hasta el paso 1769 de 1974 (aproximadamente el 90 % del plan previsto), sobre diálogos generados con trazas de pensamiento y datos de MERC, pippa_ru y march228.
+
+El entrenamiento se realizó en Google Colab. El sistema de prompting se apoya en una carta de personaje (nombre y descripción de carácter, habla, relaciones y combate) sin instrucciones de formato adicionales; el modelo aprende a responder en Markdown con acciones entre asteriscos. También se entrenó con cartas cortas (solo el primer párrafo del prompt). No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso, orientada a diálogos de rol multi-turno.
-- Interpretación de fichas de personaje con personalidad, trasfondo, relaciones y estilo de habla definidos en el system prompt.
-- Modo de razonamiento opcional (`enable_thinking`), con cadenas de pensamiento cortas (2-3 frases) en ruso.
-- Formato de respuesta en Markdown con acciones entre asteriscos.
-- Adaptación a tarjetas de personaje cortas (solo el primer párrafo).
-- Capacidad multilingüe limitada al ruso en la práctica (el modelo base soporta más idiomas, pero el ajuste está orientado al ruso).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni matemáticas avanzadas en la información disponible.
+- Generación de texto en ruso orientada a diálogo de rol con personajes de Genshin Impact.
+- Interpretación de cartas de personaje en el system prompt, incluyendo cartas completas y versiones cortas.
+- Respuestas en Markdown con acciones del personaje delimitadas por asteriscos.
+- Modo de razonamiento opcional mediante etiquetas think, activable con `enable_thinking=True` (por defecto) o `False`; la traza se limita a dos o tres frases en ruso.
+- Coherencia conversacional multi-turno dentro de los límites de contexto del modelo base (longitud no especificada en la información disponible).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Roleplay de personajes de Genshin Impact en aplicaciones de chat: el modelo interpreta fichas de personaje con rasgos, relaciones y estilo de habla concretos, adecuado para bots de fans y comunidades de rol en ruso.
-- Simuladores de conversación para práctica de ruso: diálogos temáticos con personajes conocidos que mantienen registro y vocabulario coherentes, útil para estudiantes que quieran practicar comprensión y expresión en contextos narrativos.
-- Prototipado rápido de agentes conversacionales de nicho: al ser un modelo de 1,7 B con contexto de 256K, puede desplegarse en local para iterar sobre prompts de personaje sin costes de API.
-- Generación de ficción asistida: el entrenamiento con fanfiction permite al modelo producir escenas y diálogos con tono narrativo y continuidad de personaje.
-- Investigación sobre ajuste fino de modelos pequeños: sirve como caso de estudio de CPT + SFT con LoRA fusionado sobre un modelo tri-híbrido, útil para analizar cómo un modelo de 1,7 B gestiona coherencia de personaje en diálogos largos.
-- Evaluación de límites de atención en modelos compactos: el autor concibe el modelo como experimento para comprobar cómo un modelo pequeño con atención limitada maneja el rol, por lo que es útil en estudios comparativos de degradación de contexto.
-- Demostraciones interactivas en entornos con recursos limitados: el tamaño del repositorio (3,5 GB) permite ejecución en hardware modesto para pruebas de concepto de chatbots temáticos.
+- Roleplay de personajes de Genshin Impact en ruso: el modelo recibe una carta de personaje en el system prompt y sostiene una conversación interpretando a ese personaje con el registro y las relaciones descritas, lo que encaja con su entrenamiento específico sobre fanfics y diálogos generados.
+- Prototipado de chatbots de rol para comunidades de fans: permite montar demos rápidas de conversación con personajes concretos sin necesidad de un modelo grande, gracias a su tamaño de 1,7 B parámetros.
+- Generación de ficción interactiva: el modo de razonamiento corto y las acciones entre asteriscos facilitan narrativa ligera con descripciones de escena, aunque el autor advierte que el modelo tiende a inventar la escena.
+- Evaluación de técnicas de ajuste fino: sirve como caso de estudio de CPT + SFT con LoRA fusionada sobre un modelo pequeño con atención limitada, útil para investigar límites de coherencia en diálogos de rol.
+- Experimentos de prompting con cartas cortas: el modelo fue entrenado también con el primer párrafo de la carta, lo que permite probar variantes de system prompt reducidas.
+- Pruebas de inferencia en hardware modesto: con 1,7 B parámetros y pesos safetensors de 3,5 GB, es viable desplegarlo en entornos de investigación con recursos limitados, aunque no se detallan cuantizaciones oficiales.
+- Comparación de modos de pensamiento: permite medir el efecto de activar o desactivar las etiquetas think en la calidad del diálogo de rol.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +55,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1,73 B parámetros, la inferencia en precisión completa requeriría del orden de 3,5-4 GB solo para pesos, y las cuantizaciones de 8 y 4 bits reducirían esa cifra aproximadamente a la mitad y a un cuarto respectivamente (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño, un modelo de 1,73 B es candidato razonable para GPU de consumo con VRAM suficiente, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible; el repositorio usa safetensors con código personalizado (custom_code), lo que puede requerir cargar el modelo con `trust_remote_code=True` y el código específico de LFM3. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud para un modelo de 1,7 B parámetros, los pesos en safetensors ocupan unos 3,5 GB en el repo; la VRAM real dependerá de la cuantización y del backend elegido.
+- GPU recomendadas: no especificadas en la información disponible.
+- Cabe en GPU de consumo: no confirmado por el autor; el tamaño del modelo lo hace plausible en GPUs de consumo con suficiente VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: no se indican en la model card; el uso de safetensors con código personalizado (tag custom_code) sugiere cargarlo con la librería del modelo base. No se listan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-genshin-ru-rp | ≈1,73 B | 256K (heredado del base) | ruso | lfm1.0 | Hugging Face (wafureshugen) |
-| LiquidAI/LFM3-1.7B | ≈1,73 B | 256K | multilingüe | lfm1.0 | Hugging Face (LiquidAI) |
-| Modelos de roleplay rusos comparables | no disponible | no disponible | ruso | no disponible | no disponible |
+| LFM3-1.7B-genshin-ru-rp | 1.728.801.536 | no disponible | ruso | lfm1.0 | Hugging Face (99 descargas) |
+| LiquidAI/LFM3-1.7B (base) | 1,7 B (aprox.) | no disponible | multilingüe (no detallado) | lfm1.0 | Hugging Face |
+| Otros ajustes de rol en ruso sobre modelos pequeños | no disponible | no disponible | ruso | variable | no disponible |
 
-El modelo base LiquidAI/LFM3-1.7B es la referencia directa: misma arquitectura y tamaño, pero sin el ajuste de rol ni el sesgo hacia el ruso. No se dispone de datos sobre otros modelos de roleplay en ruso con los que compararlo en parámetros, contexto o rendimiento.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que en réplicas largas el modelo a veces pierde la lógica y confunde el género gramatical.
-- Sin una descripción de escena en el prompt, el modelo tiende a inventarla, lo que puede generar incoherencias narrativas.
-- El modelo está entrenado exclusivamente en ruso; su uso en otros idiomas no está validado y probablemente degrade la calidad.
-- Es un modelo experimental de 1,7 B, por lo que su coherencia en conversaciones largas y su capacidad de razonamiento son limitadas frente a modelos mayores.
-- Riesgo de alucinación sobre el lore de Genshin Impact y sobre detalles de personaje no presentes en la tarjeta de prompt.
-- La licencia lfm1.0 (etiquetada como "other") impone condiciones específicas de Liquid AI; debe revisarse antes de cualquier uso comercial.
-- El repositorio incluye código personalizado (custom_code), lo que exige confiar en el código del autor al cargar el modelo.
-- No hay datos publicados de benchmarks ni de cuantizaciones validadas, lo que dificulta estimar su rendimiento en producción.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, sin validación por parte de la comunidad.
+- El propio autor advierte de que el modelo a veces pierde la lógica y confunde el género gramatical, y que tiende a inventar la escena.
+- El SFT se completó solo hasta el 90 % de los pasos previstos, lo que puede dejar el ajuste incompleto.
+- Soporte exclusivo del ruso; no se documentan capacidades en otros idiomas.
+- Longitud de contexto no especificada; el base se describe como un modelo con atención limitada, lo que puede degradar diálogos largos.
+- Licencia lfm1.0 heredada del modelo base: es necesario revisar sus términos para uso comercial, ya que la model card remite al archivo LICENSE sin detallar restricciones.
+- Riesgo de alucinación en lore y en detalles de los personajes, dado el entrenamiento sobre fanfics y diálogos generados.
+- Modelo experimental con muy poca tracción (99 descargas, 0 likes); no hay validación externa ni benchmarks publicados.
+- Requiere código personalizado (tag custom_code) para su carga, lo que puede complicar la integración en pipelines estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wafureshugen/LFM3-1.7B-genshin-ru-rp
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Documentación oficial de LFM3-1.7B: https://docs.liquid.ai/lfm/models/lfm3-1.7b
-- Colección LFM3 en Hugging Face: https://huggingface.co/collections/LiquidAI/lfm3
-- Blog de Liquid AI sobre LFM3: https://www.liquid.ai/blog/lfm3

@@ -5,7 +5,7 @@
   "author": "Akkermansia",
   "url": "https://huggingface.co/Akkermansia/embeddinggemma-2-gguf",
   "created_at": "2026-12-05T01:57:26.000Z",
-  "updated_at": "2026-12-05T02:02:38.000Z",
+  "updated_at": "2026-12-05T02:17:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 994,
   "trending_score": 0,
   "parameters": 271002648,
   "parameters_human": "271.0M",

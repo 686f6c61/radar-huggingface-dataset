@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/ms3.2-24b-longform-epoch2-GGUF",
+  "slug": "mradermacher-ms3-2-24b-longform-epoch2-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/ms3.2-24b-longform-epoch2-GGUF",
+  "created_at": "2025-09-17T15:00:01.000Z",
+  "updated_at": "2026-12-06T02:36:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Burnt-Toast/ms3.2-24b-longform-epoch2",
+    "base_model:quantized:Burnt-Toast/ms3.2-24b-longform-epoch2",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 157,
+  "trending_score": 0,
+  "parameters": 23572403200,
+  "parameters_human": "23.57B",
+  "storage_bytes": 161407719744,
+  "storage_human": "161.4 GB",
+  "context_length": 131072,
+  "base_model": "Burnt-Toast/ms3.2-24b-longform-epoch2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

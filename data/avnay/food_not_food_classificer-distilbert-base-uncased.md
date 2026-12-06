@@ -2,111 +2,90 @@
 
 ## Resumen
 
-Food_not_food_classificer-distilbert-base-uncased es un clasificador de texto binario publicado por el usuario Avnay en Hugging Face. Se trata de un ajuste fino de distilbert-base-uncased, un transformer encoder de 6 capas y 66.955.010 parametros que DistilBERT obtiene por destilacion de BERT-base. La tarea declarada por el propio nombre del repositorio es distinguir entre textos que hablan de comida y textos que no, con una cabeza de clasificacion de dos clases. El modelo tiene licencia Apache 2.0, se distribuye en safetensors y se carga con la libreria transformers.
+Food_not_food_classificer-distilbert-base-uncased es un modelo de clasificación de texto obtenido mediante fine-tuning de distilbert-base-uncased, publicado por el usuario Avnay en Hugging Face. Su propósito, tal como indica el nombre, es clasificar texto en dos categorías: contenido relacionado con comida y contenido que no lo está. Se trata de un clasificador binario de propósito muy específico, construido sobre una arquitectura transformer encoder compacta.
 
-Su interes practico es el de un clasificador muy ligero y barato de desplegar: con 66 millones de parametros y una ventana de 512 tokens cabe en CPU y en cualquier GPU de consumo, con latencias de milisegundos. Es un perfil adecuado para prefiltrar o etiquetar grandes volumenes de texto corto sin recurrir a un modelo generativo.
+El modelo base, DistilBERT, es una versión destilada de BERT que reduce el número de capas a la mitad (6 capas frente a 12) manteniendo aproximadamente el 97 % del rendimiento de BERT en tareas de comprensión del lenguaje, con una huella de 66,9 millones de parámetros. Esto lo hace adecuado para inferencia de baja latencia y despliegue en hardware modesto.
 
-Ahora bien, la informacion publicada es minima. El autor no documenta el conjunto de datos ni los idiomas, la model card se genera automaticamente y deja varios apartados como "More information needed", y no hay resultados en benchmarks estandar (el model-index esta vacio). Las unicas metricas son de validacion interna (loss 0,0019 y accuracy 1,0) sobre un conjunto no identificado. Con 21 descargas y 0 me gusta en el momento de redactar esta ficha, debe tratarse como un experimento personal que requiere reevaluacion propia antes de cualquier uso en produccion.
+La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de fine-tuning sin documentación sustancial. La model card está generada automáticamente por el Trainer de Hugging Face, no incluye descripción de la tarea, del dataset ni resultados de evaluación, y el model-index declara una lista de resultados vacía. Cualquier evaluación de su calidad debe hacerse empíricamente antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT destilado (DistilBERT): 6 capas, 12 cabezas de atencion, dimension oculta 768, mas cabeza de clasificacion de 2 clases |
-| Parametros totales | 66.955.010 (recuento real declarado en safetensors; una cabeza lineal de 2 clases anadiria 1.538 parametros si no estuviera incluida en ese recuento) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | 512 tokens (maximo de posiciones de distilbert-base-uncased) |
-| Tipos de cuantizacion | No declarados por el autor. El modelo base admite FP32, FP16/BF16 e INT8 (ONNX Runtime, bitsandbytes) |
-| Idiomas soportados | No declarados por el autor. El modelo base se entreno fundamentalmente en ingles (Wikipedia en ingles + Toronto Book Corpus) y es uncased |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers/PyTorch); repo de 0,8 GB |
-| Tarea | text-classification (clasificacion binaria: comida / no comida) |
-| Modelo base | distilbert-base-uncased |
-| Fecha de creacion | 21 de septiembre de 2026 (actualizado el 24 de septiembre de 2026) |
-| Descargas / me gusta | 21 descargas, 0 me gusta |
+| Arquitectura | Transformer encoder (DistilBERT, 6 capas) |
+| Parametros totales | 66.955.010 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de distilbert-base-uncased) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
+| Idiomas soportados | no disponible (el modelo base es principalmente inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de distilbert-base-uncased: un encoder transformer de 6 capas con 12 cabezas de atencion por capa, dimension oculta 768, vocabulario WordPiece de 30.522 tokens y embeddings posicionales aprendidos de hasta 512 posiciones. Segun la documentacion publicada de DistilBERT, este modelo base es un estudiante de BERT-base entrenado con una combinacion de perdida de destilacion (divergencia KL sobre las distribuciones de salida del profesor), perdida de masked language modeling y perdida de similitud coseno sobre los estados ocultos, lo que reduce el tamano un 40 por ciento y el tiempo de inferencia en CPU en torno a un 60 por ciento conservando cerca del 97 por ciento del rendimiento de BERT-base en GLUE.
+El modelo es un fine-tuning completo de distilbert-base-uncased, un transformer encoder de 6 capas con 768 dimensiones ocultas y 12 cabezas de atención, entrenado originalmente mediante destilación de conocimiento desde BERT-base. Sobre esta base se añade una cabeza de clasificación de secuencias para la tarea binaria de comida / no comida.
 
-Sobre el ajuste fino concreto de este checkpoint, la model card solo aporta los hiperparametros: 5 epocas, learning rate 1e-4 con scheduler lineal, batch de entrenamiento y evaluacion de 32, semilla 42, optimizador AdamW fused con betas (0,9 / 0,999) y epsilon 1e-8. El entrenamiento completo duro 35 pasos, es decir 7 pasos por epoca; con batch 32 y sin acumulacion de gradientes eso equivale a unos 224 ejemplos por epoca. El conjunto de datos no se especifica en ningun momento ("on an unknown dataset"), tampoco su composicion, su tamano real ni el proceso de anotacion. No hay constancia de RLHF, DPO ni de ninguna tecnica adicional de alineamiento, algo que no aplica a un clasificador. Las versiones de framework declaradas son Transformers 5.17.0, PyTorch 2.11.0+cu130, Datasets 5.0.1 y Tokenizers 0.23.2.
+Los hiperparámetros declarados en la model card son: learning rate de 3e-5, batch size de 8 (tanto en entrenamiento como en evaluación), semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal y 10 épocas. El dataset de entrenamiento aparece como "None" en la model card, por lo que se desconoce su composición, tamaño y procedencia. No se documenta ningún proceso de RLHF, DPO ni evaluación intermedia. Las versiones de framework empleadas son Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 5.0.1 y Tokenizers 0.23.1.
 
 ## Capacidades
 
-- Clasificacion binaria de texto corto: devuelve una etiqueta entre dos clases (comida / no comida) con su probabilidad asociada, para una secuencia de hasta 512 tokens.
-- Inferencia muy rapida y economica: 66 millones de parametros permiten procesar lotes grandes en GPU de gama baja o en CPU.
-- Integracion directa con el pipeline text-classification de transformers y con el tag text-embeddings-inference/endpoints_compatible que declara el repositorio.
-- Entrada de texto plano en ingles no sensible a mayusculas (tokenizador uncased del modelo base).
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No esta disenado para agentes ni para razonamiento multi-paso.
-- No hay capacidades multilingues declaradas ni modo "thinking"; el comportamiento fuera del ingles no esta documentado.
-- Capacidad especial: ninguna documentada. La model card no describe features adicionales ni un modo de uso distinto del pipeline de clasificacion.
+- Clasificación binaria de texto en las categorías comida / no comida, con salida de logits y probabilidades por clase.
+- Procesamiento de secuencias de hasta 512 tokens, suficiente para frases, titulares, descripciones de producto o párrafos cortos.
+- Inferencia rápida y de bajo coste computacional gracias al tamaño reducido del encoder.
+- Compatible con la pipeline `text-classification` de Transformers y con Text Embeddings Inference (etiqueta `text-embeddings-inference` en el repo).
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Capacidad multilingüe no documentada; el vocabulario del modelo base es WordPiece en inglés, por lo que el rendimiento fuera del inglés es incierto.
 
 ## Casos de uso
 
-- Moderacion de foros y comunidades gastronomicas: el clasificador puede etiquetar cada publicacion como contenido culinario o no culinario para enrutarla a la seccion adecuada o para aplicar reglas de moderacion distintas, con un coste por inferencia minimo al ser un encoder de 66 M de parametros.
-- Enrutado de consultas en un chatbot de recetas o de reparto de comida: antes de invocar un LLM, el clasificador decide si la consulta trata de comida; si no, se responde con una plantilla o se redirige a otro flujo, lo que reduce el gasto en tokens de un modelo generativo.
-- Etiquetado automatico de resenas de restaurantes y productos de supermercado: procesar en lote miles de resenas cortas para separar las que hablan de alimentos de las que hablan de envio, atencion o precio, y construir asi un corpus tematico.
-- Prefiltrado de datos para investigacion en nutricion o analisis de menus: dado un flujo de documentos o publicaciones, quedarse solo con los fragmentos relevantes antes de una anotacion manual, reduciendo el volumen que revisan los anotadores.
-- Triaje de tickets en plataformas de delivery: clasificar el texto de cada ticket para distinguir incidencias relacionadas con el pedido de comida (producto, ingredientes, frescura, alerge) de las puramente logisticas o administrativas.
-- Deteccion de spam o contenido fuera de tema en una web de recetas: filtrar en primera linea comentarios que no guardan relacion con la tematica del sitio, con la ventaja de que el modelo se ejecuta en CPU sin coste de GPU.
-- Clasificacion de consultas en busqueda interna de un recetario: etiquetar la intencion de la consulta para decidir si se busca una receta, un ingrediente o un utensilio, y aplicar un ranking distinto en cada caso.
-- Anotacion asistida en proyectos de ciencia de datos: preetiquetar un conjunto de datos antes de la revision humana, siempre que el dominio del texto de destino coincida con el de entrenamiento (no documentado, por lo que hay que validarlo).
+- Filtrado de contenidos en plataformas de recetas: clasificar automáticamente titulares, descripciones o comentarios de usuarios para decidir si pertenecen a la categoría gastronómica antes de indexarlos o mostrarlos en un feed temático.
+- Moderación y enrutado en foros de cocina: separar mensajes relacionados con comida de los que abordan otros temas, derivando estos últimos a moderadores o a otras secciones del foro.
+- Etiquetado previo de datasets gastronómicos: usar el modelo como preanotador en un pipeline de anotación humana, reduciendo el coste de revisar grandes volúmenes de texto y reservando la intervención manual para los casos de baja confianza.
+- Clasificación de reseñas de restaurantes y productos alimentarios: distinguir reseñas que describen experiencia culinaria de reseñas que tratan logística, precio o atención al cliente, útil para segmentar analítica de opinión.
+- Prefiltrado en motores de búsqueda verticales de recetas: descartar consultas o documentos no gastronómicos antes de aplicar un ranker más costoso, reduciendo la carga del sistema de recuperación.
+- Enrutado en asistentes conversacionales de dominio alimentario: decidir si la consulta del usuario debe ir a un flujo de recetas y nutrición o a un flujo genérico, usando la probabilidad de la clase comida como señal de confianza.
+- Detección de spam o contenido fuera de tema en comunidades gastronómicas: marcar publicaciones que no tratan de comida para revisión, con un umbral de probabilidad ajustable según la tolerancia a falsos positivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model-index del autor esta vacio: no hay MMLU, GLUE, HumanEval ni ninguna otra evaluacion estandar. Las unicas cifras existentes son las metricas internas de entrenamiento y validacion que registra el Trainer, calculadas sobre un conjunto de evaluacion que el autor no identifica:
-
-| Epoca | Paso | Perdida de entrenamiento | Perdida de validacion | Accuracy |
-|---|---|---|---|---|
-| 1,0 | 7 | 0,3843 | 0,0589 | 1,0 |
-| 2,0 | 14 | 0,0297 | 0,0071 | 1,0 |
-| 3,0 | 21 | 0,0060 | 0,0031 | 1,0 |
-| 4,0 | 28 | 0,0032 | 0,0021 | 1,0 |
-| 5,0 | 35 | 0,0025 | 0,0019 | 1,0 |
-
-Estas cifras deben interpretarse con cautela: un accuracy de 1,0 desde la primera epoca, un total de 35 pasos de optimizacion y un conjunto de evaluacion no descrito son compatibles tanto con una tarea muy sencilla como con fuga de datos entre entrenamiento y validacion o con un conjunto de validacion minusculo. No son comparables con resultados de benchmarks publicos.
+No se han publicado resultados de benchmarks en la informacion disponible. El model-index del repositorio declara una lista de resultados vacía y la model card no incluye métricas de evaluación (accuracy, F1, precisión o recall) sobre ningún conjunto de validación o test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP32 los pesos ocupan aproximadamente 268 MB y en INT8 unos 67 MB; con activaciones y un lote de tamano moderado, el consumo total se mantiene por debajo de 1 GB en cualquiera de los dos casos.
-- GPU recomendadas: cualquiera sirve. Una RTX 4090, una L4, una T4 o incluso una GTX 1650 son mas que suficientes; modelos como A100 o H100 solo tienen sentido si se busca el maximo throughput con lotes muy grandes o si ya estan disponibles en la infraestructura.
-- Cabe en GPU de consumo: si, en practicamente todas, incluidas las de gama de entrada y las integradas modestas. Tambien se ejecuta en CPU sin problema.
-- Opciones de despliegue: pipeline text-classification de transformers, exportacion a ONNX Runtime o TorchScript para servir sin dependencia de PyTorch, Hugging Face Inference Endpoints (el repo declara endpoints_compatible) y text-embeddings-inference (declarado en los tags), ademas de un servidor propio con FastAPI o NVIDIA Triton. vLLM, llama.cpp y Ollama estan orientados a modelos generativos o a embeddings y no son la via recomendada para este clasificador; TGI tampoco es la opcion natural para un encoder de clasificacion.
-- Latencia y throughput: no hay mediciones publicadas por el autor. Como estimacion orientativa, no medida, un encoder de esta tamano suele resolverse en decenas de milisegundos por secuencia en CPU moderna y en el orden de miles de secuencias cortas por segundo en una GPU actual con lotes grandes; la cifra real depende de la longitud de secuencia, del backend y del hardware.
+- VRAM estimada para inferencia en fp32: aproximadamente 270 MB para los pesos (66,9 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, menos de 1 GB en total.
+- VRAM estimada en fp16: alrededor de 135 MB para los pesos, con un consumo total por debajo de 500 MB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior ejecuta el modelo con holgura. Para despliegues de alto throughput, una T4, L4 o A10 resulta adecuada; A100 y H100 están sobredimensionadas para este tamaño.
+- Cabe en GPU consumer de gama baja e incluso en CPU: la inferencia en CPU es viable para volúmenes moderados gracias a los 6 capas del encoder.
+- Opciones de despliegue: pipeline de Transformers, Text Embeddings Inference (el repo incluye la etiqueta correspondiente), ONNX Runtime, TorchScript y cuantización dinámica con PyTorch. También es posible exportarlo a formatos ligeros para entornos serverless.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos por lote en GPU y throughput alto con batching, pero no hay cifras medidas publicadas.
 
 ## Comparativa con modelos similares
 
-No hay resultados publicados de este checkpoint sobre un conjunto de evaluacion publico, por lo que la comparacion de rendimiento no puede establecerse. La tabla compara caracteristicas objetivas (tamano, contexto, licencia y disponibilidad) con alternativas habituales para clasificacion de texto corto; las alternativas necesitan ajuste fino para la tarea concreta de comida / no comida.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en esta tarea |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Observaciones |
 |---|---|---|---|---|---|
-| Avnay/Food_not_food_classificer-distilbert-base-uncased | 66.955.010 | 512 tokens | Apache 2.0 | Hugging Face, 21 descargas, 0 me gusta | Accuracy 1,0 en validacion interna no identificada; sin benchmarks publicos |
-| distilbert-base-uncased (sin ajustar) | 66.955.010 | 512 tokens | Apache 2.0 | Muy amplia, modelo base de referencia | Requiere ajuste fino; no clasifica comida / no comida tal cual |
-| bert-base-uncased ajustado a clasificacion | 110 millones aprox. | 512 tokens | Apache 2.0 | Amplia, multiples checkpoints de la comunidad | Depende del checkpoint y del conjunto de ajuste |
-| roberta-base ajustado a clasificacion | 125 millones aprox. | 514 tokens | MIT | Amplia | Depende del checkpoint y del conjunto de ajuste |
-| ModernBERT-base ajustado a clasificacion | 149 millones aprox. | 8.192 tokens | Apache 2.0 | Disponible desde 2024 | Depende del checkpoint; ventaja en secuencias largas |
+| Food_not_food_classificer-distilbert-base-uncased | 66,9 M | 512 tokens | Clasificación binaria comida / no comida | apache-2.0 | Sin métricas publicadas; documentación mínima |
+| distilbert-base-uncased | 66,9 M | 512 tokens | Modelo base general (MLM) | apache-2.0 | Requiere fine-tuning para clasificación; referencia de partida |
+| bert-base-uncased | 110 M | 512 tokens | Modelo base general (MLM) | apache-2.0 | Mayor capacidad pero casi el doble de parámetros y más latencia |
+| Modelos de clasificación zero-shot (p. ej. enfoques NLI) | variable (100 M - 1 B) | variable | Clasificación flexible por etiquetas | variable | No requieren entrenamiento específico, pero mayor coste por inferencia |
 
-La principal diferencia de este checkpoint frente a las alternativas es que ya viene ajustado para la tarea concreta, pero tambien que carece por completo de documentacion sobre datos, idioma y evaluacion, algo que si suelen ofrecer los checkpoints de referencia de la comunidad.
+La comparación directa con otros clasificadores de comida / no comida no está disponible: no se han identificado en la información proporcionada alternativas públicas equivalentes con métricas comparables.
 
 ## Limitaciones y advertencias
 
-- Accuracy de 1,0 desde la primera epoca sobre un conjunto de validacion no descrito: indica posible sobreajuste, fuga de datos, conjunto de validacion muy pequeno o una tarea trivialmente separable. No debe tomarse como una estimacion realista del rendimiento en produccion.
-- Conjunto de entrenamiento desconocido: no se puede saber la distribucion de dominios, el idioma real de los textos, la longitud tipica ni el criterio de anotacion. Cualquier uso fuera de ese dominio no documentado es una extrapolacion.
-- Sesgos conocidos: no hay ningun analisis de sesgos del autor. El modelo base hereda los sesgos de sus corpus (Wikipedia en ingles y Toronto Book Corpus), con sesgos de genero y de representacion documentados en la familia BERT; ademas, aplicado a comida, puede reflejar sesgos culturales del conjunto de ajuste (por ejemplo, considerar comida solo ciertos tipos de cocina).
-- Alucinacion: al no ser generativo, no alucina texto, pero si puede producir falsos positivos y falsos negativos con alta confianza, que es el riesgo equivalente en un clasificador. Un umbral de decision calibrado es imprescindible.
-- Limitaciones de idioma: el autor no declara idiomas; el tokenizador es uncased y esta entrenado sobre todo en ingles. No hay evidencia de que funcione en castellano ni en otros idiomas.
-- Limitacion de contexto: 512 tokens. Los textos mas largos se truncan por defecto con el tokenizador, lo que puede eliminar la parte relevante del documento.
-- Tokenizador uncased: se pierde la distincion entre mayusculas, relevante en nombres propios de platos, marcas o ingredientes escritos con mayuscula inicial.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, con obligacion de conservar avisos de copyright y licencia y de indicar los cambios. El autor no ofrece ninguna garantia ni soporte.
-- Mantenimiento y comunidad: 21 descargas, 0 me gusta y una model card autogenerada con apartados sin rellenar. No hay issues, demos ni versiones posteriores documentadas.
-- Uso en dominios sensibles: no debe emplearse como unico criterio en decisiones con consecuencias reales, como recomendaciones dieteticas, gestion de alergenos o seguridad alimentaria, dado que la tasa de error real es desconocida.
+- Ausencia total de métricas: no hay accuracy, F1 ni matriz de confusión publicadas, por lo que se desconoce si el modelo funciona correctamente o si ha sufrido sobreajuste tras 10 épocas con batch size 8.
+- Dataset de entrenamiento no documentado: se desconoce el volumen, la procedencia y la distribución de clases, lo que impide evaluar sesgos de dominio o desbalance.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza; conviene calibrar umbrales con datos propios.
+- Sesgos potenciales derivados del corpus de entrenamiento (posiblemente en inglés y centrado en ciertos tipos de comida), no evaluados ni declarados.
+- Limitación de idioma: el vocabulario del modelo base es inglés; el comportamiento en castellano u otros idiomas no está documentado y probablemente degradado.
+- Límite de 512 tokens: textos más largos deben truncarse o segmentarse, lo que puede perder información relevante.
+- Licencia apache-2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; la responsabilidad del despliegue recae en el integrador.
+- Model card generada automáticamente y sin revisión: no debe considerarse documentación fiable de las intenciones del autor ni de las condiciones de uso previstas.
+- Repositorio de 2,7 GB frente a un modelo de 67 M de parámetros: sugiere la presencia de artefactos de entrenamiento (checkpoints u optimizador) que conviene inspeccionar antes de descargar en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Avnay/Food_not_food_classificer-distilbert-base-uncased
-- Modelo base distilbert-base-uncased: https://huggingface.co/distilbert-base-uncased
-- Paper de DistilBERT (Sanh et al., 2019): https://arxiv.org/abs/1910.01108
-- Paper de BERT (Devlin et al., 2018), arquitectura de la que deriva el modelo base: https://arxiv.org/abs/1810.04805
-- Documentacion de DistilBERT en transformers: https://huggingface.co/docs/transformers/model_doc/distilbert
+- Modelo base DistilBERT: https://huggingface.co/distilbert-base-uncased
+- Documentación de DistilBERT (paper): https://arxiv.org/abs/1910.01108
+- Documentación de la pipeline text-classification de Transformers: https://huggingface.co/docs/transformers/main/en/tasks/sequence_classification
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

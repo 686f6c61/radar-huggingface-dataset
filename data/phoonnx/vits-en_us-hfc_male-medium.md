@@ -2,54 +2,55 @@
 
 ## Resumen
 
-vits-en_us-hfc_male-medium es un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, empaquetado por Phoonnx para su librería ONNX homónima. El modelo original procede de Rhasspy, concretamente de la colección piper-voices en la ruta `en/en_US/hfc_male/medium`, y Phoonnx lo redistribuye en formato ONNX listo para su consumo desde Python y desde el ecosistema OVOS. La voz es masculina, de calidad "medium" y está orientada exclusivamente al inglés estadounidense (en-US).
+vits-en_us-hfc_male-medium es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX homonima. El modelo original procede de Rhasspy, concretamente de la coleccion piper-voices en la ruta en/en_US/hfc_male/medium, y se distribuye como un artefacto ONNX listo para inferencia en Python y en el ecosistema OVOS. Su proposito es convertir texto en ingles estadounidense en audio inteligible con una voz masculina de calidad media, usando fonemas espeak como entrada.
 
-El modelo resuelve el problema de la síntesis de voz local y de baja latencia: al estar en formato ONNX y tener un tamaño de repositorio de 0,1 GB, puede ejecutarse en CPU sin depender de servicios en la nube. La entrada de texto no es texto plano directo, sino fonemas generados por espeak-ng en alfabeto IPA, lo que exige instalar espeak-ng (o el extra `phoonnx[espeak]`) para que el front-end de texto funcione correctamente.
+El modelo no es un LLM ni un sistema generativo de proposito general: es un sintetizador neuronal de voz de un solo hablante y un solo idioma. Su relevancia practica radica en que el empaquetado para phoonnx elimina la friccion de integrar VITS en asistentes de voz locales, plugins de OVOS y aplicaciones que necesitan TTS offline sin depender de servicios en la nube. El repositorio ocupa aproximadamente 0,1 GB, lo que refleja un modelo compacto y desplegable en hardware modesto.
 
-Es relevante para desarrolladores que necesitan un motor TTS ligero, con licencia MIT, integrable en asistentes de voz, sistemas de accesibilidad o pipelines de audio en producción, y que prefieran un modelo de pesos abiertos frente a APIs propietarias. La información pública disponible es escasa: no se detallan parámetros, contexto ni datos de entrenamiento más allá de la arquitectura VITS y el origen upstream.
+La ficha describe un artefacto de inferencia empaquetado, no un entrenamiento nuevo: la autoria del modelo subyacente es de Rhasspy y Phoonnx actua como distribuidor y mantenedor del formato ONNX y de la integracion con su libreria. Por tanto, las capacidades, limitaciones y calidad de sintesis deben atribuirse al modelo VITS original, mientras que el valor anadido del repositorio esta en la portabilidad y la API de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech) |
+| Arquitectura | VITS (sintesis de voz neuronal end-to-end) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no acepta contexto de texto largo como un LLM) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes de cuantización) |
-| Idiomas soportados | en-US (inglés estadounidense) |
+| Longitud de contexto | no disponible (no aplica a TTS) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ingles estadounidense (en-US) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | phoonnx |
+| Entrada de texto | fonemas espeak, alfabeto IPA |
+| Hablantes | un solo hablante (voz masculina, calidad media) |
+| Tamano del repositorio | aproximadamente 0,1 GB |
+| Libreria de inferencia | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un modelo generativo de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial durante el entrenamiento. VITS produce audio de forma directa a partir de fonemas, sin necesidad de un vocoder externo separado, lo que reduce la latencia y simplifica el despliegue.
+VITS es una arquitectura de sintesis de voz neuronal end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial en un unico entrenamiento. El modelo empaquetado aqui corresponde a la variante medium de la voz hfc_male de Piper, es decir, un checkpoint ya entrenado por Rhasspy y exportado a ONNX para inferencia. No se dispone de informacion sobre el numero de tokens, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card no lo documenta.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas más allá de las propias de VITS. La model card indica que el modelo upstream es de Rhasspy, dentro de piper-voices, y que Phoonnx se limita a empaquetarlo para su librería ONNX. La calidad declarada es "medium" según la ruta upstream, pero no se aportan métricas objetivas de calidad (MOS, WER, etc.).
+La innovacion tecnica relevante en este repositorio no esta en el entrenamiento sino en el empaquetado: Phoonnx convierte el checkpoint original en un artefacto ONNX cargable mediante TTSModelManager, con un front-end de texto basado en scriptconv que normaliza el texto y lo convierte a fonemas espeak. El modelo espera fonemas en alfabeto IPA generados por espeak-ng; si se usa la alternativa espyak, algunos fonemas difieren y pueden producir pronunciaciones incorrectas. La inferencia es puramente local y no requiere GPU dedicada.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés estadounidense (en-US), con salida en formato WAV.
-- Generación de audio local sin dependencia de servicios en la nube, gracias al formato ONNX.
-- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Uso en navegador a través de phoonnx.js, que ejecuta voces VITS con entrada espeak o unicode.
-- Normalización y conversión de texto mediante la librería scriptconv, que transforma el texto en fonemas IPA para el modelo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step, visión ni audio de entrada; es exclusivamente un modelo TTS.
-- Capacidad multilingüe limitada al inglés estadounidense; no se documentan otros idiomas.
+- Sintesis de voz a partir de texto en ingles estadounidense, con salida en formato WAV.
+- Voz masculina de un solo hablante, calidad media, adecuada para lectura de frases y respuestas cortas.
+- Entrada basada en fonemas espeak en alfabeto IPA, lo que permite control fino de la pronunciacion si se generan los fonemas manualmente.
+- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx, seleccionable en mycroft.conf.
+- Uso en navegador a traves de phoonnx.js con entrada espeak o unicode, con demo publica.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada.
+- No es multilingue: solo en-US.
 
 ## Casos de uso
 
-- Asistentes de voz locales: el modelo puede sintetizar respuestas en un asistente tipo OVOS seleccionándolo en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx`, sin enviar texto a servicios externos y con un repositorio de solo 0,1 GB.
-- Sistemas de accesibilidad: lectura en voz alta de contenido textual en aplicaciones de escritorio o web, ejecutando el modelo en CPU y en local gracias al formato ONNX.
-- Generación de audiolibros o narraciones: síntesis por lotes de textos largos en inglés estadounidense, troceando el texto en frases y concatenando los WAV resultantes.
-- Integración en pipelines de CI/CD para pruebas de audio: generación automática de clips de voz de referencia en tests de regresión de sistemas de reconocimiento de voz o de diálogo.
-- Prototipado de interfaces conversacionales: creación rápida de demos de voz masculina en inglés sin coste de API, usando phoonnx en Python o phoonnx.js en el navegador.
-- Sistemas de megafonía o avisos automatizados: síntesis de mensajes pregrabados en inglés estadounidense en entornos con recursos limitados, al poder ejecutarse en CPU.
-- Educación y aprendizaje de idiomas: generación de pronunciaciones de referencia en en-US a partir de fonemas IPA controlados por el desarrollador.
+- Asistentes de voz locales en OVOS: el modelo se integra como plugin TTS y permite respuestas habladas sin conexion a internet, usando la voz piper/en_US-hfc_male-medium configurada en mycroft.conf.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: al ser un modelo ONNX compacto de unos 0,1 GB, puede cargarse en segundo plano y sintetizar mensajes cortos con baja latencia en CPU.
+- Prototipado de interfaces conversacionales: desarrolladores que necesitan una voz masculina en ingles para demos de chatbots pueden usar la API de phoonnx sin entrenar ni alojar infraestructura pesada.
+- Audiolibros y contenido accesible de frases cortas: la voz medium es adecuada para lectura de parrafos y textos normativos, aunque no para narracion larga de alta fidelidad.
+- Pruebas automatizadas de pipelines de audio: el modelo sirve para generar clips de referencia en tests de integracion de sistemas TTS, gracias a su tamano reducido y a la licencia MIT.
+- Aplicaciones web con TTS en el navegador: mediante phoonnx.js se puede sintetizar voz en el cliente con entrada espeak o unicode, evitando llamadas a servicios externos.
+- Sistemas de megafonia o avisos en ingles en entornos controlados: la voz masculina medium es suficiente para anuncios breves y repetitivos donde prima la inteligibilidad sobre la naturalidad.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB de repositorio, es previsible que quepa en memoria de CPU y en GPUs de gama baja, pero no se documentan cifras oficiales.
-- GPU recomendadas: no disponible; el modelo está pensado para ejecución en CPU mediante ONNX Runtime.
-- Compatibilidad con GPU de consumo: no se documenta explícitamente, pero el tamaño del repositorio (0,1 GB) sugiere que puede ejecutarse en hardware de consumo; no hay confirmación oficial.
-- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, y phoonnx.js en el navegador.
-- Latencia y throughput estimados: no disponibles.
-- Dependencia adicional: espeak-ng (o el extra `phoonnx[espeak]`) para la fonemización; sin él, el front-end de texto no funciona correctamente.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de aproximadamente 0,1 GB, la inferencia puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no se documentan; el modelo esta pensado para ejecucion en CPU.
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna, aunque no es necesario.
+- Opciones de despliegue: phoonnx en Python, plugin ovos-tts-plugin-phoonnx para OVOS y phoonnx.js en navegador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y de la longitud del texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Hablantes | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| vits-en_us-hfc_male-medium (Phoonnx) | VITS | en-US | MIT | ONNX | no aplica | Hugging Face, 28 descargas |
-| rhasspy/piper-voices (en_US/hfc_male/medium) | VITS | en-US | MIT (según upstream) | Piper (ONNX) | no aplica | Hugging Face |
-| Otras voces VITS de la colección Phoonnx | VITS | variable | MIT | ONNX | no aplica | Hugging Face |
+| vits-en_us-hfc_male-medium (este) | VITS | en-US | 1 | MIT | ONNX | Hugging Face, phoonnx, OVOS |
+| Otras voces Piper en/en_US | VITS | en-US | 1 por voz | MIT (segun upstream) | ONNX | rhasspy/piper-voices |
+| Modelos TTS comerciales en la nube | propietaria | multiples | multiples | comercial | API | servicios gestionados |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, throughput) entre estas alternativas en la información proporcionada.
+La comparativa se limita a la familia Piper y a servicios comerciales, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al ser una voz sintética masculina en inglés estadounidense, puede no representar adecuadamente otras variedades dialectales o de género.
-- Riesgo de alucinación: en TTS el riesgo se traduce en pronunciaciones incorrectas o artefactos de audio; la model card advierte que con espyak algunos fonemas difieren de espeak-ng y la voz puede pronunciar mal ciertas palabras.
-- Limitaciones de idioma: solo soporta en-US; no se debe usar para otros idiomas sin validación previa.
-- Dependencia de espeak-ng: sin espeak-ng instalado, el front-end de texto no funciona; la alternativa espyak puede degradar la pronunciación.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero se recomienda verificar la licencia upstream de rhasspy/piper-voices antes de redistribuir.
-- Caveat para producción: la información pública es muy escasa (28 descargas, 0 likes, sin benchmarks); se recomienda evaluar la calidad de audio con un conjunto de prueba propio antes de desplegar.
-- No es un modelo de lenguaje: no acepta contexto largo ni instrucciones; su única función es convertir texto (fonemas) en audio.
+- Modelo de un solo idioma (en-US) y un solo hablante; no admite cambio de voz ni multilingue.
+- La calidad es media: no es adecuada para narracion de alta fidelidad ni para clonacion de voz.
+- Depende de espeak-ng para generar fonemas; si se usa espyak, algunas palabras pueden pronunciarse mal por diferencias en los fonemas.
+- No se documentan sesgos especificos, pero al ser una voz sintetica entrenada con datos de Rhasspy puede heredar sesgos de pronunciacion y prosodia del corpus original.
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero puede producir pronunciaciones erroneas en palabras fuera del vocabulario o siglas no normalizadas.
+- La licencia MIT del upstream permite uso comercial, pero conviene verificar la cadena de licencias de Piper y de los datos de entrenamiento originales antes de un despliegue en produccion.
+- No hay datos publicados de benchmarks, latencia ni throughput; el rendimiento debe medirse en el hardware objetivo.
+- La fecha de creacion del repositorio (2026-11-14) es posterior a la fecha actual de referencia, lo que sugiere un posible error en los metadatos de Hugging Face.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-en_us-hfc_male-medium
-- Upstream (Rhasspy piper-voices, en_US/hfc_male/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/hfc_male/medium
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo en vivo: https://tigregotico.pt/demo
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio en Hugging Face: https://huggingface.co/Phoonnx/vits-en_us-hfc_male-medium
+- Modelo upstream (Piper): https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/hfc_male/medium
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

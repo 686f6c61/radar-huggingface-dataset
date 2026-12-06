@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Antinet/codon-beta es un repositorio publicado en Hugging Face por el usuario Antinet bajo licencia Apache 2.0. La model card asociada no contiene más información que la declaración de licencia, por lo que no es posible determinar qué tipo de modelo es, qué arquitectura emplea ni qué problema pretende resolver. El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que no contiene pesos publicados o que estos aún no se han subido.
+Antinet Codon Beta es un modelo de lenguaje conversacional disenado para ejecutarse integramente en un microcontrolador ESP32-S3, sin conexion de red, sin nube y sin un host que realice la inferencia. Lo desarrolla Antinet y se distribuye bajo licencia Apache 2.0. Su propuesta no es competir en calidad de generacion, sino demostrar que un transformer de 54 millones de parametros cuantizado a 2 bits puede vivir y generar texto dentro de un chip con 16 MB de flash y 8 MB de PSRAM.
 
-El nombre "codon-beta" evoca terminología de biología molecular (codones, secuencias genéticas), y las búsquedas web relacionadas apuntan a literatura sobre reconstrucción de secuencias ancestrales y modelos de codones en bioinformática. Sin embargo, no existe evidencia en la información proporcionada que confirme que este modelo tenga relación con dichos campos; se trata únicamente de coincidencias terminológicas en resultados de búsqueda no vinculados al repositorio.
+El modelo emplea una arquitectura transformer de 20 capas, anchura 576, feed-forward de 768 y atencion con 8 cabezas de consulta que comparten una unica cabeza de clave-valor (GQA), con un vocabulario de 24.576 tokens y una ventana de contexto de 512 tokens. Los pesos se almacenan en 2 bits (combinacion de pesos ternarios y de 2 bits) con cache de clave-valor en int8, lo que permite que el fichero completo ocupe 14.488.320 bytes.
 
-En el momento de la consulta (actualizado el 27 de noviembre de 2026), el modelo registra 0 descargas y 1 like, sin pipeline definido ni idiomas declarados. Se trata, por tanto, de un artefacto sin documentación técnica sustantiva, y esta ficha se limita a reflejar los datos disponibles, indicando explícitamente "no disponible" en todos aquellos parámetros que no han sido publicados.
+Es relevante ahora como pieza de investigacion en inferencia en el borde extrema: sistemas air-gapped, dispositivos con requisitos de privacidad estrictos y validacion de integridad criptografica del modelo en cada arranque. No obstante, su rendimiento es de 2,3 a 2,5 tokens por segundo y su primera respuesta tarda entre 3 y 5 segundos, lo que lo situa en un nicho muy concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only con atencion GQA (8 cabezas de consulta, 1 cabeza de clave-valor) |
+| Parametros totales | 54 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | 2 bits (pesos ternarios y de 2 bits), cache de clave-valor en int8 |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Binario propio (`.bin`) para el runtime Antinet; no se indica safetensors ni GGUF |
+| Capas | 20 |
+| Anchura | 576 |
+| Feed-forward | 768 |
+| Vocabulario | 24.576 tokens |
+| Tamano del fichero | 14.488.320 bytes |
+| SHA-256 | `fbbbad2d501a141888368de6262d61dade60ea9e3104d7db43727937c3f10c6c` |
+| Hardware objetivo | ESP32-S3 con 16 MB de flash y 8 MB de PSRAM octal |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, una arquitectura híbrida o cualquier otra variante. Tampoco hay datos sobre el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La model card describe un transformer de 20 capas con anchura 576 y feed-forward de 768, con atencion de grupo (8 cabezas de consulta compartiendo una sola cabeza de clave-valor), lo que reduce el coste de memoria de la cache KV, critico en un dispositivo con 8 MB de PSRAM. El vocabulario es de 24.576 tokens y el contexto maximo de 512 tokens. Los pesos se cuantizan a 2 bits combinando pesos ternarios y de 2 bits, y la cache de clave-valor se mantiene en int8.
 
-El tamaño del repositorio (0.0 GB) indica que no hay pesos ni ficheros de configuración visibles en el momento de la consulta, lo que impide cualquier análisis técnico del artefacto. Cualquier afirmación sobre su funcionamiento interno sería especulativa y, por tanto, se omite.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se detalla la tecnica de cuantizacion mas alla de la descripcion de los tipos. La innovacion destacable no esta en el entrenamiento sino en el despliegue: la firma criptografica del modelo se verifica en la subida y en cada arranque, cada respuesta incluye un registro con el SHA-256 del modelo, recuentos de tokens, tiempos, contexto usado y motivo de finalizacion, y la generacion es determinista tanto en la placa como en la compilacion de host del mismo runtime.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No se ha declarado soporte para agentes o razonamiento multi-paso.
-- No se han especificado capacidades multilingües.
-- No se ha documentado ningún modo especial (thinking mode, visión, audio u otros).
+- Generacion de texto conversacional en ingles (chat multi-turno dentro de la ventana de 512 tokens).
+- Inferencia completamente local en el microcontrolador, sin red ni nube.
+- Verificacion de integridad del modelo mediante firma y SHA-256 en el arranque.
+- Registro auditable por respuesta: hash del modelo, tokens, tiempos y causa de fin.
+- Comportamiento determinista: misma entrada, misma salida token a token.
+- Streaming de respuestas a medida que se generan.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles segun la model card.
+- Vision, audio o modo de razonamiento explicito: no disponible.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin información sobre las capacidades del modelo. La ausencia de pesos publicados, de documentación técnica y de ejemplos de uso impide determinar para qué tareas sería adecuado. Cualquier propuesta de aplicación sería especulativa y contraria al principio de rigor de esta ficha.
-
-- No disponible: atención al cliente automatizada (sin datos de contexto ni capacidades conversacionales).
-- No disponible: generación de código en producción (sin datos de entrenamiento ni soporte de tool calling).
-- No disponible: análisis de documentación técnica (sin ventana de contexto declarada).
-- No disponible: clasificación o extracción de información (sin datos de arquitectura ni fine-tuning).
-- No disponible: aplicaciones científicas o bioinformáticas (pese a la terminología del nombre, sin evidencia de dominio).
-- No disponible: despliegue en pipelines de CI/CD (sin formato de pesos ni instrucciones de inferencia).
+- Dispositivos air-gapped con requisitos estrictos de privacidad: el modelo y la inferencia residen en el ESP32-S3, de modo que ningun dato de conversacion sale del dispositivo, adecuado para entornos donde la red esta prohibida.
+- Asistentes de chat embebidos en hardware de bajo coste: con 16 MB de flash y 8 MB de PSRAM, un ESP32-S3 puede alojar el modelo y ofrecer respuestas conversacionales basicas sin depender de un servidor.
+- Auditoria y trazabilidad de respuestas: el registro por respuesta con SHA-256, tiempos y motivo de finalizacion permite reconstruir que modelo genero cada salida, util en entornos regulados.
+- Verificacion de cadena de suministro de modelos: la firma comprobada en subida y arranque sirve para validar que el binario desplegado es el esperado antes de ejecutar una sola instruccion.
+- Pruebas de determinismo y reproducibilidad: al dar la misma salida token a token en placa y en host, es util para validar runtimes de inferencia y comparar implementaciones.
+- Prototipado educativo e investigacion en inferencia en el borde: permite estudiar el comportamiento de un transformer cuantizado a 2 bits en un microcontrolador real con metricas de latencia y throughput medibles.
+- Kioscos o terminales de consulta desconectados: con 2,3-2,5 tokens/s y primera respuesta en 3-5 segundos, encaja en interacciones de texto cortas donde la latencia no es critica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de despliegue: 2,3 a 2,5 tokens por segundo en la placa y primera respuesta entre 3 y 5 segundos tras el mensaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (sin datos de parámetros ni cuantizaciones).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al no existir pesos publicados.
-- Latencia y throughput estimados: no disponible.
+- Hardware objetivo: ESP32-S3 con 16 MB de flash y 8 MB de PSRAM octal.
+- VRAM: no aplica; el modelo reside en flash y PSRAM del microcontrolador.
+- GPU: no aplica; no se documenta ejecucion en GPU.
+- Inferencia en consumer GPU: no disponible (el runtime es especifico para el dispositivo).
+- Despliegue: firmware de chat de Antinet para ESP32-S3, con herramientas `anet-sign`, `micro/scripts/run-esp32s3-suite` y `anet-micro-link` para firma, flasheo, subida y chat.
+- Latencia y throughput en placa: 2,3-2,5 tokens/s; primera respuesta en 3-5 segundos.
+- Ejecucion en host: existe una compilacion de host del mismo runtime que reproduce la salida determinista, segun la model card.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa con modelos alternativos, ya que se desconocen el tamaño, la arquitectura, la tarea y el rendimiento de Antinet/codon-beta. La tabla siguiente refleja la ausencia de datos frente a la categoría genérica de modelos open source:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Antinet/codon-beta | no disponible | no disponible | Apache 2.0 | Repositorio sin pesos (0.0 GB) |
-| Alternativa A | no disponible | no disponible | no disponible | no disponible |
-| Alternativa B | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LLM en microcontrolador) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene más información que la licencia; no hay descripción de sesgos conocidos ni evaluación de riesgos.
-- No es posible evaluar el riesgo de alucinación sin datos de entrenamiento ni benchmarks.
-- Se desconocen las limitaciones de contexto e idioma, al no haberse declarado ninguno.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos y documentación hace inviable su uso en producción.
-- El repositorio tiene 0 descargas y 1 like, sin pipeline definido, lo que indica un artefacto sin validación por parte de la comunidad.
-- El tamaño de 0.0 GB sugiere que los pesos no están publicados; cualquier integración requeriría contactar con el autor o esperar una actualización.
-- No debe asumirse relación alguna con la literatura bioinformática sobre codones que aparece en las búsquedas web; son coincidencias terminológicas sin vínculo confirmado.
+- Capacidad muy limitada: 54 millones de parametros y contexto de 512 tokens restringen la coherencia en conversaciones largas y el conocimiento factual.
+- Solo ingles: no se declara soporte de otros idiomas.
+- Throughput bajo: 2,3-2,5 tokens/s limita su uso a interacciones cortas y no interactivas en tiempo real.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni de sesgos; a este tamano el riesgo es alto.
+- Dependencia del runtime propietario: el formato de pesos es binario propio y requiere el firmware y las herramientas de Antinet; no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI.
+- Proceso de despliegue con requisitos criptograficos: es necesario firmar el modelo con una clave y flashear el firmware con la clave de dispositivo correspondiente; sin ellas no se puede ejecutar.
+- Licencia Apache 2.0: permite uso comercial, pero la model card no detalla condiciones adicionales sobre el firmware ni sobre las claves de firma.
+- Version beta: la etiqueta `v1.0.0-beta.1` indica que la API y el formato pueden cambiar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Antinet/codon-beta
-- Ancestral Sequence Reconstruction as an Emerging Strategy for AI (ACS Catalysis): https://pubs.acs.org/accacs/article/doi/10.1021/acscatal.6c06176/5468393/Ancestral-Sequence-Reconstruction-as-an-Emerging
-- Anticodon loop remodeling and D-stem shape (Nucleic Acids Research): https://academic.oup.com/nar/article/54/11/gkag599/8710947
-- A Cofactor-Based Mechanism for the Origin of the Genetic Code (Springer): https://link.springer.com/article/10.1007/s11084-022-09628-5
-- Translation control by altered start codon usage (PLOS Genetics): https://journals.plos.org/plosgenetics/article?id=10.1371%2Fjournal.pgen.1011851
+- Modelo en Hugging Face: https://huggingface.co/Antinet/codon-beta

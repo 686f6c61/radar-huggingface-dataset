@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "Stax124/anime-pose-detection",
+  "slug": "stax124-anime-pose-detection",
+  "author": "Stax124",
+  "url": "https://huggingface.co/Stax124/anime-pose-detection",
+  "created_at": "2026-12-04T21:41:47.000Z",
+  "updated_at": "2026-12-04T21:42:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "keypoint-detection",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "pose-estimation",
+    "rtmpose",
+    "anime",
+    "safetensors",
+    "keypoint-detection",
+    "arxiv:2303.07399",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 369020219,
+  "storage_human": "369 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "model_ids.txt - Hugging Face",
+      "url": "https://huggingface.co/diffusers/tools/resolve/9478dd2770d592cf8bf007f27ac93177371c5587/model_ids.txt?download=true",
+      "snippet": "... anime-128 puffy310/DallData-DDPMModel mrm8488/ddpm-ema-anime-256 mrm8488 ... Model sd-dreambooth-library/arthur-leywin sd-dreambooth-library/yingdream ..."
+    }
+  ]
+}

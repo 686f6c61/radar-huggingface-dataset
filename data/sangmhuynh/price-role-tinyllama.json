@@ -40,5 +40,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Today's Crypto Heatmap - CoinMarketCap",
+      "url": "https://coinmarketcap.com/crypto-heatmap/",
+      "snippet": "See the market for cryptocurrencies and tokens at a glance with our crypto heat map, showing price rises and falls."
+    },
+    {
+      "title": "Crypto Volatility Index Today: Live Chart & Data | Gemini",
+      "url": "https://www.gemini.com/cryptopedia/volatility-index-crypto-market-price",
+      "snippet": "Aug 25, 2025 · Understand crypto price volatility and what sets it apart from traditional markets. Learn how to manage risk in digital …"
+    }
+  ]
 }

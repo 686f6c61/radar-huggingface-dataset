@@ -2,84 +2,88 @@
 
 ## Resumen
 
-Whisper-tiny-indian-digits-final es un ajuste fino (fine-tuning) del modelo openai/whisper-tiny, desarrollado por el usuario gradient-queen. Se trata de un modelo de reconocimiento automatico del habla (ASR) especializado en una tarea muy concreta: transcribir digitos hablados del 1 al 10 en ingles con acento indio. El modelo parte de la arquitectura encoder-decoder transformer de Whisper, con 37,7 millones de parametros totales, y ha sido entrenado sobre el dataset gradient-queen/spoken-digits-indian-english.
+Whisper-tiny-indian-digits-final es un ajuste fino (fine-tuning) del modelo openai/whisper-tiny, desarrollado por el usuario gradient-queen. Se trata de un modelo de reconocimiento automatico del habla (ASR) especializado en la transcripcion de digitos hablados del 1 al 10 en ingles con acento indio. El modelo parte de la arquitectura encoder-decoder transformer de Whisper, con 37,7 millones de parametros totales, y ha sido entrenado sobre el dataset gradient-queen/spoken-digits-indian-english.
 
-El problema que resuelve es acotado pero claro: los sistemas ASR genericos pueden fallar o mostrar sesgos en la transcripcion de digitos aislados con acentos no estandar, y este ajuste busca mejorar la precision en ese dominio especifico. No obstante, su alcance es limitado: no esta pensado para conversacion continua ni para vocabulario abierto, sino para pronunciaciones cortas y aisladas de numeros.
+El problema que resuelve es muy acotado: la transcripcion fiable de numeros aislados pronunciados por hablantes de ingles indio, un escenario comun en sistemas de atencion telefonica, verificacion de identidad por voz o formularios dictados por telefono. Al especializarse en un vocabulario tan reducido, el modelo puede ofrecer una precision superior a la del Whisper-tiny original en esa tarea concreta, a costa de perder cualquier capacidad general de transcripcion.
 
-Es relevante ahora como ejemplo de especializacion de un modelo pequeno y de licencia permisiva (MIT) para tareas de nicho, lo que permite despliegues ligeros en entornos con recursos limitados. Sin embargo, la ausencia de benchmarks publicados y el caracter muy restringido del dominio hacen que deba evaluarse con cautela antes de cualquier uso en produccion.
+Es relevante ahora por su tamano minimo (0,3 GB de repositorio, apto para dispositivos con recursos limitados) y su licencia MIT, que permite uso comercial sin restricciones. No obstante, su alcance funcional es extremadamente limitado y no debe confundirse con un modelo ASR de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sequence-to-Sequence Audio Transformer (Whisper) |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
 | Parametros totales | 37.760.640 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (Whisper-tiny usa ventanas de audio de 30 s; no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se detallan variantes GGUF u otras) |
-| Idiomas soportados | Ingles (variantes de acento indio) |
+| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | no disponible (repo incluye safetensors y onnx) |
+| Idiomas soportados | en (ingles, especificamente acento indio) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de openai/whisper-tiny: un transformer encoder-decoder disenado para ASR, con 37,7 millones de parametros. El ajuste fino se realizo sobre el dataset gradient-queen/spoken-digits-indian-english, con audio remuestreado a 16.000 Hz, mono, PCM, y transcripciones normalizadas en minusculas con etiquetas de palabra ("zero", "one", ..., "ten"). No se especifica el numero de tokens de audio ni la composicion detallada del dataset mas alla de su nombre y formato.
+El modelo conserva la arquitectura original de Whisper-tiny: un transformer encoder-decoder con atencion multi-cabeza, entrenado originalmente por OpenAI para ASR multilingue y traduccion de voz. El ajuste fino se realizo sobre el dataset gradient-queen/spoken-digits-indian-english, con audio remuestreado a 16.000 Hz, mono, PCM, y transcripciones normalizadas en minusculas con etiquetas textuales ("zero", "one", ..., "ten").
 
-Los hiperparametros de entrenamiento indicados en la model card son: learning rate 1e-4, batch size 16, optimizador AdamW, 50 pasos de warmup, 500 pasos maximos y precision mixta fp16. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. Tampoco se detallan innovaciones tecnicas adicionales mas alla del propio ajuste fino supervisado sobre el modelo base.
+Los hiperparametros de entrenamiento documentados son: tasa de aprendizaje 1e-4, tamano de lote 16, optimizador AdamW, 50 pasos de warmup, 500 pasos maximos y precision mixta fp16. No se documenta el numero total de tokens de audio ni la composicion exacta del dataset. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales. La innovacion tecnica es minima: se trata de un fine-tuning estandar sobre un vocabulario cerrado de once clases.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) de digitos aislados del 1 al 10 en ingles con acento indio.
-- Transcripcion de audio corto a texto con etiquetas de palabra normalizadas en minusculas.
-- Inferencia mediante pipelines de Hugging Face Transformers (`automatic-speech-recognition`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles (variantes de acento indio); no se declaran otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio adicional): no disponibles; solo ASR de digitos.
+- Reconocimiento de digitos hablados del 1 al 10 (incluyendo "zero") en ingles con acento indio.
+- Transcripcion de audio corto y aislado mediante pipeline automatic-speech-recognition de Transformers.
+- Salida en texto normalizado en minusculas.
+- Exportacion a ONNX para despliegue en entornos sin PyTorch.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No soporta vision ni audio mas alla de la transcripcion de digitos.
+- Capacidad multilingue limitada exclusivamente al ingles (acento indio).
 
 ## Casos de uso
 
-- Sistemas de dictado de numeros por voz: el modelo puede transcribir digitos aislados pronunciados por hablantes de ingles indio, util en formularios o menus telefonicos donde se espera un numero del 1 al 10.
-- Automatizacion de encuestas telefonicas: permite capturar respuestas numericas cortas en encuestas con hablantes de acento indio, reduciendo errores frente a un ASR generico.
-- Verificacion de pronunciacion en aplicaciones educativas: puede usarse para comprobar si un estudiante ha pronunciado correctamente un digito en ingles indio.
-- Prototipos de asistentes de voz con vocabulario cerrado: adecuado para demos o pruebas de concepto donde solo se esperan numeros aislados y se prioriza un modelo ligero (37,7 M de parametros).
-- Clasificacion de comandos numericos en entornos con recursos limitados: su tamano reducido permite desplegarlo en dispositivos con poca VRAM o incluso en CPU para tareas de baja latencia.
-- Filtrado o etiquetado de audio en pipelines de datos: puede emplearse para anotar automaticamente segmentos de audio que contienen digitos hablados en ingles indio, como paso previo a un procesamiento posterior.
+- Verificacion de identidad por voz en call centers: el modelo transcribe los digitos dictados por el usuario (por ejemplo, los ultimos cuatro digitos de una tarjeta) para compararlos con el registro, gracias a su especializacion en numeros aislados.
+- Formularios telefonicos automatizados: integrado en un IVR, convierte respuestas numericas dictadas (edad, codigo postal parcial, cantidad) en texto para su procesamiento posterior.
+- Encuestas de satisfaccion por telefono: recoge puntuaciones numericas del 1 al 10 pronunciadas por el encuestado y las registra en la base de datos.
+- Sistemas de acceso por codigo numerico dictado: en aplicaciones de baja criticidad donde el usuario pronuncia un codigo de digitos y el modelo lo transcribe para validacion.
+- Preprocesamiento en pipelines de datos: etiquetado automatico de audios cortos con numeros para construir datasets de ASR de mayor tamano.
+- Despliegue en dispositivos edge: su tamano de 37,7 millones de parametros y su exportacion ONNX permiten ejecutarlo en Raspberry Pi o moviles para tareas de dictado numerico sin conexion.
+- Prototipado rapido de interfaces de voz: al ser un modelo pequeno y con licencia MIT, sirve como base para experimentar con fine-tunings sobre vocabularios cerrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la metrica WER como metrica de evaluacion, pero no proporciona valores numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 37,7 millones de parametros, la huella es muy reducida; en fp16 se estima por debajo de 1 GB, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente; no se especifican modelos concretos en la informacion disponible.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU de consumo actual e incluso en CPU para inferencia de baja carga.
-- Opciones de despliegue: pipeline de Hugging Face Transformers; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,1 GB (37,7 millones de parametros), mas overhead de activaciones y del pipeline.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 2060, RTX 3060, RTX 4090) o incluso CPU.
+- Cabe holgadamente en GPU consumer e incluso en dispositivos de gama baja.
+- Opciones de despliegue: pipeline de Transformers (PyTorch), ONNX Runtime, y potencialmente llama.cpp/Ollama no aplican al no ser un modelo de lenguaje; vLLM y TGI no estan orientados a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia muy baja en GPU y aceptable en CPU para audios cortos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-tiny-indian-digits-final | 37,7 M | no disponible | sin benchmarks publicados | MIT | Hugging Face |
-| openai/whisper-tiny | 39 M (aprox.) | ventanas de audio de 30 s | benchmarks publicados por OpenAI (no incluidos aqui) | MIT | Hugging Face |
-| openai/whisper-base | 74 M (aprox.) | ventanas de audio de 30 s | benchmarks publicados por OpenAI (no incluidos aqui) | MIT | Hugging Face |
+| gradient-queen/whisper-tiny-indian-digits-final | 37,7 M | ventanas de 30 s | en (acento indio) | MIT | Hugging Face |
+| openai/whisper-tiny | 39 M | ventanas de 30 s | multilingue | MIT | Hugging Face |
+| openai/whisper-base | 74 M | ventanas de 30 s | multilingue | MIT | Hugging Face |
+| openai/whisper-small | 244 M | ventanas de 30 s | multilingue | MIT | Hugging Face |
 
-La comparativa se limita a modelos de la familia Whisper; no se dispone de datos de rendimiento del modelo ajustado frente a alternativas especializadas en digitos.
+El modelo ajustado sacrifica la cobertura multilingue y la transcripcion general de Whisper-tiny a cambio de una especializacion en digitos con acento indio. Whisper-base y Whisper-small ofrecen mayor capacidad general y precision en ASR abierto, pero no estan especializados en este dominio concreto. No se dispone de datos de rendimiento comparativo (WER) para cuantificar la mejora.
 
 ## Limitaciones y advertencias
 
-- Optimizado exclusivamente para pronunciaciones cortas y aisladas de digitos; el rendimiento puede degradarse en frases conversacionales, digitos continuos o audio en otros idiomas.
-- No se han publicado benchmarks ni metricas WER en la informacion disponible, pese a que la model card declara `metrics: wer`; no hay evidencia cuantitativa de su calidad.
-- Riesgo de alucinacion: como todo modelo generativo de ASR, puede producir transcripciones plausibles pero incorrectas, especialmente fuera de su dominio.
-- Sesgos conocidos: no se documentan sesgos especificos, pero al estar entrenado solo con acento indio, puede mostrar peor rendimiento con otros acentos o variedades del ingles.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; no obstante, el modelo base openai/whisper-tiny tambien es MIT, por lo que no se identifican restricciones adicionales.
-- Caveat para produccion: el modelo tiene 0 descargas y 0 likes en Hugging Face, lo que sugiere escasa validacion por parte de la comunidad; se recomienda evaluarlo con datos propios antes de desplegarlo.
+- Optimizado exclusivamente para pronunciaciones cortas y aisladas de digitos; el rendimiento se degrada en frases conversacionales, digitos continuos o audio no ingles.
+- No debe usarse como modelo ASR de proposito general.
+- Riesgo de alucinacion: como todo modelo Whisper, puede generar texto no presente en el audio, especialmente con ruido o silencios.
+- Sesgos potenciales derivados del dataset de entrenamiento (hablantes de ingles indio), con posible peor rendimiento en otros acentos o condiciones acusticas.
+- Limitacion de idioma: solo ingles; no soporta castellano ni otras lenguas.
+- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantias sobre la precision en produccion.
+- El modelo tiene muy pocas descargas (96) y ningun "like", lo que sugiere escasa validacion por parte de la comunidad.
+- No se documentan resultados de evaluacion numericos, lo que dificulta estimar su calidad real frente al modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gradient-queen/whisper-tiny-indian-digits-final
 - Modelo base: https://huggingface.co/openai/whisper-tiny
 - Dataset de entrenamiento: https://huggingface.co/datasets/gradient-queen/spoken-digits-indian-english
-- Articulo de referencia sobre Whisper e idiomas indios: https://medium.com/@kartiksardadegana/teaching-whisper-to-understand-indian-languages-part-2-building-the-dataset-pipeline-3644859f84fd

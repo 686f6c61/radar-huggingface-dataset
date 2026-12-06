@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "AhmedYasserEssam/popeye-base-125m",
+  "slug": "ahmedyasseressam-popeye-base-125m",
+  "author": "AhmedYasserEssam",
+  "url": "https://huggingface.co/AhmedYasserEssam/popeye-base-125m",
+  "created_at": "2026-12-05T20:39:56.000Z",
+  "updated_at": "2026-12-05T20:40:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "popeye",
+    "text-generation",
+    "fitness",
+    "exercise",
+    "causal-lm",
+    "continued-pretraining",
+    "custom_code",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 125848320,
+  "parameters_human": "125.8M",
+  "storage_bytes": 503405080,
+  "storage_human": "503 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo de síntesis de voz (text-to-speech) en formato ONNX, empaquetado para su uso con la librería phoonnx. Se trata de uno de los modelos individuales extraídos del repositorio agregador `Phoonnx/phoonnx-vits`, concretamente la carpeta `hf_community__AsmoKoskinen__Piper_Finnish_Model`, que corresponde a una voz en finés derivada del ecosistema Piper. El modelo emplea la arquitectura VITS, un modelo generativo de extremo a extremo que combina un codificador de texto, un estimador de duración y un decodificador acústico con un vocoder basado en flujos, lo que permite generar audio de forma directa a partir de texto sin etapas intermedias separadas.
+El modelo `vits-hf_community_AsmoKoskinen_Piper_Finnish_Model` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por AsmoKoskinen y empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo convierte texto en finlandes (`fi-FI`) en audio inteligible, partiendo de fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que ofrece una voz finlandesa ligera (0,1 GB de repositorio) ejecutable localmente en formato ONNX, lo que facilita su integracion en asistentes de voz y sistemas embebidos sin depender de servicios en la nube.
 
-El interés de esta ficha es acotado: no se trata de un modelo fundacional ni de un LLM, sino de un artefacto de inferencia para TTS con licencia MIT y un tamaño de repositorio de 0,1 GB. Su relevancia radica en que permite desplegar una voz finesa en entornos con pocos recursos, incluidos dispositivos de borde, mediante ONNX Runtime y la herramienta phoonnx. No obstante, la información publicada es muy limitada: la model card no detalla el conjunto de entrenamiento, los parámetros del modelo ni métricas de calidad, y no se han publicado resultados de benchmarks.
+El empaquetado para phoonnx anade una capa de utilidades practicas: gestion de voces, normalizacion de texto mediante la libreria scriptconv y compatibilidad con el ecosistema OVOS (Open Voice OS) a traves del plugin `ovos-tts-plugin-phoonnx`. El modelo upstream procede de `AsmoKoskinen/Piper_Finnish_Model`, un proyecto de la comunidad Piper orientado a sintesis de voz de calidad aceptable con recursos computacionales minimos.
 
-La ficha se ha elaborado exclusivamente a partir de los metadatos de Hugging Face y de la model card del autor. Cualquier dato no presente en esas fuentes se indica explícitamente como "no disponible".
+No se dispone de informacion publica sobre el numero de parametros, la longitud de contexto ni los datos de entrenamiento en la model card proporcionada. La ficha se completa con los datos disponibles y se indica explicitamente cuando un dato no esta accesible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech de extremo a extremo, pesos en ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; la entrada es texto, no secuencias de contexto) |
-| Tipos de cuantización | no disponible (el repositorio distribuye pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | finés (según el nombre del modelo y su origen en Piper Finnish); no se documenta una lista formal de idiomas |
-| Licencia | MIT |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no procesa contexto conversacional) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; el repositorio ocupa 0,1 GB) |
+| Idiomas soportados | finlandes (`fi-FI`) |
+| Licencia | CC-BY-NC-4.0 |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | 0,1 GB |
-| Librería de inferencia | phoonnx |
-| Pipeline | text-to-speech |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS, un sistema de síntesis de voz condicional de extremo a extremo que integra en una sola red un codificador de texto, un predictor de duraciones basado en alineamiento monotónico y un decodificador acústico con un vocoder generativo por flujos normalizadores. Esta combinación permite generar formas de onda directamente desde la secuencia de texto, evitando la necesidad de un vocoder separado y de pipelines de dos etapas. Los pesos se distribuyen en formato ONNX, lo que facilita la ejecución con ONNX Runtime en CPU y en dispositivos de borde.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas de reconstruccion y adversariales. El modelo genera directamente la forma de onda a partir de fonemas, sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue. En este caso, la entrada de texto se convierte a fonemas mediante espeak-ng en alfabeto IPA antes de alimentar el modelo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus, el uso de técnicas de ajuste fino (RLHF, DPO u otras) ni innovaciones técnicas específicas más allá de las propias de VITS. La model card únicamente indica que el modelo procede de la carpeta `hf_community__AsmoKoskinen__Piper_Finnish_Model` del repositorio agregador `Phoonnx/phoonnx-vits` y que conserva las rutas de archivo originales. No se documenta el proceso de conversión a ONNX ni la identidad exacta del checkpoint Piper de origen.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El modelo upstream (`AsmoKoskinen/Piper_Finnish_Model`) pertenece a la comunidad Piper, que entrena voces con datasets de dominio publico o grabaciones propias, pero la model card no detalla estos aspectos. La innovacion principal del empaquetado es la integracion con phoonnx y scriptconv, que normaliza el texto y gestiona la fonemizacion de forma automatica.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) en finés, con salida de audio generada por el decodificador VITS.
-- Inferencia en formato ONNX, ejecutable mediante ONNX Runtime y la librería phoonnx.
-- Despliegue ligero: el repositorio ocupa 0,1 GB, lo que permite su uso en entornos con recursos limitados.
-- Integración con el ecosistema Piper, lo que facilita su uso en asistentes de voz locales y aplicaciones de lectura en voz alta.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción, multilingüismo, tool calling ni razonamiento multi-paso; son capacidades ajenas al propósito de un modelo TTS.
+- Sintesis de voz en finlandes (`fi-FI`) a partir de texto plano.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav`.
+- Fonemizacion automatica mediante espeak-ng (o espyak como alternativa embebida).
+- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion local en formato ONNX, sin dependencia de API externa.
+- Compatibilidad con phoonnx.js para ejecucion en navegador con entrada espeak o unicode.
+- No soporta tool calling, agentes, razonamiento multi-paso ni vision (es un modelo puramente TTS).
+- Capacidad multilingue limitada al finlandes.
 
 ## Casos de uso
 
-- Lectura en voz alta de documentos en finés: el modelo puede convertir texto plano en audio para aplicaciones de accesibilidad, aprovechando su formato ONNX para ejecutarse en local sin depender de servicios en la nube.
-- Asistentes de voz embebidos: al ocupar 0,1 GB y ejecutarse con ONNX Runtime, es adecuado para dispositivos de borde con CPU y memoria limitadas, como Raspberry Pi o terminales domésticos.
-- Generación de audiolibros y pódcasts en finés: permite sintetizar grandes volúmenes de texto de forma por lotes, siempre que se valide la calidad prosódica en el dominio concreto.
-- Sistemas de navegación o anuncios por voz: la baja latencia esperable de un modelo VITS en ONNX lo hace apto para mensajes cortos e instrucciones en tiempo real.
-- Pruebas de integración en pipelines de phoonnx: sirve como voz de referencia para validar el flujo de inferencia de la librería y comparar con otras voces del repositorio agregador.
-- Prototipado de interfaces conversacionales en finés: permite construir demos de voz sin depender de APIs comerciales, con la ventaja de la licencia MIT para uso interno y comercial.
-- Localización de contenido audiovisual: puede emplearse para doblar o generar pistas de voz en finés en flujos de postproducción, sujeto a la verificación de la licencia de la voz de origen.
+- Asistentes de voz locales en finlandes: el modelo se integra en OVOS mediante el plugin de phoonnx y permite construir un asistente que responda en finlandes sin enviar audio a la nube, gracias a su formato ONNX y su tamano reducido.
+- Lectura de notificaciones y alertas en sistemas embebidos: con 0,1 GB de repositorio, el modelo cabe en dispositivos con recursos limitados (Raspberry Pi, routers, altavoces inteligentes) y puede sintetizar mensajes cortos en tiempo real.
+- Accesibilidad para personas con discapacidad visual: conversion de texto a voz en finlandes para lectores de pantalla y aplicaciones de lectura de documentos, ejecutandose localmente para preservar la privacidad.
+- Generacion de audiolibros o contenido narrado: el modelo puede sintetizar parrafos largos de texto finlandes, aunque la calidad y la prosodia dependen de la fonemizacion de espeak-ng.
+- Pruebas de integracion en pipelines de CI/CD: el empaquetado permite cargar la voz con `TTSModelManager` y verificar la sintesis en tests automatizados sin depender de servicios externos.
+- Prototipado de interfaces de voz en navegador: mediante phoonnx.js, el modelo puede ejecutarse en el navegador con entrada espeak o unicode, lo que facilita demos interactivas y pruebas de concepto sin backend.
+- Investigacion en sintesis de voz: el modelo sirve como referencia para comparar la calidad de VITS frente a otras arquitecturas TTS en finlandes, aunque la licencia no comercial limita su uso en productos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad de síntesis (MOS, CMOS, WER de transcripción inversa), ni comparaciones con otras voces Piper o modelos TTS. Tampoco se documentan latencia ni throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB), el modelo cabe holgadamente en memoria de GPU de gama baja, pero no se documenta el consumo exacto.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060 o superiores) es más que suficiente; el modelo también está pensado para ejecución en CPU.
-- ¿Cabe en GPU de consumo? Sí, con margen amplio, dado el tamaño del artefacto; también es viable en CPU y en dispositivos de borde.
-- Opciones de despliegue: ONNX Runtime, la librería phoonnx y, por su origen Piper, potencialmente herramientas compatibles con voces Piper (no confirmado en la información disponible).
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,1 GB, por lo que la huella de memoria es muy reducida (del orden de cientos de MB incluyendo el runtime ONNX).
+- GPU recomendadas: no se especifican; al ser un modelo ONNX ligero, puede ejecutarse en CPU sin GPU dedicada.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, phoonnx.js en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Tamaño | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-hf_community_AsmoKoskinen_Piper_Finnish_Model | VITS | Finés | ONNX | MIT | 0,1 GB | Hugging Face (0 descargas) |
-| Otras voces de Phoonnx/phoonnx-vits | VITS | Varios (p. ej., twi, chichewa, makhuwa) | ONNX | Variable por subcarpeta (algunas `other`) | no disponible | Hugging Face |
-| Voces Piper originales (rhasspy/piper-voices) | VITS | Múltiples | ONNX | MIT (mayoritariamente) | Variable | Hugging Face / GitHub |
-| Modelos TTS comerciales (p. ej., APIs en la nube) | Propietaria | Múltiples | API | Propietaria | no aplica | Servicios en la nube |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Tamano |
+|---|---|---|---|---|---|
+| vits-hf_community_AsmoKoskinen_Piper_Finnish_Model | VITS | finlandes | ONNX | CC-BY-NC-4.0 | 0,1 GB |
+| AsmoKoskinen/Piper_Finnish_Model (upstream) | VITS | finlandes | Piper | no disponible en la informacion | no disponible |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | ONNX | variable | variable |
 
-La comparación se limita a alternativas del ecosistema Piper y a servicios propietarios, ya que no se dispone de datos de rendimiento para establecer comparaciones cuantitativas con otros modelos TTS open source como XTTS, Bark o Coqui TTS.
+No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta el corpus de entrenamiento, los parámetros del modelo ni métricas de calidad, lo que dificulta evaluar su idoneidad para producción.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no es posible evaluar sesgos de género, edad, acento o registro en la voz generada.
-- Riesgo de alucinación acústica: como todo modelo TTS, puede producir pronunciaciones incorrectas, artefactos o prosodia antinatural en textos con nombres propios, siglas o dominios especializados.
-- Cobertura limitada al finés: el nombre indica una voz finesa; no se documenta soporte multilingüe ni cambios de idioma dentro de una misma síntesis.
-- Licencia: el repositorio declara MIT, pero la model card advierte de que la licencia del repositorio agregador de origen sigue las licencias de cada subcarpeta; conviene verificar la procedencia exacta de la voz Piper antes de un uso comercial.
-- Sin garantías de mantenimiento: el repositorio tiene 0 descargas y 0 likes, y no se documenta actividad de mantenimiento ni issues resueltos.
-- No apto para clonación de voz ni control expresivo: no se documentan capacidades de zero-shot voice cloning ni de control de emoción o estilo.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion explicita del autor.
+- Idioma limitado al finlandes; no soporta otros idiomas.
+- La fonemizacion depende de espeak-ng; si se usa espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Riesgo de prosodia incorrecta en textos con abreviaturas, numeros o simbolos no normalizados correctamente por scriptconv.
+- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre la calidad de la voz en distintos registros (formal, coloquial, emocional).
+- Alucinacion en TTS se manifiesta como pronunciacion erronea o artefactos de audio; no hay datos publicados sobre su frecuencia.
+- No apto para clonacion de voz ni para sintesis expresiva; es un modelo TTS estandar.
+- La model card no documenta el proceso de entrenamiento ni las metricas de calidad, lo que dificulta evaluar su robustez en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_AsmoKoskinen_Piper_Finnish_Model
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Proyecto Piper (referencia del ecosistema): https://github.com/rhasspy/piper
-- Voces Piper: https://huggingface.co/rhasspy/piper-voices
+- [Hugging Face: Phoonnx/vits-hf_community_AsmoKoskinen_Piper_Finnish_Model](https://huggingface.co/Phoonnx/vits-hf_community_AsmoKoskinen_Piper_Finnish_Model)
+- [Modelo upstream: AsmoKoskinen/Piper_Finnish_Model](https://huggingface.co/AsmoKoskinen/Piper_Finnish_Model)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Repositorio phoonnx.js](https://github.com/TigreGotico/phoonnx.js)
+- [Demo de phoonnx.js](https://tigregotico.pt/demo)
+- [Coleccion VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)

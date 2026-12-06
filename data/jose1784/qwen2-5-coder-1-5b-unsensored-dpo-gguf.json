@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Jose1784/Qwen2.5-Coder-1.5B-Unsensored-DPO-GGUF",
+  "slug": "jose1784-qwen2-5-coder-1-5b-unsensored-dpo-gguf",
+  "author": "Jose1784",
+  "url": "https://huggingface.co/Jose1784/Qwen2.5-Coder-1.5B-Unsensored-DPO-GGUF",
+  "created_at": "2026-12-06T03:35:11.000Z",
+  "updated_at": "2026-12-06T03:35:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "trl",
+    "dpo",
+    "en",
+    "base_model:timhoek/Qwen2.5-Coder-1.5B-Unsensored-DPO",
+    "base_model:quantized:timhoek/Qwen2.5-Coder-1.5B-Unsensored-DPO",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 14206898304,
+  "storage_human": "14.2 GB",
+  "context_length": 32768,
+  "base_model": "timhoek/Qwen2.5-Coder-1.5B-Unsensored-DPO",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

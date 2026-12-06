@@ -2,87 +2,104 @@
 
 ## Resumen
 
-KERN-Lab-0.5-624M es un modelo publicado en Hugging Face por el usuario VAL2409 bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un modelo de aproximadamente 624 millones de parametros, presumiblemente integrado en una familia denominada "KERN-Lab" con una variante de "0.5" (posiblemente 0.5B). No obstante, la model card publicada no contiene ninguna descripcion tecnica, arquitectura, datos de entrenamiento ni resultados de evaluacion: unicamente incluye la declaracion de licencia.
+KERN-Lab-0.5-624M es un modelo de lenguaje experimental para continuación de texto desarrollado por el autor independiente VAL2409 dentro del proyecto Project KERN. Se construye a partir de Qwen3-0.6B-Base, cuyo backbone preentrenado y tokenizador se conservan íntegramente, sustituyendo una única capa feed-forward (la capa 14, indexada desde cero) por un bloque de mezcla de expertos dispersa (sparse MoE) con un experto compartido y tres expertos enrutados con top-2. El resultado es un modelo de 624.364.544 parámetros residentes y 614.927.360 parámetros activos por token según la convención de conteo del autor.
 
-El modelo no cuenta con pipeline declarado, no especifica idiomas soportados y registra cero descargas y un unico "like" en el momento de la consulta. Fue creado y actualizado el 24 de noviembre de 2026, sin documentacion adicional asociada.
+La relevancia del modelo es fundamentalmente metodológica y de investigación: demuestra un procedimiento de adaptación de bajo coste (200 pasos de optimizador, 203.948 tokens útiles) para convertir un transformer denso pequeño en un híbrido MoE sin reentrenar el backbone. Su licencia Apache-2.0 y su tamaño reducido lo hacen accesible para experimentación en hardware consumer.
 
-Dado que la informacion disponible es practicamente nula, esta ficha se limita a reflejar los datos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos apartados que el autor no ha documentado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requiere consultar directamente los pesos y realizar una evaluacion propia.
+No obstante, el propio autor advierte de que se trata de un modelo base sin ajuste por instrucciones ni alineación conversacional, y que las mejoras observadas en las métricas de desarrollo (BPB) son observaciones preliminares que requerirían una prueba final independiente. Las ganancias en razonamiento, velocidad en tiempo de ejecución y especialización semántica de expertos permanecen sin verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 624M (inferido del nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3) con una capa feed-forward sustituida por sparse MoE (capa 14, indexada desde cero) |
+| Parametros totales | 624.364.544 |
+| Parametros activos | 614.927.360 por token (convención de conteo del autor) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en) y portugués (pt) según la model card; no se detalla la cobertura real |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16, router en FP32); requiere `trust_remote_code=True` por código custom |
+| Capas transformer | 28 |
+| Precision de pesos | BF16 con router en FP32 |
+| Modelo base | Qwen/Qwen3-0.6B-Base (revisión fijada `da87bfb608c14b7cf20ba1ce41287e8de496c0cd`) |
+| Tokenizador | Tokenizador original de Qwen3-0.6B-Base |
+| Pasos de adaptacion | 200 pasos de optimizador, 203.948 tokens útiles |
+| Tamano del repositorio | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se indica el numero de capas, dimensiones ocultas, mecanismo de atencion ni vocabulario.
+El modelo parte del backbone denso de Qwen3-0.6B-Base, un transformer decoder-only de 28 capas, y aplica una modificación quirúrgica: la capa 14 (indexada desde cero) reemplaza su bloque feed-forward por un bloque de mezcla de expertos dispersa compuesto por un experto compartido y tres expertos enrutados, con enrutamiento top-2. El router opera en FP32 mientras que el resto de pesos se mantienen en BF16. El tokenizador y el resto del backbone preentrenado se conservan sin cambios, de modo que el modelo hereda la ventana de contexto configurada de 32.768 tokens.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el proceso de alineacion (RLHF, DPO, SFT) ni posibles innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+El entrenamiento de adaptación es extremadamente ligero: 200 pasos de optimizador sobre 203.948 tokens útiles. El autor reporta resultados de desarrollo en bits per UTF-8 byte (BPB) sobre dos conjuntos de muestras (A: 45.088 bytes; B: 262.144 bytes), usando el conjunto B para seleccionar el checkpoint. El checkpoint liberado (semilla 42) obtiene 0,720886 BPB en A y 1,088243 en B, frente a 0,728382/1,091826 del Qwen original y 0,720180/1,090734 de un control denso entrenado. Las diferencias son pequeñas y el propio autor señala que se trata de una observación de desarrollo, no de una ganancia de calidad establecida. No se documenta RLHF, DPO ni ajuste por instrucciones.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales (thinking mode, vision, audio).
-- Por el tamano (624M), es razonable esperar un modelo de texto de proposito general, pero esta apreciacion no esta confirmada por el autor.
+- Generación de texto por continuación de prefijo (text continuation); el modelo está diseñado para completar un prefijo, no para seguir instrucciones.
+- Modelo base sin ajuste por instrucciones ni alineación conversacional: no soporta formato chat ni roles system/user/assistant de forma nativa.
+- Capacidades multilingües limitadas a inglés y portugués según la model card; no se especifica el grado de competencia en portugués.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, visión, audio ni otras capacidades especiales.
+- El autor indica que las comprobaciones de generación corta y de caché KV cubren sus entradas probadas, pero que la calidad en contexto largo y las ganancias de razonamiento no están verificadas.
 
 ## Casos de uso
 
-- Evaluacion experimental en laboratorio: el modelo puede descargarse y someterse a pruebas controladas para determinar sus capacidades reales, dado que no existe documentacion publica que las describa.
-- Prototipado de bajo coste: con 624M de parametros, es viable ejecutarlo en hardware modesto para experimentar con pipelines de generacion de texto, siempre que la evaluacion previa confirme un comportamiento aceptable.
-- Fine-tuning sobre dominios especificos: la licencia Apache 2.0 permite adaptar los pesos a tareas concretas, aunque se desconoce la calidad del checkpoint base.
-- Investigacion sobre modelos pequenos: util como punto de comparacion en estudios sobre eficiencia o comportamiento de modelos de menos de mil millones de parametros.
-- Integracion en entornos con restricciones de memoria: el tamano reducido facilita el despliegue en GPUs de gama consumer, pendiente de verificar el formato de pesos disponible.
-- Base para experimentos de cuantizacion: si los pesos se publican en safetensors, podrian generarse versiones GGUF o similares para probar tecnicas de compresion.
-
-En todos los casos, la ausencia de benchmarks y de documentacion obliga a realizar una validacion empirica antes de cualquier uso real.
+- Investigación sobre arquitecturas MoE dispersas: el modelo sirve como banco de pruebas reproducible para estudiar el efecto de sustituir una capa densa por un bloque MoE con top-2 en un transformer pequeño, gracias a su licencia Apache-2.0 y a su bajo coste de inferencia.
+- Experimentos de continuación de texto en inglés y portugués: dado un prefijo, el modelo devuelve una continuación; es adecuado para tareas de completado de texto controladas en laboratorio, no para producción orientada a usuario final.
+- Evaluación de técnicas de adaptación de bajo coste: con solo 200 pasos y ~204K tokens de entrenamiento, permite reproducir y comparar metodologías de fine-tuning parcial sobre un backbone congelado.
+- Docencia y formación: su tamaño (624M parámetros, repo de 1,2 GB) permite ejecutarlo en CPU o en GPU consumer para demostrar el funcionamiento interno de un MoE con router FP32 y expertos top-2.
+- Pruebas de infraestructura de despliegue: sirve para validar pipelines de `transformers` con `trust_remote_code=True`, carga en BF16/FP32 y verificación de caché KV en entornos de CI.
+- Comparación de métricas de compresión lingüística: útil para reproducir los experimentos de BPB del autor sobre los conjuntos A y B y contrastar con el control denso y el Qwen original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados son métricas de desarrollo en bits per UTF-8 byte (BPB), donde menor es mejor. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+
+| Modelo | BPB conjunto A (45.088 bytes) | BPB conjunto B (262.144 bytes) |
+|---|---:|---:|
+| Qwen original | 0,728382 | 1,091826 |
+| Control denso entrenado | 0,720180 | 1,090734 |
+| KERN MoE semilla 42 (checkpoint liberado) | 0,720886 | **1,088243** |
+| KERN MoE semilla 1337 | 0,720581 | 1,088777 |
+
+El autor subraya que el resultado en B es una observación de desarrollo y que haría falta una prueba final independiente para establecer una ganancia de calidad general. Las 155 pruebas superadas pertenecen a la suite interna de ingeniería del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 624M, en FP16 requeriria aproximadamente 1,2-1,3 GB solo para los pesos, y en cuantizacion de 4 bits en torno a 0,4-0,5 GB, sin contar overhead de activaciones y cache KV.
-- GPU recomendadas: no disponible. Por tamano, cabria en GPUs consumer como RTX 3060, RTX 4060 o superiores, pero no hay confirmacion del autor.
-- Despliegue: no se especifican opciones compatibles (vLLM, llama.cpp, Ollama, TGI). Dependera del formato de pesos publicado, que no se indica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en BF16, los 624M parámetros ocupan aproximadamente 1,25 GB de pesos; con overhead de activaciones y caché KV para 32.768 tokens, el consumo puede situarse en el rango de 2-4 GB en GPU, aunque el autor no publica cifras exactas.
+- En FP32 (necesario en GPUs sin soporte BF16), los pesos ocupan unos 2,5 GB.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte BF16 (por ejemplo, RTX 30xx/40xx, A100, H100). Para FP32 basta con una GPU con al menos 4 GB de VRAM.
+- Cabe en GPU consumer: sí, en modelos como RTX 3060, RTX 4060, RTX 4090 y similares; también puede ejecutarse en CPU con `--device cpu --dtype float32`.
+- Opciones de despliegue: el autor documenta `transformers` con `trust_remote_code=True`, un script `generate.py` incluido y una interfaz web local con Gradio (`app.py`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; dado que el modelo requiere código custom para reconstruir la capa MoE, estos motores no lo soportarían sin adaptación.
+- Latencia y throughput: no disponibles. El autor indica que las ganancias de velocidad en tiempo de ejecución no están verificadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen arquitectura, contexto, datos de entrenamiento y rendimiento del modelo. A modo de referencia de categoria (modelos densos de ~0,5B parametros), podrian considerarse alternativas como Qwen2.5-0.5B, SmolLM2-360M o TinyLlama-1.1B, pero la comparacion carece de base empirica sin benchmarks publicados.
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| KERN-Lab-0.5-624M | 624M (inferido) | no disponible | Apache 2.0 | Practicamente inexistente |
-| Qwen2.5-0.5B | 0,49B | 32K | Apache 2.0 | Completa |
-| SmolLM2-360M | 0,36B | 8K | Apache 2.0 | Completa |
-| TinyLlama-1.1B | 1,1B | 2K | Apache 2.0 | Completa |
+| KERN-Lab-0.5-624M | 624M (614,9M activos) | 32.768 | Apache-2.0 | MoE experimental, sin instruction tuning, requiere código custom |
+| Qwen3-0.6B-Base | ~600M | 32.768 | Apache-2.0 | Modelo base denso original del que deriva; sin código custom |
+| Qwen3-0.6B (instruct) | ~600M | 32.768 | Apache-2.0 | Variante con ajuste por instrucciones y alineación; apta para chat |
+| Modelos densos pequeños tipo SmolLM2-360M / 1.7B | 360M / 1,7B | variable | Apache-2.0 | Alternativas densas de tamaño comparable para continuación de texto |
 
-Los datos de los modelos de referencia corresponden a sus fichas publicas; los del modelo analizado son, en su mayoria, no disponibles.
+La comparación directa con modelos MoE de mayor escala (Mixtral, Qwen3-MoE) no es significativa por diferencia de tamaño y propósito. El competidor más directo es el propio Qwen3-0.6B-Base, del que KERN-Lab se diferencia únicamente en la capa 14 y en el entrenamiento de adaptación.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, entrenamiento ni capacidades.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir informacion sobre alineacion o evaluacion.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible anticipar sesgos de genero, raza, idioma o dominio.
-- Idiomas no especificados: se desconoce si el modelo tiene competencia multilingue o esta limitado a un unico idioma.
-- Cero descargas y un unico "like": no hay evidencia de uso por parte de la comunidad ni validacion independiente.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume todo el riesgo derivado de la falta de garantias tecnicas.
-- No apto para produccion sin evaluacion previa exhaustiva: la ausencia de benchmarks y de model card sustantiva impide recomendar su uso en entornos reales sin pruebas propias.
-- Fecha de creacion futura (2026-11-24): conviene verificar la autenticidad y procedencia del repositorio antes de descargar los pesos.
+- Modelo base sin ajuste por instrucciones ni alineación conversacional: los resultados pueden ser incorrectos, repetitivos o inseguros; el autor recomienda revisar las salidas antes de confiar en ellas.
+- Las mejoras de calidad observadas en BPB son preliminares y no han sido validadas con una prueba final independiente; las ganancias de razonamiento y especialización de expertos no están verificadas.
+- La calidad en contexto largo no está verificada, pese a heredar 32.768 tokens de ventana.
+- Cobertura idiomática limitada a inglés y portugués según la model card, sin datos sobre su competencia real.
+- Requiere `trust_remote_code=True` y revisión del módulo Python del repositorio antes de cargarlo, lo que introduce un riesgo de seguridad en entornos de producción.
+- No se documentan cuantizaciones (GGUF, AWQ, GPTQ), lo que limita su despliegue en motores de inferencia estándar como llama.cpp, Ollama o vLLM sin trabajo adicional.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo no está pensado para producción; el nombre "Project KERN" tiene directrices de marca en TRADEMARK.md.
+- El autor fija revisiones y hashes SHA-256 para reproducibilidad; conviene fijar la revisión del Hub al descargar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VAL2409/KERN-Lab-0.5-624M
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/VAL2409/KERN-Lab-0.5-624M
+- Modelo base Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Repositorio del proyecto Project KERN: https://github.com/arthurvalentimfarias/Project-KERN
+- Notebook de Colab: https://colab.research.google.com/github/arthurvalentimfarias/Project-KERN/blob/main/KERN_Colab.ipynb
+- PyTorch (instalación): https://pytorch.org/get-started/locally/

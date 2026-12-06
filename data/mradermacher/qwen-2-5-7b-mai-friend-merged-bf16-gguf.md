@@ -2,118 +2,94 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones en formato GGUF del modelo `zadaniamm/qwen-2.5-7b-mai-friend-merged-bf16`, un derivado de Qwen2.5-7B obtenido mediante la fusión de adaptadores PEFT/QLoRA en el modelo base y posteriormente cuantizado por el usuario mradermacher. Se trata, por tanto, de un artefacto de distribución (quantizer) y no de un modelo entrenado desde cero: el trabajo original corresponde a zadaniamm, mientras que mradermacher aporta las conversiones estáticas a GGUF para su uso en llama.cpp y derivados.
+Este repositorio contiene una coleccion de cuantizaciones GGUF del modelo `qwen-2.5-7b-mai-friend-merged-bf16`, un fine-tune de Qwen2.5-7B desarrollado por el usuario zadaniamm y cuantizado por mradermacher. El modelo base es un merge de adaptadores PEFT/QLoRA entrenados con datos sinteticos sobre Qwen2.5-7B, orientado a conversacion en indonesio. La relevancia de este repositorio reside en que ofrece el modelo en multiples niveles de cuantizacion (desde Q2_K hasta f16) para facilitar su despliegue en hardware modesto mediante llama.cpp y derivados.
 
-El modelo cuenta con 7.615.616.512 parámetros (~7,62 B) y está etiquetado como conversacional ("conversational"), con el indonesio (`id`) como único idioma declarado en la model card. Las etiquetas `peft`, `qlora`, `merge` y `synthetic` indican que el ajuste se realizó con adaptadores de bajo rango sobre datos sintéticos y que después se fusionaron en los pesos del modelo base, una práctica habitual para consolidar fine-tunes sin coste de inferencia adicional.
+El modelo conserva la arquitectura transformer densa de Qwen2.5-7B, con 7.615.616.512 parametros totales. Sin embargo, la model card no documenta el proceso de entrenamiento, los datos utilizados ni las capacidades especificas del fine-tune, por lo que la mayor parte de las especificaciones tecnicas del modelo original deben inferirse de la familia Qwen2.5 y no de la documentacion proporcionada.
 
-Su relevancia es limitada y muy nicho: el repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, y no incluye resultados de benchmarks ni detalles del dataset de entrenamiento. Su interés principal es práctico: ofrece el modelo listo para ejecutar en hardware de consumo mediante llama.cpp u Ollama, con 12 niveles de cuantización distintos bajo licencia MIT.
+La licencia es CC-BY-NC-4.0, lo que restringe el uso comercial. El idioma declarado es unicamente indonesio (`id`), y el repositorio acumula 97 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only heredada de Qwen2.5-7B (no confirmada en la model card del derivado) |
-| Parametros totales | 7.615.616.512 (~7,62 B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | id (indonesio) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (este repositorio); el modelo base se distribuye en safetensors bf16 |
-
-Otros datos disponibles: tamano del repositorio 68,1 GB; autor de las cuantizaciones mradermacher; modelo base declarado `zadaniamm/qwen-2.5-7b-mai-friend-merged-bf16`; fecha de creacion del repositorio 2026-10-01; fecha de actualizacion 2026-10-02; pipeline no disponible; region: us.
+| Arquitectura | Transformer denso (derivado de Qwen2.5-7B) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | indonesio (id) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base en safetensors |
+| Tamano del repositorio | 68.1 GB (todas las cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre el proceso de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO). Los metadatos permiten reconstruir el flujo de trabajo de forma parcial: el modelo parte de Qwen2.5-7B, sobre el que se aplicaron adaptadores PEFT entrenados con QLoRA (cuantizacion de 4 bits durante el ajuste) utilizando datos sinteticos. Posteriormente esos adaptadores se fusionaron en los pesos del modelo base, generando un checkpoint bf16 intermedio (`zadaniamm/qwen-2.5-7b-mai-friend-merged-bf16`). El nombre "mai friend" sugiere un ajuste orientado a un asistente conversacional o companero de chat, presumiblemente en indonesio, aunque esta interpretacion no se confirma en la documentacion.
+El modelo subyacente es un fine-tune de Qwen2.5-7B mediante adaptadores PEFT/QLoRA, posteriormente fusionados (merge) en los pesos base. Los tags del repositorio indican `peft`, `qlora`, `merge` y `synthetic`, lo que sugiere que el entrenamiento se realizo con datos sinteticos generados para el dominio conversacional en indonesio. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO.
 
-La contribucion especifica de este repositorio es la cuantizacion estatica a GGUF, realizada con la version 2 del pipeline de mradermacher y con tensiones de salida cuantizadas (`output_tensor_quantised: 1`) y conversion de tipo `hf`. El autor indica que no hay cuantizaciones ponderadas ni basadas en matriz de importancia (imatrix) disponibles, y que no las tiene planificadas salvo peticion explicita en la seccion de discusiones de la comunidad. El proceso de fusion de LoRA no anade parametros: el modelo mantiene el mismo numero de pesos que el Qwen2.5-7B original.
+La arquitectura heredada de Qwen2.5-7B es un transformer denso con atencion por grupos (GQA), RoPE y sesgos QKV, aunque estos detalles no se confirman en la model card proporcionada. El repositorio en si no aporta informacion sobre innovaciones tecnicas adicionales; su funcion es exclusivamente la cuantizacion estatica del modelo base a formato GGUF mediante las herramientas de llama.cpp. No se dispone de cuantizaciones ponderadas (imatrix) en el momento de la publicacion, segun indica el autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational` del repositorio.
-- Asistencia en indonesio (`id`), unico idioma declarado en la model card.
-- Ajuste de estilo o persona derivado de un fine-tune con QLoRA sobre datos sinteticos orientado a un asistente tipo "amigo".
-- Ejecucion local en CPU y GPU mediante el ecosistema llama.cpp, al estar distribuido en GGUF.
-- Capacidad de razonamiento, codigo, matematicas y vision: no documentada en la informacion disponible. Al derivar de Qwen2.5-7B-Instruct cabria esperar parte de estas capacidades, pero la model card no las declara ni las cuantifica.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas mas alla del indonesio.
-- Modo "thinking", audio o cualquier capacidad especial: no disponible.
+- Generacion de texto conversacional en indonesio, segun el idioma declarado en la model card.
+- Herencia de las capacidades generales de Qwen2.5-7B (razonamiento, codigo, matematicas), aunque no verificadas ni documentadas para este fine-tune concreto.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al indonesio segun la etiqueta de idioma; no se documentan otros idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en indonesio para soporte al cliente: el modelo puede mantener dialogos multi-turno en ese idioma con una ventana de contexto que, segun la informacion disponible, no esta especificada; conviene verificar el limite real antes de desplegarlo en produccion.
-- Prototipado rapido de chatbots de compania o acompanamiento: el ajuste "mai friend" apunta a un tono cercano y coloquial, adecuado para demos y pruebas de concepto donde no se requiera precision factual alta.
-- Ejecucion en local con llama.cpp u Ollama: al estar disponible en cuantizaciones desde Q2_K (3,1 GB) hasta f16 (15,3 GB), permite desplegar el modelo en portatiles y estaciones de trabajo sin GPU de datacenter.
-- Experimentacion academica con tecnicas de fusion de adaptadores: el repositorio sirve como caso de estudio de un pipeline completo (QLoRA, merge, cuantizacion GGUF) reproducible por investigadores interesados en fine-tuning de bajo coste.
-- Generacion de texto en indonesio para tareas de contenido: redaccion de respuestas, resumenes o parafrasis en ese idioma, siempre con revision humana dado que no hay benchmarks publicados.
-- Base para un fine-tune posterior especifico de dominio: al ser un modelo denso de 7,6 B con licencia MIT, puede servir como punto de partida para ajustes adicionales en indonesio, aunque se recomienda validar antes la calidad del checkpoint heredado.
-- Comparacion de calidad entre niveles de cuantizacion: con 12 variantes disponibles, es util para medir la perdida de calidad de Q2_K frente a Q6_K o Q8_0 en una tarea concreta del dominio objetivo.
+- Prototipado de asistentes conversacionales en indonesio: el modelo puede desplegarse con la cuantizacion Q4_K_M (4.8 GB) en estaciones de trabajo con GPU de consumo para experimentar con dialogos multi-turno en dicho idioma.
+- Evaluacion de fine-tunes comunitarios: investigadores pueden comparar el efecto del merge PEFT/QLoRA frente al Qwen2.5-7B original usando las distintas cuantizaciones para aislar el impacto de la precision numerica.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K (3.1 GB) y Q3_K_S (3.6 GB) permiten ejecutar el modelo en equipos con 6-8 GB de VRAM o incluso en CPU mediante llama.cpp.
+- Pruebas de calidad de cuantizacion: la disponibilidad de doce niveles distintos permite medir la degradacion de perplejidad y coherencia entre Q2_K y Q8_0 en tareas concretas.
+- Chatbots de bajo coste en produccion interna: con Q5_K_M (5.5 GB) se obtiene un equilibrio razonable entre calidad y huella de memoria para servicios no comerciales, respetando la licencia CC-BY-NC-4.0.
+- Investigacion sobre datos sinteticos: el modelo sirve como caso de estudio de fine-tuning con datos sinteticos en una lengua de recursos medios como el indonesio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ninguna otra suite, y la model card se limita a la lista de cuantizaciones y a notas de uso generales. Tampoco se proporcionan metricas de perplexity especificas para estas cuantizaciones; el unico material grafico referenciado es un grafico comparativo generico de tipos de cuantizacion de baja calidad elaborado por ikawrakow, ajeno a este modelo concreto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las estimaciones de VRAM que se indican a continuacion se derivan del tamano de cada fichero GGUF mas un margen de entre 1 y 3 GB para cache KV y sobrecarga del runtime, asumiendo contextos moderados. Son aproximaciones, no datos publicados por el autor.
-
-| Cuantizacion | Tamano del fichero | VRAM estimada |
-|---|---|---|
-| Q2_K | 3,1 GB | ~4-5 GB |
-| Q3_K_S | 3,6 GB | ~5 GB |
-| Q3_K_M | 3,9 GB | ~5,5 GB |
-| Q3_K_L | 4,2 GB | ~6 GB |
-| IQ4_XS | 4,4 GB | ~6 GB |
-| Q4_K_S | 4,6 GB | ~6,5 GB |
-| Q4_K_M | 4,8 GB | ~7 GB |
-| Q5_K_S | 5,4 GB | ~7,5 GB |
-| Q5_K_M | 5,5 GB | ~8 GB |
-| Q6_K | 6,4 GB | ~9 GB |
-| Q8_0 | 8,2 GB | ~11 GB |
-| f16 | 15,3 GB | ~18-20 GB |
-
-- GPU de consumo: las cuantizaciones Q4_K_S y Q4_K_M (4,6-4,8 GB) caben en tarjetas de 8 GB como la RTX 3060 Ti, 4060 o 3070; Q6_K requiere 10-12 GB (RTX 3080, 4070 Ti); Q8_0 encaja en 16 GB (RTX 4080, 4090) o en 12 GB con contexto reducido.
-- GPU de datacenter: A100 (40/80 GB), H100 o L40S permiten ejecutar la version f16 con contexto amplio y lotes grandes.
-- CPU y RAM: al ser un modelo de 7,6 B en GGUF, la inferencia en CPU es viable; con Q4_K_M bastan unos 8 GB de RAM libre y con f16 unos 20 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. No se proporcionan datos de compatibilidad con vLLM o TGI para estos ficheros, aunque vLLM dispone de soporte parcial de GGUF; conviene verificarlo en la version concreta.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo en la informacion proporcionada.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion):
+  - Q2_K: ~3.1 GB de pesos, ~4-5 GB con contexto moderado.
+  - Q4_K_M: ~4.8 GB de pesos, ~6-7 GB con contexto moderado.
+  - Q8_0: ~8.2 GB de pesos, ~10-11 GB con contexto moderado.
+  - f16: ~15.3 GB de pesos, ~17-18 GB con contexto moderado.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M y Q5_K_M; RTX 4090 o A100 para f16; GPUs con 8 GB (RTX 3070, RTX 4060 Ti) suficientes para Q4_K_S.
+- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 en tarjetas de 8-12 GB; f16 requiere 16 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI requieren los pesos en safetensors del modelo base, no las cuantizaciones GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| qwen-2.5-7b-mai-friend-merged-bf16-GGUF (este) | 7,62 B | no disponible | id | MIT | GGUF | Fine-tune con QLoRA y merge; 0 descargas; sin benchmarks |
-| mradermacher/Qwen2.5-7B-Instruct-Uncensored-GGUF | 7,62 B (base Qwen2.5-7B) | no disponible | chino, ingles | no disponible en la informacion recogida | GGUF | Variante sin censura de Qwen2.5-7B-Instruct; ingles y chino |
-| mradermacher/Qwen2.5-Coder-7B-Instruct-abliterated-GGUF | 7,62 B (base Qwen2.5-Coder-7B) | no disponible | ingles | apache-2.0 | GGUF | Orientado a codigo, variante abliterated |
-| mradermacher/Qwen-2.5-base-7b-GGUF | 7,62 B | no disponible | ingles | no disponible en la informacion recogida | GGUF, safetensors | Cuantizacion del modelo base sin ajuste conversacional |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| qwen-2.5-7b-mai-friend-merged-bf16 (este) | 7.6B | no disponible | CC-BY-NC-4.0 | GGUF | Fine-tune conversacional en indonesio |
+| Qwen2.5-7B-Instruct | 7.6B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo original multilingue con uso comercial permitido |
+| Mistral-7B-Instruct-v0.3 | 7.2B | 32.768 tokens (segun documentacion publica de Mistral) | Apache 2.0 | safetensors, GGUF | Alternativa densa de tamano similar, sin especializacion en indonesio |
 
-Comparativa orientativa: este modelo se distingue de las alternativas anteriores por su unico idioma declarado (indonesio) y por su licencia MIT, frente a la Apache-2.0 del ecosistema Qwen2.5-Coder. No hay datos de rendimiento que permitan afirmar que sea mejor o peor que cualquiera de ellos en tareas concretas. El modelo base subyacente, Qwen2.5-7B, es de tipo denso con 7,62 B de parametros, por lo que el coste de inferencia es equivalente al de cualquier otro derivado del mismo tamano.
+La comparativa se basa en caracteristicas publicas de los modelos alternativos; no se dispone de datos de rendimiento comparativo para este fine-tune concreto.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al entrenarse sobre datos sinteticos sin especificar composicion, el riesgo de sesgos y de estilos de respuesta artificiales o repetitivos es elevado.
-- Riesgo de alucinacion: no cuantificado. La ausencia de benchmarks y de evaluacion del checkpoint fusionado impide estimar su fiabilidad factual; no se recomienda su uso en tareas que requieran precision sin verificacion.
-- Limitacion de idioma: la model card solo declara indonesio (`id`). El rendimiento en castellano, ingles u otros idiomas no esta documentado y podria degradarse de forma notable.
-- Contexto: no se especifica la longitud de contexto soportada en la informacion proporcionada. Si se hereda la de Qwen2.5-7B, la base declara 32.768 tokens nativos con extension via YaRN, pero esto no se confirma para este derivado.
-- Datos de entrenamiento desconocidos: no se indica el volumen de tokens, la procedencia del dataset sintetico ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
-- Licencia: el repositorio se distribuye bajo MIT, pero el modelo base Qwen2.5-7B de Alibaba se publica bajo Apache-2.0. Conviene verificar las condiciones de ambas licencias antes de un uso comercial, especialmente por la cadena de derivacion.
-- Adopcion y mantenimiento: 0 descargas y 0 "likes" en el momento de la consulta, sin comunidad activa ni issues resueltos. Es un artefacto sin validacion externa.
-- Cuantizaciones muy agresivas: Q2_K (3,1 GB) y Q3_K_S (3,6 GB) degradan la calidad de forma perceptible; el propio autor marca Q3_K_M como "lower quality" y recomienda Q4_K_S y Q4_K_M como opciones rapidas.
-- Ausencia de cuantizaciones ponderadas: no hay variantes con imatrix, lo que suele implicar mayor perdida de calidad en los niveles bajos que en modelos con calibracion por importancia.
-- Fechas anomalas: el repositorio figura como creado el 2026-10-01, una fecha posterior a la actual; conviene tratarlo como posible error de metadatos.
-- Caveat de produccion: la etiqueta `endpoints_compatible` no garantiza compatibilidad con APIs gestionadas ni con tool calling; no hay soporte documentado de function calling.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa del titular.
+- Idioma limitado al indonesio segun la model card; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
+- No se documentan datos de entrenamiento, numero de tokens ni proceso de alineacion, lo que impide evaluar sesgos y riesgos de alucinacion con rigor.
+- El uso de datos sinteticos en el entrenamiento puede amplificar errores y sesgos del modelo generador original.
+- Fine-tune comunitario con 97 descargas y 0 likes: sin validacion externa ni reportes de calidad.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; el autor recomienda Q4_K_S o Q4_K_M para uso general y Q6_K o Q8_0 cuando la calidad es prioritaria.
+- No hay cuantizaciones ponderadas (imatrix) disponibles, lo que puede reducir la calidad frente a alternativas con imatrix a igual tamano.
+- El repositorio ocupa 68.1 GB en total; conviene descargar solo el archivo de cuantizacion necesario.
+- La fecha de creacion indicada (2026-10-01) es posterior a la fecha actual de referencia habitual; verificar la vigencia del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/qwen-2.5-7b-mai-friend-merged-bf16-GGUF
 - Modelo base: https://huggingface.co/zadaniamm/qwen-2.5-7b-mai-friend-merged-bf16
-- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#qwen-2.5-7b-mai-friend-merged-bf16-GGUF
-- Peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Listado de modelos de mradermacher: https://huggingface.co/mradermacher/models
-- README de referencia de TheBloke sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de tipos de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa patrocinadora del cuantizador: https://www.nethype.de/
-- Variantes relacionadas del mismo autor: https://huggingface.co/mradermacher/Qwen2.5-7B-Instruct-Uncensored-GGUF, https://huggingface.co/mradermacher/Qwen2.5-Coder-7B-Instruct-abliterated-GGUF, https://huggingface.co/mradermacher/Qwen-2.5-base-7b-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#qwen-2.5-7b-mai-friend-merged-bf16-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests

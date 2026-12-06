@@ -2,11 +2,11 @@
 
 ## Resumen
 
-vits-gu_in-cmu_indic-low-espeak es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su proyecto Mimic 3 y empaquetado por Phoonnx en formato ONNX para su librería de inferencia TTS homónima. El modelo sintetiza voz en guyaratí (gu-IN) a partir de fonemas espeak en alfabeto IPA, y está pensado para su uso dentro del ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
+vits-gu_in-cmu_indic-low-espeak es un modelo de sintesis de voz (text-to-speech) de arquitectura VITS, entrenado originalmente por Mycroft AI para su suite de voces Mimic 3 y empaquetado por Phoonnx en formato ONNX para su libreria de TTS homonima. El modelo esta especializado en gujarati (codigo de idioma `gu`, variante `gu-IN`) y forma parte del conjunto de voces CMU Indic, un proyecto de cobertura de lenguas indias para sintesis neuronal.
 
-Se trata de un modelo compacto (el repositorio ocupa aproximadamente 0,1 GB) orientado a síntesis de voz de baja latencia en entornos con recursos limitados, como asistentes de voz locales o dispositivos embebidos. No es un modelo de lenguaje generativo: es un sistema TTS condicionado a una única voz y un único idioma, con un front-end fonémico basado en espeak-ng.
+El modelo no genera texto ni razona: es un sintetizador acustico condicionado por fonemas. Su entrada no es texto plano, sino una secuencia de fonemas en alfabeto IPA producida por espeak-ng (o por el port espyak incluido en el extra de Python). Esta separacion entre front-end textual (scriptconv) y back-end acustico (VITS) es la que permite reutilizar el mismo motor con normalizacion y fonemizacion especificas por idioma.
 
-Su relevancia actual radica en la disponibilidad de una voz guyaratí ligera y ejecutable en CPU mediante ONNX Runtime, integrable en asistentes de voz de código abierto sin depender de servicios en la nube. La licencia CC-BY-SA-4.0 permite uso comercial con atribución y compartir-igual.
+Con un tamano de repositorio de 0,1 GB y licencia CC-BY-SA-4.0, el modelo esta pensado para despliegue ligero en asistentes de voz (OVOS/Mycroft) y aplicaciones web mediante phoonnx.js. Su relevancia actual es la de cubrir gujarati en stacks de TTS open source sin depender de servicios en la nube, a costa de una calidad limitada por el corpus CMU Indic de baja cobertura ("low") y de una licencia copyleft que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
@@ -15,81 +15,86 @@ Su relevancia actual radica en la disponibilidad de una voz guyaratí ligera y e
 | Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada por frase) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | guyaratí (gu-IN) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; el repositorio no documenta variantes cuantizadas) |
+| Idiomas soportados | gujarati (`gu`, `gu-IN`) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX (librería phoonnx) |
+| Formato de pesos | ONNX (libreria `phoonnx`) |
 | Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamano del repositorio | ~0,1 GB |
-| Pipeline | text-to-speech |
+| Tamano del repositorio | 0,1 GB |
+| Autor original | Mycroft AI (voces Mimic 3) |
+| Empaquetado | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es un modelo TTS end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial multi-periodo entrenado con pérdidas GAN, junto con alineamiento monotónico latente para aprender la correspondencia texto-audio sin supervisión explícita de duraciones. Esta arquitectura produce audio de forma directa desde fonemas, sin necesidad de vocoder externo.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto condicionado por fonemas, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial multi-periodo y multi-escala entrenado con perdida adversarial. El resultado es un modelo que produce waveform directamente a partir de la secuencia de fonemas, sin vocoder externo ni pipeline de dos etapas.
 
-El modelo concreto procede del voice pack `gu_IN/cmu-indic_low` del repositorio MycroftAI/mimic3-voices, derivado a su vez del corpus CMU Indic (fuente del dataset de entrenamiento). No se dispone de información sobre el número de tokens de audio, horas de entrenamiento, composición exacta del dataset ni si se aplicaron etapas de ajuste fino adicionales. El autor original es Mycroft AI; Phoonnx se limita al empaquetado en ONNX y a la integración con su pipeline de fonemización (scriptconv + espeak-ng).
+El modelo concreto deriva de la voz `gu_IN/cmu-indic_low` del repositorio MycroftAI/mimic3-voices, construida sobre el corpus CMU Indic. La etiqueta "low" indica la variante de menor cobertura del corpus para ese idioma, lo que se traduce en menos horas de audio de entrenamiento y, previsiblemente, en menor naturalidad y cobertura prosodica que las variantes "high" o "medium" del mismo conjunto. No se dispone de datos publicados sobre numero de tokens, horas de audio, composicion del dataset ni uso de RLHF o DPO; al ser un modelo TTS, estos ultimos no aplican en el sentido habitual.
+
+La innovacion practica del empaquetado Phoonnx es la separacion estricta entre front-end y back-end: scriptconv normaliza el texto y lo convierte a fonemas IPA mediante `EspeakPhonemizer` (extra `scriptconv[espeak]`), y el modelo VITS consume esa secuencia. Esto permite que el mismo motor ONNX se ejecute en Python (phoonnx) y en navegador (phoonnx.js), con la salvedad de que los fonemas de espeak-ng y del port espyak no son identicos y pueden producir errores de pronunciacion.
 
 ## Capacidades
 
-- Síntesis de voz en guyaratí (gu-IN) a partir de texto plano, con fonemización automática mediante espeak-ng.
-- Generación de audio WAV mediante la API `synthesize_wav` de phoonnx.
-- Ejecución en CPU mediante ONNX Runtime, sin requisito de GPU.
-- Integración con asistentes de voz OVOS/Mycroft a través de `ovos-tts-plugin-phoonnx`.
-- Entrada fonémica directa en IPA (permite control fino de pronunciación si se proporcionan fonemas).
-- No soporta tool calling, razonamiento, visión ni generación de texto: es exclusivamente un modelo TTS.
-- Una única voz predefinida (`mimic3/gu_IN/cmu-indic_low`); no hay selección de hablante.
+- Sintesis de voz en gujarati a partir de fonemas IPA generados por espeak-ng.
+- Generacion de waveform directamente desde fonemas (modelo end-to-end, sin vocoder separado).
+- Ejecucion en Python mediante `phoonnx.model_manager.TTSModelManager` y salida a WAV.
+- Integracion con OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, seleccionable en `mycroft.conf`.
+- Ejecucion en navegador mediante phoonnx.js (demo en tigregotico.pt/demo).
+- Normalizacion y conversion de texto delegadas a scriptconv.
+- No soporta tool calling, function calling, razonamiento multi-paso, vision, audio de entrada ni generacion de texto.
+- No dispone de modo thinking ni de capacidades multimodales mas alla del TTS.
 
 ## Casos de uso
 
-- Asistentes de voz locales en guyaratí: integración en OVOS/Mycroft mediante el plugin oficial para responder por voz en dispositivos domésticos sin conexión a internet, gracias a la inferencia ONNX en CPU.
-- Lectura de notificaciones y alertas: síntesis de mensajes cortos en aplicaciones de accesibilidad o sistemas de megafonía para hablantes de guyaratí, con latencia baja por el tamaño reducido del modelo.
-- Sistemas de información al ciudadano: kioscos o terminales de atención pública en Gujarat o comunidades diáspora que necesiten anuncios pregrabados dinámicamente en guyaratí.
-- Prototipado de interfaces de voz: desarrollo y evaluación de pipelines TTS multilingües donde se necesita una voz guyaratí ligera como componente de un sistema mayor.
-- Generación de audiolibros o contenido educativo de bajo coste: conversión de texto a voz para materiales didácticos en guyaratí, con la salvedad de la licencia CC-BY-SA-4.0 sobre el audio derivado.
-- Pruebas de regresión en pipelines TTS: validación de front-ends de fonemización (espeak-ng frente a espyak) comparando la salida de esta voz como referencia.
-- Investigación en TTS de bajos recursos: uso como baseline VITS para idiomas indoarios con corpus limitados.
+- Asistentes de voz para gujarati en OVOS/Mycroft: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar la voz `mimic3/gu_IN/cmu-indic_low` en `mycroft.conf` y obtener respuestas habladas en gujarati sin servicios externos.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio o moviles para usuarios gujarati-parlantes, invocando `voice.synthesize_wav(text, wav_file)` sobre cadenas cortas.
+- Accesibilidad web: sintesis en el navegador con phoonnx.js para leer contenido de paginas a usuarios con discapacidad visual que usen gujarati, sin enviar texto a un servidor.
+- Generacion de audiolibros o podcasts de bajo coste a partir de texto normalizado, aceptando la calidad de la variante "low" del corpus CMU Indic.
+- Prototipado de interfaces conversacionales en gujarati: el modelo sirve para validar flujos de dialogo antes de invertir en una voz comercial de mayor calidad.
+- Sistemas de anuncios publicos o kioscos en entornos con conectividad limitada, dado el tamano reducido (0,1 GB) y la ejecucion local en ONNX.
+- Investigacion en TTS multilingue: como baseline de comparacion para evaluar mejoras en front-end (espeak-ng frente a espyak) o en normalizacion de texto con scriptconv.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MOS, MCD, WER de sintesis ni comparaciones objetivas con otras voces.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para inferencia en CPU con ONNX Runtime.
-- RAM estimada: inferior a 1 GB para cargar el modelo (~0,1 GB de pesos) más el overhead de ONNX Runtime.
-- GPU: no necesaria. Cualquier GPU compatible con ONNX Runtime (CUDA o ROCm) podría acelerar la inferencia, pero no se documenta soporte específico.
-- Cabe holgadamente en cualquier equipo consumer, incluidas Raspberry Pi y dispositivos embebidos, siempre que se disponga de espeak-ng.
-- Despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, y phoonnx.js para navegador (con demo en tigregotico.pt/demo).
-- Latencia y throughput: no disponibles en la información proporcionada. La naturaleza ligera del modelo sugiere inferencia en tiempo real o superior en CPU moderna, pero no hay cifras publicadas.
+- VRAM estimada: no disponible; el repositorio ocupa 0,1 GB, por lo que la huella en memoria es muy reducida y cabe en CPU.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) es sobredimensionada para este modelo.
+- Cabe en GPU consumer: si, con amplio margen; tambien en CPU y en dispositivos de bajos recursos.
+- Opciones de despliegue: phoonnx (Python), `ovos-tts-plugin-phoonnx` (OVOS/Mycroft), phoonnx.js (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto/entrada |
+| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vits-gu_in-cmu_indic-low-espeak | VITS | gu-IN | CC-BY-SA-4.0 | ONNX | fonemas IPA (espeak) |
-| Otras voces del catálogo Phoonnx VITS | VITS | varios | según voz | ONNX | fonemas IPA / unicode |
-| Piper (rhasspy) | VITS | multilingüe | MIT (mayoría) | ONNX | fonemas espeak-ng |
-| Coqui TTS (XTTS) | Transformer + VITS | multilingüe | CPML (no comercial en XTTS) | PyTorch | texto directo |
+| vits-gu_in-cmu_indic-low-espeak (este) | gujarati | VITS | ONNX | CC-BY-SA-4.0 | Hugging Face, phoonnx |
+| Otras voces de la coleccion VITS de Phoonnx | varios | VITS | ONNX | segun voz | Hugging Face |
+| Otras voces CMU Indic de mimic3-voices (variantes medium/high) | varios idiomas indios | VITS | ONNX / Mimic 3 | CC-BY-SA-4.0 (upstream) | GitHub MycroftAI/mimic3-voices |
+| Coqui TTS (voces multilingues) | varios | VITS / Tacotron | varios | MPL-2.0 / otras | GitHub Coqui (proyecto archivado) |
 
-La comparación con Piper es la más directa: ambos empaquetan voces VITS en ONNX para inferencia local en CPU, aunque Piper ofrece un catálogo más amplio y una licencia habitualmente más permisiva. No se dispone de datos de calidad subjetiva (MOS) ni de benchmarks objetivos para establecer una comparación cuantitativa con estas alternativas.
+No se dispone de datos de rendimiento comparativo (MOS, MCD) entre estas alternativas en la informacion proporcionada, por lo que la comparacion se limita a parametros estructurales, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola voz y un solo idioma (guyaratí); no admite cambio de hablante ni multilingüismo.
-- La calidad depende críticamente de espeak-ng: con el port espyak algunos fonemas difieren y pueden producir pronunciaciones incorrectas.
-- Riesgo de errores de pronunciación en palabras fuera del vocabulario o con grafía ambigua, al depender de reglas fonémicas y no de un lexicón extenso.
-- La licencia CC-BY-SA-4.0 es copyleft: obliga a atribución y a compartir bajo la misma licencia las obras derivadas, lo que puede afectar a la distribución comercial del audio generado. Conviene revisar la interpretación legal para cada caso de uso.
-- No hay información publicada sobre sesgos acústicos, calidad subjetiva (MOS) ni evaluación perceptual; se desconoce el rendimiento real frente a voces comerciales.
-- El modelo no genera texto ni razona; cualquier expectativa de uso como LLM es incorrecta.
-- Repositorio con muy pocas descargas (20) y sin likes: ecosistema pequeño, menor probabilidad de mantenimiento activo o soporte comunitario.
+- Calidad limitada por la variante "low" del corpus CMU Indic: menor cobertura prosodica y mayor riesgo de pronunciacion incorrecta en palabras poco frecuentes.
+- Dependencia de espeak-ng: sin el instalado, el extra `phoonnx[espeak]` usa el port espyak, cuyos fonemas difieren y pueden producir errores de pronunciacion.
+- El modelo no acepta texto plano directamente: requiere el front-end de scriptconv para normalizar y fonemizar; un uso incorrecto del pipeline degrada la salida.
+- Licencia CC-BY-SA-4.0: es copyleft y exige atribucion y compartir-al-igual; el uso comercial es posible pero obliga a liberar obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
+- Cobertura limitada a gujarati (`gu-IN`); no es multilingue.
+- Riesgo de alucinacion en el sentido de prosodia o fonemas mal generados, no de contenido factual, al ser un modelo acustico.
+- No se documentan sesgos especificos, pero al entrenarse sobre un corpus acotado puede reproducir sesgos de dominio (registro, genero, acento) presentes en CMU Indic.
+- Sin benchmarks publicados: no hay evidencia objetiva de calidad frente a alternativas, lo que dificulta la seleccion en produccion.
+- Fecha de creacion del repositorio en 2026 segun los metadatos; conviene verificar la vigencia de las dependencias (phoonnx, scriptconv) antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-gu_in-cmu_indic-low-espeak
-- Repositorio upstream (MycroftAI mimic3-voices, gu_IN/cmu-indic_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/gu_IN/cmu-indic_low
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv (normalización y fonemización): https://github.com/TigreGotico/scriptconv
-- phoonnx.js (inferencia en navegador): https://github.com/TigreGotico/phoonnx.js
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Upstream (MycroftAI/mimic3-voices, voz gu_IN/cmu-indic_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/gu_IN/cmu-indic_low
+- phoonnx (libreria Python): https://github.com/TigreGotico/phoonnx
+- scriptconv (normalizacion y fonemizacion): https://github.com/TigreGotico/scriptconv
+- phoonnx.js (ejecucion en navegador): https://github.com/TigreGotico/phoonnx.js
 - Demo en vivo: https://tigregotico.pt/demo
-- Colección de modelos VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

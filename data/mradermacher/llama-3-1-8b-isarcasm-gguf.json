@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama-3.1-8B-iSarcasm-GGUF",
+  "slug": "mradermacher-llama-3-1-8b-isarcasm-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama-3.1-8B-iSarcasm-GGUF",
+  "created_at": "2024-10-05T02:16:50.000Z",
+  "updated_at": "2026-12-06T01:26:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 8030277696,
+  "parameters_human": "8.03B",
+  "storage_bytes": 82806319296,
+  "storage_human": "82.8 GB",
+  "context_length": 131072,
+  "base_model": "Samsoup/llama-3.1-8B-iSarcasm",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,54 +2,59 @@
 
 ## Resumen
 
-Nirnay es un modelo de clasificación de texto y toma de decisiones financieras desarrollado por NeoSapian, construido sobre la arquitectura Qwen 3.5 (tag `qwen3_5_text`) con aproximadamente 1.000 millones de parámetros. El modelo está especializado en generar decisiones tipadas ("typed decisions") con probabilidades calibradas, orientado a clasificación financiera, evaluación de riesgo y análisis de sentimiento. Su propuesta diferencial no es la generación libre de texto, sino la emisión de salidas estructuradas y cuantificadas que un sistema posterior puede consumir directamente en pipelines de decisión.
+Rodinia es un modelo de lenguaje especializado de 0,8B parámetros (1.006.672.704 parámetros reales según los pesos en safetensors) desarrollado por Sociodynamics AI. A diferencia de los LLM financieros generativos convencionales, Rodinia no está pensado para producir texto libre, sino para interpretar estados financieros y emitir decisiones estructuradas y tipadas acompañadas de distribuciones de probabilidad calibradas. Se distribuye bajo el identificador `NeoSapian/nirnay` en Hugging Face y utiliza la etiqueta de arquitectura `qwen3_5_text` en el repositorio.
 
-El modelo se distribuye con licencia "other" y acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo. Solo declara soporte para inglés (`en`) y se publica en formato safetensors bajo la librería transformers, con un tamaño de repositorio de 2,0 GB. Su pipeline declarado es `text-classification`, aunque hereda la base de un modelo de la familia Qwen 3.5, lo que sugiere un fine-tuning sobre esa arquitectura.
+El modelo se apoya en una interfaz de clasificación con tres tipos de decisión: Choice (seleccionar una opción de un conjunto predefinido), Score (evaluar un estado frente a niveles ordinales) y Noul (decisión binaria sí/no). La inferencia se resuelve en un único forward pass por estado, extrayendo los logits de los tokens de opción predefinidos y aplicando un softmax con temperatura de calibración ajustada sobre un split reservado. Esto lo hace adecuado para integrarse en sistemas downstream que necesitan clasificación estructurada en lugar de generación abierta.
 
-Es relevante ahora porque cubre un nicho poco atendido: modelos pequeños (≈1B) que producen salidas probabilísticas calibradas y tipadas para decisiones financieras, en lugar de texto conversacional. Esto facilita su despliegue en entornos con recursos limitados y su integración en sistemas de scoring, alertas y evaluación de riesgo donde la interpretabilidad numérica es más importante que la fluidez generativa. No obstante, la ausencia de benchmarks publicados y de documentación técnica detallada limita la evaluación objetiva de su rendimiento real.
+Su relevancia actual radica en la creciente demanda de componentes deterministas y auditables dentro de pipelines financieros, donde la salida en lenguaje natural es difícil de validar y la probabilidad calibrada es un requisito para la gestión de riesgo. El modelo está entrenado principalmente en inglés y su licencia es de tipo "other", con condiciones no detalladas en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen 3.5 (tag `qwen3_5_text`), transformer |
-| Parametros totales | 1.006.672.704 (~1,0B) |
-| Parametros activos | no disponible (no consta como MoE) |
+| Arquitectura | Transformer decoder-only (etiqueta `qwen3_5_text` en el repositorio) |
+| Parámetros totales | 1.006.672.704 (aproximadamente 0,8B declarados) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | en (inglés) |
-| Licencia | other (acceso restringido/gated) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | other |
 | Formato de pesos | safetensors |
+| Pipeline declarado | text-classification |
+| Tipo de tarea | Clasificación con decisiones tipadas (Choice, Score, Noul) |
+| Calibración | Temperature scaling ajustada en held-out split |
+| Inferencia | Un único forward pass por estado |
+| Tamaño del repositorio | 2,0 GB |
+| Descargas | 93 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta como `qwen3_5_text`, lo que indica que parte de la arquitectura de texto de la familia Qwen 3.5, es decir, un transformer denso. Con 1.006.672.704 parámetros totales y un repositorio de 2,0 GB en safetensors, el tamaño de pesos es coherente con un modelo denso de ~1B en precisión de 16 bits. No se especifica si emplea atención lineal, decodificación especulativa ni ninguna otra innovación de eficiencia.
+Rodinia se construye sobre un backbone transformer de aproximadamente 0,8B parámetros, etiquetado en el repositorio como `qwen3_5_text`, y ha sido sometido a un fine-tuning completo (full fine-tuning, no adaptadores). La innovación principal no reside en el backbone sino en la interfaz de decisión: el modelo recibe un estado financiero (noticias, información de cartera, descripciones de estado de mercado) junto con una o varias preguntas de decisión tipadas, y en lugar de generar texto libre extrae los logits correspondientes a tokens de respuesta predefinidos. Sobre esos logits aplica un softmax con temperatura de calibración T, de modo que la probabilidad final se calcula como exp(z_i/T) dividido por la suma de exp(z_j/T) sobre las K opciones candidatas, y la decisión seleccionada es el argmax de esa distribución.
 
-No hay información pública en la ficha sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF/DPO ni el procedimiento de ajuste fino. Los tags sugieren un entrenamiento orientado a clasificación financiera, calibración de probabilidades, evaluación de riesgo, análisis de sentimiento y análisis de cartera, pero no se detalla la metodología. Cualquier afirmación sobre el proceso de entrenamiento más allá de lo indicado sería especulativa y, por tanto, se declara como no disponible.
+La calibración por temperature scaling se ajustó sobre un split reservado, lo que permite modular la confianza de las predicciones sin alterar el ranking de opciones (siempre que se aplique una temperatura positiva uniforme). La model card no especifica el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se detalla la longitud de contexto soportada ni los tipos de cuantización publicados.
 
 ## Capacidades
 
-- Clasificación de texto financiero: el pipeline declarado es `text-classification`, orientado a etiquetar documentos o fragmentos del dominio financiero.
-- Decisiones tipadas ("typed decisions"): emisión de salidas estructuradas con tipos definidos, pensadas para consumo programático.
-- Probabilidades calibradas: el modelo declara calibración de probabilidad, útil para umbrales de decisión y scoring de riesgo.
-- Evaluación de riesgo ("risk-assessment") según los tags del repositorio.
-- Análisis de sentimiento ("sentiment-analysis") aplicado a texto financiero.
-- Análisis de cartera ("portfolio-analysis") como caso de uso etiquetado.
-- Inteligencia de decisión ("decision-intelligence") y clasificación financiera ("financial-classification").
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo de idiomas.
-- Capacidades especiales (thinking mode, visión, audio): no disponible en la información proporcionada.
+- Clasificación financiera estructurada mediante decisiones tipadas: Choice (selección entre opciones predefinidas), Score (evaluación ordinal) y Noul (decisión binaria).
+- Emisión de distribuciones de probabilidad calibradas por temperature scaling, aptas para sistemas downstream que requieren confianza cuantificada.
+- Análisis de sentimiento financiero y clasificación temática de titulares y noticias.
+- Evaluación de estados de cartera y descripciones de mercado frente a criterios predefinidos.
+- Evaluación de riesgo y asignación de niveles ordinales a estados financieros.
+- Inferencia en un único forward pass por estado, sin generación autoregresiva de texto libre.
+- Soporte de múltiples preguntas de decisión sobre un mismo estado financiero.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode).
+- Capacidad multilingüe limitada al inglés según la información disponible.
 
 ## Casos de uso
 
-- Clasificación de noticias y comunicados financieros: el modelo puede etiquetar titulares y notas de prensa por categoría (positivo/negativo/neutro, tipo de evento), aprovechando su pipeline de `text-classification` y su especialización declarada en sentimiento financiero.
-- Scoring de riesgo de contrapartes: con salidas probabilísticas calibradas, puede asignar una probabilidad de riesgo a fragmentos de informes o expedientes, permitiendo fijar umbrales de alerta en un sistema de compliance.
-- Análisis de sentimiento de mercado: procesamiento de transcripciones de resultados, informes trimestrales o comentarios de analistas para generar señales de sentimiento agregadas en un pipeline de trading o research.
-- Enrutamiento y triaje documental: clasificación de documentos entrantes (facturas, contratos, informes) en categorías tipadas antes de derivarlos a un sistema de gestión documental, gracias a la salida estructurada con tipos definidos.
-- Evaluación de cartera asistida: análisis de descripciones de posiciones y comentarios de gestores para extraer etiquetas de riesgo y sentimiento que alimenten un panel de seguimiento de cartera.
-- Moderación y filtrado de contenido financiero: clasificación de mensajes o publicaciones en foros y redes para detectar contenido de riesgo o categorías concretas, con probabilidades calibradas que permiten ajustar la sensibilidad del filtro.
-- Extracción de señales en pipelines de decisión automatizada: al emitir decisiones tipadas con probabilidad, puede integrarse como componente de scoring en sistemas que requieran decisiones auditables y numéricamente interpretables en lugar de texto libre.
+- Clasificación temática de titulares financieros: el modelo recibe un titular y una pregunta Choice con las categorías relevantes (por ejemplo, tipos de interés, resultados corporativos, fusiones) y devuelve la categoría más probable con su distribución, integrándose en un pipeline de etiquetado automático de noticias.
+- Análisis de sentimiento con confianza calibrada: usando una decisión Noul o Score sobre textos de mercado, el sistema obtiene una probabilidad calibrada que puede umbralizarse de forma distinta según la tolerancia al riesgo del consumidor downstream.
+- Evaluación de riesgo de cartera: mediante decisiones Score con niveles ordinales (bajo, medio, alto), el modelo asigna un nivel de riesgo a descripciones de estado de cartera, aprovechando la calibración para priorizar revisiones humanas en los casos de confianza baja.
+- Filtrado previo en sistemas de alertas: la salida estructurada y determinista permite descartar o escalar eventos financieros antes de pasarlos a un LLM generativo más costoso, reduciendo latencia y coste computacional.
+- Enrutamiento de decisiones en asistentes financieros: las decisiones Choice pueden dirigir una consulta hacia el módulo adecuado (análisis fundamental, técnico, macro) sin necesidad de generación de texto.
+- Auditoría y reporting regulatorio: al producir probabilidades calibradas y decisiones tipadas en un único forward pass, las salidas son reproducibles y auditables, lo que facilita su integración en flujos con requisitos de trazabilidad.
+- Clasificación por lotes de informes y comunicados: el modelo puede procesar grandes volúmenes de texto financiero en inglés aplicando la misma batería de preguntas tipadas a cada documento.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +62,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~1,0B parámetros, en FP16 se requieren aproximadamente 2 GB solo para pesos, más overhead de activaciones y contexto; en cuantización de 8 bits, en torno a 1 GB de pesos; en 4 bits, alrededor de 0,5-0,6 GB de pesos. Estas cifras son estimaciones a partir del recuento de parámetros, no datos publicados por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16 con contexto moderado; tarjetas consumer como RTX 3060, RTX 4060, RTX 4090 son suficientes. Para despliegue en servidor, A100/H100 no son necesarias por tamaño, pero pueden aportar throughput en batching.
-- ¿Cabe en consumer GPU? Sí, con holgura: un modelo de ~1B en FP16 cabe en GPUs consumer de gama media; en cuantización 4/8 bits cabe incluso en GPUs de 4 GB o en CPU.
-- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información proporcionada. Dado que solo se publican safetensors, sería necesario convertir a GGUF para llama.cpp/Ollama, y no se documenta dicha conversión.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia en precisión completa (FP32): aproximadamente 4 GB solo para pesos, más overhead de activaciones y KV cache.
+- VRAM estimada en FP16/BF16: aproximadamente 2 GB para pesos, más overhead; en cuantización de 8 bits podría situarse en torno a 1 GB para pesos, aunque los tipos de cuantización no están documentados por el autor.
+- Cabe en GPUs de consumo: cualquier GPU con 6-8 GB o más (RTX 3060, RTX 4060, RTX 4070, RTX 4090) debería poder ejecutar el modelo en FP16 con margen.
+- GPUs de datacenter recomendadas para despliegue por lotes: A100, H100 o L40S, aunque por tamaño el modelo no las requiere.
+- Opciones de despliegue: al ser un modelo transformers con pesos safetensors y pipeline text-classification, es compatible con Hugging Face Transformers, TGI y vLLM; llama.cpp y Ollama requerirían conversión a GGUF, no documentada por el autor.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (0,8B) y la inferencia en un único forward pass, se espera una latencia baja en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeoSapian/nirnay | ~1,0B | no disponible | Clasificación financiera / decisiones tipadas | other (gated) | Hugging Face, acceso restringido |
-| Qwen 2.5-1.5B / Qwen 3 base ~1B | ~1-1,5B | no disponible en esta ficha | Generación de texto general | Apache 2.0 (según variante) | Hugging Face, acceso abierto |
-| FinBERT | ~110M | 512 tokens | Clasificación de sentimiento financiero | Apache 2.0 | Hugging Face, acceso abierto |
-| DeBERTa-v3-base fine-tuned financiero | ~184M | 512 tokens | Clasificación / NER financiero | MIT/Apache según variante | Hugging Face, acceso abierto |
+| Rodinia (NeoSapian/nirnay) | 1,006B | no disponible | Clasificación financiera tipada con probabilidades calibradas | other | Hugging Face (93 descargas) |
+| FinBERT | ~0,11B | ~512 tokens | Clasificación de sentimiento financiero | según variante (MIT/Apache en versiones comunitarias) | Hugging Face, ampliamente adoptado |
+| Qwen2.5-0.5B / Qwen3 pequeños | ~0,5B | decenas de miles de tokens según variante | Generación de texto generalista | Apache 2.0 en la mayoría de variantes | Hugging Face, ecosistema amplio |
+| Modelos financieros generativos de 7B+ | 7B o más | variable | Generación y razonamiento financiero | variable | Hugging Face |
 
-La comparación es orientativa: no se dispone de benchmarks de nirnay que permitan contrastar calidad frente a FinBERT o variantes de Qwen. La principal diferencia es la propuesta de salidas tipadas con probabilidades calibradas y su tamaño intermedio (~1B), mayor que FinBERT pero menor que modelos generativos de 7B o más.
+La comparación directa es limitada porque Rodinia no es un modelo generativo ni un clasificador de sentimiento convencional, sino una interfaz de decisión tipada. Frente a FinBERT, Rodinia ofrece mayor tamaño, calibración explícita y tres tipos de decisión, pero su licencia "other" y su escasa adopción (93 descargas) reducen su madurez frente a alternativas consolidadas. Frente a modelos generativos pequeños como la familia Qwen, Rodinia sacrifica flexibilidad conversacional a cambio de salidas estructuradas y calibradas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse presumiblemente con datos financieros en inglés, puede heredar sesgos de ese dominio y de las fuentes utilizadas.
-- Riesgo de alucinación: aunque el pipeline es de clasificación, el modelo se construye sobre una base generativa Qwen 3.5; si se usa fuera del pipeline declarado, podría producir salidas no fieles. No hay evaluación publicada de fiabilidad.
-- Limitaciones de contexto e idioma: solo declara inglés; la longitud de contexto no está documentada, lo que impide planificar su uso con documentos largos.
-- Restricciones de licencia: licencia "other" y acceso gated; es imprescindible revisar los términos en Hugging Face antes de cualquier uso comercial. No se garantiza permiso de uso comercial ni de redistribución.
-- Ausencia de benchmarks: no hay métricas publicadas de precisión, calibración (ECE, Brier score) ni evaluación de sesgo, lo que impide validar las afirmaciones de "probabilidades calibradas".
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el mismo día (24 de noviembre de 2026), lo que sugiere un artefacto recién publicado y sin validación comunitaria.
-- Producción: al no documentarse cuantizaciones, formatos GGUF ni servidores de inferencia compatibles, la integración en producción requiere trabajo adicional de conversión y validación.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre datos financieros en inglés, es probable que herede sesgos de ese dominio y de la composición del corpus, no especificada.
+- Riesgo de alucinación: bajo en el sentido generativo, ya que no produce texto libre, pero las probabilidades calibradas pueden estar mal calibradas fuera de la distribución de entrenamiento.
+- Limitación de idioma: solo inglés; no se debe esperar un rendimiento fiable en castellano u otros idiomas.
+- Longitud de contexto no documentada: limita el uso con documentos financieros largos sin validación previa.
+- Licencia "other": las condiciones de uso comercial no están detalladas en la información disponible; es imprescindible revisar los términos completos antes de un despliegue en producción.
+- Adopción muy baja (93 descargas, 1 like) y fecha de creación reciente: no hay evidencia comunitaria de robustez en producción.
+- Ausencia de benchmarks publicados: no es posible comparar su rendimiento con alternativas de forma objetiva.
+- Dependencia de tokens de opción predefinidos: el modelo requiere definir explícitamente las opciones y preguntas, lo que añade trabajo de ingeniería y puede degradar el rendimiento si las opciones no coinciden con el formato esperado.
+- No soporta tool calling, agentes ni generación libre: no es un sustituto de un LLM generalista.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NeoSapian/nirnay
-- Paper: no disponible
-- Blog: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/NeoSapian/nirnay
+- Repositorio referenciado en la model card: https://huggingface.co/NeoSapian/Rodinia
+- Imagen de arquitectura: https://huggingface.co/NeoSapian/Rodinia/resolve/main/rodinia-architecture.png
+- Desarrollador: Sociodynamics AI (sin URL pública en la información disponible)
+- Paper, blog o demo: no disponibles en la información proporcionada

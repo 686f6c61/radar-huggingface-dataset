@@ -47,6 +47,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (FP32 Reference Checkpoint, 20.43 MB)",
+      "value": 72.864
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (Full-Integer INT8 LiteRT FlatBuffer, 6.00 MB, 6.65 ms CPU)",
+      "value": 72.806
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (DP_0.5 3.56-Bit Mixed-Precision + 1-Ep QAT + BN Recalibration, 2.35 MB)",
+      "value": 68.984
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (DP_0.5 3.56-Bit Mixed-Precision PTQ + MSE Clipping + BN Recalibration, 2.35 MB)",
+      "value": 67.94
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (Mixed 4-Bit WI4 LiteRT FlatBuffer, 3.59 MB)",
+      "value": 63.268
+    }
+  ],
   "sources": []
 }

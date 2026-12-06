@@ -1,85 +1,99 @@
 # Phoonnx/vits-ca_es-upc_ona-x_low
 
 ## Resumen
-Phoonnx/vits-ca_es-upc_ona-x_low es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo original procede de Rhasspy, concretamente de la coleccion piper-voices en la ruta ca/ca_ES/upc_ona/x_low, y esta optimizado para generar voz en catalan (ca-ES). La variante x_low indica que se trata de la configuracion mas ligera de la familia Piper, pensada para inferencia rapida en entornos con recursos limitados.
 
-El modelo no es un LLM generativo de texto, sino un sistema TTS condicionado por fonemas. La entrada de texto se convierte en fonemas espeak (alfabeto IPA) mediante la libreria scriptconv, y la red VITS transforma esa secuencia fonemica en audio. Esto lo hace especialmente adecuado para asistentes de voz, lectores de pantalla y sistemas de interaccion por voz que necesiten sintesis en catalan con baja latencia.
+`vits-ca_es-upc_ona-x_low` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su biblioteca ONNX de TTS. El modelo original procede de la colección `rhasspy/piper-voices`, concretamente de la voz `ca/ca_ES/upc_ona/x_low`, desarrollada por Rhasspy dentro del ecosistema Piper. Se trata, por tanto, de una voz catalana (ca-ES) de calidad "x_low", es decir, la variante más ligera de la familia, pensada para inferencia rápida y con requisitos de recursos mínimos.
 
-Su relevancia actual radica en que llena el hueco de voces catalanas ligeras y de licencia permisiva (MIT) dentro del ecosistema open source, integrable con OVOS/Mycroft y desplegable en navegador mediante phoonnx.js. Con solo 24 descargas y creado en noviembre de 2026, es un modelo reciente y de nicho, orientado a desarrolladores que necesiten TTS catalan embebido.
+El modelo resuelve el problema de la síntesis de voz en catalán en entornos con recursos limitados: asistentes de voz locales, sistemas embebidos, aplicaciones de escritorio o pipelines de OVOS (Open Voice OS). Su empaquetado en formato ONNX y su integración con la librería phoonnx permiten ejecutarlo tanto en Python como en el navegador mediante phoonnx.js, sin depender de servicios en la nube.
 
-## Especificaciones tecnicas
+La relevancia actual radica en su licencia MIT, su reducido tamaño (repo de 0.0 GB según Hugging Face) y su integración con el front-end de fonemización espeak-ng, lo que lo convierte en una opción práctica para despliegues de TTS offline en catalán dentro de asistentes de voz de código abierto.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TTS por fonemas, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no disponible (formato ONNX; la variante x_low implica menor tamano, sin cuantizacion explicita documentada) |
-| Idiomas soportados | catalan (ca-ES) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por fonemas) |
+| Tipos de cuantización | no disponible (pesos ONNX; variante x_low del upstream) |
+| Idiomas soportados | catalán (ca-ES) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak, alfabeto IPA |
+| Autor original | Rhasspy (upstream: piper-voices) |
+| Empaquetado por | Phoonnx |
+| Librería | phoonnx |
+| Pipeline | text-to-speech |
+| Descargas | 105 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
-El modelo emplea VITS, una arquitectura end-to-end de sintesis de voz que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. VITS genera audio de forma directa a partir de fonemas, sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue. La variante x_low de Piper corresponde a la configuracion de menor capacidad de la familia, con menos canales y capas que las variantes medium o high.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables habitualmente en TTS). El modelo original fue entrenado por Rhasspy dentro del proyecto piper-voices y posteriormente reempaquetado por Phoonnx en formato ONNX. La entrada de texto se normaliza mediante scriptconv y se fonemiza con espeak-ng (o con el port espyak en su defecto), lo que introduce una dependencia externa para la conversion texto-fonema.
+VITS es una arquitectura end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional condicionado por texto, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de dominio temporal y espectral. El resultado es un modelo que genera audio directamente a partir de fonemas sin necesidad de un vocoder externo, con latencia baja y calidad razonable para su tamaño.
+
+En este caso concreto, el modelo es una reempaquetadura de la voz `upc_ona` en su variante `x_low` del repositorio `rhasspy/piper-voices`. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en TTS). La innovación destacable es el empaquetado en ONNX para phoonnx, que permite ejecución multiplataforma (Python, OVOS y navegador vía phoonnx.js) y el uso de espeak-ng como fonemizador de entrada, con la alternativa del port espyak cuando no se dispone de espeak-ng nativo.
 
 ## Capacidades
-- Sintesis de voz en catalan (ca-ES) a partir de texto plano.
-- Conversion texto-fonema mediante espeak-ng (IPA) como paso previo a la sintesis.
-- Generacion de audio WAV mediante la API de phoonnx (`synthesize_wav`).
-- Integracion como plugin TTS en OVOS/Mycroft (`ovos-tts-plugin-phoonnx`).
-- Ejecucion en navegador mediante phoonnx.js (entrada espeak o unicode).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un LLM).
-- No dispone de modo thinking, vision ni audio de entrada; solo genera audio de salida.
-- Capacidad multilingue limitada al catalan; no se documentan otros idiomas.
+
+- Síntesis de voz en catalán (ca-ES) a partir de texto escrito.
+- Conversión de texto a fonemas IPA mediante espeak-ng (o espyak como alternativa).
+- Generación de audio en formato WAV mediante la API `synthesize_wav`.
+- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- Inferencia ONNX optimizada para entornos con recursos limitados (variante x_low).
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
-- Asistentes de voz en catalan: integrado como plugin de OVOS/Mycroft, el modelo permite que un asistente domestico responda en catalan con baja latencia gracias a su variante x_low, adecuada para hardware embebido como Raspberry Pi.
-- Lectores de pantalla y accesibilidad: la sintesis ligera permite convertir texto de interfaces o documentos en audio en tiempo real en navegador mediante phoonnx.js, sin depender de servicios en la nube.
-- Sistemas de megafonia y avisos automatizados: en entornos como transporte publico o comercios de Cataluna, el modelo puede generar anuncios pregrabados o dinamicos en catalan con una licencia MIT que permite uso comercial.
-- Videojuegos y aplicaciones interactivas: la generacion de dialogos de personajes en catalan en tiempo real es viable por el bajo coste computacional de la variante x_low y su formato ONNX, que facilita el despliegue multiplataforma.
-- Educacion y aprendizaje de idiomas: el modelo puede sintetizar frases en catalan para aplicaciones de pronunciacion o materiales didacticos, aunque la calidad de la variante x_low es limitada frente a variantes superiores.
-- Prototipado rapido de interfaces de voz: desarrolladores que necesiten validar un flujo de voz en catalan pueden desplegar el modelo con `pip install --pre phoonnx` y espeak-ng en pocos minutos, sin infraestructura GPU.
-- Automatizacion de locuciones para contenido audiovisual: generacion de voces en off para videos o podcasts en catalan con licencia permisiva, integrable en pipelines de postproduccion.
+
+- Asistentes de voz locales en catalán: integración en OVOS mediante `ovos-tts-plugin-phoonnx` para dar respuestas habladas en catalán sin conexión a internet, aprovechando el reducido tamaño del modelo.
+- Sistemas embebidos y dispositivos de bajo consumo: la variante x_low y el formato ONNX permiten ejecutar la síntesis en Raspberry Pi u otros dispositivos con CPU modesta, sin GPU dedicada.
+- Lectura de textos en catalán para accesibilidad: conversión de documentos, noticias o artículos a audio WAV para personas con discapacidad visual o para consumo en formato podcast.
+- Aplicaciones web con TTS en el navegador: mediante phoonnx.js se puede sintetizar voz catalana en el cliente, sin enviar texto a servidores externos, lo que mejora la privacidad.
+- Generación de avisos y notificaciones habladas: sistemas de megafonía, domótica o transporte público que necesiten anuncios en catalán con latencia baja.
+- Prototipado rápido de interfaces conversacionales: gracias a la licencia MIT y a la instalación sencilla (`pip install --pre phoonnx`), es adecuado para validar flujos de voz antes de invertir en modelos de mayor calidad.
+- Localización de videojuegos o aplicaciones: generación de diálogos de relleno en catalán durante fases de desarrollo, sustituibles posteriormente por voces de mayor calidad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible numericamente; por ser una variante x_low de VITS en ONNX, el consumo es bajo y cabe en CPU sin GPU dedicada.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. En caso de usar GPU, cualquier modelo consumer (GTX 1050 o superior) es suficiente.
-- Cabe en consumer GPU y en CPU: si, incluida Raspberry Pi y navegador (phoonnx.js).
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, phoonnx.js en navegador (demo en tigregotico.pt/demo), y runtime ONNX subyacente.
-- Latencia y throughput estimados: no disponible; la variante x_low esta disenada para minimizar latencia, pero no se publican cifras concretas.
+
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de variante x_low, es esperable que funcione en CPU sin GPU dedicada, aunque no se especifican cifras.
+- GPU recomendadas: no disponible; no se requiere GPU para el funcionamiento típico de esta variante.
+- ¿Cabe en GPU de consumo? Sí, con toda probabilidad, dado el reducido tamaño del repositorio (0.0 GB) y la naturaleza x_low del modelo, aunque no se detallan modelos concretos.
+- Opciones de despliegue: phoonnx (Python), plugin OVOS (`ovos-tts-plugin-phoonnx`), phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS VITS.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-ca_es-upc_ona-x_low | VITS | no disponible | no aplica | ca-ES | MIT | ONNX |
-| Rhasspy piper-voices ca/ca_ES/upc_ona/x_low (upstream) | VITS | no disponible | no aplica | ca-ES | MIT | ONNX (origen) |
-| Otras voces Piper en catalan (upc_ona medium/high) | VITS | no disponible | no aplica | ca-ES | MIT | ONNX |
-| Modelos TTS multilingues open source (p. ej. Coqui XTTS) | no disponible en esta ficha | no disponible | no disponible | multi | no disponible | no disponible |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-ca_es-upc_ona-x_low (este) | VITS | ca-ES | MIT | ONNX | Hugging Face / phoonnx |
+| Otras voces piper-voices ca_ES (upc_ona medium/high) | VITS | ca-ES | MIT | ONNX | Hugging Face / Piper |
+| Otras voces piper-voices de otros idiomas | VITS | varios | MIT | ONNX | Hugging Face / Piper |
 
-La comparativa detallada con Coqui XTTS u otros TTS multilingues no esta disponible en la informacion proporcionada; solo se confirma la relacion directa con el upstream de Rhasspy y con otras variantes Piper de la misma voz catalana.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado con una unica voz (upc_ona), la diversidad de hablantes es nula.
-- Riesgo de alucinacion: en TTS se traduce en pronunciaciones incorrectas o artefactos acusticos; el uso de espyak en lugar de espeak-ng puede provocar errores de pronunciacion segun la propia model card.
-- Limitaciones de contexto o idioma: solo catalan (ca-ES); no soporta otros idiomas ni cambios de voz.
-- Restricciones de licencia: licencia MIT, permite uso comercial y modificacion con atribucion; la licencia upstream tambien es MIT segun la model card.
-- Dependencia externa de espeak-ng para la fonemizacion; sin el instalado, la calidad puede degradarse.
-- Variante x_low: la calidad acustica es la mas baja de la familia Piper; para produccion de alta calidad conviene evaluar variantes medium o high.
-- Modelo de nicho con solo 24 descargas y sin benchmarks publicados; la validacion en produccion corre por cuenta del integrador.
-- No es un LLM: no admite razonamiento, agentes ni tool calling; cualquier expectativa en ese sentido es inaplicable.
+
+- Calidad de voz limitada: la variante x_low prioriza velocidad y tamaño reducido sobre naturalidad, por lo que la calidad será inferior a variantes medium o high del mismo upstream.
+- Dependencia de espeak-ng: si se usa el port espyak en lugar de espeak-ng, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, según advierte la propia model card.
+- Cobertura lingüística restringida al catalán (ca-ES); no soporta otros idiomas ni cambio de voz.
+- Riesgo de pronunciación incorrecta en palabras con grafías ambiguas, neologismos, siglas o nombres propios, al depender de la fonemización automática.
+- Sin datos publicados sobre sesgos acústicos, demográficos o de género en la voz generada.
+- Aunque la licencia es MIT, conviene verificar las condiciones del upstream `rhasspy/piper-voices` para usos comerciales concretos.
+- No apta para tareas de razonamiento, generación de texto ni comprensión; es exclusivamente un modelo TTS.
+- El número de descargas (105) y la ausencia de likes sugieren una adopción todavía muy limitada, con poca validación comunitaria.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Phoonnx/vits-ca_es-upc_ona-x_low
-- Upstream Rhasspy: https://huggingface.co/rhasspy/piper-voices/tree/main/ca/ca_ES/upc_ona/x_low
+
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ca_es-upc_ona-x_low
+- Upstream (Piper voices, ca_ES/upc_ona/x_low): https://huggingface.co/rhasspy/piper-voices/tree/main/ca/ca_ES/upc_ona/x_low
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo phoonnx.js: https://tigregotico.pt/demo
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Demo en navegador: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

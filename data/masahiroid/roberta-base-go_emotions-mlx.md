@@ -2,92 +2,102 @@
 
 ## Resumen
 
-`roberta-base-go_emotions-mlx` es una conversión al runtime MLX de Apple Silicon del modelo `SamLowe/roberta-base-go_emotions`, un clasificador de emociones en inglés con 28 etiquetas en formato multi-etiqueta. El autor de la conversión es masahiroid, que publica el checkpoint con los pesos en formato safetensors y un runtime propio en Python que reproduce la implementación original de PyTorch sobre MLX. No se ha reentrenado ni ajustado el modelo: se trata de una conversión de pesos con paridad numérica verificada.
+`masahiroid/roberta-base-go_emotions-mlx` es una conversión a formato MLX del modelo `SamLowe/roberta-base-go_emotions`, un clasificador de emociones en inglés con 28 etiquetas basado en RoBERTa-base. El autor de la conversión es masahiroid; el modelo original fue desarrollado por Sam Lowe y entrena sobre el dataset GoEmotions de Google Research. El objetivo de esta versión es permitir la inferencia nativa en Apple Silicon mediante el framework MLX, sin depender de PyTorch.
 
-El modelo resuelve un problema acotado y bien definido: dada una frase en inglés, devuelve 28 puntuaciones sigmoideas independientes, una por emoción (admiración, diversión, enfado, ansiedad, gratitud, neutral, etc.). Al ser multi-etiqueta, varias emociones pueden activarse simultáneamente sobre el mismo texto, lo que lo hace útil para analítica de opiniones, moderación de contenido y enrutamiento de conversaciones.
+No se trata de un modelo generativo ni de un LLM: es un encoder RoBERTa-base de 124,7 millones de parámetros que produce logits independientes para 28 emociones, que deben interpretarse con activación sigmoide (no softmax), ya que varias emociones pueden aplicar simultáneamente a un mismo texto. La conversión es una réplica numérica fiel del checkpoint original: el autor reporta una diferencia absoluta máxima de 2,98e-05 y una similitud coseno mínima de 0,9999999 frente a la implementación PyTorch en seis casos deterministas.
 
-Su relevancia es fundamentalmente práctica: permite ejecutar un clasificador RoBERTa base (124,7 millones de parámetros) de forma nativa en Macs con chip Apple Silicon, sin depender de PyTorch ni de CUDA, con una huella de repositorio de 0,5 GB y licencia MIT. No es un modelo generativo ni un modelo de instrucciones: es un encoder de clasificación.
+La relevancia actual es acotada pero específica: cubre el nicho de clasificación de emociones en local sobre Macs con chip Apple Silicon, con licencia MIT y un runtime propio incluido en el repositorio. No incorpora fine-tuning adicional ni cuantización de 4 bits; es una línea base en F32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa base (transformer encoder) con cabeza de clasificación multi-etiqueta de 28 salidas |
+| Arquitectura | RoBERTa-base (transformer encoder) |
 | Parametros totales | 124.667.164 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita; los ejemplos de la model card truncan a 128 tokens y las exportaciones Apple usan longitud fija de 128 |
-| Tipos de cuantizacion | F32 como baseline; el autor indica explícitamente que no es una cuantización de 4 bits. Existe variante GGUF en otro repositorio |
-| Idiomas soportados | inglés (el autor indica clasificación de emociones en inglés; los tests incluyen una entrada en japonés solo como prueba de robustez de la conversión) |
-| Licencia | MIT (pesos y términos upstream en `LICENSE`; runtime y conversor en `CODE_LICENSE` también MIT) |
-| Formato de pesos | safetensors, con runtime MLX propio (`runtime_mlx.py`); variantes adicionales en Core ML, Core AI y GGUF |
+| Longitud de contexto | límite original del modelo base (no especificado en la información disponible) |
+| Tipos de cuantizacion | F32 (línea base); no es una cuantización de 4 bits |
+| Idiomas soportados | inglés (entrenamiento); pruebas de conversión incluyen texto en japonés |
+| Licencia | MIT |
+| Formato de pesos | safetensors (runtime MLX); también existen exportaciones Core ML, Core AI y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es RoBERTa base, un transformer encoder de 12 capas y 768 dimensiones de representación, sobre el que se añade una cabeza lineal que proyecta la representación del token `[CLS]` a 28 logits. La activación es sigmoidea por etiqueta, no softmax, de modo que cada emoción se evalúa de forma independiente y el umbral de decisión (0,5 en el ejemplo de la model card) es configurable por el usuario. El modelo original fue entrenado por SamLowe sobre el dataset go_emotions, derivado de datos de Reddit y anotado con 28 etiquetas multi-etiqueta.
+La arquitectura subyacente es RoBERTa-base, un transformer encoder con 12 capas y aproximadamente 125 millones de parámetros, preentrenado por Facebook AI y afinado por Sam Lowe sobre el dataset GoEmotions para clasificación multietiqueta de 28 emociones. La cabeza de clasificación produce 28 logits independientes; la decisión de qué emociones están presentes se toma aplicando sigmoide por etiqueta y umbralizando (habitualmente 0,5), no mediante softmax.
 
-Esta conversión concreta no introduce entrenamiento nuevo ni RLHF/DPO: es una conversión de checkpoint desde la revisión `d75048347613a25d77de8cf6412eaae9fa7b26be` del modelo original. La innovación técnica está en el runtime: una implementación nativa en MLX que conserva los nombres de tensor del modelo de inferencia original y que se valida contra PyTorch en 6 casos deterministas, con una diferencia absoluta máxima de 2,98e-05 y una similitud coseno mínima de 0,9999999. El autor advierte que estas comprobaciones son de paridad de conversión, no un benchmark de calidad de tarea ni de latencia.
+Esta ficha corresponde exclusivamente a la conversión a MLX, que no añade entrenamiento nuevo. El autor indica explícitamente que no hay fine-tuning ni checkpoint de reemplazo: se preservan los nombres de tensor del modelo de inferencia original y se incluye un runtime MLX propio (`runtime_mlx.py`) que no es compatible con mlx-lm como modelo de generación de texto. La validación numérica se realizó contra la implementación PyTorch original en seis casos deterministas (emociones en inglés, texto neutro, japonés, entrada vacía y truncamiento), con los resultados de paridad ya citados. Las versiones de referencia del entorno son PyTorch 2.14.1, Transformers 4.57.3, MLX 0.32.4 y NumPy 1.26.4.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de emociones en inglés con 28 categorías y puntuaciones sigmoideas independientes.
-- Recuperación de texto neutro: los tests de validación incluyen casos de texto neutro, lo que permite usar el modelo como filtro de contenido sin carga emocional.
-- Manejo de entradas de longitud variable hasta el límite del modelo original; las exportaciones Apple compiladas usan formas fijas de batch 1 y longitud 128.
-- Ejecución nativa en Apple Silicon mediante MLX, sin dependencia de PyTorch en inferencia.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un encoder de clasificación, no un modelo causal.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada: el modelo está pensado para inglés; la prueba con japonés en la validación es una comprobación de robustez numérica, no una garantía de calidad en ese idioma.
+- Clasificación multietiqueta de 28 emociones en inglés (por ejemplo, admiración, diversión, enfado, ansiedad, gratitud, tristeza, neutral, etc.).
+- Puntuaciones independientes por etiqueta mediante sigmoide, permitiendo detectar emociones coocurrentes en un mismo texto.
+- Procesamiento de entradas de longitud variable hasta el límite del modelo original (el runtime MLX preserva la longitud máxima de contexto original).
+- Ejecución nativa en Apple Silicon mediante MLX, sin PyTorch en tiempo de inferencia.
+- Exportaciones alternativas disponibles: Core ML y Core AI (con formas fijas de batch 1 y longitud 128, requieren padding/truncado a 128) y GGUF.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de agente: es un clasificador, no un LLM.
 
 ## Casos de uso
 
-- Análisis de sentimiento y emoción en reseñas: se envía cada reseña al modelo y se obtienen 28 puntuaciones; permite agregar por emoción dominante (por ejemplo, porcentaje de reseñas con gratitud por encima de 0,7) sin entrenar un clasificador propio.
-- Moderación de contenido en foros y comentarios: las etiquetas de enfado, asco o desprecio con umbral alto sirven como señal previa para revisión humana, aprovechando que el modelo es multi-etiqueta y detecta combinaciones de emociones.
-- Enrutamiento de tickets de soporte: clasificar el tono emocional de un ticket (frustración, ansiedad, gratitud) para priorizar colas o asignar agentes, con la ventaja de que el modelo cabe en un Mac y no requiere GPU dedicada.
-- Analítica de conversaciones de atención al cliente: procesar transcripciones por turnos y calcular la evolución emocional de la conversación, usando el modelo como componente de un pipeline por lotes.
-- Investigación en psicología computacional y análisis de discurso: anotar corpus de Reddit o de redes sociales con 28 dimensiones emocionales de forma reproducible y local, sin enviar datos a servicios externos.
-- Filtro de neutralidad en datasets: identificar textos sin carga emocional (etiqueta neutral alta y resto bajas) para separar contenido informativo de contenido emocional antes de otros procesos de limpieza.
-- Prototipado en dispositivos Apple: integrar el clasificador en una app de macOS o iOS mediante la variante Core ML del mismo autor, usando MLX para desarrollo y Core ML para despliegue.
+- Análisis de sentimiento y emoción en reseñas de producto: clasificar cada reseña en las 28 emociones y agregar la distribución para detectar problemas de satisfacción concretos (por ejemplo, alta proporción de "decepción" frente a "gratitud").
+- Moderación de comunidades en inglés: detectar señales de enfado, disgusto o tristeza en comentarios y priorizar la revisión humana de los mensajes con mayor puntuación en emociones negativas.
+- Enrutado de tickets de soporte: usar la emoción dominante como señal adicional (junto a la categoría) para derivar casos de frustración a agentes senior o a un flujo de atención prioritaria.
+- Investigación en psicología computacional o análisis de discurso: etiquetar corpus en inglés con emociones a nivel de frase para estudios cuantitativos, aprovechando la licencia MIT y la ejecución local.
+- Preprocesado para pipelines de NLP más grandes: enriquecer documentos con metadatos emocionales antes de un análisis de tema o de un resumen.
+- Prototipado local en Mac: validar rápidamente un producto que clasifique emociones sin depender de APIs externas ni de GPU dedicada, con un runtime MLX ligero y un repositorio de 0,5 GB.
+- Aplicaciones de bienestar o diario personal en inglés: etiquetar entradas de texto del usuario con emociones para ofrecer retroalimentación o visualizaciones, siempre con supervisión y avisos claros de que no es un diagnóstico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de paridad de conversión (diferencia absoluta máxima de 2,98e-05 y similitud coseno mínima de 0,9999999 frente a PyTorch en 6 casos deterministas), que no constituyen una evaluación de calidad de clasificación ni de latencia. No se dispone de cifras de precisión, recall o F1 sobre go_emotions para esta conversión.
+No se han publicado resultados de benchmarks de tarea (F1, precisión, recall por emoción) en la información disponible. El autor solo documenta pruebas de paridad numérica de la conversión:
+
+| Prueba | Resultado |
+|---|---|
+| Diferencia absoluta máxima frente a PyTorch | 2,9802322e-05 |
+| Similitud coseno mínima frente a PyTorch | 0,9999999 |
+| Casos deterministas evaluados | 6 |
+
+Estas cifras miden fidelidad de conversión, no calidad de clasificación ni latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo de 124,7 millones de parámetros en F32, los pesos ocupan aproximadamente 0,5 GB; en memoria unificada de Apple Silicon el requisito es del orden de 1 GB incluyendo tokenizador y overhead del runtime.
-- GPU recomendadas: el runtime incluido requiere un Mac con Apple Silicon (serie M1, M2, M3, M4); no está pensado para GPU NVIDIA ni CUDA.
-- Cabe en GPU de consumo: sí, en cualquier Mac con chip Apple Silicon; también en GPUs consumer con suficiente memoria si se usa la variante GGUF con llama.cpp en lugar del runtime MLX.
-- Opciones de despliegue: MLX con el runtime propio del repositorio; variante Core ML para integración en apps Apple; variante Core AI; variante GGUF para llama.cpp y ecosistema compatible.
-- Latencia y throughput: no disponibles; el autor no publica benchmarks de latencia y advierte que la validación numérica no lo es.
-- Entorno probado: PyTorch 2.14.1, Transformers 4.57.3, MLX 0.32.4, NumPy 1.26.4, coremltools 9.0, GGUF 0.19.0; el autor no garantiza compatibilidad fuera de ese entorno.
+- Hardware objetivo: Mac con Apple Silicon (requisito del runtime MLX incluido).
+- VRAM/unified memory estimada: el modelo tiene 124,7 M de parámetros en F32, lo que supone aproximadamente 0,5 GB de pesos; con overhead del runtime, cabe holgadamente en cualquier Mac con Apple Silicon (8 GB de memoria unificada o más).
+- GPU dedicadas (A100, H100, RTX 4090): no aplican a esta conversión MLX; para CUDA habría que usar el checkpoint original en PyTorch o la exportación GGUF con un runtime compatible.
+- Cabe en GPU de consumo: sí, en el sentido de que cabe en cualquier Mac moderno con memoria unificada; no está pensado para GPU NVIDIA.
+- Opciones de despliegue: runtime MLX propio incluido en el repositorio (`runtime_mlx.py`); exportaciones Core ML y Core AI para integración en apps Apple; GGUF para runtimes compatibles. No es compatible con mlx-lm como modelo de generación.
+- Latencia y throughput: no disponibles; el autor no publica benchmarks de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| masahiroid/roberta-base-go_emotions-mlx | 124,7 M | hasta el límite del original; exportaciones Apple a 128 | Clasificación multi-etiqueta de 28 emociones | MIT | safetensors + runtime MLX |
-| SamLowe/roberta-base-go_emotions | 124,7 M | el del modelo original | Clasificación multi-etiqueta de 28 emociones | MIT | safetensors PyTorch |
-| thiagohersan/roberta-base-go_emotions | no disponible | no disponible | Clasificación multi-etiqueta de 28 emociones | no disponible | no disponible |
-| MicahB/roberta-base-go_emotions | no disponible | no disponible | Clasificación multi-etiqueta de 28 emociones | no disponible | no disponible |
+| masahiroid/roberta-base-go_emotions-mlx | 124,7 M | límite del base (no especificado) | Clasificación de 28 emociones (multietiqueta) | MIT | MLX, Core ML, Core AI, GGUF |
+| SamLowe/roberta-base-go_emotions | ~125 M | límite del base | Clasificación de 28 emociones (multietiqueta) | MIT | PyTorch (Transformers) |
+| j-hartmann/emotion-english-distilroberta-base | ~82 M | límite del base | Clasificación de 7 emociones | MIT (verificar en el repo) | PyTorch (Transformers) |
+| bhadresh-savani/bert-base-uncased-emotion | ~110 M | límite del base | Clasificación de 6 emociones | verificar en el repo | PyTorch (Transformers) |
 
-Las tres alternativas son derivados del mismo modelo base y del mismo dataset go_emotions; la diferencia principal de esta ficha es el runtime MLX y las variantes de exportación para el ecosistema Apple. No se dispone de datos de rendimiento comparativo entre ellas en la información proporcionada.
+La comparación se limita a la categoría de clasificadores de emoción en inglés; no hay datos de rendimiento de tarea publicados en la información disponible para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo original se entrenó sobre datos de Reddit, por lo que hereda los sesgos de ese corpus en cuanto a demografía, registro lingüístico y temas; esta conversión no los corrige ni los audita.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las puntuaciones sigmoideas pueden ser confiadas en exceso; el umbral de 0,5 es una elección del usuario y no un valor calibrado publicado.
-- Limitaciones de contexto e idioma: el modelo está orientado a inglés y las exportaciones Apple compiladas usan longitud fija de 128 tokens con batch 1, lo que obliga a truncar o rellenar; textos más largos pierden información.
-- Restricciones de licencia: pesos y runtime son MIT, pero el autor advierte que no se implica certificación de seguridad ni licencia comercial adicional; conviene revisar `LICENSE` y `CODE_LICENSE` del repositorio.
-- Caveat de producción: el runtime MLX es una implementación propia del autor, no un modelo de mlx-lm, y el autor no garantiza compatibilidad fuera del entorno de versiones probado.
-- Paridad numérica no equivale a calidad: las comprobaciones de conversión son 6 casos deterministas y no sustituyen una evaluación de la tarea sobre un conjunto representativo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción por parte de la comunidad.
+- Es un clasificador, no un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Entrenado principalmente en inglés; el rendimiento en otros idiomas (incluido el japonés usado en las pruebas de conversión) no está validado como calidad de tarea.
+- Las etiquetas son multietiqueta: usar softmax en lugar de sigmoide produce resultados incorrectos.
+- Riesgo de sesgo heredado del dataset GoEmotions y del preentrenamiento de RoBERTa; no hay evaluación de sesgos publicada en la información disponible.
+- No es un sistema de diagnóstico ni de seguridad certificado; el autor lo indica explícitamente.
+- Las exportaciones Core ML y Core AI usan formas fijas (batch 1, longitud 128) y requieren padding/truncado a 128; la versión MLX preserva la longitud máxima original.
+- Compatibilidad de versiones garantizada solo en el entorno probado (PyTorch 2.14.1, Transformers 4.57.3, MLX 0.32.4, NumPy 1.26.4); fuera de él no está asegurada.
+- Licencia MIT en pesos y en el código de conversión/runtime, pero sin certificación de seguridad ni licencia comercial adicional implícita; conviene revisar el archivo `LICENSE` del repositorio para los términos upstream.
+- El repositorio tiene pocas descargas (104) y ningún like en el momento de la consulta; es una conversión de comunidad, no un artefacto oficial del autor original.
 
 ## Enlaces
 
-- Repositorio MLX: https://huggingface.co/masahiroid/roberta-base-go_emotions-mlx
-- Variante Core ML: https://huggingface.co/masahiroid/roberta-base-go_emotions-coreml
-- Variante Core AI: https://huggingface.co/masahiroid/roberta-base-go_emotions-coreai
-- Variante GGUF: https://huggingface.co/masahiroid/roberta-base-go_emotions-gguf
-- Modelo original: https://huggingface.co/SamLowe/roberta-base-go_emotions
-- Revisión de origen de la conversión: https://huggingface.co/SamLowe/roberta-base-go_emotions/tree/d75048347613a25d77de8cf6412eaae9fa7b26be
-- Derivado thiagohersan: https://huggingface.co/thiagohersan/roberta-base-go_emotions
-- Derivado MicahB: https://huggingface.co/MicahB/roberta-base-go_emotions
+- Modelo en Hugging Face: https://huggingface.co/masahiroid/roberta-base-go_emotions-mlx
+- Modelo base original: https://huggingface.co/SamLowe/roberta-base-go_emotions
+- Revisión del modelo base usada en la conversión: https://huggingface.co/SamLowe/roberta-base-go_emotions/tree/d75048347613a25d77de8cf6412eaae9fa7b26be
+- Exportación Core ML: https://huggingface.co/masahiroid/roberta-base-go_emotions-coreml
+- Exportación Core AI: https://huggingface.co/masahiroid/roberta-base-go_emotions-coreai
+- Exportación GGUF: https://huggingface.co/masahiroid/roberta-base-go_emotions-gguf
+- README en japonés: https://huggingface.co/masahiroid/roberta-base-go_emotions-mlx/blob/main/README.ja.md
+- Framework MLX: https://github.com/ml-explore/mlx
+- Dataset GoEmotions (Google Research): https://github.com/google-research/google-research/tree/master/goemotions

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`ROA157/readorstop_hj_model` es una política de robótica basada en ACT (Action Chunking with Transformers), un método de aprendizaje por imitación que predice fragmentos cortos de acciones en lugar de pasos individuales. Lo publica el usuario ROA157 en Hugging Face Hub mediante la librería LeRobot de Hugging Face, y está entrenado sobre un dataset propio de 50 episodios teleoperados (71.961 fotogramas a 30 FPS) para un robot de tipo `omx_follower` equipado con tres cámaras (muñeca, lateral y superior).
+El modelo `ROA157/readorstop_hj_model` es una política de robótica entrenada con el método Action Chunking with Transformers (ACT), una técnica de aprendizaje por imitación que predice fragmentos cortos de acciones en lugar de pasos individuales. Lo desarrolla el usuario ROA157 y se distribuye a través de Hugging Face Hub usando la librería LeRobot. El modelo resuelve el problema de control robótico de manipulación a partir de demostraciones teleoperadas, mapeando observaciones multimodales (estado articular y tres cámaras) a comandos de acción de 6 dimensiones.
 
-El modelo no es un LLM ni un modelo de lenguaje: es un controlador visuomotor de aproximadamente 51,7 millones de parámetros (pesos en safetensors, 0,2 GB) que consume el estado articular de 6 dimensiones y tres imágenes RGB de 480x640, y emite un vector de acción de 6 dimensiones. Su relevancia es la de un ejemplo práctico y reproducible de entrenamiento de políticas con LeRobot: arquitectura ACT, licencia Apache 2.0 y un pipeline completo de entrenamiento e inferencia documentado.
+La política está especializada en el robot `omx_follower` y consume tres flujos visuales de 480x640 píxeles (muñeca, lateral y superior) junto con un vector de estado de 6 dimensiones. Con 51.668.614 parámetros, es un modelo compacto que cabe holgadamente en GPUs de consumo y está pensado para inferencia en tiempo real a 30 FPS. Su relevancia radica en ser un ejemplo reproducible de entrenamiento ACT con LeRobot 0.5.2, útil para quienes quieren replicar o adaptar flujos de aprendizaje por imitación en robótica de bajo coste.
 
-Se trata de un artefacto de investigación de nicho, con cero descargas y cero likes en el momento de la consulta, sin resultados de evaluación publicados y sin especificación de tarea en el dataset. No debe confundirse con un modelo de propósito general: su ámbito es exclusivamente el control del robot concreto para el que fue entrenado.
+El entrenamiento se realizó sobre el dataset `ROA157/readorstop_hj`, compuesto por 90 episodios y 126.127 fotogramas a 30 FPS, durante 50.000 pasos con batch de 8 y learning rate de 1e-5. No se han publicado resultados de evaluación en banco real ni tasas de éxito, por lo que su rendimiento efectivo en el robot no está validado públicamente.
 
 ## Especificaciones tecnicas
 
@@ -15,86 +15,90 @@ Se trata de un artefacto de investigación de nicho, con cero descargas y cero l
 | Arquitectura | ACT (Action Chunking with Transformers), transformer con codificador visual y decodificador de acciones |
 | Parametros totales | 51.668.614 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada fija: estado de 6 dims + 3 imagenes de 3x480x640) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precision de entrenamiento) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible (política de imitación, no modelo de lenguaje; ventana de observación definida por la configuración ACT) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Entradas | `observation.state` (6,), `observation.images.wrist_cam` (3,480,640), `observation.images.side_cam` (3,480,640), `observation.images.top_cam` (3,480,640) |
-| Salidas | `action` (6,) |
-| Tipo de robot | `omx_follower` |
+| Tipo de robot | omx_follower |
+| Entradas | observation.state (6,), 3 cámaras 3x480x640 (wrist_cam, side_cam, top_cam) |
+| Salidas | action (6,) |
 | Libreria | lerobot 0.5.2 |
-| Tamano del repositorio | 0,2 GB |
+| Tamano del repo | 0.6 GB |
 
 ## Arquitectura y entrenamiento
 
-ACT es un método de aprendizaje por imitación presentado en el paper arXiv:2304.13705. La política combina un codificador visual (procesa tres cámaras RGB de 480x640) con un transformer que fusiona la observación visual y el estado propioceptivo de 6 dimensiones para predecir *chunks* de acciones, es decir, secuencias cortas de comandos en lugar de un único paso. Esta predicción por fragmentos reduce el error de acumulación y suele mejorar la tasa de éxito frente a políticas paso a paso. El modelo tiene 51.668.614 parámetros y se distribuye en safetensors.
+ACT es un método de aprendizaje por imitación basado en transformer que predice secuencias cortas de acciones (chunks) en lugar de una acción por paso, lo que reduce el error de acumulación y mejora la estabilidad del control. La arquitectura combina un codificador visual (procesa las tres cámaras de 480x640) con un codificador de estado y un decodificador transformer que emite los chunks de acción de 6 dimensiones. El modelo se entrenó con 50.000 pasos, batch size de 8, optimizador AdamW y learning rate de 1e-5, semilla 1000, sobre 90 episodios teleoperados (126.127 fotogramas a 30 FPS) del dataset `ROA157/readorstop_hj`.
 
-El entrenamiento se realizó con LeRobot 0.5.2 sobre el dataset `ROA157/readorstop_hj`: 50 episodios, 71.961 fotogramas a 30 FPS, con tres cámaras sincronizadas. La configuración reportada es de 5.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-05 y semilla 1000. No se documenta el número total de tokens ni composición del dataset, ni si hubo RLHF/DPO (no aplica en aprendizaje por imitación). El campo de tarea del dataset está vacío, por lo que no se especifica qué habilidad concreta aprende la política.
+No se documenta en la model card el número de tokens de entrenamiento (no aplica en el sentido de LLM), la composición detallada del dataset ni si hubo aumentos de datos o regularización específica. Tampoco se indica la configuración exacta del transformer (número de capas, dimensión de embeddings, número de cabezas) más allá del recuento total de parámetros. La innovación principal es el propio mecanismo de action chunking de ACT, que agrupa predicciones para suavizar el control y tolerar latencias de inferencia.
 
 ## Capacidades
 
-- Control visuomotor de un robot `omx_follower` a partir de tres cámaras y el estado articular de 6 dimensiones.
-- Predicción de *action chunks*: emite secuencias cortas de acciones de 6 dimensiones.
-- Aprendizaje por imitación a partir de demostraciones teleoperadas.
-- Ejecución en bucle cerrado mediante `lerobot-rollout` con estrategia base (sin grabación de episodios).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo *thinking*, visión general, audio ni otras capacidades fuera del control robótico.
+- Control robótico de manipulación por imitación: genera comandos de acción de 6 dimensiones para el robot `omx_follower`.
+- Percepción visual multimodal: integra tres cámaras simultáneas (muñeca, lateral y superior) a 480x640.
+- Fusión estado-visión: combina el estado articular de 6 dimensiones con las imágenes para producir acciones.
+- Predicción de chunks de acción: emite secuencias cortas de acciones, lo que mejora la estabilidad frente a predicciones paso a paso.
+- Ejecución en tiempo real: diseñado para inferencia a 30 FPS en el bucle de control del robot.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento simbólico.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión general, audio ni otras capacidades de modelos fundacionales.
 
 ## Casos de uso
 
-- **Automatización de una tarea de manipulación concreta**: replicar la habilidad aprendida del dataset (sin especificar) en el robot `omx_follower` con las mismas tres cámaras y la misma disposición física; es adecuado porque la política está entrenada exactamente para esa configuración.
-- **Prototipado rápido de políticas de imitación**: servir como punto de partida o referencia para equipos que quieran entrenar su propio modelo ACT con LeRobot, reutilizando el comando `lerobot-train` documentado.
-- **Investigación en aprendizaje por imitación**: analizar el comportamiento de ACT con 50 episodios y 5.000 pasos como caso de estudio de régimen de datos reducido.
-- **Validación de pipelines de despliegue LeRobot**: probar el flujo `lerobot-rollout` con `--strategy.type=base` y `--duration` para verificar la integración hardware-software antes de entrenar políticas propias.
-- **Reproducción de experimentos**: al fijar semilla (1000), learning rate (1e-05) y batch size (8), permite reproducir el entrenamiento sobre el dataset público `ROA157/readorstop_hj`.
-- **Docencia y demostraciones**: ejemplo mínimo (0,2 GB, 51,7 M de parámetros) para ilustrar el ciclo completo de teleoperación, grabación, entrenamiento y despliegue en robótica.
+- Manipulación pick-and-place en laboratorio: la política puede ejecutar tareas de recogida y colocación de objetos sobre el robot `omx_follower` usando las tres cámaras para localizar y agarrar piezas, aprovechando el chunking para suavizar el movimiento.
+- Investigación en aprendizaje por imitación: sirve como referencia reproducible para estudiar el efecto del número de episodios, la configuración de cámaras y el número de pasos de entrenamiento en el éxito de ACT.
+- Prototipado rápido de políticas con LeRobot: al estar integrado en LeRobot 0.5.2, permite lanzar `lerobot-rollout` y validar el pipeline completo de despliegue en un robot real en minutos.
+- Automatización de tareas de recogida en cinta o línea de montaje: con 90 episodios y 126.127 fotogramas, el modelo puede adaptarse a tareas repetitivas de recogida y traslado en entornos controlados.
+- Base para fine-tuning en tareas específicas: al ser un checkpoint ACT entrenado, puede servir de inicialización para reentrenar con nuevos datasets y robots de la misma familia.
+- Docencia y formación en robótica: útil como ejemplo práctico de entrenamiento y despliegue de políticas de imitación con hardware de bajo coste y GPUs de consumo.
+- Evaluación comparativa de métodos de imitación: permite comparar ACT frente a otros métodos (Diffusion Policy, VQ-BeT) sobre el mismo dataset y robot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: «No evaluation results have been provided for this policy yet». No hay tasas de éxito, número de ensayos ni métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación en robot real ni tasas de éxito.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible de forma oficial; por el tamaño del repositorio (0,2 GB) y los 51,7 M de parámetros, la inferencia cabe holgadamente en GPUs de consumo, aunque no se publica una cifra medida.
-- **GPU recomendadas**: no disponible; el comando de entrenamiento documentado usa `--policy.device=cuda`, sin especificar modelo de GPU.
-- **GPU de consumo**: previsiblemente compatible con tarjetas consumer por el reducido tamaño del modelo, si bien no hay confirmación oficial ni requisitos mínimos publicados.
-- **Opciones de despliegue**: LeRobot (`lerobot-rollout` para inferencia, `lerobot-train` para entrenamiento), con soporte de CUDA. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de política).
-- **Latencia y throughput**: no disponibles. La captura se realiza a 30 FPS con cámaras OpenCV de 640x480, pero no se reporta latencia de inferencia.
+- VRAM estimada para inferencia: el modelo tiene 51,7 M de parámetros; en fp32 ocupa aproximadamente 207 MB de pesos, y en fp16 unos 103 MB. Con activaciones y tres flujos de imagen de 480x640, el consumo total estimado se sitúa en torno a 1-2 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se recomiendan RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor margen y throughput.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 4 GB en adelante), siempre que se mantenga la latencia por debajo del periodo de control de 33 ms (30 FPS).
+- Opciones de despliegue: LeRobot (`lerobot-rollout`), PyTorch nativo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a políticas robóticas).
+- Latencia y throughput estimados: no disponibles; la model card no reporta tiempos de inferencia. El diseño apunta a 30 FPS, pero no se confirma empíricamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entradas | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ROA157/readorstop_hj_model` (ACT) | 51,7 M | Estado 6 dims + 3 imagenes 480x640 | Control `omx_follower` | Apache 2.0 | Hugging Face (0 descargas) |
-| Otras políticas ACT en LeRobot Hub | no disponible | no disponible | Manipulación genérica | variable | Hugging Face |
-| Políticas Diffusion Policy (LeRobot) | no disponible | no disponible | Manipulación genérica | variable | Hugging Face |
-| Políticas VLA tipo pi0 / OpenVLA | no disponible | no disponible | Manipulación generalista | variable | Hugging Face |
+| ROA157/readorstop_hj_model (ACT) | 51,7 M | Estado 6D + 3 cámaras 480x640 | Manipulación `omx_follower` | apache-2.0 | Hugging Face |
+| ACT original (Zhao et al., 2023) | no disponible | Estado + cámaras (configurable) | Manipulación ALOHA | no disponible | Paper + código |
+| Diffusion Policy (Chi et al., 2023) | no disponible | Estado + cámaras | Manipulación | no disponible | Paper + código |
+| VQ-BeT (Lee et al., 2024) | no disponible | Estado + cámaras | Manipulación | no disponible | Paper + código |
 
-No se dispone de datos comparativos de rendimiento entre este modelo y alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos métodos sobre el mismo dataset y robot, por lo que la comparación se limita a arquitectura, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- **Sin evaluación publicada**: no hay tasas de éxito ni validación en robot real; el rendimiento es desconocido.
-- **Tarea no especificada**: el campo `Task(s)` del dataset está vacío, por lo que no se sabe qué habilidad concreta ha aprendido la política.
-- **Acoplamiento al hardware**: entrenada para el robot `omx_follower` con tres cámaras concretas (`wrist_cam`, `side_cam`, `top_cam`); no es transferible a otra configuración sin reentrenamiento.
-- **Dataset reducido**: 50 episodios y 5.000 pasos de entrenamiento; riesgo de sobreajuste y baja generalización a posiciones, iluminación o distractores distintos.
-- **Sin capacidades de lenguaje**: no admite instrucciones en lenguaje natural, tool calling ni razonamiento; su uso está limitado al control motor.
-- **Riesgo de alucinación**: no aplica en el sentido de LLM, pero sí existe riesgo de acciones erróneas o inseguras en el robot; se recomienda supervisión y parada de emergencia.
-- **Licencia Apache 2.0**: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- **Fecha de creación futura** (2026-11-04) en los metadatos del Hub, lo que puede indicar un artefacto de prueba o un error de marcado temporal.
+- No hay resultados de evaluación publicados: se desconoce la tasa de éxito real en el robot `omx_follower` y en condiciones variables.
+- Especialización estrecha: entrenado únicamente para el robot `omx_follower` y el dataset `ROA157/readorstop_hj`; no generaliza a otros robots sin reentrenamiento.
+- Dataset pequeño: 90 episodios y 126.127 fotogramas son limitados para cubrir variaciones de iluminación, posiciones de objetos y distractores.
+- Tarea vacía: el campo `task` está vacío en la model card, lo que puede afectar a la reproducibilidad y a la evaluación.
+- Sesgos y alucinaciones: en el contexto de políticas de imitación, el riesgo se traduce en acciones erráticas o inseguras ante observaciones fuera de distribución.
+- Sin capacidades lingüísticas ni de razonamiento simbólico: no apto para tareas que requieran comprensión de instrucciones en lenguaje natural.
+- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene validar el comportamiento antes de desplegarlo en producción.
+- Dependencia de LeRobot 0.5.2: cambios de versión pueden romper la compatibilidad de carga y ejecución.
+- Sin información sobre cuantización: no se documentan formatos alternativos a safetensors para despliegue en hardware limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ROA157/readorstop_hj_model
 - Dataset de entrenamiento: https://huggingface.co/datasets/ROA157/readorstop_hj
-- Paper ACT: https://huggingface.co/papers/2304.13705
-- Guía ACT de LeRobot: https://huggingface.co/docs/lerobot/main/en/act
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=ROA157/readorstop_hj
+- Paper de ACT: https://huggingface.co/papers/2304.13705
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Guía de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
 - Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Flujo de aprendizaje por imitación: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=ROA157/readorstop_hj
+- Guía de grabación y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia/rollout: https://huggingface.co/docs/lerobot/main/en/inference

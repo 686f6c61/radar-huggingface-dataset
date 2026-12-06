@@ -2,83 +2,83 @@
 
 ## Resumen
 
-Arbora Qwen3-8B experts es un modelo drafter (borrador) para decodificación especulativa construido sobre Qwen3-8B. Lo publica el usuario anónimo `arbora-anon` como parte del lanzamiento de código del paper "Arbora: Unleashing the Parallelism of Block Diffusion Drafters in Speculative Decoding", actualmente en revisión anónima. No es un modelo generativo autónomo: es el componente que propone tokens candidatos que un modelo objetivo Qwen3-8B verifica después, de modo que se acelera la inferencia sin alterar la distribución de salida del modelo grande.
+Arbora Qwen3-8B Experts es un modelo drafter de decodificacion especulativa publicado por el usuario arbora-anon como parte del codigo asociado al paper "Arbora: Candidate-Aware Mixture of Speculators for Block Diffusion Drafters", actualmente en revision anonima. No es un modelo generativo autonomo, sino un componente auxiliar que se acopla a un modelo objetivo Qwen3-8B para acelerar la generacion mediante propuestas de tokens verificadas por el modelo grande. Se construye sobre el drafter congelado z-lab/Qwen3-8B-DFlash-b16 y le anade ocho expertos Arbora por capa, implementados como MLPs de un octavo de ancho, junto con un path scorer que sustituye al path selector original.
 
-El artefacto combina un drafter Qwen3-8B congelado con ocho expertos Arbora por capa, implementados como MLPs de un octavo de anchura. El checkpoint publicado corresponde al paso 11.000 de entrenamiento y pesa 3,6 GB, con 1.803.765.032 parámetros declarados en los safetensors. La innovación que persigue el proyecto es explotar el paralelismo de los drafters de difusión por bloques: en lugar de generar candidatos token a token, el drafter propone bloques completos que el verificador acepta o rechaza en paralelo.
+El checkpoint corresponde al paso 2.000 de entrenamiento y es el fichero que carga la fila "arbora" del repositorio de codigo. A pesar de que el nombre comercial hace referencia a Qwen3-8B, los pesos reales del repositorio suman 1.924.711.720 parametros (aproximadamente 1,92 mil millones) y ocupan 3,8 GB en safetensors, lo que refleja que se trata del drafter y no del modelo de 8B completo.
 
-Su relevancia es acotada pero técnica: se trata de un experimento de investigación sobre aceleración de inferencia, no de un modelo listo para producción. El interés está en que aplica la arquitectura de expertos Arbora sobre un drafter de tamaño relativamente grande (8B) para decodificación especulativa, un enfoque poco habitual frente a drafters pequeños tipo EAGLE o Medusa.
+Su relevancia es acotada pero tecnica: documenta una variante de mezcla de especuladores para drafters de difusion por bloques, un area activa en la optimizacion de inferencia de LLM. La licencia Apache 2.0 facilita su reutilizacion, aunque el uso esta ligado al pipeline de serving del repositorio Arbora.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con drafter Qwen3-8B congelado y ocho expertos Arbora (MLPs de un octavo de anchura) por capa; decodificación especulativa por difusión de bloques |
-| Parámetros totales | 1.803.765.032 (según safetensors) |
-| Parámetros activos | no disponible |
+| Arquitectura | Drafter de decodificacion especulativa (block diffusion) sobre Qwen3-8B-DFlash-b16, con ocho expertos Arbora por capa (MLPs de un octavo de ancho) y path scorer |
+| Parametros totales | 1.924.711.720 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (model.safetensors y config.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificación especulativa que parte de Qwen3-8B congelado y le añade ocho expertos Arbora por capa, cada uno implementado como un MLP de un octavo de anchura. El checkpoint publicado corresponde al paso 11.000 de entrenamiento. La propuesta central del paper es aprovechar el paralelismo de los drafters de difusión por bloques: el drafter genera propuestas por bloques que el modelo objetivo valida, en lugar de una propuesta estrictamente autorregresiva token a token.
+El modelo es un drafter de decodificacion especulativa basado en difusion por bloques, derivado del checkpoint z-lab/Qwen3-8B-DFlash-b16, que se mantiene congelado. Sobre esa base se incorporan ocho expertos Arbora por capa, cada uno implementado como un MLP de un octavo de ancho, lo que configura una mezcla de especuladores (mixture of speculators) orientada a candidatos. La variante publicada en este repositorio incluye un path scorer en lugar del path selector, es decir, puntua las rutas candidatas en vez de seleccionarlas discretamente. El checkpoint corresponde al paso 2.000 de entrenamiento.
 
-El entrenamiento se realizó sobre respuestas del propio modelo objetivo a una colección de prompts que no se ha publicado. El lanzamiento de código incluye la receta y los scripts que permiten reconstruir los datos de entrenamiento a partir de cualquier fichero de prompts, de modo que el procedimiento es reproducible aunque el dataset original no lo sea. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El entrenamiento se realizo sobre las propias respuestas del modelo objetivo, segun indica la model card, y el repositorio de codigo describe la receta y los scripts que construyen los datos de entrenamiento a partir de un fichero de prompts. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la innovacion de decodificacion especulativa mas alla de la mezcla de expertos y el path scorer.
 
 ## Capacidades
 
-- Decodificación especulativa por bloques: propone candidatos que un verificador Qwen3-8B acepta o rechaza, acelerando la inferencia del modelo objetivo.
-- Especialización por expertos: ocho MLPs Arbora por capa, cada uno de un octavo de anchura, sobre un backbone Qwen3-8B congelado.
-- Integración con el ecosistema Arbora: se carga con el nombre local `qwen3-8b-experts` dentro de `ARBORA_MODELS`.
-- No es un modelo de propósito general: no está pensado para generar texto de forma autónoma, sino como componente interno de un pipeline de inferencia.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de tokens candidatos para decodificacion especulativa: propone secuencias que el modelo objetivo Qwen3-8B verifica, acelerando la inferencia.
+- Mezcla de especuladores por capa: ocho expertos Arbora con MLPs de un octavo de ancho permiten especializacion por ruta de candidatos.
+- Puntuacion de rutas candidatas mediante path scorer, en sustitucion del path selector.
+- Integracion con el pipeline de serving del repositorio Arbora mediante `arbora/serving/serve.sh`.
+- No es un modelo conversacional autonomo: no genera respuestas finales por si mismo ni se documentan capacidades de tool calling, agentes, vision, audio o modo thinking.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Aceleración de inferencia de Qwen3-8B en producción: el drafter propone bloques de tokens que el modelo objetivo verifica, reduciendo el número de pasos autorregresivos necesarios para generar una respuesta.
-- Servicio de chat de alto throughput: al reducir el coste por token generado del modelo objetivo, permite atender más peticiones concurrentes con el mismo hardware, siempre que se integre con el runtime Arbora.
-- Investigación en decodificación especulativa: sirve como checkpoint de referencia para reproducir los experimentos del paper y comparar drafters de difusión por bloques frente a alternativas autorregresivas.
-- Evaluación de drafters de gran tamaño: al partir de un backbone de 8B, permite estudiar si un drafter grande compensa frente a drafters pequeños tipo EAGLE o Medusa en términos de tasa de aceptación.
-- Reconstrucción de pipelines de entrenamiento: los scripts del lanzamiento de código permiten regenerar datos de entrenamiento desde un fichero de prompts propio y entrenar variantes del drafter sobre dominios específicos.
-- Banco de pruebas para verificación de aceptación: útil para medir tasas de aceptación y ganancia de velocidad en distintas cargas de trabajo antes de adoptar la técnica en un sistema real.
+- Aceleracion de inferencia de Qwen3-8B: se carga como drafter en el pipeline Arbora para proponer tokens que el modelo objetivo valida, reduciendo el coste por token generado en despliegues de Qwen3-8B.
+- Investigacion en decodificacion especulativa: sirve como checkpoint de referencia del paso 2.000 para reproducir los experimentos del paper sobre mezclas de especuladores.
+- Evaluacion de path scorer frente a path selector: permite comparar ambas variantes de puntuacion de rutas dentro del mismo marco experimental.
+- Serving de bajo nivel en produccion: se integra con `DRAFT=<directorio> arbora/serving/serve.sh qwen3-8b arbora` para desplegar el drafter junto al modelo objetivo en entornos controlados por el equipo.
+- Generacion de datos de entrenamiento para drafters: los scripts del repositorio construyen datasets a partir de un fichero de prompts usando las respuestas del modelo objetivo, reutilizables para reentrenar variantes.
+- Reproducibilidad de resultados academicos: al ser un artefacto del codigo del paper, facilita la verificacion independiente de las cifras reportadas durante la revision anonima.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo pesa 3,6 GB en safetensors, pero el drafter opera junto al modelo objetivo Qwen3-8B, por lo que el consumo agregado debe contemplar ambos.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del checkpoint (3,6 GB) sugiere que podría caber en GPUs con 8 GB o más, pero no se confirma.
-- Opciones de despliegue: el modelo se integra mediante el código de Arbora (`ARBORA_MODELS`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: los pesos ocupan 3,8 GB en safetensors; en FP16 se situarian en torno a 3,8-4 GB, y con cuantizacion de 8 bits en aproximadamente 2 GB (estimacion a partir del numero de parametros, no confirmada por el autor).
+- El drafter debe convivir con el modelo objetivo Qwen3-8B, que anade su propio consumo de VRAM; el requisito total depende del despliegue del objetivo.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del drafter, cabria en GPU de consumo, pero la viabilidad depende del modelo objetivo y del pipeline Arbora.
+- Opciones de despliegue: el autor solo documenta el script `arbora/serving/serve.sh` del repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arbora Qwen3-8B experts | 1.803.765.032 | no disponible | Drafter de difusión por bloques con expertos Arbora sobre Qwen3-8B | Apache 2.0 | Hugging Face |
-| EAGLE (drafters) | no disponible | no disponible | Decodificación especulativa autorregresiva con cabezas de borrador | no disponible | Repos de investigación |
-| Medusa | no disponible | no disponible | Cabezas de decodificación múltiple sobre modelo congelado | no disponible | Repos de investigación |
+| arbora-qwen3-8b-experts | 1.924.711.720 | no disponible | Drafter especulativo con ocho expertos y path scorer | Apache 2.0 | Hugging Face (92 descargas) |
+| z-lab/Qwen3-8B-DFlash-b16 | no disponible | no disponible | Drafter base congelado sobre el que se construye | no disponible | Hugging Face (modelo base) |
+| Qwen3-8B (objetivo) | 8B (aproximado) | no disponible | Modelo generativo objetivo | no disponible | Hugging Face |
 
-La comparación directa con EAGLE o Medusa no puede cuantificarse con los datos disponibles; se incluyen como referencias conceptuales de la misma categoría (aceleración de inferencia mediante drafters), sin cifras de rendimiento.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el runtime Arbora y un verificador Qwen3-8B; no puede usarse como modelo de chat por sí solo.
-- Dataset de entrenamiento no publicado: solo se liberan la receta y los scripts de reconstrucción, lo que limita la auditabilidad de los datos.
-- Estado de revisión: el paper asociado está en revisión anónima, por lo que los resultados pueden cambiar.
-- Sin datos de benchmarks, contexto, idiomas ni cuantización: no es posible estimar su rendimiento real ni su compatibilidad con stacks estándar.
-- Riesgo de alucinación y sesgos: no evaluables con la información disponible; al depender de Qwen3-8B, hereda en última instancia las características del modelo objetivo.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse los avisos de terceros recogidos en `NOTICE`.
-- Adopción en producción desaconsejada sin validación previa: cero descargas y cero likes en el momento de la consulta indican ausencia de validación comunitaria.
+- No es un modelo generativo autonomo: requiere el modelo objetivo Qwen3-8B y el pipeline Arbora para funcionar; cargarlo de forma aislada no produce respuestas utiles.
+- El checkpoint corresponde al paso 2.000 de entrenamiento; no se documenta si es el mejor checkpoint ni su curva de convergencia.
+- La model card no especifica idiomas, contexto, cuantizaciones soportadas ni datos de sesgo o alucinacion; estas carencias impiden evaluar su robustez en produccion.
+- El paper asociado esta en revision anonima, por lo que los resultados y la metodologia no han sido validados por pares de forma publica.
+- El uso esta ligado al repositorio de codigo del autor; la integracion con otros motores de serving no esta documentada.
+- Aunque la licencia es Apache 2.0, deben revisarse los avisos de terceros en el fichero NOTICE del repositorio antes de un uso comercial.
+- Los resultados de la busqueda web sobre "Arbora" corresponden a empresas de paisajismo, hosteleria e inmobiliaria sin relacion con el modelo; no deben tomarse como informacion del proyecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arbora-anon/arbora-qwen3-8b-experts
-- Código y instrucciones del paper: https://anonymous.4open.science/r/arbora-7ABE
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Hugging Face: https://huggingface.co/arbora-anon/arbora-qwen3-8b-experts
+- Codigo e instrucciones del paper: https://anonymous.4open.science/r/arbora-7ABE
+- Modelo base: https://huggingface.co/z-lab/Qwen3-8B-DFlash-b16

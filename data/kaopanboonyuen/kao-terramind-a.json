@@ -55,32 +55,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "OpenAI · GitHub",
-      "url": "https://github.com/openai/",
-      "snippet": "OpenAI has 276 repositories available. Follow their code on GitHub."
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "mIoU (%)",
+      "value": 40.81
     },
     {
-      "title": "chat-gpt · GitHub Topics · GitHub",
-      "url": "https://github.com/topics/chat-gpt",
-      "snippet": "Apr 28, 2026 · GitHub is where people build software. More than 150 million people use GitHub to discover, fork, and contribute to …"
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Overall Accuracy (%)",
+      "value": 78.61
     },
     {
-      "title": "不是说chat gpt是免费的吗，怎么只能免费问一次? - 知乎",
-      "url": "https://www.zhihu.com/question/606750758",
-      "snippet": "后来自己注册gpt账号，能免费使用GPT-3.5，每月20刀的Gpt-4还是不大舍得去搞，3.5基本也够用了，搭配chatpdf等其他AI工具，用 …"
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro F1 (%)",
+      "value": 52.48
     },
     {
-      "title": "Chat GPT Tiếng Việt: Cài đặt và mẹo đặt câu lệnh mới nhất",
-      "url": "https://cellphones.com.vn/sforum/cach-dung-chat-gpt-tieng-viet",
-      "snippet": "Jul 10, 2026 · Hướng dẫn cách sử dụng Chat GPT Tiếng Việt hiệu quả để đặt câu hỏi, viết nội dung, học tập, dịch thuật và xử lý …"
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro Precision (%)",
+      "value": 50.59
     },
     {
-      "title": "Bảng giá ChatGPT mới nhất 2026 | Cách mua gói ưu đãi",
-      "url": "https://cellphones.com.vn/sforum/bang-gia-chatgpt",
-      "snippet": "Mar 26, 2026 · Bảng giá ChatGPT mới nhất 2026, và hướng dẫn cách mua ChatGPT giá rẻ hay miễn phí, các gói sử dụng được bao …"
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro Recall (%)",
+      "value": 55.78
     }
-  ]
+  ],
+  "sources": []
 }

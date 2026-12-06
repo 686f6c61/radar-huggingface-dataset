@@ -2,88 +2,108 @@
 
 ## Resumen
 
-DuplexCascade-PT-BR-V0 es un modelo de lenguaje conversacional fine-tuneado sobre Qwen/Qwen3-4B-Instruct-2507 mediante QLoRA, especializado en diálogo hablado full-duplex en portugués de Brasil (pt-BR). Forma parte de un fork del proyecto DuplexCascade de sbintuitions, que implementa un pipeline en cascada ASR-LLM-TTS sin detección de actividad de voz (VAD), donde un único LLM gestiona el flujo conversacional emitiendo tokens especiales que controlan turnos, interrupciones, backchannels y pausas de pensamiento.
+DuplexCascade-PT-BR-V0 es un ajuste fino por QLoRA del modelo denso Qwen3-4B-Instruct-2507, desarrollado por el usuario lumierenoir, orientado a diálogo hablado en portugués de Brasil (pt-BR) dentro de una arquitectura de cascada ASR-LLM-TTS sin detección de actividad de voz (VAD). El modelo no procesa audio directamente: actúa como el componente lingüístico que decide cuándo hablar, cuándo callar, cuándo interrumpir y cuándo emitir retroalimentación conversacional, mediante tokens especiales que codifican el estado del turno de palabra. Resuelve el problema de la gestión de turnos en diálogo full-duplex, donde los sistemas clásicos dependen de VAD y de reglas rígidas de alternancia.
 
-El modelo está entrenado con el objetivo de entropía cruzada ponderada y enmascarada descrito en el paper de DuplexCascade (§4.1), calculando la pérdida únicamente sobre los micro-turnos del sistema. Con 4.410 millones de parámetros y una ventana de contexto de 2048 tokens, este modelo resuelve el problema de la interacción hablada natural sin depender de un VAD externo, permitiendo que el propio LLM negocie el ritmo de la conversación en tiempo real.
+El modelo tiene 4.410.093.056 parámetros (aproximadamente 4,4 mil millones), arquitectura transformer densa heredada de Qwen3, contexto de entrenamiento de 2048 tokens y licencia MIT. Se distribuye como adaptador PEFT (LoRA) y como cuantización GGUF q4_k_m para llama.cpp. El repositorio incluye además un segundo modelo, DuplexCascade-Distill, que aplica un objetivo de autodestilización para mitigar el olvido catastrófico observado en el ajuste supervisado directo.
 
-Su relevancia actual radica en que combina la inteligencia de un LLM de texto (Qwen3-4B) con la capacidad de gestionar diálogo hablado simultáneo, algo que tradicionalmente requería sistemas de detección de voz separados. Está disponible en formato safetensors (modelo fusionado bf16 y adaptador QLoRA) y GGUF cuantizado q4_k_m para inferencia con llama.cpp.
+Su relevancia actual radica en que documenta de forma explícita el compromiso entre aprender un protocolo conversacional nuevo y conservar las capacidades generales del modelo base: el baseline V0 alcanza un 98,0 % de precisión en etiquetas de turno pero cae al 55,6 % en function calling y al 41,7 % en seguimiento de instrucciones generales en pt-BR. Es, por tanto, un caso de estudio reproducible sobre olvido catastrófico en SFT fuera de política aplicado a voz conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B-Instruct-2507) con adaptador QLoRA |
+| Arquitectura | Transformer denso (Qwen3), ajuste QLoRA sobre Qwen/Qwen3-4B-Instruct-2507 |
 | Parametros totales | 4.410.093.056 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | GGUF q4_k_m, bf16 (modelo fusionado), NF4 (adaptador QLoRA) |
-| Idiomas soportados | Portugues de Brasil (pt-BR) principalmente; otros idiomas degradan |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens (contexto de entrenamiento, formato ChatML) |
+| Tipos de cuantizacion | GGUF q4_k_m publicado; adaptador LoRA en precision original; cuantizacion 4-bit NF4 usada durante el entrenamiento |
+| Idiomas soportados | Portugues de Brasil (pt-BR); el modelo base soporta multilingue, pero el ajuste esta especializado en pt |
 | Licencia | MIT |
-| Formato de pesos | safetensors (modelo fusionado y adaptador), GGUF |
+| Formato de pesos | safetensors (adaptador LoRA), GGUF (q4_k_m), training_args.bin |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Metodo de ajuste | QLoRA 4-bit NF4, r=16, alpha=16, dropout 0, modulos lineales q/k/v/o/gate/up/down, modules_to_save embed_tokens y lm_head |
+| Tamano del repositorio | 34,3 GB |
+| Descargas | 62 |
+| Fecha de creacion | 2026-08-18 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parámetros aproximadamente, y se le aplica un fine-tune con QLoRA en 4 bits NF4 con rango r=16, alpha=16 y dropout 0, sobre todos los módulos lineales (q/k/v/o/gate/up/down). Además se incluyen `modules_to_save=["embed_tokens", "lm_head"]` para entrenar las embeddings de los tokens especiales nuevos. El entrenamiento utiliza un objetivo de entropía cruzada ponderada y enmascarada, donde la pérdida solo se calcula sobre los micro-turnos del sistema, con pesos específicos por token: `<|user finish speaking|>` ×10, `<|user interruption|>` ×5, `<|system backchannel|>` ×3, `<|user backchannel|>` ×2, y `<|user is speaking|>`/`<|user is thinking|>` ×1.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4,4 mil millones de parámetros. Sobre él se aplica un adaptador QLoRA de rango 16 y alpha 16 con dropout 0, cuantizando la base a 4 bits NF4 y entrenando todos los módulos lineales de atención y MLP. Se incluyen embed_tokens y lm_head en modules_to_save para que los embeddings de los nuevos tokens especiales se entrenen de verdad en lugar de quedar congelados. El entrenamiento se ejecutó con Unsloth, PEFT y TRL sobre una GPU de 16 GB, en dos etapas: un ajuste inicial de unas 2000 iteraciones y una continuación de unas 1000 iteraciones partiendo del modelo ya fusionado, con una mezcla de respuestas cortas y largas.
 
-Los datos de entrenamiento son diálogos sintéticos en pt-BR generados con Gemma 4 E4B mediante llama.cpp, convertidos a micro-turnos duplex con interrupciones, backchannels y pausas de pensamiento probabilísticas, y longitudes de chunk del sistema variables entre 10 y 48 tokens. El entrenamiento se realizó en dos etapas: un fine-tune inicial de aproximadamente 2000 pasos seguido de un fine-tune de continuación de unos 1000 pasos partiendo del modelo fusionado, sobre una mezcla de respuestas cortas y largas. Se usó el stack de Unsloth, PEFT y Hugging Face TRL en una GPU de 16 GB.
+La innovación central es el protocolo de micro-turnos supervisados con tokens especiales: user is speaking, user finish speaking, no voice, user is thinking, user interruption, user backchannel y system backchannel. La pérdida se calcula únicamente sobre los micro-turnos del sistema y cada token especial lleva un peso específico de tarea (fin de habla del usuario x10, interrupción x5, backchannel del sistema x3, backchannel del usuario x2, habla y pensamiento del usuario x1), según la sección 4.1 del paper de DuplexCascade. Los datos son diálogos sintéticos en pt-BR generados con Gemma 4 E4B mediante llama.cpp, convertidos a micro-turnos con interrupciones, backchannels y pausas de pensamiento probabilísticas, y longitudes de fragmento del sistema variables entre 10 y 48 tokens. El repositorio incluye además DuplexCascade-Distill, entrenado con un objetivo de autodestilización (SDFT, arXiv:2601.19897) en el que el contenido del asistente lo genera el modelo base congelado bajo un disparador de duplex, con un término KL sobre prompts de anclaje de capacidades (function calling, QA general, razonamiento) para evitar la regresión.
 
 ## Capacidades
 
-- Generación de diálogo hablado full-duplex: el modelo emite tokens especiales que controlan el flujo conversacional en tiempo real, sin necesidad de VAD externo.
-- Gestión de turnos: decide cuándo empezar a hablar, cuándo interrumpir y cuándo emitir backchannels (por ejemplo, "uhum", "tá", "entendi").
-- Manejo de interrupciones del usuario: detecta y responde a interrupciones mediante el token `<|user interruption|>`.
-- Pausas de pensamiento: puede indicar silencios o pausas naturales con `<|no voice|>` y `<|user is thinking|>`.
-- Capacidades lingüísticas del modelo base: al estar basado en Qwen3-4B-Instruct, conserva razonamiento, generación de texto y comprensión en múltiples idiomas, aunque el fine-tune degrada el rendimiento fuera del portugués brasileño.
-- Integración en pipeline de voz: diseñado para funcionar con ASR (faster-whisper) y TTS (pocket-tts) en una arquitectura en cascada.
+- Gestión de turnos de palabra en tiempo real sin VAD: emite tokens que indican que el usuario habla, ha terminado, piensa o interrumpe.
+- Emisión de backchannels del sistema ("uhum", "tá", "entendi") durante turnos del usuario, y reconocimiento de los del usuario.
+- Manejo de interrupciones del usuario con peso de pérdida específico, lo que permite solapamiento controlado en la conversación.
+- Pausas de pensamiento explícitas antes de responder, útiles para respuestas que requieren planificación.
+- Generación de texto conversacional en portugués de Brasil, con respuestas cortas y largas según la mezcla de entrenamiento.
+- Conservación parcial de function calling y QA general en el modelo Distill; en el baseline V0 estas capacidades están degradadas.
+- Integración en cascada ASR-LLM-TTS: el modelo consume transcripciones de faster-whisper y produce texto para pocket-tts.
+- Soporte de plantilla de chat ChatML y de plantilla Jinja para llama.cpp.
+- No dispone de visión ni audio nativo: es exclusivamente un componente de texto dentro de la cascada.
 
 ## Casos de uso
 
-- Asistentes de voz en portugués brasileño: el modelo puede gestionar conversaciones habladas naturales con interrupciones y solapamientos, ideal para asistentes personales o de atención al cliente que necesitan responder sin esperar a que el usuario termine de hablar.
-- Sistemas de atención al cliente telefónica: al no depender de VAD, el modelo puede manejar llamadas donde el usuario interrumpe o hace backchannels, mejorando la fluidez de la interacción.
-- Demostraciones de investigación en diálogo hablado: sirve como referencia para estudiar la optimización de micro-turnos y la gestión de turnos sin VAD en pipelines en cascada.
-- Prototipos de interfaces conversacionales por voz: desarrolladores pueden integrarlo con llama.cpp y un frontend web para crear demos de speech-to-speech en tiempo real.
-- Entrenamiento y evaluación de modelos de diálogo: el dataset sintético y los builders incluidos en el repositorio permiten generar más datos de micro-turnos duplex para otros experimentos.
-- Aplicaciones educativas de práctica de conversación en pt-BR: el modelo puede simular un interlocutor que interrumpe, hace pausas y emite backchannels, útil para practicar fluidez oral.
+- Atención al cliente telefónica en pt-BR: el modelo gestiona diálogos multi-turno con interrupciones y backchannels, de modo que el cliente puede cortar al agente sin que el sistema pierda el hilo, algo que un pipeline con VAD y turnos fijos no resuelve bien.
+- Asistentes de voz para reservas y trámites: con contexto de 2048 tokens puede mantener el estado de una reserva (fecha, hora, número de personas) a lo largo de varios micro-turnos y emitir pausas de pensamiento mientras consulta un backend.
+- Pruebas de regresión de sistemas conversacionales: el par V0/Distill permite medir cuánto se degrada el function calling al aprender un protocolo nuevo, útil como banco de pruebas para técnicas de mitigación del olvido catastrófico.
+- Investigación en diálogo full-duplex: reproducible con una GPU de 16 GB y llama.cpp, sirve para experimentar con pesos de pérdida por token y con esquemas de interrupción probabilística.
+- Integración en centralitas y IVR con latencia baja: la cuantización q4_k_m y llama-server permiten desplegar el modelo en hardware modesto, con la cascada completa orquestada por run_services.sh.
+- Evaluación de autodestilización sin RL: el modelo Distill ejemplifica un objetivo SDFT adaptado sin rollouts on-policy, aplicable a otros dominios donde el SFT directo degrada capacidades.
+- Demostraciones web de voz a voz: la pila llama.cpp + faster-whisper + pocket-tts + interfaz web sirve para prototipos de asistentes hablados en portugués brasileño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la precisión factual y la coherencia a largo plazo son secundarias frente al comportamiento de gestión de turnos, por lo que no se proporcionan métricas estándar como MMLU, HumanEval o GSM8K.
+Los únicos datos publicados en la información disponible son los del baseline V0 y la comparación cualitativa con el modelo Distill:
+
+| Metrica | DuplexCascade-PT-BR-V0 (SFT) | Observacion |
+|---|---|---|
+| Precision de etiquetas de turno (tag accuracy) | 98,0 % | Protocolo duplex aprendido correctamente |
+| Function calling | 55,6 % | Colapso por olvido catastrofico |
+| Seguimiento de instrucciones generales en pt-BR | 41,7 % | Regresion severa frente al modelo base |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Tampoco se proporcionan cifras concretas del modelo DuplexCascade-Distill, solo la indicacion de que evita la regresion de capacidades del SFT directo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo fusionado en bf16 requiere aproximadamente 8,8 GB de VRAM (4,41B parámetros × 2 bytes). Con cuantización GGUF q4_k_m, el requisito baja a unos 2,5-3 GB.
-- GPU recomendadas: una GPU de 16 GB (como RTX 4080 o RTX 4090) es suficiente para el fine-tune; para inferencia, cualquier GPU con al menos 4 GB de VRAM puede ejecutar la versión cuantizada.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs consumer como RTX 3060 (12 GB), RTX 4060 (8 GB) o superiores con la cuantización GGUF.
-- Opciones de despliegue: llama.cpp (recomendado, con `llama-server` y la bandera `-sp` para emisión de tokens especiales), Transformers + PEFT para el adaptador, y el stack completo con faster-whisper y pocket-tts orquestado por `run_services.sh`.
-- Latencia y throughput: no disponible; la latencia end-to-end está dominada por los backends ASR y TTS, no por el LLM en sí.
+- Inferencia en q4_k_m: aproximadamente 2,5-3 GB de VRAM o memoria unificada para los pesos cuantizados, más overhead de contexto de 2048 tokens; cabe holgadamente en GPUs de consumo de 8 GB.
+- Inferencia en bf16 con el adaptador fusionado: en torno a 9 GB de VRAM para pesos, más KV cache; requiere GPU de 12-16 GB.
+- Entrenamiento documentado: GPU de 16 GB con QLoRA 4-bit NF4, r=16, sobre todos los módulos lineales.
+- GPUs recomendadas: RTX 4090, RTX 4080, A100 o H100 para entrenamiento y despliegue a mayor throughput; RTX 3060 12 GB o RTX 4060 Ti 16 GB suficientes para inferencia cuantizada.
+- Despliegue: llama.cpp con llama-server es la vía recomendada, obligatoriamente con el flag -sp para no descartar los tokens especiales; también Transformers + PEFT para el adaptador. Existe un Modelfile de Ollama para el modelo Distill.
+- Latencia y throughput: no disponibles en la información proporcionada. La latencia de la cascada completa dependerá además de faster-whisper y pocket-tts.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| DuplexCascade-PT-BR-V0 | 4,41B | 2048 | Diálogo hablado full-duplex en pt-BR | MIT |
-| Qwen3-4B-Instruct-2507 (base) | 4,41B | 2048 (originalmente más, pero el fine-tune lo reduce) | LLM de propósito general | Apache 2.0 (Qwen) |
-| DuplexCascade original (sbintuitions) | no disponible | no disponible | Diálogo hablado full-duplex multilingüe | MIT |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DuplexCascade-PT-BR-V0 | 4,41 B (denso) | 2048 | Dialogo full-duplex pt-BR con tokens de turno | MIT | Hugging Face, GGUF y LoRA |
+| Qwen/Qwen3-4B-Instruct-2507 | ~4 B (denso) | no disponible en la informacion | Instrucciones generales multilingue | no disponible en la informacion | Hugging Face |
+| DuplexCascade-Distill | 4,41 B (denso) | 2048 | Mismo protocolo duplex con autodestilizacion | MIT | Mismo repositorio, GGUF y LoRA |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos. La comparación principal es con el modelo base Qwen3-4B-Instruct, del cual hereda la arquitectura pero con un fine-tune específico para diálogo hablado en portugués brasileño.
+La comparación relevante es interna: el baseline V0 aprende el protocolo de turnos pero pierde function calling e instrucciones generales, mientras que Distill persigue el mismo protocolo conservando capacidades mediante el término KL sobre prompts de anclaje. No se dispone de datos de benchmarks frente a otros modelos de diálogo full-duplex en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sintéticos en portugués brasileño: la precisión factual y la coherencia a largo plazo son limitadas; el modelo prioriza el comportamiento de turnos sobre la veracidad.
-- Degradación en otros idiomas: el fine-tune está orientado a pt-BR; usarlo en otros idiomas produce resultados deficientes.
-- Riesgo de alucinación: al ser un modelo pequeño (4B) y entrenado con datos sintéticos, puede generar información incorrecta o inventada.
-- Contexto limitado a 2048 tokens: no apto para tareas que requieran contexto largo.
-- Dependencia del pipeline en cascada: el rendimiento end-to-end depende de la calidad del ASR y TTS; el LLM por sí solo no procesa audio.
-- Requiere la bandera `-sp` en llama.cpp: sin ella, los tokens especiales de duplex se eliminan silenciosamente de las completions, rompiendo la funcionalidad.
-- Licencia MIT: permite uso comercial, pero los datos de entrenamiento generados con Gemma (modelo abierto) y Common Voice (CC0) son distribuibles; verificar las licencias de los componentes del pipeline (Whisper MIT, pocket-tts CC BY 4.0).
+- Olvido catastrófico documentado en el baseline V0: function calling al 55,6 % y seguimiento de instrucciones en pt-BR al 41,7 %, lo que lo hace inadecuado para producción generalista sin usar la variante Distill o sin ajuste adicional.
+- Contexto limitado a 2048 tokens, insuficiente para conversaciones muy largas o documentos extensos.
+- Especialización casi exclusiva en portugués de Brasil; el rendimiento en otras variantes del portugués o en otros idiomas no está evaluado.
+- Dependencia crítica del flag -sp en llama.cpp: sin él los tokens especiales se descartan silenciosamente y el protocolo duplex deja de funcionar.
+- Datos de entrenamiento sintéticos generados con Gemma 4 E4B, lo que puede introducir sesgos y artefactos del generador en el estilo y el contenido de las respuestas.
+- Riesgo de alucinación inherente al modelo base, no evaluado específicamente en este ajuste.
+- No procesa audio: requiere una cascada ASR y TTS externa, con la latencia acumulada que ello implica.
+- Licencia MIT permite uso comercial, pero el modelo base Qwen3 debe verificarse por separado; la información disponible no detalla sus términos.
+- El repositorio ocupa 34,3 GB e incluye datos de entrenamiento y estados reanudables, lo que complica su distribución en entornos con ancho de banda limitado.
+- Modelo con 62 descargas y 0 likes: ecosistema mínimo, sin validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lumierenoir/DuplexCascade-PT-BR-V0
-- Paper DuplexCascade (arXiv): https://arxiv.org/abs/2603.09180
-- Paper DuplexCascade (HTML): https://arxiv.org/html/2603.09180v1
-- Repositorio DuplexCascade original (sbintuitions): https://github.com/sbintuitions/DuplexCascade
-- Código del modelo (model.py): https://github.com/sbintuitions/DuplexCascade/blob/main/model.py
-- README de DuplexCascade: https://github.com/sbintuitions/DuplexCascade/blob/main/README.md
-- Página del paper en Hugging Face: https://huggingface.co/papers/2603.09180
-- Proyecto fuente del fork (felipepenhorate/custom-duplex-cascade-pt-br): https://github.com/felipepenhorate/custom-duplex-cascade-pt-br
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Paper de autodestilización SDFT: https://arxiv.org/abs/2601.19897
+- Repositorio fuente del proyecto: https://github.com/felipepenhorate/custom-duplex-cascade-pt-br
+- Codigo de entrenamiento SFT: https://github.com/felipepenhorate/custom-duplex-cascade-pt-br/tree/main/sft
+- Codigo de entrenamiento Distill: https://github.com/felipepenhorate/custom-duplex-cascade-pt-br/tree/main/distill
+- Fork de DuplexCascade: https://github.com/sbintuitions/DuplexCascade

@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lidl autour de moi – adresses, horaires et itinéraire",
-      "url": "https://storelocatortool.com/v3/fr/recherche.php?enseigne=lidl&pays=france",
-      "snippet": "Trouvez le magasin Lidl le plus proche de chez vous : saisissez une ville ou utilisez votre position. Pour chaque adresse, nous …"
-    }
-  ]
+  "sources": []
 }

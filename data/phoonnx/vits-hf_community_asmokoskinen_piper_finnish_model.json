@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 94,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,5 +41,16 @@
   "renamed_to": "Phoonnx/vits-fi_fi-asmo-espeak",
   "renamed_at": "2026-11-17T04:03:41.326Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Felicia Hale - Real Estate Land Use Professional at Southwest Florida ...",
+      "url": "https://www.linkedin.com/in/felicia-hale-7bb1ab12a",
+      "snippet": "View Felicia Hale’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Felicia Hess - Professional Match Evaluator at National ... - LinkedIn",
+      "url": "https://www.linkedin.com/in/feliciahess",
+      "snippet": "View Felicia Hess’ profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
 }

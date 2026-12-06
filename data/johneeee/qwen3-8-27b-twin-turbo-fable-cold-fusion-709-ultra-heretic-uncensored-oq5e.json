@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 96,
+  "downloads_30d": 90,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hyperliquid",
-      "url": "https://app.hyperliquid.xyz/",
-      "snippet": "Trade crypto, commodities, indices, and more on Hyperliquid: 300+ perpetual and spot markets, fully onchain, non-custodial, 24/7."
-    },
-    {
-      "title": "Hyperliquid — Onchain Perpetual DEX for European Traders",
-      "url": "https://v3-hyperliquid.at/",
-      "snippet": "Hyperliquid is a purpose-built layer-one blockchain that reached mainnet ahead of the HYPE community airdrop in November 2024. …"
-    },
-    {
-      "title": "Hyper Foundation",
-      "url": "https://hyperfoundation.org/",
-      "snippet": "Hyperliquid is the blockchain to house all finance. Build projects, create value, and exchange assets on the same chain."
-    },
-    {
-      "title": "Hyperliquid – Infrastructure to House All Finance",
-      "url": "https://hyperliquid.xyz/",
-      "snippet": "Hyperliquid is best known for perpetual futures and spot trading of crypto, equities, commodities, FX, and more. Users can also …"
-    },
-    {
-      "title": "Hyperliquid price today, HYPE to USD live price, marketcap and chart ...",
-      "url": "https://coinmarketcap.com/currencies/hyperliquid/",
-      "snippet": "Mar 13, 2026 · Hyperliquid is best known for perpetual futures and spot trading of crypto, equities, commodities, FX, and more. Users …"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "Neural-Labs",
   "url": "https://huggingface.co/Neural-Labs/Durox-1.0",
   "created_at": "2026-12-05T10:32:14.000Z",
-  "updated_at": "2026-12-05T10:43:24.000Z",
+  "updated_at": "2026-12-05T21:48:23.000Z",
   "license": "creativeml-openrail-m",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "diffusers",
+    "safetensors",
     "durox",
     "text-to-video",
     "animatediff",
@@ -30,12 +31,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 56784673,
-  "storage_human": "57 MB",
+  "storage_bytes": 964837778,
+  "storage_human": "965 MB",
   "context_length": null,
   "base_model": "emilianJR/epiCRealism, ByteDance/AnimateDiff-Lightning",
   "formats": [
-    "diffusers"
+    "diffusers",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

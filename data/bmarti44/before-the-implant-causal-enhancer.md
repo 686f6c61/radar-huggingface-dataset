@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Before the Implant es un modelo neuronal de mejora de voz (speech enhancement) diseñado específicamente para el contexto de usuarios de implante coclear. Lo desarrolla Brian Martin (bmarti44) en el marco de un hackathon de Meta centrado en personas sordas y con discapacidad auditiva, y su objetivo es limpiar una señal de voz ruidosa antes de que llegue al procesador de sonido de un implante. El modelo aborda el escenario más difícil para estos usuarios: aislar una voz objetivo dentro de una sala con múltiples conversaciones simultáneas.
+Before the Implant es un modelo de mejora de voz (speech enhancement) de dominio público, desarrollado por el autor de Hugging Face bmarti44 en el contexto del proyecto "Before the Implant". Se trata de una red neuronal convolucional de tipo Conv-TasNet estrictamente causal que recibe una forma de onda ruidosa a 16 kHz y devuelve una versión limpia de la misma, sin mirar nunca hacia delante en el tiempo. El objetivo declarado es mejorar la inteligibilidad de la voz antes de que la señal llegue al procesador de sonido de un implante coclear, un escenario en el que los usuarios suelen oír bien en silencio pero tienen dificultades con ruido de fondo y múltiples interlocutores.
 
-Técnicamente es una red convolucional de tipo Conv-TasNet estrictamente causal (`CausalTasNetEnh`) que opera directamente sobre la forma de onda a 16 kHz mono, sin mirar hacia adelante en el tiempo. Con solo 602.510 parámetros y una latencia algorítmica de 5,88 ms, está pensada para un despliegue de bajísimo coste computacional, muy alejado de los grandes modelos generativos.
+Con solo 602.510 parámetros, el modelo es extremadamente ligero y está pensado para despliegue de baja latencia. Declara una latencia algorítmica de 5,88 ms sin contar el cómputo y cero lookahead, lo que lo hace apto para procesamiento en tiempo real en dispositivos con recursos limitados. La arquitectura es una variante de Conv-TasNet causal (`CausalTasNetEnh`) que opera directamente sobre la forma de onda, sin extracción de características espectrales previa.
 
-Su relevancia es doble: por un lado, demuestra que un modelo minúsculo puede aportar mejoras medibles en métricas de separación (SI-SDR) y de inteligibilidad (STOI) en mezclas sintéticas; por otro, es un ejemplo de investigación aplicada honesta, con una model card que explicita con claridad que no ha sido probado con oyentes reales ni con ningún implante.
+El modelo se publica bajo licencia MIT, con pesos en safetensors y código PyTorch. La model card incluye una fe de erratas relevante: los pesos por defecto y el seed 19 invierten la polaridad de la onda y añaden un offset de continua, lo que afecta a la reproducción y mezcla de la señal aunque no a las métricas de evaluación publicadas. El autor aún no ha publicado una corrección en código, pero documenta un parche de post-procesado verificado.
 
 ## Especificaciones técnicas
 
@@ -15,93 +15,84 @@ Su relevancia es doble: por un lado, demuestra que un modelo minúsculo puede ap
 | Arquitectura | Conv-TasNet causal (`CausalTasNetEnh`), dominio de forma de onda |
 | Parámetros totales | 602.510 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por muestras, sin ventana de contexto definida) |
+| Longitud de contexto | no aplica; procesamiento por muestras con retardo fijo de 63 muestras |
 | Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (entrenado con LibriSpeech) |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (PyTorch) |
-| Frecuencia de muestreo | 16 kHz mono |
-| Latencia algorítmica | 5,88 ms (sin contar cómputo), retardo de 63 muestras |
-| Lookahead | cero (estrictamente causal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un enhancer de forma de onda de estilo Conv-TasNet con restricción causal estricta: no utiliza información futura en ningún punto del cómputo. La salida está desplazada 63 muestras respecto a la entrada (`out[63 + n]` estima la señal limpia en `[n]`), lo que se traduce en los 5,88 ms de latencia algorítmica. El autor verifica la causalidad mediante una prueba de invariancia a sufijos en `model_causal.py`. La API de alto nivel (`enhance.py`) escala el fichero a RMS 0,14 (nivel de una mezcla de entrenamiento a 0 dB), elimina el retardo y restaura el nivel original de entrada.
+El modelo es un enhancer de forma de onda de estilo Conv-TasNet estrictamente causal. Procesa la señal de audio directamente en el dominio temporal, sin ventanas ni transformadas, y produce una salida retardada exactamente `DELAY = 63` muestras: `out[63 + n]` estima la muestra limpia `[n]`. La causalidad está verificada mediante una prueba de invariancia de sufijo en `model_causal.py`. La entrada es mono a 16 kHz y la latencia algorítmica declarada es de 5,88 ms excluyendo el cómputo.
 
-El entrenamiento se realizó durante 24.000 pasos sobre mezclas construidas a partir de LibriSpeech train-clean-100 (CC BY 4.0): un hablante objetivo más babble de multitud (de 2 a 12 hablantes adicionales), ruido con espectro de voz o silencio, con relaciones señal-ruido entre −5 y +10 dB. La función de pérdida es SI-SDR negativa frente a la señal limpia desplazada por el retardo. Se publican tres semillas de entrenamiento (`model.safetensors` como predeterminada, más `seed18.safetensors` y `seed19.safetensors`). No se menciona uso de RLHF, DPO ni decodificación especulativa.
+El entrenamiento se realizó sobre mezclas sintéticas derivadas de `openslr/librispeech_asr`, con hablantes no vistos en el conjunto de evaluación. La pérdida empleada no distingue el signo de la onda, lo que explica que la polaridad de la salida quedara fijada por azar en las primeras fases del entrenamiento. Se entrenaron tres semillas (la por defecto, seed 20261117, más seed18 y seed19). La model card menciona que el bucle de investigación fue ejecutado por Muse Wonder Full (Meta) bajo dirección del autor, con Codex Astra como revisor independiente y Claude (Anthropic) en los experimentos finales y el empaquetado. No se detalla el número de tokens ni la composición exacta del dataset más allá de LibriSpeech.
 
 ## Capacidades
 
-- Mejora de voz en forma de onda (audio-to-audio) a 16 kHz mono, procesando muestra a muestra.
-- Reducción de ruido y separación de una voz objetivo frente a babble de multitud (2-12 hablantes).
-- Supresión de ruido con espectro de voz y de ruido blanco (este último con mejora limitada).
-- Procesamiento estrictamente causal, apto para flujo en tiempo real con latencia algorítmica de 5,88 ms.
-- Preservación de la longitud, la frecuencia de muestreo y el nivel RMS de la señal de entrada.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales; es un modelo puramente de señal de audio.
-- Multilingüismo: no disponible; solo se ha entrenado con inglés.
+- Mejora de voz mono a 16 kHz: reducción de ruido y separación de un interlocutor frente a ruido de fondo.
+- Procesamiento estrictamente causal con cero lookahead, apto para streaming en tiempo real.
+- Baja latencia algorítmica (5,88 ms sin cómputo) y retardo fijo de 63 muestras.
+- Manejo de escenarios de "multitud" con 8-12 hablantes solapados.
+- Salida de audio a audio con la misma longitud y frecuencia de muestreo que la entrada.
+- Interfaz CLI (`enhance.py`) y API Python (`load_model`, `enhance`).
+- Uso directo del tensor del modelo: `model(x)` con entrada `(batch, samples)` float a 16 kHz.
+- No soporta tool calling, function calling, agentes, visión, audio de entrada más allá de la forma de onda ni razonamiento multi-paso; es un modelo puramente de procesamiento de señal.
 
 ## Casos de uso
 
-- Investigación en prótesis auditivas: servir como bloque de preprocesado evaluable en pipelines de simulación de implante coclear, como hace el propio autor con la correlación de electrodogramas ACE simulados (8 de 22 canales).
-- Prototipado de front-ends de bajo consumo: sus 602.510 parámetros permiten incrustarlo en dispositivos embebidos o DSP con recursos muy limitados, algo inviable con modelos de separación de voz de gran tamaño.
-- Aislamiento de voz en entornos de multitud: en una sala con 8-12 conversaciones simultáneas, el modelo mejora la SI-SDR en +3,51 dB de media según el banco sintético del autor.
-- Preprocesado previo a un sistema ASR: al mejorar la relación señal-ruido en condiciones de babble, puede reducir la tasa de error de un reconocedor aguas abajo, aunque esto no se ha medido en el repositorio.
-- Comunicaciones de baja latencia: su carácter causal y sus 5,88 ms de latencia algorítmica lo hacen candidato para aplicaciones de voz en tiempo real donde no se tolera lookahead.
-- Base para experimentos de destilación o comparación: al ser un modelo pequeño con código y pesos abiertos (MIT), sirve como línea base reproducible para investigar mejoras causales de separación.
-- Docencia y divulgación: el repositorio incluye el registro completo de investigación y un banco de evaluación documentado, útil para enseñar evaluación rigurosa de modelos de audio.
+- Preprocesado para implantes cocleares: el modelo limpia la voz antes de que llegue al procesador del implante, con latencia de milisegundos compatible con audífonos e implantes en tiempo real. Es el caso para el que fue diseñado.
+- Cancelación de ruido en llamadas VoIP: al ser causal y ligero, puede insertarse en el pipeline de captura de micrófono de una aplicación de videoconferencia para reducir ruido de fondo sin introducir retardos perceptibles.
+- Dispositivos de asistencia auditiva embebidos: sus 602.510 parámetros permiten ejecución en CPU o microcontroladores con presupuesto de memoria reducido, integrándose en audífonos o procesadores portátiles.
+- Transcripción previa a ASR: como etapa de preprocesado antes de un sistema de reconocimiento automático de voz, mejora la relación señal-ruido de la entrada y puede reducir la tasa de error en entornos ruidosos.
+- Grabación de campo y periodismo: limpieza de entrevistas captadas en entornos con múltiples voces, donde el modelo aísla la voz principal frente a 8-12 hablantes solapados.
+- Prototipado e investigación en mejora de voz causal: su tamaño y licencia MIT lo hacen útil como baseline reproducible para experimentos de separación y enhancement en tiempo real.
+- Sistemas de megafonía y intercomunicadores: reducción de ruido en tiempo real en cabinas o puestos de atención al público con ruido ambiental.
 
 ## Benchmarks y rendimiento
 
-Resultados del banco sintético in-silico del autor (media de 3 semillas, frente a la mezcla sin procesar, con hablantes no vistos en entrenamiento):
+Resultados publicados en la model card sobre banco sintético in-silico, media de 3 semillas de entrenamiento, medidos frente a la mezcla sin procesar, con hablantes no vistos en entrenamiento. "Crowd" se refiere a 8-12 hablantes solapados.
 
-| Prueba | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Crowd ΔSI-SDR (8-12 hablantes) | +3,51 dB |
+| Crowd ΔSI-SDR | +3,51 dB |
 | Crowd ΔSTOI | +0,035 |
 | Correlación con electrodograma ACE simulado (8 de 22) | +0,072 |
 | Crowd a 0 dB | +4,65 dB |
-| Crowd a −5 dB | +1,19 dB (objetivo +1,5 dB; única fila fallida) |
-| Ruido con espectro de voz | +6,45 dB |
-| Ruido blanco en held-out | +0,73 dB |
-| Silencio, SI-SDR absoluta | 36,3 dB |
 
-El autor indica que 13 de 14 filas del scorecard requerido se superan. No se han publicado comparaciones con otros modelos de mejora de voz en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de audio. No se dispone de comparación numérica con otros modelos de enhancement en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 602.510 parámetros en float32 los pesos ocupan aproximadamente 2,4 MB, por lo que el modelo cabe en cualquier GPU, CPU o incluso microcontrolador con suficiente memoria.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente.
-- Cabe en cualquier GPU consumer, incluida la gama integrada y placas tipo Jetson.
-- Opciones de despliegue: PyTorch nativo (única librería requerida por `model_causal.py`); el autor no menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
-- Latencia y throughput: latencia algorítmica de 5,88 ms; el factor de tiempo real (RTF) no se ha medido según el autor.
+- VRAM estimada para inferencia: inferior a 1 GB; con 602.510 parámetros en float32 los pesos ocupan aproximadamente 2,4 MB, y el grueso del consumo proviene de los buffers de activación de la convolución.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo está pensado para CPU. Una RTX 4090 o A100 lo ejecutarán con holgura, pero no son necesarias.
+- Cabe en cualquier GPU de consumo, e incluso en CPU y en dispositivos embebidos con pocos cientos de MB de RAM.
+- Opciones de despliegue: PyTorch nativo (el repo incluye `enhance.py` y `model_causal.py`); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: latencia algorítmica de 5,88 ms sin contar cómputo; el throughput real no está publicado y dependerá del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Causal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Before the Implant (este) | 602.510 | Conv-TasNet causal, forma de onda | Sí | MIT | Hugging Face |
-| Demucs / Denoiser (Meta) | Millones (no disponible en detalle) | Separación/denoising en forma de onda | Generalmente no causal | MIT | Abierto |
-| Conv-TasNet original | No disponible | Separación de hablantes | No (versión base) | Abierto | Repositorios académicos |
-| Modelos de mejora de voz tipo DNS-Challenge | No disponible | Diversos (CRN, GAN, etc.) | Mayoritariamente no causal | Variable | Varía |
+No se han proporcionado datos de benchmarks ni especificaciones de modelos comparables en la información disponible. Como referencia cualitativa, los enhancers de voz causales de la familia Conv-TasNet suelen manejarse en rangos de 1-10 M de parámetros; este modelo es notablemente más pequeño (0,6 M). No se dispone de comparación numérica con alternativas concretas.
 
-No se dispone en la información proporcionada de comparaciones cuantitativas directas con estos modelos; la tabla refleja únicamente características estructurales conocidas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Before the Implant causal enhancer | 602.510 | no aplica (streaming causal) | MIT | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se ha evaluado por ordenador, sobre mezclas sintéticas; ningún oyente lo ha probado y nunca se ha usado con un implante real.
-- No se ha comparado con el procesamiento de ruido del procesador Nucleus 6.
-- El caso más difícil (multitud más fuerte que la voz, −5 dB) no alcanza su objetivo (+1,19 dB frente a +1,5 dB).
-- El factor de tiempo real no se ha medido.
-- Entrenado con habla leída de audiolibros en inglés a 16 kHz; otras voces, idiomas y entornos acústicos no están probados.
-- La mejora frente a ruido blanco es marginal (+0,73 dB).
-- Riesgo de artefactos y de distorsión de la voz objetivo no cuantificado en la model card.
-- Licencia MIT: permite uso comercial, pero el modelo no está validado para uso clínico ni como dispositivo médico; cualquier aplicación sanitaria requeriría evaluación regulatoria independiente.
-- No hay datos publicados sobre sesgos demográficos (edad, género, acento) en el rendimiento.
+- Polaridad invertida: los pesos por defecto (`model.safetensors`, seed 17) y `seed19.safetensors` generan una onda invertida; `seed18.safetensors` no. Afecta a reproducción y mezcla, no a las métricas publicadas.
+- Offset de continua: la última capa añade una constante a cada muestra (+0,110 en seed 17, −0,165 en seed 18, −0,146 en seed 19). La voz resultante queda más silenciosa que la entrada (2,3 dB en el modelo por defecto, 3,9 dB en seed 18, 3,1 dB en seed 19) pese a que el RMS del archivo se restaura.
+- No hay corrección de código publicada; el autor documenta un parche de post-procesado verificado (corregir signo, eliminar offset, restaurar nivel y limitar picos a −1 dBFS) que no superó la regla registrada completa por entradas fuera de escala completa.
+- Entrenado y evaluado únicamente en inglés; no se garantiza comportamiento en otros idiomas.
+- Evaluación exclusivamente in-silico sobre mezclas sintéticas de LibriSpeech; no hay validación con usuarios reales de implante coclear ni en hardware de implante.
+- Riesgo de artefactos y de sobre-suprimir la voz en condiciones no representadas en el entrenamiento.
+- Licencia MIT: permite uso comercial, pero el modelo se distribuye sin garantías y con los defectos de salida documentados.
+- No apto para tareas de lenguaje, razonamiento o generación de texto; es un procesador de señal de audio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bmarti44/before-the-implant-causal-enhancer
-- Sitio del proyecto: https://beforetheimplant.com
+- Hugging Face: https://huggingface.co/bmarti44/before-the-implant-causal-enhancer
+- Proyecto y relato: https://beforetheimplant.com
 - Código y registro de investigación: https://github.com/bmarti44/meta-hackathon-deaf-hard-of-hearing
-- Dataset de entrenamiento (LibriSpeech): https://huggingface.co/datasets/openslr/librispeech_asr
-- Paper de LibriSpeech (Panayotov et al., 2015): https://www.openslr.org/12
+- Registro de investigación (Gen 34-36): https://github.com/bmarti44/meta-hackathon-deaf-hard-of-hearing/tree/main/research
+- Dataset de entrenamiento: https://huggingface.co/datasets/openslr/librispeech_asr

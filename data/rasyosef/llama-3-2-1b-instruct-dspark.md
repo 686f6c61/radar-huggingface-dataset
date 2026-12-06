@@ -2,113 +2,106 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct-DSpark es un modelo borrador (draft model) para decodificación especulativa, publicado por el usuario rasyosef y diseñado exclusivamente para acelerar la inferencia de unsloth/Llama-3.2-1B-Instruct, que actúa como verificador. No es un modelo autónomo: propone bloques de 8 tokens que el verificador valida en una sola pasada forward, de modo que la salida es idéntica a la del verificador en solitario (aceleración sin pérdida). Está entrenado con el framework speculators del proyecto vLLM.
+Llama-3.2-1B-Instruct-DSpark es un modelo borrador (draft model) para decodificación especulativa, desarrollado por el usuario rasyosef y publicado en Hugging Face. No es un modelo de lenguaje autónomo: su función es proponer tokens que un verificador, en este caso unsloth/Llama-3.2-1B-Instruct, valida en una sola pasada forward. El resultado es una aceleración sin pérdida de calidad, ya que la salida greedy es idéntica a la del verificador ejecutado en solitario.
 
-El borrador tiene 301.776.001 parámetros (~0,3 B) en bfloat16 y una arquitectura de 3 capas estilo Qwen3 con tamaño oculto 2048, tamaño intermedio 8192, 32 cabezas de atención sobre 8 cabezas KV y atención de ventana deslizante de 2048 tokens. Incorpora un vocabulario de borrador reducido a 32.000 entradas, estados ocultos auxiliares de las capas 2/8/14 y una cabeza de confianza con Markov de rango 256. La longitud media de aceptación ponderada es de 3,148 tokens por paso de verificación sobre 89.102 pasos, con un máximo de 4,573 en HumanEval.
+El modelo se entrena con la librería speculators, del proyecto vLLM, y emplea una arquitectura de 3 capas tipo Qwen3 con atención de ventana deslizante de 2048 tokens, tamaño oculto 2048, 32 cabezas de atención sobre 8 cabezas KV y unos 0,3 mil millones de parámetros en bfloat16. Propone bloques de 8 tokens por paso de verificación, con una longitud media de aceptación de 3,15 tokens y hasta 4,57 en HumanEval.
 
-Su relevancia actual es práctica: permite elevar el rendimiento de un modelo de 1B parámetros sin alterar un solo token de la salida, algo atractivo para despliegues en una sola GPU de consumo donde el coste por token y la latencia del primer token son críticos. La ganancia no es uniforme: se concentra en código, matemáticas y tool calling, y se diluye en tráfico de prosa como traducción, resumen o QA.
+Su relevancia es práctica: permite reducir la latencia de inferencia de Llama-3.2-1B-Instruct en despliegues vLLM y llama.cpp sin alterar las respuestas, con ganancias concentradas en cargas de código, matemáticas y tool calling. Está pensado para equipos que ya sirven el verificador y quieren mejorar el throughput sin reentrenar el modelo principal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 3 capas estilo Qwen3 (modelo borrador para decodificación especulativa DSpark), con atención de ventana deslizante |
-| Parámetros totales | 301.776.001 (~0,3 B), según los pesos en safetensors |
-| Parámetros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | ventana de atención deslizante de 2048 tokens; entrenamiento con longitud de secuencia de 8192 tokens; el contexto efectivo de la generación lo determina el verificador |
-| Tipos de cuantización | bfloat16 (pesos nativos); no se documentan variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | no disponible en la model card; el verificador Llama-3.2-1B-Instruct soporta oficialmente inglés, alemán, francés, italiano, portugués, hindi, español y tailandés |
-| Licencia | Llama 3.2 Community License (heredada del verificador) |
-| Formato de pesos | safetensors, con código personalizado (custom_code; requiere trust_remote_code) |
+| Arquitectura | Transformer tipo Qwen3 (3 capas), draft model para decodificacion especulativa |
+| Parametros totales | 301.776.001 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventana de atencion deslizante de 2048 tokens; entrenamiento con secuencias de 8192 tokens |
+| Tipos de cuantizacion | bfloat16 en pesos originales; existe variante GGUF Q8_0 (rasyosef/Llama-3.2-1B-Instruct-DSpark-GGUF) |
+| Idiomas soportados | no disponible |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | safetensors (transformers); GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un transformer denso de 3 capas con configuración tipo Qwen3: tamaño oculto 2048, tamaño intermedio 8192, 32 cabezas de atención sobre 8 cabezas KV y atención de ventana deslizante con ventana de 2048 tokens. La decodificación especulativa se configura con un block size de 8, un vocabulario de borrador reducido a 32.000 entradas y estados ocultos auxiliares extraídos de las capas 2, 8 y 14 del verificador. La cabeza de confianza usa un componente Markov de rango 256 para estimar la probabilidad de aceptación de cada posición. Los pesos están en bfloat16.
+El borrador consta de 3 capas con hidden size 2048, intermediate size 8192, 32 cabezas de atencion sobre 8 cabezas KV y atencion de ventana deslizante de 2048 tokens. Usa un vocabulario de borrador reducido a 32.000 tokens, capas auxiliares de hidden states en las posiciones 2, 8 y 14, y una cabeza de confianza con Markov de rango 256. El tamaño de bloque es 8 y los pesos se publican en bfloat16.
 
-El entrenamiento se realizó con speculators (0.8.0.dev207) sobre vLLM 0.28.0, transformers 5.15.1 y torch 2.13.0, durante 3 épocas con AdamW, learning rate 3e-4 y programación coseno con 4% de warmup. El dataset son 100.000 prompts de Open PerfectBlend regenerados por el propio verificador, divididos 96/4 en entrenamiento y validación, con una pérdida combinada de {"ce": 0.1, "tv": 0.9}. Los prompts se prepararon a 1024 tokens, la longitud de secuencia de entrenamiento fue de 8192 y se admitieron hasta 1024 anclas por muestra. Los estados ocultos del verificador se solicitaban bajo demanda a un servidor vLLM en ejecución y se eliminaban tras su uso, en lugar de almacenarse en disco por adelantado.
+El entrenamiento se realizó durante 3 épocas con learning rate 3e-4 (AdamW, scheduler coseno con 4% de warmup) sobre 100.000 prompts de Open PerfectBlend regenerados por el propio verificador, divididos 96/4 en train y validación, con una pérdida compuesta de pesos {"ce": 0.1, "tv": 0.9}. Los prompts se prepararon a 1024 tokens, la longitud de secuencia de entrenamiento fue 8192 y se admitieron hasta 1024 anclas por muestra. Los hidden states del verificador se extraían bajo demanda desde un servidor vLLM en ejecución y se eliminaban tras su uso. El stack empleado fue speculators 0.8.0.dev207, vLLM 0.28.0, transformers 5.15.1 y torch 2.13.0.
 
 ## Capacidades
 
-- No es un modelo generativo autónomo: solo funciona como borrador especulativo acoplado al verificador Llama-3.2-1B-Instruct.
-- Propuesta de bloques de 8 tokens por paso de verificación, validados en una sola pasada forward del verificador.
-- Decodificación sin pérdida: la distribución de salida es idéntica a la del verificador en solitario, por lo que no introduce degradación de calidad.
-- Mayor aceptación en código (4,573 tokens por paso en HumanEval), razonamiento matemático (4,436) y tool calling (3,462).
-- Aceptación mínima en traducción (2,021), resumen (2,182) y QA (2,258), donde el bloque largo apenas aporta.
-- Estados ocultos auxiliares de las capas 2/8/14 del verificador y cabeza de confianza con Markov de rango 256 como mecanismos internos de predicción.
-- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento propios: esas capacidades, si existen, provienen íntegramente del verificador.
-- Idiomas: no documentados para el borrador; la cobertura lingüística efectiva es la del verificador.
+- Generación de tokens candidatos para decodificación especulativa con verificación sin pérdida.
+- Propuesta de bloques de hasta 8 tokens por paso de verificación.
+- Mayor aceptación en código (HumanEval), razonamiento matemático y tool calling.
+- Integración con vLLM mediante servicio compatible con la API de OpenAI.
+- Integración con llama.cpp mediante llama-server y el tipo de especulación draft-dspark.
+- Metadatos sidecar con el tamaño de bloque, que limita el valor de n-max.
+- Informe de métricas por respuesta (draft_n y draft_n_accepted) en llama.cpp.
+- No es un modelo autónomo: no genera respuestas por sí mismo ni soporta tool calling de forma directa.
 
 ## Casos de uso
 
-- Aceleración de asistentes de autocompletado de código: con una aceptación de 4,573 tokens por paso en HumanEval, es el escenario donde más se amortiza el coste de verificación, y encaja en IDE o revisores de pull requests que ya sirven Llama-3.2-1B-Instruct con vLLM.
-- Razonamiento matemático en producción: la aceptación de 4,436 en math_reasoning reduce el número de pasos de verificación por respuesta, útil en tutores automáticos o pipelines de resolución de problemas con muchas llamadas concurrentes.
-- Agentes con tool calling: 3,462 tokens aceptados por paso en el subconjunto tool_call, adecuado para flujos de agente que emiten JSON estructurado de forma repetitiva y predecible.
-- Reducción del coste por token en despliegues self-hosted: al duplicar o triplicar aproximadamente los tokens comprometidos por paso, se reduce el número de pasadas del verificador sobre la misma GPU, lo que rebaja el coste computacional por petición en servicios con tráfico alto.
-- Servicio de chat de bajo consumo en una sola GPU de consumo: el borrador ocupa unos 0,6 GB en bfloat16 y el verificador unos 2,5 GB, de modo que el par completo cabe en GPUs de 8-12 GB junto con el caché KV.
-- Procesamiento por lotes de grandes volúmenes de código o matemáticas: en tareas offline donde el mix de tráfico es homogéneo, el borrador mantiene su ventaja de aceptación profunda en el bloque (36,8% en pos_4 de HumanEval) y reduce el tiempo total de generación.
-- Evaluación comparativa de estrategias de decodificación especulativa: sirve como referencia reproducible dentro del framework speculators para medir aceptación con los conjuntos de RedHatAI/speculator_benchmarks.
-- No es adecuado para tráfico dominado por traducción o resumen: con aceptaciones de 2,021 y 2,182, el coste de proponer 8 tokens supera con frecuencia el beneficio obtenido.
+- Aceleración de atención al cliente: desplegar el verificador Llama-3.2-1B-Instruct con este borrador en vLLM reduce la latencia por token en conversaciones multi-turno, aunque la ganancia será moderada porque el tráfico conversacional se parece a los subsets de prosa con aceptación baja (2,0-2,6).
+- Generación de código en producción: con una aceptación media de 4,57 en HumanEval, es el escenario donde más se aprovecha el bloque de 8 tokens; encaja en asistentes de autocompletado y revisión de código servidos con vLLM.
+- Razonamiento matemático en pipelines educativos: el subset math_reasoning alcanza 4,436 de aceptación, por lo que la decodificación especulativa acelera la generación de soluciones paso a paso sin alterar el resultado.
+- Agentes con tool calling: el subset tool_call rinde 3,462, lo que permite acelerar la emisión de llamadas estructuradas en flujos de agentes que ya usan el verificador.
+- Despliegue en hardware de consumo con llama.cpp: la variante GGUF Q8_0 del borrador, junto al verificador Q8_0, permite activar decodificación especulativa en equipos con GPU consumer usando llama-server.
+- Serving de bajo coste en vLLM: al cargar el verificador automáticamente desde la config, se puede levantar un endpoint compatible con OpenAI en un solo comando y ajustar gpu-memory-utilization para convivir con otras cargas.
+- Evaluación comparativa de técnicas de decodificación: sirve como referencia para medir la aceptación por subset con evaluate.py throughput sobre speculator_benchmarks antes de adoptar la técnica en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluación con `evaluate.py throughput` sobre los nueve subconjuntos de RedHatAI/speculator_benchmarks. `acceptance_length` es la media de tokens comprometidos por paso de verificación, incluido el token de bonificación (suelo 1,0; techo 9,0 con block size 8).
+Resultados de evaluate.py throughput sobre los nueve subsets de RedHatAI/speculator_benchmarks. acceptance_length es la media de tokens confirmados por paso de verificación, incluido el token bonus; el suelo es 1,0 y el techo 9,0 con bloque de 8.
 
-| Subconjunto | acceptance_length | pos_0 | pos_1 | pos_2 | pos_3 | pos_4 | pos_5 | pos_6 | pos_7 |
+| Subset | acceptance_length | pos_0 | pos_1 | pos_2 | pos_3 | pos_4 | pos_5 | pos_6 | pos_7 |
 |---|---|---|---|---|---|---|---|---|---|
-| HumanEval | 4,573 | 83,7% | 68,5% | 56,2% | 46,0% | 36,8% | 28,3% | 21,7% | 16,1% |
-| math_reasoning | 4,436 | 83,6% | 68,2% | 55,0% | 43,8% | 34,5% | 25,8% | 19,2% | 13,4% |
-| tool_call | 3,462 | 73,3% | 55,5% | 41,3% | 30,1% | 20,2% | 13,3% | 8,1% | 4,3% |
-| question | 2,646 | 63,0% | 38,9% | 24,3% | 15,8% | 9,7% | 6,4% | 4,0% | 2,5% |
-| writing | 2,636 | 61,7% | 38,8% | 24,4% | 15,8% | 9,9% | 6,2% | 4,1% | 2,6% |
-| rag | 2,523 | 64,9% | 39,4% | 23,9% | 13,3% | 6,4% | 2,8% | 1,1% | 0,5% |
-| qa | 2,258 | 55,4% | 32,1% | 18,2% | 9,6% | 5,2% | 2,8% | 1,6% | 0,9% |
-| summarization | 2,182 | 58,5% | 31,0% | 16,3% | 7,6% | 3,2% | 1,1% | 0,4% | 0,1% |
-| translation | 2,021 | 54,6% | 28,6% | 12,6% | 4,3% | 1,3% | 0,5% | 0,2% | 0,0% |
+| HumanEval | 4.573 | 83.7% | 68.5% | 56.2% | 46.0% | 36.8% | 28.3% | 21.7% | 16.1% |
+| math_reasoning | 4.436 | 83.6% | 68.2% | 55.0% | 43.8% | 34.5% | 25.8% | 19.2% | 13.4% |
+| tool_call | 3.462 | 73.3% | 55.5% | 41.3% | 30.1% | 20.2% | 13.3% | 8.1% | 4.3% |
+| question | 2.646 | 63.0% | 38.9% | 24.3% | 15.8% | 9.7% | 6.4% | 4.0% | 2.5% |
+| writing | 2.636 | 61.7% | 38.8% | 24.4% | 15.8% | 9.9% | 6.2% | 4.1% | 2.6% |
+| rag | 2.523 | 64.9% | 39.4% | 23.9% | 13.3% | 6.4% | 2.8% | 1.1% | 0.5% |
+| qa | 2.258 | 55.4% | 32.1% | 18.2% | 9.6% | 5.2% | 2.8% | 1.6% | 0.9% |
+| summarization | 2.182 | 58.5% | 31.0% | 16.3% | 7.6% | 3.2% | 1.1% | 0.4% | 0.1% |
+| translation | 2.021 | 54.6% | 28.6% | 12.6% | 4.3% | 1.3% | 0.5% | 0.2% | 0.0% |
 
-Media ponderada sobre todos los subconjuntos: 3,148 sobre 89.102 pasos de verificación.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval como evaluación de precisión, GSM8K) en la información disponible. Al ser una decodificación sin pérdida, la calidad de salida es la del verificador Llama-3.2-1B-Instruct, no la del borrador.
+Media ponderada en todos los subsets: 3,148 sobre 89.102 pasos de verificación.
 
 ## Requisitos de hardware
 
-- VRAM estimada del borrador: unos 0,6 GB de pesos en bfloat16 (301,8 M de parámetros) más caché KV del bloque propuesto. El repositorio ocupa 2,2 GB, por encima de lo que ocuparían los pesos en bfloat16; la model card no detalla qué contiene el resto.
-- VRAM estimada del conjunto: el verificador Llama-3.2-1B-Instruct en bfloat16 ronda los 2,5 GB, por lo que el par completo se sitúa por debajo de 4 GB de pesos antes de caché KV y activaciones.
-- Cabe en GPU de consumo: sí. Es viable en RTX 3060 12 GB, RTX 4060 8 GB, RTX 3070 8 GB y superiores, siempre que se ajuste `--gpu-memory-utilization`.
-- GPU recomendadas para producción: L4, L40S, A10G, RTX 4090 o A100/H100 si se agrupan muchas réplicas por nodo; el modelo es lo bastante pequeño como para no requerir aceleradores de gama alta por sí solo.
-- Despliegue documentado: vLLM, mediante `vllm serve rasyosef/Llama-3.2-1B-Instruct-DSpark --port 8000 --gpu-memory-utilization 0.8`. vLLM carga el verificador automáticamente desde la configuración y expone un endpoint compatible con OpenAI en `http://localhost:8000/v1`.
-- No se documentan instrucciones de despliegue para llama.cpp, Ollama ni TGI; el modelo usa código personalizado y está atado al soporte de speculators/vLLM.
-- Latencia y throughput: no se publican medidas de tokens por segundo ni de latencia en la información disponible. El único dato de rendimiento es la longitud de aceptación (3,148 de media ponderada), que se traduce en aproximadamente 3,15 tokens comprometidos por paso de verificación frente a 1 en decodificación estándar; la aceleración real depende del mix de tráfico y del coste de la pasada de verificación sobre el bloque.
+- VRAM del borrador: unos 0,6 GB en bfloat16 (301,8 M de parámetros); alrededor de 0,3 GB en GGUF Q8_0.
+- VRAM del verificador: Llama-3.2-1B-Instruct en bfloat16 ocupa aproximadamente 2,5 GB de pesos; en Q8_0, cerca de 1,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM puede alojar el par verificador más borrador en precisión reducida; para bfloat16 se recomienda partir de 16 GB.
+- GPU consumer: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090; también en GPUs de 8 GB con cuantización Q8_0.
+- Despliegue en vLLM: vllm serve rasyosef/Llama-3.2-1B-Instruct-DSpark --port 8000 --gpu-memory-utilization 0.8; el verificador se carga desde la config y no debe pasarse por separado.
+- Despliegue en llama.cpp: llama-server con el verificador GGUF Q8_0 y el borrador GGUF Q8_0, flags --spec-type draft-dspark, --spec-draft-n-max 8, --spec-draft-n-min 0, -fa on y -ngl 99.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; la ganancia depende de la mezcla de tráfico y de la aceptación media (3,148 global, 4,573 en HumanEval, 2,021 en traducción).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Aceptación publicada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rasyosef/Llama-3.2-1B-Instruct-DSpark | Borrador especulativo DSpark para Llama-3.2-1B-Instruct | 301,8 M | 3,148 de media ponderada; hasta 4,573 en HumanEval | Llama 3.2 Community License | Hugging Face, vía vLLM/speculators |
-| unsloth/Llama-3.2-1B-Instruct (verificador) | Modelo instructivo autónomo de 1B | 1.240 M aprox. | no aplica (sin decodificación especulativa) | Llama 3.2 Community License | Hugging Face, ampliamente soportado |
-| Borradores EAGLE-3 para modelos de la familia Llama | Borrador especulativo basado en características ocultas | no disponible | no disponible en la información proporcionada | según implementación | repositorios de investigación |
-| Medusa (cabezas de decodificación especulativa) | Cabezas adicionales sobre el modelo base | no disponible | no disponible en la información proporcionada | según implementación | repositorios de investigación |
-
-No se dispone de cifras verificables de EAGLE-3 ni Medusa en la información proporcionada, por lo que la comparación cuantitativa con esas alternativas queda como no disponible. La diferencia metodológica relevante es que DSpark entrena un borrador independiente de ~0,3 B con vocabulario reducido y cabeza de confianza, frente a enfoques que añaden cabezas al propio modelo verificador.
+| rasyosef/Llama-3.2-1B-Instruct-DSpark | 301,8 M | ventana 2048; entrenamiento 8192 | Borrador para Llama-3.2-1B-Instruct | Llama 3.2 Community | Hugging Face, safetensors y GGUF |
+| unsloth/Llama-3.2-1B-Instruct | 1,24 mil M (aproximado, no confirmado en la informacion) | no disponible | Verificador y modelo autonomo | Llama 3.2 Community | Hugging Face, safetensors y GGUF |
+| Otros borradores de speculators para Llama-3.2-1B | no disponible | no disponible | Borrador para decodificacion especulativa | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es utilizable como modelo independiente: solo funciona acoplado a Llama-3.2-1B-Instruct como verificador.
-- La aceptación cae bruscamente a partir de las primeras posiciones en tráfico de prosa (resumen, QA, traducción); con block size 8, la mayor parte del bloque se desperdicia en esos casos y la ganancia neta puede ser nula o negativa.
-- La aceleración real depende por completo del mix de tráfico: los datos publicados son de aceptación, no de throughput ni de latencia en producción.
-- La verificación es sin pérdida, de modo que los sesgos, alucinaciones y comportamientos del verificador se heredan sin cambios; el borrador no filtra ni corrige nada.
-- Restricciones de licencia: Llama 3.2 Community License, heredada del verificador, con las condiciones de uso comercial y de atribución que impone esa licencia; el código de entrenamiento de speculators es Apache-2.0, pero eso no altera la licencia de los pesos.
-- Requiere `trust_remote_code` por el uso de código personalizado, lo que implica revisar el código remoto antes de ejecutarlo en entornos controlados.
-- Compatibilidad de versiones estricta: entrenado con speculators 0.8.0.dev207, vLLM 0.28.0, transformers 5.15.1 y torch 2.13.0; versiones distintas pueden romper la carga o degradar la aceptación.
-- Idiomas no documentados para el borrador; la cobertura multilingüe efectiva depende del verificador.
-- Adopción muy baja en el momento de la consulta (146 descargas, 0 likes, creado el 30 de agosto de 2026 y actualizado el 17 de septiembre de 2026), sin validación independiente conocida.
+- Solo funciona con Llama-3.2-1B-Instruct como verificador; no es utilizable como modelo independiente.
+- La aceptación cae con fuerza a partir de las primeras posiciones en tráfico de prosa (summarization, qa, translation), por lo que un bloque de 8 tokens se desaprovecha en esos casos.
+- Las ganancias se concentran en código, matemáticas y tool calls; la velocidad real depende de la mezcla de tráfico de cada despliegue.
+- La verificación es sin pérdida, de modo que los sesgos y errores del verificador se transmiten sin cambios a la salida.
+- No se dispone de información sobre sesgos propios del borrador ni sobre idiomas soportados más allá de los del verificador.
+- Licencia Llama 3.2 Community: el uso comercial está sujeto a los términos de dicha licencia, heredados del verificador; el código de entrenamiento de speculators es Apache-2.0.
+- El tamaño de bloque se lee de los metadatos sidecar y n-max se recorta a ese valor; configurar un bloque mayor no aporta mejoras.
+- No se han publicado cifras absolutas de latencia o throughput en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasyosef/Llama-3.2-1B-Instruct-DSpark
-- Modelo base y verificador: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Framework de entrenamiento speculators: https://github.com/vllm-project/speculators
-- Código de entrenamiento del autor: https://github.com/rasyosef/train-dspark-draft-models
-- Dataset de entrenamiento Open PerfectBlend: https://huggingface.co/datasets/mlabonne/open-perfectblend
-- Conjuntos de evaluación de aceptación: https://huggingface.co/datasets/RedHatAI/speculator_benchmarks
-
-Nota: los resultados de la búsqueda web proporcionados no contienen enlaces relevantes para este modelo; consisten en páginas en chino sobre Wikipedia, letras de canciones y conversiones de unidades de almacenamiento.
+- Variante GGUF: https://huggingface.co/rasyosef/Llama-3.2-1B-Instruct-DSpark-GGUF
+- Verificador: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
+- Verificador GGUF: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF
+- Código de entrenamiento: https://github.com/rasyosef/train-dspark-draft-models
+- Librería speculators: https://github.com/vllm-project/speculators
+- Dataset de entrenamiento: https://huggingface.co/datasets/mlabonne/open-perfectblend
+- Benchmarks: https://huggingface.co/datasets/RedHatAI/speculator_benchmarks

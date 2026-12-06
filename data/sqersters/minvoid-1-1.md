@@ -2,103 +2,105 @@
 
 ## Resumen
 
-MinVoid-1.1 es un modelo de lenguaje causal a nivel de byte desarrollado por Sqersters. Con tan solo 2.959.232 parametros, se entrena desde cero sin tokenizador: el texto de entrada se codifica directamente como bytes UTF-8, lo que elimina por completo la dependencia de un vocabulario predefinido y permite procesar cualquier secuencia de bytes sin tokens fuera de vocabulario. Esta es la segunda iteracion del proyecto, entrenada aproximadamente 3,2 veces mas tiempo que la version 1.0 (unos 800 millones de tokens frente a 250 millones).
+MinVoid-1.1 es un modelo de lenguaje causal de tipo decoder-only desarrollado por Sqersters, con tan solo 2,96 millones de parámetros. Se trata de un modelo entrenado desde cero con un enfoque poco habitual: no utiliza tokenizador, sino que opera directamente sobre bytes UTF-8, con un vocabulario de 258 tokens (256 bytes más BOS y EOS). Esta segunda iteración mantiene la arquitectura de la versión 1.0 pero se ha entrenado aproximadamente 3,2 veces más tiempo, pasando de 250 a unos 800 millones de tokens.
 
-El modelo emplea una arquitectura transformer decoder-only con dos innovaciones tecnicas destacables: Grouped Latent Attention (GLA, arXiv:2505.21487) y Exclusive Self-Attention (XSA, arXiv:2603.09078). La atencion latente agrupada reduce el coste de la cache KV almacenando representaciones latentes en lugar de claves y valores completos, mientras que XSA resta la proyeccion de la salida de atencion sobre el vector de valor propio para mitigar el sesgo de auto-atención.
+El modelo incorpora dos innovaciones arquitectónicas: GLA (Grouped Latent Attention, arXiv:2505.21487) y XSA (Exclusive Self-Attention, arXiv:2603.09078). Su ventana de contexto es de 512 tokens y su tamaño en disco es prácticamente despreciable (el repositorio ocupa 0,0 GB según Hugging Face). Es relevante como ejercicio de investigación sobre modelos extremadamente pequeños y sobre atención latente, más que como herramienta de producción.
 
-Su relevancia es fundamentalmente experimental y educativa: demuestra que un modelo de menos de 3 millones de parametros puede entrenarse con tecnicas de atencion modernas sobre datos diversos y producir texto coherente a nivel de byte, con una ventana de contexto de 512 tokens y licencia Apache-2.0 que permite uso comercial sin restricciones.
+Con 101 descargas y 0 likes en el momento de redactar esta ficha, se trata de un modelo de nicho, orientado a experimentación y a la comunidad interesada en arquitecturas eficientes y modelos byte-level de escala mínima.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only con GLA (Grouped Latent Attention) y XSA (Exclusive Self-Attention) |
-| Parametros totales | 2.959.232 |
-| Parametros activos | No aplica (no es MoE) |
+| Parámetros totales | 2.959.232 (2,96 M) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible (solo safetensors en el repo) |
-| Idiomas soportados | No disponible (entrenado principalmente con texto en ingles) |
+| Tipos de cuantización | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF/INT8) |
+| Idiomas soportados | no disponible (el entrenamiento usa texto en inglés, según la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (con `modeling_minvoid.py` para carga via `trust_remote_code`) |
+| Formato de pesos | safetensors, con código de modelado personalizado (`modeling_minvoid.py`, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 6 capas con `d_model=128`, 4 cabezas de consulta (`d_head=32`) y 2 cabezas latentes para GLA (`d_latent=64`). La cache KV almacena latentes (128 valores por token y capa), lo que reduce el coste de memoria en inferencia autoregresiva. La FFN usa SwiGLU con dimension oculta de 1120 (aproximadamente 8,8 veces `d_model`). Emplea pre-RMSNorm, RoPE con theta 10000 y embeddings de entrada/salida atados (*tied*).
+La arquitectura es un transformer decoder-only con `d_model` de 128, 6 capas, 4 cabezas de consulta de dimensión 32 y 2 cabezas latentes en GLA con `d_latent` de 64. La caché KV almacena latentes, lo que supone 128 valores por token y capa. La FFN usa SwiGLU con dimensión oculta de 1120 (aproximadamente 8,8 veces `d_model`), normalización pre-RMSNorm y RoPE con theta 10000. Los embeddings de entrada y salida están atados. XSA consiste en restar a la salida de atención su proyección sobre el vector de valor propio.
 
-El entrenamiento se realizo sobre aproximadamente 4,2 GB de texto mixto en ingles: novelas ligeras, TinyStories, wikitext-103, OASST1, datos de instruccion alpaca/dolly, corpus de conversacion cotidiana, problemas matematicos estilo GSM8K, MathInstruct, OpenMathReasoning-CoT y corpus de diccionarios y citas. Se excluyeron las particiones de evaluacion de benchmarks. Se uso un batch de 128 y un schedule de learning rate coseno durante aproximadamente 800 millones de tokens. No se menciona RLHF ni DPO en la informacion disponible.
-
-La innovacion principal es XSA: la salida de atencion se corrige restando su proyeccion sobre el vector de valor propio, lo que reduce la componente de auto-atención redundante. GLA, por su parte, agrupa las cabezas KV en representaciones latentes de menor dimension, disminuyendo el uso de memoria de la cache sin sacrificar expresividad.
+El entrenamiento se realizó desde cero sobre unos 4,2 GB de texto mixto en inglés: light novels, TinyStories, wikitext-103, OASST1, datos de instrucción alpaca/dolly, corpus de conversación cotidiana, problemas matemáticos tipo GSM8K, MathInstruct, OpenMathReasoning-CoT y corpus de diccionarios y citas. Se excluyeron los splits de evaluación. No se documenta el uso de RLHF ni DPO. El entrenamiento empleó batch de 128 y un schedule coseno, con un total de aproximadamente 800 millones de tokens.
 
 ## Capacidades
 
-- Generacion de texto causal a nivel de byte: codifica y decodifica directamente UTF-8, sin tokenizador.
-- Manejo nativo de cualquier secuencia de bytes, incluyendo caracteres Unicode, emojis y texto multilingue (aunque el entrenamiento sea predominantemente en ingles).
-- Generacion de texto coherente en dominios como narrativa breve, texto enciclopedico y conversacion basica.
-- Razonamiento aritmetico basico y resolucion de problemas matematicos sencillos (entrenado con datos estilo GSM8K y MathInstruct).
-- Seguimiento de instrucciones a nivel basico (entrenado con datos alpaca/dolly y OASST1).
-- No se menciona soporte de tool calling, function calling, agentes ni multi-step reasoning en la informacion disponible.
-- No se menciona modo thinking, vision ni audio.
-- Existe una variante de chat puntuada por juez publicada por separado como `Sqersters/MinVoid-1.1-Chat`.
+- Generación de texto causal a nivel de byte, sin tokenizador, lo que permite procesar cualquier cadena UTF-8 sin vocabulario fuera de rango.
+- Modelado de lenguaje de siguiente byte, con soporte de BOS (256) y EOS (257) como tokens especiales.
+- Generación con parámetros de muestreo (`temperature`, `top_k`) mediante el método `generate_bytes`.
+- Exposición a datos de instrucción y conversación durante el entrenamiento, aunque sin garantías de seguimiento fiable de instrucciones a esta escala.
+- Exposición a problemas matemáticos y de razonamiento CoT en el corpus de entrenamiento.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; el entrenamiento es en inglés.
+- No se documenta modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Experimentacion educativa en arquitecturas de atencion: el modelo sirve como banco de pruebas de GLA y XSA en un entorno de menos de 3 millones de parametros, ideal para investigadores que quieran estudiar el efecto de estas tecnicas sin infraestructura costosa.
-- Generacion de texto creativo breve: con 512 tokens de contexto y entrenamiento en novelas ligeras y TinyStories, puede producir microrelatos y continuaciones narrativas coherentes en ingles.
-- Prototipado de pipelines byte-level: util para validar sistemas que necesiten procesar texto sin tokenizador, como preprocesamiento de datos crudos o entornos con vocabularios muy restringidos.
-- Investigacion sobre modelos de lenguaje ultrapequenos: sirve como linea base para estudiar leyes de escala, eficiencia de parametros y calidad de generacion en regimenes de muy bajos recursos.
-- Generacion de texto en dispositivos embebidos o microcontroladores: con menos de 3 millones de parametros y pesos en safetensors, el modelo puede ejecutarse en CPU y en hardware con memoria muy limitada.
-- Evaluacion de tecnicas de cuantizacion extrema: al ser un modelo diminuto, permite medir el impacto de cuantizaciones agresivas (4 bits, 2 bits) en la calidad de generacion sin grandes costes de computo.
-- Fine-tuning ligero para dominios especificos: su tamano reducido permite ajustarlo en una sola GPU consumer con datasets pequenos para tareas de clasificacion o generacion acotada.
+- Investigación sobre atención latente: el modelo sirve para reproducir y estudiar GLA y XSA en un entorno de 6 capas y 128 dimensiones, con coste computacional mínimo.
+- Experimentación con modelos byte-level: permite evaluar pipelines sin tokenizador y analizar el comportamiento de la decodificación UTF-8 directa en tareas de generación.
+- Docencia y divulgación: su tamaño de 2,96 M de parámetros permite entrenarlo y ejecutarlo en CPU, lo que lo hace adecuado para explicar transformers desde cero en cursos.
+- Pruebas de infraestructura de inferencia: útil como modelo de juguete para validar integraciones con `transformers`, `trust_remote_code` y scripts de generación antes de escalar a modelos mayores.
+- Generación de texto creativo muy controlada: con contexto de 512 tokens y datos de light novels y TinyStories, puede producir continuaciones cortas de estilo narrativo simple en inglés.
+- Evaluación comparativa de modelos pequeños: sirve como referencia de línea base en el leaderboard Open SLM para la clase de tamaño inferior a 3 M de parámetros.
+- Análisis de sesgos y alucinación a escala mínima: permite estudiar cómo se manifiestan estos fenómenos en modelos con capacidad limitada y corpus restringido.
 
 ## Benchmarks y rendimiento
 
-Resultados 0-shot segun el protocolo de Open SLM Leaderboard, evaluados con `lm-evaluation-harness` y el protocolo oficial de ArithMark-3:
+Resultados 0-shot según el protocolo de Open SLM Leaderboard, publicados en la model card:
 
-| Benchmark | Puntuacion |
+| Benchmark | Puntuación |
 |---|---|
 | HellaSwag (acc_norm) | 27,03 |
 | ARC-Easy (acc_norm) | 26,60 |
 | ARC-Challenge (acc_norm) | 24,40 |
-| Combined ARC | 25,50 |
+| ARC combinado | 25,50 |
 | PIQA (acc_norm) | 52,56 |
 | ArithMark-3 (acc_norm) | 35,30 |
 | Int Index | 4,77 |
 
-El Int Index se calcula como `(HellaSwag + ARC + PIQA + 0,65*ArithMark-3)/3,65`, con normalizacion `N(score, chance) = 100*(score-chance)/(100-chance)` y valores de azar de 25/25/50/25. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+Evaluado con `lm-evaluation-harness` (HellaSwag, ARC, PIQA) y el protocolo oficial de ArithMark-3. El ARC combinado es la media de ARC-Easy y ARC-Challenge antes de normalizar; la normalización sigue `N(score, chance) = 100*(score-chance)/(100-chance)` con chance 25/25/50/25; el Int Index se calcula como `(HellaSwag + ARC + PIQA + 0,65*ArithMark-3)/3,65`. No se proporcionan comparaciones numéricas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 12 MB en precision completa (2,96M parametros en fp32), menos de 6 MB en fp16 y aproximadamente 1,5 MB en cuantizacion de 4 bits.
-- GPU recomendadas: cualquier GPU, incluida una GTX 1050 o integrada; no requiere GPU dedicada.
-- Cabe en cualquier GPU consumer y en CPU sin problema.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (carga `modeling_minvoid.py`), o el script incluido `run.py`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles, pero dado el tamano, la generacion deberia ser de milisegundos por token en cualquier hardware moderno.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (2,96 M de parámetros ocupan unos 12 MB en FP32, 6 MB en FP16 y 3 MB en INT8), más el overhead de activaciones y caché KV, que con contexto de 512 tokens y 128 valores por token y capa es también mínimo.
+- GPU recomendadas: cualquier GPU consumer moderna es sobredimensionada; el modelo cabe en CPU sin problemas.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) e incluso en Raspberry Pi y entornos embebidos.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (carga `modeling_minvoid.py`); el script `run.py` incluido en el repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño, se espera un throughput muy alto y latencia de milisegundos en CPU, aunque no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la misma categoria (modelos byte-level de menos de 5 millones de parametros) en la informacion proporcionada. La model card incluye graficos comparativos contra el Open SLM Leaderboard, pero no se detallan los modelos concretos ni sus puntuaciones numericas en el texto disponible.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparación numérica no está disponible. A modo cualitativo, se puede situar frente a otros modelos de escala mínima:
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| MinVoid-1.1 | 2,96M | 512 | Apache-2.0 | safetensors |
-| Alternativas byte-level de tamano similar | No disponible | No disponible | No disponible | No disponible |
+| MinVoid-1.1 | 2,96 M | 512 | Apache-2.0 | Byte-level, GLA + XSA, sin tokenizador |
+| TinyStories-1M (referencia) | ~1 M | 512 | MIT (habitual) | Entrenado en TinyStories, tokenizador BPE |
+| Modelos byte-level pequeños | variable | variable | variable | No disponible comparación directa |
+
+La comparación con alternativas concretas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Tamano muy reducido: con 2,96 millones de parametros, la calidad de generacion es limitada y el modelo producira texto incoherente o repetitivo en tareas complejas.
-- Ventana de contexto de solo 512 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Entrenamiento predominantemente en ingles: el rendimiento en castellano y otros idiomas sera muy inferior, aunque el tokenizador byte-level permita procesar cualquier idioma.
-- Riesgo elevado de alucinacion y de generar contenido facticamente incorrecto, especialmente en tareas de conocimiento.
-- Sesgos potenciales heredados de los datos de entrenamiento (novelas ligeras, wikitext, OASST1, alpaca/dolly), no evaluados ni documentados en la model card.
-- No se han publicado evaluaciones de seguridad, toxicidad ni sesgo.
-- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo del autor; conviene revisar `modeling_minvoid.py` antes de usarlo en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de garantias y la calidad limitada desaconsejan su uso en produccion sin fine-tuning especifico.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Escala muy reducida: con 2,96 M de parámetros, la capacidad de razonamiento, conocimiento factual y coherencia es muy limitada; los benchmarks reflejan un rendimiento cercano al azar en varias tareas (ARC-Challenge 24,40 frente a chance 25).
+- Riesgo elevado de alucinación y de texto incoherente, especialmente fuera de los dominios del corpus de entrenamiento.
+- Contexto de solo 512 tokens, insuficiente para conversaciones largas o documentos extensos.
+- Entrenamiento exclusivamente en inglés; el comportamiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- Requiere `trust_remote_code=True` para cargar código de modelado personalizado, lo que implica ejecutar código del autor; conviene revisar `modeling_minvoid.py` antes de usarlo en producción.
+- Licencia Apache-2.0: permite uso comercial, pero al ser un modelo de investigación sin garantías, no se recomienda para aplicaciones en producción orientadas a usuarios.
+- No se documentan sesgos específicos, pero el corpus mixto (light novels, wikitext, instrucciones) puede introducir sesgos de dominio y de estilo.
+- No hay soporte documentado de tool calling, agentes ni cuantizaciones GGUF, lo que limita su integración en pipelines estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sqersters/MinVoid-1.1
-- Variante chat: https://huggingface.co/Sqersters/MinVoid-1.1-Chat
 - Paper GLA (Grouped Latent Attention): https://arxiv.org/abs/2505.21487
 - Paper XSA (Exclusive Self-Attention): https://arxiv.org/abs/2603.09078
-- Repositorio de evaluacion lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
+- Repositorio de evaluación `lm-evaluation-harness`: no disponible en la información proporcionada
+- Open SLM Leaderboard: no disponible enlace directo en la información proporcionada
+- Script de ejemplo `run.py`: incluido en el repositorio de Hugging Face

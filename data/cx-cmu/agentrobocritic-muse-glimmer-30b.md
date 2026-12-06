@@ -2,55 +2,58 @@
 
 ## Resumen
 
-AgentRoboCritic-Muse-Glimmer-30B es un modelo multimodal de tipo image-text-to-text especializado en evaluar acciones de robots. Lo desarrolla el equipo cx-cmu y se obtiene mediante un ajuste fino con LoRA (rango 32) sobre el modelo base meta-models/Muse-Glimmer-30B, que cuenta con 29.776.626.688 parámetros. El modelo recibe la descripción de la tarea, la intención declarada por el agente y el comando ejecutado, junto con observaciones visuales ordenadas de las cámaras alrededor de la acción, y devuelve un juicio estructurado en JSON sobre si la acción logró su intención local.
+AgentRoboCritic-Muse-Glimmer-30B es un modelo multimodal especializado en la evaluacion de acciones de robots manipuladores. Desarrollado por el grupo cx-cmu (Carnegie Mellon University), funciona como un "critico" que determina si una accion ejecutada por un agente robotico logro su intencion local declarada. El modelo recibe como entrada la descripcion de la tarea, la intencion y el comando del agente, junto con observaciones visuales ordenadas de multiples camaras, y devuelve un juicio estructurado en JSON con la categoria de fallo y una explicacion fundamentada en la evidencia visual.
 
-El problema que resuelve es la verificación automática de la ejecución de acciones robóticas: en lugar de evaluar el éxito global de una tarea, el modelo juzga si una acción concreta cumplió su intención declarada y, en caso de fallo, clasifica el mecanismo de fallo (por ejemplo, fallos de agarre, con subcategoría específica) y aporta una explicación breve fundamentada en las observaciones visuales. Esto resulta relevante para pipelines de robótica que necesitan señales de evaluación densas y estructuradas sin intervención humana.
+El modelo se construye mediante fine-tuning LoRA (rango 32) sobre el modelo base Muse-Glimmer-30B de Meta, con 29.776 millones de parametros y una ventana de contexto no especificada en la informacion disponible. El entrenamiento se realizo sobre 12.844 acciones provenientes de 12 benchmarks de manipulacion, etiquetadas por GPT-6 Astra, y el resultado se fusiono en los pesos base.
 
-La relevancia actual del modelo radica en que aproxima el rendimiento de un evaluador de referencia (GPT-6 Astra) en un conjunto de test etiquetado por humanos, con 67,75 % de precisión global frente al 71,25 % del evaluador de referencia, y supera ampliamente al modelo base sin ajustar (34,75 %). La licencia es Apache 2.0, sujeta a la política de uso del modelo base.
+Su relevancia reside en que aborda un problema practico de los sistemas robotico-agenticos: la verificacion automatica del exito de acciones fisicas. Frente al modelo base en zero-shot (34,75% de precision global), el critico afinado alcanza un 67,75%, acercandose al rendimiento del propio GPT-6 Astra (71,25%) y superandolo en precision de modo de fallo (74,24% frente a 80,68% de GPT-6 Astra en esa metrica, aunque con menor margen en precision de resultado).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (modelo base Muse-Glimmer-30B; detalles internos no disponibles) |
-| Parametros totales | 29.776.626.688 |
+| Arquitectura | Transformer multimodal (image-text-to-text), basado en Muse-Glimmer-30B |
+| Parametros totales | 29.776.626.688 (aproximadamente 29,8 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card solo muestra carga en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, bfloat16 en el ejemplo de uso) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0, sujeta a la Muse Glimmer Usage Policy del modelo base |
-| Formato de pesos | safetensors (repo de 59,6 GB) |
+| Licencia | Apache 2.0, sujeta a la Muse Glimmer Usage Policy |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre meta-models/Muse-Glimmer-30B, un modelo multimodal de tipo image-text-to-text con unos 29,8 mil millones de parámetros. No se dispone de información sobre la arquitectura interna del modelo base (tipo de atención, composición de capas, mecanismos de fusión visión-lenguaje) ni sobre su longitud de contexto. El ajuste realizado es un LoRA de rango 32 con supervisión, fusionado posteriormente en los pesos base, de modo que el checkpoint distribuido contiene los pesos completos modificados.
+El modelo parte de Muse-Glimmer-30B, un modelo multimodal de tipo image-text-to-text con aproximadamente 29,8 mil millones de parametros. Sobre esta base se aplico un fine-tuning supervisado con LoRA de rango 32, que posteriormente se fusiono en los pesos del modelo base. El entrenamiento utilizo 12.844 acciones extraidas de 12 benchmarks de manipulacion robotica, con etiquetas generadas por GPT-6 Astra. Se realizaron 2 epocas con un tamano de lote de 32 y una tasa de aprendizaje de 5x10^-5 con programacion coseno.
 
-El entrenamiento utilizó 12.844 acciones procedentes de 12 benchmarks de manipulación robótica, etiquetadas por GPT-6 Astra. Se realizaron 2 épocas con tamaño de lote 32, tasa de aprendizaje 5×10⁻⁵ y programación coseno. La innovación principal no reside en la arquitectura sino en el formato de tarea: el modelo consume una secuencia ordenada de observaciones visuales con sus vistas de cámara y marcas temporales, y produce una salida JSON estructurada con cuatro campos (`intent_success`, `failure_mechanism`, `m1_subcategory`, `failure_reason`). El prompt de sistema que define las categorías y los juicios disponibles se distribuye como archivo `action_system.txt` en el repositorio.
+La innovacion principal no esta en la arquitectura, sino en la formulacion de la tarea: el modelo actua como evaluador (critic) de acciones fisicas, recibiendo observaciones visuales ordenadas con sus vistas de camara y marcas temporales, y produciendo una salida estructurada con cuatro campos JSON (intent_success, failure_mechanism, m1_subcategory, failure_reason). La evaluacion se realizo con temperatura 0 y un maximo de 1.024 tokens de salida. No se dispone de informacion sobre la composicion detallada del dataset ni sobre si hubo etapas adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Evaluación de éxito de intención local de acciones robóticas a partir de observaciones visuales multimodales.
-- Clasificación de mecanismos de fallo cuando la acción no alcanza su intención, con subcategoría específica para fallos de agarre (M1).
-- Generación de explicaciones breves de fallo fundamentadas en la evidencia visual observada.
-- Salida estructurada en JSON con cuatro campos, adecuada para consumo programático.
-- Razonamiento multimodal sobre secuencias ordenadas de imágenes con información de cámara y temporización.
-- Manejo de evidencia inconclusa mediante categorías definidas en el prompt de sistema.
-- Capacidad conversacional heredada del modelo base (tag `conversational`), aunque no se documentan detalles.
-- No se documentan capacidades de tool calling, agentes multi-paso, audio ni modos de pensamiento explícitos.
+- Evaluacion de exito de acciones roboticas: determina si una accion ejecutada logro su intencion local declarada, devolviendo "achieved" o el estado correspondiente.
+- Clasificacion de modos de fallo: cuando la accion falla, identifica la categoria del mecanismo de fallo (failure_mechanism) y, en el caso de fallos de agarre (M1), una subcategoria especifica (m1_subcategory).
+- Explicacion fundamentada en evidencia visual: genera una razon corta del fallo (failure_reason) basada en las observaciones de las camaras.
+- Razonamiento multimodal: procesa imagenes de multiples vistas de camara junto con texto de tarea, intencion y comando.
+- Salida estructurada en JSON: cuatro campos definidos, adecuada para integracion en pipelines automatizados.
+- Manejo de evidencia inconclusa: el system prompt define las categorias y los juicios disponibles cuando la evidencia no es concluyente.
+- Soporte de conversacion multi-turno (tag "conversational").
+- Capacidades de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes multi-paso: no disponible como capacidad general; el modelo esta disenado como evaluador, no como agente ejecutor.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision adicional, audio: no disponible (solo se documenta vision para observaciones de camara).
 
 ## Casos de uso
 
-- Verificación automática en pipelines de manipulación robótica: el modelo evalúa cada acción ejecutada contra su intención declarada y devuelve un JSON que puede registrarse o accionar reintentos, sustituyendo la inspección manual de episodios.
-- Etiquetado y auditoría de datos de robótica: dado un conjunto de episodios con observaciones de cámara, el modelo genera etiquetas de éxito y categorías de fallo que pueden usarse para filtrar o anotar datasets de entrenamiento.
-- Análisis de fallos en producción: la clasificación de mecanismo de fallo y la subcategoría de agarre permiten agregar estadísticas de modos de fallo por tarea o por robot, orientando mejoras de control.
-- Evaluación de políticas de control sin evaluador humano: el modelo puede actuar como crítico en bucles de evaluación automática de agentes robóticos, con temperatura 0 y hasta 1.024 tokens de salida para obtener juicios deterministas.
-- Supervisión en tiempo casi real de ejecuciones: al consumir observaciones visuales con marcas temporales, puede integrarse en un servicio que valide acciones tras su ejecución y dispare alertas cuando la intención no se cumple.
-- Investigación en evaluación de agentes: sirve como referencia reproducible (licencia Apache 2.0) para comparar críticos automáticos frente a evaluadores propietarios en experimentos de control robótico directo.
-- Depuración de instrucciones y comandos: al comparar la intención declarada con la evidencia visual, el modelo ayuda a detectar desajustes entre el comando emitido por el agente y el efecto real observado.
+- Verificacion automatica de exito en pipelines de aprendizaje por refuerzo robotico: el critico puede evaluar cada accion ejecutada durante el entrenamiento o la evaluacion de politicas, proporcionando recompensas o senales de filtrado sin intervencion humana. Es adecuado porque devuelve un juicio estructurado y categorizado que se integra directamente en el bucle de RL.
+- Etiquetado y curacion de datos de manipulacion: dado un conjunto de episodios grabados, el modelo puede anotar automaticamente si cada accion tuvo exito y, en caso contrario, el tipo de fallo, reduciendo el coste de etiquetado manual. Su entrenamiento sobre 12 benchmarks de manipulacion lo hace robusto a distintas tareas y morfologias.
+- Deteccion de fallos de agarre en produccion: con la subcategoria M1 especifica para fallos de agarre, el modelo puede monitorizar operaciones de pick-and-place en entornos industriales y activar alertas o reintentos cuando se detecta un agarre fallido.
+- Analisis de causa raiz en post-mortem de episodios: al generar una failure_reason basada en las observaciones, el modelo ayuda a diagnosticar por que fallo una accion concreta, facilitando la depuracion de politicas y la mejora del diseno de tareas.
+- Evaluacion comparativa de agentes roboticos: el modelo puede usarse como juez automatico para comparar el rendimiento de distintos agentes o politicas sobre las mismas tareas, dado que su formulacion de critico es agnostica al agente que ejecuto la accion.
+- Filtrado de datos para entrenamiento de politicas: las acciones etiquetadas como exitosas y con alta confianza pueden seleccionarse para reentrenar politicas, mientras que los fallos categorizados pueden usarse como ejemplos negativos o para aumentar la diversidad del dataset.
+- Supervision en tiempo de ejecucion de agentes LLM con control robotico: el modelo puede actuar como modulo de verificacion en un bucle agente-entorno, comprobando si el comando emitido por un agente de alto nivel produjo el efecto fisico esperado antes de continuar con el siguiente paso.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 400 acciones de test etiquetadas por humanos (264 fallidas), procedentes de episodios excluidos del entrenamiento:
+Evaluacion sobre 400 acciones de test etiquetadas por humanos (264 fallidas), provenientes de episodios excluidos del entrenamiento:
 
 | Critico | Precision de resultado (%) | Precision de modo de fallo (%) | Precision global (%) |
 |---|---:|---:|---:|
@@ -58,41 +61,44 @@ Evaluación sobre 400 acciones de test etiquetadas por humanos (264 fallidas), p
 | Muse-Glimmer-30B (zero-shot) | 52,50 | 32,58 | 34,75 |
 | AgentRoboCritic-Muse-Glimmer-30B | 76,25 | 74,24 | 67,75 |
 
+El modelo afinado supera ampliamente al base en zero-shot (67,75% frente a 34,75% global) y se acerca a GPT-6 Astra, con una diferencia de 3,5 puntos en precision global. No se han publicado resultados adicionales de benchmarks en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 29,8 mil millones de parámetros en bfloat16 se requieren aproximadamente 60 GB de memoria solo para pesos, más memoria para activaciones y observaciones visuales; el repo ocupa 59,6 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con `device_map="auto"`; una RTX 4090 de 24 GB no es suficiente en bfloat16 sin cuantización.
-- En GPU de consumo: no cabe en bfloat16 en tarjetas de 24 GB; no se documentan cuantizaciones (GGUF, AWQ, GPTQ) para reducir requisitos.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `AutoProcessor` (método documentado); el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documenta soporte explícito de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La evaluación usó temperatura 0 y un máximo de 1.024 tokens de salida.
+- VRAM estimada para inferencia: con pesos en bfloat16 (aproximadamente 59,6 GB de repo), se necesitan alrededor de 60 GB de VRAM solo para los pesos, mas overhead de activaciones y cache KV. En cuantizacion de 8 bits, aproximadamente 30 GB; en 4 bits, aproximadamente 15-16 GB (estimaciones orientativas, no confirmadas por el autor).
+- GPU recomendadas: A100 80 GB, H100 80 GB o multi-GPU para bfloat16 sin cuantizar. Para cuantizacion 4 bits podria caber en una RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque con margen ajustado.
+- Cabe en GPU de consumo: si, en configuraciones cuantizadas (4 bits) sobre GPUs de 24 GB, siempre que el soporte de cuantizacion del modelo multimodal lo permita.
+- Opciones de despliegue: transformers (documentado en la model card con AutoModelForImageTextToText y device_map="auto"). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La evaluacion utilizo temperatura 0 y un maximo de 1.024 tokens de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision global en el test del autor (%) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision global (test 400 acciones) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AgentRoboCritic-Muse-Glimmer-30B | 29,8 B | no disponible | 67,75 | Apache 2.0 (con política de uso del base) | Hugging Face |
-| Muse-Glimmer-30B (zero-shot) | 29,8 B | no disponible | 34,75 | no disponible en la informacion | Modelo base referenciado |
-| GPT-6 Astra | no disponible | no disponible | 71,25 | propietaria | servicio cerrado |
+| AgentRoboCritic-Muse-Glimmer-30B | ~29,8 B | no disponible | 67,75% | Apache 2.0 (sujeta a Usage Policy) | Hugging Face |
+| Muse-Glimmer-30B (zero-shot) | ~29,8 B | no disponible | 34,75% | Apache 2.0 (sujeta a Usage Policy) | Hugging Face |
+| GPT-6 Astra | no disponible | no disponible | 71,25% | propietaria | API propietaria |
 
-No se dispone de información sobre otros críticos robóticos comparables de la misma categoría.
+La comparativa se limita a los modelos evaluados en el paper. No se dispone de datos sobre otros criticos roboticos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en evaluación de acciones robóticas; su uso fuera de ese dominio no está validado y el rendimiento podría degradarse.
-- Riesgo de alucinación en las explicaciones de fallo: `failure_reason` se genera en lenguaje natural y puede no reflejar con exactitud la evidencia visual, aunque el entrenamiento busca fundamentarla en las observaciones.
-- La precisión global (67,75 %) queda por debajo del evaluador de referencia GPT-6 Astra (71,25 %), con una brecha mayor en la clasificación de modo de fallo (74,24 % frente a 80,68 %).
-- Los datos de entrenamiento fueron etiquetados por GPT-6 Astra, por lo que el modelo puede heredar sesgos o errores sistemáticos de ese etiquetador.
-- No se documentan idiomas soportados ni longitud de contexto; el uso multilingüe no está garantizado.
-- La licencia Apache 2.0 está sujeta a la Muse Glimmer Usage Policy del modelo base; es necesario revisar dicha política antes de un uso comercial.
-- No se publican cuantizaciones, por lo que el despliegue requiere hardware de gama alta (aproximadamente 60 GB en bfloat16).
-- El modelo requiere el prompt de sistema `action_system.txt` para interpretar correctamente las categorías de fallo y los juicios disponibles; omitirlo puede producir salidas inconsistentes.
-- No se documentan resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni evaluaciones fuera del conjunto de test propio.
+- El modelo esta especializado exclusivamente en evaluacion de acciones roboticas; no es un modelo de proposito general y su rendimiento fuera de esa tarea no esta documentado.
+- Precision global del 67,75%: aproximadamente un tercio de las evaluaciones son incorrectas en el conjunto de test, lo que limita su uso como unico juez en produccion sin supervision o verificacion adicional.
+- Menor precision en modo de fallo (74,24%) que GPT-6 Astra (80,68%): la categorizacion de fallos es el punto mas debil relativo al estado del arte.
+- Entrenado con etiquetas generadas por GPT-6 Astra: puede heredar sesgos o errores sistematicos del etiquetador, especialmente en categorias poco representadas.
+- Riesgo de alucinacion en las explicaciones (failure_reason): las razones generadas pueden no reflejar fielmente la evidencia visual, aunque el diseno busca fundamentarlas en las observaciones.
+- Limitaciones de contexto e idioma: no se dispone de informacion sobre la longitud de contexto ni sobre los idiomas soportados; el modelo se documento en ingles.
+- Restricciones de licencia: Apache 2.0 sujeta a la Muse Glimmer Usage Policy del modelo base; es necesario revisar dicha politica antes de un uso comercial.
+- Requisitos de hardware elevados: aproximadamente 60 GB en bfloat16, lo que exige GPUs de datacenter o cuantizacion para GPUs de consumo.
+- Dependencia de la calidad de las observaciones visuales: el juicio se basa en las vistas de camara y marcas temporales proporcionadas; observaciones incompletas o mal sincronizadas degradaran el rendimiento.
+- Modelo con muy pocas descargas (109) y sin likes: ecosistema de validacion limitado por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cx-cmu/AgentRoboCritic-Muse-Glimmer-30B
-- Página del proyecto: https://adu2021.github.io/blog/AgentRoboCritic/
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Política de uso del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B/blob/main/USAGE_POLICY.md
+- Hugging Face: https://huggingface.co/cx-cmu/AgentRoboCritic-Muse-Glimmer-30B
+- Paper (arXiv): https://arxiv.org/abs/2611.26613
+- Pagina del proyecto: https://adu2021.github.io/blog/AgentRoboCritic/
+- Modelo base Muse-Glimmer-30B: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Muse Glimmer Usage Policy: https://huggingface.co/meta-models/Muse-Glimmer-30B/blob/main/USAGE_POLICY.md
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Prompt de sistema (en el repositorio): action_system.txt

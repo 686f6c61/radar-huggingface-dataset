@@ -2,73 +2,63 @@
 
 ## Resumen
 
-Sentence-Sarashina-Bi-EN-1B-PT es un modelo de embeddings de frases en inglés desarrollado por iamtatsuki05 (proyecto MIREI) que envuelve el modelo base sarashina2.2-Bi-1b con un entrenamiento contrastivo débilmente supervisado. Convierte texto en vectores densos de 1.792 dimensiones (mean pooling) mediante una arquitectura Llama de 1.224 millones de parámetros, pensada para tareas de recuperación de información, similitud semántica y feature extraction.
+Sentence-Sarashina-Bi-EN-1B-PT es un modelo de embeddings de frases en inglés desarrollado por iamtatsuki05 dentro de la familia MIREI. Se construye envolviendo el modelo base iamtatsuki05/sarashina2.2-Bi-1b (arquitectura Llama, 1.224 millones de parámetros) mediante entrenamiento contrastivo débilmente supervisado sobre los subconjuntos débilmente supervisados del dataset sentence-transformers/embedding-training-data. El resultado es un encoder que produce embeddings de 1.792 dimensiones mediante mean pooling, pensado para tareas de recuperación de información y similitud semántica.
 
-El modelo se entrena sobre los subconjuntos débilmente supervisados de sentence-transformers/embedding-training-data (aproximadamente 43 millones de pares en total, según la serie MIREI), lo que lo sitúa en la categoría de encoders de una sola torre (bi-encoder) para retrieval denso. Su ventana de contexto alcanza los 8.192 tokens, con tokenizer SentencePiece de vocabulario 102.400 y codificación posicional RoPE.
+El modelo forma parte de una serie que compara arquitecturas encoder y decoder bajo condiciones de entrenamiento idénticas (ModernBERT, Llama y Sarashina), y se acompaña de un artículo en arXiv (2611.41554) que analiza qué hace fuertes a los embeddings de frases basados en decoders. Su relevancia actual reside en la tendencia a reutilizar decoders LLM como encoders de frases (llm2vec) para aprovechar su conocimiento preentrenado en tareas de retrieval.
 
-Es relevante porque forma parte de un estudio comparativo de arquitecturas (ModernBERT frente a Llama) bajo condiciones de entrenamiento idénticas, publicado en NLP2026, y porque ofrece una alternativa de 1B parámetros con licencia MIT para pipelines de búsqueda semántica en inglés. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que indica que es un modelo reciente y poco adoptado.
+Con 8.192 tokens de longitud máxima de secuencia, tokenizer SentencePiece con vocabulario de 102.400 y licencia MIT, el modelo está orientado exclusivamente al inglés y se distribuye en formato safetensors con código personalizado, lo que exige confiar en el código remoto del autor para su carga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder adaptado a encoder de embeddings) |
-| Parametros totales | 1.224.038.144 (1.224M) |
-| Parametros activos | no disponible (no es MoE) |
-| Parametros sin embeddings | 1.040M |
+| Arquitectura | Llama (decoder transformer) adaptada a embeddings de frases |
+| Parametros totales | 1.224.038.144 (1.224M; 1.040M sin embeddings) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Dimension de embedding | 1.792 (mean pooling) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | no disponible (el repo distribuye safetensors en bfloat16; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tokenizer | SentencePiece, vocabulario 102.400 |
-| Codificacion posicional | RoPE |
-| Metrica de similitud | coseno |
-| Tamano del repo | 4,9 GB |
-| Libreria | sentence-transformers (>=4.1.0) |
-| Pipeline | sentence-similarity |
+| Formato de pesos | safetensors (tamano del repo: 4,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre iamtatsuki05/sarashina2.2-Bi-1b, un transformer de tipo Llama con 1.224M parámetros totales (1.040M excluyendo embeddings). La capa de salida se sustituye por un pooling de media sobre las representaciones del último estado oculto, produciendo vectores de 1.792 dimensiones normalizados para similitud coseno. La codificación posicional es RoPE y el tokenizer es SentencePiece con un vocabulario de 102.400 entradas, lo que explica la diferencia entre parámetros totales y parámetros sin embeddings.
+El modelo parte de un decoder Llama de 1.224 millones de parametros (1.040 millones sin la capa de embeddings), con codificacion posicional RoPE y un tokenizer SentencePiece de vocabulario 102.400. Sobre esa base se aplica un entrenamiento contrastivo debilmente supervisado sobre los subconjuntos debilmente supervisados de sentence-transformers/embedding-training-data; la serie MIREI emplea 25 subconjuntos de ese dataset, con aproximadamente 43 millones de pares en total. La representacion de frase se obtiene por mean pooling, generando vectores de 1.792 dimensiones, y la similitud se mide con coseno.
 
-El entrenamiento consiste en aprendizaje contrastivo débilmente supervisado sobre los subconjuntos correspondientes de sentence-transformers/embedding-training-data, con aproximadamente 43 millones de pares en la receta compartida por la serie MIREI. No se documenta en la información disponible el uso de RLHF, DPO ni fases de ajuste fino adicionales. La innovación metodológica principal es la comparación controlada entre arquitecturas (ModernBERT y Llama) bajo idéntico régimen de entrenamiento, presentada en el trabajo citado de NLP2026.
+El enfoque se enmarca en la linea de trabajo llm2vec, que reutiliza decoders preentrenados como encoders de frases. El articulo asociado (arXiv 2611.41554) compara arquitecturas encoder y decoder bajo condiciones identicas de entrenamiento para analizar que factores hacen fuertes a los embeddings basados en decoders. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion completa del dataset ni si hubo etapas de RLHF o DPO (no aplicables tipicamente a un modelo de embeddings).
 
 ## Capacidades
 
-- Generación de embeddings de frases en inglés de 1.792 dimensiones con normalización L2 opcional.
-- Recuperación densa (dense retrieval) y búsqueda semántica mediante similitud coseno.
-- Similitud semántica entre pares de frases y detección de duplicados o paráfrasis.
-- Feature extraction para pipelines de clasificación, clustering y reranking.
-- Procesamiento de secuencias de hasta 8.192 tokens, adecuado para documentos largos y chunks extensos.
-- Compatible con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
-- Soporte de tool calling: no disponible (es un modelo de embeddings, no generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de chat).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generacion de embeddings de frases en ingles de 1.792 dimensiones mediante mean pooling.
+- Similitud semantica entre textos mediante distancia coseno.
+- Recuperacion de informacion (retrieval) densa: busqueda semantica sobre corpus documentales.
+- Extraccion de caracteristicas (feature-extraction) para pipelines de NLP.
+- Codificacion de secuencias de hasta 8.192 tokens, adecuada para documentos largos.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: indexar manuales y fragmentos de hasta 8.192 tokens y recuperar los pasajes más relevantes para una consulta en inglés mediante similitud coseno, aprovechando el contexto largo para reducir el número de chunks.
-- Motor de recuperación en pipelines RAG: generar embeddings de documentos y consultas para alimentar un sistema de generación aumentada, con la ventaja de que los vectores de 1.792 dimensiones ofrecen mayor capacidad expresiva que modelos de 384 o 768 dimensiones.
-- Deduplicación y clustering de contenidos: agrupar artículos, tickets o reseñas semánticamente equivalentes calculando la matriz de similitud coseno sobre los embeddings normalizados.
-- Reranking de resultados de búsqueda léxica: combinar BM25 con una segunda fase de reordenación basada en similitud semántica para mejorar la precisión en dominios con vocabulario especializado.
-- Moderación y clasificación de textos: usar los embeddings como features de entrada para clasificadores lineales o modelos ligeros de detección de tópicos y toxicidad.
-- Sistemas de recomendación basados en contenido: representar ítems y perfiles de usuario en el mismo espacio vectorial para calcular afinidad semántica.
-- Evaluación de similitud en control de calidad de traducciones o resúmenes: comparar el texto generado con una referencia mediante similitud coseno como métrica automática.
+- Busqueda semantica en documentacion tecnica: indexar manuales y articulos con embeddings de 1.792 dimensiones y recuperar los fragmentos mas relevantes para una consulta en lenguaje natural, aprovechando la ventana de 8.192 tokens para trozos largos.
+- Sistemas RAG (generacion aumentada por recuperacion): usar el modelo como retriever para alimentar un LLM generativo con contexto relevante extraido de una base de conocimiento en ingles.
+- Deduplicacion y agrupamiento de textos: calcular similitud coseno entre pares de documentos para detectar duplicados o agrupar noticias y tickets por tematica.
+- Clasificacion de texto por similitud: comparar embeddings de entradas contra prototipos de cada clase, util cuando no hay suficientes datos etiquetados para entrenar un clasificador supervisado.
+- Motor de recomendacion de contenido: representar articulos o productos como vectores y recuperar los mas similares a un elemento de referencia o al historial de un usuario.
+- Deteccion de plagio y similitud entre respuestas: comparar respuestas de estudiantes o candidatos contra una base de referencia usando la similitud coseno del modelo.
+- Filtrado de candidatos en pipelines de moderacion: recuperar mensajes semanticamente proximos a patrones problematicos previamente identificados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MTEB, BEIR ni otras evaluaciones de retrieval o similitud para este modelo concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 2,5 GB solo para pesos (1.224M parámetros × 2 bytes), más overhead de activaciones y del contexto; con secuencias de 8.192 tokens el consumo puede superar los 8-12 GB según el tamaño de batch.
-- GPU recomendadas: A100, H100 o L40S para despliegues de alto throughput; RTX 4090 o RTX 3090 para inferencia en bfloat16 con batches moderados.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y RTX 3090 (24 GB) con comodidad; en GPUs de 8-12 GB es viable con batches pequeños o cuantización (no documentada en la información disponible).
-- Opciones de despliegue: sentence-transformers (>=4.1.0), transformers (>=4.51.0), accelerate (>=1.6.0), flash-attn (>=2.7.3) y text-embeddings-inference según los tags del repositorio. vLLM, llama.cpp y Ollama no están documentados para este modelo.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 2,5 GB solo para pesos (1.224M parametros), mas el espacio de activaciones, que crece con la longitud de secuencia; para secuencias de 8.192 tokens conviene reservar varios GB adicionales.
+- GPU recomendadas: A100, H100 o L40S para throughput alto en produccion; RTX 4090 o RTX 3090 son suficientes para inferencia en bfloat16 con lotes moderados.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8-12 GB de VRAM para lotes pequenos y secuencias cortas; con secuencias largas se recomienda 16 GB o mas.
+- Opciones de despliegue: sentence-transformers (requisito >=4.1.0), transformers >=4.51.0, accelerate >=1.6.0, flash-attn >=2.7.3 para atencion optimizada, y text-embeddings-inference para servir via API.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
@@ -78,27 +68,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 | Sentence-Llama-Bi-EN-1B-PT | Llama | 1.224M | no disponible | no disponible | MIT |
 | Sentence-ModernBERT-EN-1B-PT | ModernBERT | 1.304M | no disponible | no disponible | MIT |
 
-Los tres modelos de la serie MIREI comparten la misma receta de entrenamiento débilmente supervisado sobre los 25 subconjuntos de embedding-training-data (unos 43M de pares). Sentence-Sarashina-Bi-EN-1B-PT y Sentence-Llama-Bi-EN-1B-PT tienen idéntico recuento de parámetros, lo que sugiere que la diferencia radica en el modelo base subyacente y no en la arquitectura de embedding. No se dispone de datos de benchmarks que permitan comparar el rendimiento empírico entre ellos en la información proporcionada.
+Los tres modelos de la serie MIREI comparten la misma receta de entrenamiento debilmente supervisado sobre los mismos 25 subconjuntos del dataset (unos 43 millones de pares), lo que permite comparar arquitecturas bajo condiciones controladas. No se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente en inglés: no se garantiza calidad en otros idiomas, incluido el castellano.
-- El entrenamiento es débilmente supervisado, lo que puede introducir ruido en las representaciones y limitar la precisión en dominios muy especializados frente a modelos entrenados con datos anotados manualmente.
-- Riesgo de alucinación no aplicable en sentido generativo (no produce texto), pero sí de falsos positivos en similitud: textos con solapamiento léxico pueden puntuar alto sin equivalencia semántica real.
-- Sin datos publicados de benchmarks, no es posible verificar su rendimiento frente a alternativas establecidas como los modelos de la familia E5, BGE o GTE.
-- El repositorio no registra descargas ni likes, por lo que carece de validación comunitaria y de casos de uso en producción documentados.
-- La licencia MIT permite uso comercial sin restricciones, pero conviene verificar las condiciones del dataset de entrenamiento (sentence-transformers/embedding-training-data) y del modelo base.
-- El contexto máximo de 8.192 tokens puede ser insuficiente para documentos completos muy largos; requiere troceado en chunks.
-- La dependencia de flash-attn y de versiones concretas de sentence-transformers y transformers incrementa la complejidad del despliegue.
+- Sesgos: al entrenarse sobre un dataset debilmente supervisado de origen no documentado en detalle, puede heredar sesgos presentes en esos pares; no se han publicado analisis de sesgo.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero la similitud coseno puede producir recuperaciones erroneas si los textos comparten vocabulario sin compartir significado.
+- Limitacion de idioma: solo soporta ingles; su uso con textos en castellano u otros idiomas no esta garantizado ni evaluado.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; conviene revisar las condiciones del modelo base y del dataset de entrenamiento.
+- Codigo personalizado: requiere trust_remote_code=True, lo que implica ejecutar codigo del autor; auditar antes de desplegar en produccion.
+- Dependencias estrictas: exige versiones minimas concretas de sentence-transformers, transformers, accelerate y flash-attn; entornos con versiones anteriores pueden fallar.
+- Adopcion muy baja: 100 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia empirica de terceros sobre su comportamiento en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Sentence-Sarashina-Bi-EN-1B-PT
-- Modelo base: https://huggingface.co/iamtatsuki05/sarashina2.2-Bi-1b
-- Colección MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
-- Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
-- Dataset de entrenamiento: https://huggingface.co/datasets/sentence-transformers/embedding-training-data
-- Modelo hermano (Llama): https://huggingface.co/iamtatsuki05/Sentence-Llama-Bi-EN-1B-PT
-- Modelo hermano (ModernBERT): https://huggingface.co/iamtatsuki05/Sentence-ModernBERT-EN-1B-PT
-- Licencia MIT: https://opensource.org/license/mit/
-- Paper de referencia: 岡田 龍樹 and 杉本 徹, "同一条件下における Encoder/Decoder アーキテクチャによる文埋め込みの性能分析", 言語処理学会第 32 回年次大会 (NLP2026)
+- [Modelo en Hugging Face](https://huggingface.co/iamtatsuki05/Sentence-Sarashina-Bi-EN-1B-PT)
+- [Modelo base sarashina2.2-Bi-1b](https://huggingface.co/iamtatsuki05/sarashina2.2-Bi-1b)
+- [Coleccion MIREI en Hugging Face](https://huggingface.co/collections/iamtatsuki05/mirei)
+- [Repositorio GitHub MIREI](https://github.com/iamtatsuki05/MIREI)
+- [Dataset sentence-transformers/embedding-training-data](https://huggingface.co/datasets/sentence-transformers/embedding-training-data)
+- [Articulo arXiv 2611.41554](https://arxiv.org/abs/2611.41554)
+- [Sentence-ModernBERT-EN-1B-PT](https://huggingface.co/iamtatsuki05/Sentence-ModernBERT-EN-1B-PT)
+- [Sentence-Llama-Bi-EN-1B-PT](https://huggingface.co/iamtatsuki05/Sentence-Llama-Bi-EN-1B-PT)
+- [Licencia MIT](https://opensource.org/license/mit/)

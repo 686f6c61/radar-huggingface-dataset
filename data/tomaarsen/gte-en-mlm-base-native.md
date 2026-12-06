@@ -2,102 +2,84 @@
 
 ## Resumen
 
-`gte-en-mlm-base-native` es una copia reempaquetada de `Alibaba-NLP/gte-en-mlm-base`, un codificador de texto (text encoder) en inglés desarrollado por el Institute for Intelligent Computing de Alibaba Group. La versión "native" la publica tomaarsen y su única diferencia funcional respecto al original es que carga directamente con `transformers` sin necesidad de `trust_remote_code=True`, manteniendo intactos pesos y tokenizador. Está pensada como modelo base para retrieval, especialmente para ajuste fino con `sentence_transformers.SparseEncoder`.
+gte-en-mlm-base-native es una copia del modelo Alibaba-NLP/gte-en-mlm-base publicada por tomaarsen con el objetivo de ofrecer soporte nativo en la libreria Transformers, eliminando la necesidad de usar `trust_remote_code=True` al cargarlo. Se trata de un modelo de representacion de texto (encoder) basado en la familia GTE (General Text Embeddings) de Alibaba, con 137 millones de parametros y una cabeza de enmascarado de tokens (fill-mask) que permite su uso como modelo de lenguaje enmascarado, ademas de servir como base para tareas de embeddings y recuperacion de informacion.
 
-El modelo pertenece a la familia GTE-v1.5 y se construye sobre el backbone transformer++ (BERT + RoPE + GLU) con el vocabulario de `bert-base-uncased`. Con 137M parámetros y una longitud de contexto de 8192 tokens, es un encoder de tipo masked language modeling (MLM) que sirve como punto de partida para tareas de representación densa y dispersa, reranking y búsqueda semántica.
+El modelo esta entrenado sobre el corpus allenai/c4 y esta especializado en ingles. Su relevancia practica es doble: por un lado, demuestra la migracion del ecosistema GTE hacia la integracion nativa en Transformers (a partir de la version 5.18.0), y por otro, sirve como base para fine-tuning en tareas de comprension del lenguaje, clasificacion o generacion de embeddings. La model card indica que Alibaba ya ha incorporado este soporte nativo en su repositorio original, por lo que esta copia queda como espejo para enlaces y codigo existentes.
 
-Su relevancia actual radica en que ofrece contexto largo (8192) en un tamaño base manejable, con licencia Apache 2.0 y compatibilidad nativa con el ecosistema `transformers` moderno, lo que simplifica su integración en pipelines de producción sin depender de código remoto.
+Al ser una copia exacta del modelo original, sus pesos y tokenizador son identicos a los de Alibaba-NLP/gte-en-mlm-base, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en pipelines de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (transformer++: BERT + RoPE + GLU) |
-| Parametros totales | 137M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens |
+| Arquitectura | Transformer encoder (familia GTE), con cabeza de enmascarado de tokens (fill-mask) |
+| Parametros totales | 137.398.848 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo BERT modificado con RoPE (rotary position embeddings) y activaciones GLU, denominado transformer++ por el equipo de Alibaba. Usa el vocabulario de `bert-base-uncased` y está diseñado para soportar secuencias de hasta 8192 tokens mediante una estrategia de entrenamiento multietapa.
+El modelo sigue la arquitectura de la familia GTE de Alibaba, un encoder Transformer disenado originalmente para generar representaciones de texto de alta calidad. En esta variante se anade una cabeza de enmascarado de tokens, lo que lo convierte en un modelo de lenguaje enmascarado (MLM) utilizable con la pipeline `fill-mask` de Transformers. El modelo base es Alibaba-NLP/gte-en-mlm-base, y esta copia incorpora el soporte nativo de Transformers introducido en la version 5.18.0, de modo que puede cargarse sin `trust_remote_code=True`.
 
-El entrenamiento se realizó con masked language modeling (MLM) sobre el dataset `c4-en`. La primera etapa (MLM-2048) usa learning rate 5e-4, `mlm_probability` 0.3, batch size 4096, 70.000 pasos y `rope_base` 10000. La segunda etapa (MLM-8192) reduce el learning rate a 5e-5, mantiene `mlm_probability` 0.3, baja el batch size a 1024, ejecuta 20.000 pasos y eleva `rope_base` a 500000 para extender el contexto. Además se remuestrean los datos reduciendo la proporción de textos cortos. No se menciona RLHF ni DPO; es un modelo puramente de preentrenamiento MLM.
+Los datos de entrenamiento declarados incluyen el corpus allenai/c4, un dataset multilingue de gran escala extraido de rastreos web. No se dispone en la informacion proporcionada de detalles sobre el numero exacto de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Al ser una copia del modelo original, las caracteristicas de entrenamiento son las mismas que las de Alibaba-NLP/gte-en-mlm-base, cuya model card original contiene los detalles completos.
 
 ## Capacidades
 
-- Masked language modeling (fill-mask) en inglés.
-- Generación de representaciones de texto para retrieval y búsqueda semántica.
-- Base para ajuste fino con `SparseEncoder` de Sentence Transformers.
-- Soporte de contexto largo de hasta 8192 tokens, útil para documentos extensos.
-- Capacidad de servir como backbone para tareas de reranking tras ajuste fino.
-- No incluye tool calling, function calling ni capacidades de agente de forma nativa.
-- No soporta visión, audio ni modos de razonamiento explícito (thinking mode).
-- Multilingüismo limitado: solo inglés.
+- Generacion de texto mediante enmascarado de tokens (fill-mask): predice tokens ocultos en una secuencia, util para tareas de completado y evaluacion de conocimiento linguistico.
+- Generacion de embeddings de texto: al ser un encoder GTE, puede utilizarse como base para representaciones densas en tareas de recuperacion y similitud semantica.
+- Comprension del lenguaje en ingles: clasificacion, analisis de sentimiento, NER y otras tareas de NLP mediante fine-tuning.
+- Fine-tuning para tareas especificas: su tamano compacto (137M) facilita el ajuste fino en entornos con recursos limitados.
+- Soporte nativo en Transformers (version 5.18.0 o superior) sin necesidad de codigo remoto.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: el modelo puede codificar pasajes de hasta 8192 tokens, lo que permite indexar secciones completas de manuales sin truncar y recuperar fragmentos relevantes mediante similitud.
-- Ajuste fino para recuperación dispersa (sparse retrieval): usando `SparseEncoder`, se puede entrenar sobre dominios específicos (legal, médico, código) para producir representaciones léxicas interpretables.
-- Reranking de resultados de búsqueda: tras fine-tuning con pares consulta-documento, sirve como segunda etapa de ranking en motores de búsqueda internos.
-- Clasificación de texto y análisis de sentimiento: como encoder base, se puede adaptar con una cabeza de clasificación para moderación de contenido o categorización de tickets.
-- Extracción de entidades y etiquetado de secuencias: el contexto largo ayuda en documentos donde las entidades dependen de información distante.
-- Detección de duplicados y near-duplicates: las representaciones del encoder permiten agrupar documentos similares en corpus grandes.
-- Base para sistemas de preguntas y respuestas extractivas: combinado con un lector, el encoder indexa pasajes largos y facilita la recuperación previa.
+- Generacion de embeddings para busqueda semantica: el modelo puede convertir documentos y consultas en vectores densos para sistemas de recuperacion de informacion, aprovechando su origen en la familia GTE orientada a representaciones de texto.
+- Clasificacion de texto en ingles: fine-tuning sobre el encoder para tareas como deteccion de spam, analisis de sentimiento o categorizacion de tickets de soporte, con un coste computacional bajo gracias a sus 137M de parametros.
+- Completado de texto y evaluacion linguistica: uso directo con la pipeline `fill-mask` para predecir tokens enmascarados, util en pruebas de conocimiento y en tareas educativas.
+- Base para RAG (retrieval-augmented generation): integrado como modelo de embeddings en pipelines de recuperacion que alimentan a un LLM generativo, especialmente en dominios en ingles.
+- Fine-tuning para NER y extraccion de informacion: ajuste sobre el encoder para identificar entidades en documentos en ingles, como contratos o articulos.
+- Prototipado rapido en investigacion: su tamano reducido y su licencia Apache 2.0 permiten experimentar en entornos academicos y de desarrollo sin restricciones comerciales.
+- Clasificacion de documentos a gran escala: al ser un modelo compacto, puede desplegarse en CPU o GPU de gama baja para procesar volumenes altos de texto en ingles.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Idioma | Parametros | Contexto max. | GLUE | XTREME-R |
-|---|---|---|---|---|---|
-| gte-en-mlm-base (este modelo) | Inglés | 137M | 8192 | 85.61 | no disponible |
-| gte-en-mlm-large | Inglés | 435M | 8192 | 87.58 | no disponible |
-| gte-multilingual-mlm-base | Múltiple | 306M | 8192 | 83.47 | 64.44 |
-| MosaicBERT-base | Inglés | 137M | 128 | 85.4 | no disponible |
-| MosaicBERT-base-2048 | Inglés | 137M | 2048 | 85 | no disponible |
-| JinaBERT-base | Inglés | 137M | 512 | 85 | no disponible |
-| nomic-bert-2048 | Inglés | 137M | 2048 | 84 | no disponible |
-| RoBERTa-base | Inglés | 125M | 512 | 86.4 | no disponible |
-| RoBERTa-large | Inglés | 355M | 512 | 88.9 | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card original de Alibaba-NLP/gte-en-mlm-base para consultar los resultados de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,55 GB solo para pesos (137M × 4 bytes), más activaciones según longitud de secuencia.
-- En fp16/bf16: alrededor de 0,27 GB para pesos.
-- Cabe holgadamente en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia por lotes pequeños.
-- Para secuencias de 8192 tokens, las activaciones aumentan el consumo; se recomienda al menos 8 GB de VRAM para batches moderados.
-- Opciones de despliegue: `transformers` (nativo, requiere >=5.18.0), `sentence-transformers` para retrieval, ONNX Runtime y TensorRT para producción de baja latencia.
-- No se dispone de datos publicados de latencia ni throughput específicos para este modelo.
+- VRAM estimada para inferencia: en precision fp32, aproximadamente 550 MB para los pesos (137M parametros); en fp16, alrededor de 275 MB. La VRAM total necesaria depende del tamano de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en fp16. Se puede usar en RTX 3060, RTX 4090, A100 o H100 sin problemas; el modelo no requiere GPU de gama alta.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1060 en adelante) e incluso en CPU para cargas moderadas.
+- Opciones de despliegue: Transformers (version 5.18.0 o superior), vLLM, TGI, llama.cpp (si se dispone de conversion a GGUF), Ollama (previa conversion). Al ser un encoder pequeno, tambien es viable el despliegue en CPU con ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera una latencia baja en GPU, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GLUE | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gte-en-mlm-base-native | 137M | 8192 | 85.61 | Apache 2.0 | Hugging Face |
-| gte-en-mlm-large | 435M | 8192 | 87.58 | Apache 2.0 | Hugging Face |
-| nomic-bert-2048 | 137M | 2048 | 84 | Apache 2.0 | Hugging Face |
-| RoBERTa-base | 125M | 512 | 86.4 | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tomaarsen/gte-en-mlm-base-native | 137M | no disponible | Apache 2.0 | Hugging Face |
+| Alibaba-NLP/gte-en-mlm-base | 137M | no disponible | Apache 2.0 | Hugging Face |
+| BERT-base (referencia de la categoria) | 110M | 512 tokens | Apache 2.0 | Hugging Face |
 
-Frente a RoBERTa-base, este modelo sacrifica ligeramente GLUE (85.61 vs 86.4) pero multiplica por 16 la longitud de contexto. Frente a nomic-bert-2048, ofrece mejor GLUE y cuatro veces más contexto con el mismo tamaño. La versión large mejora GLUE a costa de triplicar parámetros.
+La comparativa se limita a modelos de la misma familia y tamano, ya que no se dispone de datos de rendimiento para comparar con alternativas. El modelo es funcionalmente equivalente a Alibaba-NLP/gte-en-mlm-base, del que es una copia, y se situa en la misma categoria que BERT-base en cuanto a tamano y tarea de enmascarado de tokens.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no es adecuado para textos en castellano u otros idiomas sin ajuste adicional.
-- Es un modelo base MLM, no un modelo de chat ni de instrucciones; no responde a prompts conversacionales de forma directa.
-- Riesgo de alucinación si se usa para generación libre; su uso previsto es representación y fill-mask.
-- No se han publicado evaluaciones de sesgo específicas para este checkpoint.
-- Requiere `transformers>=5.18.0` para la carga nativa; versiones anteriores pueden fallar.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene revisar las condiciones del modelo original de Alibaba por si hubiera cláusulas adicionales en la documentación upstream.
-- El contexto de 8192 tokens incrementa el coste computacional cuadráticamente en atención; para documentos muy largos conviene trocear.
-- No dispone de datos publicados sobre cuantización (GGUF, GPTQ, AWQ) para este checkpoint concreto.
+- Solo soporta ingles: no se ha entrenado ni evaluado para otros idiomas, por lo que su uso en castellano u otras lenguas producira resultados deficientes.
+- Riesgo de alucinacion: como modelo de lenguaje enmascarado, puede predecir tokens plausibles pero incorrectos, especialmente en contextos ambiguos o poco representados en el corpus de entrenamiento.
+- Sesgos conocidos: al entrenarse sobre allenai/c4, un corpus web, puede heredar sesgos sociales, culturales y de representacion presentes en los datos.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se indique los cambios realizados.
+- Modelo obsoleto en la practica: la model card indica que debe usarse Alibaba-NLP/gte-en-mlm-base en su lugar, ya que el repositorio original incorpora el mismo soporte nativo. Esta copia se mantiene solo por compatibilidad con enlaces y codigo existentes.
+- Longitud de contexto no documentada: se desconoce la ventana maxima de tokens, lo que limita la planificacion de pipelines con documentos largos.
+- No apto para generacion de texto libre: al ser un modelo de enmascarado, no genera secuencias completas de forma autoregresiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tomaarsen/gte-en-mlm-base-native
-- Modelo original: https://huggingface.co/Alibaba-NLP/gte-en-mlm-base
-- Paper mGTE: https://arxiv.org/pdf/2407.19669
-- Implementación transformer++: https://huggingface.co/Alibaba-NLP/new-impl
-- Documentación SparseEncoder: https://sbert.net/docs/sparse_encoder/training_overview.html
-- Dataset C4: https://huggingface.co/datasets/allenai/c4
+- [Hugging Face: tomaarsen/gte-en-mlm-base-native](https://huggingface.co/tomaarsen/gte-en-mlm-base-native)
+- [Modelo original: Alibaba-NLP/gte-en-mlm-base](https://huggingface.co/Alibaba-NLP/gte-en-mlm-base)
+- [Dataset allenai/c4](https://huggingface.co/datasets/allenai/c4)

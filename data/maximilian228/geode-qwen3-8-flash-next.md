@@ -2,92 +2,98 @@
 
 ## Resumen
 
-Geode-Qwen3.8-Flash-Next es un paquete de pesos cuantizados del modelo Qwen3.8-Flash-Next, desarrollado por el equipo Qwen, adaptado por Maximilian228 para su ejecución íntegra en dispositivos Android mediante la aplicación Geode. Se trata de un modelo de mezcla de expertos (MoE) de 180 000 millones de parámetros con 48 capas, que combina capas Gated DeltaNet con atención provista de un indexador disperso, cuatro flujos de hiperconexión y 512 expertos de los cuales 10 responden a cada token.
+Geode-Qwen3.8-Flash-Next es un empaquetado de cuantización del modelo Qwen3.8-Flash-Next, desarrollado por el equipo Qwen, preparado por Maximilian228 para su uso en Geode, una aplicación Android que ejecuta modelos de lenguaje íntegramente en el teléfono sin conexión a la nube ni cuentas de usuario. Se trata de una mezcla de expertos (MoE) de 180 000 millones de parámetros totales, de los cuales se activan 10 de sus 512 expertos por token, con 48 capas que combinan Gated DeltaNet y atención con indexador disperso, cuatro flujos de hiperconexión y una tabla de embeddings de n-gramas de 51 000 millones de parámetros que se lee por filas.
 
-El paquete está diseñado para funcionar sin conexión a la nube ni cuenta de usuario, leyendo desde almacenamiento flash únicamente las filas de la tabla de embeddings n-gram y los diez expertos por capa necesarios para cada token. Esta es la característica técnica central: el modelo completo no cabe en la memoria RAM de un teléfono, de modo que el rendimiento queda determinado por la velocidad de lectura del almacenamiento.
+El pack está cuantizado a 4 bits con GPTQ directamente desde el checkpoint BF16 de Qwen, con escalas FP8 por cada 16 valores y una escala adicional por matriz (formato q4i propio de Geode). El objetivo es hacer viable en un teléfono de gama alta un modelo que en BF16 ocuparía cientos de gigabytes, leyendo desde almacenamiento flash solo las filas de la tabla de n-gramas y los diez expertos por capa que cada token necesita.
 
-Es relevante porque demuestra la viabilidad, aunque lenta, de ejecutar un MoE de 180B en hardware móvil de gama alta, con requisitos de 12 GB de RAM y Android 11 o superior. El paquete no incluye visión ni la capa de borrador MTP, y por ahora solo funciona con la ruta de CPU del procesador, no con NPU ni GPU.
+Es relevante porque demuestra que la inferencia de un MoE de escala 180B es posible en hardware móvil con presupuesto de memoria de 10 GB, a costa de velocidades de decodificación muy bajas (unos 3 tokens/s en un Snapdragon 8 Elite). El pack no es GGUF y no carga en otros runtimes: usa el formato propio de Geode descrito por `geode.json`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas Gated DeltaNet y atención con indexador disperso; 48 capas; cuatro flujos de hiperconexión |
-| Parametros totales | 180 000 millones (180B) |
-| Parametros activos | 10 expertos de 512 por token (número exacto de parámetros activos no disponible) |
+| Arquitectura | Mezcla de expertos (MoE) con 48 capas (Gated DeltaNet y atención con indexador disperso), cuatro flujos de hiperconexión, 512 expertos con 10 activos por token, tabla de embeddings de n-gramas |
+| Parametros totales | 180 000 millones (según model card); 66 560 millones reportados en safetensors del repo |
+| Parametros activos | 10 de 512 expertos por token (número total de parámetros activos no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos enrutados NVFP4 (4 bits con escala FP8 por cada 16, códigos GPTQ preservados); matrices de atención, DeltaNet y expertos compartidos a 4 bits; lm_head y embeddings a 8 bits; routers, hiperconexiones, indexador y proyecciones n-gram en bf16; tabla n-gram en FP8 o q4 |
+| Tipos de cuantizacion | q4i de Geode (4 bits con escala FP8 por cada 16 y escala por matriz, GPTQ desde BF16); lm_head y embeddings a 8 bits; routers, hiperconexiones, indexador y proyecciones de n-gramas en bf16; tabla de n-gramas en FP8 (51,2 GB) o q4 (28,8 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (qwen-community-1.0) |
-| Formato de pesos | Formato propio de Geode (`geode.json`); no es GGUF y no carga en otros runtimes |
+| Licencia | Qwen Community License 1.0 (etiquetada como `other` / `qwen-community-1.0`) |
+| Formato de pesos | Formato propio de Geode (`geode.json`); no es GGUF ni carga en otros runtimes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos de 180B parámetros y 48 capas que combina capas Gated DeltaNet con mecanismos de atención que incorporan un indexador disperso. El modelo emplea cuatro flujos de hiperconexión y una tabla de embeddings n-gram de 51 000 millones de parámetros de la que se leen solo unas pocas filas por token. De los 512 expertos por capa, únicamente 10 se activan para cada token, lo que reduce el cómputo efectivo por paso.
+La arquitectura es una mezcla de expertos de 48 capas que alterna capas Gated DeltaNet con capas de atención provistas de un indexador disperso, sobre cuatro flujos de hiperconexión. Cada token activa 10 de los 512 expertos enrutados por capa, y el modelo incorpora además una tabla de embeddings de n-gramas de 51 000 millones de parámetros de la que solo se leen unas pocas filas por token. Dispone de un codificador de visión opcional y de una capa borrador MTP (multi-token prediction) incluida en el pack, lo que sugiere capacidad de decodificación especulativa.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El paquete de Geode no modifica los pesos más allá de la conversión al formato propio y la cuantización: los expertos enrutados conservan los códigos y escalas de la cuantización NVFP4 GPTQ original bit a bit (solo cambia su orden dentro del byte), mientras que el resto de matrices se redondean a 4 u 8 bits y la tabla n-gram se mantiene en FP8 o se redondea a 4 bits.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. El pack de Geode se generó cuantizando el checkpoint BF16 de Qwen con GPTQ; una actualización del 24 de noviembre de 2026 requantizó todos los expertos enrutados y las matrices de atención, DeltaNet y de expertos compartidos con el formato q4i, reduciendo la divergencia KL frente a BF16 de 0,189 a 0,155 con activaciones exactas y de 0,182 a 0,159 con activaciones int8. Los 49 archivos modificados (71,8 GB) se encuentran en `Q4/v2/` y se nombran en `Q4/geode.v2.json`.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es text-generation.
-- Razonamiento y conversación multi-turno: capacidades heredadas del modelo base Qwen3.8-Flash-Next, si bien no se detallan en la información disponible.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas soportados no se especifican.
-- Capacidades especiales: el paquete no incluye visión ni la capa de borrador MTP (multitoken prediction); ambas quedan fuera de esta versión.
-- Ejecución completamente local en Android, sin nube ni cuenta de usuario.
+- Generación de texto y razonamiento de propósito general, heredados del modelo base Qwen3.8-Flash-Next.
+- Análisis de imágenes mediante codificador de visión opcional (add-on descargable en Geode 0.10.13 o superior; apagado no consume memoria).
+- Modo de razonamiento (thinking) disponible, según se menciona en las mediciones del add-on de refusal.
+- Decodificación especulativa mediante la capa borrador MTP incluida en el pack.
+- Lectura eficiente de una tabla de n-gramas de 51 000 millones de parámetros, con dos variantes (FP8 o q4) seleccionables en la descarga.
+- Add-on opcional «Fewer refusals» (272 KB) que actúa sobre las activaciones de las capas 8 a 33 para reducir rechazos, con un coste de 0,2-0,4 % de la velocidad de decodificación.
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada (las pruebas del add-on de refusal citan inglés y ucraniano).
 
 ## Casos de uso
 
-- Asistente personal sin conexión en Android: el modelo se ejecuta íntegramente en el teléfono mediante Geode, de modo que las conversaciones no salen del dispositivo. Adecuado para usuarios que priorizan privacidad y disponibilidad offline, aceptando la latencia elevada propia de leer expertos desde almacenamiento flash.
-- Procesamiento de texto confidencial en movilidad: redacción, resumen o reescritura de documentos sensibles en un dispositivo de gama alta con 12 GB de RAM o más, sin enviar datos a servidores externos.
-- Evaluación e investigación de inferencia MoE en móvil: el paquete permite medir el rendimiento real de un MoE de 180B leyendo desde flash, útil para estudiar cuellos de botella de E/S y estrategias de caché en RAM.
-- Demostración técnica y docencia: sirve para ilustrar en un dispositivo físico cómo funcionan la activación dispersa de expertos, las tablas de embeddings n-gram y la cuantización NVFP4 en un entorno con recursos muy limitados.
-- Pruebas de concepto de aplicaciones Android con IA local: desarrolladores que integren Geode pueden validar flujos de descarga de paquetes, selección de variante de tabla n-gram y gestión de almacenamiento antes de optar por modelos más pequeños y rápidos.
-- Generación de texto en entornos sin conectividad: escenarios de campo, viajes o zonas sin red donde se requiera un modelo de alta capacidad, siempre que el teléfono cumpla los requisitos de hardware y almacenamiento (101 GB o 124 GB según la variante).
+- Asistente personal sin conexión en Android: el modelo se ejecuta íntegramente en el teléfono mediante Geode, sin nube ni cuenta, lo que permite usarlo en entornos sin conectividad o con requisitos de privacidad estrictos.
+- Análisis de fotos en el dispositivo: con el codificador de visión opcional activado, el modelo puede describir o interpretar imágenes sin enviarlas a un servidor, útil para aplicaciones de accesibilidad o catalogación personal.
+- Pruebas de concepto de modelos de gran escala en móvil: investigadores pueden evaluar el comportamiento de un MoE de 180B en hardware de consumo y comparar velocidades entre teléfonos mediante la tabla pública de Geode.
+- Generación de texto en segundo plano con contexto largo: la lectura selectiva de expertos y filas de la tabla de n-gramas permite mantener el modelo en almacenamiento y cargar solo lo necesario por token, adecuado para asistentes de escritura o resumen en el propio dispositivo.
+- Evaluación de cuantización extrema: el pack sirve como referencia para estudiar la degradación de un MoE de gran tamaño cuantizado a 4 bits con GPTQ y escalas FP8, comparando las variantes de tabla FP8 y q4.
+- Investigación sobre alineación y rechazos: el add-on «Fewer refusals» permite medir cómo cambia la tasa de rechazos ante peticiones dañinas (de 30/30 a 0/104 en inglés y de 29/30 a 0/30 en ucraniano) actuando solo sobre las activaciones.
+- Despliegue en flotas de dispositivos gestionados: al no requerir nube, el modelo puede distribuirse en parques de teléfonos corporativos con Android 11 o superior y 12 GB de RAM, siempre que se acepten las velocidades de decodificación de unos 3 tokens/s.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente métricas de cuantización y velocidad:
+
+| Metrica | Valor |
+|---|---|
+| Divergencia KL frente a BF16 (q4i, activaciones exactas) | 0,155 (frente a 0,189 de la versión anterior) |
+| Divergencia KL frente a BF16 (q4i, activaciones int8) | 0,159 (frente a 0,182) |
+| KL del add-on de refusal frente al modelo stock (PC, NVFP4 GPTQ) | 0,026 |
+| Coincidencia del token superior con el add-on | 94,4 % |
+| Rechazos de peticiones dañinas sin add-on (EN / UK) | 30/30 y 29/30 |
+| Rechazos de peticiones dañinas con add-on (EN / UK) | 0/104 y 0/30 |
+| Prompt de 2048 tokens (RedMagic 10 Pro, Snapdragon 8 Elite, 16 GB) | ~34 tokens/s en NPU + GPU; 44-48 tokens/s en NPU y NPU + CPU |
+| Decodificación de respuestas (mismo dispositivo) | ~3 tokens/s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 12 GB de RAM o más en el dispositivo; solo una parte del paquete reside en RAM, ya que los expertos y filas de la tabla n-gram se leen desde flash.
-- Almacenamiento libre: 124 GB con la tabla n-gram en FP8 (variante por defecto) o 101 GB con la tabla en q4.
-- Procesador: ARM de 64 bits con instrucciones de producto escalar (ARMv8.2); Android 11 o superior.
-- GPU recomendadas: no aplica en el sentido habitual; la ruta de NPU y GPU de Geode para este modelo llegará más adelante. Por ahora solo está disponible la ruta de CPU.
-- ¿Cabe en GPU de consumo? No es el objetivo del paquete; está pensado para ejecución en teléfono, no para GPU de escritorio.
-- Opciones de despliegue: exclusivamente la aplicación Geode (beta en Google Play); el formato propio no carga en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica explícitamente que el modelo es lento en teléfono y que la velocidad viene determinada por la lectura de expertos desde el almacenamiento.
+- RAM: 12 GB o más en el teléfono, con un presupuesto de memoria medido de 10,1 GB en el RedMagic 10 Pro.
+- Almacenamiento libre: 125 GB con la tabla de n-gramas FP8 (por defecto) o 103 GB con la variante q4, que ahorra 22 GB a costa de respuestas algo menos precisas.
+- Procesador: ARM de 64 bits con instrucciones de producto punto (ARMv8.2); sistema Android 11 o superior.
+- Aceleración: el motor de Geode usa CPU, GPU, NPU y APU; las velocidades medidas combinan NPU + GPU o NPU + CPU.
+- GPU de escritorio: no disponible; el pack está pensado para teléfonos y no carga en otros runtimes.
+- Opciones de despliegue: exclusivamente la aplicación Geode (Google Play, versión 0.10.4 o superior; los archivos q4i actuales requieren 0.10.15 o superior). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: unos 3 tokens/s de decodificación y 34-48 tokens/s de prellenado en un Snapdragon 8 Elite; la tabla pública de velocidades de Geode recoge mediciones por teléfono, chip y cantidad de RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Geode-Qwen3.8-Flash-Next | 180B (MoE, 10 de 512 expertos activos) | no disponible | Propio de Geode | Qwen Community License 1.0 | Solo app Geode en Android |
-| Qwen3.8-Flash-Next (base) | 180B (MoE) | no disponible | Safetensors (presumible, no confirmado) | Qwen Community License 1.0 | Servidores y frameworks estándar |
-| Alternativas móviles de menor tamaño | no disponible | no disponible | GGUF y otros | no disponible | llama.cpp, Ollama, apps móviles |
-
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No disponible. La información proporcionada no incluye datos de rendimiento de benchmarks ni de otros modelos comparables de la misma categoría, por lo que no es posible establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy lento en teléfono: el propio autor lo describe como el modelo más grande que ejecuta Geode y lo califica de lento, pensado para los teléfonos de mayor capacidad.
-- Requisitos de hardware elevados para un dispositivo móvil: 12 GB de RAM, Android 11+, ARMv8.2 y entre 101 y 124 GB de almacenamiento libre.
-- Solo ruta de CPU: las rutas de NPU y GPU aún no están disponibles para este paquete.
-- Sin visión ni capa de borrador MTP en esta versión.
-- Formato propietario: no es GGUF y no se puede cargar en otros runtimes, lo que limita su portabilidad.
-- La variante q4 de la tabla n-gram ahorra 22 GB pero reduce ligeramente la precisión de las respuestas.
-- Riesgo de alucinación: el autor advierte explícitamente de que las respuestas provienen de un modelo de IA y pueden ser erróneas.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se puede confirmar el comportamiento multilingüe del paquete.
-- Restricciones de licencia: la Qwen Community License 1.0 exige el aviso correspondiente y una licencia separada de Qwen para uso comercial como Model-as-a-Service o AI Work Assistant; estas condiciones se aplican también a este trabajo derivado.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso con ventanas largas.
-- Ausencia de benchmarks publicados: no hay datos objetivos de calidad que permitan comparar con alternativas.
+- Velocidad muy baja: unos 3 tokens/s de decodificación en un teléfono de gama alta, lo que limita su uso a tareas no interactivas o de nicho.
+- Requisitos de hardware elevados para un dispositivo móvil: 12 GB de RAM y hasta 125 GB de almacenamiento libre.
+- Formato propietario: los pesos no son GGUF y no cargan en otros runtimes; quedan atados a la aplicación Geode.
+- Discrepancia en el recuento de parámetros: la model card indica 180 000 millones, mientras que el dato de safetensors del repo reporta 66 560 millones; conviene verificar la cifra antes de citarla.
+- Idiomas soportados no documentados; las únicas referencias lingüísticas son pruebas en inglés y ucraniano.
+- Longitud de contexto no disponible, lo que impide planificar casos de uso con ventanas largas.
+- El add-on «Fewer refusals» elimina un comportamiento de seguridad del modelo: con el interruptor activado, la responsabilidad sobre el contenido generado recae en el usuario.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero esperables en un modelo de este tipo; se recomienda validación humana en producción.
+- Licencia Qwen Community License 1.0: revisar sus condiciones antes de cualquier uso comercial, incluida la redistribución del pack y del add-on.
+- Las actualizaciones del pack pueden requerir descargar decenas de gigabytes; Geode 0.10.15 o superior actualiza en el sitio archivo a archivo cuando no hay espacio para ambas versiones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Maximilian228/Geode-Qwen3.8-Flash-Next
+- Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-Qwen3.8-Flash-Next
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Aplicación Geode: https://geode.tifu.xyz
-- Licencia Qwen Community License 1.0: archivo `LICENSE` incluido en el repositorio
+- Sitio de Geode: https://geode.tifu.xyz
+- Tabla pública de velocidades: https://geode.tifu.xyz/board
+- Aplicación en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode

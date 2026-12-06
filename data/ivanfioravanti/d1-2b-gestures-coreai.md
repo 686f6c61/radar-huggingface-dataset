@@ -2,109 +2,104 @@
 
 ## Resumen
 
-`ivanfioravanti/d1-2B-gestures-CoreAI` es una conversión del modelo de decisión `LiquidAI/d1-2B` de Liquid AI al formato Core AI de Apple, orientada a ejecutarse de forma nativa sobre la GPU y el Neural Engine de los Mac con Apple Silicon (macOS 27). No es una conversión general del modelo: el autor ha reimplementado el pase de decisión de d1 para cuatro preguntas concretas (gesto de mano, expresión facial, caja de la mano y caja de la cara) como una función de forma fija exportada con `coreai-torch`, de modo que una única pasada hacia delante sobre un fotograma de 640×360 devuelve directamente los logits de las 12 posiciones de respuesta.
+d1-2B-gestures-CoreAI es una conversión del modelo de decisión LiquidAI/d1-2B de Liquid AI al formato Core AI de Apple, realizada por Ivan Fioravanti para el demo de gestos por webcam "d1 gestures". El modelo recibe un fotograma de vídeo y devuelve, en un único paso forward, el gesto de la mano, la expresión facial, la caja de la mano y la caja de la cara, ejecutándose tanto en la GPU como en el Neural Engine de los chips Apple Silicon (macOS 27, iOS/iPadOS 27).
 
-El modelo resuelve un problema muy específico: ejecutar localmente, en hardware de consumo Apple, un modelo de decisión visión-lenguaje de 2B parámetros con latencia y consumo energético medidos. Según la model card, en un MacBook Pro M5 Max la variante GPU tarda 43 ms por decisión (55 ms incluyendo preprocesado y lectura) con 6,4 J por decisión, mientras que la variante Neural Engine tarda 236 ms (247 ms de extremo a extremo) pero baja a 3,8 J por decisión, un 40% menos de energía.
+Se trata de un modelo de 2B parámetros con arquitectura de decisión propia de la familia LFM3 de Liquid AI, adaptada aquí a un grafo de forma fija de 3,1 GB en fp16. La innovación principal de esta conversión es que las preguntas (el prompt) son entradas del grafo y no parte del mismo: se pasan como embeddings de tokens, máscara de atención, posiciones de respuesta y filas de lectura, lo que permite cambiar de pregunta sin reexportar el modelo siempre que quepa en 640 tokens con la imagen, 16 posiciones de respuesta y 1.152 tokens de respuesta.
 
-La relevancia actual es doble: por un lado demuestra el flujo de exportación de modelos Liquid a Core AI con paridad verificada frente a la referencia MLX 8-bit; por otro, muestra que el Neural Engine puede ejecutar un transformer de 2B parámetros íntegramente en ese motor (plan compilado marcado `mps.fullyPlacedOnANE` y `mps.noGPUActivity`), algo poco habitual en modelos de esta talla.
+Su relevancia actual reside en que demuestra la viabilidad de ejecutar modelos multimodales de 2B en el Neural Engine de Apple con un consumo energético muy bajo (3,2 J por decisión frente a 8,4 J con MLX 8-bit), lo que abre la puerta a inferencia local eficiente en dispositivos de bolsillo como iPhone y iPad, donde el compilador del Neural Engine obliga a dividir el modelo en cuatro piezas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/d1-2B, familia LFM3/d1 de Liquid AI; la model card no detalla la arquitectura interna) |
-| Parametros totales | 2B (según el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la exportación usa una entrada fija de un fotograma; no hay contexto conversacional) |
-| Tipos de cuantizacion | fp16 (GPU y Neural Engine). Se probó int8 y no se distribuye: sin ganancia en GPU y sin paridad en Neural Engine |
-| Idiomas soportados | no disponible (la tarea es clasificación visual, no generación de lenguaje) |
-| Licencia | LFM Open License v1.0 (`lfm1.0`); uso comercial solo para entidades con ingresos anuales inferiores a 10 millones de USD |
-| Formato de pesos | `.aimodel` (Core AI): `d1_gpu_fp16.aimodel/` y `d1_ane_fp16.aimodel/`, 3,1 GB cada uno; incluye `prompt.json`, `calibration.json`, código de exportación y worker en Swift |
+| Arquitectura | Modelo de decisión Liquid AI (familia LFM3), reimplementado como función PyTorch de forma fija para Core AI |
+| Parámetros totales | 2B (heredados de LiquidAI/d1-2B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 640 tokens con la imagen; 16 posiciones de respuesta; 1.152 tokens de respuesta |
+| Tipos de cuantización | fp16 (GPU y Neural Engine); referencia MLX 8-bit para paridad |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
+| Formato de pesos | `.aimodel` (Core AI), `embed_tokens_fp16.npy`, `calibration.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna de d1-2B más allá de etiquetarlo como modelo de decisión de la familia LFM3 de Liquid AI. Lo que sí documenta con detalle es el proceso de conversión: el pase de decisión de d1 para las cuatro preguntas se reimplementó como una función PyTorch de forma fija y se exportó con las herramientas Core AI de Apple (`coreai-torch` 0.4.2 y la ruta de exportación de `coreai-models`), con los pesos convertidos de bf16 a fp16. La variante para Neural Engine se reescribió específicamente para ese motor usando convoluciones 1×1, atención por cabeza y constantes en fp16, con reescalados exactos plegados en los pesos (flujos residuales de visión y texto, patch embedding y salidas de rama antes de las normas invariantes a escala) y calculando `sigmoid` mediante `tanh`; matemáticamente la función es la misma y las diferencias se reducen al redondeo fp16.
+El modelo base LiquidAI/d1-2B pertenece a la familia de modelos de decisión de Liquid AI, con arquitectura Liquid (no un transformer estándar) orientada a tareas de decisión multimodal. En esta conversión, el paso de decisión de d1 se ha reimplementado como una función PyTorch de forma fija que recibe la imagen (float32 [1, 3, 352, 640]), los embeddings del prompt (fp16 [420, 2048]), la máscara de atención de decisión (fp16 [640, 640]), los slots one-hot de lectura (fp16 [16, 640]) y las filas de embedding de los tokens de respuesta (fp16 [1152, 2048]), devolviendo logits [16, 1152].
 
-No hubo reentrenamiento ni ajuste fino. El prompt de las cuatro preguntas, sus máscaras y tablas de posiciones, y únicamente las 1.023 filas de embedding sobre las que se puntúan las respuestas quedan incrustados en el grafo; el resto del vocabulario no se incluye. La firma de la función es `image float32 [1, 3, 352, 640]` (fotograma 640×360 tras el procesador de imagen de d1: redimensionado a 640×352 y normalización `(x/255 - 0.5)/0.5`) y `logits [12, 1023]` en GPU o `[1, 1023, 1, 12]` fp16 en Neural Engine. Las 12 filas corresponden a las posiciones de respuesta: gesto de mano (1), expresión facial (1), caja de mano (presencia + 4 bordes) y caja de cara (presencia + 4 bordes); la lectura (softmax por opción, calibración de Liquid AI y medianas de caja) la realiza el código de d1 a través de `mlx-vlm`, con el mismo formato de salida que `model.system_one(...)`.
+La conversión conserva la calibración original de Liquid AI (`calibration.json`) y el proceso de lectura propio de d1 (softmax sobre los tokens de cada opción y medianas de las cajas). Para iOS, el compilador del Neural Engine falla con la función completa de 3,1 GB, por lo que el modelo se divide en cuatro piezas (capas 0-6 con la torre de visión, 7-12, 13-19 y 20-23 con la lectura) que se ejecutan en orden pasando el flujo del LM entre ellas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación de gestos de mano a partir de un fotograma de webcam.
-- Reconocimiento de expresiones faciales.
-- Detección y localización de la caja de la mano (presencia más cuatro bordes).
-- Detección y localización de la caja de la cara (presencia más cuatro bordes).
-- Respuesta a las cuatro preguntas en una única pasada hacia delante, sin generación autorregresiva de texto.
-- Ejecución en GPU o Neural Engine de Apple Silicon mediante Core AI (macOS 27), con planes compilados separados para cada motor.
-- No soporta tool calling, agentes, razonamiento multi-paso, ni generación de texto libre: el vocabulario está limitado a los 1.023 tokens de respuesta incrustados.
-- No admite preguntas distintas de las cuatro predefinidas; para otros usos hay que recurrir al modelo original.
+- Decisión multimodal de un solo paso: una imagen de entrada produce gesto de mano, expresión facial, caja de la mano y caja de la cara en un único forward pass.
+- Preguntas parametrizables como entradas del grafo (embeddings, máscara de atención, posiciones de respuesta y filas de lectura), sin necesidad de reexportar el modelo.
+- Ejecución en GPU y en Neural Engine de Apple Silicon, con planes compilados marcados como `mps.fullyPlacedOnANE` y `mps.noGPUActivity`.
+- Soporte de hasta 640 tokens con la imagen, 16 posiciones de respuesta y 1.152 tokens de respuesta por consulta.
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (el modelo está especializado en decisión de un solo paso).
 
 ## Casos de uso
 
-- Demostración de control por gestos en macOS: el worker Swift recibe fotogramas en crudo (`float32 [1,3,352,640]`) por stdin como JSON y devuelve logits y tiempo de ejecución; sirve para prototipar interfaces sin ratón ni teclado en un Mac.
-- Telemetría de presencia y atención en aplicaciones de videollamada: la detección conjunta de caja de cara y expresión facial en una sola pasada permite estimar si el usuario está presente y su estado expresivo con 43 ms por fotograma en GPU.
-- Automatización de accesibilidad: gestos de mano reconocidos localmente pueden mapearse a acciones del sistema (scroll, clic, cambio de ventana) sin enviar vídeo a la nube, con 3,8 J por decisión en Neural Engine.
-- Señalización en aplicaciones educativas o de idiomas de signos: el modelo identifica gestos concretos y su posición en el encuadre, lo que permite dar retroalimentación sobre la colocación de la mano.
-- Análisis de interacción en estudios de usabilidad: procesar lotes de fotogramas de sesiones grabadas para obtener series temporales de gestos, expresiones y cajas, con paridad verificada frente a la referencia MLX 8-bit (9/9 fotogramas en GPU, 8/9 en Neural Engine).
-- Integración en pipelines de visión en Swift: el paquete `code/swift` compila un binario de release que actúa como worker persistente, con carga en caché de 0,6 s (GPU) o 0,3 s (Neural Engine), adecuado para procesos de larga duración en segundo plano.
-- Evaluación de despliegue en hardware Apple: comparar consumo y latencia entre GPU y Neural Engine para decidir el motor en una aplicación empotrada, usando las cifras medidas de la model card como referencia.
+- Demo de gestos por webcam: el modelo recibe un fotograma de 640x360 y devuelve gesto, expresión, caja de mano y caja de cara en una sola pasada, adecuado para aplicaciones interactivas en tiempo real en macOS.
+- Control por gestos en aplicaciones de escritorio: con ~50 ms por decisión en GPU, se puede integrar en herramientas de accesibilidad o presentaciones que reaccionen a gestos de la mano capturados por la cámara.
+- Detección de expresiones faciales en el dispositivo: al ejecutarse en el Neural Engine con 3,2 J por decisión, es apto para apps de bienestar o análisis de atención que funcionen durante horas sin agotar la batería.
+- Aplicaciones iOS/iPadOS de visión en tiempo real: la versión dividida en cuatro piezas permite desplegar el modelo en iPhone y iPad, habilitando demos de gestos y expresiones en movilidad.
+- Prototipado de modelos de decisión multimodales: el código de exportación (`d1_torch.py`, `d1_ane.py`, `export_*.py`) y las comprobaciones de paridad y velocidad sirven como referencia para convertir otros modelos Liquid a Core AI.
+- Investigación en eficiencia energética: los datos medidos (3,2 J frente a 8,4 J por decisión) permiten comparar estrategias de despliegue (MLX 8-bit, GPU Core AI, Neural Engine Core AI) en un caso real de 2B parámetros.
+- Automatización de lectura de lenguaje de signos o gestos en entornos controlados: la salida estructurada (cajas y etiquetas) facilita su integración en pipelines de análisis de vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí incluye métricas de paridad y rendimiento medidas en un MacBook Pro M5 Max con macOS 27.3:
+Paridad con la referencia MLX (`LiquidAI/d1-2B-MLX-8bit`, `system_one`) sobre 9 fotogramas; un fotograma se considera correcto si coincide la primera opción para mano y cara, la probabilidad de esa opción está dentro de 0,05 y cada borde de caja está dentro del 3% del fotograma:
 
-| Metrica | MLX 8-bit | Core AI GPU fp16 | Core AI Neural Engine fp16 |
+| | GPU fp16 | Neural Engine fp16 | Neural Engine, 4 piezas |
 |---|---|---|---|
-| Fotogramas que pasan paridad (9 fotogramas) | referencia | 9 / 9 | 8 / 9 |
-| PSNR de logits frente a MLX | — | 53–60 dB | 45,7–55,6 dB |
-| Peor diferencia de probabilidad / borde de caja | — | 0,009 / 0,017 | 0,013 / 0,014 (fotogramas reales) |
-| Tiempo de modelo por decisión | — | 43 ms | 236 ms |
-| Tiempo por decisión (preprocesado + modelo + lectura) | 59 ms | 55 ms | 247 ms |
-| Primera carga (especialización, una vez) | — | 12 s | 74 s |
-| Carga en caché | — | 0,6 s | 0,3 s |
-| Potencia del Mac por encima de reposo | 132 W | 112 W | 15 W |
-| Energía por decisión | 8,1 J | 6,4 J | 3,8 J |
+| Fotogramas correctos | 9 / 9 | 8 / 9 | 8 / 9 |
 
-Criterio de paridad: un fotograma pasa si coincide la primera opción para mano y cara, la probabilidad de esa opción está dentro de 0,05 y cada borde de caja está dentro del 3% del fotograma. El único fallo del Neural Engine es un fotograma sintético de gris medio uniforme, con las mismas respuestas pero una probabilidad desviada 0,053.
+El único fallo del Neural Engine es un fotograma sintético de gris medio uniforme (mismas respuestas, probabilidad desviada ~0,05); todos los fotogramas reales pasan.
+
+Velocidad y energía por decisión (preprocesado + modelo + lectura), medidos en MacBook Pro M5 Max con macOS 27.3:
+
+| | MLX 8-bit | Core AI GPU | Core AI Neural Engine |
+|---|---|---|---|
+| Por decisión | 59 ms | 55 ms | 182 ms |
+| Primera carga (especialización, una vez) | | 12 s | 56 s |
+| Carga en caché | | 0,6 s | 0,3 s |
+| Potencia del Mac sobre reposo | 131 W | 98 W | 17 W |
+| Energía por decisión | 8,4 J | 6,0 J | 3,2 J |
 
 ## Requisitos de hardware
 
-- Espacio en disco: 3,1 GB por variante (GPU o Neural Engine); el repositorio completo ocupa 6,6 GB.
-- Memoria: no se indica VRAM o memoria unificada mínima en la model card; las medidas se tomaron en un MacBook Pro M5 Max.
-- Hardware: Mac con Apple Silicon y macOS 27 (requisito de Core AI). El Neural Engine requiere un chip con ese motor; no se especifican modelos compatibles.
-- No hay soporte documentado para GPU NVIDIA, AMD ni CPU x86 en esta conversión.
-- Despliegue: worker Swift (`cd code/swift && swift build -c release`, binario `d1worker` con `--model` y `--compute ane|gpu`) o backend Python `coreai.runtime` (`code/coreai_backend.py`).
-- Latencia medida: 43 ms de modelo por decisión en GPU, 236 ms en Neural Engine; 55 ms y 247 ms de extremo a extremo respectivamente.
-- Consumo medido con macmon durante 20 s de decisiones encadenadas: 112 W por encima de reposo en GPU, 15 W en Neural Engine.
+- VRAM/almacenamiento: función de 3,1 GB en fp16 (GPU y Neural Engine); tabla de embeddings `embed_tokens_fp16.npy` de 500 MB; repositorio completo de 20,4 GB.
+- GPU recomendadas: Apple Silicon con Core AI (macOS 27); medido en MacBook Pro M5 Max. No se dispone de datos para A100, H100 o RTX 4090.
+- Neural Engine: requiere chips Apple Silicon compatibles; en iOS/iPadOS es obligatorio usar la versión dividida en cuatro piezas (`d1_ane_prompt_split_fp16`).
+- ¿Cabe en GPU de consumo? No aplica a GPU NVIDIA/AMD; el despliegue es específico de Apple Silicon.
+- Opciones de despliegue: Core AI (`coreai.runtime` desde Python, o el worker Swift `d1worker`), MLX 8-bit como referencia de paridad, mlx-vlm para la lectura.
+- Latencia y throughput: ~50 ms por decisión en GPU, ~180 ms en Neural Engine; primera especialización de 12 s (GPU) y 56 s (Neural Engine); carga en caché de 0,6 s y 0,3 s respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `ivanfioravanti/d1-2B-gestures-CoreAI` (este) | 2B | no disponible | `.aimodel`, Core AI (GPU o Neural Engine) | LFM Open License v1.0 | Función de forma fija para 4 preguntas; 43 ms en GPU, 3,8 J por decisión en Neural Engine |
-| `LiquidAI/d1-2B` | 2B | no disponible | PyTorch (bf16) | LFM Open License v1.0 | Modelo original, propósito general; admite preguntas distintas de las cuatro predefinidas |
-| `LiquidAI/d1-2B-MLX-8bit` | 2B | no disponible | MLX, 8 bits | LFM Open License v1.0 | Referencia de paridad del autor; 59 ms por decisión y 8,1 J en el mismo equipo |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría (modelos de decisión visión-lenguaje para Apple Silicon) en la documentación proporcionada.
+| d1-2B-gestures-CoreAI | 2B | 640 tokens con imagen, 16 posiciones de respuesta | LFM Open License v1.0 | Hugging Face (Core AI) | Conversión para Apple Silicon; 55 ms/decisión en GPU, 3,2 J en Neural Engine |
+| LiquidAI/d1-2B | 2B | no disponible | LFM Open License v1.0 | Hugging Face | Modelo base original de Liquid AI |
+| LiquidAI/d1-2B-MLX-8bit | 2B | no disponible | LFM Open License v1.0 | Hugging Face | Referencia MLX 8-bit; 59 ms/decisión, 8,4 J |
 
 ## Limitaciones y advertencias
 
-- No es una conversión general de d1: solo responde a las cuatro preguntas incrustadas (gesto de mano, expresión facial, caja de mano, caja de cara) sobre un fotograma de 640×360; otras formas de imagen se recortan por el centro.
-- El vocabulario está limitado a los 1.023 tokens de respuesta; no puede generar texto libre ni responder a nuevas preguntas.
-- El Neural Engine falla la paridad en un fotograma sintético de gris medio uniforme (desviación de probabilidad de 0,053); el autor indica que todos los fotogramas reales pasan.
-- La primera especialización del modelo en Neural Engine tarda 74 s; la carga en caché posterior es de 0,3 s, pero ese coste inicial afecta a despliegues efímeros.
-- El Neural Engine es aproximadamente 5× más lento que la GPU (236 ms frente a 43 ms por decisión), aunque consume alrededor de un 40% menos de energía por decisión.
-- Licencia LFM Open License v1.0: el uso comercial solo se licencia para entidades con ingresos anuales inferiores a 10 millones de USD (sección 5). "d1", "LFM" y "Liquid AI" son marcas de Liquid AI y se usan solo para describir el origen.
-- No se documentan sesgos, tasas de alucinación ni cobertura idiomática del modelo base en la información disponible.
-- No hay soporte documentado fuera de Apple Silicon con macOS 27; la conversión no es portable a otros backends.
-- El modelo no se ha reentrenado ni ajustado: cualquier limitación del d1-2B original se hereda sin cambios.
+- Especialización: el modelo está entrenado y exportado para el demo de gestos; no es un modelo de propósito general ni admite preguntas fuera del formato de decisión previsto.
+- Restricción de forma fija: el prompt debe caber en 640 tokens con la imagen, 16 posiciones de respuesta y 1.152 tokens de respuesta; preguntas más largas requieren reexportar.
+- Fallo conocido en el Neural Engine: un fotograma sintético de gris medio uniforme produce una probabilidad desviada ~0,05 respecto a la referencia (las respuestas coinciden).
+- Dependencia de plataforma: requiere Core AI y macOS 27 / iOS / iPadOS 27; en iOS el compilador del Neural Engine falla con la función completa y obliga a usar la versión en cuatro piezas.
+- Licencia LFM Open License v1.0: revisar las condiciones para uso comercial, especialmente la sección 4(b) sobre avisos de modificación.
+- Idiomas soportados no disponibles; no se han publicado datos de sesgos ni de tasa de alucinación en la información proporcionada.
+- Sin datos de benchmarks estándar (MMLU, HumanEval, GSM8K): las únicas métricas publicadas son de paridad y velocidad del demo de gestos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ivanfioravanti/d1-2B-gestures-CoreAI
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
-- Variante MLX 8-bit de referencia: https://huggingface.co/LiquidAI/d1-2B-MLX-8bit
-- Calibración del modelo base: https://huggingface.co/LiquidAI/d1-2B/blob/main/calibration.json
-- Licencia del modelo base: https://huggingface.co/LiquidAI/d1-2B/blob/main/LICENSE
-- Demo de gestos con webcam: https://github.com/ivanfioravanti/mlx-d1-gestures
+- Referencia MLX 8-bit: https://huggingface.co/LiquidAI/d1-2B-MLX-8bit
+- Calibración original: https://huggingface.co/LiquidAI/d1-2B/blob/main/calibration.json
+- Demo de gestos: https://github.com/ivanfioravanti/mlx-d1-gestures
 - Liquid AI: https://www.liquid.ai
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm

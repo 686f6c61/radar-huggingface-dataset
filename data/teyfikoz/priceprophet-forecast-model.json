@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "teyfikoz/priceprophet-forecast-model",
+  "slug": "teyfikoz-priceprophet-forecast-model",
+  "author": "teyfikoz",
+  "url": "https://huggingface.co/teyfikoz/priceprophet-forecast-model",
+  "created_at": "2026-12-05T21:12:02.000Z",
+  "updated_at": "2026-12-05T21:12:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "priceprophet",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "priceprophet",
+    "onnx",
+    "price-forecasting",
+    "time-series",
+    "tabular",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 346774,
+  "storage_human": "346774 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

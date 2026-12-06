@@ -61,31 +61,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Windows Terminal SSH | Microsoft Learn",
-      "url": "https://learn.microsoft.com/en-us/windows/terminal/tutorials/ssh",
-      "snippet": "May 29, 2024 · Access Windows SSH Client and SSH Server The latest builds of Windows 10 and Windows 11 include a built-in SSH …"
-    },
-    {
-      "title": "Get started with OpenSSH Server for Windows | Microsoft Learn",
-      "url": "https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse",
-      "snippet": "Sep 4, 2025 · Learn how to install and connect to remote machines using the OpenSSH Client and Server for Windows."
-    },
-    {
-      "title": "How to Enable SSH in Windows 11? Step-By-Step",
-      "url": "https://gadgetsnurture.com/how-to-enable-ssh-in-windows-11/",
-      "snippet": "Mar 24, 2026 · Enable SSH in Windows 11 with easy steps. Activate OpenSSH, configure settings, and securely connect to remote …"
-    },
-    {
-      "title": "How to activate Windows 11 SSH - IONOS",
-      "url": "https://www.ionos.com/digitalguide/server/configuration/windows-11-ssh/",
-      "snippet": "Oct 6, 2023 · It is easy to activate Windows 11 SSH. We’ll explain how to use Windows SSH and what it has to offer."
-    },
-    {
-      "title": "How to Use SSH to Remotely Connect to Windows 10 or 11 - TheITBros",
-      "url": "https://theitbros.com/ssh-into-windows/",
-      "snippet": "Apr 19, 2026 · In this tutorial, we will show you how to install, enable, and configure the OpenSSH server on Windows Server or …"
-    }
-  ]
+  "sources": []
 }

@@ -2,97 +2,95 @@
 
 ## Resumen
 
-inferoid-notes-e2b es un modelo de lenguaje especializado en la generación de actas de reunión a partir de transcripciones de llamadas, desarrollado por Inferoid. Se construye como un ajuste fino de google/gemma-4-E2B-it, cuantizado a 4 bits en formato MLX para su ejecución local en Macs con Apple Silicon. Su propósito es producir, íntegramente en el dispositivo y sin enviar datos a la nube, una salida estructurada en JSON con título, resumen, puntos clave, decisiones, tareas asignadas (con responsable y fecha límite) y preguntas abiertas.
+inferoid-notes-e2b es un ajuste fino del modelo Gemma 4 E2B de Google, desarrollado por Inferoid y especializado en la generación automática de actas de reunión a partir de transcripciones. El modelo toma una transcripción de una llamada (con errores típicos de reconocimiento de voz) y devuelve un JSON estructurado con título, resumen, puntos clave, decisiones, tareas con responsable y fecha límite, y preguntas abiertas. Su propuesta de valor es la privacidad: toda la inferencia ocurre en local, en un Mac, sin que el contenido salga del dispositivo.
 
-El modelo cuenta con 4.628.569.379 parámetros totales y un repositorio de 2,6 GB, lo que refleja la cuantización 4-bit del checkpoint. Está pensado para equipos con 8 GB de memoria unificada o más, y forma parte de un ecosistema mayor (Inferoid Notes) que incluye una variante superior, inferoid-notes-e4b, recomendada para máquinas de 16 GB o más.
+Técnicamente es un modelo de aproximadamente 4.630 millones de parámetros, cuantizado a 4 bits en formato MLX (unos 2,5 GB en disco), pensado para equipos Apple Silicon con 8 GB de memoria unificada o más. Se distribuye bajo licencia Apache 2.0 y solo declara inglés como idioma soportado. Es relevante ahora porque demuestra que una tarea de extracción estructurada y semánticamente exigente puede resolverse en hardware de consumo con una latencia de decenas de segundos por llamada, sin depender de la nube.
 
-Su relevancia actual radica en la combinación de privacidad (procesamiento local), especialización de tarea (actas de reunión con esquema JSON fijo) y eficiencia (17 segundos de mediana por llamada de 35-70 minutos en un M4 de 24 GB), lo que lo sitúa como alternativa on-device a modelos en la nube para un caso de uso empresarial muy concreto.
+El modelo forma parte de una familia más amplia: el autor también publica inferoid-notes-e4b, una variante mayor orientada a Macs con 16 GB o más, que según los datos de la model card reduce a la mitad el número de errores a costa de duplicar el tiempo de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4 E2B), ajuste fino para actas de reunión |
+| Arquitectura | Transformer (derivada de Gemma 4 E2B); no se detalla la variante exacta |
 | Parametros totales | 4.628.569.379 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 2,6 GB |
+| Tipos de cuantizacion | 4 bits (formato MLX); no se documentan otras |
+| Idiomas soportados | ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un transformer de la familia Gemma 4, y se ha ajustado específicamente para la tarea de generación de actas de reunión. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; únicamente se indica que el ajuste está orientado a producir una salida JSON con un esquema fijo (título, resumen, puntos clave, decisiones, tareas con responsable y fecha límite, y preguntas abiertas).
+El modelo parte de google/gemma-4-E2B-it, la variante instruida de la familia Gemma 4 E2B, y se ha ajustado específicamente para la tarea de generación de actas de reunión. No se especifica en la información disponible ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se emplearon técnicas de RLHF o DPO adicionales sobre el ajuste fino. La única información de evaluación disponible indica que el ajuste se validó sobre 23 llamadas de negocio sintéticas, con transcripciones escritas que imitan errores de reconocimiento de voz y entre 35 y 70 minutos de habla cada una.
 
-La innovación técnica principal no reside en la arquitectura sino en el empaquetado: cuantización 4-bit en formato MLX para Apple Silicon, con un peso de 2,5 GB que permite ejecución en Macs de 8 GB de memoria. El modelo se invoca con el prompt crudo de Gemma 4 sin el token de pensamiento (`<bos><|turn>system\n...<turn|>\n<|turn>user\n...<turn|>\n<|turn>model\n`), lo que sugiere que el ajuste fino ha internalizado el formato de plantilla de conversación de la familia base. No se dispone de información sobre decodificación especulativa, atención lineal u otras optimizaciones de inferencia más allá de la cuantización.
+La innovación principal no es arquitectónica sino de producto: el modelo está empaquetado en formato MLX de 4 bits para ejecución en Apple Silicon, con un prompt de sistema específico que fuerza una salida JSON estructurada (título, resumen, puntos clave, decisiones, tareas con responsable y fecha, y preguntas abiertas). La model card indica que debe enviarse el prompt crudo de Gemma 4 sin el token de razonamiento, es decir, con las etiquetas de turno del formato de chat pero omitiendo el token de pensamiento. El prompt de sistema exacto está publicado en el fichero Engine.swift del repositorio de la aplicación.
 
 ## Capacidades
 
-- Generación de actas de reunión estructuradas en JSON a partir de transcripciones de llamadas.
-- Extracción de título, resumen, puntos clave, decisiones y preguntas abiertas.
-- Identificación de tareas asignadas con responsable y fecha límite.
-- Procesamiento de transcripciones con errores de reconocimiento de voz (el conjunto de evaluación incluye errores de estilo ASR).
-- Manejo de llamadas largas: el conjunto de evaluación cubre conversaciones de aproximadamente 35-70 minutos de habla.
-- Ejecución local en Apple Silicon mediante MLX, sin envío de datos a la nube.
-- Generación de texto conversacional (pipeline text-generation).
-- No se ha documentado soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de pensamiento explícito.
+- Generación de actas de reunión estructuradas en JSON a partir de transcripciones en inglés.
+- Extracción de resumen, puntos clave, decisiones, tareas con responsable y fecha límite, y preguntas abiertas.
+- Tolerancia a errores de reconocimiento de voz en la transcripción de entrada.
+- Procesamiento de llamadas largas: el conjunto de evaluación incluye conversaciones de 35 a 70 minutos de habla.
+- Generación de texto conversacional (pipeline text-generation), heredada del modelo base.
+- Ejecución completamente local en Apple Silicon mediante MLX, sin llamadas a servicios externos.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Actas automáticas de reuniones de equipo: el modelo recibe la transcripción de una llamada y devuelve un JSON con resumen, decisiones y tareas, lo que permite archivarlas directamente en un sistema de gestión documental sin intervención manual.
-- Seguimiento de tareas en herramientas de gestión de proyectos: la salida incluye responsable y fecha límite por tarea, de modo que puede mapearse a tickets de Jira, Linear o Asana mediante un pequeño adaptador.
-- Reuniones con clientes en entornos con requisitos de confidencialidad: al ejecutarse íntegramente en el Mac del usuario, el contenido de la llamada no sale del dispositivo, lo que encaja con políticas de privacidad estrictas.
-- Documentación de decisiones en equipos distribuidos: el campo de decisiones permite construir un registro auditable de acuerdos sin depender de la memoria de los asistentes.
-- Preparación de resúmenes para ausentes: el resumen y las preguntas abiertas permiten a quien no asistió entender el estado de la conversación en segundos.
-- Integración en flujos de trabajo locales: mediante `mlx_lm.server` en el puerto 8090, puede conectarse a scripts o apps de escritorio que envíen transcripciones y consuman el JSON resultante.
-- Evaluación de calidad de transcripciones ASR: al estar entrenado con errores de reconocimiento de voz, puede usarse como prueba de robustez de pipelines de transcripción en entornos empresariales.
+- Actas automáticas de reuniones de equipo: el modelo recibe la transcripción de una llamada y devuelve un JSON con resumen, decisiones y tareas, que la aplicación puede renderizar directamente. Es adecuado porque la salida está estructurada y el tiempo de inferencia (unos 17 segundos de mediana por llamada en un M4 de 24 GB) es compatible con un flujo de trabajo tras la reunión.
+- Entornos con requisitos estrictos de privacidad: despachos legales, consultoría o departamentos de recursos humanos que no pueden enviar transcripciones a la nube. Al ejecutarse en local, el contenido de la llamada no sale del Mac.
+- Extracción de tareas y responsables para herramientas de gestión de proyectos: el campo de tareas con propietario y fecha límite permite alimentar un sistema de seguimiento (Jira, Linear, Notion) tras una revisión humana.
+- Resumen de reuniones de cliente para equipos comerciales: el modelo genera puntos clave y decisiones que pueden incorporarse a un CRM o a un correo de seguimiento.
+- Documentación de reuniones de investigación o discovery: las preguntas abiertas extraídas sirven como base para la siguiente iteración de entrevistas o para un backlog de producto.
+- Procesamiento por lotes de transcripciones en un Mac de sobremesa: con 17 segundos de mediana por llamada, un Mac con 8 GB o más puede procesar un día completo de reuniones en pocos minutos sin infraestructura adicional.
+- Prototipado de pipelines de actas sin coste de API: al ser Apache 2.0 y ejecutarse en local, sirve para validar la calidad de la extracción antes de invertir en un modelo mayor o en un servicio en la nube.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre 23 llamadas de negocio sintéticas retenidas (transcripciones escritas con errores de estilo ASR, 35-70 minutos de habla), evaluadas por GPT-6.1 Sol:
+Los datos publicados en la model card provienen de 23 llamadas de negocio sintéticas de prueba (retenidas), evaluadas por modelos independientes (juez: GPT-6.1 Sol). No son grabaciones de reuniones reales.
 
-| Modelo | Cobertura | Errores por llamada | Utilidad (1-10) | Tiempo mediano por llamada (M4 24 GB) |
+| Modelo | Cobertura | Errores por llamada | Utilidad (1-10) | Tiempo mediano por llamada (M4 de 24 GB) |
 |---|---|---|---|---|
-| inferoid-notes-e2b (22 llamadas) | 94,8% | 6,1 | 7,0 | 17 s |
-| inferoid-notes-e4b | 96,7% | 3,0 | 7,9 | 40 s |
-| Claude Opus 5.5 (nube) | 98,9% | 3,2 | 8,8 | nube |
+| inferoid-notes-e2b (22 llamadas) | 94,8 % | 6,1 | 7,0 | 17 s |
+| inferoid-notes-e4b | 96,7 % | 3,0 | 7,9 | 40 s |
+| Claude Opus 5.5 (nube) | 98,9 % | 3,2 | 8,8 | nube |
 
-Los errores se definen como afirmaciones de las actas que la llamada no respalda (responsable incorrecto, pregunta inventada, matiz presentado como hecho). El autor advierte que se trata de llamadas sintéticas, no de grabaciones de reuniones reales. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los errores se definen como afirmaciones de las actas que la llamada no respalda: responsable incorrecto, pregunta inventada o una cautela presentada como hecho. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 2,5 GB de pesos en 4-bit; el autor indica que funciona en Macs con 8 GB de memoria o más.
-- GPU recomendadas: Apple Silicon (el autor reporta tiempos en un M4 de 24 GB); no se documenta soporte para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: sí, en Macs de 8 GB en adelante; no se ha verificado en GPUs de consumo tipo RTX 4090 con este formato.
-- Opciones de despliegue: mlx-lm (`mlx_lm.server --model Inferoid/inferoid-notes-e2b --port 8090`); la app oficial se instala con `uv tool install git+https://github.com/EmotosAI/inferoid` y `inferoid add notes`.
-- Latencia y throughput: 17 segundos de mediana por llamada de 35-70 minutos en un M4 de 24 GB; el modelo E4B tarda 40 segundos en el mismo hardware.
+- VRAM estimada: unos 2,5 GB de pesos en 4 bits; con overhead de ejecución, la model card indica que funciona en Macs con 8 GB de memoria unificada o más.
+- Hardware recomendado: Apple Silicon (M1 o posterior). La medición de latencia publicada corresponde a un M4 con 24 GB.
+- Cabe en equipos de consumo: sí, en Macs de 8 GB en adelante; no está pensado para GPU NVIDIA ni para CUDA.
+- Despliegue: mlx-lm (`mlx_lm.server --model Inferoid/inferoid-notes-e2b --port 8090`) o la aplicación Inferoid (`uv tool install git+https://github.com/inferoid/inferoid` y `inferoid add notes`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: mediana de 17 segundos por llamada de 35 a 70 minutos de habla en un M4 de 24 GB. No se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cobertura / errores por llamada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| inferoid-notes-e2b | 4.628.569.379 | no disponible | apache-2.0 | Hugging Face, MLX | Especializado en actas, 4-bit, 17 s/llamada en M4 24 GB |
-| inferoid-notes-e4b | no disponible | no disponible | no disponible | Hugging Face (según model card) | Variante superior del mismo autor; 40 s/llamada, menos errores, recomendada para 16 GB o más |
-| Claude Opus 5.5 | no disponible | no disponible | propietaria | API en la nube | Referencia de calidad en la evaluación del autor; no es on-device |
+| inferoid-notes-e2b | 4.630 M | no disponible | 94,8 % / 6,1 | Apache 2.0 | Hugging Face, MLX |
+| inferoid-notes-e4b | no disponible | no disponible | 96,7 % / 3,0 | no disponible en la informacion | Hugging Face (familia Inferoid) |
+| Claude Opus 5.5 | no disponible | no disponible | 98,9 % / 3,2 | propietaria | API en la nube |
 
-No se dispone de datos de otros modelos comparables de la misma categoría (actas de reunión on-device) en la información proporcionada.
+La comparación se limita a los tres sistemas evaluados en la model card. No se dispone de datos para comparar con otros modelos locales de actas de reunión.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se ha documentado capacidad multilingüe.
-- La evaluación se realizó sobre llamadas sintéticas, no sobre grabaciones reales, por lo que el rendimiento en producción puede diferir.
-- El autor reconoce aproximadamente 6,1 errores por llamada (responsables incorrectos, preguntas inventadas, matices presentados como hechos), el doble que la variante E4B.
-- Riesgo de alucinación en la atribución de tareas y fechas límite, especialmente con transcripciones ruidosas.
-- La longitud de contexto no está documentada; no se garantiza el manejo de llamadas muy largas más allá del rango evaluado (35-70 minutos).
-- Requiere hardware Apple Silicon y la librería MLX; no es portable a otros entornos sin conversión.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base (google/gemma-4-E2B-it) puede tener condiciones adicionales que conviene revisar.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria todavía inexistente.
-- La fecha de creación (2026-11-16) y la referencia a modelos como Claude Opus 5.5 y GPT-6.1 Sol deben tomarse como datos de la model card, no verificados de forma independiente.
+- Solo soporta inglés; no se ha validado para transcripciones en castellano u otros idiomas.
+- La evaluación se hizo sobre llamadas sintéticas, no sobre reuniones reales; el rendimiento en producción puede diferir, especialmente con acentos, ruido o solapamiento de hablantes.
+- Tasa de errores relevante: 6,1 afirmaciones no respaldadas por llamada de media, incluyendo responsables incorrectos y preguntas inventadas. Requiere revisión humana antes de usar las actas como registro oficial.
+- Riesgo de alucinación inherente a la tarea: el modelo puede presentar una cautela como hecho o atribuir una tarea a la persona equivocada.
+- No se documenta la longitud de contexto; con llamadas de hasta 70 minutos de habla, transcripciones muy largas podrían superar la ventana y truncarse.
+- Diseñado exclusivamente para Apple Silicon y el runtime MLX; no hay pesos GGUF ni soporte CUDA documentado, lo que limita su despliegue en servidores Linux con GPU.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (Gemma 4 E2B) puede tener condiciones adicionales que conviene verificar antes de redistribuirlo.
+- El modelo está optimizado para una única tarea (actas de reunión); no es un asistente generalista ni soporta tool calling.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Inferoid/inferoid-notes-e2b
-- Repositorio del proyecto Inferoid: https://github.com/EmotosAI/inferoid
-- Prompt de sistema usado por la app (Engine.swift): https://github.com/EmotosAI/inferoid/blob/main/apps/notes/Sources/InferoidNotes/Engine.swift
+- Modelo en Hugging Face: https://huggingface.co/Inferoid/inferoid-notes-e2b
+- Repositorio de la aplicación Inferoid: https://github.com/inferoid/inferoid
+- Prompt de sistema usado por la app (Engine.swift): https://github.com/inferoid/inferoid/blob/main/apps/notes/Sources/InferoidNotes/Engine.swift
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it

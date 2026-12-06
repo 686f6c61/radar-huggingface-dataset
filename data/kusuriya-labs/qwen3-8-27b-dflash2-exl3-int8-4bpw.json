@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kusuriya-labs/Qwen3.8-27B-DFlash2-EXL3-INT8-4bpw · Hugging Face",
-      "url": "https://huggingface.co/kusuriya-labs/Qwen3.8-27B-DFlash2-EXL3-INT8-4bpw",
-      "snippet": "EXL3-INT8 quantization of the DFlash 2 draft model z-lab/Qwen3.8-27B-DFlash2 (published by inco.ai as incoai/Qwen3.8-27B-DFlash2; see SOURCE_MODEL_CARD.md). Like the original, it is not a standalone language model: it drafts tokens for Qwen/Qwen3.8-27B inside a speculative decoding runtime, and the target model verifies them, so the output is the target's own greedy output."
-    },
-    {
-      "title": "z-lab/Qwen3.8-27B-DFlash2 · Hugging Face",
-      "url": "https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

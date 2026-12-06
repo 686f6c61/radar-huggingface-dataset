@@ -2,85 +2,96 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo de síntesis de voz (text-to-speech) en formato ONNX, basado en la arquitectura VITS y empaquetado para su uso con la librería phoonnx. Se trata de una extracción concreta del repositorio agregador `Phoonnx/phoonnx-vits`, correspondiente a la carpeta `hf_community__systemofapwne__piper-de-glados__de_DE-glados-turret-low`. El nombre indica que deriva de una voz Piper en alemán (`de_DE`) vinculada al personaje GLaDOS, con una variante de calidad baja (`low`) y un estilo identificado como `turret`.
+El modelo `vits-hf_community_systemofapwne_piper-de-glados_de_DE-glados-turret-low` es un sintetizador de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por el usuario Phoonnx para su librería ONNX `phoonnx`. El modelo original fue entrenado por systemofapwne como parte del proyecto Piper y deriva de la colección `piper-de-glados`, una serie de voces que imitan el timbre del personaje GLaDOS del videojuego Portal.
 
-El modelo resuelve la conversión de texto a audio en alemán para aplicaciones que necesitan una voz sintética ligera y desplegable en local, sin depender de servicios en la nube. Su relevancia es limitada y muy específica: no es un modelo fundacional ni un sistema TTS generalista, sino un artefacto de inferencia empaquetado para un runtime concreto (phoonnx), con un tamaño de repositorio de 0,1 GB que sugiere un modelo compacto orientado a velocidad más que a fidelidad.
+Se trata de una voz en alemán (`de-DE`) de calidad baja ("low"), pensada para inferencia ligera y despliegue en entornos con recursos limitados. El paquete incluye únicamente los pesos en formato ONNX y un front-end fonémico basado en espeak-ng (fonemas en alfabeto IPA), por lo que no requiere un tokenizador de texto completo ni un modelo de lenguaje auxiliar.
 
-La información publicada por el autor es mínima: no se detallan parámetros, contexto (no aplica en TTS), composición del dataset de entrenamiento ni resultados de evaluación. La licencia declarada es MIT, aunque la propia model card advierte que las licencias del repositorio de origen siguen las de cada subcarpeta, lo que introduce una ambigüedad que conviene verificar antes de un uso comercial.
+Su relevancia es acotada: es un artefacto de nicho dentro del ecosistema OVOS/Phoonnx, útil para quien necesite una voz alemana con timbre sintético concreto y quiera ejecutarla en CPU o en el navegador mediante `phoonnx.js`. No es un modelo de propósito general ni compite con sistemas TTS neuronales modernos de gran escala.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech, extremo a extremo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS) |
-| Tipos de cuantización | no disponible (pesos en ONNX; la variante se etiqueta como `low`) |
-| Idiomas soportados | alemán (`de_DE`, según el identificador del modelo) |
-| Licencia | MIT (declarada), con advertencia sobre licencias del repositorio de origen |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | aleman (`de-DE`) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | 0,1 GB |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Pipeline | text-to-speech |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo extremo a extremo que combina un codificador de texto, un predictor de duración, un flujo normalizador y un decodificador vocacional basado en GAN, todo entrenado conjuntamente. VITS produce audio de forma directa a partir de fonemas o texto, sin necesidad de un vocoder separado en tiempo de inferencia. El artefacto aquí publicado está exportado a ONNX para su ejecución con phoonnx.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción, adversariales y de alineamiento monotónico. El resultado es un modelo que genera波形 de audio directamente a partir de fonemas, sin necesidad de un vocoder externo ni de un modelo acústico separado.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el hablante de referencia ni si se aplicaron técnicas de ajuste como RLHF o fine-tuning perceptual. El identificador sugiere que la voz proviene del ecosistema Piper (voces TTS ligeras para dispositivos de borde) y que ha sido reempaquetada; la etiqueta `low` apunta a una variante de menor calidad o menor coste computacional dentro de esa familia. No hay datos publicados sobre innovaciones técnicas adicionales.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el hablante de referencia ni si se aplicaron técnicas de fine-tuning o adaptación. La model card solo indica que el modelo deriva del release upstream `systemofapwne/piper-de-glados/de/de_DE/glados-turret/low` y que la variante "low" corresponde a la configuración de menor calidad del proyecto Piper. El front-end de texto utiliza `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul`, que convierte el texto normalizado a fonemas IPA mediante espeak-ng.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en alemán a partir de texto de entrada.
-- Generación de audio en formato ONNX, ejecutable con la librería phoonnx.
-- Voz estilizada vinculada al personaje GLaDOS, con variante `turret` y calidad `low`.
-- Inferencia local sin dependencia de API externa.
-- No se documentan capacidades de clonación de voz, control de emociones, multilingüismo, tool calling ni razonamiento multi-paso (no aplicables a un modelo TTS).
+- Síntesis de voz en alemán (`de-DE`) a partir de texto plano.
+- Generación de audio en formato WAV mediante la API de `phoonnx` (`voice.synthesize_wav`).
+- Entrada fonémica basada en espeak-ng, con soporte para el port `espyak` (con posibles discrepancias fonéticas).
+- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador a través de `phoonnx.js` (voces VITS con entrada espeak o unicode).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- No es un modelo multilingüe: solo alemán.
 
 ## Casos de uso
 
-- **Prototipado rápido de TTS en alemán**: permite generar audio de prueba en local con phoonnx sin configurar un pipeline completo de entrenamiento ni depender de servicios cloud, adecuado para validar una idea en horas.
-- **Aplicaciones de borde con recursos limitados**: el tamaño de repositorio de 0,1 GB y el formato ONNX facilitan el despliegue en dispositivos con poca memoria, como Raspberry Pi o móviles, donde un TTS grande no cabría.
-- **Modding y contenido fan de GLaDOS**: la voz estilizada del personaje encaja en proyectos de videojuegos, mods o vídeos donde se busca una imitación concreta, no una voz neutra.
-- **Sistemas de accesibilidad offline**: lectura de texto en alemán para usuarios con discapacidad visual en entornos sin conexión, aprovechando la inferencia local.
-- **Generación de avisos y notificaciones pregrabadas**: creación por lotes de clips de audio cortos para interfaces de voz, donde la calidad `low` es suficiente y prima la velocidad.
-- **Pruebas de integración en pipelines phoonnx**: sirve como modelo de referencia para validar el runtime phoonnx y el manejo de rutas y formatos antes de sustituirlo por una voz de mayor calidad.
+- Asistentes de voz locales en alemán: integración en OVOS o en pipelines propios mediante `phoonnx` para dar respuesta hablada en dispositivos con recursos limitados, aprovechando el tamaño reducido del paquete (0,1 GB) y la inferencia en CPU.
+- Prototipado rápido de interfaces de voz: al ser un modelo ONNX ligero, permite iterar sobre guiones y textos en alemán sin depender de servicios en la nube ni de GPUs.
+- Aplicaciones web con TTS en el navegador: `phoonnx.js` permite ejecutar la voz directamente en el cliente, útil para demos, juegos o accesibilidad sin backend de síntesis.
+- Contenido de fans y mods: el timbre GLaDOS resulta adecuado para proyectos derivados de Portal, doblajes amateur o experiencias interactivas con temática del videojuego.
+- Pruebas de regresión en pipelines TTS: sirve como voz de referencia fija para validar cambios en el front-end fonémico (`scriptconv`) o en el motor de inferencia.
+- Generación de avisos y locuciones cortas: anuncios, alertas o mensajes de sistema en alemán donde la calidad "low" es suficiente y prima la latencia baja.
+- Investigación sobre TTS ligero: comparación de calidad y latencia entre variantes "low" y "medium/high" del proyecto Piper.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible con precisión; por el tamaño del repositorio (0,1 GB) se espera un consumo de memoria muy bajo, del orden de cientos de MB, aunque no hay cifras oficiales.
-- **GPU recomendadas**: no disponible. Por su naturaleza ligera, probablemente funcione en CPU y en GPUs de gama baja, pero el autor no lo especifica.
-- **Compatibilidad con GPU de consumo**: no confirmada; el formato ONNX permite ejecución en CPU, lo que reduce la dependencia de GPU.
-- **Opciones de despliegue**: phoonnx (runtime principal), ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) se infiere que el modelo cabe holgadamente en memoria de CPU y en GPUs de gama baja, pero no se han publicado cifras oficiales.
+- GPU recomendadas: no disponibles; el modelo está empaquetado en ONNX y pensado para ejecución en CPU.
+- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU con al menos 1 GB de memoria, aunque no hay datos confirmados.
+- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS), `phoonnx.js` (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este modelo (phoonnx VITS GLaDOS low) | VITS | Alemán | ONNX | MIT (con caveats) | Hugging Face, 0 descargas |
-| Piper (voces oficiales) | VITS | Múltiples | ONNX | MIT / otras según voz | Amplia, ecosistema consolidado |
-| Coqui TTS (XTTS) | VITS / GPT-based | Multilingüe | PyTorch / ONNX | MPL-2.0 / CPML | Amplia, comunidad grande |
-| Bark | Transformer generativo | Multilingüe | PyTorch | MIT | Amplia, pero pesado |
+| Este modelo (GLaDOS turret low) | VITS | de-DE | 0,1 GB | MIT | ONNX |
+| Otras voces Piper `de_DE` (p. ej. thorsten, eva_k) | VITS | de-DE | variable, típicamente < 0,2 GB | MIT / otras | ONNX |
+| Coqui TTS (modelos VITS multilingües) | VITS / otros | varios | 0,1–1 GB | MPL-2.0 / otras | PyTorch, ONNX |
+| Modelos TTS neuronales grandes (p. ej. XTTS) | GPT-based / VITS | multilingüe | varios GB | CPML / otras | PyTorch |
 
-La comparación cuantitativa de parámetros, contexto y rendimiento no está disponible para este modelo. Frente a Piper oficial, este artefacto es una variante derivada y reempaquetada; frente a XTTS o Bark, es mucho más ligero pero carece de multilingüismo y de control expresivo documentado.
+La comparación cuantitativa de calidad (MOS, latencia) no está disponible en la información proporcionada. Frente a otras voces Piper, este modelo se distingue por su timbre específico (GLaDOS) y su configuración "low", orientada a mínimo coste computacional.
 
 ## Limitaciones y advertencias
 
-- **Licencia ambigua**: aunque se declara MIT, la model card remite a las licencias del repositorio de origen por subcarpeta; conviene verificar la procedencia de la voz antes de uso comercial.
-- **Calidad `low`**: la etiqueta sugiere menor fidelidad acústica; no apta para producción de audio de alta calidad sin evaluación previa.
-- **Idioma único**: solo alemán (`de_DE`); no hay soporte multilingüe documentado.
-- **Sin datos de entrenamiento**: imposible evaluar sesgos, cobertura fonética o calidad en dominios específicos.
-- **Riesgo de alucinación acústica**: como todo TTS generativo, puede producir artefactos, prosodia incorrecta o pronunciaciones erróneas en palabras poco frecuentes.
-- **Cero tracción**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento activo.
-- **Dependencia de phoonnx**: el empaquetado está atado a ese runtime; migrar a otro framework requeriría trabajo adicional.
-- **Voz de personaje**: el uso de una voz inspirada en GLaDOS puede plantear cuestiones de derechos de imagen o propiedad intelectual según la jurisdicción.
+- Calidad de síntesis baja ("low"): esperable menor naturalidad y mayor artefactualidad que las variantes "medium" o "high" del mismo proyecto.
+- Dependencia de espeak-ng: sin él, el front-end no funciona correctamente; el port `espyak` puede producir pronunciaciones erróneas en algunas palabras.
+- Sesgos: al derivar de una voz sintética con timbre de personaje, no representa variación dialectal real del alemán; puede sonar artificial o estereotipada.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí puede producir prosodia o pronunciación incorrecta en textos no vistos.
+- Cobertura lingüística limitada a `de-DE`; no soporta otros idiomas ni code-switching.
+- Licencia MIT: permite uso comercial, pero el autor original (systemofapwne) establece sus propios términos en el release upstream; conviene revisarlos.
+- El timbre está inspirado en un personaje de videojuego; su uso comercial puede plantear cuestiones de derechos de imagen o marca que la licencia MIT no cubre.
+- No hay datos publicados de benchmarks, latencia ni MOS, lo que dificulta evaluar su idoneidad en producción sin pruebas propias.
+- El repositorio tiene muy pocas descargas (102) y ningún "like", lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-hf_community_systemofapwne_piper-de-glados_de_DE-glados-turret-low](https://huggingface.co/Phoonnx/vits-hf_community_systemofapwne_piper-de-glados_de_DE-glados-turret-low)
-- [Repositorio agregador Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Repositorio GitHub de phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio GitHub de kasanoma (referencia de licencias del origen)](https://github.com/michsethowusu/kasanoma)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_systemofapwne_piper-de-glados_de_DE-glados-turret-low
+- Release upstream: https://huggingface.co/systemofapwne/piper-de-glados/tree/main/de/de_DE/glados-turret/low
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

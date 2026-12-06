@@ -2,92 +2,88 @@
 
 ## Resumen
 
-Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-oQ5e es un artefacto de pesos publicado en Hugging Face por el usuario Johneeee. No se trata de un modelo entrenado desde cero, sino de una cuantizacion de un modelo existente de la familia qwen3_5, realizada con la herramienta oQ (oMLX v0.7.0.dev2) en precision mixta de 5 bits con tamano de grupo 64. El repositorio contiene 26.895.998.464 parametros reales (unos 26,9 mil millones) en formato MLX safetensors, con un peso total de 19,2 GB.
+Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-oQ5e es una cuantizacion de 5 bits de un modelo de la familia Qwen 3.5, publicada por el usuario Johneeee en Hugging Face. El repositorio no contiene un modelo entrenado desde cero, sino una conversion de pesos a formato MLX safetensors realizada con la herramienta oQ (oMLX v0.7.0.dev2), que aplica cuantizacion de precision mixta con grupo de tamano 64. El nombre comercial acumula etiquetas de modificacion (TWIN-TURBO, Fable, Cold-Fusion, ULTRA-HERETIC, Uncensored) que no vienen acompanadas de documentacion tecnica en la model card.
 
-La relevancia de esta ficha es limitada y hay que ser explicito al respecto: la model card publicada por el autor consta unicamente de la nota de cuantizacion y no documenta el modelo base, los datos de entrenamiento, la licencia, los idiomas ni resultados de evaluacion. El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el 18 de septiembre de 2026 con apenas cinco minutos de diferencia, lo que indica que no ha pasado por ninguna validacion de la comunidad.
+El dato objetivo disponible es el recuento de parametros en safetensors: 26.895.998.464 (aproximadamente 26,9 mil millones), lo que concuerda con la denominacion "27B" del nombre. El repositorio ocupa 19,2 GB, coherente con pesos de 5 bits mas metadatos. La libreria declarada es mlx, lo que restringe el uso practico a hardware Apple Silicon.
 
-El nombre del repositorio sugiere una fusion o fine-tuning derivado (terminos como TWIN-TURBO, Cold-Fusion o Uncensored), asi como la eliminacion de capas de alineacion de seguridad, pero ninguna de estas afirmaciones esta respaldada por documentacion tecnica en la informacion disponible. Cualquier evaluacion de calidad, seguridad o idoneidad para produccion es, a dia de hoy, imposible de realizar con los datos publicos.
+La relevancia de esta ficha es fundamentalmente critica: se trata de un artefacto con muy poca trazabilidad (90 descargas, 2 likes, sin licencia declarada, sin idiomas declarados, sin pipeline definido y sin model card tecnica mas alla de los parametros de cuantizacion). Cualquier evaluacion de sus capacidades reales requiere inspeccion directa de los pesos y validacion empirica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag del repositorio indica `qwen3_5`; no se documenta la arquitectura interna) |
-| Parametros totales | 26.895.998.464 (26,9 mil millones, dato real de los safetensors) |
-| Parametros activos | no disponible (no se confirma si es MoE) |
+| Arquitectura | qwen3_5 (declarada en la model card); detalles internos no disponibles |
+| Parametros totales | 26.895.998.464 (~26,9 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 5 bits, group size 64, precision mixta mediante oQ (oMLX v0.7.0.dev2) |
+| Tipos de cuantizacion | 5 bits, grupo de tamano 64, precision mixta (oQ / oMLX v0.7.0.dev2) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors (cuantizado, libreria `mlx`) |
+| Formato de pesos | MLX safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre la arquitectura interna del modelo base. El unico dato tecnico disponible es el campo `model type: qwen3_5` de la model card, que apunta a la familia Qwen3.5, pero no se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida ni cual es la configuracion de atencion. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o similar.
+La model card solo declara el tipo de modelo como qwen3_5 y describe el proceso de cuantizacion: 5 bits con grupo de 64, generado con oQ (oMLX v0.7.0.dev2) en formato MLX safetensors. No se especifica si el modelo base emplea atencion completa, atencion lineal, mezcla de expertos o una combinacion hibrida, ni se detalla el numero de capas, dimensiones ocultas o cabezas de atencion.
 
-Lo unico documentado es el proceso de cuantizacion posterior: el autor aplico la herramienta oQ (integrada en oMLX v0.7.0.dev2) para generar pesos de 5 bits con tamano de grupo 64 en precision mixta. Esto significa que distintas capas pueden haber recibido precisiones distintas dentro de ese esquema, con el objetivo de preservar mejor las capas sensibles. No se publican metricas de degradacion respecto al modelo sin cuantizar, ni curva de perplejidad, ni comparacion con otras recetas de cuantizacion.
+Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron fases de RLHF, DPO u otro ajuste por preferencias. Las etiquetas del nombre sugieren fusion de modelos o ajustes adicionales (TWIN, Fable, Cold-Fusion), pero no existe documentacion que explique que tecnicas se aplicaron ni con que datos. La unica innovacion verificable es el propio esquema de cuantizacion de precision mixta de oQ, que asigna bits de forma no uniforme segun la sensibilidad de cada capa.
 
 ## Capacidades
 
-- Generacion de texto: capacidades inferidas por la familia declarada, no verificadas en este repositorio.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto autoregresiva: capacidad esperable por herencia del modelo base Qwen 3.5, no verificada en este repositorio.
+- Razonamiento y matematicas: no disponible como dato verificado; el nombre no documenta modos de pensamiento ni etiquetas think.
+- Generacion de codigo: no disponible como dato verificado.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declara lista de idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Moderacion: el nombre del repositorio incluye el termino "Uncensored", lo que sugiere la supresion de capas de rechazo o alineacion de seguridad, pero no existe documentacion que lo confirme ni que describa el metodo empleado.
+- Capacidades multilingues: no disponible; el autor no declara idiomas.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Efecto de la cuantizacion: la conversion a 5 bits con grupo de 64 puede degradar tareas sensibles a precision numerica (aritmetica, generacion de codigo largo), pero no hay evaluacion publicada en el repositorio.
 
 ## Casos de uso
 
-Nota previa: al no existir benchmarks, licencia ni documentacion de capacidades, los siguientes escenarios son planteamientos genericos para un modelo denso de ~27B en 5 bits sobre Apple Silicon, no casos validados con este artefacto concreto. Se recomienda evaluacion propia antes de cualquier uso real.
-
-- Prototipado local en portatiles Apple Silicon: el modelo ocupa 19,2 GB en disco y esta en formato MLX, por lo que puede cargarse con `mlx-lm` en equipos con memoria unificada de 32 GB o mas, sin necesidad de GPU dedicada ni de conexion a internet.
-- Experimentacion con generacion creativa sin filtros: el nombre indica que se ha eliminado la alineacion de seguridad, lo que lo hace candidato para investigacion sobre escritura creativa en dominios que otros modelos rechazan; requiere revisar la legislacion aplicable y las condiciones de uso.
-- Investigacion sobre cuantizacion: sirve como muestra de una receta concreta (oQ, 5 bits, group size 64) para estudiar el equilibrio entre tamano en disco y calidad frente a alternativas de 4 y 6 bits.
-- Procesamiento por lotes offline en un Mac: tareas de resumen, clasificacion o reescritura de documentos que se ejecutan de forma local y desatendida, donde la latencia no es critica y prima la privacidad de los datos.
-- Base para fine-tuning con LoRA: al estar en safetensors y ser compatible con MLX, puede servir de punto de partida para adaptaciones especificas sobre Apple Silicon, siempre que la licencia del modelo base lo permita (dato no disponible).
-- Generacion de codigo en flujos locales: integracion en editores o scripts como asistente offline, asumiendo que no hay evidencia de su rendimiento en tareas de programacion y que habria que medirlo con HumanEval o similar.
-- Evaluacion de seguridad y red teaming: util como objeto de estudio para medir hasta que punto un modelo "uncensored" mantiene capacidad de rechazo ante peticiones daninas, dado que no hay ninguna evaluacion publicada al respecto.
+- Prototipado local en Apple Silicon: cargar los pesos con MLX en un Mac con memoria unificada suficiente para experimentar con un modelo de ~27 B a 5 bits, sin depender de GPUs dedicadas.
+- Investigacion sobre cuantizacion: comparar la salida del modelo a 5 bits/grupo 64 frente al modelo base en tareas controladas, para medir la perdida de calidad introducida por oQ.
+- Auditoria de artefactos no documentados: usar este repositorio como caso de estudio de riesgos de supply chain en Hugging Face (nombres no descriptivos, licencia ausente, autor unico con bajo historial).
+- Generacion de texto offline en estaciones de trabajo macOS: inferencia por lotes de borradores o resumenes en entornos sin conexion, siempre que se valide antes la calidad real del modelo.
+- Evaluacion comparativa de formatos: contrastar MLX safetensors frente a GGUF del mismo modelo base para medir throughput y consumo de memoria en hardware Apple.
+- Filtrado y clasificacion de texto en pipelines internos: uso como componente de bajo coste en tareas simples, con validacion previa de sesgos y alucinaciones por la ausencia de evaluacion publicada.
+- Base para ajuste fino experimental: punto de partida para LoRA en MLX, asumiendo que la licencia del modelo base lo permita (dato no disponible en este repositorio).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de perplejidad tras la cuantizacion, ni comparacion con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el autor no aporta comparaciones con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- Peso en disco: 19,2 GB de repositorio; los pesos de 26,9B parametros a 5 bits suponen aproximadamente 16,8 GB teoricos, mas ficheros de configuracion y metadatos.
-- Memoria unificada estimada para inferencia: en torno a 20-24 GB considerando pesos y cache KV; el valor exacto depende de la longitud de contexto, que no esta documentada.
-- Equipos recomendados: Mac con Apple Silicon y 32 GB de memoria unificada o mas (M1 Pro/Max, M2 Pro/Max, M3 Pro/Max, M4 Pro/Max). Con 64 GB o mas se dispone de margen para contextos largos y lotes.
-- Viabilidad en GPU de consumidor: no, porque MLX solo se ejecuta sobre Apple Silicon. No se proporciona version GGUF ni safetensors estandar, por lo que no puede cargarse directamente en CUDA con vLLM, TGI o llama.cpp.
-- Opciones de despliegue: `mlx-lm` y ecosistema oMLX en macOS. Para otros entornos seria necesaria una conversion manual no documentada.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: el repositorio pesa 19,2 GB, por lo que se necesita al menos ~20 GB libres para cargar los pesos; con overhead de contexto y cache KV, un minimo practico de 24-32 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon exclusivamente (libreria mlx). Equipos viables: Mac Studio o MacBook Pro con M3/M4 Max o Ultra de 36 GB o mas; los modelos de 16-18 GB no son suficientes.
+- GPU NVIDIA/AMD: no soportadas directamente por este repositorio al estar en formato MLX; requeriria conversion a otro formato.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) sin conversion de formato y posiblemente cuantizacion adicional; el formato MLX no es compatible con CUDA.
+- Opciones de despliegue: MLX (mlx-lm) como via nativa; llama.cpp, Ollama, vLLM o TGI requeririan conversion previa a GGUF o safetensors estandar, no incluida en el repositorio.
+- Latencia y throughput: no disponibles; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion verificable sobre alternativas comparables: al no documentarse el modelo base ni la receta de fusion, no es posible establecer una comparacion tecnica rigurosa. La tabla siguiente recoge lo unico contrastable.
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repositorio (oQ5e) | 26,9B | no disponible | 5 bits, group 64, MLX | no disponible | Hugging Face, 0 descargas |
-| Modelo base qwen3_5 sin cuantizar | no disponible | no disponible | no aplica | no disponible | no disponible |
-| Versiones GGUF equivalentes | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Otras alternativas de ~27B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este repositorio (Qwen3.8-27B oQ5e) | ~26,9 B | no disponible | MLX safetensors 5-bit | no disponible | 90 descargas |
+| Modelo base Qwen 3.5 (27B aprox.) | ~27 B (inferido del nombre) | no disponible | safetensors | no disponible en esta ficha | repositorio oficial de Qwen |
+| Otras cuantizaciones del mismo base (GGUF Q5_K_M) | ~27 B | segun base | GGUF | segun base | amplia en Hugging Face |
+
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas. La comparacion se limita a parametros, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay licencia, idiomas, contexto, arquitectura ni datos de entrenamiento. Usar este modelo en produccion implica asumir un riesgo juridico y tecnico no cuantificado.
-- Licencia no disponible: sin licencia explicita no se puede determinar si el uso comercial esta permitido. Ademas, al ser un derivado de un modelo base tambien indeterminado, las condiciones del modelo original podrian seguir aplicandose.
-- Riesgo de alucinacion: no evaluado. No hay datos de perplejidad ni de degradacion tras la cuantizacion a 5 bits, que en modelos de este tamano suele ser moderada pero no despreciable en tareas de razonamiento.
-- Perdida de alineacion de seguridad: el nombre indica que el modelo ha sido modificado para eliminar rechazos. Esto incrementa el riesgo de generar contenido danino, ilegal o sesgado, y dificulta su despliegue en entornos con requisitos de moderacion.
-- Sesgos: no documentados. Al no conocerse la composicion del dataset original ni el proceso de fusion, no se puede caracterizar el sesgo por idioma, genero, origen o ideologia.
-- Limitaciones de idioma: no se declara ninguna lista de idiomas. El rendimiento en castellano es, por tanto, desconocido.
-- Trazabilidad y reproducibilidad: no se publica el identificador del modelo base, ni la receta de fusion, ni el hash de los pesos originales. Resulta imposible reproducir la cuantizacion o auditar el origen.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, con creacion y ultima actualizacion separadas por cinco minutos. No hay evidencia de que el artefacto haya sido probado por terceros.
-- Compatibilidad restringida: el formato MLX limita su uso a macOS sobre Apple Silicon; no hay pesos para CUDA ni versiones GGUF publicadas.
+- Licencia no declarada: no se puede asumir permiso de uso comercial; hay que verificar la licencia del modelo base antes de cualquier despliegue en produccion.
+- Trazabilidad insuficiente: autor unico, 90 descargas, 2 likes y model card sin informacion sobre datos, evaluacion ni cambios respecto al base.
+- Nombre no descriptivo: las etiquetas TWIN-TURBO, Fable, Cold-Fusion, ULTRA-HERETIC y Uncensored no tienen documentacion tecnica asociada; "Uncensored" implica posible ausencia de filtros de seguridad, con riesgo de contenido inapropiado o danino.
+- Riesgo de alucinacion: no evaluado; la cuantizacion a 5 bits puede incrementar errores en tareas de razonamiento y calculo.
+- Sesgos: desconocidos; no hay evaluacion de sesgos ni de comportamiento multilingue.
+- Restriccion de plataforma: formato MLX limita el uso a Apple Silicon; no es portable a CUDA sin conversion manual.
+- Contexto desconocido: no se puede planificar el uso en conversaciones largas o RAG sin determinar empiricamente la ventana efectiva.
+- Riesgo de supply chain: pesos publicados por un tercero sin verificacion; conviene inspeccionar los tensores y comparar con el modelo base antes de ejecutarlos en entornos sensibles.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Johneeee/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-oQ5e
-- Herramienta de cuantizacion oQ / oMLX citada en la model card: https://github.com/jundot/omlx
-- No se han encontrado papers, blogs, repositorios adicionales ni demos asociados a este modelo en la busqueda web realizada. Los resultados devueltos por la busqueda (Hyperliquid y sitios relacionados) no guardan ninguna relacion con el modelo.
+- Repositorio Hugging Face: https://huggingface.co/Johneeee/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-oQ5e
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
+- Modelos base Qwen: no disponible en la informacion proporcionada (no se enlaza el repositorio oficial del modelo original).

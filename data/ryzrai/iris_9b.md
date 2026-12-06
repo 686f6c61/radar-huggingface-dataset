@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Iris 9B es un modelo de lenguaje desarrollado por Virtual Eyes (publicado en Hugging Face bajo la cuenta ryzrAI) especializado en ciberseguridad y disenado para soportar flujos de trabajo agenticos de largo horizonte. Se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M para su uso con llama.cpp, acompanado de un proyector multimodal en BF16, lo que indica capacidades de vision integradas en el modelo.
+Iris 9B es un modelo de lenguaje denso desarrollado por Virtual Eyes (publicado en Hugging Face bajo la cuenta ryzrAI) y especializado en ciberseguridad, con un enfoque declarado en flujos de trabajo agénticos de largo horizonte. Se distribuye exclusivamente en formato GGUF para su uso con llama.cpp, e incluye además un proyector multimodal en BF16, lo que sugiere capacidad de procesamiento de imágenes junto con texto. El modelo cuenta con 9.197.093.888 parámetros totales (aproximadamente 9,2 mil millones) y una ventana de contexto nativa de 262.144 tokens, cifra notable para su tamaño.
 
-El modelo cuenta con 9.197.093.888 parametros totales y una longitud de contexto original de 262.144 tokens, ampliable mediante escalado YaRN RoPE (factor 4x) hasta un limite configurado de 1.048.576 tokens. Segun la model card, la guia subyacente corresponde a Qwen3.5-9B, lo que situa a Iris 9B en la familia arquitectonica de Qwen, aunque el autor no detalla el proceso de ajuste ni los datos utilizados.
+La arquitectura declarada es Qwen 3.5, de tipo denso, con 33 capas. La combinación de un contexto de 256K tokens, un proyector multimodal y una orientación explícita a tareas de seguridad y agentes lo sitúan en un nicho concreto: automatización de análisis de seguridad, triaje de incidentes y razonamiento multi-paso sobre grandes volúmenes de evidencia (logs, trazas, código). El repositorio ocupa 6,7 GB, coherente con una cuantización Q4_K_M del modelo base más el proyector.
 
-Su relevancia actual radica en la combinacion de una ventana de contexto muy extensa, capacidades multimodales y un enfoque declarado en ciberseguridad y agentes autonomos, todo ello empaquetado para inferencia local con llama.cpp. No obstante, la ausencia de benchmarks publicados, de licencia explicita y de documentacion sobre el entrenamiento limita seriamente su evaluacion rigurosa.
+El modelo se publicó el 24 de noviembre de 2026 y se actualizó al día siguiente. En el momento de redactar esta ficha acumula 94 descargas y ningún "like", y la model card no especifica licencia, idiomas ni pipeline. La información disponible es escasa fuera de la propia model card, por lo que muchos apartados de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en Qwen3.5-9B, segun la model card) |
-| Parametros totales | 9.197.093.888 (9,2 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens original; 1.048.576 configurado con YaRN 4x (no validado a esa longitud) |
+| Arquitectura | Qwen 3.5 (transformer denso) |
+| Parametros totales | 9.197.093.888 (~9,2 B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens (nativa) |
 | Tipos de cuantizacion | Q4_K_M (GGUF); proyector multimodal en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp); proyector mmproj GGUF BF16 |
+| Formato de pesos | GGUF (`Iris-9B-Q4_K_M.gguf`, `mmproj-Iris-9B-BF16.gguf`) |
+| Capas | 33 |
+| Tamano del repositorio | 6,7 GB |
+| Desarrollador | Virtual Eyes (cuenta HF: ryzrAI) |
+| Fecha de publicacion | 2026-11-24 |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que Iris 9B se basa en Qwen3.5-9B, por lo que hereda una arquitectura transformer decoder-only de aproximadamente 9,2 mil millones de parametros. El modelo incorpora un proyector multimodal (mmproj) en BF16, lo que sugiere la integracion de un codificador visual para tareas de imagen a texto, aunque el autor no especifica que codificador utiliza ni como se realizo la fusion de modalidades.
+Iris 9B es un transformer denso de 33 capas basado en la arquitectura Qwen 3.5, con 9,2 mil millones de parametros y una ventana de contexto nativa de 262.144 tokens. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se especifica la innovacion concreta que permite el contexto de 256K (atencion lineal, RoPE escalado u otra), mas alla de que la configuracion recomendada activa Flash Attention y cuantiza la cache KV a q8_0.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. El autor declara un enfoque en ciberseguridad y en flujos agenticos de largo horizonte, pero no documenta el corpus ni la metodologia de ajuste. La extension de contexto se implementa mediante escalado YaRN RoPE con factor 4x sobre la ventana original de 262.144 tokens; el autor advierte explicitamente que el modelo no ha sido validado a la longitud maxima configurada de 1.048.576 tokens.
+El modelo se distribuye con un proyector multimodal en BF16 (`mmproj-Iris-9B-BF16.gguf`), lo que indica que el modelo base incorpora o admite entrada de imagenes ademas de texto. La model card menciona que para uso multimodal debe consultarse la opcion `--mmproj` de la build de llama.cpp empleada. La especializacion declarada en ciberseguridad y flujos agenticos de largo horizonte sugiere un ajuste fino orientado a tareas de seguridad, aunque no se aportan detalles sobre el corpus de especializacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con soporte de plantilla de chat Jinja.
-- Razonamiento agentico de largo horizonte, segun la declaracion del autor, orientado a tareas de multiples pasos.
-- Capacidades multimodales: el repositorio incluye un proyector `mmproj-Iris-9B-BF16.gguf` para entrada de imagenes via llama.cpp.
-- Especializacion declarada en ciberseguridad (el autor no detalla que tareas concretas cubre).
-- Soporte de contexto muy extenso (262.144 tokens nativos; hasta 1.048.576 con YaRN, no validado).
-- Compatibilidad con la API OpenAI (`/v1/chat/completions`) a traves de llama-server.
-- Endpoint de metricas compatible con Prometheus (`/metrics`) y health check (`/health`) en el servidor de referencia.
-- Soporte de tool calling / function calling: no disponible (no se documenta explicitamente).
-- Capacidades multilingues: no disponible (no se especifican idiomas).
+- Generacion de texto conversacional multi-turno, con decodificacion greedy (`temperature: 0.0`) como configuracion probada por el autor.
+- Razonamiento multi-paso orientado a flujos agenticos de largo horizonte, segun la descripcion del autor.
+- Especializacion declarada en ciberseguridad (analisis, triaje, asistencia en tareas de seguridad).
+- Procesamiento multimodal texto-imagen mediante el proyector BF16 incluido en el repositorio.
+- Servido mediante API compatible con OpenAI (`POST /v1/chat/completions`) a traves de `llama-server`.
+- Soporte de plantillas de chat Jinja (`--jinja`) y endpoint de metricas Prometheus (`/metrics`) y de salud (`/health`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Analisis de trazas y logs de seguridad: el modelo puede procesar ventanas de hasta 262.144 tokens, lo que permite ingerir grandes volumenes de logs, alertas SIEM o trazas de red en una sola pasada para correlacionar eventos y detectar patrones anomalos.
-- Triaje de alertas en SOC: con temperatura 0,0 (decodificacion greedy) y contexto largo, puede clasificar y priorizar alertas de forma determinista, integrado via API OpenAI-compatible en plataformas de orquestacion de seguridad.
-- Analisis de documentos tecnicos extensos: informes de auditoria, politicas de seguridad o RFCs de miles de paginas caben en la ventana de contexto, permitiendo resumenes y extraccion de requisitos sin fragmentacion.
-- Agentes autonomos de reconocimiento: el enfoque declarado en flujos agenticos de largo horizonte lo hace apto para pipelines de reconocimiento y enumeracion que requieren mantener estado a lo largo de muchas iteraciones.
-- Asistente de respuesta a incidentes: combinando el contexto largo con el proyector multimodal, puede analizar capturas de pantalla de consolas, diagramas de red o paneles de monitorizacion junto con texto de runbooks.
-- Despliegue local en entornos air-gapped: al distribuirse en GGUF para llama.cpp, puede ejecutarse en infraestructura aislada sin dependencia de APIs externas, requisito habitual en entornos de ciberseguridad sensibles.
-- Generacion de codigo de automatizacion de seguridad: scripts de parsing, reglas de deteccion o playbooks de respuesta, aunque no se documenta soporte explicito de tool calling.
+- Triaje de alertas de seguridad: el modelo puede procesar ventanas de hasta 262.144 tokens para correlacionar logs, trazas y eventos de un incidente en una sola pasada, reduciendo la perdida de contexto entre fragmentos.
+- Analisis de codigo en busca de vulnerabilidades: con 9,2 B de parametros y contexto largo, puede revisar modulos completos o diffs extensos y razonar sobre flujos de datos entre funciones.
+- Asistente agéntico de respuesta a incidentes: su orientacion a workflows de largo horizonte permite encadenar pasos (recoleccion de evidencia, hipotesis, verificacion) manteniendo el estado en el contexto.
+- Analisis de documentos tecnicos y politicas de seguridad: el proyector multimodal permite extraer informacion de capturas de paneles, diagramas de red o interfaces de herramientas de seguridad junto con texto.
+- Servicio local de asistencia conversacional con privacidad: al ejecutarse con llama.cpp en local y servir una API compatible con OpenAI, encaja en entornos donde los datos no pueden salir de la infraestructura.
+- Automatizacion de tareas de SOC en laboratorio: integracion con `llama-server` y su endpoint `/metrics` para monitorizar latencia y salud en pipelines de evaluacion o demos internas.
+- Generacion de informes tecnicos a partir de evidencia larga: la ventana de 256K permite resumir y estructurar hallazgos de auditorias sin truncar el material de origen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de tareas especificas de ciberseguridad, ni comparaciones con modelos de referencia. El autor solo menciona que las respuestas fueron evaluadas con decodificacion greedy (`temperature: 0.0`) y `max_tokens: 1024`, sin reportar puntuaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente describe los parametros de inferencia probados (contexto 262.144, `gpu-layers 999`, Flash Attention activado, cache KV en q8_0, `temperature 0.0`, `max_tokens 1024`) con la build `llama.cpp-upstream-20261114`, sin reportar puntuaciones en MMLU, HumanEval, GSM8K ni otras pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 6,7 GB (tamano total del repo), por lo que los pesos requieren en torno a 6-7 GB de VRAM. A esto hay que sumar la cache KV, que con `--cache-type-k q8_0 --cache-type-v q8_0` y contexto de 262.144 tokens puede consumir decenas de GB adicionales.
-- El proyector multimodal en BF16 anade requisitos adicionales de memoria si se carga con `--mmproj`.
-- GPU recomendadas: para contexto completo de 262.144 tokens se requiere hardware de gama alta con gran capacidad de memoria (A100 80 GB, H100 80 GB) o configuraciones multi-GPU. Para contextos reducidos, una RTX 4090 (24 GB) puede alojar los pesos y una ventana moderada.
-- Cabe en GPU de consumo (RTX 3090/4090, 24 GB) solo si se reduce `num_ctx` sustancialmente; el autor advierte que si el modelo no carga o es demasiado lento, se disminuya `num_ctx`.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (el repositorio incluye un archivo `params` que fija `num_ctx` a 262.144, temperatura 0 y `num_predict` 1.024), y cualquier runtime compatible con GGUF. Se documenta compatibilidad con la API OpenAI.
-- Latencia y throughput: no disponibles. El autor solo indica que las pruebas se realizaron con la build CUDA `llama.cpp-upstream-20261114` y `llama-server`, sin cifras de rendimiento.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 6,7 GB junto con el proyector BF16; a ello hay que sumar la cache KV. Con contexto completo de 262.144 tokens y cache KV cuantizada a q8_0, el consumo de memoria de la cache es elevado y puede superar con creces el de los pesos; para contextos completos se recomienda GPU con 24 GB o mas, y para contextos moderados (8K-32K) puede bastar con 12-16 GB.
+- GPU recomendadas: para contexto largo completo, A100 (40/80 GB) o H100; para contextos moderados, RTX 4090 (24 GB) o RTX 3090 (24 GB).
+- Cabe en GPU de consumo: si, en tarjetas con 12-24 GB de VRAM, siempre que se reduzca el contexto o se ajuste la cuantizacion de la cache KV.
+- Opciones de despliegue: llama.cpp (`llama-server`) es la via documentada por el autor; tambien Ollama u otros frontends compatibles con GGUF. vLLM y TGI no estan documentados para este repositorio en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card solo confirma que la configuracion indicada fue probada con `llama-server`, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Iris 9B | 9,2 B | 262.144 (1.048.576 con YaRN, no validado) | GGUF Q4_K_M + mmproj BF16 | no disponible | Especializado en ciberseguridad y agentes; sin benchmarks |
-| Qwen3.5-9B | ~9 B | 262.144 (segun la guia citada por el autor) | safetensors, GGUF | no disponible en esta ficha | Modelo base declarado de Iris; referencia arquitectonica |
-| Alternativas de ~9 B con contexto largo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones completas (licencia, idiomas) que permitan una comparacion rigurosa. A continuacion se ofrece una comparacion estructural limitada con alternativas densas de tamano similar en formato GGUF, marcando como no disponible lo que no se conoce.
 
-La comparacion con Qwen3.5-9B es la unica referencia directa disponible, ya que el autor cita explicitamente su guia como base. No se dispone de informacion suficiente para comparar con otros modelos de la misma categoria en terminos de rendimiento o licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Iris 9B | 9,2 B | 262.144 | no disponible | GGUF | Especializado en ciberseguridad y agentes; proyector multimodal |
+| Qwen 2.5 7B Instruct | ~7,6 B | 131.072 | Apache 2.0 (segun publicacion original de Qwen) | safetensors, GGUF | Base generalista ampliamente desplegada |
+| Llama 3.1 8B Instruct | ~8 B | 131.072 | Llama 3.1 Community License | safetensors, GGUF | Base generalista con tool calling documentado |
+| Mistral 7B Instruct | ~7,2 B | 32.768 | Apache 2.0 | safetensors, GGUF | Base generalista ligera |
+
+La comparacion de rendimiento real no esta disponible: no hay benchmarks publicados de Iris 9B que permitan contrastarlo con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en ninguna tarea, incluida la ciberseguridad que el autor declara como especialidad.
-- Licencia no especificada: no se puede determinar si el uso comercial esta permitido. Esto es un bloqueante para produccion.
-- Idiomas no documentados: se desconoce el soporte multilingue real y la calidad en castellano.
-- Contexto extendido no validado: el autor advierte que el modelo no ha sido validado a 1.048.576 tokens; la calidad a contextos muy largos es incierta y los requisitos de memoria pueden ser prohibitivos.
-- Riesgo de alucinacion: no cuantificado ni documentado; en tareas de ciberseguridad, una alucinacion puede derivar en falsos negativos o acciones erroneas.
-- Sesgos conocidos: no documentados.
-- Procedencia del entrenamiento opaca: no se detalla el corpus, el metodo de ajuste ni si se aplicaron filtros de seguridad. La especializacion en ciberseguridad podria implicar riesgos de uso dual (generacion de exploits, evasion de deteccion) sin que se documenten salvaguardas.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- El endpoint de metricas y la configuracion de referencia estan pensados para despliegue local en localhost; no se documenta hardening para exposicion publica.
-- La temperatura recomendada de 0,0 (greedy) limita la diversidad de respuestas y puede no ser adecuada para tareas creativas o de exploracion.
+- La model card no especifica licencia, lo que impide confirmar si el uso comercial esta permitido; debe consultarse al autor antes de cualquier despliegue en produccion.
+- No se documentan los idiomas soportados; el comportamiento multilingue es desconocido y no debe asumirse.
+- No hay benchmarks publicados ni evaluaciones independientes; el rendimiento real en tareas de ciberseguridad o agenticas no esta verificado.
+- La especializacion en ciberseguridad implica un riesgo elevado de respuestas plausibles pero incorrectas en un dominio donde los errores tienen consecuencias graves; requiere validacion humana.
+- Riesgo de alucinacion inherente a modelos de 9 B, especialmente con contexto muy largo donde la informacion relevante puede quedar diluida.
+- El contexto nativo de 262.144 tokens exige una gestion cuidadosa de la cache KV; sin cuantizacion y GPU suficiente, el consumo de memoria puede hacer inviable el despliegue.
+- El modelo se distribuye solo en GGUF Q4_K_M; no hay pesos en safetensors ni otras cuantizaciones publicadas en el repositorio, lo que limita el ajuste fino y la evaluacion de precision completa.
+- La fecha de publicacion (noviembre de 2026) y el escaso historial (94 descargas, 0 likes) indican que es un modelo muy reciente y sin validacion comunitaria.
+- No se documenta soporte de tool calling ni de modo de razonamiento explicito; no deben asumirse capacidades agenticas mas alla de lo declarado por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ryzrAI/Iris_9B
-- Guia del modelo base citada por el autor (Qwen3.5-9B): https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de llama.cpp (runtime recomendado): no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible
-- Demos: no disponible
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

@@ -2,99 +2,114 @@
 
 ## Resumen
 
-HumanWAM-Vanilla-RoboTwin es un checkpoint de política robótica (world-action model) desarrollado por DAGroup-PKU, resultado de un post-entrenamiento del modelo base HumanWAM-Vanilla-Base sobre el benchmark de manipulación RoboTwin 2.0. El modelo resuelve el problema de generar acciones motrices a partir de observaciones visuales e instrucciones en lenguaje natural en entornos simulados de manipulación robótica, y se distribuye como pesos PyTorch listos para integrarse en el pipeline de inferencia de HumanWAM.
+HumanWAM-Vanilla-RoboTwin es un modelo de política robótica (world-action model) desarrollado por DAGroup-PKU, un grupo de investigación de la Universidad de Pekín. Se trata de un checkpoint ajustado (post-training) sobre HumanWAM-Vanilla-Base, que a su vez se preentrenó con 50.000 horas de datos y pasó por una fase de mid-training denominada EgoPro W0. El modelo resuelve el problema de control robótico de manipulación: dado un estado visual y una instrucción, predice secuencias de acciones (action chunks) para ejecutar tareas de manipulación en el simulador RoboTwin 2.0.
 
-El linaje de entrenamiento es explícito: 50.000 horas de preentrenamiento (hasta el paso 40.000), seguido de un mid-training EgoPro W0 (paso 10.000) y un post-entrenamiento sobre RoboTwin con 50 demostraciones limpias por tarea en 50 tareas (2.500 demostraciones), con aumento A2. El checkpoint publicado corresponde al paso 21.000 de un schedule de 24.000 pasos.
+La relevancia del modelo radica en su enfoque de world-action model: combina un modelo generativo de vídeo (Wan) con un cabezal de acciones, empleando un proceso de denoising en dos fases (10 pasos de vídeo y 10 de acciones). Se ha ajustado con 50 demostraciones limpias por tarea en 50 tareas (2.500 demostraciones), lo que lo convierte en un caso de estudio de eficiencia en post-training con datos limitados. El checkpoint seleccionado corresponde al paso 21.000 de un schedule de 24.000 pasos.
 
-Es relevante porque documenta resultados de éxito en simulación (92,08 % en condiciones limpias, 68,88 % en aleatorizadas, media del 80,48 %) con instrucciones no vistas, aunque el propio autor advierte que son resultados archivados y que la reconciliación con los logs originales del simulador está pendiente. El lanzamiento es *weights-first*: no incluye estadísticas de normalización, configuración ni recursos de evaluación, por lo que el fichero de pesos por sí solo no constituye un paquete ejecutable.
+El modelo se distribuye como un checkpoint PyTorch (`model.pt`) de 12 GB, con licencia no especificada, y está orientado exclusivamente a investigación en robótica. Su pipeline es `robotics` y su idioma declarado es inglés, aunque las instrucciones de tarea en RoboTwin suelen ser plantillas cortas en inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (world-action model; implementación en repositorio OpenHumanScale) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | World-action model basado en modelo generativo de vídeo (Wan) con cabezal de acciones; no se detalla la arquitectura interna |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint en `model.pt`, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | en |
+| Tipos de cuantización | no disponible (solo se publica checkpoint PyTorch `model.pt` en fp32/bf16 sin cuantizaciones) |
+| Idiomas soportados | en (inglés) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`model.pt`, 12.041.906.297 bytes) |
-| Tamano del repo | 12,0 GB |
-| Modelo base | DAGroup-PKU/HumanWAM-Vanilla-Base |
-| Dataset de post-entrenamiento | DAGroup-PKU/Open-HumanScale-50K + RoboTwin 2.0 (2.500 demostraciones) |
-| Paso de post-entrenamiento seleccionado | 21.000 (de 24.000) |
-| SHA-256 de `model.pt` | `470e8914cf87c98c94b0e157c6de603dd17267239dac92e1aadacd885b1081cf` |
+| Formato de pesos | PyTorch (`model.pt`), 12.041.906.297 bytes |
+| Chunk de acción | 32 pasos predichos, 24 ejecutados por consulta |
+| Pasos de denoising | 10 de vídeo + 10 de acciones |
+| Checkpoint | Paso 21.000 de 24.000 (A2 augmentation) |
+| Inicialización | HumanWAM-Vanilla-Base (preentrenamiento 50.000 h, paso 40.000) + EgoPro W0 mid-training (paso 10.000) |
+| Dataset de post-training | RoboTwin 2.0, 50 tareas × 50 demos = 2.500 demostraciones |
+| Repo size | 12,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo; se define como *world-action model* (WAM) orientado a robótica, con pesos en formato PyTorch y dependencia de la implementación HumanWAM del repositorio OpenHumanScale. No se especifican el número de parámetros, la profundidad de la red, el mecanismo de atención ni el tipo de codificador visual empleado.
+HumanWAM-Vanilla-RoboTwin es un world-action model que combina un modelo generativo de vídeo (la familia Wan) con un cabezal de predicción de acciones. La inferencia se realiza en dos fases de denoising: primero 10 pasos para generar la representación de vídeo y después 10 pasos para las acciones, lo que da un total de 20 pasos por consulta. El modelo predice un chunk de 32 acciones y ejecuta 24 antes de volver a observar el entorno, un esquema típico de control por chunks que reduce la frecuencia de inferencia.
 
-El entrenamiento sigue tres fases documentadas: preentrenamiento de 50.000 horas hasta el paso 40.000, mid-training EgoPro W0 hasta el paso 10.000 y post-entrenamiento sobre RoboTwin 2.0 con aumento A2, empleando 50 demostraciones limpias por tarea en 50 tareas (2.500 demostraciones totales) y seleccionando el checkpoint del paso 21.000. No se indica si hubo RLHF, DPO ni otras técnicas de alineación, ni la composición exacta del corpus de preentrenamiento más allá de la referencia al dataset Open-HumanScale-50K.
-
-Una innovación destacable es la convención de acciones: el modelo emplea poses absolutas en el marco de cámara con la orientación nativa de muñeca de RoboTwin, sin alineamiento adicional de muñeca. El autor advierte explícitamente que las estadísticas de normalización y las transformadas de alineamiento de los experimentos de escalado alineados no son intercambiables con este checkpoint.
+El entrenamiento parte de HumanWAM-Vanilla-Base, preentrenado con 50.000 horas de datos (checkpoint en el paso 40.000), seguido de un mid-training denominado EgoPro W0 (paso 10.000). El post-training se realizó sobre RoboTwin 2.0 con 50 demostraciones limpias por tarea en 50 tareas (2.500 demostraciones totales) y un schedule de 24.000 pasos con A2 augmentation; el checkpoint publicado es el paso 21.000. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. La convención de acciones es de poses absolutas en el marco de cámara, con orientación de muñeca nativa de RoboTwin sin alineamiento adicional (unalign).
 
 ## Capacidades
 
-- Generación de acciones robóticas de manipulación a partir de observaciones visuales e instrucciones en lenguaje natural, en el simulador RoboTwin 2.0.
-- Ejecución de políticas entrenadas con 50 demostraciones por tarea en 50 tareas distintas.
-- Generalización a instrucciones no vistas, según la evaluación archivada reportada por el autor.
-- Robustez parcial ante condiciones aleatorizadas (68,88 % de éxito frente a 92,08 % en condiciones limpias).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada.
-- Capacidades multilingües: no; el modelo declara únicamente inglés (`en`).
-- Capacidades especiales (visión, audio, thinking mode): no documentadas en la información disponible.
+- Control robótico de manipulación: predice chunks de 32 acciones a partir de observaciones visuales e instrucciones de tarea.
+- Ejecución de tareas en el simulador RoboTwin 2.0: 50 tareas evaluadas con instrucciones no vistas.
+- Generalización a condiciones aleatorizadas: éxito del 68,88 % en Randomized frente al 92,08 % en Clean.
+- World-action modeling: generación conjunta de representación de vídeo y acciones mediante denoising en dos fases.
+- Control por chunks con reobservación cada 24 pasos.
+- Instrucciones en inglés (único idioma declarado).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso ni modo thinking.
+- No se documentan capacidades de visión general, audio ni matemáticas; la visión se usa como entrada de estado, no como tarea de percepción general.
 
 ## Casos de uso
 
-- Evaluación de políticas de manipulación en simulación: el checkpoint se integra en el simulador RoboTwin 2.0 para medir tasas de éxito en tareas de manipulación con instrucciones nuevas, usando las 50 tareas del benchmark como conjunto de validación.
-- Investigación en world-action models: sirve como punto de partida reproducible para estudiar el efecto del post-entrenamiento con pocas demostraciones (50 por tarea) sobre un modelo preentrenado con 50.000 horas de datos.
-- Comparación de estrategias de aumento de datos: el uso documentado de aumento A2 permite analizar su impacto en la robustez frente a condiciones aleatorizadas, comparando los resultados limpios y aleatorizados del mismo checkpoint.
-- Desarrollo de pipelines de inferencia robótica: el fichero `model.pt` puede cargarse en la implementación HumanWAM para probar la convención de acciones (poses absolutas en marco de cámara con orientación nativa de muñeca) en entornos controlados.
-- Reproducción de resultados archivados: investigadores que necesiten verificar las cifras reportadas (92,08 % / 68,88 % / 80,48 %) pueden usar este checkpoint junto con los logs del simulador, aunque la reconciliación está pendiente según el autor.
-- Base para post-entrenamientos posteriores: al ser un checkpoint intermedio del linaje HumanWAM-Vanilla, puede servir como inicialización para fine-tuning en otros benchmarks de manipulación, como el variante RoboDojo del mismo autor.
+- Investigación en manipulación robótica simulada: el modelo sirve como política de referencia en RoboTwin 2.0 para comparar algoritmos de imitation learning con 50 demos por tarea, gracias a su protocolo de evaluación archivado de 5.000 episodios.
+- Post-training eficiente con datos limitados: útil para estudiar cómo un world-action model preentrenado con 50.000 horas se adapta a nuevas tareas con solo 50 demostraciones, reduciendo el coste de recolección de datos reales.
+- Evaluación de robustez ante aleatorización: el gap Clean (92,08 %) vs Randomized (68,88 %) permite analizar la sensibilidad a variaciones de iluminación, texturas y posiciones en entornos simulados.
+- Base para fine-tuning en nuevos simuladores o robots: al ser un checkpoint de post-training sobre una base preentrenada, se puede reajustar para otras plataformas (existe una variante RoboDojo) usando la misma convención de acciones.
+- Estudio de world models en robótica: la separación entre denoising de vídeo y de acciones permite investigar el papel de la representación visual generativa en el control.
+- Generación de trayectorias de referencia para data augmentation: los chunks de 32 acciones pueden usarse como políticas profesor en pipelines de destilación o generación de datos sintéticos en simulación.
+- Benchmarking reproducible: el repo incluye `evaluation.json`, `config.yaml`, `dataset_stats.json` y `manifest.json`, lo que facilita reproducir la evaluación archivada con el adaptador W0 de tres vistas.
 
 ## Benchmarks y rendimiento
 
-| Condición | Éxito limpio (%) | Éxito aleatorizado (%) | Media (%) |
-|---|---:|---:|---:|
-| HumanWAM-Vanilla-RoboTwin (paso 21.000) | 92,08 | 68,88 | 80,48 |
+Resultados archivados reportados en la model card (50 tareas × 50 episodios por condición, instrucciones no vistas en ambas condiciones, 5.000 episodios totales, mismo checkpoint):
 
-Los resultados corresponden a evaluaciones archivadas con instrucciones no vistas, con 50 episodios por tarea y condición (2.500 por condición). El autor señala que el manuscrito actual describe 100 episodios por tarea y que la reconciliación con los logs originales del simulador está pendiente. No se han publicado resultados comparativos con otros modelos en la información disponible.
+| Condición | Éxito (%) | Éxitos / total |
+|---|---:|---:|
+| Clean | 92,08 | 2.302 / 2.500 |
+| Randomized | 68,88 | 1.722 / 2.500 |
+| Media | 80,48 | — |
+
+Nota del autor: los resultados son archivados, no una nueva evaluación de esta release. El manuscrito revisado describe 100 episodios por tarea, mientras que el registro archivado contiene 50; la reconciliación con los logs originales del simulador está pendiente. El protocolo difiere del usado en HumanWAM-Goal-RoboTwin (100 episodios por tarea, Clean-seen / Randomized-unseen).
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no ser un modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El checkpoint pesa 12,0 GB en precisión nativa, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos sin cuantización; no se documentan requisitos oficiales.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Viabilidad en GPU de consumo: no confirmada; con 12 GB de pesos en precisión nativa, GPUs de 16 GB o más podrían albergarlo, pero no hay validación publicada.
-- Opciones de despliegue: requiere la implementación HumanWAM (repositorio OpenHumanScale) y recursos de RoboTwin 2.0; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de política robótica, no un LLM de texto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint `model.pt` ocupa 12,04 GB; en fp32/bf16 se necesita al menos ~13-16 GB de VRAM para cargar pesos, más memoria para activaciones del modelo de vídeo (no cuantificado). No se dispone de estimaciones oficiales.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU con 24 GB (RTX 4090, A10G, L4) podría ser el mínimo práctico; A100/H100 para evaluación a escala de 5.000 episodios.
+- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en bf16, aunque no está verificado por el autor.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no es un LLM). El despliegue requiere el código local del adaptador W0 de tres vistas, que aún no tiene release público fijado (pendiente según `manifest.json`).
+- Latencia y throughput: no disponibles. Cada consulta implica 20 pasos de denoising (10 vídeo + 10 acciones) y ejecuta 24 acciones antes de reobservar.
+- Recursos adicionales: se requieren los recursos comunes de Wan y el adaptador W0 de tres vistas; no se necesita el checkpoint de preentrenamiento ni el corpus de entrenamiento para inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HumanWAM-Vanilla-RoboTwin | no disponible | no disponible | 80,48 % medio (archivado) | no disponible | Pesos en HF, sin paquete ejecutable completo |
-| HumanWAM-Vanilla-Base | no disponible | no disponible | no disponible | no disponible | Pesos en HF (modelo base) |
-| HumanWAM-Vanilla-RoboDojo | no disponible | no disponible | no disponible | no disponible | Pesos en HF (variante del mismo linaje) |
+| HumanWAM-Vanilla-RoboTwin | no disponible | no disponible | 92,08 % Clean / 68,88 % Randomized (archivado) | no disponible | Hugging Face, checkpoint PyTorch |
+| HumanWAM-Goal-RoboTwin | no disponible | no disponible | Protocolo distinto (100 episodios/tarea, Clean-seen / Randomized-unseen) | no disponible | Hugging Face |
+| HumanWAM-Vanilla-RoboDojo | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| HumanWAM-Vanilla-Base | no disponible | no disponible | no disponible (modelo base) | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
+No se dispone de datos de benchmarks comparables con políticas robóticas externas (p. ej. RT-2, OpenVLA, π0) en la información proporcionada, por lo que la comparativa cuantitativa con alternativas de la misma categoría no está disponible.
 
 ## Limitaciones y advertencias
 
-- Los resultados reportados son archivados y no han sido revalidados en esta publicación; la reconciliación con los logs del simulador está pendiente y el número de episodios difiere entre el manuscrito (100 por tarea) y el registro archivado (50 por tarea).
-- El lanzamiento es *weights-first*: faltan estadísticas de normalización, configuración de emparejamiento y recursos de evaluación/inferencia, por lo que el fichero de pesos no es un paquete ejecutable por sí solo.
-- La inferencia en simulador no se ha revalidado como parte de esta subida.
-- La convención de acciones es específica (poses absolutas en marco de cámara con orientación nativa de muñeca, sin alineamiento adicional); mezclar estadísticas o transformadas de otros experimentos produce resultados incorrectos.
-- El modelo solo declara soporte de inglés.
-- No se especifica la licencia, por lo que el uso comercial queda sin autorización explícita.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo de política robótica, el riesgo relevante es la ejecución de acciones incorrectas en entornos reales, no la generación de texto.
-- El checkpoint está entrenado específicamente para RoboTwin 2.0; su transferencia a otros simuladores o a robots físicos no está documentada.
+- Licencia no especificada: no se puede confirmar el uso comercial; tratar como restringido a investigación hasta que el autor publique términos.
+- Resultados archivados con posible discrepancia de protocolo: el manuscrito describe 100 episodios por tarea frente a los 50 del registro archivado; la reconciliación está pendiente.
+- Solo una demostración Clean completada con los archivos de release descargados anónimamente; no constituye una nueva evaluación de benchmark.
+- El adaptador W0 de tres vistas validado depende de código local sin release público fijado, lo que limita la reproducibilidad externa.
+- Convención de acciones específica: poses absolutas en marco de cámara con orientación de muñeca nativa (unalign); no son intercambiables las transformaciones ni estadísticas de normalización de los experimentos alineados head-only.
+- Evaluación limitada al simulador RoboTwin 2.0; no hay evidencia de transferencia a robots reales.
+- Idioma único (inglés) y sin capacidades de lenguaje general, tool calling ni agentes.
+- Riesgo de sobreajuste a las 50 tareas y a las condiciones del simulador; el gap Clean/Randomized (23,2 puntos) indica sensibilidad a la aleatorización.
+- Sin cuantizaciones publicadas ni soporte documentado en frameworks de inferencia estándar.
+- No se documentan sesgos demográficos ni de otro tipo, pero al ser un modelo de control robótico el riesgo relevante es de seguridad física si se traslada a hardware real sin validación.
 
 ## Enlaces
 
-- [Hugging Face: DAGroup-PKU/HumanWAM-Vanilla-RoboTwin](https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboTwin)
-- [Modelo base: DAGroup-PKU/HumanWAM-Vanilla-Base](https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-Base)
-- [Variante: DAGroup-PKU/HumanWAM-Vanilla-RoboDojo](https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboDojo)
-- [Dataset: DAGroup-PKU/Open-HumanScale-50K](https://huggingface.co/datasets/DAGroup-PKU/Open-HumanScale-50K)
-- [Código y documentación del proyecto (OpenHumanScale)](https://github.com/ucasmjc/OpenHumanScale)
+- Modelo en Hugging Face: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboTwin
+- Modelo base: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-Base
+- Variante RoboDojo: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboDojo
+- Variante Goal-RoboTwin: https://huggingface.co/DAGroup-PKU/HumanWAM-Goal-RoboTwin
+- Dataset Open-HumanScale-50K: https://huggingface.co/datasets/DAGroup-PKU/Open-HumanScale-50K
+- Colección Open-HumanScale: https://huggingface.co/collections/DAGroup-PKU/open-humanscale
+- Paper (arXiv 2611.06817): https://arxiv.org/abs/2611.06817
+- Código y documentación: https://github.com/DAGroup-PKU/HumanNet/tree/Open-HumanWAM/humanwam_vanilla
+- Repositorio OpenHumanScale: https://github.com/ucasmjc/OpenHumanScale
+- Página del proyecto: https://dagroup-pku.github.io/open-humanscale/

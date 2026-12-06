@@ -2,110 +2,93 @@
 
 ## Resumen
 
-Car Damage Photo Integrity Detector v9 es un modelo de segmentacion de imagenes desarrollado por Sai Charan Obuladinne (usuario obuladinnesai) que detecta y localiza ediciones generadas por IA en fotografias de danos de automoviles. Su funcion es identificar regiones que han sido retocadas mediante inpainting para anadir, eliminar o exagerar danos en un vehiculo, devolviendo para cada foto un mapa de calor por pixel y una puntuacion global (a mayor valor, mayor probabilidad de manipulacion).
+Car Damage Photo Integrity v9 es un modelo de visión por computador desarrollado por Sai Charan Obuladinne (usuario `obuladinnesai` en Hugging Face) orientado a la detección y localización de ediciones generadas por IA en fotografías de daños de vehículos. Su función concreta es identificar regiones manipuladas mediante inpainting (difusión o LaMa) que añaden, eliminan o exageran daños en la carrocería, devolviendo un mapa de calor de manipulación, una puntuación de sospecha a nivel de imagen y un indicador binario según un umbral publicado.
 
-Tecnicamente se apoya en un encoder ConvNeXt-Tiny (inicializado con `timm/convnext_tiny.fb_in22k`, pesos de ImageNet-22k) combinado con un segundo flujo de residual de ruido basado en filtros SRM y filtros aprendidos de 5x5, fusionados ambos por un decoder de tipo FPN/U-Net. Con 29.430.892 parametros (~29,4 M) y 118 MB en safetensors fp32, es un modelo ligero que procesa la imagen a resolucion completa en una sola pasada.
+El modelo se construye sobre `timm/convnext_tiny.fb_in22k` como backbone, con una cabeza de segmentación personalizada denominada `LocNet`, y cuenta con 29.430.892 parámetros totales en formato safetensors. Se entrenó sobre el dataset CarDD (`shawnmichael/CarDD`) y se distribuye bajo licencia Apache-2.0, con un tamaño de repositorio de 0,1 GB que facilita su despliegue en entornos con recursos limitados.
 
-Su relevancia actual radica en el contexto de las reclamaciones de seguros: con la generalizacion de la edicion fotografica mediante difusion (Stable Diffusion 1.5, SDXL, Kandinsky 2.2, LaMa), disponer de una senal automatica de triaje que marque posibles fotos manipuladas permite priorizar la revision humana. El modelo esta publicado bajo licencia Apache-2.0 y viene acompanado de scripts de inferencia, entrenamiento y evaluacion.
+Es relevante en el contexto del peritaje de siniestros y la verificación de imágenes en flujos de seguros, donde la manipulación de fotos de daños puede afectar a la evaluación de reclamaciones. No obstante, el propio autor advierte que el modelo no evalúa la gravedad del daño, no estima costes de reparación y no certifica autenticidad; es una herramienta de investigación forense, no un sistema probatorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ConvNeXt-Tiny (timm `convnext_tiny.fb_in22k`) + flujo de residual de ruido (filtros SRM + filtros aprendidos 5x5, stages a strides 2-16) + decoder FPN/U-Net; salida de mapa de logits de 1 canal a media resolucion (stride 2) |
+| Arquitectura | CNN ConvNeXt-Tiny (timm/convnext_tiny.fb_in22k) con cabeza de segmentación personalizada LocNet |
 | Parametros totales | 29.430.892 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, procesa la imagen a resolucion completa en una sola pasada) |
-| Tipos de cuantizacion | no disponible (el repo distribuye pesos en fp32; no se documentan versiones cuantizadas) |
-| Idiomas soportados | no aplica (modelo de vision, sin procesamiento de texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp32, ~118 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen redimensionada a lado máximo 1600 px en condición `upload`) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (con advertencia del autor sobre los datos de origen) |
+| Formato de pesos | safetensors (`model.safetensors`), más `config.json`, `inference.py` y `model_v9.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos flujos de caracteristicas. El primero es un encoder ConvNeXt-Tiny preentrenado en ImageNet-22k, que aporta representaciones semanticas de la imagen. El segundo es un flujo de residual de ruido compuesto por filtros SRM de paso alto fijos junto con filtros aprendidos de 5x5, con etapas convolucionales a strides de 2 a 16, pensado para captar las huellas de baja frecuencia que deja el inpainting. Un decoder de tipo FPN/U-Net fusiona ambos flujos y produce un mapa de logits de manipulacion de 1 canal a media resolucion (stride 2). La puntuacion de imagen se obtiene como la media de los 256 logits mas altos del mapa, es decir, los aproximadamente 1.000 pixeles mas sospechosos.
+El modelo es una red convolucional basada en ConvNeXt-Tiny preentrenada en ImageNet-22k (`fb_in22k`) y afinada para una tarea de segmentación forense. Sobre el backbone se añade una cabeza `LocNet` que produce un mapa de calor de localización de manipulación y una puntuación agregada a nivel de imagen. No emplea arquitectura transformer generativa ni mecanismos de atención de contexto largo; su dominio es exclusivamente la imagen.
 
-El entrenamiento utiliza 3.298 fotos editadas por inpainting a partir de imagenes de CarDD-train, generadas con Stable Diffusion 1.5 (1.474), SDXL (564), Kandinsky 2.2 (466) y LaMa (589); las mascaras de pixel se derivan de la diferencia entre cada inpaint y su foto original. Aproximadamente el 20% de cada lote se compone de ediciones sinteticas de pegado de parches minusculos. Como fotos reales se emplean CarDD train (2.607), Open Images (3.000) y 1.500 fotos privadas no publicadas. Se aplica una comprobacion de fugas por casi duplicados contra el conjunto de evaluacion, y la perdida combina BCE por pixel mas Dice sobre el mapa, junto con una perdida a nivel de imagen sobre la puntuacion top-256. El entrenamiento consta de 20.000 pasos con batch de 8, recortes a resolucion completa de 512 px y aumentacion de JPEG, redimensionado y desenfoque tanto en fotos reales como editadas; el checkpoint liberado corresponde al paso 16.000, elegido por mejor rendimiento en una particion de validacion reservada.
+El entrenamiento se realizó sobre el dataset CarDD, orientado a daños en vehículos. La model card no detalla el número de tokens ni la composición exacta del dataset de entrenamiento, ni especifica si se aplicaron técnicas de RLHF/DPO (no aplicables en este dominio). Sí se documentan tres condiciones de inferencia (`upload`, `jpeg_q90`, `native`) con umbrales publicados por condición, lo que sugiere que la calibración del umbral forma parte del diseño. El autor indica que las escenas completamente generadas por IA son un caso débil documentado, es decir, el modelo está optimizado para ediciones localizadas, no para imágenes sintéticas completas.
 
 ## Capacidades
 
-- Deteccion de ediciones por IA en fotografias de danos de vehiculos, orientada especificamente a inpainting (anadir, eliminar o exagerar danos).
-- Localizacion a nivel de pixel: genera un mapa de calor (heatmap) de manipulacion con valores en el rango [0, 1].
-- Puntuacion global por imagen: un unico valor que indica la probabilidad de edicion, calculado como la media de los 256 logits mas altos del mapa.
-- Clasificacion binaria mediante umbral ajustable por condicion de foto (`jpeg_q90`, `upload`, `native`).
-- Procesamiento a resolucion completa en una sola pasada, sin redimensionado ni teselado (tiling).
-- Deteccion de ediciones generadas con multiples modelos de difusion e inpainting (Stable Diffusion 1.5, SDXL, Kandinsky 2.2, LaMa).
-- Salida en formato JSON con los campos `image`, `score`, `threshold`, `flagged`, `condition` y `max_heat`.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje natural; es exclusivamente un modelo de vision para segmentacion.
+- Detección de manipulación a nivel de imagen: devuelve una puntuación de sospecha y un flag binario según umbral.
+- Localización de la edición: genera un mapa de calor (heatmap) que señala las regiones manipuladas.
+- Detección de inpainting por difusión y por LaMa en fotografías de daños de vehículos.
+- Identificación de ediciones que añaden, eliminan o exageran daños en la carrocería.
+- Inferencia local en CPU y GPU mediante PyTorch, con código de inferencia incluido en el repositorio.
+- Soporte de tres condiciones de preprocesado (`upload`, `jpeg_q90`, `native`) con umbrales calibrados por condición.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No incluye modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Triaje de reclamaciones de seguros de automovil: el modelo puntua cada foto de danos y marca las sospechosas por encima del umbral de 2% de falsos positivos, permitiendo que el perito humano revise primero las imagenes con mayor riesgo de manipulacion.
-- Peritaje asistido: el mapa de calor localiza la region concreta manipulada, de modo que el perito puede inspeccionar visualmente la zona sospechosa y confirmar si el dano fue anadido o borrado.
-- Verificacion en plataformas de venta de vehiculos: validar que las fotos subidas por el vendedor de danos no han sido retocadas antes de publicar el anuncio, reduciendo el fraude en la descripcion del estado del coche.
-- Gestion de siniestros en flotas de alquiler o leasing: comprobar automaticamente las fotos de devolucion del vehiculo para detectar manipulaciones en la documentacion del estado del coche tras el uso.
-- Auditoria de proveedores de tasacion: incorporar la deteccion de manipulacion como control de calidad en los informes de danos recibidos de terceros antes de aprobar un pago.
-- Control forense de imagenes en disputas legales: aportar una senal tecnica objetiva (puntuacion y mapa) que complemente el analisis humano en casos de reclamaciones potencialmente fraudulentas.
-- Automatizacion integrada en pipelines de tramitacion: llamar a `inference.py` desde un flujo de procesamiento por lotes que reciba las fotos de una reclamacion y emita una etiqueta de triaje junto con el heatmap para almacenamiento.
+- Verificación de fotos en reclamaciones de seguros: el modelo puede marcar imágenes sospechosas antes de la peritación, usando el flag binario y el heatmap para priorizar la revisión manual de expedientes con indicios de inpainting.
+- Auditoría de integridad en flujos de peritaje remoto: integrado como paso previo a un sistema de detección de daños, permite descartar fotos manipuladas antes de que alimenten un pipeline de estimación.
+- Investigación forense de imágenes: el heatmap sirve como evidencia visual para estudiar la localización de ediciones producidas por difusión o LaMa en estudios académicos.
+- Evaluación de modelos generativos de inpainting: permite medir la detectabilidad de ediciones localizadas generadas por modelos de difusión en un dominio concreto (vehículos).
+- Desarrollo de herramientas de foto-integridad: el repositorio `claim-photo-toolkit` y la demo en navegador permiten prototipar interfaces de verificación sin instalación.
+- Formación y docencia en visión por computador: al ser un modelo pequeño (29,4 M de parámetros, 0,1 GB) con código de inferencia incluido, es adecuado para prácticas de segmentación forense y despliegue en CPU.
+- Despliegue en entornos con recursos limitados: la condición `upload` permite procesar fotos de móvil con unos 5,5 GB de RAM y 11 s en CPU para una imagen de 12 MP, lo que habilita su uso en servidores modestos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles se miden con un umbral fijado a un 2% de tasa de falsos positivos sobre fotos reales (12 de las 600 fotos reales de test de CarDD val/test se marcan). El porcentaje indica la proporcion de fotos editadas detectadas a ese umbral, y el umbral se ajusta por separado para cada condicion de foto.
+La model card incluye un ejemplo trabajado con una foto CC0 de accidente y una copia editada con LaMa (panel delantero abollado, 3,5 % de la imagen, guardado como PNG), evaluado en la revisión fijada con `--condition upload`:
 
-| Modelo | Condicion de foto | Fotos editadas detectadas @ 2% FPR | AUROC |
-|---|---|---|---|
-| v9 | Reguardado como JPEG calidad 90 | 85,3% | 0,948 |
-| v9 | Ajuste de subida (lado maximo 1600 px + JPEG calidad 85) | 81,6% | 0,933 |
-| v7 (mejor version anterior) | Archivos originales | 56,0% | 0,888 |
-| v7 | Ajuste de subida | 52,9% | 0,870 |
+| Imagen | Puntuación | Umbral | Marcada | Heatmap frente a máscara real |
+|---|---:|---:|---|---|
+| Foto sin editar | -5,19 | 4,19 | no | en blanco |
+| Copia editada con LaMa | (truncado en la información disponible) | 4,19 | (truncado) | (truncado) |
 
-En la condicion de subida, v9 marca aproximadamente 82 de cada 100 fotos editadas mientras que marca erroneamente unas 2 de cada 100 fotos reales.
-
-Desglose adicional de subgrupos reportado por el autor:
-
-| Subgrupo | Ajuste de subida | JPEG q90 |
-|---|---|---|
-| Ediciones pequenas (0,5-3% de la foto) | 61,3% detectadas | 67,8% detectadas |
-| Escenas totalmente generadas por IA (text-to-image, no ediciones) | 41% | 45% |
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo de segmentación de imágenes. Tampoco se documentan métricas agregadas de precisión, recall o IoU sobre el conjunto de evaluación en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en fp32 ocupan unos 118 MB; el consumo total dependera de la resolucion de entrada y del batch. Para una sola imagen a resolucion completa con recortes de 512 px, la huella de activaciones se mantiene baja, por lo que el modelo cabe holgadamente en GPUs de consumo (estimacion inferior a 2 GB, sin cifra oficial publicada).
-- GPU recomendadas: cualquier GPU moderna con suficiente memoria; dado el tamano (29,4 M de parametros), modelos consumer como RTX 3060, RTX 4090 o superiores lo ejecutan sin problema. Tambien es viable en GPU de datacenter (A100, H100) para procesamiento por lotes de alto volumen.
-- Compatibilidad con GPU de consumo: si, cabe en practicamente cualquier GPU de consumo actual gracias a su tamano reducido. Tambien es probable que funcione en CPU para inferencia puntual, aunque no se documentan tiempos.
-- Opciones de despliegue: la libreria indicada es PyTorch con `timm`; el repo proporciona `inference.py` y `model_v9.py` como scripts de inferencia. No se documenta soporte oficial para vLLM, llama.cpp, Ollama ni TGI (son frameworks fundamentalmente orientados a modelos de lenguaje, no aplicables directamente aqui).
-- Latencia y throughput: no disponibles (no se publican mediciones de latencia ni de imagenes por segundo).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 29,4 M de parámetros en safetensors, el checkpoint ocupa aproximadamente 0,1 GB, por lo que la VRAM necesaria es reducida (del orden de cientos de MB a pocos GB según resolución y lote).
+- GPU recomendadas: cualquier GPU con soporte PyTorch (RTX 4090, A100, H100) es sobradamente suficiente; el modelo también funciona en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna; incluso en CPU es viable.
+- Opciones de despliegue: PyTorch local mediante `inference.py` del repositorio o del toolkit `claim-photo-toolkit`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: para una foto de 12 MP en CPU, la condición `jpeg_q90` requirió unos 14 GB de RAM y 106 s, frente a 5,5 GB y 11 s con `upload`. No se documentan cifras en GPU.
 
 ## Comparativa con modelos similares
 
-El repositorio menciona dos lineas base con las que el autor compara su trabajo (TruFor y RADAR), incluidas como sondas de referencia en la carpeta `code/`. No se aportan resultados numericos comparativos frente a ellas en la informacion disponible, por lo que la comparacion se limita a la categoria.
-
-| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Car Damage Photo Integrity Detector v9 | Deteccion de manipulacion en fotos de danos de coche (ConvNeXt-Tiny + residual de ruido + FPN/U-Net) | 29,4 M | Imagen a resolucion completa en una pasada | Apache-2.0 | Hugging Face (obuladinnesai/car-damage-photo-integrity-v9) |
-| TruFor | Deteccion de manipulacion de imagenes de proposito general | no disponible | no disponible | no disponible | referenciado como linea base en el repo |
-| RADAR | Deteccion de imagenes generadas por IA / manipuladas | no disponible | no disponible | no disponible | referenciado como linea base en el repo |
-
-No se dispone de datos suficientes sobre TruFor ni RADAR dentro de la informacion proporcionada para establecer una comparacion cuantitativa fiable.
+No disponible. La información proporcionada no incluye modelos comparables de detección y localización de inpainting en fotografías de vehículos, ni datos de rendimiento de alternativas. Se puede señalar que el modelo se apoya en ConvNeXt-Tiny (`timm/convnext_tiny.fb_in22k`) como backbone, pero no se ofrecen comparaciones cuantitativas con otros detectores forenses.
 
 ## Limitaciones y advertencias
 
-- No alcanza el objetivo del 90% de deteccion fijado por el autor.
-- Punto debil en ediciones pequenas (0,5-3% de la foto): solo detecta el 61,3% en el ajuste de subida y el 67,8% tras JPEG q90.
-- Escenas totalmente generadas por IA (text-to-image, no ediciones localizadas): solo detecta el 41% en el ajuste de subida y el 45% tras JPEG q90, mientras que la version v7 detectaba el 98-99% de esos casos. v9 esta disenado especificamente para ediciones localizadas, no para imagenes sinteticas completas.
-- Es una senal de triaje para revision humana, no una prueba de edicion ni de fraude. No debe usarse como evidencia concluyente.
-- La puntuacion depende de la condicion de preprocesado; comparar puntuaciones entre condiciones distintas (`native`, `jpeg_q90`, `upload`) no es fiable, y el propio autor desaconseja `native` para comparaciones.
-- El umbral por defecto esta calibrado a un 2% de falsos positivos, lo que implica que aproximadamente 2 de cada 100 fotos reales se marcan erroneamente como editadas.
-- El entrenamiento se apoya en un conjunto especifico (CarDD mas Open Images mas fotos privadas); no se documenta su comportamiento fuera de fotografias de danos de vehiculos.
-- Una parte de los datos de entrenamiento (1.500 fotos privadas) no se ha publicado, lo que limita la reproducibilidad completa del entrenamiento.
-- Licencia Apache-2.0, que permite uso comercial, pero no se especifican garantias ni condiciones adicionales por parte del autor.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, con escasa validacion externa por parte de la comunidad.
+- No evalúa la gravedad del daño, no estima costes de reparación y no certifica autenticidad ni prueba fraude.
+- Las escenas completamente generadas por IA son un caso débil documentado; el modelo está optimizado para ediciones localizadas.
+- El umbral de decisión depende de la condición de preprocesado (`upload`, `jpeg_q90`, `native`); usar la condición incorrecta invalida la comparación con los umbrales publicados.
+- La condición `native` no se recomienda para comparaciones de benchmark porque las diferencias de formato de archivo afectaron a la evaluación original.
+- El modelo no carga mediante `transformers.pipeline("image-classification")`; requiere el código `LocNet` incluido en el repositorio.
+- Riesgo de alucinación en el sentido de falsos positivos o negativos en la localización; no se documentan métricas agregadas de error en la información disponible.
+- La licencia declarada es Apache-2.0, pero el autor incluye una advertencia sobre los datos de origen (upstream-data caveat) que conviene revisar antes de uso comercial.
+- No soporta texto, multilingüismo, tool calling ni agentes; su ámbito es exclusivamente la imagen.
+- Los resultados de los motores de búsqueda web incluidos en la consulta corresponden a servicios de edición de imágenes no relacionados con este modelo y no deben considerarse documentación técnica del mismo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/obuladinnesai/car-damage-photo-integrity-v9
-- Repositorio de versiones anteriores (v5-v8, codigo e informes): https://huggingface.co/obuladinnesai/claim-photo-integrity-detector-v5
-- Perfil del autor: https://huggingface.co/obuladinnesai
-- Dataset de entrenamiento CarDD: https://huggingface.co/datasets/shawnmichael/CarDD
-- Modelo base ConvNeXt-Tiny (timm): https://huggingface.co/timm/convnext_tiny.fb_in22k
-- Informe completo de evaluacion v7 vs v9 (dentro del repo): `reports/report_v7_vs_v9.html`
+- Demo en navegador: https://huggingface.co/spaces/obuladinnesai/claim-photo-integrity-demo
+- Repositorio GitHub del toolkit: https://github.com/saiobuladinne/claim-photo-toolkit
+- Ejemplos del toolkit: https://github.com/saiobuladinne/claim-photo-toolkit/tree/main/examples
+- Backbone base: https://huggingface.co/timm/convnext_tiny.fb_in22k
+- Dataset CarDD: https://huggingface.co/datasets/shawnmichael/CarDD
+- API de descargas: https://huggingface.co/api/models/obuladinnesai/car-damage-photo-integrity-v9?expand[]=downloadsAllTime

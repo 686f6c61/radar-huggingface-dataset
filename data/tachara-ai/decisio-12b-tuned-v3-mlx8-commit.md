@@ -2,113 +2,92 @@
 
 ## Resumen
 
-Decisio-12b-tuned-v3-mlx8-commit es un ajuste fino del modelo google/gemma-4-12B-it realizado por Tachara AI Lab, orientado especificamente a la tarea de responder preguntas cerradas sobre un texto: preguntas de si/no, de eleccion unica entre opciones y de puntuacion en una escala definida por el usuario. En lugar de generar texto libre, el modelo devuelve una probabilidad para cada opcion en un unico forward pass por pregunta, lo que lo convierte en un componente de clasificacion y decision dentro del servidor open source decisio. El repositorio contiene la variante "commit" en cuantizacion MLX de 8 bits, pensada para ejecutarse en Apple silicon.
+Decisio-12b-tuned-v3-mlx8-commit es un modelo de lenguaje especializado en responder preguntas cerradas sobre un texto, devolviendo una probabilidad para cada opción posible en un único forward pass, sin generar texto. Lo desarrolla tachara-ai como parte del proyecto de código abierto decisio, un servidor que transforma un texto y preguntas tipadas (sí/no, elección única entre hasta 255 opciones, puntuación en una escala definida) en probabilidades accionables. Está construido sobre Google Gemma 4 12B (google/gemma-4-12B-it) mediante un adaptador LoRA fusionado en los pesos.
 
-El modelo parte de Gemma 4 12B instruct (11.907.350.272 parametros) y se ha afinado mediante un adaptador LoRA de rango 32 y alpha 64 entrenado durante una epoca sobre 463.859 preguntas, posteriormente fusionado en el modelo base. La relevancia actual reside en que mejora de forma medible al modelo base y a la version anterior de Decisio en precision sobre preguntas de la distribucion de entrenamiento, y ademas calibra sus probabilidades a temperaturas concretas por tipo de pregunta, algo poco habitual en modelos de clasificacion derivados de LLM.
+La relevancia de este modelo radica en su enfoque: en lugar de generar una respuesta textual que luego haya que parsear, expone directamente la distribución de probabilidad sobre las opciones, lo que simplifica la integración en pipelines de decisión automatizada y permite calibrar la confianza. Según la model card, supera al modelo base en 11,1 puntos de precisión sobre 5.000 preguntas reservadas (78,8% frente a 67,7%), con ganancias en todos los tipos de pregunta y una calibración de probabilidades cercana a la diagonal.
 
-La licencia es Apache 2.0, heredada del modelo base, lo que facilita su uso comercial. El modelo no esta pensado como un asistente general: su valor esta en la precision y calibracion de sus probabilidades sobre preguntas cerradas, no en generacion abierta ni en capacidades multimodales.
+Esta variante concreta es la versión "commit" en formato MLX de 8 bits (12 GB), pensada para ejecutarse en Macs con Apple Silicon. El repositorio incluye 11.907.350.272 parámetros en safetensors, ocupa 12,7 GB y está publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4 12B instruct); adaptador LoRA fusionado |
-| Parametros totales | 11.907.350.272 |
+| Arquitectura | Transformer (Gemma 4 12B) con adaptador LoRA fusionado; tag `gemma4_unified` |
+| Parametros totales | 11.907.350.272 (~11,9 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 8 bits (group size 64), generado con mlx-lm 0.32.2; pesos bf16 de referencia tras la fusion |
+| Tipos de cuantizacion | 8 bits (MLX); otras variantes del proyecto: bf16 22 GB, FP8 12 GB, MLX 6-bit 9 GB |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 12,7 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX 8-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer Gemma 4 12B instruct en su revision `707f0a3b8a3c7ad586ed01e27eafbad8a27dd0f7`. Sobre esa base se entreno un adaptador LoRA de rango 32 y alpha 64 durante una epoca sobre 463.859 preguntas, que se fusiono despues en el modelo base en float32 con redondeo estocastico con semilla a bf16. El archivo `decision_config.json` registra la fusion, el layout del prompt, el tipo de readout, la configuracion del calculador (`calc-v1`) y las temperaturas por tipo de pregunta: 1.08 para eleccion, 1.43 para si/no y 1.10 para puntuacion.
+El modelo parte de Gemma 4 12B (google/gemma-4-12B-it), un transformer decoder-only de aproximadamente 11,9 mil millones de parámetros. Sobre esa base se aplicó un ajuste fino mediante un adaptador LoRA que posteriormente se fusionó en los pesos finales, de modo que la inferencia no requiere cargar el adaptador por separado. El resultado es un modelo que, en lugar de generar tokens de respuesta, produce una distribución de probabilidad sobre las opciones definidas en la consulta en un solo forward pass.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el procedimiento de calibracion y en la regla de "commit". Las temperaturas se obtienen ajustando el minimo log-loss por tipo de pregunta sobre la mitad de un split de validacion. Ademas, el modelo aplica la regla de commit de decisio a las respuestas de si/no: una probabilidad estrictamente entre 0,20 y 0,80 se reporta como 0,80 o 0,20, de modo que la respuesta nunca cambia pero la confianza declarada se aleja del centro de incertidumbre. La conversion a MLX 8 bits se realizo con mlx-lm 0.32.2 y group size 64.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí especifica el procedimiento de evaluación: precisión medida sobre preguntas reservadas (fuera de entrenamiento), leídas de forma idéntica para los tres modelos comparados (bf16, mismo layout de prompt), y un gráfico de fiabilidad calculado sobre la mitad de las preguntas reservadas que no se usaron para ajustar las temperaturas. El modelo incorpora además un "calculador" (calculator) que antepone al modelo valores exactos para líneas de facturas, nóminas, fechas y horas, disponible a partir de decisio 0.51.1.
 
 ## Capacidades
 
-- Respuesta a preguntas cerradas sobre un texto: si/no, eleccion unica entre opciones y puntuacion en una escala definida por el usuario.
-- Devolucion de una probabilidad por opcion en un unico forward pass por pregunta, lo que permite tratar la salida como una distribucion calibrada.
-- Aplicacion de la regla de commit de decisio en preguntas de si/no (probabilidades entre 0,20 y 0,80 se reportan como 0,80 o 0,20).
-- Calculo auxiliar con el bloque de calculador (`calc-v1`) para preguntas sobre fechas, horas y aritmetica que incluyen un bloque numerico, disponible con decisio 0.50.1 o posterior.
-- Robustez frente a variaciones de redaccion y orden de opciones (81,2% en 1.050 preguntas de sondeo).
-- Capacidades generales de lectura y comprension heredadas del modelo base (73,4% en 1.028 preguntas generales de lectura).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o thinking mode: no disponibles; las imagenes no forman parte del entrenamiento del modelo.
+- Respuesta a preguntas cerradas: sí/no (tipo `noul`), elección única entre hasta 255 opciones (tipo `choice`) y puntuación en una escala definida por el usuario (tipo `score`), con varias preguntas por petición.
+- Salida de probabilidades por opción en un único forward pass, sin generación de texto que parsear.
+- Calibración de confianza: según la model card, cuando indica 80% acierta aproximadamente el 80% de las veces, a las temperaturas que distribuye el repositorio.
+- Procesamiento de imágenes: soporte opcional mediante un complemento de visión de unos 100 MB que decisio descarga en el primer arranque; la lectura de imágenes es la del modelo base (este modelo se ajustó sobre texto) y el calculador, las tareas y el modo thinking no se ejecutan en peticiones con imágenes.
+- Calculador integrado para valores exactos de facturas, nóminas, fechas y horas (decisio 0.51.1 o posterior).
+- No disponible: soporte de tool calling, function calling, agentes multi-paso o modo thinking documentados en la información proporcionada.
 
 ## Casos de uso
 
-- Moderacion y clasificacion de contenido: el modelo puede recibir un texto y una pregunta de si/no (por ejemplo, "¿contiene este mensaje lenguaje de odio?") y devolver una probabilidad calibrada que se puede usar como umbral en un pipeline automatizado, gracias a la regla de commit que evita confianzas ambiguas.
-- Encuestas y formularios estructurados: dado un texto libre de respuesta, el modelo puede mapearlo a una opcion de una pregunta de eleccion unica o a una puntuacion en una escala, con una probabilidad por opcion obtenida en un solo forward pass, lo que reduce el coste frente a generacion autoregresiva.
-- Triaje de tickets de soporte: clasificacion de incidencias en categorias cerradas (tipo de problema, urgencia, area) mediante preguntas de eleccion, con probabilidades calibradas que permiten derivar a un humano cuando la confianza cae en la banda incierta.
-- Verificacion de afirmaciones y control de calidad de datos: comprobaciones de si/no sobre pares texto-afirmacion para filtrar datasets o validar salidas de otros modelos, aprovechando la mejora en preguntas de si/no (89,8% en 1.220 preguntas retenidas).
-- Evaluacion de riesgo en documentos: preguntas de si/no y de puntuacion sobre contratos, informes o politicas para asignar niveles de riesgo en una escala definida, con el bloque de calculador activado para tramos con fechas y cifras.
-- Enrutamiento de decisiones en agentes: uso del modelo como componente de decision dentro de un agente mayor, donde cada paso requiere elegir entre opciones discretas y se necesita una probabilidad calibrada para la politica de seleccion.
-- Despliegue local en Apple silicon: ejecucion en Macs con chip Apple mediante MLX 8 bits para prototipos y entornos de desarrollo sin GPU dedicada, usando el servidor decisio con el backend mlx.
+- Triaje de tickets de soporte: clasificar urgencia (sí/no), categoría (elección entre billing, access, bug, other) y severidad (escala) en una sola petición, como muestra el ejemplo de la model card con un ticket de 40 empleados sin acceso y nómina pendiente.
+- Moderación de contenido: decidir si un texto cumple una política concreta mediante preguntas sí/no y obtener la probabilidad asociada para fijar umbrales de revisión humana.
+- Enrutamiento de correo o formularios: asignar cada mensaje a un equipo o departamento mediante una pregunta de elección única con hasta 255 opciones, aprovechando la distribución de probabilidad para detectar casos ambiguos.
+- Extracción de señales para scoring: puntuar reseñas, leads o incidencias en una escala definida por el usuario y usar la puntuación media más la confianza como entrada de un sistema de priorización.
+- Verificación de datos en documentos financieros: con el calculador integrado, comprobar líneas de facturas, nóminas y fechas antes de responder preguntas cerradas sobre su coherencia.
+- Clasificación de imágenes en flujos documentales: con el complemento de visión, responder preguntas cerradas sobre una fotografía o captura (por ejemplo, si el cielo está despejado) en el mismo formato de petición.
+- Automatización de encuestas y anotación: convertir textos abiertos en etiquetas discretas con probabilidad asociada, útil para anotación asistida y control de calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 5.000 preguntas retenidas de la distribucion de entrenamiento, en bf16 y medidas a traves de decisio con el modo batch-invariant desactivado:
+| Metrica | Gemma 4 12B base | Decisio 12B anterior | Decisio v3 |
+|---|---|---|---|
+| Precisión en 5.000 preguntas reservadas | 67,7% | 71,6% | 78,8% |
+| Mejora sobre el base | — | +3,9 pts | +11,1 pts |
+| Verificación fuera de distribución (1.178 preguntas) | 83,2% | no disponible | 83,9% |
 
-| Conjunto | Gemma 4 12B base | Decisio tuned 12B anterior | Decisio v3 |
-|---|---:|---:|---:|
-| Todas las preguntas | 67,7% | 71,6% | **78,8%** |
-| Eleccion (2.792) | 68,9% | 71,7% | **79,8%** |
-| Si/no (1.220) | 83,0% | 84,7% | **89,8%** |
-| Puntuacion (988) | 45,1% | 55,2% | **62,2%** |
-
-Otras metricas reportadas por el autor:
-
-| Prueba | Resultado |
-|---|---|
-| Preguntas de robustez a redaccion y orden (1.050) | 81,2% (base 71,5%, anterior 75,6%) |
-| Preguntas fuera de la distribucion de entrenamiento (1.178) | 83,9% (base 83,2%) |
-| Preguntas generales de lectura (1.028) | 73,4% (base 70,5%) |
-| Brier score a temperaturas por tipo (mitad retenida) | 0,234 |
-| Brier score a temperatura unica 3,592 | 0,316 |
-| Precision con calculador activado (874 preguntas con bloque numerico) | ~83% (sin calculador ~57-60%) |
-| Coincidencia de respuesta top con pesos bf16 (300 preguntas) | 95,7% |
-| Regla de commit en si/no (1.220 preguntas) | 89,8% con y sin regla; log loss 0,232 a 0,253; 19,3% en la banda |
-
-El autor advierte que estas cifras corresponden a preguntas retenidas de su propia distribucion de entrenamiento y no a un benchmark independiente.
+Datos de latencia y memoria de la model card (Apple M5 Pro, 64 GB, MLX 8-bit, 100 peticiones de longitud mixta, una a una): mediana de aproximadamente 0,9 s por petición, percentil 95 de 1,07 s, y pico de 14,4 GiB para el servidor completo (pesos MLX 8-bit, tagger del calculador en CPU y runtime).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio MLX 8 bits ocupa 12,7 GB; en bf16 el modelo de ~11,9 mil millones de parametros requiere aproximadamente 24 GB de memoria.
-- GPU recomendadas: no disponibles en la informacion proporcionada para CUDA; el repositorio esta orientado a Apple silicon mediante MLX.
-- Cabe en GPU consumer: si, en el formato MLX 8 bits sobre Macs con memoria unificada de 16 GB o mas (con margen segun el contexto); en bf16 requiere al menos 24 GB.
-- Opciones de despliegue: servidor decisio con backend MLX (`uv run python -m decisio.serve.vllm_engine --backend mlx --base tachara-ai/Decisio-12b-tuned-v3-mlx8-commit`), con decisio 0.50.1 o posterior y su extra mlx (probado con decisio 0.50.2, mlx 0.32.4 y mlx-lm 0.32.2). Otros servidores no aplican las temperaturas indicadas y producen probabilidades mas planas o mas agudas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria: la variante MLX 8-bit ocupa 12 GB de pesos; el servidor completo alcanzó un pico de 14,4 GiB en un Mac de 64 GB. La variante bf16 requiere 22 GB; FP8, 12 GB; MLX 6-bit, 9 GB.
+- GPU recomendadas: Apple Silicon con MLX (probado en M5 Pro con 64 GB); GPU con vLLM para las variantes no MLX; también soportado en Ollama.
+- GPU de consumo: la variante MLX 8-bit (12 GB) y la de 6 bits (9 GB) son aptas para equipos con memoria unificada suficiente; no se especifican requisitos para GPUs de consumo NVIDIA en la información disponible.
+- Despliegue: decisio 0.51.1 o posterior con backend MLX (`pip install "decisio[mlx]"`), backend vLLM en GPU, u Ollama. Para imágenes, `decisio[mlx-images]` y `--images on`.
+- Latencia: mediana de ~0,9 s y p95 de ~1,07 s por petición en M5 Pro; el tagger del calculador añade decenas de milisegundos en CPU. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision (todas las preguntas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precisión (5.000 preguntas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Decisio v3 (este) | 11,9 B | no disponible | 78,8% | Apache 2.0 | Hugging Face, formato MLX 8 bits |
-| Decisio tuned 12B anterior | no disponible | no disponible | 71,6% | no disponible | Hugging Face |
-| Gemma 4 12B it (base) | 11,9 B | no disponible | 67,7% | Apache 2.0 | Hugging Face |
+| Decisio-12b-tuned-v3-mlx8-commit | ~11,9 B | no disponible | 78,8% | Apache 2.0 | Hugging Face (8 variantes) |
+| Gemma 4 12B (base) | ~12 B | no disponible | 67,7% | no disponible en la informacion | Hugging Face (google/gemma-4-12B-it) |
+| Decisio 12B tuned anterior | ~12 B | no disponible | 71,6% | no disponible en la informacion | Hugging Face (tachara-ai) |
 
-La comparacion se limita a los modelos reportados por el autor en la model card; no se dispone de datos de benchmarks independientes ni de alternativas de otros proveedores para esta tarea especifica de decision con probabilidades calibradas.
+No se dispone de datos de benchmarks de terceros ni de modelos comparables fuera de la familia Decisio y su base Gemma 4 12B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de rendimiento proceden de preguntas retenidas de la distribucion de entrenamiento, no de un benchmark independiente; pueden no generalizar a otros dominios.
-- La calibracion solo se mantiene a las temperaturas incluidas (eleccion 1.08, si/no 1.43, puntuacion 1.10) y cuando el modelo se sirve con decisio; otros servidores producen probabilidades mas planas o mas agudas de lo declarado.
-- Las imagenes no forman parte del entrenamiento del modelo; no debe esperarse capacidad de vision.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Gemma 4, hereda los sesgos del modelo base.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modelo responde a preguntas cerradas sobre un texto, pero puede asignar probabilidades erroneas si el texto no contiene la informacion necesaria.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se detallan en la model card.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el archivo `NOTICE` que nombra el repositorio y la revision del modelo base.
-- El servidor rechaza arrancar si `decision_config.json` difiere del perfil de decisio instalado, lo que exige versiones compatibles (0.50.1 o posterior).
-- Las revisiones posteriores del repositorio pueden cambiar `decision_config.json` sin modificar los pesos; conviene fijar un commit con `--base ...@<commit>` y verificar con `SHA256SUMS`.
+- El modelo está ajustado para preguntas cerradas con opciones predefinidas; no es un modelo generativo de texto libre y no debe usarse como tal.
+- La lectura de imágenes proviene del modelo base y no fue ajustada; el calculador, las tareas y el modo thinking no se ejecutan en peticiones con imágenes.
+- La calibración de probabilidades está validada a las temperaturas que distribuye el repositorio; modificarlas puede degradar la fiabilidad declarada.
+- No se documentan sesgos conocidos, composición del dataset de ajuste ni idiomas soportados, lo que limita la evaluación de riesgos en dominios sensibles.
+- Riesgo de alucinación inherente al modelo base en la interpretación de textos ambiguos; la salida probabilística mitiga pero no elimina este riesgo.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Gemma 4 12B, cuyos términos no se detallan en la información disponible.
+- Requiere decisio 0.51.1 o posterior; versiones anteriores no son compatibles con esta variante.
+- Longitud de contexto no disponible: no se puede garantizar el comportamiento con textos muy largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tachara-ai/Decisio-12b-tuned-v3-mlx8-commit
+- Hugging Face: https://huggingface.co/tachara-ai/Decisio-12b-tuned-v3-mlx8-commit
 - Repositorio del servidor decisio: https://github.com/aminry/decisio
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Laboratorio autor: https://huggingface.co/tachara-ai
+- Resto de variantes de Decisio v3: https://huggingface.co/tachara-ai

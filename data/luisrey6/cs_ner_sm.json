@@ -47,25 +47,25 @@
       "task": "Named entity recognition (PER, ORG, LOC)",
       "dataset": "Czech Named Entity Corpus 2.0 (test, mapped to PER/ORG/LOC)",
       "metric": "micro F1",
-      "value": 0.61
+      "value": 0.641
     },
     {
       "task": "Named entity recognition (PER, ORG, LOC)",
       "dataset": "Czech Named Entity Corpus 2.0 (test, mapped to PER/ORG/LOC)",
       "metric": "PER F1",
-      "value": 0.702
+      "value": 0.746
     },
     {
       "task": "Named entity recognition (PER, ORG, LOC)",
       "dataset": "Czech Named Entity Corpus 2.0 (test, mapped to PER/ORG/LOC)",
       "metric": "ORG F1",
-      "value": 0.436
+      "value": 0.469
     },
     {
       "task": "Named entity recognition (PER, ORG, LOC)",
       "dataset": "Czech Named Entity Corpus 2.0 (test, mapped to PER/ORG/LOC)",
       "metric": "LOC F1",
-      "value": 0.632
+      "value": 0.64
     }
   ],
   "sources": []

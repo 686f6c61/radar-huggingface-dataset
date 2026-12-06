@@ -2,89 +2,92 @@
 
 ## Resumen
 
-optispeech-en_us-lightspeech_mike es un modelo de sintesis de voz (text-to-speech) para ingles estadounidense, empaquetado por Phoonnx a partir del modelo original de mush42 (OptiSpeech, variante LightSpeech). No es un modelo de lenguaje generativo, sino un sistema TTS acustico que convierte texto en audio a partir de fonemas IPA generados por espeak-ng. El repositorio contiene unicamente los pesos en formato ONNX necesarios para ejecutar la inferencia mediante la libreria phoonnx.
+OptiSpeech es una familia de modelos de síntesis de voz (text-to-speech) de tipo no autorregresivo y ligero, desarrollada originalmente por mush42 y empaquetada para su uso con la librería phoonnx de TigreGotico. Esta ficha concreta, `optispeech-en_us-lightspeech_mike`, es un checkpoint ONNX del backbone LightSpeech para inglés estadounidense, con una voz identificada como "mike". El modelo resuelve el problema de convertir texto en audio de forma eficiente en entornos con recursos limitados, ya que su arquitectura FastSpeech2-style evita la generación secuencial token a token y permite síntesis rápida y paralela.
 
-La relevancia de este modelo reside en su caracter ligero y su integracion con el ecosistema OVOS (Open Voice OS), lo que permite desplegar sintesis de voz local en dispositivos con recursos limitados sin depender de servicios en la nube. La arquitectura LightSpeech esta disenada explicitamente para reducir el coste computacional manteniendo una calidad de voz aceptable en entornos de asistente vocal.
+El modelo se distribuye en formato ONNX, lo que facilita su despliegue en CPU y en dispositivos de borde sin necesidad de GPUs dedicadas. Su relevancia actual radica en que forma parte del ecosistema OpenVoiceOS (OVOS) y del asistente de voz abierto, donde se integra mediante el plugin `ovos-tts-plugin-phoonnx`. El soporte se limita al inglés estadounidense y requiere un front-end fonemizador basado en espeak-ng para transformar el texto en fonemas IPA antes de la inferencia.
 
-El modelo se distribuye con licencia MIT y esta pensado para su uso a traves de la libreria phoonnx, que gestiona la carga del modelo, la fonemizacion mediante espeak-ng y la sintesis a WAV. Su alcance es limitado: un unico idioma (en-US), una unica voz (Mike) y una entrada de texto que debe normalizarse y convertirse a fonemas antes de la inferencia.
+La información pública disponible es escasa: no se detallan parámetros, contexto ni datos de entrenamiento. La model card se centra en instrucciones de uso y en la cadena de herramientas (phoonnx, scriptconv, espeak-ng), no en especificaciones técnicas cuantitativas. Esta ficha refleja esa limitación y marca explícitamente como "no disponible" todo dato no confirmado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OptiSpeech (variante LightSpeech), modelo acustico TTS |
+| Arquitectura | OptiSpeech (no autorregresiva, estilo FastSpeech2) con backbone LightSpeech |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | en-US (ingles estadounidense) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; se desconoce si hay variantes cuantizadas) |
+| Idiomas soportados | inglés estadounidense (en-US) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura OptiSpeech en su variante LightSpeech, un diseno de sintesis acustica orientado a la eficiencia computacional. La entrada no es texto directo, sino fonemas en alfabeto IPA generados por espeak-ng a traves de la libreria scriptconv (componente `EspeakPhonemizer`). La salida es una forma de onda de audio que phoonnx escribe en formato WAV.
+OptiSpeech es un modelo TTS no autorregresivo de estilo FastSpeech2: un modelo acústico con predicción explícita de duración, tono (pitch) y energía, que genera el mel-espectrograma de forma paralela en lugar de secuencial. La familia OptiSpeech permite intercambiar distintos backbones en el codificador y el decodificador; en este caso concreto se emplea el backbone LightSpeech, orientado a reducir el coste computacional manteniendo la calidad de síntesis. El modelo se distribuye como grafo ONNX, lo que permite ejecución con ONNX Runtime en CPU.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino. El modelo original fue desarrollado por mush42 y publicado en su repositorio de OptiSpeech bajo la ruta `onnx/lightspeech/en-us`; Phoonnx se limita a empaquetarlo y adaptarlo para su libreria. No se documentan innovaciones tecnicas adicionales mas alla de la propia arquitectura LightSpeech.
+El front-end textual no forma parte del modelo: phoonnx delega la normalización y la conversión a fonemas en la librería scriptconv, que usa el fonemizador `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul`. Por tanto, la entrada real del modelo son fonemas en alfabeto IPA generados por espeak-ng (o por el port espyak, con posibles discrepancias fonéticas). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o ajuste fino; la model card no los detalla.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en ingles estadounidense (en-US).
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Fonemizacion de entrada mediante espeak-ng (o el port espyak como alternativa).
-- Integracion como plugin TTS en OVOS (`ovos-tts-plugin-phoonnx`).
-- Voz unica predefinida (Mike), identificada como `hf_community/mush42/optispeech-lightspeech-en-us-mike`.
-- Ejecucion local mediante inferencia ONNX, sin dependencia de servicios externos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- Síntesis de voz a partir de texto en inglés estadounidense, con salida en audio WAV mediante `voice.synthesize_wav`.
+- Generación no autorregresiva: produce el audio de forma paralela, lo que reduce la latencia frente a modelos TTS autorregresivos.
+- Control implícito de prosodia mediante la predicción de duración, pitch y energía propia de la arquitectura FastSpeech2.
+- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, seleccionable en `mycroft.conf`.
+- Ejecución sobre ONNX Runtime, lo que permite despliegue en CPU y en dispositivos de borde.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de TTS.
+- No dispone de capacidades de visión, audio de entrada ni modo de razonamiento (thinking).
 
 ## Casos de uso
 
-- Asistentes de voz locales en OVOS: el modelo se integra como plugin TTS en la configuracion `mycroft.conf`, permitiendo que un asistente domotico o de escritorio sintetice respuestas habladas sin conexion a internet.
-- Lectura de notificaciones y alertas: en sistemas embebidos o Raspberry Pi, el bajo coste de la arquitectura LightSpeech permite convertir mensajes cortos en audio en tiempo real.
-- Accesibilidad para personas con discapacidad visual: lectura en voz alta de contenido textual en aplicaciones de escritorio que requieran una voz en ingles estadounidense.
-- Pruebas de integracion de pipelines TTS: desarrolladores que necesiten validar flujos de sintesis con phoonnx pueden usar este modelo como referencia ligera antes de escalar a voces mas complejas.
-- Prototipado de interfaces conversacionales: equipos que construyan demos de voz pueden emplear este modelo para generar respuestas habladas rapidamente sin infraestructura GPU.
-- Generacion de audiolibros o contenido narrado de forma automatizada: para textos en ingles, el modelo puede sintetizar parrafos completos por fragmentos mediante llamadas sucesivas a `synthesize_wav`.
+- Asistentes de voz locales: el modelo se integra en OVOS mediante `ovos-tts-plugin-phoonnx` y permite dotar de voz a un asistente doméstico sin depender de servicios en la nube, gracias a su ejecución ONNX en CPU.
+- Lectura de notificaciones y alertas: al ser un modelo ligero y no autorregresivo, puede sintetizar frases cortas con baja latencia para sistemas de avisos en tiempo real.
+- Accesibilidad para personas con discapacidad visual: conversión de texto de pantalla a voz en aplicaciones de escritorio o móviles, con un modelo MIT que no impone restricciones de uso comercial.
+- Sistemas embebidos y dispositivos de borde: el formato ONNX y el backbone LightSpeech permiten ejecutar la síntesis en hardware con recursos limitados, como Raspberry Pi o dispositivos IoT con CPU.
+- Prototipado de interfaces conversacionales: los desarrolladores pueden generar audio de prueba en inglés estadounidense para validar flujos de diálogo antes de invertir en un modelo TTS de mayor calidad.
+- Generación de audiolibros o contenido narrado de dominio público: la licencia MIT permite sintetizar y distribuir el audio resultante sin obligaciones de atribución adicionales más allá de las de la propia licencia.
+- Pruebas de regresión en pipelines de TTS: al ser un checkpoint ONNX estable, sirve como referencia para comparar la calidad de otras voces o backbones dentro de la colección OptiSpeech.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (MOS, MCD, RTF) ni comparaciones cuantitativas con otros modelos TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un modelo ONNX ligero (LightSpeech) y con un repositorio de tamano practicamente nulo, se espera que quepa en CPU sin GPU dedicada.
-- GPU recomendadas: no disponible; no se requieren GPU para la inferencia tipica de este modelo.
-- Compatibilidad con GPU de consumo: previsiblemente si, aunque no se documenta oficialmente.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. Al ser un modelo ONNX de TTS ligero, es probable que pueda ejecutarse en CPU sin GPU, pero no se confirma el consumo exacto.
+- GPU recomendadas: no disponible. No se especifican requisitos de GPU; el despliegue previsto es mediante ONNX Runtime, que funciona tanto en CPU como en GPU.
+- Compatibilidad con GPU de consumo: no confirmada, aunque el diseño ligero y el formato ONNX sugieren que debería caber en GPUs de consumo e incluso ejecutarse solo en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime de forma directa. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La arquitectura no autorregresiva sugiere una latencia baja en frases cortas, pero no hay cifras publicadas.
+- Dependencias de sistema: es necesario instalar espeak-ng (`apt install espeak-ng`) o el extra `phoonnx[espeak]` con el port espyak.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| optispeech-en_us-lightspeech_mike | OptiSpeech / LightSpeech | en-US | MIT | ONNX | Hugging Face (Phoonnx) |
-| Otros modelos OptiSpeech de la coleccion Phoonnx | OptiSpeech (distintas variantes) | multiidioma segun variante | MIT (upstream) | ONNX | Hugging Face (coleccion OptiSpeech) |
-| Piper TTS | VITS / otras | multiidioma | MIT | ONNX | Hugging Face / GitHub |
-| Coqui TTS | Tacotron2 / VITS / otros | multiidioma | MPL-2.0 (varia) | varios | GitHub / Hugging Face |
+| optispeech-en_us-lightspeech_mike (este) | OptiSpeech / LightSpeech | en-US | ONNX | MIT | Hugging Face (Phoonnx) |
+| optispeech-en_us-lightspeech_emily-espeak | OptiSpeech / LightSpeech | en-US | ONNX | MIT (según upstream) | Hugging Face (Phoonnx) |
+| optispeech-lightspeech-en-us-emilymirror | OptiSpeech / LightSpeech | en-US | ONNX | MIT (según upstream) | Hugging Face (OpenVoiceOS) |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia) en la informacion proporcionada.
+Las alternativas de la misma colección comparten arquitectura, licencia y formato, y se diferencian únicamente por la voz y el checkpoint concreto. No se dispone de datos de rendimiento comparativo entre ellas ni con modelos TTS de otros autores (por ejemplo, Piper o Coqui TTS), por lo que la comparación cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles estadounidense (en-US); no es multilingue.
-- Una unica voz (Mike); no hay variacion de hablante.
-- Requiere espeak-ng instalado en el sistema; sin el, es necesario el extra `phoonnx[espeak]` con el port espyak, que puede producir errores de pronunciacion en algunas palabras.
-- El texto debe pasar por normalizacion y fonemizacion (scriptconv) antes de la sintesis; no acepta texto crudo directamente.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero puede producir pronunciaciones incorrectas en palabras fuera del dominio de entrenamiento.
-- La licencia MIT del upstream se declara en la model card de mush42/optispeech; conviene verificar los terminos exactos del modelo original antes de uso comercial.
-- No se documentan sesgos especificos, pero al ser una voz unica en ingles estadounidense, no representa diversidad de acentos o generos.
-- El repositorio tiene un tamano de 0.0 GB segun Hugging Face, lo que sugiere que los pesos pueden estar gestionados externamente o que el empaquetado es minimo; verificar la integridad de los archivos antes de produccion.
+- Cobertura lingüística limitada: solo inglés estadounidense; no soporta otros idiomas ni cambio de voz.
+- Dependencia de espeak-ng: la calidad de la síntesis depende de la fonemización externa; el uso del port espyak puede producir errores de pronunciación en algunas palabras, tal como advierte la model card.
+- Sesgos: no se documentan sesgos de género, acento o prosodia; la voz "mike" está fijada y no es configurable.
+- Riesgo de alucinación: en TTS se traduce en prosodia incorrecta, duraciones anómalas o artefactos acústicos en textos fuera de dominio; no hay evaluación publicada al respecto.
+- Restricciones de licencia: la licencia MIT permite uso comercial, pero la model card remite a la licencia del modelo upstream (mush42/optispeech); conviene verificar que el checkpoint original mantiene la misma licencia.
+- Caveat para producción: no hay métricas de calidad (MOS, MCD) ni garantías de estabilidad entre versiones; el repo tiene 0.0 GB reportados y muy pocas descargas (102), lo que sugiere poca validación comunitaria.
+- Sin soporte de contexto largo ni de entradas multimodales: es un modelo TTS puro, no un LLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/optispeech-en_us-lightspeech_mike
-- Modelo original (upstream): https://huggingface.co/mush42/optispeech/tree/main/onnx/lightspeech/en-us
-- Coleccion OptiSpeech para phoonnx: https://huggingface.co/collections/Phoonnx/optispeech-6af8ea9492a4f8f4e0f1cf30
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección OptiSpeech en Hugging Face: https://huggingface.co/collections/Phoonnx/optispeech
+- Repositorio upstream de OptiSpeech: https://github.com/mush42/optispeech
+- Pesos upstream (ONNX, lightspeech, en-us): https://huggingface.co/mush42/optispeech/tree/main/onnx/lightspeech/en-us
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Documentación de OptiSpeech en phoonnx: https://github.com/TigreGotico/phoonnx/blob/dev/docs/optispeech.md
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Réplica del modelo en pirateface: https://pirateface.co/Phoonnx/optispeech-en_us-lightspeech_mike-espeak
+- Repositorio OpenVoiceOS con checkpoints OptiSpeech: https://huggingface.co/OpenVoiceOS/phoonnx-optispeech/tree/main

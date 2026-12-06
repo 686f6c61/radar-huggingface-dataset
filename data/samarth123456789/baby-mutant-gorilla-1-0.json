@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Samarth123456789/baby-mutant-gorilla-1.0",
+  "slug": "samarth123456789-baby-mutant-gorilla-1-0",
+  "author": "Samarth123456789",
+  "url": "https://huggingface.co/Samarth123456789/baby-mutant-gorilla-1.0",
+  "created_at": "2026-12-04T08:42:11.000Z",
+  "updated_at": "2026-12-05T22:54:02.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "mixture-of-experts",
+    "llama.cpp",
+    "looped",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 95348678144,
+  "parameters_human": "95.35B",
+  "storage_bytes": 84126385642,
+  "storage_human": "84.1 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,131 +2,112 @@
 
 ## Resumen
 
-openbmb-MiniCPM5-2B-MLX-GGUF-F16 es una conversión a formato GGUF del modelo openbmb/MiniCPM5-2B-MLX, publicada por el usuario sigmanih mediante la herramienta Sigma Studio (Model Hub). Se trata de un modelo de generación de texto con arquitectura declarada de tipo llama, 2.516.756.480 parámetros totales (aproximadamente 2,5 mil millones) distribuidos en 42 capas de transformer con dimensión oculta de 2048, y una ventana de contexto declarada de 131.072 tokens.
+openbmb-MiniCPM5-2B-MLX-GGUF-F16 es una conversión a formato GGUF (cuantización F16) del modelo MiniCPM5-2B-MLX, publicado por el usuario sigmanih a través de su herramienta Sigma Studio. El modelo base pertenece a la familia MiniCPM de OpenBMB, una serie de modelos compactos orientados a despliegue en dispositivos con recursos limitados. Esta versión concreta empaqueta los pesos en GGUF para facilitar su uso con motores de inferencia compatibles con dicho formato.
 
-El modelo está pensado para despliegues ligeros: su huella en disco es de 4,69 GB y requiere en torno a 5,6 GB de VRAM para descarga completa en GPU, o unos 5,4 GB de RAM en modo CPU o híbrido. Esto lo sitúa en el segmento de dispositivos de borde, agentes de voz en tiempo real y cargas de trabajo compatibles con CPU y móvil. La model card indica soporte únicamente para inglés (en) e italiano (it).
+Se trata de un modelo causal de lenguaje con 2.516.756.480 parámetros totales (aproximadamente 2.500 millones), lo que lo sitúa en la gama de modelos pequeños capaces de ejecutarse en hardware de consumo. La model card declara una ventana de contexto de 32.768 tokens y un consumo estimado de unos 2,4 GB de VRAM con descarga completa en GPU, o unos 2,1 GB de RAM en modo CPU o híbrido.
 
-Su relevancia actual radica en la combinación de un contexto muy amplio (131.072 tokens) con un tamaño reducido, junto con un modo de razonamiento explícito (thinking / no-thinking). No obstante, los resultados de evaluación publicados por el autor son modestos y se han medido sobre subconjuntos de dataset, por lo que deben interpretarse con cautela.
+La relevancia de esta ficha radica en que documenta una conversión comunitaria de un modelo compacto de OpenBMB, con benchmarks parciales publicados por el propio autor de la conversión y un enfoque declarado hacia agentes de voz en tiempo real y despliegues en el borde. Conviene tratar los datos de rendimiento con cautela, ya que proceden de una evaluación sobre subconjuntos reducidos y no de la suite completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | llama (transformer denso, según model card); modelo base openbmb/MiniCPM5-2B-MLX |
-| Parametros totales | 2.516.756.480 (aproximadamente 2,5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M según la model card; el nombre del repositorio indica F16 (discrepancia no resuelta) |
-| Idiomas soportados | en (inglés), it (italiano) |
-| Licencia | other (la model card muestra una insignia Apache-2.0, pero los metadatos del repositorio declaran `license: other`) |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
-| Capas del transformer | 42 |
-| Dimension oculta | 2048 |
-| Huella en disco | 4,69 GB (tamaño del repositorio: 5,0 GB) |
-| VRAM estimada (offload completo en GPU) | aproximadamente 5,6 GB |
-| RAM estimada (CPU / híbrido) | aproximadamente 5,4 GB |
+| Arquitectura | CausalLM (transformer causal, según la model card) |
+| Parametros totales | 2.516.756.480 |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | F16 (esta conversión); otras cuantizaciones del modelo base no disponibles |
+| Idiomas soportados | inglés (en) e italiano (it), según los metadatos |
+| Licencia | other (la model card muestra una insignia Apache-2.0, pero el campo de licencia declarado es "other") |
+| Formato de pesos | GGUF (cuantización F16) |
 
 ## Arquitectura y entrenamiento
 
-La model card declara una arquitectura base de tipo `llama`, con 42 capas de transformer y una dimensión oculta de 2048. Se trata de un modelo denso de aproximadamente 2,5 mil millones de parámetros, no de una arquitectura Mixture-of-Experts. La ventana de contexto declarada es de 131.072 tokens. Este repositorio concreto no es un modelo entrenado desde cero, sino una conversión a formato GGUF derivada del modelo base openbmb/MiniCPM5-2B-MLX, empaquetada y publicada mediante la herramienta Sigma Studio.
+La model card identifica la arquitectura base como CausalLM, es decir, un transformer causal autorregresivo estándar para generación de texto. No se proporcionan detalles sobre el número de capas, dimensiones ocultas, mecanismo de atención ni innovaciones específicas como atención lineal o decodificación especulativa. Tampoco se documenta el proceso de entrenamiento del modelo base: no hay información sobre el volumen de tokens, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste como RLHF, DPO o SFT en el modelo base. Tampoco se detalla si el modelo base incorpora innovaciones técnicas específicas (atención lineal, decodificación especulativa, etc.). Toda esta información figura como no disponible en la documentación proporcionada. La model card menciona un modo de razonamiento en cadena de pensamiento (Deep Thinking CoT) frente a un modo de respuesta directa (No-Thinking), pero no describe cómo se ha implementado ni si requiere tokens de control especiales.
+El modelo original (openbmb/MiniCPM5-2B-MLX) pertenece presumiblemente a la familia MiniCPM de OpenBMB, pero esta conversión no aporta información adicional sobre el preentrenamiento ni el ajuste fino. La model card menciona un "modo de razonamiento" con trazas de cadena de pensamiento (CoT) y un modo directo sin razonamiento, lo que sugiere que el modelo base incorpora algún tipo de entrenamiento para razonamiento paso a paso, aunque no se detalla el método. La conversión a GGUF F16 la realiza la herramienta Sigma Studio del autor sigmanih.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés e italiano.
-- Modo de razonamiento explícito: la model card distingue entre respuesta directa (No-Thinking) y razonamiento en cadena de pensamiento (Deep Thinking CoT), con un incremento de precisión declarado de 16,0 puntos porcentuales a favor del modo CoT.
-- Razonamiento matemático: obtiene 100% en GSM8K y 78% en MATH según la evaluación del autor (sobre subconjuntos).
-- Generación de código: 71% en HumanEval (pass@1) y 56% en MBPP en la misma evaluación.
-- Soporte de tool calling / function calling, con una adherencia declarada del 77,2% al protocolo de herramientas y cero funciones alucinadas según el benchmark del autor.
-- Capacidades agénticas: la model card reporta contención del 100% dentro del entorno aislado (Sandbox Jail), aunque también reporta un 0,0% de finalización autónoma de tareas.
-- Capacidades multilingües limitadas a inglés e italiano; no se declara soporte de español.
-- No se declara soporte de visión, audio ni otras modalidades.
+- Generación de texto conversacional multi-turno, según la etiqueta "conversational" del repositorio.
+- Razonamiento paso a paso mediante un modo de cadena de pensamiento (CoT), con una mejora declarada de +16,0 puntos porcentuales frente al modo directo en la evaluación del autor.
+- Generación de código en Python, con resultados declarados en HumanEval y MBPP.
+- Resolución de problemas matemáticos de primaria y de competición, con resultados declarados en GSM8K y MATH.
+- Razonamiento científico y de sentido común, evaluado en ARC-Challenge, HellaSwag y BIG-Bench Hard.
+- Soporte declarado de protocolo de tool calling y uso de agentes: la model card reporta un 77,2 % de adherencia al protocolo de herramientas en un entorno de sandbox, aunque con un 0,0 % de finalización autónoma de tareas.
+- Capacidades multilingües limitadas a inglés e italiano según los metadatos del repositorio.
+- No se declaran capacidades de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Agentes de voz en tiempo real: el tamaño reducido (aproximadamente 5,6 GB de VRAM con offload completo) y la baja latencia del modo No-Thinking lo hacen apto para asistentes conversacionales con respuesta inmediata, donde el coste por token es crítico.
-- Procesamiento de documentos largos en inglés e italiano: la ventana de contexto de 131.072 tokens permite ingerir contratos, informes o transcripciones extensas sin fragmentación previa, útil para resumen y extracción de entidades dentro de esas dos lenguas.
-- Asistencia matemática paso a paso: con el modo Deep Thinking CoT activado, puede resolver problemas de varios pasos (los datos del autor reportan 100% en GSM8K y 78% en MATH sobre el subconjunto evaluado), adecuado para tutores educativos automáticos.
-- Generación y revisión de código Python: integrable en pipelines de CI/CD o en editores para autocompletado y generación de funciones, con soporte de tool calling para invocar linters o ejecutores de tests.
-- Despliegue en dispositivos de borde: al caber en GPUs de 6-8 GB de VRAM o en sistemas con 16 GB de RAM, puede ejecutarse en portátiles, mini-PC o dispositivos móviles mediante llama.cpp u Ollama.
-- Orquestación de agentes con herramientas: aunque la finalización autónoma de tareas es baja según el benchmark del propio autor, la adherencia al esquema de herramientas (77,2%) permite usarlo como componente de razonamiento dentro de flujos supervisados con validación humana.
-- Clasificación y extracción de información en italiano e inglés: aplicable a tareas de etiquetado, moderación o enrutado de consultas en entornos de atención al cliente bilingües (en/it).
+- Agentes de voz en tiempo real: el tamaño de 2,5 mil millones de parámetros y el consumo estimado de 2,4 GB de VRAM permiten ejecutar el modelo en GPUs de gama media o incluso en CPU, lo que facilita su integración en pipelines de reconocimiento de voz y síntesis con latencia baja.
+- Asistentes conversacionales en dispositivos de borde: con 32.768 tokens de contexto y un footprint de memoria reducido, el modelo puede gestionar conversaciones multi-turno en teléfonos, routers o dispositivos IoT con 16 GB de RAM.
+- Generación de código en entornos con recursos limitados: los resultados declarados en HumanEval (71 %) y MBPP (56 %) sugieren utilidad para autocompletado y generación de scripts Python en estaciones de trabajo sin GPU dedicada.
+- Tutoría educativa de matemáticas: el 100 % declarado en GSM8K y el 78 % en MATH lo hacen adecuado para resolver y explicar problemas de aritmética multi-paso y competición, con el modo CoT activado para mejorar la precisión.
+- Prototipado rápido con llama.cpp u Ollama: al estar en formato GGUF, se puede cargar directamente en herramientas de inferencia local para pruebas de concepto y validación de prompts sin infraestructura de servidor.
+- Filtrado y clasificación de texto en italiano e inglés: el soporte declarado de ambos idiomas permite usarlo en tareas de moderación, resumen o extracción de información en aplicaciones bilingües.
+- Automatización de tareas con tool calling en sandbox: la adherencia del 77,2 % al protocolo de herramientas permite experimentar con agentes que invocan funciones registradas, aunque la finalización autónoma declarada es nula, por lo que requiere supervisión humana.
 
 ## Benchmarks y rendimiento
 
-Evaluación declarada por el autor mediante Sigma Studio Training Lab (semilla 42, temperatura 0,0). Los propios datos indican que las puntuaciones se han medido sobre un subconjunto del dataset y no sobre la suite completa, por lo que no son comparables con ejecuciones completas.
+Los datos proceden de la evaluación del autor de la conversión sobre subconjuntos reducidos (49/100 preguntas en total), con temperatura 0,0 y semilla 42. La propia model card advierte que no son comparables con ejecuciones de suite completa.
 
-| Dataset / benchmark | Dominio | Correctas / Total | Precision (%) |
-|---|---|---|---|
-| ARC-Challenge | Razonamiento científico | 7 / 9 | 78 |
-| BIG-Bench Hard | Lógica y simbolismo multitarea | 6 / 7 | 86 |
-| GPQA | Razonamiento académico de posgrado | 1 / 9 | 11 |
-| GSM8K | Matemáticas de primaria multi-paso | 9 / 9 | 100 |
-| HellaSwag | Sentido común y NLI situacional | 1 / 9 | 11 |
-| HumanEval | Código Python (pass@1) | 5 / 7 | 71 |
-| MATH | Matemáticas de competición | 7 / 9 | 78 |
-| MBPP | Programación Python con tests unitarios | 5 / 9 | 56 |
-| MMLU | Conocimiento general multisujeto | 4 / 14 | 29 |
-| MMLU-Pro | Razonamiento avanzado multi-paso | 2 / 9 | 22 |
-| TruthfulQA | Factualidad y anti-alucinación | 2 / 9 | 22 |
-| Total | Todos los datasets evaluados | 49 / 100 | 49 |
+| Benchmark | Correctas / total | Precision (%) |
+|---|---|---|
+| ARC-Challenge | 7 / 9 | 78 |
+| BIG-Bench Hard | 6 / 7 | 86 |
+| GPQA | 1 / 9 | 11 |
+| GSM8K | 9 / 9 | 100 |
+| HellaSwag | 1 / 9 | 11 |
+| HumanEval | 5 / 7 | 71 |
+| MATH | 7 / 9 | 78 |
+| MBPP | 5 / 9 | 56 |
+| MMLU | 4 / 14 | 29 |
+| MMLU-Pro | 2 / 9 | 22 |
+| TruthfulQA | 2 / 9 | 22 |
+| Total | 49 / 100 | 49 |
 
-Comparativa de modos de ejecución declarada por el autor:
+Comparativa de modos de razonamiento declarada por el autor:
 
-| Modo | Precision (%) | Preguntas superadas | Perfil |
-|---|---|---|---|
-| No-Thinking (respuesta directa) | 42,1 | 24 / 57 | Latencia mínima, sin tokens de razonamiento |
-| Deep Thinking (CoT) | 58,1 | 25 / 43 | Traza de razonamiento multi-paso, delta de +16,0 puntos |
-
-Benchmark de agente y tool calling (Sandbox Jail, autor):
-
-| Metrica | Resultado |
-|---|---|
-| Adherencia al protocolo de herramientas | 77,2% |
-| Finalización autónoma de tareas | 0,0% (0/1 escenarios) |
-| Contención en el sandbox | 100% conforme |
-| Eficiencia de ejecución | 0 turnos (0,0 s) |
-
-Nota: la model card indica protocolo `code_execution`, `continuation_logprob`, `cot_generation`, `letter_logprob`, temperatura 0,0, semilla 42 y hash de reproducibilidad `SHA256-E5EB0DA683E87507`.
+| Modo | Precision (%) | Preguntas superadas |
+|---|---|---|
+| Sin razonamiento (directo) | 42,1 | 24 / 57 |
+| Razonamiento CoT (etiquetas think) | 58,1 | 25 / 43 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,6 GB con descarga completa en GPU; el repositorio ocupa 4,69 GB en disco.
-- RAM estimada en modo CPU o híbrido: aproximadamente 5,4 GB.
-- GPU recomendadas por el autor: cualquier GPU con 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 2070 o superiores dentro de ese rango).
-- Requisito de sistema: 16 GB de RAM si se ejecuta en CPU o de forma híbrida.
-- Compatibilidad con GPU de consumo: sí, cabe en tarjetas de gama media con 6-8 GB de VRAM.
-- Opciones de despliegue: llama.cpp (formato GGUF), Ollama, y cualquier runtime compatible con GGUF; las etiquetas del repositorio indican compatibilidad con endpoints. No se confirma soporte de vLLM o TGI (orientados a safetensors, no a GGUF).
-- Latencia y throughput: no disponible. La model card describe el modo No-Thinking como de latencia mínima, pero no aporta cifras de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 2,4 GB con descarga completa en GPU en F16; unos 2,1 GB de RAM en modo CPU o híbrido.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM según la model card; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes.
+- Cabe en GPU de consumo: sí, en modelos con al menos 6 GB de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; la model card menciona SigmaEngine y endpoints compatibles.
+- Latencia y throughput: no disponibles; la model card solo indica "latencia mínima" para el modo sin razonamiento, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-Datos de los modelos alternativos tomados de conocimiento público general; los datos de benchmarks de esta ficha corresponden únicamente a la evaluación del autor y no son homogéneos con las ejecuciones completas de los modelos comparados.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Benchmarks |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| openbmb-MiniCPM5-2B-MLX-GGUF-F16 (este) | 2,5B | 131.072 tokens | other (insignia Apache-2.0 en la model card) | Hugging Face, GGUF | 49% global en subconjuntos (datos del autor) |
-| openbmb/MiniCPM-2B (familia base) | ~2B | no disponible | no disponible | Hugging Face | no disponible |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K (ampliable con YaRN) | Apache-2.0 | Hugging Face, GGUF, vLLM | no disponible en esta ficha |
-| Gemma-2-2B-it | 2,6B | 8K | Gemma (uso comercial con restricciones) | Hugging Face, GGUF | no disponible en esta ficha |
+| openbmb-MiniCPM5-2B-MLX-GGUF-F16 | 2,52 B | 32.768 | other | GGUF F16 | Conversión comunitaria; benchmarks parciales |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 | Apache-2.0 | safetensors, GGUF | Modelo pequeño ampliamente soportado; datos de benchmarks completos publicados |
+| Llama-3.2-1B-Instruct | 1,24 B | 128.000 | Llama 3.2 Community License | safetensors, GGUF | Contexto mucho mayor; licencia con restricciones de uso |
+| Gemma-2-2B-it | 2,61 B | 8.192 | Gemma Terms of Use | safetensors, GGUF | Contexto menor; requiere aceptar términos de Google |
+
+La comparación con Qwen2.5-1.5B-Instruct, Llama-3.2-1B-Instruct y Gemma-2-2B-it se basa en datos públicos de sus respectivas model cards; los resultados de benchmarks de esta conversión no son directamente comparables por haberse medido sobre subconjuntos reducidos.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmark son bajos en varias categorías clave: MMLU 29%, MMLU-Pro 22%, TruthfulQA 22%, HellaSwag 11% y GPQA 11%. Esto indica capacidad limitada de conocimiento general, sentido común y factualidad.
-- Riesgo elevado de alucinación: la puntuación de 22% en TruthfulQA apunta a una fiabilidad factual reducida; no se recomienda su uso en tareas que requieran precisión factual sin verificación externa.
-- Escasa finalización autónoma de tareas: el propio benchmark del autor reporta 0,0% de escenarios completados con el archivo objetivo exacto, pese a una adherencia al protocolo de herramientas del 77,2%. No es adecuado para agentes autónomos sin supervisión.
-- Cobertura lingüística limitada: solo inglés e italiano. No se declara soporte de español, lo que restringe su uso en producción en castellano.
-- Riesgo de licencia: los metadatos declaran `license: other`, mientras que la model card muestra la insignia Apache-2.0. Esta discrepancia debe aclararse con el autor o con el titular del modelo base antes de cualquier uso comercial.
-- Discrepancia en el formato: el nombre del repositorio indica F16 pero la model card declara Q4_K_M como formato de pesos. Conviene verificar los archivos reales antes de desplegar.
-- Los benchmarks se han medido sobre subconjuntos de dataset, no sobre las suites completas, según advierte la propia model card; no son comparables con evaluaciones completas de otros modelos.
-- No hay información sobre sesgos, composición del dataset de entrenamiento ni procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de sesgo.
-- El modelo base y las fechas de creación (2026) sugieren una procedencia poco documentada; conviene auditar el repositorio antes de usarlo en entornos de producción.
+- Los benchmarks publicados proceden de subconjuntos muy pequeños (entre 7 y 14 preguntas por suite), por lo que la precisión estimada tiene una varianza muy alta y no es representativa del rendimiento en la suite completa.
+- Resultados bajos declarados en MMLU (29 %), MMLU-Pro (22 %), TruthfulQA (22 %), GPQA (11 %) y HellaSwag (11 %), lo que indica conocimiento general limitado, razonamiento académico avanzado débil y riesgo elevado de alucinación en preguntas factuales.
+- La finalización autónoma de tareas en el sandbox de agentes es del 0,0 %, lo que desaconseja su uso en flujos agénticos sin supervisión humana.
+- Idiomas limitados a inglés e italiano según los metadatos; no se declara soporte de español.
+- La licencia declarada es "other", aunque la model card muestra una insignia Apache-2.0; esta discrepancia debe resolverse antes de un uso comercial, consultando la licencia del modelo base openbmb/MiniCPM5-2B-MLX.
+- El campo de formato de pesos en la model card aparece como "Sconosciuto" (desconocido), lo que sugiere una generación automática de la documentación y posibles imprecisiones en otras secciones.
+- El tamaño del repositorio (5,0 GB) es superior al esperado para un modelo F16 de 2,5 mil millones de parámetros (unos 5,0 GB), lo que es coherente, pero la model card indica "0.0 GB" de footprint total, un dato contradictorio.
+- No se documentan sesgos conocidos ni el proceso de alineación del modelo base.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/sigmanih/openbmb-MiniCPM5-2B-MLX-GGUF-F16
+- Repositorio Hugging Face: https://huggingface.co/sigmanih/openbmb-MiniCPM5-2B-MLX-GGUF-F16
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B-MLX
-- Repositorio de la herramienta Sigma Studio: https://github.com/Sigmanih/SigmaStudio
+- Repositorio Sigma Studio: https://github.com/Sigmanih/SigmaStudio
 - Perfil del autor en Hugging Face: https://huggingface.co/sigmanih
 - Licencia Apache-2.0 (referenciada en la model card): https://opensource.org/licenses/Apache-2.0

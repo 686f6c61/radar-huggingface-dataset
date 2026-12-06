@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v17 es un modelo multimodal de tipo image-text-to-text publicado por LTM-Lab, un laboratorio independiente que trabaja sobre la familia Qwen. Se trata de un fine-tuning del checkpoint v16 del mismo autor, que a su vez deriva de la arquitectura Qwen3.5. El modelo cuenta con 39.958.026.224 parametros (aproximadamente 40B) y un repositorio de 79,9 GB en formato safetensors, lo que sugiere pesos en precision bf16 o fp16.
+Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v17 es un modelo multimodal de tipo image-text-to-text publicado por LTM-Lab, derivado del checkpoint DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2 (Build2), que a su vez parte de la familia Qwen3.5/Qwen3.6. El autor lo presenta como una conversión del checkpoint original a una arquitectura de memoria episódica denominada V17 (`Qwen3_5V17ForConditionalGeneration`), manteniendo los pesos congelados y añadiendo código remoto de configuración y modelado.
 
-La propuesta del autor se centra en tres capacidades declaradas: memoria episodica persistente en un formato propio denominado FORMAT 8, procedimientos respaldados por evidencia y prediccion temporal de eventos en tiempo de inferencia. El modelo se presenta como una variante "uncensored" (sin alineamiento de rechazo) y "heretic", etiquetas que en la comunidad de fine-tuning indican la eliminacion deliberada de capas de rechazo y moderacion. La licencia declarada es Apache 2.0.
+El modelo conserva el backbone de 96 capas de DavidAU, del que 24 capas de atención completa alimentan las claves y valores de la memoria episódica, e incluye una cabeza MTP (multi-token prediction) heredada del checkpoint fuente. Con 39.958.026.224 parámetros en safetensors (aproximadamente 40B) y un repositorio de 79,9 GB en bfloat16, está pensado para despliegue en servidor con SGLang y una GPU de 96 GB.
 
-La relevancia de esta ficha es limitada pero conviene ser preciso: el modelo no tiene descargas ni likes en el momento de la consulta, la model card es extremadamente escueta (no documenta datos de entrenamiento, benchmarks ni composicion del dataset) y el pipeline declarado es image-text-to-text, por lo que hereda capacidades de vision del modelo base Qwen3.5. Cualquier evaluacion en produccion deberia hacerse con cautela y verificacion empirica propia.
+La propuesta diferencial no es tanto el ajuste fino (abliterated/uncensored, multi-stage tuning, 27 modos de razonamiento y 27 de instruct según los tags del autor) como la capa de memoria persistente: almacena eventos con posiciones de token y factores de estado recurrente, permite recuperarlos entre peticiones y reinicios mediante un volumen Docker, y añade mecanismos de "sueño" (replay en reposo), procedimientos reutilizables y pronóstico temporal de eventos. Es relevante para quienes investigan memoria de largo plazo en LLM y agentes con estado persistente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5; tag de libreria `qwen3_5`; requiere `trust_remote_code=True` |
-| Parametros totales | 39.958.026.224 (aproximadamente 40B) |
-| Parametros activos | no disponible (no se declara que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se publican GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido (atención completa + capas recurrentes/SSM) con memoria episódica V17; clase `Qwen3_5V17ForConditionalGeneration`, config `qwen_dense_v17_memory_config`; 96 capas, 24 de atención completa para memoria |
+| Parámetros totales | 39.958.026.224 (≈40B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 65.536 tokens en la configuración de servicio SGLang del autor |
+| Tipos de cuantización | Pesos publicados en bfloat16; el ejemplo de servicio usa KV cache en fp8_e4m3; no se documentan GGUF ni otras cuantizaciones de pesos |
+| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas según los tags de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 79,9 GB) |
+| Formato de pesos | safetensors (bfloat16), con código remoto Python (`configuration_qwen_dense_v17.py`, `modeling_qwen_dense_v17.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del checkpoint v16 del mismo autor, que a su vez se apoya en la arquitectura Qwen3.5. El pipeline declarado es image-text-to-text, lo que implica un encoder visual acoplado a un decoder de lenguaje, coherente con la familia Qwen multimodal. El uso de `AutoModelForImageTextToText` con `trust_remote_code=True` indica que el repositorio incluye codigo personalizado que debe ejecutarse para cargar el modelo, una practica habitual en checkpoints con modificaciones arquitectonicas o de tokenizer.
+El modelo parte del checkpoint Build2 de DavidAU, un transformer de 96 capas con mezcla de atención completa y capas recurrentes (el ejemplo de servicio configura `--linear-attn-backend triton` y `--mamba-ssm-dtype float32`, lo que apunta a componentes de tipo SSM/Mamba en las capas lineales). La conversión V17 no reentrena los pesos: los ficheros BF16 conservan los hashes del release anterior y el autor indica explícitamente que los pesos permanecen congelados. Lo que añade es una capa de memoria episódica: las 24 capas de atención completa producen keys y values que se almacenan como eventos junto con posiciones de token y, en las capas recurrentes, factores de estado; ante un nuevo prompt, las queries "votan" por eventos anteriores y el lector carga los spans KV seleccionados en la atención, pudiendo reinstaurar el estado recurrente de eventos recordados directamente.
 
-La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o preference tuning. El autor declara tres innovaciones a nivel de inferencia: memoria episodica persistente en FORMAT 8, procedimientos respaldados por evidencia y prediccion temporal de eventos. No se especifica si estas capacidades provienen de cambios en los pesos, de un formato de prompt estructurado o de codigo adicional en el repositorio; dado que el autor afirma que v17 "retiene los pesos, tokenizer y recursos" de v16, es plausible que parte de la funcionalidad resida en el codigo de carga y en convenciones de formato mas que en diferencias de pesos. Esta ambiguedad es un riesgo relevante para cualquier despliegue.
+Sobre el entrenamiento original (Build2 y sus predecesores) la información disponible es escasa: los tags mencionan multi-stage tuning, GAIN Training, Cold Fusion y fine-tuning con Unsloth sobre los datasets DavidAU/Polar-STRICT-Datasets y DavidAU/F451-STRICT-Datasets, además de un proceso de abliteration/heretic para eliminar rechazos. No se especifican número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. La cabeza MTP del checkpoint fuente se conserva y el despliegue de referencia usa decodificación especulativa EAGLE con 3 pasos y 4 tokens draft.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag `conversational`.
-- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text), heredado del modelo base Qwen3.5.
-- Memoria episodica persistente declarada en formato FORMAT 8, orientada a mantener estado entre interacciones.
-- Procedimientos respaldados por evidencia ("evidence-backed procedures") segun la model card.
-- Prediccion temporal de eventos ("event-time forecasting") en inferencia.
-- Fine-tuning "uncensored": se espera ausencia de rechazos ante peticiones que otros modelos alineados bloquearian.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; la memoria episodica sugiere uso en flujos con estado, pero no se detalla.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional multi-turno con 16 idiomas declarados (incluido español).
+- Modos de razonamiento e instruct: los tags del autor declaran 27 modos de razonamiento, 27 de instruct y 9 modos "Xhigh" de razonamiento, con etiquetas think para el modo de pensamiento.
+- Procesamiento image-text-to-text: pipeline declarado como multimodal, heredado del backbone de 96 capas con soporte de imagen.
+- Tool calling y function calling: el servicio de referencia activa `--tool-call-parser qwen3_coder` y `--reasoning-parser qwen3-thinking`.
+- Memoria episódica persistente: recuperación de observaciones por ID de evento, distinción entre ocurrencias con texto idéntico, reinstauración de estado recurrente y persistencia entre reinicios del servidor mediante volumen Docker.
+- Procedimientos reutilizables: cadenas confirmadas (p. ej. equipo → pieza de repuesto → ubicación) pueden convertirse en consultas reutilizables que requieren un ejemplo positivo independiente y un control negativo antes de activarse.
+- Pronóstico temporal de eventos: a partir de observaciones con marca de tiempo devuelve probabilidades del siguiente estado y cuantiles de espera restante, con registros de auditoría de predicciones y resultados.
+- Escritura creativa, ficción, roleplay y generación de código según los tags del autor (Coder AI Construct, creatividad multigénero).
+- Sin censura declarada (abliterated/uncensored): el modelo no aplica rechazos por defecto según la model card.
 
 ## Casos de uso
 
-- Asistentes conversacionales con memoria de sesion: la memoria episodica en FORMAT 8 permitiria mantener contexto de usuario entre turnos y sesiones, adecuado para tutoria o soporte tecnico de larga duracion, siempre que se valide el comportamiento real del formato.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios escaneados junto con instrucciones textuales, por ejemplo para extraccion de datos de facturas o tickets.
-- Prototipado de investigacion sobre memoria en LLM: util para experimentar con estados persistentes y comparar contra modelos sin memoria explicita, dado que el autor expone un formato concreto (FORMAT 8).
-- Generacion de contenido sin restricciones editoriales: el caracter "uncensored" lo hace atractivo para escritura creativa adulta o guiones con tematicas sensibles, en entornos controlados y con revision humana.
-- Forecasting de eventos en dominios acotados: la prediccion temporal declarada podria aplicarse a series de eventos estructurados (por ejemplo, calendarios de mantenimiento o incidencias), aunque sin benchmarks publicados la utilidad es especulativa.
-- Experimentacion con modelos de 40B en una sola GPU de 80 GB: al ser denso y de aproximadamente 40B, cabe en A100/H100 de 80 GB en bf16, lo que facilita investigación academica sin infraestructura multi-nodo.
-- Base para fine-tuning posterior: al estar en safetensors y licencia Apache 2.0, puede servir como punto de partida para adaptaciones con LoRA o QLoRA en dominios verticales.
+- Asistentes con memoria de largo plazo: el modelo puede recordar datos de sesiones anteriores (por ejemplo, un código de taquilla indicado semanas antes) porque los eventos se almacenan con ID propio y se recuperan por votación de queries, sobreviviendo a reinicios del servicio SGLang.
+- Agentes de atención al cliente multi-sesión: con 65.536 tokens de contexto y memoria episódica persistente, puede mantener el hilo de incidencias entre conversaciones distintas y distinguir correcciones del usuario sobre datos previos.
+- Automatización de almacén o inventario: los procedimientos reutilizables (equipo → repuesto → estantería) permiten construir consultas verificadas con control negativo antes de aplicarlas a nuevos sujetos, útil en asistentes de operaciones internas.
+- Mantenimiento predictivo con marcas de tiempo: el pronóstico de evento siguiente y los cuantiles de espera restante sirven para estimar cuándo ocurrirá la próxima transición de estado de un equipo a partir de observaciones históricas.
+- Análisis de documentos e imágenes: el pipeline image-text-to-text permite extraer información de capturas, diagramas o fotos y almacenarla como observaciones recuperables en la memoria episódica.
+- Generación de código en pipelines internos: con tool calling y el parser qwen3_coder, puede integrarse en flujos de CI/CD o en asistentes de desarrollo que consultan herramientas externas.
+- Escritura creativa y roleplay de largo aliento: la memoria de eventos evita perder detalles de personajes o tramas entre capítulos, y los modos creativos cubren múltiples géneros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas equivalentes, ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16: aproximadamente 80 GB solo para pesos (39,96B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica requiere GPU de 80 GB o superior, o sharding multi-GPU.
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 40 GB para pesos, viable en A100 80 GB con margen o en dos RTX 4090 de 24 GB con tensor parallelism.
-- VRAM estimada en cuantizacion 4 bits: aproximadamente 20-22 GB para pesos, potencialmente viable en una RTX 4090 de 24 GB, aunque no se publican GGUF oficiales y habria que generarlos.
-- GPU recomendadas: NVIDIA A100 80 GB, H100 80 GB, H200; en consumer, configuraciones multi-GPU con RTX 4090 o RTX 3090.
-- Cabe en consumer GPU: solo en cuantizacion agresiva (4 bits) y con limitaciones de contexto; no en bf16.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `trust_remote_code=True` es la via documentada. vLLM, llama.cpp, Ollama o TGI no estan confirmados por el autor; la presencia de `custom_code` puede complicar la integracion en servidores de inferencia estandar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos BF16 ocupan unos 79,9 GB, por lo que se necesita una GPU de 96 GB (el autor indica una configuración de partida para una GPU de 96 GB con `--mem-fraction-static 0.92`).
+- GPU recomendadas: H100 80 GB no es suficiente para los pesos completos en BF16 más caché; H200 141 GB, A100 80 GB (solo con cuantización, no documentada) o GPUs de 96 GB como la RTX PRO 6000 Blackwell. El autor no documenta configuraciones para GPUs de consumo.
+- GPU de consumo: no cabe en GPUs consumer de 24-48 GB en BF16 sin cuantización adicional, que no está documentada en la información disponible.
+- Opciones de despliegue: SGLang mediante la imagen Docker `lovewin10/sglang-v17` (con backend flashinfer para atención, triton para atención lineal y decodificación especulativa EAGLE); la librería declarada es transformers con código remoto, pero no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuración de referencia usa 2 slots de petición simultáneos (`--max-running-requests 2`), 16.384 tokens de prefill máximo y KV cache en fp8_e4m3 con `--max-mamba-cache-size 8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Memoria persistente | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LTM-Lab/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v17 | 39,96B | no disponible | image-text-to-text | Apache 2.0 | Fine-tuning comunitario, sin benchmarks ni descargas |
-| Qwen2.5-VL-32B (referencia de familia) | 32B | 128K (segun documentacion publica de Qwen) | image-text-to-text | Apache 2.0 | Modelo oficial de Alibaba, con benchmarks publicados |
-| Qwen2.5-32B-Instruct | 32B | 128K (segun documentacion publica de Qwen) | texto | Apache 2.0 | Alternativa solo texto, ampliamente validada |
-| Llama 3.3 70B Instruct | 70B | 128K (segun documentacion publica de Meta) | texto | Llama Community License | Mayor tamano y ecosistema maduro; licencia no Apache |
+| Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v17 | ≈40B (39.958.026.224) | 65.536 tokens (config. de servicio) | Sí, episódica V17 con store en disco | Apache 2.0 | Hugging Face, 94 descargas |
+| LTM-Lab/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v16 (predecesor) | ≈40B | No disponible | No documentada | Apache 2.0 | Hugging Face |
+| DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2 (fuente) | ≈40B | No disponible | No | No disponible en la información | Hugging Face |
 
-La comparacion con Qwen2.5-VL-32B y Qwen2.5-32B-Instruct se ofrece como referencia de categoria (modelos multimodales o densos de 30-40B con licencia permisiva), no como equivalencia directa: el modelo de LTM-Lab no publica resultados que permitan situarlo frente a ellos. El modelo base declarado es v16 del mismo autor, no un checkpoint oficial de Qwen.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a parámetros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay MMLU, HumanEval, GSM8K ni evaluaciones multimodales publicadas; el rendimiento real es desconocido.
-- Model card minima: no se documentan datos de entrenamiento, tokens, composicion del dataset ni proceso de alineamiento.
-- Etiqueta "uncensored": implica ausencia deliberada de rechazos, con riesgo elevado de generar contenido danino, ilegal o sexualmente explicito; requiere moderacion externa en cualquier despliegue publico.
-- `trust_remote_code=True`: ejecutar codigo del repositorio supone un riesgo de seguridad; conviene auditar el codigo antes de cargarlo en entornos de produccion.
-- Ambiguedad sobre la memoria episodica: no se especifica si FORMAT 8 es un formato de prompt, un estado serializado o una modificacion de pesos; su comportamiento puede no ser reproducible fuera del codigo del autor.
-- Idiomas no declarados: no se puede asumir calidad en castellano ni en otros idiomas sin evaluacion propia.
-- Contexto no declarado: se desconoce la ventana maxima; planificar despliegues con contexto largo es arriesgado sin verificacion.
-- Cero descargas y cero likes: sin validacion de la comunidad, mayor probabilidad de errores no detectados en pesos o tokenizer.
-- Licencia Apache 2.0 declarada, pero el modelo deriva de Qwen3.5: conviene verificar que los terminos del modelo base sean compatibles con la relicencia declarada antes de uso comercial.
-- Riesgo de alucinacion: inherente a los LLM; la falta de evaluacion agrava la incertidumbre, especialmente en las funciones de forecasting.
+- Modelo sin censura (abliterated/heretic): no aplica rechazos por defecto, lo que implica riesgo de generar contenido dañino, ilegal o sesgado; requiere filtros y moderación externos en producción.
+- Riesgo de alucinación no evaluado: no hay benchmarks publicados que cuantifiquen fiabilidad factual ni razonamiento.
+- La memoria episódica depende de la imagen Docker propietaria `lovewin10/sglang-v17` y de código remoto con `--trust-remote-code`; auditar ambos antes de desplegar en entornos sensibles.
+- El store de memoria persiste en un volumen Docker; su formato (FORMAT 8) y su gestión no están documentados en detalle, lo que complica la portabilidad y el borrado selectivo de datos.
+- Contexto de servicio limitado a 65.536 tokens y 2 peticiones concurrentes en la configuración de referencia, lo que restringe el throughput en producción.
+- No se documentan cuantizaciones de pesos (GGUF, AWQ, GPTQ), por lo que el despliegue queda ligado a GPUs de 96 GB o superiores.
+- La model card está parcialmente en chino tradicional y los detalles de entrenamiento (tokens, datasets, RLHF/DPO) son escasos; la procedencia de los datos de ajuste (Polar-STRICT y F451-STRICT) no está auditada en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la cadena de modelos base (Qwen y ajustes de DavidAU) debería verificarse por si impone condiciones adicionales.
+- Solo 94 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v17
-- Checkpoint base v16: https://huggingface.co/LTM-Lab/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v16
-- Revision concreta de v16 referenciada en la model card: https://huggingface.co/LTM-Lab/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v16/tree/4155a2c99189810bfeaf306e67415f2dcd21d3fb
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Checkpoint fuente fijado (v16): https://huggingface.co/LTM-Lab/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v16/tree/4155a2c99189810bfeaf306e67415f2dcd21d3fb
+- Modelo base original de DavidAU: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2
+- Imagen Docker SGLang V17: https://hub.docker.com/r/lovewin10/sglang-v17

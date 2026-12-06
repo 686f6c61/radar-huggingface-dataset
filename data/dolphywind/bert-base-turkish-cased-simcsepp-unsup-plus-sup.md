@@ -2,90 +2,119 @@
 
 ## Resumen
 
-`DolphyWind/bert-base-turkish-cased-simcsepp-unsup-plus-sup` es un modelo de representaciones de frases (sentence embeddings) para turco, construido sobre el encoder `bert-base-turkish-cased` y afinado con la metodología SimCSE++ en su variante combinada no supervisada y supervisada. Lo publica el usuario DolphyWind en Hugging Face bajo licencia MIT, con un total de 110.617.344 parámetros y un peso de repositorio de 0,4 GB en formato safetensors.
+bert-base-turkish-cased-simcsepp-unsup-plus-sup es un modelo de embeddings de frases para turco desarrollado por DolphyWind. Parte del checkpoint dbmdz/bert-base-turkish-cased y se entrena en dos fases: una primera fase de aprendizaje contrastivo no supervisado de estilo SimCSE++ (sin el termino de aprendizaje contrastivo por dimensiones, DCL) sobre un millon de frases del corpus web DolphyWind/vngrs-web-corpus-sentences, seguida de una fase supervisada SimCSE sobre el conjunto de pares NLI emrecan/nli_tr_for_simcse usando CachedMultipleNegativesRankingLoss con negativos duros.
 
-El problema que aborda es la obtención de embeddings semánticos de calidad para turco, un idioma con menos recursos que el inglés en el ecosistema de modelos de recuperación y similitud semántica. Estos vectores se emplean en búsqueda semántica, clustering de documentos, deduplicación y sistemas de recuperación aumentada (RAG) sobre corpus en turco.
+El modelo resuelve el problema de la similitud semantica de frases en turco, un idioma con relativamente pocos recursos de embeddings de calidad. Proyecta cada frase a un vector de 768 dimensiones mediante mean pooling, lo que permite usarlo en busqueda semantica, deduplicacion de textos, clustering y sistemas de recuperacion aumentada por generacion (RAG) en turco.
 
-La relevancia es acotada: se trata de una publicación reciente (creada el 27 de noviembre de 2026 según los metadatos) sin descargas ni likes registrados, sin model card sustantiva (el README solo declara la licencia) y sin pipeline declarado en Hugging Face. La información técnica disponible se limita a los metadatos del repositorio y a la convención de nombres del modelo.
+Con 110,6 millones de parametros, es un modelo BERT base compacto, adecuado para despliegue en CPU y GPU de consumo. Su relevancia actual radica en que supera en media (Spearman 71,39 y Pearson 72,93) a alternativas turcas mas grandes como turkish-e5-large o modernbert-tr-embed en el conjunto de benchmarks que reporta el autor, manteniendo un coste de inferencia mucho menor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder bidireccional), base turca con casing; afinado con SimCSE++ |
+| Arquitectura | Transformer encoder BERT (base), mean pooling para embeddings de frase |
 | Parametros totales | 110.617.344 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base `bert-base-turkish-cased` usa 512 tokens, pero no se confirma en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | turco (inferido del nombre del modelo base; no declarado en la model card) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (limitada por BERT base, tipicamente 512 tokens; no confirmado en la informacion) |
+| Tipos de cuantizacion | no disponible (formato safetensors; compatible con cuantizacion via herramientas externas) |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Dimension del embedding | 768 |
+| Libreria | sentence-transformers |
+| Tamano del repo | 0,9 GB |
+| Descargas | 98 |
+| Fecha de creacion | 2026-11-27 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer encoder tipo BERT en su configuración base (12 capas, dimensión oculta 768, 12 cabezas de atención, ~110 M de parámetros), heredada de `bert-base-turkish-cased`. Sobre ese encoder se aplica el procedimiento SimCSE++ en modo combinado: la parte no supervisada emplea pares positivos generados por dropout y la parte supervisada utiliza pares de oraciones etiquetadas como equivalentes. El resultado es un encoder que produce un vector de frase por oración, típicamente mediante pooling sobre el token `[CLS]` o promedio de estados ocultos (el método exacto de pooling no se especifica en la información disponible).
+El modelo se construye sobre dbmdz/bert-base-turkish-cased, un encoder transformer BERT base con vocabulario en turco con distincion de mayusculas. Sobre ese backbone se aplica mean pooling para obtener un vector de 768 dimensiones por frase. El entrenamiento sigue dos etapas. La primera es un aprendizaje contrastivo no supervisado de estilo SimCSE++ sobre un subconjunto de un millon de frases del corpus web DolphyWind/vngrs-web-corpus-sentences; el autor indica explicitamente que omite el termino de aprendizaje contrastivo por dimensiones (DCL) presente en SimCSE++ original. La segunda etapa es SimCSE supervisado sobre emrecan/nli_tr_for_simcse, empleando la funcion de perdida CachedMultipleNegativesRankingLoss y utilizando el campo hard_neg del dataset como negativo duro.
 
-No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del corpus turco utilizado, la proporción de pares supervisados frente a no supervisados ni si se aplicaron etapas de contrastive learning adicionales, hard negatives o destilación. Tampoco se documentan hiperparámetros (temperatura, tamaño de lote, épocas) ni innovaciones técnicas más allá de la propia receta SimCSE++. La model card publicada no aporta ninguna de estas cifras.
+La innovacion principal es la combinacion de preentrenamiento contrastivo no supervisado a escala web con ajuste fino supervisado sobre pares NLI, una receta que en la practica mejora la calidad de los embeddings frente a entrenar solo con NLI o solo con datos no supervisados. No se documentan tecnicas de decodificacion especulativa ni atencion lineal; se trata de un BERT estandar con pooling.
 
 ## Capacidades
 
-- Generación de embeddings de frase y de pasaje para turco, aptos para similitud semántica y recuperación densa.
-- Codificación de oraciones individuales o pares (clasificación de pares, NLI) mediante la cabeza del encoder BERT.
-- Similitud semántica entre textos turcos (STS), útil para ranking y deduplicación.
-- Búsqueda semántica sobre corpus turcos mediante índices vectoriales (FAISS, Qdrant, pgvector).
-- Clustering y agrupación temática de documentos en turco.
-- No soporta generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento explícito: es un encoder, no un modelo generativo.
-- Capacidades multilingües: no disponibles; el modelo está orientado a turco y no se declara soporte para otros idiomas.
+- Generacion de embeddings de frases en turco de 768 dimensiones para similitud semantica.
+- Similitud y busqueda semantica entre frases y documentos cortos.
+- Deduplicacion y clustering de textos en turco.
+- Recuperacion densa para pipelines de RAG en turco.
+- Extraccion de caracteristicas (feature-extraction) y uso como encoder en tareas posteriores.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso; es un modelo de embeddings, no generativo.
+- Capacidades multilingues limitadas al turco; no se documentan otros idiomas.
+- No dispone de vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Búsqueda semántica en turco: indexar un corpus de documentos turcos con los embeddings del modelo y recuperar los pasajes más similares a una consulta mediante similitud coseno; adecuado por su naturaleza de encoder denso y su tamaño manejable (0,4 GB).
-- RAG sobre documentación en turco: usar el modelo como recuperador en un pipeline de generación aumentada, combinándolo con un LLM generativo que redacte la respuesta a partir de los pasajes recuperados.
-- Deduplicación de registros: calcular la similitud entre pares de entradas de una base de datos turca y marcar como duplicados los pares por encima de un umbral, aprovechando la naturaleza simétrica de los embeddings SimCSE.
-- Clustering de tickets de soporte: agrupar consultas de clientes en turco por temática para priorizar incidencias y detectar patrones recurrentes.
-- Moderación y clasificación de contenido: usar los embeddings como características de entrada para un clasificador ligero (regresión logística, SVM) entrenado con etiquetas propias.
-- Evaluación de calidad de traducción o paráfrasis: medir la similitud semántica entre una frase original en turco y su paráfrasis o traducción para detectar desviaciones de significado.
-- Sistemas de recomendación de contenido textual: representar artículos o publicaciones en turco y recomendar elementos cercanos en el espacio vectorial.
+- Busqueda semantica en turco: indexar un corpus de documentos turcos con embeddings de 768 dimensiones y recuperar por similitud coseno; adecuado por su buena correlacion en los benchmarks turcos reportados.
+- RAG sobre documentacion en turco: usar el modelo como retriever denso para recuperar fragmentos relevantes antes de pasarlos a un LLM generativo, aprovechando su bajo coste de inferencia.
+- Deduplicacion de contenidos web: agrupar frases o parrafos casi identicos del corpus vngrs-web-corpus-sentences o de crawls propios mediante clustering sobre los embeddings.
+- Moderacion y filtrado de texto: comparar mensajes entrantes con patrones conocidos para detectar duplicados o contenido similar en plataformas turcoparlantes.
+- Clasificacion y agrupamiento de tickets de soporte: generar embeddings de las consultas de usuarios y agruparlas por tematica para enrutamiento automatico.
+- Sistemas de recomendacion de contenido: calcular similitud entre descripciones de articulos, noticias o productos en turco para sugerir items relacionados.
+- Evaluacion de parafrasis y similitud textual: uso como componente en pipelines de control de calidad de traducciones o resumenes en turco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor (correlacion entre similitud coseno y la puntuacion de referencia, x100). Mejor puntuacion en negrita, segunda mejor subrayada por columna.
+
+Spearman (coseno):
+
+| Modelo | STS-B | NLI-TR | CxC | SICK-R | STR-2022 | Media |
+|---|---|---|---|---|---|---|
+| DolphyWind/bert-base-turkish-cased-simcse | 83,92 | 49,88 | 67,25 | 76,07 | 79,82 | 71,39 |
+| emrecan/bert-base-turkish-cased-mean-nli-stsb-tr | 86,05 | 47,43 | 66,95 | 75,55 | 77,06 | 70,61 |
+| ytu-ce-cosmos/modernbert-tr-embed | 80,24 | 48,72 | 67,82 | 75,21 | 75,65 | 69,53 |
+| trmteb/turkish-embedding-model-fine-tuned | 81,71 | 50,76 | 65,74 | 73,93 | 71,65 | 68,76 |
+| ytu-ce-cosmos/turkish-e5-large | 83,19 | 39,02 | 66,85 | 75,44 | 76,00 | 68,10 |
+
+Pearson (coseno):
+
+| Modelo | STS-B | NLI-TR | CxC | SICK-R | STR-2022 | Media |
+|---|---|---|---|---|---|---|
+| DolphyWind/bert-base-turkish-cased-simcse | 84,31 | 50,23 | 69,10 | 80,77 | 80,23 | 72,93 |
+| emrecan/bert-base-turkish-cased-mean-nli-stsb-tr | 86,05 | 47,66 | 68,83 | 80,70 | 77,83 | 72,21 |
+| ytu-ce-cosmos/modernbert-tr-embed | 79,67 | 47,98 | 68,86 | 79,98 | 76,52 | 70,60 |
+| trmteb/turkish-embedding-model-fine-tuned | 81,01 | 50,20 | 67,08 | 78,69 | 71,83 | 69,76 |
+| ytu-ce-cosmos/turkish-e5-large | 82,98 | 39,61 | 68,35 | 79,48 | 77,47 | 69,58 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB para los pesos (110,6 M de parámetros × 4 bytes), más overhead de activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- En fp16/bf16: alrededor de 0,22 GB de pesos; ejecutable en GPUs integradas o incluso en CPU con latencia aceptable para lotes pequeños.
-- GPU recomendadas: no requiere GPU de gama alta; una RTX 3060, RTX 4090, T4, L4 o A10 son suficientes. Para grandes volúmenes de indexación, una A100 o H100 mejora el throughput por batch.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: `sentence-transformers` (carga directa del checkpoint), `transformers` con `AutoModel`, `text-embeddings-inference` (TEI) para servir embeddings, y exportación a ONNX para inferencia optimizada. No se documentan pesos GGUF, por lo que llama.cpp/Ollama no son aplicables sin conversión previa.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para pesos (110,6 M de parametros); con activaciones y overhead, alrededor de 1-2 GB.
+- En fp16: aproximadamente 0,22 GB para pesos; en int8 alrededor de 0,11 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, L4, RTX 3060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference, Hugging Face Inference Endpoints, ONNX Runtime y servidores de embeddings compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DolphyWind/bert-base-turkish-cased-simcsepp-unsup-plus-sup | 110,6 M | no disponible | Turco | MIT | Hugging Face, 0 descargas |
-| dbmdz/bert-base-turkish-cased | ~110 M | 512 tokens | Turco | MIT | Hugging Face, ampliamente usado |
-| emrecan/bert-base-turkish-cased-mean-nli-stsb-tr | ~110 M | 512 tokens | Turco | no disponible | Hugging Face |
-| intfloat/multilingual-e5-base | ~278 M | 512 tokens | Multilingüe (incluye turco) | MIT | Hugging Face, muy usado |
-
-La comparación se basa en la categoría (encoders de frase para turco) y no en mediciones de rendimiento, ya que no hay benchmarks publicados para este checkpoint. Frente a `bert-base-turkish-cased`, este modelo añade el afinado SimCSE++ para embeddings de frase; frente a `multilingual-e5-base`, ofrece un tamaño menor y especialización en turco a costa de perder cobertura multilingüe.
+| Modelo | Parametros | Contexto | Media Spearman | Media Pearson | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DolphyWind/bert-base-turkish-cased-simcse | 110,6 M | no disponible | 71,39 | 72,93 | MIT | Hugging Face |
+| emrecan/bert-base-turkish-cased-mean-nli-stsb-tr | BERT base (no confirmado) | no disponible | 70,61 | 72,21 | no disponible | Hugging Face |
+| ytu-ce-cosmos/modernbert-tr-embed | no disponible | no disponible | 69,53 | 70,60 | no disponible | Hugging Face |
+| ytu-ce-cosmos/turkish-e5-large | no disponible (large) | no disponible | 68,10 | 69,58 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: solo se declara la licencia MIT, sin documentación de entrenamiento, datos, hiperparámetros ni evaluación.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en STS turco ni en tareas de recuperación.
-- Cero descargas y cero likes en el momento de la consulta: modelo sin validación por parte de la comunidad.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de género, etnia, religión o políticos en los embeddings.
-- Riesgo de alucinación no aplica en sentido estricto (no genera texto), pero los embeddings pueden producir similitudes espurias en dominios fuera de distribución.
-- Limitación de idioma: orientado a turco; su uso con otros idiomas no está validado y probablemente degrade el rendimiento.
-- Limitación de contexto: heredada del BERT base (512 tokens), aunque no se confirma en la información proporcionada; los textos más largos requieren truncamiento o segmentación.
-- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las licencias del modelo base y de los datos de entrenamiento, que no se detallan.
-- Para producción: al no haber evaluación ni mantenimiento documentado, se recomienda validar el modelo contra un conjunto propio antes de desplegarlo.
+- Entrenado exclusivamente para turco; su rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- Al ser un modelo de embeddings, puede reflejar sesgos presentes en el corpus web vngrs-web-corpus-sentences y en el conjunto NLI de entrenamiento.
+- No es un modelo generativo: no produce texto y no debe usarse para tareas de generacion o razonamiento.
+- La longitud maxima de secuencia no se documenta en la informacion; conviene verificar el limite del tokenizer (tipicamente 512 para BERT base) antes de procesar documentos largos.
+- Las puntuaciones de benchmarks son las reportadas por el autor; no se han verificado de forma independiente.
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento si se requiere un analisis legal exhaustivo.
+- El numero de descargas (98) y likes (1) es bajo, lo que sugiere poca validacion por parte de la comunidad.
+- El modelo se creo en 2026-11-27 segun los metadatos; verificar la fecha real antes de asumir estabilidad o mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DolphyWind/bert-base-turkish-cased-simcsepp-unsup-plus-sup
-- Modelo base (referencia por nombre): https://huggingface.co/dbmdz/bert-base-turkish-cased
-- Paper de SimCSE (referencia metodológica): https://arxiv.org/abs/2104.08821
-- Librería sentence-transformers: https://www.sbert.net/
+- Modelo en Hugging Face: https://huggingface.co/DolphyWind/bert-base-turkish-cased-simcsepp-unsup-plus-sup
+- Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
+- Dataset no supervisado: https://huggingface.co/datasets/DolphyWind/vngrs-web-corpus-sentences
+- Dataset supervisado: https://huggingface.co/datasets/emrecan/nli_tr_for_simcse
+- Dataset de evaluacion STS-B turco: https://huggingface.co/datasets/emrecan/stsb-mt-turkish
+- Dataset de evaluacion NLI-TR: https://huggingface.co/datasets/emrecan/all-nli-tr
+- Dataset de evaluacion CxC: https://huggingface.co/datasets/DolphyWind/cxc-sts-mt-turkish
+- Dataset de evaluacion SICK-R: https://huggingface.co/datasets/DolphyWind/sickr-sts-mt-turkish

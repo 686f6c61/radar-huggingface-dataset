@@ -2,50 +2,51 @@
 
 ## Resumen
 
-IndoRoberta-emotion-6class-id es un modelo de clasificación de texto publicado en Hugging Face por el usuario Mapzoll. Por su identificador y su arquitectura, se trata de un fine-tuning de IndoBERT/IndoRoberta, la familia de modelos RoBERTa adaptada al indonesio, orientado a una tarea de clasificación de emociones en seis clases. El nombre del repositorio sugiere que el modelo asigna a cada texto una de seis categorías emocionales, aunque la model card no documenta explícitamente qué emociones concretas se cubren.
+`Mapzoll/indoroberta-emotion-6class-id` es un modelo encoder-only de tipo RoBERTa afinado para clasificación de emociones en indonesio (`id`) con seis clases: `anger`, `fear`, `happy`, `love`, `neutral` y `sadness`. Lo desarrolla Muhammad Alfian Pratama (usuario Mapzoll) y parte del checkpoint base `flax-community/indonesian-roberta-base`, sobre el que se ha realizado un ajuste supervisado de clasificación de secuencias.
 
-El modelo tiene 124.650.246 parámetros, un tamaño coherente con la arquitectura RoBERTa-base (~125 M), y se distribuye en formato safetensors con un tamaño de repositorio de 0,5 GB. Está etiquetado con `transformers`, `roberta`, `text-classification` y `text-embeddings-inference`, lo que indica compatibilidad con el ecosistema estándar de Hugging Face y con soluciones de despliegue de embeddings y clasificación.
+El modelo resuelve una tarea concreta de procesamiento de lenguaje natural: asignar una de seis etiquetas emocionales a un texto corto en indonesio, típicamente publicaciones en redes sociales, reseñas de aplicaciones o comentarios de clientes. Con 124.650.246 parámetros totales y pesos en safetensors, es un modelo compacto que cabe en una sola GPU de consumo y puede servirse con latencia baja en pipelines de análisis de opinión.
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: cuenta con cero descargas y cero likes, la model card es la plantilla autogenerada sin información sustantiva, y no se declaran licencia, idiomas, datos de entrenamiento ni resultados de evaluación. Debe considerarse un modelo experimental o de uso interno cuyo comportamiento real solo puede verificarse mediante pruebas propias.
+Su relevancia práctica radica en que el indonesio es un idioma con recursos limitados en modelos afectivos, y este checkpoint ofrece una licencia CC0 1.0 (dominio público) que elimina fricciones para uso comercial. No obstante, la model card advierte de que no debe emplearse para decisiones clínicas, psicológicas o legales sin revisión humana, y que el rendimiento cae con texto no indonesio sin traducción previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (transformer encoder, familia IndoRoberta) |
+| Arquitectura | Transformer encoder-only (RoBERTa) |
 | Parametros totales | 124.650.246 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (RoBERTa base admite típicamente 512 tokens, no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | no disponible (por el identificador, presumiblemente indonesio; no confirmado) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 512 tokens (max_length=512) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | indonesio (`id`) |
+| Licencia | CC0 1.0 Universal (dominio publico) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer encoder de tipo RoBERTa con aproximadamente 125 millones de parámetros, la configuración base estándar de la familia. El tag `arxiv:1910.09700` presente en el repositorio remite al artículo de RoBERTa (Liu et al., 2019), lo que confirma la base arquitectónica. Al tratarse de un modelo de clasificación, la cabeza de lenguaje enmascarado se sustituye por una cabeza lineal de clasificación con seis salidas.
+El modelo es un encoder-only Transformer basado en la arquitectura RoBERTa, concretamente afinado desde `flax-community/indonesian-roberta-base`. La cabeza de clasificación produce seis logits, uno por cada clase emocional (`anger`, `fear`, `happy`, `love`, `neutral`, `sadness`), y se entrena con pérdida de entropía cruzada sobre textos etiquetados en indonesio.
 
-No hay información publicada sobre el proceso de entrenamiento: ni el dataset utilizado, ni el número de tokens, ni si hubo ajuste fino supervisado con anotaciones humanas, ni hiperparámetros, ni técnica de regularización. Tampoco se documenta el modelo base exacto del que parte el fine-tuning (si es IndoBERT, IndoRoberta o una variante concreta). Toda esta información figura como "[More Information Needed]" en la model card.
+La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un modelo de clasificación). Sí menciona que el ajuste se realizó sobre datasets de emociones en indonesio, incluyendo publicaciones en redes sociales, feedback de clientes y reseñas de aplicaciones traducidas. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal, ya que no aplican a un encoder de clasificación.
 
 ## Capacidades
 
-- Clasificación de texto en seis clases de emoción (categorías concretas no documentadas).
-- Inferencia de tipo encoder-only: produce logits por clase, no genera texto libre.
-- Compatible con la pipeline `text-classification` de `transformers`.
-- Compatible con Text Embeddings Inference (TEI) según los tags del repositorio, lo que permite servirlo como servicio HTTP de clasificación.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
-- Capacidades multilingües: no documentadas; el identificador sugiere uso principal en indonesio.
+- Clasificación de texto en seis emociones: `anger`, `fear`, `happy`, `love`, `neutral`, `sadness`.
+- Procesamiento de textos cortos y medianos en indonesio (publicaciones, reseñas, comentarios).
+- Salida probabilística por clase, lo que permite umbrales de confianza y análisis de distribución emocional.
+- Integración con la librería `transformers` mediante `pipeline("text-classification")` o `AutoModelForSequenceClassification`.
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe limitada al indonesio; no se declaran otros idiomas en la model card.
 - No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Análisis de sentimiento y emoción en redes sociales en indonesio: clasificar tuits o comentarios en seis categorías emocionales para monitorización de marca, siempre que se valide previamente la calidad del modelo con un conjunto propio.
-- Moderación de comunidades: detectar emociones negativas o de frustración en foros y chats para priorizar la intervención de moderadores.
-- Enrutamiento de tickets de soporte: etiquetar automáticamente la carga emocional de una consulta para derivarla a agentes especializados o a colas prioritarias.
-- Investigación en psicolingüística: anotación a escala de corpus en indonesio para estudios de emoción, con revisión humana posterior dada la ausencia de métricas publicadas.
-- Enriquecimiento de datasets: generar etiquetas emocionales preliminares que luego se corrigen manualmente, reduciendo el coste de anotación.
-- Filtrado de reseñas de producto: clasificar opiniones de usuarios en comercio electrónico para agregar estadísticas de emoción por producto.
-- Prototipado rápido: al ser un modelo de 125 M en safetensors, se puede cargar en CPU o en una GPU modesta para validar una idea antes de invertir en un modelo mayor.
+- Triaje de atención al cliente: clasificar tickets o mensajes entrantes en indonesio por emoción para priorizar casos de `anger` o `fear` y derivarlos a agentes humanos con mayor urgencia.
+- Análisis de reseñas de aplicaciones: procesar reseñas de Google Play o App Store en indonesio y agregar la distribución emocional por versión, país o segmento de usuarios, tal como plantea el repositorio del autor.
+- Monitorización de redes sociales: detectar picos de emociones negativas (`anger`, `sadness`) en menciones a una marca o producto para activar alertas tempranas.
+- Enriquecimiento de pipelines analíticos: combinar la etiqueta emocional con extracción de palabras clave (TF-IDF) y resumen mediante LLM, como sugiere la model card para análisis multi-etapa.
+- Investigación en computación afectiva: obtener etiquetas emocionales a escala sobre corpus indonesios para estudios lingüísticos o sociológicos, dado que la licencia CC0 facilita la reutilización.
+- Filtrado de contenido y moderación asistida: señalar comentarios con alta probabilidad de `anger` para revisión humana, nunca como decisión automática final.
+- Segmentación de feedback de producto: agrupar comentarios de usuarios por emoción para que equipos de producto prioricen mejoras según el sentimiento dominante.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en fp32: aproximadamente 0,5 GB de pesos, más overhead de activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- VRAM en fp16/bf16: alrededor de 0,25 GB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada; también funciona en CPU con latencias de milisegundos por lote pequeño.
-- Cabe en GPU consumer: sí, en todas las GPU con al menos 2 GB de VRAM, e incluso en iGPU y CPU.
-- Opciones de despliegue: `transformers` (pipeline de text-classification), Text Embeddings Inference (TEI), y exportación a ONNX para inferencia optimizada. No se documenta soporte específico para vLLM ni llama.cpp (este último no aplica a encoders de clasificación).
-- Latencia y throughput: no disponibles; para un encoder de 125 M se espera un throughput alto en GPU (miles de secuencias cortas por segundo en batch), pero no hay cifras publicadas.
+- VRAM estimada para inferencia en FP32: aproximadamente 500 MB para los pesos (124,6 M de parámetros × 4 bytes) más overhead de activaciones y tokenizador; en la práctica, menos de 1 GB.
+- VRAM estimada en FP16/BF16: alrededor de 250 MB para los pesos, más overhead; cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son más que suficientes. También funciona en CPU para lotes pequeños.
+- Cabe en GPU de consumo: sí, en todas las GPU modernas e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: `transformers` (pipeline o AutoModel), Text Embeddings Inference (tag declarado), endpoints compatibles, y exportación a ONNX no documentada pero viable por ser un encoder estándar.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por muestra en GPU y throughput alto en batching, aunque no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mapzoll/indoroberta-emotion-6class-id | 124,65 M | no disponible | Clasificación de emociones (6 clases) | no disponible | Hugging Face, 0 descargas |
-| IndoBERT base (indolem/indobert-base-uncased) | ~124 M | 512 tokens | Modelo base indonesio | MIT/Apache (según variante) | Hugging Face, ampliamente usado |
-| XLM-RoBERTa base | ~278 M | 512 tokens | Modelo base multilingüe | MIT | Hugging Face, ampliamente usado |
-| w11wo/indonesian-roberta-base-sentiment-classifier | ~124 M | 512 tokens | Análisis de sentimiento (3 clases) | no verificada | Hugging Face, con descargas |
+| Mapzoll/indoroberta-emotion-6class-id | 124,6 M | no disponible (ejemplo trunca a 512) | Clasificacion de emociones (6 clases) en indonesio | CC0 1.0 | Hugging Face |
+| flax-community/indonesian-roberta-base | no disponible en la informacion | no disponible | Modelo base indonesio (MLM) | no disponible en la informacion | Hugging Face |
+| Modelos de emocion en indonesio comparables | no disponible | no disponible | Clasificacion de emociones | no disponible | no disponible |
 
-La comparación es orientativa: los modelos base no realizan la misma tarea, y no hay métricas del modelo evaluado que permitan una comparación cuantitativa. La ventaja principal del modelo frente a alternativas es su tamaño reducido y su especialización declarada; la desventaja es la ausencia total de documentación y validación.
+No se dispone de datos de benchmarks ni de modelos alternativos directamente comparables en la información proporcionada; la comparativa se limita al checkpoint base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla autogenerada: no hay información sobre datos, sesgos, métricas ni uso previsto.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; en la práctica, esto bloquea su adopción en producción sin aclaración del autor.
-- No se han publicado resultados de evaluación, por lo que no hay evidencia de que el modelo clasifique correctamente las seis emociones.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas y sobreconfiadas en textos fuera de dominio.
-- El modelo está entrenado presumiblemente en indonesio; su rendimiento en castellano u otros idiomas es desconocido y probablemente deficiente.
-- Con cero descargas y cero likes, no hay evidencia de uso comunitario ni de validación independiente.
-- La fecha de creación indicada (2026-11-19) es futura respecto a la fecha habitual de consulta, lo que sugiere un posible error en los metadatos del repositorio.
-- No se especifica el modelo base exacto, lo que dificulta reproducir el entrenamiento o evaluar su procedencia.
+- No apto para decisiones clínicas, psicológicas, legales ni moderación automática sin revisión humana, según la propia model card.
+- El sarcasmo, la ironía y la jerga regional indonesia pueden clasificarse erróneamente.
+- En pipelines de traducción (translate-test), la traducción literal de modismos provoca deriva emocional y propagación de errores.
+- Sesgo de dataset: las predicciones reflejan los patrones lingüísticos y la distribución de clases de los datasets de emociones en indonesio usados en el ajuste.
+- Texto no indonesio sin traducción previa degrada significativamente la precisión.
+- Las predicciones deben tratarse como indicadores probabilísticos, no como verdad absoluta, especialmente en textos cortos o ambiguos.
+- Licencia CC0 1.0: permite uso comercial y modificación sin restricciones, pero conviene verificar la licencia del checkpoint base y de los datasets de entrenamiento por posibles obligaciones heredadas.
+- No se documentan límites de contexto oficiales; el ejemplo de uso trunca a 512 tokens, por lo que textos más largos pueden perder información.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mapzoll/indoroberta-emotion-6class-id
-- Paper de RoBERTa (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- Documentación de la pipeline text-classification: https://huggingface.co/docs/transformers/main/en/tasks/sequence_classification
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Modelo en Hugging Face: https://huggingface.co/Mapzoll/indoroberta-emotion-6class-id
+- Repositorio del autor: https://github.com/Mapzoll/NLP-App-Review-Emotion-Sentiment-Analytics
+- Checkpoint base: https://huggingface.co/flax-community/indonesian-roberta-base

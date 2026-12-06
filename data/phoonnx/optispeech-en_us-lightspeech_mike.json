@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 99,
+  "downloads_30d": 102,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -43,5 +43,31 @@
   "renamed_to": "Phoonnx/optispeech-en_us-lightspeech_mike-espeak",
   "renamed_at": "2026-11-17T04:00:23.423Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OptiSpeech - a Phoonnx Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/Phoonnx/optispeech",
+      "snippet": "Phoonnx/optispeech-en_us-lightspeech_emily-espeak Text-to-Speech•Updated12 days ago• 94 Note English (en-US) model by …"
+    },
+    {
+      "title": "phoonnx/docs/optispeech.md at dev · TigreGotico/phoonnx",
+      "url": "https://github.com/TigreGotico/phoonnx/blob/dev/docs/optispeech.md",
+      "snippet": "OptiSpeech is a non-autoregressive, FastSpeech2-style TTS: an acoustic model with explicit duration / pitch / energy prediction and …"
+    },
+    {
+      "title": "Phoonnx / optispeech-en_us-lightspeech_mike-espeak",
+      "url": "https://pirateface.co/Phoonnx/optispeech-en_us-lightspeech_mike-espeak",
+      "snippet": "optispeech-en_us-lightspeech_mike-espeak A OptiSpeech model by mush42, from mush42/optispeech/onnx/lightspeech/en-us, …"
+    },
+    {
+      "title": "OptiSpeech: Lightweight End-to-End text-to-speech model",
+      "url": "https://github.com/mush42/optispeech",
+      "snippet": "OptiSpeech provides interchangeable types of backbones for the model's encoder and decoder, you can choose the backbone …"
+    },
+    {
+      "title": "OpenVoiceOS/phoonnx-optispeech at main - Hugging Face",
+      "url": "https://huggingface.co/OpenVoiceOS/phoonnx-optispeech/tree/main",
+      "snippet": "mush42__optispeech-lightspeech-en-us-emilymirror onnx/lightspeech/en-us/emily-step_400k.onnx2 months ago …"
+    }
+  ]
 }

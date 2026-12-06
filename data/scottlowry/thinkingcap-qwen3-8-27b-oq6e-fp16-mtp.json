@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp · Hugging Face",
-      "url": "https://huggingface.co/scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp",
-      "snippet": "Instructions to use scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries MLX How to use scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp with MLX: # Download the model from the Hub pip install huggingface_hub [hf_xet] huggingface-cli download --local-dir Qwen3.8-27B-oQ6e-fp16-mtp scottlowry/Qwen3.8-27B-oQ6e-fp16 ..."
-    },
-    {
-      "title": "scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp at main - Hugging Face",
-      "url": "https://huggingface.co/scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp/tree/main",
-      "snippet": "Instructions to use scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries MLX How to use scottlowry/Qwen3.8-27B-oQ6e-fp16-mtp with MLX: # Download the model from the Hub pip install huggingface_hub [hf_xet] huggingface-cli download --local-dir Qwen3.8-27B-oQ6e-fp16-mtp scottlowry/Qwen3.8-27B-oQ6e-fp16 ..."
-    },
-    {
-      "title": "Qwen 3.8 27B: Specs, Hardware Requirements, and How to Run It (2026)",
-      "url": "https://www.yottalabs.ai/post/qwen-3-8-27b-specs-hardware-requirements-how-to-run-2026",
-      "snippet": "Qwen3.8-27B is out: Apache 2.0, a surprise vision encoder, 262k context, and published benchmarks. The confirmed specs, the GPU memory math, and how to serve it with vLLM or SGLang."
-    },
-    {
-      "title": "Thinkingcap Qwen3.8 27b - GGUF Model - local-ai-zone.github.io",
-      "url": "https://local-ai-zone.github.io/models/thinkingcap-qwen3-8-27b.html",
-      "snippet": "Download Thinkingcap Qwen3.8 27b GGUF model. 56.7 GB, 1,000 downloads."
-    },
-    {
-      "title": "ThinkingCap-Qwen3.8-27B: the same answers, 37% less thinking",
-      "url": "https://bottlecapai.com/post/thinkingcap-qwen3-8-27b/",
-      "snippet": "The second model in our ThinkingCap series. We took Qwen3.8-27B and cut how much it thinks, without changing the quality of the answers."
-    }
-  ]
+  "sources": []
 }

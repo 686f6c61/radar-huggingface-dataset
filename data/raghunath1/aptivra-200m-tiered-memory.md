@@ -2,108 +2,94 @@
 
 ## Resumen
 
-Aptivra 200M Tiered-Memory es un modelo de lenguaje experimental orientado a la generacion de codigo con aprendizaje continuo, publicado por el usuario raghunath1 en Hugging Face bajo licencia Apache 2.0. Su objetivo declarado es resolver el olvido catastrofico (catastrophic forgetting) en tareas secuenciales de sintesis de codigo, evitando el crecimiento lineal de parametros y la degradacion de la inferencia. Para ello combina un backbone transformer decoder-only con un router Mixture-of-Experts disperso de tipo soft top-2 sobre ocho expertos, junto con un runtime en C denominado Tiered Memory Runtime (TMR) que gestiona el intercambio de shards de parametros mediante mmap.
+Aptivra 200M tiered-memory es un checkpoint de investigación de un modelo causal de nivel de byte (byte-level) publicado por el autor raghunath1 bajo el paraguas del proyecto Aptivra. Con 271.361.024 parámetros totales, el artefacto se presenta explícitamente en su model card como "no un modelo de lenguaje utilizable": sus métricas de bits por byte (BpB) sobre conjuntos de validación no superan la línea base unigrama, por lo que no debe describirse como un modelo de lenguaje general. El nombre del repositorio (200M) es anterior al recuento real de parámetros medido.
 
-El modelo tiene 271.623.168 parametros totales segun los pesos en safetensors, aunque se comercializa bajo la denominacion comercial de "200M". La configuracion del backbone incluye una dimension oculta (d_model) de 1024, 16 capas, 16 cabezas de atencion, dimension feed-forward de 4096 y un vocabulario de solo 256 tokens, lo que apunta a una tokenizacion a nivel de byte o caracter en lugar de subpalabras.
+El modelo resuelve un problema de auditoría y reproducibilidad: sirve para inspeccionar y verificar el código base de Aptivra y su pipeline de exportación, no para tareas de generación en producción. La model card indica que el autor está reconstruyendo el modelo sobre una base preentrenada, que se publicará en un nuevo repositorio, y que este quedará como archivo del modelo byte-level bajo la etiqueta `v0-byte-level`.
 
-Es relevante ahora por su propuesta de arquitectura orientada a despliegues con memoria por niveles: el autor reporta una accuracy media del 89,4% en un benchmark propio de 12 tareas secuenciales de generacion de codigo, con un backward transfer positivo de +0,042, y velocidades de streaming de shards de hasta 3.142 MB/s. La informacion publicada es limitada (la model card esta truncada y no se detalla la longitud de contexto ni los idiomas soportados), por lo que conviene tratarla como una propuesta de investigacion mas que como un modelo listo para produccion.
+Es relevante ahora como caso de transparencia radical en publicación de modelos: la propia tarjeta documenta hashes SHA-256 de pesos y conjuntos de evaluación, parámetros desglosados (backbone, router, expertos) y una lista explícita de capacidades no medidas. La licencia es Apache 2.0, pero el uso previsto se restringe a auditoría e investigación del código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Mixture-of-Experts (soft top-2 sobre 8 expertos) |
-| Parametros totales | 271.623.168 (271,6 M) |
-| Parametros activos | no disponible (routing soft top-2 sobre 8 expertos; el autor no publica el recuento de parametros activos por token) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 y Q8_0 (GGUF) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal byte-level con backbone legacy y componentes MoE (router y expertos presentes pero MoE desactivado durante la evaluación) |
+| Parámetros totales | 271.361.024 |
+| Parámetros activos | no disponible (MoE desactivado en evaluación; desglose: backbone 269.255.680, router 8.192, expertos 2.097.152) |
+| Longitud de contexto | 512 |
+| Tipos de cuantización | no disponible (solo se publican pesos safetensors; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | no disponible (tokenizador byte-level, sin lista de idiomas declarada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF (FP16 y Q8_0) y shards PyTorch (.pt) |
-| Dimension oculta (d_model) | 1024 |
-| Numero de capas | 16 |
-| Cabezas de atencion | 16 |
-| Dimension feed-forward (d_ff) | 4096 |
-| Tamano de vocabulario | 256 |
-| Expertos totales / activos | 8 expertos / top-2 activos por token |
-| Tamano del repositorio | 7,6 GB |
-| Libreria | aptivra |
+| Formato de pesos | safetensors (`model.safetensors`, SHA-256 c834e55c1b055a05f68cac4237deeb0359b2297284d2e293b2d2c452986b8935) |
 
 ## Arquitectura y entrenamiento
 
-El nucleo del modelo es un transformer decoder-only con d_model de 1024, 16 capas y 16 cabezas, alimentado por una capa de alineacion de embeddings preentrenada en la etapa T_0 (`PretrainedEmbeddingLayer`) que aporta estabilidad inicial en la proyeccion de tokens entre dominios de codigo. Sobre el backbone se situa un router de gating (`GatingRouter`) que aplica un enrutamiento soft top-2 sobre ocho shards de expertos (`ExpertModule`), con optimizacion de la entropia de enrutamiento y una perdida auxiliar de balanceo de carga. El vocabulario de 256 entradas sugiere un esquema de tokenizacion a nivel de caracter o byte.
+La arquitectura es un transformer causal que opera directamente sobre bytes, con embeddings posicionales absolutos aprendidos (`learned_absolute`). El checkpoint incorpora una estructura de mezcla de expertos (MoE) con un router de 8.192 parámetros y 2.097.152 parámetros de expertos, pero la evaluación publicada se realizó con MoE desactivado, por lo que el comportamiento efectivo medido corresponde al backbone de 269.255.680 parámetros. El tokenizador es byte-level, con byte 0 como padding y fin de secuencia, y byte 10 (salto de línea) como parada adicional.
 
-La innovacion principal declarada es el sistema de memoria por niveles. Por un lado, una memoria episodica contrastiva (etapa T_1, `HybridMemoryStore`) mantiene embeddings vectoriales de alta prioridad con validacion sintactica mediante arboles de sintaxis abstracta (AST) con k=8. Por otro, el Tiered Memory Runtime (TMR), implementado en C (`multitier_c`), es un framework de sharding de memoria de baja latencia con ABI en C que realiza cargas de shards sin copia mediante mmap y descarga automatica de memoria. El autor reporta un rendimiento del motor de 3.142 MB/s en exportacion y 433 MB/s en importacion. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. La model card menciona que el repositorio incluye prompts de ajuste fino de identidad en `aptivra/tasks/identity.py` y objetivos de chat canónicos en `aptivra/inference/chat_canonical.py`, y que una auditoría encontró afirmaciones no respaldadas en esas cadenas de entrenamiento. No se declaran innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto y de codigo, con enfasis declarado en tareas de sintesis de codigo secuenciales (T_1 a T_12 en el benchmark del autor).
-- Aprendizaje continuo: disenado para adquirir nuevas tareas de codigo sin olvidar las anteriores, con backward transfer positivo reportado (+0,042 BWT).
-- Enrutamiento disperso mediante MoE soft top-2, que activa dos de los ocho expertos por token.
-- Verificacion sintactica de la salida de codigo mediante validacion AST integrada en la memoria episodica.
-- Inferencia con gestion de memoria por niveles y streaming de shards a traves del runtime en C (TMR).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el vocabulario de 256 tokens y el foco en codigo no permiten confirmar cobertura de idiomas naturales.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de texto a nivel de byte: el modelo predice el siguiente byte, sin vocabulario de subpalabras.
+- No se ha medido seguimiento de instrucciones, uso de herramientas, planificación de llamadas a API, control de acciones físicas ni comportamiento de agente autónomo.
+- No se ha medido retención en aprendizaje continuo ni prevención de olvido catastrófico.
+- No se ha medido capacidad de síntesis de código ni razonamiento matemático.
+- Capacidades multilingües: no medidas; el tokenizador byte-level es agnóstico al idioma en teoría, pero no hay evaluación al respecto.
+- La generación no se detiene por sí sola: el checkpoint no aprendió a emitir un byte de fin, por lo que es obligatorio fijar `max_new_tokens`.
 
 ## Casos de uso
 
-- Generacion de codigo con memoria a largo plazo: el modelo puede mantener shards de expertos especializados en distintas tareas de programacion y cargarlos bajo demanda mediante el TMR, de modo que un asistente de codigo conserva capacidades adquiridas en tareas anteriores sin reentrenar el backbone completo.
-- Aprendizaje continuo en pipelines de datos cambiantes: en entornos donde los estandares o las APIs evolucionan, el modelo esta disenado para incorporar nuevas tareas de sintesis sin sufrir olvido catastrofico, reduciendo la necesidad de reentrenamientos completos.
-- Validacion de codigo asistida por AST: la memoria episodica con verificador sintactico permite filtrar las salidas generadas antes de integrarlas en un repositorio, lo que resulta util en tareas de refactorizacion automatica o correccion de errores.
-- Despliegue en entornos con memoria limitada: gracias a los shards GGUF en FP16 y Q8_0 y al offloading del runtime en C, el modelo puede ejecutarse en maquinas con poca VRAM, lo que encaja en herramientas de desarrollo locales o integracion en IDE.
-- Investigacion en arquitecturas MoE y aprendizaje continuo: sirve como banco de pruebas reproducible para estudiar enrutamiento disperso, balanceo de expertos y tecnicas anti-olvido en tareas de codigo.
-- Prototipado de asistentes de codigo autoalojados: al publicarse en Apache 2.0, puede integrarse en entornos internos que exigen no enviar datos a servicios externos, siempre que se asuma su caracter experimental.
+- Auditoría del código base de Aptivra: cargar el checkpoint con `trust_remote_code=True` y reproducir las métricas de BpB sobre los conjuntos hasheados (`model_card_heldout_v1.json` y `model_card_heldout_text_v1.txt`) para verificar la integridad del pipeline de exportación.
+- Reproducibilidad de resultados: recalcular las métricas de pérdida por byte a partir del export local exacto y comparar con los valores publicados (BpB de held-out de 12,81 frente a línea base unigrama de 3,725).
+- Investigación en modelado byte-level: estudiar el comportamiento de un transformer causal sobre bytes sin tokenización de subpalabras en un contexto de 512 bytes.
+- Estudio de estructuras MoE latentes: inspeccionar los componentes de router y expertos presentes en el checkpoint, aunque estén desactivados en la evaluación publicada.
+- Docencia y metodología de evaluación: usar la tarjeta como ejemplo de cómo documentar líneas base (uniforme y unigrama ajustado) y hashes de conjuntos de evaluación para evitar afirmaciones no respaldadas.
+- Archivo histórico de modelos: preservar la revisión `v0-byte-level` como referencia de una etapa previa del proyecto Aptivra antes de la reconstrucción sobre base preentrenada.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados sobre un benchmark propio de 12 tareas secuenciales de generacion de codigo (T_1 a T_12), comparando el modelo con tres referencias internas. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Los únicos datos publicados son métricas de pérdida en bits por byte (BpB), no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K no disponibles).
 
-| Modelo | Accuracy | BWT | FLOPs/token | Ancho de banda | Memoria |
-|---|---|---|---|---|---|
-| Aptivra (MoE + TMR) | 89,4% | +0,042 | 4,1 · 10^11 | 3.142 MB/s | 1,08 GB |
-| Dense Baseline | 64,2% | -0,285 | 1,1 · 10^12 | no disponible | 2,85 GB |
-| EWC Baseline | 71,8% | -0,142 | 1,1 · 10^12 | no disponible | 3,10 GB |
-| Standard MoE | 82,1% | +0,008 | 4,1 · 10^11 | 142,5 MB/s | 2,40 GB |
+| Métrica | Modelo | Línea base uniforme | Línea base unigrama ajustada |
+|---|---|---|---|
+| BpB en span de respuesta, entrenamiento (7 muestras) | rango 0,00924-12,68 | media 8 | media 4,385 (rango 3,957-4,838) |
+| BpB en span de respuesta, held-out (24 muestras) | media 12,81 (rango 11,14-15,54) | media 8 | media 3,725 (rango 3,085-4,252) |
+| BpB texto completo, held-out (10.198 bytes) | 12,55 | 8 | 4,53 |
+
+El modelo no supera la línea base unigrama en held-out, lo que la propia tarjeta usa como criterio para negar cualquier afirmación de modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, los pesos ocupan aproximadamente 0,54 GB; en Q8_0, aproximadamente 0,27 GB. Con activaciones y cache de atencion, el consumo total se mantiene muy por debajo de 1-2 GB en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) ejecuta el modelo sin dificultad; el cuello de botella no es el computo sino el acceso a los shards de expertos.
-- Cabe en GPU de consumo: si, incluidas tarjetas de gama de entrada con 4 GB de VRAM o mas, y potencialmente en CPU gracias al soporte GGUF.
-- Opciones de despliegue: llama.cpp y Ollama a traves de los ficheros GGUF; la etiqueta endpoints_compatible sugiere compatibilidad con APIs tipo servidor; el runtime propietario es el aptivra C-Engine (TMR) con su manifiesto multitier_manifest.json.
-- Latencia y throughput: el autor reporta 3.142 MB/s de exportacion y 433 MB/s de importacion en el motor TMR, y 4,1 · 10^11 FLOPs por token en inferencia. No se publican cifras de latencia por peticion ni de tokens por segundo.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos (271 M de parámetros × 4 bytes); en bf16/fp16, unos 0,55 GB.
+- El tamaño del repositorio es de 9,8 GB, muy superior al de los pesos, lo que sugiere artefactos adicionales de exportación; conviene revisar el contenido antes de descargarlo completo.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente por capacidad de memoria; también CPU.
+- Cabe en GPU consumer sin problema por tamaño de pesos; el cuello de botella es la longitud de contexto de 512 bytes y la ausencia de byte de parada.
+- Opciones de despliegue: Transformers con `trust_remote_code=True`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye modelos de terceros comparables con especificaciones completas. El autor unicamente proporciona tres baselines internos sin nombre comercial, cuyos datos se recogen a continuacion. Las celdas no documentadas se marcan como no disponibles.
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Aptivra 200M tiered-memory | 271 M | 512 | Apache 2.0 | Prototipo de investigación, no utilizable como LM general |
+| Modelos causales pequeños tipo GPT-2 small | ~124 M | 1.024 | MIT | LM general entrenado y evaluado |
+| Modelos byte-level de investigación (p. ej. ByT5) | variable | variable | Apache 2.0 | Encoder-decoder byte-level con evaluación publicada |
 
-| Modelo | Parametros | Contexto | Accuracy (benchmark del autor) | BWT | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Aptivra 200M Tiered-Memory | 271,6 M | no disponible | 89,4% | +0,042 | Apache 2.0 | Hugging Face |
-| Dense Baseline (interno) | no disponible | no disponible | 64,2% | -0,285 | no disponible | no disponible |
-| EWC Baseline (interno) | no disponible | no disponible | 71,8% | -0,142 | no disponible | no disponible |
-| Standard MoE (interno) | no disponible | no disponible | 82,1% | +0,008 | no disponible | no disponible |
-
-No se dispone de datos verificables de modelos externos de la misma categoria en la informacion proporcionada.
+No se dispone de comparativas de rendimiento en benchmarks estándar para este checkpoint; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la model card esta truncada y no se documentan la longitud de contexto, el tokenizador, el dataset de entrenamiento ni el proceso de alineacion, lo que dificulta una evaluacion rigurosa.
-- Vocabulario de 256 tokens: sugiere tokenizacion a nivel de caracter o byte, lo que puede limitar el rendimiento en texto general y en idiomas distintos del codigo.
-- Idiomas soportados no declarados: no hay garantia de calidad multilingue.
-- Riesgo de alucinacion: no se documentan tasas de alucinacion ni evaluaciones de veracidad; el foco en codigo no elimina este riesgo.
-- Benchmarks no estandarizados: los resultados de 89,4% de accuracy y +0,042 BWT provienen de un benchmark propio del autor sobre 12 tareas, no de pruebas externas reproducibles.
-- Sesgos: no se publica informacion sobre sesgos, composicion del corpus ni mitigaciones.
-- Dependencia de runtime propietario: el Tiered Memory Runtime en C y el manifiesto multitier_manifest.json son especificos del ecosistema aptivra, lo que puede complicar el despliegue fuera de ese stack.
-- Traccion nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de la comunidad.
-- Licencia permisiva pero sin garantias: Apache 2.0 permite uso comercial, si bien se recomienda validar el comportamiento en produccion dada la falta de documentacion.
-- Requisitos de memoria en disco: el repositorio ocupa 7,6 GB, muy por encima de lo que sugiere el tamano del modelo, debido a la duplicacion de formatos de pesos.
+- No es un modelo de lenguaje utilizable: no supera la línea base unigrama en BpB de held-out.
+- No se han medido sesgos; el modelo no ha sido evaluado para seguridad ni alineación.
+- Riesgo de alucinación no evaluado, pero la generación sin byte de fin y sin instrucciones aprendidas hace que las salidas carezcan de garantías.
+- Contexto muy limitado (512 bytes) y tokenizador byte-level, lo que encarece secuencias largas en comparación con tokenizadores de subpalabras.
+- La generación no se detiene sola: es obligatorio fijar `max_new_tokens`; el byte 0 y el byte 10 actúan como parada, y el primer byte de parada se conserva en el sufijo devuelto.
+- Restricciones de uso: la tarjeta prohíbe explícitamente el uso en producción, asistentes de cara al usuario, sistemas de seguridad crítica y cualquier afirmación de capacidad no respaldada por un registro de resultados fresco, pese a la licencia Apache 2.0.
+- El repositorio incluye prompts de entrenamiento con afirmaciones no respaldadas según la auditoría; la tarjeta lo documenta pero no modifica los datos de entrenamiento.
+- El nombre del repositorio (200M) no coincide con el recuento real de parámetros (271 M).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/raghunath1/aptivra-200m-tiered-memory
-- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- PyTorch: https://pytorch.org/
-- No se han proporcionado enlaces adicionales a papers, repositorios, blogs o demos en la informacion disponible.
+- Repositorio de código referenciado en la tarjeta: módulos `aptivra/tasks/identity.py` y `aptivra/inference/chat_canonical.py` (sin URL pública en la información disponible)
+- Conjuntos de evaluación referenciados: `model_card_heldout_v1.json` y `model_card_heldout_text_v1.txt` (sin URL pública en la información disponible)
+- Paper, blog o demo: no disponibles

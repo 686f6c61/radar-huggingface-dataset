@@ -2,104 +2,93 @@
 
 ## Resumen
 
-s1d1-router es un clasificador-encoder de 307 millones de parámetros publicado por el usuario scombat que actúa como enrutador de peticiones para sistemas basados en LLM. En una sola pasada sobre el primer mensaje del usuario devuelve tres señales: una puntuación de complejidad en el rango 0,01-1,00, una etiqueta entre 19 tipos de tarea (reasoning, coding_debugging, math, summarization, translation, etc.) y un indicador binario de si la respuesta requiere herramientas externas, archivos del usuario o ejecución de código.
+s1d1-router es un modelo encoder de clasificación de texto disenado para actuar como enrutador de peticiones en sistemas que combinan varios modelos de lenguaje. Lo desarrolla el usuario independiente scombat y se publica bajo licencia Apache-2.0. Su funcion es analizar el primer mensaje del usuario y devolver tres salidas simultaneas: una puntuacion de complejidad entre 0.01 y 1.00, una etiqueta de tarea entre 19 clases posibles y un indicador binario de si la respuesta requiere herramientas externas. Con esas tres senales, un sistema puede decidir si envia la peticion a un modelo pequeno y local o a uno grande y costoso.
 
-El modelo deriva de jhu-clsp/mmBERT-base, un encoder multilingual de arquitectura ModernBERT con 22 capas y dimensión oculta 768, afinado aquí con una cabeza `ModernBertForSequenceClassification` de 21 salidas. Su utilidad práctica es económica: permite colocar un filtro barato delante de un pool de modelos y reservar el modelo grande y caro para las peticiones que realmente lo necesitan, derivando el resto a modelos pequeños o locales.
+El modelo se construye sobre jhu-clsp/mmBERT-base, un encoder multilingue con arquitectura ModernBERT de 22 capas y dimension oculta de 768. El resultado es un modelo de 307 millones de parametros totales (110 millones fuera de la matriz de embeddings), con una pasada unica de inferencia sobre la primera intervencion del usuario. La idea subyacente es separar el enrutamiento rapido y barato (lo que el autor denomina "System 1") de la generacion costosa que realizan los modelos grandes.
 
-Es relevante porque resuelve el enrutado con un encoder de 307 M en lugar de con otro LLM juez, lo que abarata y acelera la decisión. El entrenamiento declarado costó unas 3,0 horas en un solo Apple M4 Max con PyTorch MPS durante 3 épocas, y el autor distribuye cuatro tamaños (full, compact, small, tiny) en tres formatos (PyTorch fp16, MLX 8-bit y ONNX int8).
+Su relevancia actual radica en que propone una alternativa ligera a los enrutadores basados en LLM, que consumen tokens y latencia en cada decision. Al tratarse de un encoder de una sola pasada, el coste por peticion es minimo, y su naturaleza multilingue (138 idiomas en los datos de entrenamiento) lo hace aplicable en despliegues internacionales. El repositorio incluye variantes en cuatro tamanos y tres formatos (PyTorch, MLX y ONNX), lo que facilita su integracion tanto en servidores como en navegador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), `ModernBertForSequenceClassification` con mean pooling, 22 capas, hidden 768 |
-| Parametros totales | 307.546.389 (307 M); 110 M fuera de la matriz de embeddings |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | entrenado con hasta 1.024 tokens; el modelo base admite 8.192 |
-| Tipos de cuantizacion | fp16 (PyTorch), 8-bit (MLX), int8 (ONNX); carga en fp32 sobre CPU |
-| Idiomas soportados | multilingüe; 138 idiomas en los datos de entrenamiento (61,1 % inglés), cobertura heredada de mmBERT |
-| Licencia | Apache-2.0 (el modelo base es MIT) |
-| Formato de pesos | safetensors; variantes MLX y ONNX |
-| Salidas | 21: 1 regresión de complejidad + 19 clases de tarea + 1 logit binario `needs_tools` |
-| Tamaño del repositorio | 0,7 GB (649 MB de pesos fp16) |
-| Descargas / likes | 25 / 0 (a fecha de la información) |
+| Arquitectura | ModernBERT (encoder transformer), 22 capas, hidden 768 |
+| Parametros totales | 307.546.389 (110 M fuera de la matriz de embeddings) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | entrenado con hasta 1.024 tokens; el modelo base acepta 8.192 |
+| Tipos de cuantizacion | fp16 (PyTorch), 8-bit MLX (Apple Silicon), int8 ONNX (CPU) |
+| Idiomas soportados | multilingue, 138 idiomas en los datos de entrenamiento (ingles 61,1 %); cobertura heredada de mmBERT |
+| Licencia | Apache-2.0 (modelo base MIT) |
+| Formato de pesos | safetensors (PyTorch), MLX, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer bidireccional de la familia ModernBERT, inicializado desde jhu-clsp/mmBERT-base y rematado con una única cabeza de clasificación de 21 salidas. La salida 0 es una regresión que se decodifica como `0.5 + 0.25 * logit`, recortada al intervalo 0,01-1,00; las salidas 1 a 19 compiten mediante argmax sobre las 19 clases de tarea; la salida 20 pasa por una sigmoide para decidir `needs_tools`. Los anclajes de la escala de complejidad son trivial 0,01, low 0,25, medium 0,50 y high 0,75.
+El modelo parte de jhu-clsp/mmBERT-base y anade una cabeza estandar `ModernBertForSequenceClassification` con 21 salidas: una para la regresion de complejidad, diecinueve para la clasificacion de tarea y una para la decision binaria de necesidades de herramientas. La agregacion de la secuencia se realiza mediante mean pooling. La inferencia se ejecuta en una sola pasada sobre el primer mensaje del usuario, sin atender a turnos posteriores de la conversacion.
 
-El conjunto de entrenamiento son 98.033 prompts etiquetados por un juez LLM, agregados a partir de seis fuentes, con 3 épocas sobre un único Apple M4 Max (PyTorch MPS) en unas 3,0 horas. La model card no documenta uso de RLHF ni de DPO; el ajuste es supervisado sobre etiquetas generadas por el juez. Como innovación de despliegue, el autor publica el mismo esquema en cuatro tamaños (full, compact con vocabulario de 32k, small y tiny de 6 capas) y tres formatos, además de un `vocab_map.npy` para las variantes con vocabulario podado.
+El entrenamiento se realizo sobre 98.033 prompts etiquetados por un juez LLM, con tres epocas y un coste aproximado de 3,0 horas en un Apple M4 Max usando PyTorch sobre MPS, sin intervencion de la nube. La puntuacion de complejidad se aprende por regresion sobre una escala con anclas en 0,01 (trivial), 0,25 (baja), 0,50 (media) y 0,75 (alta); la quinta ancla del juez (1,00, "expert") resulto demasiado rara para aprenderla, segun reconoce el autor. No se documentan en la informacion disponible detalles sobre el uso de RLHF o DPO, ni la composicion exacta del corpus mas alla del numero de prompts y la distribucion linguistica.
 
 ## Capacidades
 
-- Estimación de complejidad de una petición en escala continua (0,01-1,00) y en cuatro niveles discretos (trivial, low, medium, high).
-- Clasificación en 19 tipos de tarea: information_seeking, reasoning, planning, editing, summarization, extraction, classification, translation, coding_debugging, math, data_analysis, writing, role_playing, advice_seeking, brainstorming, completion, action_execution, chat y other.
-- Detección binaria de necesidad de herramientas, información fresca, archivos del usuario o ejecución de código, con probabilidad asociada (`needs_tools_probability`).
-- Capacidad multilingüe sobre 138 idiomas, con clara sobrerrepresentación del inglés en los datos.
-- Conteo de tokens del prompt (`prompt_tokens`) expuesto por el wrapper `s1d1_router.py`.
-- No genera texto: es exclusivamente un clasificador de entrada, no soporta tool calling propio ni razonamiento multi-paso.
+- Clasificacion de complejidad de peticiones en una escala continua de 0,01 a 1,00.
+- Clasificacion de tarea en 19 clases: information_seeking, reasoning, planning, editing, summarization, extraction, classification, translation, coding_debugging, math, data_analysis, writing, role_playing, advice_seeking, brainstorming, completion, action_execution, chat y other.
+- Deteccion binaria de necesidad de herramientas externas (datos frescos, ficheros del usuario, sistemas propios o acciones de codigo).
+- Soporte multilingue con cobertura de 138 idiomas en entrenamiento.
+- Inferencia en una sola pasada sobre el primer mensaje del usuario, con coste computacional bajo.
+- Disponible en variantes PyTorch fp16, MLX 8-bit para Apple Silicon y ONNX int8 para CPU, lo que permite ejecucion en navegador.
+- No genera texto ni razona: es exclusivamente un clasificador de enrutamiento.
 
 ## Casos de uso
 
-- Enrutado en una pasarela LLM: colocar s1d1-router delante del pool de modelos y enviar las peticiones con complejidad trivial o baja a un modelo pequeño o local, reservando el modelo caro para complejidad medium y high. El coste por decisión es una pasada de encoder de 307 M, muy inferior al de un LLM juez.
-- Activación condicional de herramientas: usar `needs_tools` como puerta antes de cargar el esquema de funciones o el intérprete de código, evitando inyectar definiciones de herramientas en peticiones que no las necesitan y ahorrando tokens de contexto.
-- Triaje y telemetría de producto: clasificar en 19 categorías cada petición entrante para construir dashboards de uso, detectar qué porcentaje del tráfico es coding_debugging o math y dimensionar la capacidad del pool en consecuencia.
-- Atención al cliente multilingüe: el modelo cubre 138 idiomas, de modo que un mismo punto de entrada puede separar consultas de information_seeking (candidatas a RAG o FAQ) de advice_seeking o action_execution (candidatas a agente con herramientas).
-- Enrutado en el edge o en local: las variantes tiny y small en ONNX int8 ocupan entre 61 MB y 175 MB y pueden ejecutarse en CPU o en Apple Silicon con MLX 8-bit, lo que permite tomar la decisión en el propio dispositivo sin llamada de red.
-- Filtrado previo en pipelines agénticos multi-paso: evaluar cada nuevo mensaje del usuario con una pasada de menos de 1.024 tokens para decidir si el siguiente paso requiere razonamiento profundo, planificación o una simple recuperación de información.
-- Control de coste en servicios de código: separar coding_debugging de escritura o chat permite asignar un modelo especializado en código solo al subconjunto que lo necesita, con una regla determinista y auditable.
+- Enrutamiento de peticiones en produccion: el modelo clasifica cada mensaje entrante y una politica externa decide si se envia a un modelo pequeno local o a uno grande en la nube, reduciendo coste por token en peticiones triviales o de baja complejidad.
+- Integracion con LiteLLM Auto Router: el autor proporciona s1d1-tantive para servir el modelo como clasificador del enrutador automatico de LiteLLM, de modo que la seleccion de modelo se base en complejidad, tarea y necesidad de herramientas.
+- Filtrado previo de peticiones que requieren herramientas: el indicador `needs_tools` permite derivar directamente a un agente con acceso a funciones, busqueda web o ficheros, evitando que un modelo sin herramientas intente responder con informacion desactualizada.
+- Clasificacion de tareas para analitica: las 19 etiquetas permiten segmentar el trafico de un asistente (codigo, matematicas, traduccion, resumen, etc.) y ajustar la capacidad o el modelo asignado a cada segmento.
+- Despliegue en el navegador: la variante ONNX int8 compacta (175 MB) se ejecuta localmente en el navegador, lo que permite clasificar peticiones sin enviar datos a un servidor, util en entornos con requisitos de privacidad.
+- Ejecucion en hardware de consumo: las variantes MLX 8-bit (desde 62 MB en el tier tiny) permiten enrutar peticiones en un Mac con Apple Silicon sin GPU dedicada, adecuado para prototipos y despliegues de borde.
+- Estimacion de coste antes de la llamada: la puntuacion de complejidad continua permite presupuestar el coste esperado de una peticion antes de invocar al modelo generativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye una comprobación cualitativa sobre los prompts de ejemplo: para «Quelle est la capitale de l'Australie ?» el modelo devuelve complejidad 0,01 (trivial), tarea `information_seeking` y `needs_tools = false`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que cada repositorio de variante incluye sus medidas de validacion, su acuerdo con el modelo completo y su latencia, pero no se proporcionan cifras concretas en la informacion facilitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 0,65 GB para los pesos en fp16 (649 MB) más activaciones; por debajo de 2 GB en cualquier configuración práctica. La carga por defecto en CPU usa fp32, aproximadamente 1,25 GB.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o más sirve; una RTX 4090 o superior está sobradamente dimensionada. No requiere A100 ni H100.
-- Cabe en GPU consumer: sí, incluidas GPU de gama baja y iGPU; también en CPU y en Apple Silicon.
-- Opciones de despliegue: `transformers` (PyTorch), ONNX Runtime para las variantes int8 y MLX para las variantes 8-bit. El wrapper `s1d1_router.py` selecciona el backend a partir de `variant.json`.
-- No usar `pipeline("text-classification")` con sus valores por defecto ni Text Embeddings Inference: ambos aplican una softmax única sobre las 21 salidas, lo que es incorrecto porque la salida 0 es una regresión y la 20 un logit binario. El repositorio declara `inference: false` por este motivo. Con `top_k=None` el pipeline devuelve las 21 salidas crudas etiquetadas por `id2label`.
-- Latencia y throughput: no disponibles en esta ficha; cada repositorio de variante publica sus propias medidas de latencia y de acuerdo con el modelo full.
+- VRAM estimada: el modelo completo en fp16 ocupa aproximadamente 649 MB; la variante compacta 308 MB; la small 146 MB; la tiny 85 MB. En MLX 8-bit, desde 362 MB (full) hasta 62 MB (tiny). En ONNX int8, desde 345 MB (full) hasta 61 MB (tiny).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre puede ejecutar la variante completa en fp16; las variantes ONNX int8 estan pensadas para CPU.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU. Las variantes MLX estan optimizadas para Apple Silicon.
+- Opciones de despliegue: transformers (PyTorch), MLX, ONNX Runtime, text-embeddings-inference (segun los tags del repositorio), y servicio como clasificador de LiteLLM mediante s1d1-tantive.
+- Latencia y throughput: no se proporcionan cifras concretas en la informacion disponible; el autor indica que cada tarjeta de variante incluye su latencia medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Salidas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| s1d1-router (full) | 307 M | 1.024 en entrenamiento / 8.192 en la base | 21 (regresión + 19 tareas + binaria) | Apache-2.0 | Hugging Face, 25 descargas |
-| jhu-clsp/mmBERT-base (base) | 307 M | 8.192 | encoder base (representaciones), sin cabeza de enrutado | MIT | Hugging Face |
-| s1d1-router-6src-compact | no disponible (308 MB en fp16, vocabulario de 32k) | no disponible | 21 | no disponible en la información | Hugging Face, dentro de la colección `s1d1-router` |
-| s1d1-router-6src-tiny | no disponible (mmBERT-small de 6 capas, 85 MB en fp16) | no disponible | 21 | no disponible en la información | Hugging Face, dentro de la colección `s1d1-router` |
+| s1d1-router | 307 M | 1.024 (entrenamiento) | Enrutamiento (complejidad, tarea, herramientas) | Apache-2.0 | Hugging Face, ONNX, MLX |
+| Enrutadores basados en LLM (p. ej. RouteLLM) | Variable (depende del LLM base) | Variable | Enrutamiento por preferencia | Variable | Variable |
+| Clasificadores BERT multilingues genericos | 100-300 M | 512 tipico | Clasificacion de texto generica | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de enrutado frente a alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Techo práctico de complejidad: la escala del juez tenía un quinto ancla, `expert` en 1,00, demasiado rara para aprenderla; el modelo no distingue de forma fiable el tramo alto.
-- Solo analiza el primer mensaje del usuario: no ve el historial de conversación, el system prompt ni los mensajes del asistente, por lo que el enrutado en diálogos multi-turno puede quedarse corto.
-- Ventana de entrenamiento de 1.024 tokens, muy inferior a los 8.192 que admite la arquitectura base; prompts largos se truncan y pierden información.
-- Etiquetas generadas por un juez LLM sobre 98.033 prompts: el clasificador hereda los sesgos y errores sistemáticos de ese juez, sin verificación humana documentada.
-- Sesgo lingüístico: el 61,1 % de los datos es inglés, de modo que la precisión en los otros 137 idiomas declarados es presumiblemente menor.
-- Es un clasificador, no un generador: no alucina texto, pero sí puede producir etiquetas erróneas, y esas etiquetas condicionan decisiones aguas abajo (modelo asignado, herramientas habilitadas).
-- Riesgo operativo de decodificación: usar `pipeline("text-classification")` por defecto o TEI produce puntuaciones incorrectas; hay que decodificar manualmente las 21 salidas.
-- Licencia Apache-2.0, que permite uso comercial; el modelo base es MIT. Conviene revisar `LICENSE` y `NOTICE` del repositorio antes de redistribuir.
-- Los repositorios de las variantes compact, small y tiny no detallan en la información disponible sus métricas de validación ni su licencia; hay que consultar cada card antes de usarlas en producción.
+- Solo analiza el primer mensaje del usuario: no considera el historial de la conversacion ni turnos posteriores, lo que puede infraestimar la complejidad en dialogos multi-turno.
+- La escala de complejidad no cubre el ancla "expert" (1,00) porque resulto demasiado rara en los datos de entrenamiento; la puntuacion maxima practica se situa en torno a 0,75.
+- El modelo se entreno con etiquetas generadas por un juez LLM, por lo que hereda los sesgos y errores de ese juez.
+- No genera texto ni razona: es un clasificador, y su utilidad depende de la politica de enrutamiento que se construya encima.
+- La distribucion linguistica esta dominada por el ingles (61,1 %), lo que puede reducir la fiabilidad en otros idiomas.
+- La API hospedada en s1d1.qoo.gy conserva, anonimiza y usa los datos enviados para reentrenar el modelo; conviene leer sus terminos antes de usarla.
+- Los ficheros ONNX int8 anteriores al 25 de octubre de 2026 daban puntuaciones incorrectas en CPUs x86 sin VNNI; deben descargarse de nuevo las revisiones corregidas.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base mmBERT es MIT y se debe conservar el aviso correspondiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/scombat/s1d1-router
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Perfil del autor: https://huggingface.co/scombat
-- Variante compact (PyTorch fp16): https://huggingface.co/scombat/s1d1-router-6src-compact
-- Variante small (PyTorch fp16): https://huggingface.co/scombat/s1d1-router-6src-small
-- Variante tiny (PyTorch fp16): https://huggingface.co/scombat/s1d1-router-6src-tiny
-- Variante full MLX 8-bit: https://huggingface.co/scombat/s1d1-router-6src-full-mlx-8bit
-- Variante full ONNX int8: https://huggingface.co/scombat/s1d1-router-6src-full-onnx-int8
-- Variante compact MLX 8-bit: https://huggingface.co/scombat/s1d1-router-6src-compact-mlx-8bit
-- Variante compact ONNX int8: https://huggingface.co/scombat/s1d1-router-6src-compact-onnx-int8
-- Variante small MLX 8-bit: https://huggingface.co/scombat/s1d1-router-6src-small-mlx-8bit
-- Variante small ONNX int8: https://huggingface.co/scombat/s1d1-router-6src-small-onnx-int8
-- Variante tiny MLX 8-bit: https://huggingface.co/scombat/s1d1-router-6src-tiny-mlx-8bit
-- Variante tiny ONNX int8: https://huggingface.co/scombat/s1d1-router-6src-tiny-onnx-int8
-- Ficha de terceros con metadatos: https://free2aitools.com/model/scombat/s1d1-router
-- Referencias arXiv citadas en los tags del repositorio: https://arxiv.org/abs/2509.06888, https://arxiv.org/abs/2412.13663, https://arxiv.org/abs/2507.11412, https://arxiv.org/abs/2503.05500, https://arxiv.org/abs/1911.02116, https://arxiv.org/abs/2406.18665, https://arxiv.org/abs/2404.14618, https://arxiv.org/abs/2506.16655, https://arxiv.org/abs/2305.05176, https://arxiv.org/abs/2505.14183, https://arxiv.org/abs/2306.05685, https://arxiv.org/abs/1810.03993
+- Demo en navegador: https://huggingface.co/spaces/scombat/s1d1-router-demo
+- API hospedada: https://s1d1.qoo.gy
+- Repositorio s1d1-tantive: https://github.com/scombat/s1d1-tantive
+- Variante MLX 8-bit full: https://huggingface.co/scombat/s1d1-router-6src-full-mlx-8bit
+- Variante ONNX int8 full: https://huggingface.co/scombat/s1d1-router-6src-full-onnx-int8
+- Variante compact: https://huggingface.co/scombat/s1d1-router-6src-compact
+- Variante small: https://huggingface.co/scombat/s1d1-router-6src-small
+- Variante tiny: https://huggingface.co/scombat/s1d1-router-6src-tiny

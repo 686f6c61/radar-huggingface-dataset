@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 97,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wie erhalte ich hilfe in windows 11,+",
-      "url": "https://windowsarea.de/search/wie+erhalte+ich+hilfe+in+windows+11%2C%2B/",
-      "snippet": "Jun 1, 2026 · Windows 11 bekommt neue KI-Funktionen: Ein Ausblick 19. Oktober 2024 Microsoft hat in den letzten Jahren …"
-    },
-    {
-      "title": "Anleitung: Desktop-Hintergrund für zweiten Monitor ändern in …",
-      "url": "https://windowsarea.de/2023/06/anleitung-desktop-hintergrund-fuer-zweiten-monitor-aendern-in-windows-11/",
-      "snippet": "Jun 22, 2023 · Wenn ihr mehrere Monitore an einem Windows 11-PC angeschlossen habt, möchtet ihr vielleicht für jeden Monitor ein …"
-    },
-    {
-      "title": "Windows 11 Forum | Win11Forum.de",
-      "url": "https://win11forum.de/",
-      "snippet": "Aug 4, 2026 · Diskussionsforum für alle Microsoft Windows 11 Interessierten: Tipps und Tricks, Hilfestellung und Lösungen im …"
-    },
-    {
-      "title": "Latenzproblem durch Treiber | Win11Forum.de",
-      "url": "https://win11forum.de/t/latenzproblem-durch-treiber.855/",
-      "snippet": "Dec 14, 2023 · Windows 11 Geräte & Treiber JavaScript ist deaktiviert. Für eine bessere Darstellung aktiviere bitte JavaScript in …"
-    },
-    {
-      "title": "Microsoft Community",
-      "url": "https://www.answers.microsoft.com/ja-jp/windows/forum/windows_7-security/ÃƒÂ£Ã†â€™ÃƒÂ¢Ã‚Â£ÃƒÂ£Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÂ£Ã¢â‚¬Å¡ÃƒÂ¢Ã‚Â¦ÃƒÂ£Ã†â€™ÃƒÂ¢Ã‚Â£ÃƒÂ£Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÂ£Ã¢â‚¬Å¡ÃƒÂ¢Ã‚Â¼ÃƒÂ£Ã†â€™ÃƒÂ¢Ã‚Â£ÃƒÂ£Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¥Ã‚Â¡ÃƒÂ£Ã¢â‚¬Å¡ÃƒÂ¢Ã‚Â¶ÃƒÂ£Ã†â€™ÃƒÂ¢Ã‚Â£ÃƒÂ£Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÂ£Ã¢â‚¬Å¡ÃƒÂ¢Ã‚Â¼ÃƒÂ£Ã†â€™ÃƒÂ¢Ã‚Â£ÃƒÂ£Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¥Ã‚Â¡ÃƒÂ£Ã¢â‚¬Å¡ÃƒÂ¢Ã‚Â¢/7ffe7a9b-d0cf-454c-b3db-731542747656",
-      "snippet": ""
-    }
-  ]
+  "sources": []
 }

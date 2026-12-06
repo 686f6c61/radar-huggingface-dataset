@@ -5,7 +5,7 @@
   "author": "OliviaRossi",
   "url": "https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion",
   "created_at": "2026-11-24T18:03:27.000Z",
-  "updated_at": "2026-12-04T11:34:24.000Z",
+  "updated_at": "2026-12-05T08:38:11.000Z",
   "license": "minimax-h3-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-video",
@@ -28,7 +28,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 213,
+  "likes": 214,
   "downloads_30d": 0,
   "trending_score": 26.5,
   "parameters": null,

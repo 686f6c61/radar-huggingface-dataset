@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "elena1346/clasificador-tweets-es",
+  "slug": "elena1346-clasificador-tweets-es",
+  "author": "elena1346",
+  "url": "https://huggingface.co/elena1346/clasificador-tweets-es",
+  "created_at": "2026-12-05T22:04:35.000Z",
+  "updated_at": "2026-12-05T22:10:47.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "electra",
+    "text-classification",
+    "classification",
+    "generated_from_trainer",
+    "es",
+    "base_model:mrm8488/electricidad-base-discriminator",
+    "base_model:finetune:mrm8488/electricidad-base-discriminator",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109853187,
+  "parameters_human": "109.9M",
+  "storage_bytes": 439442149,
+  "storage_human": "439 MB",
+  "context_length": null,
+  "base_model": "mrm8488/electricidad-base-discriminator",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,94 +2,95 @@
 
 ## Resumen
 
-AgentTune Qwen2.5-3B ReAct LoRA es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base Qwen/Qwen2.5-3B-Instruct, publicado por el usuario mrehmanbee22 en Hugging Face. Su objetivo es ensenar a un modelo pequeno de 3B parametros a ejecutar razonamiento de agente multi-paso siguiendo el marco ReAct (Thought → Action → Observation → Answer), es decir, alternar razonamiento explicito con invocaciones de herramientas y la incorporacion de sus observaciones antes de dar una respuesta final.
+AgentTune Qwen2.5-3B ReAct LoRA es un adaptador LoRA (entrenado con QLoRA de 4 bits) sobre el modelo base Qwen/Qwen2.5-3B-Instruct, publicado por el usuario mrehmanbee22 en Hugging Face. Su objetivo es ensenar a un modelo pequeno de 3.000 millones de parametros a ejecutar razonamiento de agente multi-paso siguiendo el esquema ReAct (Thought, Action, Observation, Answer), es decir, alternar razonamiento explicito con llamadas a herramientas y observaciones del entorno antes de emitir una respuesta final.
 
-El adaptador se entrena sobre 500 trayectorias ReAct durante 3 epocas con QLoRA en 4 bits NF4 y doble cuantizacion, con rango 16 y alpha 32 sobre todas las proyecciones de atencion y MLP. El autor reporta mejoras notables en seleccion de herramienta y coincidencia exacta de herramienta (del 30% al 100%) y en tasa de exito de tarea (del 93,3% al 100%) en su evaluacion, si bien no se detalla el conjunto de evaluacion ni el numero de ejemplos.
+El adaptador es relevante porque aborda uno de los cuellos de botella practicos de los modelos pequenos: la seleccion correcta de herramientas en flujos de agente. Segun la model card, el ajuste eleva la tasa de exito en tareas del 93,3% al 100% y la precision de seleccion de herramienta del 30% al 100% en el conjunto evaluado, con un entrenamiento de apenas 500 trayectorias ReAct y unos 10 minutos en una GPU L4.
 
-Es relevante porque demuestra que un ajuste fino muy economico (unos 10 minutos en una GPU L4) puede convertir un modelo de 3B en un agente ReAct funcional para tool calling, un caso de uso cada vez mas demandado en pipelines de agentes con restricciones de coste y latencia. La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card; los datos no disponibles se indican como tales.
+Al ser un adaptador y no un modelo completo, su huella es minima (0,1 GB en el repositorio) y se combina con los pesos del Qwen2.5-3B-Instruct original. La licencia es MIT, lo que facilita su uso comercial, aunque hereda las caracteristicas y limitaciones del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-3B-Instruct |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen2.5-3B-Instruct tiene 3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | Entrenado con QLoRA 4-bit NF4 con doble cuantizacion; el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen2.5-3B-Instruct |
+| Parametros totales | 3.000 millones (modelo base) + adaptador LoRA de rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
+| Tipos de cuantizacion | Entrenado con QLoRA 4-bit NF4 con doble cuantizacion; el adaptador puede combinarse con cuantizaciones del modelo base (no se detallan) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-3B-Instruct, un transformer decoder-only del que no se detallan en la informacion disponible mas especificaciones que su tamano (3B). El ajuste se realiza con QLoRA: cuantizacion del modelo base a 4 bits NF4 con doble cuantizacion, rango LoRA de 16 y alpha de 32, aplicado a todas las proyecciones de atencion y MLP. El entrenamiento usa 500 trayectorias ReAct, 3 epocas, tasa de aprendizaje 2e-4 con schedule cosine, y finaliza con una loss de 0,419 tras aproximadamente 10 minutos en una GPU L4.
+El adaptador se entrena sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 3.000 millones de parametros. El ajuste se realiza con QLoRA: cuantizacion 4-bit NF4 con doble cuantizacion del modelo base, rango LoRA de 16 con alpha 32, y modulos objetivo que cubren todas las proyecciones de atencion y MLP. Se usan 500 trayectorias ReAct, 3 epocas, tasa de aprendizaje 2e-4 con schedule coseno, alcanzando una perdida final de 0,419. El tiempo de entrenamiento reportado es de aproximadamente 10 minutos en una GPU L4.
 
-La innovacion principal es el formato de datos: trayectorias ReAct estructuradas en Thought → Action → Observation → Answer, que ensenan al modelo a intercalar razonamiento y llamadas a herramientas. No se especifica en la informacion disponible si hubo RLHF, DPO u otras tecnicas de alineacion adicionales, ni la composicion exacta del dataset de 500 trayectorias (dominios, herramientas cubiertas, origen de los datos).
+La innovacion principal no esta en la arquitectura sino en el formato de datos: las trayectorias siguen el bucle ReAct (Thought, Action, Observation, Answer), lo que ensena al modelo a intercalar razonamiento y ejecucion de herramientas. No se detalla en la informacion disponible si hubo RLHF o DPO; el entrenamiento parece ser exclusivamente supervisado sobre trayectorias.
 
 ## Capacidades
 
-- Razonamiento de agente multi-paso en formato ReAct (pensamiento, accion, observacion, respuesta).
-- Tool calling / function calling: seleccion de herramienta y generacion de la llamada con sus argumentos.
-- Razonamiento explicito intermedio antes de la respuesta final.
-- Generacion de texto conversacional (heredada del modelo base Qwen2.5-3B-Instruct).
+- Razonamiento de agente multi-paso siguiendo el esquema ReAct (pensamiento, accion, observacion, respuesta).
+- Seleccion de herramientas (tool selection) en entornos con multiples funciones disponibles.
+- Generacion de llamadas a herramientas con coincidencia exacta de la herramienta esperada.
+- Generacion de texto y razonamiento general heredados del modelo base Qwen2.5-3B-Instruct.
+- Soporte de conversaciones multi-turno (heredado del modelo base Instruct).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de vision, audio ni modo thinking extendido.
+- No se documentan modos de pensamiento extendido, vision ni audio.
 
 ## Casos de uso
 
-- Agentes de automatizacion con herramientas externas: el adaptador permite que un modelo de 3B decida que herramienta invocar (APIs, busquedas, calculadoras) y encadene observaciones hasta resolver la tarea, con un coste de inferencia muy bajo.
-- Orquestacion de pipelines de datos: usar el modelo como planificador ligero que decide que paso ejecutar (consulta a base de datos, transformacion, validacion) en cada iteracion de un flujo multi-paso.
-- Asistentes de soporte tecnico con acceso a knowledge base: el modelo puede formular la consulta a la herramienta de busqueda, leer el resultado y redactar la respuesta final al usuario.
-- Prototipado rapido de agentes en entornos con GPU consumer: al ser un adaptador LoRA sobre un modelo de 3B, permite iterar sobre disenos de agente sin infraestructura dedicada.
-- Evaluacion de frameworks de agentes: sirve como politica de referencia ReAct para comparar contra otros modelos o estrategias (ReWOO, function calling nativo) en experimentos academicos.
-- Automatizacion de tareas de investigacion: el patron Thought/Action/Observation encaja con flujos de busqueda iterativa y sintesis de resultados en dominios acotados.
-- Despliegue en edge o entornos con latencia estricta: el tamano del modelo base permite servirlo en una sola GPU pequena, con el adaptador cargado encima.
+- Agentes de automatizacion de tareas: el adaptador permite que un modelo de 3B ejecute bucles ReAct sobre APIs internas, eligiendo la herramienta correcta en cada paso y razonando sobre la observacion devuelta, lo que reduce errores de seleccion en pipelines de agentes.
+- Orquestacion de funciones en asistentes de codigo: integrar el adaptador en un asistente que decida entre buscar en documentacion, ejecutar tests o consultar un repositorio, aprovechando la alta precision de seleccion de herramienta reportada.
+- Prototipado rapido de agentes en hardware modesto: al ser un adaptador pequeno sobre un modelo de 3B, permite desplegar agentes ReAct en GPUs de consumo o entornos con presupuesto limitado.
+- Enrutamiento de consultas en sistemas de soporte: el modelo puede decidir que herramienta (base de conocimiento, sistema de tickets, calculadora) usar antes de responder, mejorando la trazabilidad del razonamiento.
+- Educacion e investigacion en agentes: sirve como referencia reproducible de como ajustar un modelo pequeno con ReAct usando solo 500 trayectorias y pocos minutos de GPU.
+- Evaluacion de pipelines de tool calling: util como componente de bajo coste para validar infraestructura de agentes (parsing de acciones, ejecucion de herramientas) antes de escalar a modelos mayores.
+- Automatizacion de flujos con multiples pasos: tareas como reservas, consultas a bases de datos o generacion de informes donde el modelo debe encadenar varias acciones y observar resultados intermedios.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card (no se especifica el conjunto de evaluacion ni el numero de ejemplos):
+Resultados reportados en la model card (conjunto de evaluacion no detallado):
 
 | Metrica | Zero-shot | Fine-tuned | Mejora |
 |---|---|---|---|
-| Tasa de exito de tarea | 93,3% | 100% | +6,7 pp |
-| Precision en seleccion de herramienta | 30,0% | 100% | +70,0 pp |
-| Coincidencia exacta de herramienta | 30,0% | 100% | +70,0 pp |
+| Tasa de exito en tareas | 93,3% | 100% | +6,7% |
+| Precision de seleccion de herramienta | 30,0% | 100% | +70,0% |
+| Coincidencia exacta de herramienta | 30,0% | 100% | +70,0% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras anteriores proceden unicamente de la evaluacion del autor y deben interpretarse con cautela dado el tamano reducido del conjunto de entrenamiento (500 trayectorias).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores corresponden a una evaluacion propia del autor y deben interpretarse con cautela por el tamano reducido del conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para el modelo base de 3B en 4 bits se puede estimar en torno a 2-3 GB, y en fp16 en torno a 6-8 GB, pero estas cifras no estan confirmadas en la informacion proporcionada.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA L4; para inferencia, cualquier GPU con suficiente VRAM para el modelo base (por ejemplo, RTX 3060/4060 en adelante segun cuantizacion).
-- Cabe en GPU consumer: si, dado el tamano del modelo base (3B); las GPU concretas dependen de la cuantizacion elegida, no confirmadas en la informacion disponible.
-- Opciones de despliegue: transformers + peft (metodo documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- El adaptador en si ocupa 0,1 GB; el coste real proviene del modelo base Qwen2.5-3B-Instruct.
+- VRAM estimada para inferencia: aproximadamente 6-8 GB en FP16 para el modelo base de 3B, y en torno a 2-3 GB con cuantizacion 4-bit (estimacion orientativa, no confirmada en la informacion disponible).
+- GPU recomendadas: L4 (usada en entrenamiento), RTX 3090/4090, A10, A100. Cabe en GPUs de consumo con al menos 6-8 GB de VRAM en cuantizacion.
+- Opciones de despliegue: transformers con peft para cargar el adaptador; para servir en produccion, combinarlo con el modelo base y usar vLLM, TGI o llama.cpp tras fusionar el adaptador (merge) en los pesos, aunque la informacion disponible no documenta procedimientos de fusion ni soporte en esos motores.
+- Latencia y throughput: no disponibles. El entrenamiento reportado (~10 minutos en L4) no es indicativo de rendimiento en inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AgentTune Qwen2.5-3B ReAct LoRA | 3B (base) + adaptador LoRA | No disponible | Agente ReAct via LoRA | MIT | Hugging Face (0 descargas) |
-| Qwen2.5-3B-Instruct (base) | 3B | No disponible en esta ficha | Instruccion general, tool calling nativo | No disponible en esta ficha | Hugging Face |
-| Otros adaptadores ReAct sobre modelos pequenos | Variable | Variable | Agente ReAct | Variable | No disponible |
+| AgentTune Qwen2.5-3B ReAct LoRA | 3B + adaptador | no disponible | Agente ReAct sobre Qwen2.5-3B | MIT | Hugging Face (95 descargas) |
+| Qwen2.5-3B-Instruct | 3B | no disponible | Modelo instructivo generalista | Apache 2.0 (segun modelo base) | Hugging Face |
+| Otros adaptadores ReAct para modelos pequenos | variable | no disponible | Agente ReAct | variable | no disponible |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros y licencia. No se han identificado alternativas concretas con benchmarks publicados en la informacion disponible.
+La comparativa con alternativas especificas de adaptadores ReAct no esta disponible en la informacion proporcionada. Frente al modelo base, la diferencia clave es la especializacion en tool selection y bucles ReAct, a costa de un conjunto de entrenamiento muy reducido.
 
 ## Limitaciones y advertencias
 
-- El adaptador se entrena con solo 500 trayectorias ReAct; la generalizacion a herramientas y dominios no vistos es incierta y no se ha evaluado en la informacion disponible.
-- Las metricas reportadas (100% en seleccion de herramienta) proceden de una evaluacion del autor sin conjunto de validacion documentado; puede existir sobreajuste al formato de las trayectorias de entrenamiento.
-- Riesgo de alucinacion inherente al modelo base de 3B, especialmente en razonamiento complejo o cuando las observaciones de las herramientas son ambiguas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Idiomas soportados no disponibles; el comportamiento multilingue depende del modelo base y no se ha verificado tras el ajuste.
-- Licencia MIT declarada por el autor; conviene verificar la compatibilidad con la licencia del modelo base Qwen2.5-3B-Instruct antes de uso comercial.
-- El ejemplo de codigo de la model card referencia un repositorio distinto ("Cheng-1/agenttune-qwen2.5-3b-react-lora") del ID real del modelo, lo que puede provocar errores al cargarlo; debe usarse el ID correcto.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion independiente.
+- La evaluacion se basa en un conjunto propio no documentado; los resultados del 100% deben tomarse con cautela y no garantizan generalizacion.
+- Entrenado con solo 500 trayectorias, lo que puede limitar la diversidad de herramientas y escenarios cubiertos.
+- Riesgo de alucinacion heredado del modelo base de 3B, especialmente en razonamientos largos o herramientas no vistas en entrenamiento.
+- Idiomas soportados no documentados; el ajuste ReAct probablemente esta orientado al ingles, aunque no se confirma.
+- Longitud de contexto no especificada en la informacion disponible; conviene consultar la del modelo base.
+- Licencia MIT para el adaptador, pero el uso comercial debe verificar tambien la licencia del modelo base Qwen2.5-3B-Instruct.
+- El enlace de uso en la model card apunta a un identificador distinto (Cheng-1/agenttune-qwen2.5-3b-react-lora) y a repositorios de GitHub de otro autor (XIECHENG6), lo que sugiere posibles inconsistencias de atribucion que conviene verificar antes de usarlo en produccion.
+- No se documentan procedimientos de fusion del adaptador ni soporte en motores de inferencia de alto rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mrehmanbee22/agenttune-qwen2.5-3b-react-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- GitHub (proyecto AgentTune): https://github.com/XIECHENG6/agenttune
-- GitHub (fase 1, tool use single-turn): https://github.com/XIECHENG6/small-llms-tool-use
+- GitHub (referenciado en la model card): https://github.com/XIECHENG6/agenttune
+- GitHub fase 1 (referenciado en la model card): https://github.com/XIECHENG6/small-llms-tool-use

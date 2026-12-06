@@ -2,48 +2,53 @@
 
 ## Resumen
 
-El modelo `vits-mimic3_de_DE_thorsten-emotion_low` es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de una extracción concreta del repositorio agregador `Phoonnx/phoonnx-vits`, correspondiente a la carpeta `mimic3__de_DE__thorsten-emotion_low`, y está pensado para su uso con la librería `phoonnx` (implementación en ONNX del ecosistema Piper/Mimic3). El identificador de voz asociado es `mimic3/de_DE/thorsten-emotion_low`.
+El modelo `vits-mimic3_de_DE_thorsten-emotion_low` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI como parte de su proyecto Mimic3 y empaquetado por Phoonnx para su uso con la librería ONNX `phoonnx`. Concretamente, se trata de la voz alemana `thorsten-emotion_low`, derivada del corpus de voz Thorsten, que ofrece una variante con carga emocional y un perfil de recursos reducido (sufijo `low`). El modelo convierte texto en alemán (variante `de-DE`) en audio mediante fonemas IPA generados por el fonemizador gruut.
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema neuronal extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos y un discriminador adversarial durante el entrenamiento. Por el nombre se deduce que la voz está entrenada sobre el corpus alemán Thorsten con etiquetas de emoción y en una variante de baja calidad o tamaño reducido (`low`), aunque la model card no aporta detalles sobre el dataset, el número de horas ni los hiperparámetros.
+La relevancia de este modelo radica en su formato ONNX, que facilita el despliegue en entornos de producción sin depender de frameworks de deep learning pesados, y en su integración con el ecosistema OVOS (Open Voice OS), lo que lo hace adecuado para asistentes de voz locales y sistemas embebidos. Al estar empaquetado para `phoonnx`, puede ejecutarse en Python de forma sencilla y también como plugin de TTS dentro de OVOS.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de inferencia empaquetado en ONNX, sin métricas publicadas, sin descargas ni interacciones, y con una licencia MIT heredada del repositorio original. Resulta útil para quien necesite una voz alemana integrada en un pipeline de phoonnx o Piper, pero no debe considerarse un modelo de referencia ni un sistema validado para producción sin evaluación previa.
+El repositorio tiene un tamaño de 0,1 GB, lo que confirma que se trata de una variante ligera optimizada para inferencia eficiente. La licencia CC-BY-SA-4.0 permite uso comercial con atribución y compartir-al-igual, si bien impone condiciones sobre obras derivadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech extremo a extremo, variacional con decoder por flujos) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | aleman (codigo `de_DE` en el identificador de voz) |
-| Licencia | MIT |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ONNX (formato empaquetado; no se detallan variantes de cuantizacion) |
+| Idiomas soportados | aleman (de-DE) |
+| Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS, un modelo generativo condicionado por texto que integra en un único grafo un codificador de fonemas, un prior variacional, un normalizing flow condicional y un decodificador de audio tipo HiFi-GAN, entrenado de forma adversarial con un discriminador multiperiodo. El identificador `thorsten-emotion_low` sugiere que la voz se entrenó sobre el corpus Thorsten (voz alemana de dominio público) con anotaciones de emoción y en una configuración de menor coste computacional, probablemente con menos pasos de decodificación o menor resolución de mel-espectrograma. La model card no especifica número de tokens, horas de audio, composición del dataset ni si se aplicó algún tipo de ajuste fino adicional.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con aprendizaje adversarial. Permite generar audio de forma directa desde fonemas sin necesidad de un modelo acústico y un vocoder separados, lo que simplifica el pipeline y reduce la latencia. En este caso, la entrada de texto se procesa mediante el fonemizador gruut, que normaliza el texto alemán y lo convierte a fonemas IPA antes de alimentar el modelo.
 
-La innovación técnica relevante no está en el modelo en sí, sino en su empaquetado: los pesos se distribuyen en formato ONNX y conservan las rutas de ficheros del repositorio origen `Phoonnx/phoonnx-vits`, lo que permite cargarlos directamente con la librería `phoonnx`. No se documentan técnicas como decodificación especulativa, atención lineal ni destilación; el tamaño del repositorio (0,1 GB) es coherente con un modelo VITS de gama ligera.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo original proviene del repositorio `MycroftAI/mimic3-voices`, en la ruta `voices/de_DE/thorsten-emotion_low`, y se distribuye empaquetado en ONNX por Phoonnx. La variante `low` sugiere un perfil de recursos reducido, probablemente con menor número de parámetros o menor resolución espectral, aunque no se especifican los detalles técnicos concretos.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en aleman, con salida de audio mono.
-- Control de emocion implicito en la variante `thorsten-emotion_low` (no se documenta la lista de emociones ni la API de control).
-- Inferencia en formato ONNX, ejecutable en CPU y GPU mediante los runtimes compatibles con phoonnx.
-- Integracion con la libreria `phoonnx` mediante el identificador de voz `mimic3/de_DE/thorsten-emotion_low`.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento.
-- Capacidad multilingue: unicamente aleman segun el identificador; no se declaran otros idiomas.
+- Síntesis de voz a partir de texto en alemán (de-DE) con salida en formato WAV.
+- Generación de audio con carga emocional (variante `emotion`), lo que permite un habla más expresiva que una voz neutra.
+- Procesamiento de texto mediante fonemas IPA a través de gruut, lo que mejora la pronunciación de palabras alemanas.
+- Integración con la librería `phoonnx` para inferencia en Python y con el plugin `ovos-tts-plugin-phoonnx` para OVOS.
+- Ejecución en formato ONNX, lo que permite despliegue en entornos con recursos limitados.
+- No se documentan capacidades de tool calling, agentes, multilingüismo (solo alemán) ni modos de razonamiento, al tratarse de un modelo de TTS.
 
 ## Casos de uso
 
-- **Sintesis de voz para asistentes en aleman**: el modelo puede generar locuciones a partir de texto plano en aplicaciones de lectura en voz alta o asistentes conversacionales, aprovechando el identificador de voz integrado en phoonnx.
-- **Generacion de audiolibros y contenido editorial**: al ser un modelo ligero en ONNX, puede ejecutarse en servidores modestos para convertir articulos o capitulos en audio de forma por lotes.
-- **Locuciones para videos y presentaciones**: integrable en pipelines de postproduccion que necesiten una voz alemana sintetica sin depender de servicios en la nube.
-- **Accesibilidad web**: su ligereza permite desplegarlo en el servidor para generar audio bajo demanda en portales con contenido en aleman para personas con discapacidad visual.
-- **Prototipado de interfaces de voz**: util para validar flujos de conversacion en aleman antes de invertir en un modelo TTS de mayor calidad, dado su tamano reducido (0,1 GB) y licencia MIT.
-- **Sistemas embebidos y edge**: al distribuirse en ONNX, puede ejecutarse en dispositivos con recursos limitados mediante ONNX Runtime, siempre que se valide la calidad de la variante `low`.
+- Asistentes de voz locales en alemán: el modelo puede integrarse en OVOS como plugin de TTS para responder a comandos de voz en tiempo real, gracias a su formato ONNX y su perfil ligero.
+- Sistemas de navegación por voz en vehículos: la variante emocional y el tamaño reducido permiten generar instrucciones habladas con entonación natural en dispositivos embebidos con recursos limitados.
+- Lectura de textos y notificaciones en aplicaciones de accesibilidad: el modelo convierte texto en audio para usuarios con discapacidad visual, con una pronunciación alemana correcta gracias a la fonemización con gruut.
+- Generación de audiolibros o contenido narrado: la variante `emotion` aporta expresividad, adecuada para narraciones no monótonas, aunque el perfil `low` prioriza eficiencia sobre máxima calidad.
+- Integración en pipelines de CI/CD para pruebas de voz: al ser un modelo ONNX ligero, puede ejecutarse en contenedores para validar la síntesis en pruebas automatizadas de aplicaciones de voz.
+- Sistemas de atención al cliente con respuestas pregrabadas dinámicas: permite generar mensajes de voz personalizados en alemán sin depender de servicios en la nube, manteniendo la privacidad de los datos.
+- Prototipado rápido de interfaces de voz: la instalación mediante `pip install --pre phoonnx "scriptconv[gruut]"` y el uso de `TTSModelManager` facilitan la experimentación en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0,1 GB) se deduce un modelo de pocos millones de parametros, apto para ejecucion en CPU.
-- GPU recomendadas: no disponibles; cualquier GPU con soporte ONNX Runtime (por ejemplo, GTX 1060 o superior) deberia ser suficiente, aunque no hay datos oficiales.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano, pero no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime a traves de la libreria `phoonnx`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
+- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repositorio (0,1 GB) sugiere que el modelo puede ejecutarse en CPU sin necesidad de GPU dedicada.
+- GPU recomendadas: no se especifican; al ser un modelo ONNX ligero, es probable que funcione en GPU de gama baja o incluso en CPU.
+- Compatibilidad con GPU de consumo: probablemente sí, dado el reducido tamaño del modelo, aunque no se confirma en la documentación.
+- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución mediante ONNX Runtime.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Tamano |
 |---|---|---|---|---|---|
-| `Phoonnx/vits-mimic3_de_DE_thorsten-emotion_low` | VITS (ONNX) | no disponible | no aplica | MIT | Hugging Face (0 descargas) |
-| Piper `de_DE-thorsten` | VITS | no disponible | no aplica | MIT | Repositorio Piper |
-| Mimic3 `de_DE` (Mycroft) | VITS | no disponible | no aplica | MIT / otras segun voz | Repositorio Mimic3 |
+| vits-mimic3_de_DE_thorsten-emotion_low | VITS | de-DE | CC-BY-SA-4.0 | ONNX | 0,1 GB |
+| Otras voces VITS de Mimic3 (p. ej., thorsten normal) | VITS | de-DE | CC-BY-SA-4.0 | ONNX | no disponible |
+| Modelos TTS multilingües (p. ej., Coqui TTS) | VITS / otros | varios | varía | varios | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, el numero de horas de audio ni los hiperparametros, lo que impide evaluar su calidad de forma objetiva.
-- El identificador `low` sugiere una variante de baja calidad o de recursos reducidos; no se especifica a que se refiere exactamente.
-- No se declaran sesgos conocidos, pero al derivar del corpus Thorsten (una unica voz) el modelo puede reproducir caracteristicas prosodicas y de registro limitadas a ese hablante.
-- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar artefactos, ruidos o pronunciaciones incorrectas en palabras fuera del dominio de entrenamiento.
-- La licencia MIT se hereda del repositorio origen, pero la model card advierte que las licencias siguen a los originales por subcarpeta; conviene revisar el README del repositorio `Phoonnx/phoonnx-vits` antes de un uso comercial.
-- El modelo tiene 0 descargas y 0 likes, sin validacion por parte de la comunidad; no hay evidencia de uso en produccion.
-- No se documenta soporte de SSML, control de prosodia ni seleccion de emociones en la API.
-- El repositorio se creo y actualizo el mismo dia (2026-11-14), lo que sugiere un artefacto generado automaticamente sin mantenimiento posterior.
+- El modelo solo soporta alemán (de-DE); no es multilingüe.
+- La variante `low` prioriza eficiencia sobre calidad, por lo que la naturalidad del audio puede ser inferior a la de modelos más grandes.
+- No se documentan sesgos específicos, pero al entrenarse con un corpus concreto (Thorsten) puede reflejar las características del hablante y del dataset original.
+- Riesgo de alucinación en TTS: puede producir pronunciaciones incorrectas en palabras fuera del vocabulario o en nombres propios, aunque la fonemización con gruut mitiga parcialmente este problema.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obliga a compartir obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- No se especifican limitaciones de contexto ni de longitud de texto; el modelo procesa frases, pero no se detalla el límite máximo.
+- Para producción, es recomendable validar la calidad del audio en el dominio específico y considerar la variante no `low` si se requiere mayor fidelidad.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-mimic3_de_DE_thorsten-emotion_low](https://huggingface.co/Phoonnx/vits-mimic3_de_DE_thorsten-emotion_low)
-- [Repositorio origen: Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Libreria phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Repositorio kasanoma (referencia de licencias en la model card)](https://github.com/michsethowusu/kasanoma)
+- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-mimic3_de_DE_thorsten-emotion_low)
+- [Repositorio upstream en GitHub](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/de_DE/thorsten-emotion_low)
+- [Librería phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Librería scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Colección VITS en Hugging Face](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)

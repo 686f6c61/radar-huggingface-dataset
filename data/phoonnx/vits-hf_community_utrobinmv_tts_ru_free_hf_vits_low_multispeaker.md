@@ -2,85 +2,91 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, empaquetado en formato ONNX para su uso con la librería `phoonnx`. Se trata de una extracción de un modelo mayor agregado en el repositorio `Phoonnx/phoonnx-vits`, que recopila voces compatibles con el motor phoonnx (derivado del ecosistema Piper). El modelo original proviene del usuario `utrobinmv` y está etiquetado como una voz rusa multihablante de baja calidad ("low_multispeaker").
+El modelo `Phoonnx/vits-hf_community_utrobinmv_tts_ru_free_hf_vits_low_multispeaker` es un empaquetado ONNX del modelo VITS original de utrobinmv (`utrobinmv/tts_ru_free_hf_vits_low_multispeaker`), preparado por el proyecto Phoonnx para su uso con su librería de síntesis de voz basada en ONNX. Se trata de un sistema de text-to-speech (TTS) orientado a ruso (`ru-RU`), con arquitectura VITS y capacidad multihablante, que convierte texto en audio directamente a partir de caracteres (graphemes) sin necesidad de un fonemizador complejo.
 
-La relevancia de este artefacto es acotada: no es un modelo entrenado desde cero por el autor del repositorio, sino una redistribución normalizada de pesos existentes para facilitar su consumo mediante ONNX Runtime. El repositorio tiene un tamaño de 0,1 GB, cero descargas y cero likes en el momento de la consulta, lo que indica que es un artefacto de empaquetado más que un modelo con tracción propia.
+El modelo resuelve la necesidad de disponer de un motor TTS ligero y desplegable en entornos Python y OVOS (Open Voice OS) sin depender de frameworks pesados. Al estar empaquetado en ONNX, puede ejecutarse en CPU y en hardware modesto, lo que lo hace adecuado para asistentes de voz locales, sistemas embebidos y aplicaciones de accesibilidad.
 
-La información disponible en la model card es mínima: no se detallan parámetros, contexto, composición del dataset ni métricas de evaluación. La licencia declarada es MIT, aunque la propia card advierte que las licencias siguen a los repositorios originales por subcarpeta, lo que introduce ambigüedad sobre la procedencia exacta de los pesos.
+Su relevancia actual radica en la combinación de licencia Apache 2.0, tamaño reducido (repo de 0,1 GB) y compatibilidad con el ecosistema phoonnx/OVOS, que facilita la integración en asistentes de voz de código abierto. No obstante, la información pública disponible es limitada: no se detallan parámetros, contexto (no aplica a TTS) ni benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech), exportada a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no generativo de texto) |
-| Tipos de cuantizacion | no disponible (formato ONNX; se desconoce si incluye variantes cuantizadas) |
-| Idiomas soportados | ruso (según el identificador `tts_ru`); no confirmado en la card |
-| Licencia | MIT (declarada), con advertencia de que las licencias siguen a los originales por subcarpeta |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por caracteres) |
+| Tipos de cuantización | no disponible (empaquetado ONNX; se desconoce si cuantizado) |
+| Idiomas soportados | ruso (`ru-RU`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Tamaño del repositorio | 0,1 GB |
+| Entrada de texto | caracteres (graphemes) |
+| Multihablante | sí (según nombre del modelo) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para entrenamiento. Emplea alineamiento monotónico latente, lo que permite generar audio de forma paralela sin necesidad de un modelo de alineamiento externo. En este caso, el modelo se distribuye como grafo ONNX para inferencia con phoonnx.
+El modelo se basa en VITS, una arquitectura end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con aprendizaje adversario. VITS permite generar audio de forma directa desde texto sin necesidad de un modelo acústico y un vocoder separados, lo que reduce la latencia y simplifica el despliegue. En este caso, la entrada es a nivel de grafemas (caracteres), lo que evita depender de un diccionario fonético externo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el hablante o hablantes concretos, ni sobre si se aplicaron técnicas de ajuste fino o destilación. El sufijo `low` en el identificador sugiere una variante de baja capacidad o de menor calidad dentro del conjunto original de `utrobinmv`, pero no se documenta su significado exacto. Tampoco se especifica la tasa de muestreo del audio de salida ni la resolución del espectrograma.
+El modelo original fue desarrollado por utrobinmv y entrenado presumiblemente sobre corpus de voz en ruso, aunque no se dispone de detalles sobre el número de horas de audio, la composición del dataset ni si se aplicaron técnicas de RLHF o fine-tuning adicional. El empaquetado realizado por Phoonnx se limita a la conversión a ONNX y a la integración con su pipeline de normalización de texto mediante `scriptconv`, usando `GraphemePhonemizer`. No se documentan innovaciones técnicas adicionales más allá de las propias de VITS.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en ruso, presumiblemente con soporte multihablante según el identificador `multispeaker`.
-- Inferencia mediante ONNX Runtime a través de la librería phoonnx.
-- Integración en pipelines de TTS del ecosistema Piper/phoonnx.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades generativas.
-- No se documentan capacidades multilingües más allá del ruso.
-- No se documentan modos especiales (thinking, visión, audio de entrada).
+- Síntesis de voz (text-to-speech) en ruso a partir de texto plano.
+- Soporte multihablante: permite seleccionar distintas voces dentro del mismo modelo (según el nombre del modelo y su origen).
+- Entrada basada en grafemas: no requiere fonemización previa ni diccionarios específicos.
+- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en Python a través de la librería `phoonnx`.
+- Generación de audio en formato WAV.
+- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Capacidad multilingüe limitada al ruso.
 
 ## Casos de uso
 
-- Lectura de texto en ruso en aplicaciones de accesibilidad: el modelo puede convertir artículos o documentos en audio para usuarios con discapacidad visual, aprovechando su formato ONNX para despliegue en dispositivos de borde.
-- Asistentes de voz embebidos en ruso: al ser un modelo VITS de tamaño reducido (repo de 0,1 GB), puede integrarse en dispositivos con recursos limitados para respuestas habladas en aplicaciones de domótica o automoción.
-- Generación de audiolibros o pódcasts sintéticos en ruso: útil para prototipado rápido de contenido narrado, aunque la etiqueta `low` sugiere que la calidad puede no ser adecuada para producción comercial sin evaluación previa.
-- Pruebas de integración en pipelines phoonnx: sirve como voz de referencia para validar el motor de inferencia y el flujo de conversión de texto a audio en entornos de desarrollo.
-- Localización de contenido interactivo: para doblar cadenas de texto cortas en aplicaciones móviles o videojuegos de bajo presupuesto que requieran voz en ruso sin depender de servicios en la nube.
-- Investigación en TTS multihablante: como punto de partida para experimentos de transferencia de estilo o comparación de arquitecturas VITS frente a modelos más recientes, dado que los pesos son abiertos y ligeros.
+- Asistentes de voz locales en ruso: el modelo puede integrarse en OVOS para responder verbalmente a comandos, gracias a su licencia Apache 2.0 y su formato ONNX ligero.
+- Sistemas de accesibilidad: conversión de texto a voz para lectores de pantalla en entornos de escritorio o dispositivos de bajo consumo, al poder ejecutarse en CPU.
+- Automatización de avisos y notificaciones: generación de mensajes de voz pregrabados o dinámicos en ruso para sistemas de megafonía o alertas.
+- Pruebas de integración en pipelines de TTS: al ser un paquete ONNX, se puede usar como componente en flujos de procesamiento de audio dentro de aplicaciones Python.
+- Desarrollo de prototipos de asistentes conversacionales: permite validar la experiencia de voz en ruso sin depender de servicios en la nube.
+- Educación y aprendizaje de idiomas: generación de pronunciaciones de texto ruso para herramientas de estudio.
+- Investigación en TTS: sirve como referencia ligera para comparar con otros modelos VITS o para experimentar con normalización de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; por el tamaño del repositorio (0,1 GB) se infiere un modelo ligero que probablemente quepa en GPU de gama baja, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente sí en tarjetas con al menos 2-4 GB de VRAM, aunque no está documentado.
-- Opciones de despliegue: ONNX Runtime a través de phoonnx; también podría ejecutarse con otros runtimes compatibles con ONNX, aunque no se documenta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que funcione en CPU sin GPU dedicada, pero no se especifica.
+- GPU recomendadas: no disponible; por su tamaño, cualquier GPU consumer (incluso integradas) podría ser suficiente, pero no hay datos oficiales.
+- ¿Cabe en GPU consumer? Sí, previsiblemente en cualquier GPU moderna, aunque no se confirma.
+- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución ONNX Runtime.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamaño |
 |---|---|---|---|---|---|
-| Este modelo (VITS ruso multihablante) | no disponible | no aplica | no disponible | MIT (con caveats) | Hugging Face, 0 descargas |
-| Piper voices (russian) | no disponible | no aplica | no disponible | varía por voz | Hugging Face / GitHub |
-| Coqui TTS VITS | no disponible | no aplica | no disponible | MPL 2.0 / varía | GitHub / PyPI |
-| Silero TTS | no disponible | no aplica | no disponible | varía | GitHub / PyPI |
+| Phoonnx/vits-hf_community_utrobinmv_tts_ru_free_hf_vits_low_multispeaker | VITS | ruso | Apache 2.0 | ONNX | 0,1 GB |
+| utrobinmv/tts_ru_free_hf_vits_low_multispeaker (upstream) | VITS | ruso | Apache 2.0 | no disponible | no disponible |
+| Otros modelos VITS de la colección Phoonnx | VITS | varios | Apache 2.0 (según modelo) | ONNX | variable |
 
-La comparación es limitada porque no se han publicado métricas objetivas (MOS, WER, RTF) para este artefacto ni para las alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explícitamente que las licencias siguen a los repositorios originales por subcarpeta; aunque se declara MIT, la procedencia de los pesos de `utrobinmv` no está verificada en esta ficha.
-- El identificador incluye `low`, lo que sugiere una calidad de síntesis reducida; no se recomienda su uso en producción sin una evaluación subjetiva previa (MOS).
-- No se documentan los hablantes disponibles ni cómo seleccionarlos en la inferencia.
-- No se especifica la tasa de muestreo ni el formato de audio de salida, lo que complica la integración directa.
-- Riesgo de sesgos y alucinaciones acústicas (pronunciación incorrecta, artefactos) no evaluado.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa.
-- La fecha de creación indicada (2026-11-14) es futura respecto a la fecha habitual de consulta, lo que puede indicar un error en los metadatos del repositorio.
+- Solo soporta ruso; no es multilingüe.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos de voz, puede heredar sesgos de pronunciación o de género.
+- Riesgo de alucinación no aplica en el sentido de texto generado, pero puede producir artefactos o pronunciaciones incorrectas en palabras fuera del vocabulario o nombres propios.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream y de los datos de entrenamiento originales.
+- La información técnica es escasa: no se especifican parámetros, calidad de audio (frecuencia de muestreo, bitrate) ni condiciones de entrenamiento.
+- El modelo está empaquetado para phoonnx; su uso fuera de ese ecosistema requiere adaptar la carga ONNX.
+- No se garantiza soporte a largo plazo ni actualizaciones, dado el bajo número de descargas y likes.
 
 ## Enlaces
 
 - [Hugging Face: Phoonnx/vits-hf_community_utrobinmv_tts_ru_free_hf_vits_low_multispeaker](https://huggingface.co/Phoonnx/vits-hf_community_utrobinmv_tts_ru_free_hf_vits_low_multispeaker)
-- [Repositorio agregado Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Repositorio phoonnx en GitHub](https://github.com/TigreGotico/phoonnx)
-- [Repositorio kasanoma (referenciado en la licencia)](https://github.com/michsethowusu/kasanoma)
+- [Modelo upstream: utrobinmv/tts_ru_free_hf_vits_low_multispeaker](https://huggingface.co/utrobinmv/tts_ru_free_hf_vits_low_multispeaker)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)

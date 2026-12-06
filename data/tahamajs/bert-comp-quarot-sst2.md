@@ -2,107 +2,112 @@
 
 ## Resumen
 
-`tahamajs/bert-comp-quarot-sst2` es un checkpoint de `google-bert/bert-base-uncased` afinado sobre GLUE SST-2 (clasificación de sentimiento binaria) y procesado con el compresor `QuaRotCompressor` de la librería NeuralOps, desarrollada por Taha Majlesi. QuaRot aplica cuantización de 4 bits / FP8 con pre-rotación aleatorizada de Walsh-Hadamard, una técnica que busca hacer la cuantización más robusta frente a valores atípicos en los pesos y activaciones.
+`bert-comp-quarot-sst2` es un checkpoint de `google-bert/bert-base-uncased` afinado para clasificación de sentimiento en GLUE SST-2 y posteriormente pasado por el motor de compresión `QuaRotCompressor` de la librería NeuralOps. Lo publica el usuario tahamajs como parte del "NeuralOps Compressed & LoRA-Healed Model Zoo", un banco de pruebas de técnicas de compresión (cuantización, low-rank, pruning) aplicadas a modelos base conocidos.
 
-El modelo se publica como ejemplo del "Compressor Zoo" de NeuralOps, un catálogo de checkpoints comprimidos y, cuando es necesario, "curados" con LoRA. En este caso concreto el checkpoint serializado corresponde al rango Pareto `k=32`, con un ratio de compresión físico de `1.00x` y una reducción de parámetros del `0.0%`: es decir, el artefacto empaquetado mantiene los `109.483.778` parámetros del BERT-base original. La accuracy declarada en validación de SST-2 es `91.63%`, idéntica a la del profesor de referencia.
+El modelo mantiene la arquitectura BERT-base original: transformer encoder de 12 capas, dimensión oculta 768 y 109.483.778 parámetros. La particularidad es que el checkpoint serializado incorpora los buffers de cuantización generados por QuaRot (rotación Walsh-Hadamard aleatorizada previa a la cuantización a 4 bits/FP8), aunque en el rank publicado (`k=32`) el ratio de compresión física declarado es 1.00x, es decir, no se eliminan parámetros.
 
-Su relevancia es principalmente metodológica y de reproducibilidad: sirve para inspeccionar cómo NeuralOps serializa topologías comprimidas con QuaRot, cómo registra telemetría multi-rango (`k=256, 128, 64, 32`) y cómo integra recuperación LoRA cuando la compresión degrada la métrica. No es un modelo pensado para producción general, sino una pieza de evaluación dentro de un zoo de compresión.
+Es relevante ahora como referencia reproducible de un pipeline de compresión con evaluación Pareto multi-rank y "healing" mediante LoRA: el autor documenta que en los ranks 128, 64 y 32 la precisión se mantiene idéntica al profesor (91,63% en SST-2 validation), y que el rank 256 provoca un fallo de ejecución. Sirve sobre todo para quien quiera inspeccionar el formato de artefactos de NeuralOps o reproducir el flujo de compresión, no como modelo de producción listo para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (12 capas, dimensión oculta 768) |
+| Arquitectura | Transformer encoder (BERT-base), 12 capas, D=768 |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (BERT-base-uncased admite típicamente 512 tokens; no se declara explícitamente en la model card) |
-| Tipos de cuantizacion | QuaRot: 4 bits / FP8 con pre-rotación de Walsh-Hadamard; el checkpoint empaquetado se serializa en `pytorch_model.bin` |
+| Longitud de contexto | 512 tokens (límite estándar de BERT-base; no se explicita en la model card) |
+| Tipos de cuantizacion | QuaRot (4-bit / FP8 con pre-rotación Walsh-Hadamard); buffers serializados en el checkpoint |
 | Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | `pytorch_model.bin` (state dict serializado), más `config.json`, `compression_summary.json` y assets del tokenizer |
+| Formato de pesos | `pytorch_model.bin` (state dict serializado) + `config.json`, `compression_summary.json`, assets de tokenizer BERT-base-uncased |
+| Tarea | Clasificación de texto (sentimiento binario, SST-2) |
+| Rank de compresión publicado | k=32 |
+| Ratio de compresión física | 1.00x (-0.00% de reducción de parámetros) |
+| LoRA healing aplicado | False en el checkpoint publicado |
+| Tamaño del repo | 0.2 GB |
+| Pesos (tamaño) | 208,9 MB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es BERT-base uncased: un transformer encoder de 12 capas con `D=768`, preentrenado por Google y posteriormente afinado para clasificación de sentimiento binaria sobre GLUE SST-2. Sobre ese modelo, NeuralOps aplica el compresor `quarot` (`QuaRotCompressor`, familia `quantization`), que implementa cuantización de 4 bits / FP8 con pre-rotación aleatorizada de Walsh-Hadamard. La model card no detalla el número de tokens de preentrenamiento ni la composición del corpus, más allá de indicar el dataset `nyu-mll/glue` (configuración `sst2`).
+La base es `bert-base-uncased`, un transformer encoder bidireccional estándar de 12 capas y 768 dimensiones ocultas, preentrenado por Google con objetivos MLM y NSP sobre corpus en inglés. Sobre esa base se realizó un fine-tuning supervisado para clasificación binaria de sentimiento en GLUE SST-2, dando lugar al modelo "profesor" con 91,63% de accuracy en el split de validación.
 
-El pipeline de evaluación es multi-rango. Se probaron los rangos `k=256`, `128`, `64` y `32` sobre la partición de validación de SST-2 (`872` muestras) en una NVIDIA GeForce RTX 3090 de 24 GB. El rango `k=256` falló con `FAIL_CRASH`; los rangos `128`, `64` y `32` mantuvieron `91.63%` de accuracy en modo zero-shot, sin necesidad de aplicar LoRA healing (la propia model card indica `LoRA Recovery Applied: False`). La política de recuperación descrita consiste en aplicar LoRA `r=8` durante `50` pasos con `lr=2e-4` y un presupuesto de `45 s` cuando la compresión zero-shot cae más de `2.0%` y reduce más de `1.10x`; en este checkpoint no se activó.
+La capa NeuralOps aplica `QuaRotCompressor`, que implementa la técnica QuaRot: una rotación ortogonal (Walsh-Hadamard aleatorizada) sobre los pesos y activaciones antes de cuantizar a 4 bits o FP8, de modo que los outliers se distribuyen y la cuantización es más estable. En el rank `k=32` publicado, el checkpoint conserva los 109.483.778 parámetros (ratio 1.00x) e incorpora los buffers de cuantización y, si procede, adaptadores LoRA de recuperación. Según la model card, la evaluación multi-rank se hizo físicamente en una RTX 3090 (24 GB) sobre las 872 muestras del split de validación de SST-2, con una política de healing LoRA (`r=8`, 50 pasos, `lr=2e-4`, presupuesto de 45 s) que se activa cuando la compresión zero-shot degrada más de 2,0 puntos con ratio > 1,10x. En los ranks 128, 64 y 32 no fue necesaria (delta +0,00%), y el rank 256 falló en ejecución (`FAIL_CRASH`).
 
 ## Capacidades
 
-- Clasificación de sentimiento binaria (positivo/negativo) en inglés, con dos etiquetas de salida (`num_labels=2`).
-- Comprensión de texto en inglés heredada de BERT-base uncased, incluyendo vocabulario WordPiece estándar.
-- Inferencia sobre frases y párrafos cortos, limitada por la ventana de BERT-base (típicamente 512 tokens).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No soporta visión, audio ni modo "thinking".
-- Capacidad multilingüe: no, únicamente inglés.
-- Capacidad de generación de texto: no, es un modelo de clasificación (cabecera `BertForSequenceClassification`).
+- Clasificación binaria de sentimiento (positivo/negativo) en inglés sobre textos de hasta 512 tokens.
+- Fine-tuning específico para GLUE SST-2; no se declaran capacidades de generación, razonamiento o código.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso.
+- Multilingüe: no; solo inglés (`en`).
+- Sin modo "thinking", visión ni audio.
+- La model card menciona etiquetas think en el contexto de otros modelos del zoo, pero este checkpoint no las emplea.
 
 ## Casos de uso
 
-- Clasificación de opiniones en inglés para análisis de sentimiento de reseñas de producto: el modelo devuelve una etiqueta binaria por texto, adecuado para pipelines de etiquetado por lotes con BERT-base como coste base.
-- Moderación de comentarios en foros en inglés: filtrado rápido de mensajes con polaridad negativa como señal previa a revisión humana, aprovechando la latencia baja de un encoder de 110 M de parámetros.
-- Investigación en compresión de modelos: sirve como referencia reproducible para comparar QuaRot frente a otras técnicas del Compressor Zoo de NeuralOps sobre una tarea estándar (SST-2) con métrica pública.
-- Validación de pipelines de cuantización: útil para comprobar que la reconstrucción del state dict comprimido con `compress_model(..., {"method": "quarot", "rank": 32})` y `load_state_dict(..., strict=False)` reproduce la accuracy declarada.
-- Benchmarking interno de latencia y memoria: al mantener el tamaño del BERT-base original, permite medir el coste de la capa de cuantización QuaRot frente al modelo sin comprimir en la misma GPU.
-- Docencia y demostraciones de técnicas de cuantización: ejemplo mínimo de cómo se serializa un checkpoint con buffers de cuantización y telemetría (`compression_summary.json`) en un formato reproducible.
+- Análisis de sentimiento en reseñas de producto: clasificar opiniones de clientes en inglés en lotes de hasta 512 tokens, aprovechando el fine-tuning específico en SST-2 y la latencia baja de un BERT-base.
+- Moderación de comentarios en foros anglófonos: filtrar mensajes con tono negativo agresivo como primera pasada antes de revisión humana, gracias al bajo coste de inferencia del modelo.
+- Enrutado de tickets de soporte: etiquetar automáticamente tickets como "cliente satisfecho" o "cliente insatisfecho" para priorizar colas, usando el clasificador como componente de un pipeline mayor.
+- Investigación en compresión de modelos: usar el checkpoint como referencia reproducible del flujo `QuaRotCompressor` de NeuralOps y comparar el efecto de distintos ranks (`k=256, 128, 64, 32`) sobre la precisión downstream.
+- Benchmarking de tooling de cuantización: medir el impacto de QuaRot frente a otras técnicas (GPTQ, AWQ) sobre una tarea pequeña y bien definida como SST-2, con métricas públicas y verificables.
+- Docencia y prototipado: ejemplo mínimo de fine-tuning + compresión + serialización con licencia MIT, útil para cursos o tutoriales sobre eficiencia de modelos.
+- Validación de pipelines MLOps: comprobar que el proceso de reconstrucción (`compress_model` + `load_state_dict`) y la carga vía `load_surgeried_model` funcionan en un entorno dado antes de aplicarlo a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente; `verified: false`):
+Datos declarados por el autor en el `model-index` de la model card (no verificados de forma independiente):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| GLUE SST-2 (validation) | Accuracy | 91.63% |
+| GLUE SST-2 (validation) | Accuracy | 91,63% |
 
-Evaluación multi-rango declarada por el autor sobre GLUE SST-2 validation (`872` muestras, RTX 3090):
+Evaluación multi-rank reportada por el autor (RTX 3090, 872 muestras de validación):
 
-| Rank (`k`) | Ratio fisico | Parametros comprimidos | Zero-shot acc | Healed acc | Paridad vs profesor (91.63%) |
+| Rank (k) | Ratio fisico | Parametros comprimidos | Zero-shot Acc | Acc tras healing | Paridad vs profesor |
 |:---:|:---:|---:|---:|---:|---:|
 | 256 | — | — | FAIL_CRASH | — | — |
-| 128 | 1.00x | 109.483.778 (-0.0%) | 91.63% | 91.63% | +0.00% |
-| 64 | 1.00x | 109.483.778 (-0.0%) | 91.63% | 91.63% | +0.00% |
-| 32 (empaquetado) | 1.00x | 109.483.778 (-0.0%) | 91.63% | 91.63% | +0.00% |
+| 128 | 1.00x | 109.483.778 | 91,63% | 91,63% | +0,00% |
+| 64 | 1.00x | 109.483.778 | 91,63% | 91,63% | +0,00% |
+| 32 (publicado) | 1.00x | 109.483.778 | 91,63% | 91,63% | +0,00% |
 
-No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros).
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa `208.9 MB` en disco; en FP32 en memoria ocupa aproximadamente `0,44 GB` de pesos, y en la práctica menos de `1 GB` de VRAM en inferencia con batch pequeño.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor evaluó en una NVIDIA GeForce RTX 3090 (24 GB), pero el modelo cabe holgadamente en GPUs de 4-8 GB (GTX 1650, RTX 3050, RTX 4060, etc.).
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs consumer con al menos 2 GB de VRAM para batch pequeño.
-- Opciones de despliegue: la model card solo documenta el flujo con la librería `neuralops` y `transformers` (reconstrucción con `compress_model` y carga del state dict). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este checkpoint concreto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en torno a 0,5-1 GB en FP32 (208,9 MB de pesos más activaciones y overhead de framework); menos de 500 MB con cuantización a 8 bits o 4 bits.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el autor evaluó en una NVIDIA GeForce RTX 3090 (24 GB), aunque el modelo es sobredimensionado para ese hardware.
+- Cabe holgadamente en GPU consumer: RTX 3060, RTX 4060, GTX 1660, e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: el flujo oficial requiere `transformers` + `neuralops` (reconstrucción con `compress_model` y `load_state_dict`), o la API `load_surgeried_model` del hub de NeuralOps. Al ser un state dict en `pytorch_model.bin` con buffers de cuantización propios, no es directamente compatible con llama.cpp, Ollama o vLLM sin conversión previa.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (BERT-base) se espera un throughput alto en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SST-2 acc | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `tahamajs/bert-comp-quarot-sst2` | 109,5 M | no disponible | 91,63% (declarado por autor) | MIT | Hugging Face |
-| `google-bert/bert-base-uncased` (profesor) | 109,5 M | 512 tokens | 91,63% (referencia del autor) | Apache 2.0 | Hugging Face |
-| `textattack/bert-base-uncased-SST-2` | 109,5 M | 512 tokens | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66,9 M | 512 tokens | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `tahamajs/bert-comp-quarot-sst2` | 109,5 M | 512 | 91,63% | MIT | Hugging Face (requiere NeuralOps) |
+| `google-bert/bert-base-uncased` (fine-tuned SST-2) | 109,5 M | 512 | ~92-93% (referencia habitual) | Apache 2.0 | Hugging Face, transformers |
+| `distilbert-base-uncased-finetuned-sst-2-english` | 66,9 M | 512 | ~91% (referencia habitual) | Apache 2.0 | Hugging Face, transformers |
+| `roberta-base` (fine-tuned SST-2) | 124,6 M | 512 | ~94-95% (referencia habitual) | MIT | Hugging Face, transformers |
 
-La comparación con alternativas de la misma categoría (BERT-base afinado en SST-2) muestra que este checkpoint no reduce parámetros respecto al profesor (`1.00x`) y replica su accuracy. Su valor diferencial está en el pipeline de cuantización QuaRot y la telemetría multi-rango, no en una mejora de eficiencia o precisión.
+Nota: las cifras de los modelos comparables son referencias habituales de la literatura y no se han medido en esta ficha; el único dato verificado por el autor es el 91,63% del modelo descrito.
 
 ## Limitaciones y advertencias
 
-- El checkpoint empaquetado no reduce parámetros (`1.00x`, `-0.0%`): no ofrece ahorro de memoria ni de cómputo frente a BERT-base estándar.
-- El rango `k=256` falló con `FAIL_CRASH` durante la evaluación del autor; no se documenta la causa ni si el checkpoint empaquetado (`k=32`) es estable en todos los entornos.
-- La accuracy de `91.63%` está declarada como no verificada (`verified: false`) en la model card.
-- Modelo exclusivamente en inglés; no cubre otros idiomas.
-- Ventana de contexto no declarada explícitamente en la model card; en BERT-base uncased es de 512 tokens, pero no se confirma para este checkpoint.
-- Riesgo de alucinación no aplicable en sentido estricto (tarea de clasificación), pero sí de clasificaciones erróneas en textos ambiguos, irónicos o de dominio muy distinto a SST-2 (reseñas de películas).
-- Sesgos heredados de BERT-base uncased y del corpus SST-2 (reseñas de cine en inglés), incluyendo posibles sesgos demográficos y de dominio.
-- Licencia MIT declarada, con enlace a la licencia del repositorio NeuralOps; conviene revisar los términos del repositorio antes de uso comercial.
-- La carga requiere la librería `neuralops` y reconstruir la topología comprimida antes de cargar el state dict; no es un checkpoint `transformers` estándar cargable directamente con `from_pretrained`.
-- Al ser un modelo de 0 descargas y 0 likes en el momento de la ficha, no hay evidencia comunitaria de uso en producción.
+- Solo clasifica sentimiento binario en inglés; no es un modelo generativo ni un asistente conversacional.
+- El checkpoint publicado tiene ratio de compresión 1.00x: no aporta ahorro real de memoria ni de parámetros frente al BERT-base original, pese a la etiqueta de "compressed".
+- El rank 256 falla en ejecución (`FAIL_CRASH`) según el propio autor; no usar ese valor en producción.
+- Requiere la librería `neuralops` para reconstruir la topología antes de cargar el state dict; no funciona con un `from_pretrained` estándar de `transformers`.
+- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí de clasificaciones erróneas en textos con sarcasmo, negaciones complejas o dominio muy alejado de SST-2.
+- Sesgos heredados de `bert-base-uncased` y del corpus SST-2 (reseñas de películas): puede rendir peor en otros dominios (redes sociales, soporte técnico, texto formal).
+- Licencia MIT permite uso comercial, pero conviene revisar la licencia de la librería NeuralOps y de los datos de entrenamiento (GLUE SST-2) por separado.
+- Métricas declaradas por el autor y marcadas como `verified: false` en el `model-index`; no hay validación independiente.
+- Repositorio con 102 descargas y 0 likes en el momento de la consulta: ecosistema pequeño, poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-comp-quarot-sst2
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del compresor QuaRot: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/quarot.py
-- Licencia del repositorio NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue
+- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
+- Implementación de QuaRotCompressor: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/quarot.py
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Dataset GLUE (SST-2): https://huggingface.co/datasets/nyu-mll/glue

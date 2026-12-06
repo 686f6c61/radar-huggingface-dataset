@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "trixyL/transformerlm-ar-4k-simplestories",
+  "slug": "trixyl-transformerlm-ar-4k-simplestories",
+  "author": "trixyL",
+  "url": "https://huggingface.co/trixyL/transformerlm-ar-4k-simplestories",
+  "created_at": "2026-05-14T16:42:06.000Z",
+  "updated_at": "2026-12-05T23:14:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "simplestories",
+    "2048",
+    "4k",
+    "transformerlm",
+    "text-generation",
+    "en",
+    "dataset:trixyL/simplestories-4k-megatron",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29929982820,
+  "storage_human": "29.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

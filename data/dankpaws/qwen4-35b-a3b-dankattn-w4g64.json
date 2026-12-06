@@ -5,7 +5,7 @@
   "author": "Dankpaws",
   "url": "https://huggingface.co/Dankpaws/Qwen4-35B-A3B-DankAttn-w4g64",
   "created_at": "2026-12-04T04:24:28.000Z",
-  "updated_at": "2026-12-04T15:56:04.000Z",
+  "updated_at": "2026-12-05T11:45:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

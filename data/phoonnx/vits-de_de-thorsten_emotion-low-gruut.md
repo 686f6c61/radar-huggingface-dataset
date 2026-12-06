@@ -2,50 +2,53 @@
 
 ## Resumen
 
-`vits-de_de-thorsten_emotion-low-gruut` es un modelo de sintesis de voz (text-to-speech) en aleman basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su conjunto de voces Mimic3 y empaquetado por Phoonnx en formato ONNX para su libreria de TTS. El modelo convierte texto en aleman (`de-DE`) en audio, tomando como entrada fonemas IPA generados mediante el fonemizador gruut, y esta pensado para su uso dentro del ecosistema phoonnx y el asistente de voz OVOS.
+El modelo `vits-de_de-thorsten_emotion-low-gruut` es una voz de síntesis de voz (text-to-speech) en alemán empaquetada por Phoonnx para su librería ONNX de TTS. El modelo original fue entrenado por Mycroft AI como parte del proyecto Mimic 3, dentro de la familia de voces `thorsten-emotion_low` para alemán de Alemania (de-DE). Phoonnx se limita a reconvertir y empaquetar los pesos originales en formato ONNX para su uso con su propia librería, manteniendo la arquitectura VITS intacta.
 
-Se trata de una voz concreta (la variante `thorsten-emotion_low`) dentro del catalogo de voces Mimic3, no de un modelo de lenguaje generativo. Su relevancia radica en que ofrece sintesis de voz local, ligera y ejecutable en CPU mediante ONNX Runtime, sin dependencia de servicios en la nube, lo que la hace adecuada para asistentes de voz embebidos, domotica y aplicaciones de accesibilidad en entornos de habla alemana.
+La relevancia de esta ficha es acotada: no se trata de un modelo de lenguaje generativo, sino de un sistema TTS neuronal de tamaño reducido (repo de 0,1 GB) orientado a síntesis de voz embebida y local. Su interés principal radica en que forma parte del ecosistema OVOS/Mycroft para asistentes de voz open source, con una licencia CC-BY-SA-4.0 que permite uso comercial con atribución y compartir-igual.
 
-El repositorio ocupa aproximadamente 0,1 GB y declara la licencia CC-BY-SA-4.0. No se dispone en la informacion proporcionada de datos sobre numero de parametros, longitud de contexto (no aplica en TTS) ni resultados de benchmarks objetivos (MOS, etc.).
+La entrada de texto no es texto plano directo: el modelo espera fonemas gruut en alfabeto IPA, por lo que requiere un front-end de normalización y fonemización (scriptconv con el extra `gruut`). No dispone de datos publicados de parámetros, contexto ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Arquitectura | VITS (variational inference TTS, extremo a extremo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada por frase) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; variante "low" del catalogo Mimic3) |
-| Idiomas soportados | aleman (`de`, `de-DE`) |
+| Longitud de contexto | no disponible (no aplica a TTS) |
+| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados) |
+| Idiomas soportados | aleman (de-DE) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX (empaquetado para phoonnx) |
+| Formato de pesos | ONNX (libreria `phoonnx`) |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo durante el entrenamiento. El resultado es un modelo que genera formas de onda directamente a partir de fonemas, sin necesidad de un vocoder externo. En este caso, la entrada son fonemas IPA generados por gruut a partir del texto normalizado por scriptconv.
+VITS es una arquitectura de síntesis de voz neuronal de extremo a extremo que combina un codificador de texto, un prior variacional condicionado por texto, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo para el entrenamiento. El resultado es un modelo que genera formas de onda directamente a partir de fonemas, sin necesidad de vocoder externo ni de alineamientos explícitos.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del corpus (mas alla de la referencia al dataset Thorsten y su variante "emotion"), ni sobre el uso de RLHF/DPO (no aplicable a un modelo TTS). La etiqueta "low" indica una variante de menor calidad o tamano dentro del catalogo Mimic3, pero no se especifica su significado exacto ni sus diferencias tecnicas con la variante estandar.
+El modelo original fue entrenado por Mycroft AI para el proyecto Mimic 3, en la variante `thorsten-emotion_low` del dataset Thorsten (voz alemana con etiquetas emocionales). No se dispone de información sobre el número de tokens, composición exacta del dataset, ni si hubo etapas de RLHF o DPO; en TTS no aplican habitualmente. La innovación relevante aquí es el empaquetado en ONNX por parte de Phoonnx, que permite inferencia local sin dependencias de PyTorch, y el uso de gruut como fonemizador para el front-end.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en aleman a partir de texto plano.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Conversion de texto a fonemas IPA mediante el fonemizador gruut (`GruutPhonemizer` de `scriptconv.phonemizers.mul`).
-- Integracion como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`) configurable via `mycroft.conf`.
-- Ejecucion local sobre ONNX Runtime, sin dependencia de servicios externos.
-- Voz etiquetada como "emotion" en el catalogo de origen (no se detalla que emociones cubre).
-- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Síntesis de voz en alemán (de-DE) a partir de texto normalizado y fonemizado.
+- Generación de audio en formato WAV mediante `voice.synthesize_wav()`.
+- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Funcionamiento local y offline, sin llamadas a servicios externos.
+- Variante emocional (`emotion`) del dataset Thorsten, orientada a prosodia expresiva.
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
+- No es multilingüe: solo alemán.
 
 ## Casos de uso
 
-- Asistentes de voz locales en aleman: integracion como motor TTS en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo respuestas habladas sin conexion a internet y sin enviar texto a terceros.
-- Domotica y altavoces inteligentes: generacion de avisos y respuestas habladas en dispositivos con recursos limitados, gracias al formato ONNX y al tamano reducido del repositorio (0,1 GB).
-- Accesibilidad: lectura en voz alta de textos y notificaciones para usuarios con discapacidad visual en aplicaciones de escritorio o moviles que ejecuten ONNX Runtime.
-- Sistemas de informacion publica: anuncios automatizados en estaciones, aeropuertos o comercios donde se requiera sintesis en aleman con latencia baja y ejecucion en CPU.
-- Prototipado de interfaces conversacionales: generacion rapida de locuciones de prueba en pipelines de desarrollo de asistentes, sin coste por caracter ni cuota de API.
-- Educacion y aprendizaje de idiomas: produccion de audio de referencia en aleman para ejercicios de pronunciacion o dictado, con control total sobre el texto de entrada.
-- Investigacion en TTS: punto de partida para experimentos de comparacion de voces Mimic3 o para el ajuste fino de modelos VITS en aleman.
+- Asistentes de voz locales en OVOS/Mycroft: el modelo se integra como módulo TTS mediante `mycroft.conf`, permitiendo respuestas habladas en alemán sin conexión a internet.
+- Lectura de notificaciones y alertas en dispositivos embebidos: su tamaño reducido (0,1 GB) y formato ONNX permiten desplegarlo en Raspberry Pi o dispositivos con poca memoria.
+- Síntesis para accesibilidad: conversión de texto a voz en aplicaciones de lectura de pantalla en alemán, con prosodia emocional para mejorar la naturalidad.
+- Generación de audiolibros o podcasts en alemán: uso por lotes con `synthesize_wav()` para producir fragmentos de audio a partir de texto fonemizado.
+- Pruebas de integración en pipelines de CI/CD de asistentes de voz: al ser un modelo pequeño y ONNX, se puede ejecutar en contenedores ligeros para validar el front-end de fonemización.
+- Prototipado de interfaces conversacionales en alemán: permite iterar rápidamente sobre diálogos sin depender de APIs de TTS en la nube.
+- Investigación en TTS de bajo recurso: sirve como referencia para comparar variantes VITS y el efecto de la fonemización gruut en la calidad de síntesis.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,1 GB) se trata de un modelo ligero que cabe holgadamente en cualquier GPU consumer y previsiblemente en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060 o superior) es mas que suficiente. El modelo esta disenado para funcionar tambien en CPU.
-- Cabe en GPU consumer: si, con margen amplio dado el tamano del artefacto.
-- Opciones de despliegue: ONNX Runtime a traves de phoonnx (Python) y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible; por el tamaño del repo (0,1 GB) es plausible que quepa en GPUs consumer con 2-4 GB, pero no hay dato oficial.
+- GPU recomendadas: no disponible; al ser ONNX, puede ejecutarse en CPU sin GPU.
+- Cabe en GPU consumer: probablemente sí (RTX 3060, RTX 4090, etc.), aunque sin confirmación del autor.
+- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución ONNX Runtime en CPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| vits-de_de-thorsten_emotion-low-gruut | VITS | de-DE | ONNX (phoonnx) | CC-BY-SA-4.0 | Voz Mimic3 empaquetada; entrada por fonemas gruut |
-| Otras voces Mimic3 `de_DE` (catalogo MycroftAI) | VITS | de-DE | ONNX | CC-BY-SA-4.0 (segun upstream) | Mismo pipeline; varian voz y variante (low/medium/high) |
-| Piper (voces alemanas) | VITS | de-DE | ONNX | depende de la voz | Ecosistema alternativo de TTS local; no se dispone de comparacion de calidad en la informacion |
-| Coqui TTS (modelos alemanes) | VITS / Tacotron2 | de-DE | PyTorch | depende del modelo | Requiere mas recursos; no se dispone de datos comparativos |
+| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| vits-de_de-thorsten_emotion-low-gruut | VITS | de-DE | no disponible | no aplica | CC-BY-SA-4.0 | ONNX |
+| Otras voces Mimic 3 (p. ej. `de_DE/thorsten_low`) | VITS | de-DE | no disponible | no aplica | CC-BY-SA-4.0 | ONNX |
+| Piper (voces alemanas) | VITS | de-DE | no disponible | no aplica | MIT (mayoría) | ONNX |
+| Coqui TTS (modelos alemanes) | VITS / Tacotron2 | de-DE | no disponible | no aplica | MPL-2.0 / CC-BY | PyTorch / ONNX |
 
-No se dispone de datos objetivos de calidad (MOS) ni de rendimiento que permitan una comparacion cuantitativa con estas alternativas.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de sintesis de voz: no genera texto, no razona y no soporta instrucciones complejas; su unica funcion es convertir texto en audio.
-- Idioma limitado al aleman (`de-DE`); el texto en otros idiomas producira una pronunciacion incorrecta o fallos en el fonemizador.
-- La variante "low" del catalogo Mimic3 sugiere una calidad de audio inferior a las variantes superiores; no se documenta el impacto exacto.
-- Riesgo de errores de pronunciacion ante neologismos, siglas, numeros o nombres propios, dependiendo de la normalizacion de scriptconv y del fonemizador gruut.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero exige atribucion y que las obras derivadas se distribuyan bajo la misma licencia (share-alike), lo que puede condicionar la integracion en productos propietarios.
-- Dependencia de la cadena phoonnx + scriptconv[gruut]; cambios de version en estas librerias pueden afectar a la API o al resultado.
-- No se documentan sesgos especificos de la voz (genero, acento, prosodia), aunque al derivar del corpus Thorsten puede heredar sus caracteristicas y limitaciones.
-- Sin datos publicados de MOS ni de rendimiento en produccion; se recomienda validacion propia antes de desplegar.
+- Solo soporta alemán (de-DE); no es multilingüe.
+- Requiere fonemización previa con gruut; no acepta texto plano sin front-end.
+- No hay datos publicados de parámetros, benchmarks ni calidad objetiva (MOS).
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obligación de compartir bajo la misma licencia las obras derivadas.
+- Riesgo de prosodia incorrecta en textos con abreviaturas, números o dominios especializados si el fonemizador no los normaliza bien.
+- No es un modelo de lenguaje: no razona, no genera texto ni código.
+- El autor del empaquetado (Phoonnx) no es el autor original del modelo (Mycroft AI); posibles diferencias entre los pesos originales y los empaquetados no documentadas.
+- Sin garantías de mantenimiento: el repo tiene pocas descargas y actualizaciones recientes pero sin soporte comunitario amplio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-de_de-thorsten_emotion-low-gruut
-- Origen upstream (MycroftAI mimic3-voices, voz thorsten-emotion_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/de_DE/thorsten-emotion_low
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion de modelos VITS empaquetados para phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Hugging Face: https://huggingface.co/Phoonnx/vits-de_de-thorsten_emotion-low-gruut
+- Repositorio upstream (Mycroft AI): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/de_DE/thorsten-emotion_low
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

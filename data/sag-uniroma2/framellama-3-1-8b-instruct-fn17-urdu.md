@@ -2,86 +2,99 @@
 
 ## Resumen
 
-FrameLlama-3.1-8B-Instruct-FN17-Urdu es un modelo derivado (fine-tune) de la familia Llama 3.1 Instruct de 8.000 millones de parametros, publicado por el grupo de investigacion sag-uniroma2 (Universidad de Roma Tor Vergata) bajo licencia Apache 2.0. El nombre sugiere una adaptacion orientada al idioma urdu y posiblemente vinculada a un framework linguistico de tipo "FrameNet" (el sufijo FN17 podria referirse a un subconjunto de frames), aunque la model card publicada no aporta ningun detalle sobre el proceso de entrenamiento ni sobre los datos utilizados.
+FrameLlama-3.1-8B-Instruct-FN17-Urdu es un ajuste fino del modelo meta-llama/Llama-3.1-8B-Instruct desarrollado por el grupo SAG de la Universita degli Studi di Roma Tor Vergata. Forma parte del estudio FrameLLaMA-Multilingual, publicado como Findings of EACL 2027, que investiga como afecta el idioma de los datos de entrenamiento en semantica de marcos (frame semantics) al razonamiento semantico entre lenguas. Este checkpoint concreto es la condicion de un solo idioma entrenada exclusivamente con datos de instrucciones derivados de FrameNet 1.7 en urdu.
 
-La relevancia del modelo radica en su condicion de adaptacion linguistica de un modelo base ampliamente extendido (Llama 3.1 8B Instruct), lo que permitiria en teoria reutilizar todo el ecosistema de herramientas de inferencia y cuantizacion existente para dicha familia. Sin embargo, la ausencia total de documentacion tecnica, de resultados de evaluacion y de ejemplos de uso limita seriamente su adopcion en entornos de produccion sin una validacion previa por parte del usuario.
+El modelo resuelve una tarea acotada: la adaptacion de un LLM generalista a la semantica de marcos de FrameNet (definiciones de marcos, elementos de marco, unidades lexicas, ejemplos anotados y relaciones entre marcos) en urdu, con evaluacion principal en inferencia de lenguaje natural (NLI) sobre XNLI y MultiNLI traducidos. Se construye mediante LoRA de rango 8 y alpha 8 aplicado a las proyecciones de auto-atencion, con el adaptador fusionado en el modelo base. El resultado es un modelo denso de 8.030 millones de parametros con la ventana de contexto heredada de Llama 3.1.
 
-El repositorio presenta cero descargas y cero likes en el momento de la consulta, y la model card se limita a declarar la licencia Apache 2.0 sin ningun contenido adicional (ni descripcion, ni hiperparametros, ni dataset, ni metricas). Toda la informacion tecnica que no sea deducible del nombre del modelo debe considerarse no disponible.
+Su relevancia es fundamentalmente de investigacion: sirve como condicion de control para medir la transferencia entre lenguas en el citado estudio. Los resultados publicados muestran una mejora modesta en el promedio zero-shot (0,56 frente a 0,53 del base) pero un descenso en el escenario three-shot (0,55 frente a 0,60), lo que convierte al modelo en un artefacto experimental mas que en una opcion de produccion generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, heredada de Llama 3.1 8B Instruct) |
-| Parametros totales | 8.000 millones (deducido del nombre del modelo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.1 soporta 128.000 tokens, pero no se confirma que se haya preservado) |
-| Tipos de cuantizacion | no disponible (al ser compatible con la familia Llama 3.1, serian aplicables GGUF, AWQ, GPTQ, bitsandbytes, aunque no se publican artefactos) |
-| Idiomas soportados | no disponible (el nombre indica adaptacion al urdu; el resto sin confirmar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptacion LoRA fusionada |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama 3.1-8B-Instruct) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en, it, ur |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por el nombre del repositorio se infiere que se parte de Llama 3.1 8B Instruct, un transformer decoder-only con atencion por grupos (GQA), RoPE y normalizacion RMSNorm, pero no hay confirmacion de que la estructura se haya modificado. Tampoco se documenta si se ha realizado un fine-tune completo, LoRA, QLoRA u otra tecnica de adaptacion.
+El modelo parte de Llama-3.1-8B-Instruct, un transformer decoder-only denso de 8.000 millones de parametros, y le aplica una adaptacion LoRA con rango 8, alpha 8 y dropout 0,1 restringida a las proyecciones de auto-atencion. El adaptador resultante se fusiona en los pesos del modelo base, de modo que el checkpoint distribuido es un modelo completo de 8.030 millones de parametros en safetensors, no un adaptador separado.
 
-Respecto a los datos de entrenamiento, no se indica el numero de tokens, la composicion del corpus, la presencia de instrucciones en urdu, ni si se ha aplicado RLHF, DPO o cualquier otra fase de alineamiento adicional sobre el modelo base. El sufijo "FN17" sugiere un posible vinculo con FrameNet (anotacion semantica de frames) y el numero 17 podria referirse a un conjunto de frames o a una version, pero se trata de una especulacion sin respaldo documental. No hay informacion sobre innovaciones tecnicas (decodificacion especulativa, atencion lineal, etc.).
+Los datos de entrenamiento son 275.900 instancias en urdu (fichero train_ur.json del dataset sag-uniroma2/FrameLLaMA-Multilingual-Instructions), construidas a partir de FrameNet 1.7 y organizadas en 40 familias de tareas (definiciones de marcos, elementos de marco, unidades lexicas, ejemplos anotados y relaciones entre marcos) con preguntas abiertas, de si/no y de opcion multiple. Cubren 1.221 marcos de FrameNet. Los textos en italiano y urdu son traducciones automaticas en las que los nombres de FrameNet se mantienen sin traducir. No se documentan en la informacion disponible fases de RLHF o DPO adicionales, ni el numero de tokens de entrenamiento mas alla del recuento de instancias.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones: se heredan en principio las capacidades del modelo base Llama 3.1 8B Instruct, aunque no se documenta su preservacion tras el fine-tune.
-- Razonamiento y matematicas: no disponible; no se aportan evaluaciones.
-- Generacion de codigo: no disponible; no se aportan evaluaciones.
-- Tool calling / function calling: no disponible; el modelo base lo soporta, pero no se confirma en esta adaptacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: el nombre del modelo indica adaptacion al urdu; el resto de idiomas no esta documentado.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto y respuesta a instrucciones en ingles, italiano y urdu, heredadas del modelo base.
+- Razonamiento sobre semantica de marcos de FrameNet: definiciones de marcos, elementos de marco, unidades lexicas, ejemplos anotados y relaciones entre marcos.
+- Inferencia de lenguaje natural (NLI) en formato de etiquetas E (entailment), C (contradiction) y N (neutral), con prompts zero-shot y three-shot.
+- Preguntas de si/no y de opcion multiple sobre conocimiento de FrameNet.
+- Uso con prompt plano, sin plantilla de chat, tal y como se describe en el paper.
+- Capacidades generales de Llama 3.1-8B-Instruct (codigo, matematicas, tool calling) teoricamente presentes, aunque no evaluadas ni documentadas para este checkpoint.
 
 ## Casos de uso
 
-- Procesamiento de lenguaje natural en urdu: el modelo podria emplearse para tareas de generacion y comprension de texto en urdu, siempre que una evaluacion previa confirme que el fine-tune ha mejorado el rendimiento respecto al modelo base en dicho idioma.
-- Anotacion semantica de frames: si el sufijo FN17 confirma la vinculacion con FrameNet, el modelo podria asistir en el etiquetado de frames y roles semanticos en corpus en urdu, aunque esta funcionalidad no esta documentada ni evaluada.
-- Prototipado de asistentes conversacionales en urdu: al partir de un modelo Instruct de 8B, podria servir como base para experimentos de dialogo multturno en dicho idioma, con la cautela de validar la calidad de las respuestas.
-- Investigacion academica sobre adaptacion linguistica: el modelo es util como punto de partida para estudiar el efecto de fine-tunes de bajo coste sobre Llama 3.1 en idiomas de bajos recursos, comparando su comportamiento con el modelo original.
-- Generacion aumentada por recuperacion (RAG) en urdu: si se confirma la preservacion del contexto largo del modelo base, podria integrarse en pipelines RAG para responder preguntas sobre documentacion en urdu, previa validacion de la fidelidad de las respuestas.
-- Traduccion asistida urdu-ingles: como uso experimental, podria emplearse para pre-traduccion o borradores que un humano revise despues, dado que el modelo base ya tenia cierta competencia multilingue y el fine-tune podria reforzar el urdu.
+- Investigacion en transferencia entre lenguas: el modelo actua como condicion de control de un solo idioma (urdu) frente a los modelos italiano y multilingue del estudio FrameLLaMA-Multilingual, permitiendo aislar el efecto del idioma de entrenamiento.
+- Evaluacion de NLI multilingue: se usa con el prompt del paper y decodificacion greedy (via vLLM) para obtener etiquetas E/C/N sobre XNLI-UR, XNLI-EN y MultiNLI traducidos, con fines de reproduccion de resultados.
+- Clasificacion semantica de pares premisa-hipotesis en urdu: adecuado para experimentos academicos donde se necesite una etiqueta de tres clases con salida de un solo caracter.
+- Analisis de sesgos de traduccion automatica: al entrenar sobre traducciones automaticas de FrameNet, sirve para estudiar como la calidad de la traduccion afecta al razonamiento semantico en urdu.
+- Prototipado de sistemas de extraccion de marcos: puede emplearse como componente de investigacion para responder preguntas sobre marcos y elementos de marco en urdu, siempre con validacion humana.
+- Reproduccion de experimentos del paper: el repositorio incluye el script examples/nli_demo.py que permite ejecutar el modelo por linea de comandos con el parametro --language it o ur.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Precision en NLI sobre los conjuntos de test del paper (XNLI EN y UR con 5.010 pares cada uno; MultiNLI traducido a IT y UR con 25.000 pares cada uno). Decodificacion greedy con vLLM.
+
+| Setting | Modelo | XNLI-EN | XNLI-UR | MT-MNLI-IT | MT-MNLI-UR | Avg. |
+|---|---|---:|---:|---:|---:|---:|
+| Zero-shot | Base | 0,62 | 0,50 | 0,57 | 0,43 | 0,53 |
+| Zero-shot | Este modelo | 0,65 | 0,52 | 0,58 | 0,47 | 0,56 |
+| Three-shot | Base | 0,69 | 0,58 | 0,65 | 0,48 | 0,60 |
+| Three-shot | Este modelo | 0,68 | 0,49 | 0,59 | 0,45 | 0,55 |
+
+El entrenamiento solo en urdu mejora el promedio zero-shot pero empeora el three-shot. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 8.000 millones de parametros: en FP16 serian necesarios aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones genericas para la familia Llama 3.1 8B y no han sido verificadas para esta adaptacion concreta.
-- GPU recomendadas: no disponible en la documentacion. Por tamano, serian adecuadas GPU con al menos 16 GB de VRAM (RTX 4090, A10G, L4) para FP16, o GPU de 8 GB (RTX 3070/4060) con cuantizacion de 4 bits.
-- Compatibilidad con GPU de consumo: probable en GPUs de consumo con cuantizacion, pero no confirmado por el autor.
-- Opciones de despliegue: no disponible. Si los pesos son compatibles con la familia Llama 3.1, podrian usarse vLLM, TGI, llama.cpp, Ollama u otras herramientas, pero no se publican artefactos ni instrucciones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 16 GB solo para pesos, mas cache KV; en la practica se recomienda al menos 20-24 GB.
+- Cuantizacion: no se documentan tipos de cuantizacion en la informacion disponible; al estar en safetensors, seria necesario convertir a GGUF o AWQ para reducir requisitos.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue con vLLM y contexto completo; RTX 4090 (24 GB) para fp16 con contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 4090 y modelos con 24 GB o mas en fp16; en GPUs de 16 GB requeriria cuantizacion no documentada.
+- Opciones de despliegue: vLLM (usado en el paper, con max_model_len=4096 en el ejemplo), transformers, text-generation-inference (etiqueta endpoints_compatible) y llama.cpp/Ollama previa conversion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| FrameLlama-3.1-8B-Instruct-FN17-Urdu | 8.000 M (deducido) | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Sin model card tecnica ni evaluaciones |
-| Llama 3.1 8B Instruct (Meta) | 8.000 M | 128.000 tokens | Llama 3.1 Community License | Amplia, con documentacion y benchmarks | Modelo base de referencia, multilingue |
-| Gemma 2 9B Instruct (Google) | 9.000 M | 8.192 tokens | Gemma Terms of Use | Amplia, con documentacion | Alternativa de tamano similar con benchmarks publicados |
-| Qwen2.5 7B Instruct (Alibaba) | 7.000 M | 128.000 tokens | Apache 2.0 | Amplia, con documentacion | Buena cobertura multilingue y de codigo |
+| FrameLlama-3.1-8B-Instruct-FN17-Urdu (este) | 8,03B | no disponible | llama3.1 | Frame semantics en urdu (LoRA fusionado) | Hugging Face |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128K (segun model card de Meta) | llama3.1 | Instrucciones generalistas | Hugging Face |
+| FrameLlama-3.1-8B-Instruct-FN17-Italiano (condicion del mismo estudio) | 8,03B | no disponible | llama3.1 | Frame semantics en italiano | Hugging Face (sag-uniroma2) |
+| FrameLlama-3.1-8B-Instruct-FN17-Multilingual (condicion del mismo estudio) | 8,03B | no disponible | llama3.1 | Frame semantics multilingue | Hugging Face (sag-uniroma2) |
 
-La comparacion con el modelo base es la mas directa: FrameLlama hereda presumiblemente su arquitectura, pero carece de la documentacion, los benchmarks y el soporte de la version oficial de Meta. Frente a Gemma 2 9B o Qwen2.5 7B, la diferencia principal es la ausencia total de datos de rendimiento publicados para esta adaptacion.
+Los dos ultimos son variantes del mismo estudio FrameLLaMA-Multilingual y no se dispone de sus fichas detalladas en la informacion proporcionada; se citan como alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe datos de entrenamiento, hiperparametros, evaluaciones ni limitaciones, lo que impide valorar su calidad de forma objetiva.
-- Riesgo de alucinacion: sin evaluaciones publicadas, no puede descartarse un aumento de la tasa de alucinacion tras el fine-tune, especialmente en idiomas distintos del urdu.
-- Sesgos desconocidos: al no documentarse la composicion del corpus de entrenamiento, no es posible evaluar sesgos de genero, etnicos o politicos.
-- Idiomas no confirmados: solo el nombre sugiere urdu; no hay garantia de que el resto de capacidades multilingues del modelo base se hayan preservado.
-- Licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar que el fine-tune cumple las condiciones de la licencia del modelo base Llama 3.1 (Llama 3.1 Community License), que impone restricciones adicionales (por ejemplo, en modelos derivados con mas de 700 millones de usuarios activos mensuales).
-- Sin artefactos de despliegue: no se publican pesos en formatos GGUF, AWQ ni similares, lo que obliga al usuario a realizar la conversion y cuantizacion por su cuenta.
-- Advertencia para produccion: no se recomienda su uso en entornos productivos sin una evaluacion exhaustiva previa en el dominio objetivo y sin comparacion con el modelo base.
+- Sesgos conocidos: los datos en urdu son traducciones automaticas de FrameNet, por lo que pueden arrastrar errores y sesgos de traduccion; los nombres de FrameNet se mantienen sin traducir.
+- Riesgo de alucinacion: el modelo base puede generar respuestas plausibles pero incorrectas; en tareas de NLI la salida esta restringida a una letra, pero en preguntas abiertas el riesgo persiste.
+- Limitaciones de contexto e idioma: el contexto maximo no se documenta en la informacion disponible; el entrenamiento se limita a urdu y la evaluacion cubre EN, IT y UR, sin garantias para otras lenguas.
+- Rendimiento no monotono: mejora el zero-shot pero empeora el three-shot respecto al base, lo que desaconseja su uso como sustituto general del modelo base.
+- Restricciones de licencia: sujeto a la Llama 3.1 Community License; el uso comercial esta permitido bajo los terminos de dicha licencia, que incluyen obligaciones de atribucion y restricciones de uso aceptable.
+- Uso en produccion: es un artefacto de investigacion; no se documentan cuantizaciones, latencias ni pruebas de robustez, por lo que no se recomienda para despliegues productivos sin validacion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sag-uniroma2/FrameLlama-3.1-8B-Instruct-FN17-Urdu
-- Modelo base de referencia (Llama 3.1 8B Instruct): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Paper de Llama 3.1 (The Llama 3 Herd of Models): https://arxiv.org/abs/2407.21783
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos especificos de este modelo.
+- Modelo en Hugging Face: https://huggingface.co/sag-uniroma2/FrameLlama-3.1-8B-Instruct-FN17-Urdu
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Repositorio GitHub: https://github.com/crux82/FrameLLaMA-Multilingual
+- Dataset de entrenamiento: https://huggingface.co/datasets/sag-uniroma2/FrameLLaMA-Multilingual-Instructions
+- Paper (Findings of EACL 2027): *Multilingual Frame-Semantic Adaptation for Cross-Lingual Semantic Reasoning*, Shahid Iqbal Rai, Roberto Basili, Danilo Croce
+- Trabajo previo (ACL 2026): https://aclanthology.org/2026.acl-short.55/
+- Codigo del trabajo previo: https://github.com/crux82/FrameLLaMA
+- Configuracion de entrenamiento: https://github.com/crux82/FrameLLaMA-Multilingual/tree/main/configs/adaptation
+- Licencia Llama 3.1: https://www.llama.com/llama3_1/license/

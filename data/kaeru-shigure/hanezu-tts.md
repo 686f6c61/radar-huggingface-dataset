@@ -2,83 +2,83 @@
 
 ## Resumen
 
-Hanezu TTS es un modelo de síntesis de voz (text-to-speech) en japonés desarrollado por el usuario independiente kaeru-shigure. Se trata de un modelo de arquitectura propia, no basada en los esquemas habituales de TTS neuronal de gran escala, con un tamaño extremadamente reducido: aproximadamente 1,7 millones de parámetros en el modelo acústico y de vocoder, a los que se suma un modelo auxiliar de predicción de lectura (tsqyomi) de unos 70 millones de parámetros. Su objetivo declarado es ofrecer inferencia rápida incluso en CPU manteniendo una calidad "escuchable" y capacidad de leer textos con mezcla de inglés.
+Hanezu TTS es un modelo de síntesis de voz (text-to-speech) en japonés desarrollado por el usuario independiente kaeru-shigure. Se trata de un modelo extremadamente ligero, con solo 1,7 millones de parámetros en el cuerpo principal de síntesis, que se complementa con un modelo auxiliar de predicción de lectura (tsqyomi) de 70 millones de parámetros utilizado en el frontend para mejorar la entonación. El objetivo declarado del autor es lograr inferencia rápida incluso en CPU manteniendo una calidad "aceptable" y capacidad de leer correctamente textos que mezclan inglés y japonés.
 
-El modelo se entrenó sobre un corpus sintético generado a partir de Qwen3-TTS con LoRA en japonés y un LoRA de características de hablante de cuatro parámetros, produciendo unas 35 horas de audio sintético sobre frases de un corpus balanceado en japonés. La idea técnica central consiste en transformar la información en representaciones intermedias de baja dimensionalidad (inspiradas en VAE) y características deterministas, de modo que la tarea del modelo acústico y del vocoder sea más sencilla.
+El modelo no parte de un transformer de gran escala al uso, sino de una arquitectura propia (descrita por el autor como "casi original") cuyo principio de diseño es transformar la información de entrada a formatos manejables para reducir la dificultad de la tarea que asume la red neuronal. El corpus de entrenamiento es un conjunto sintético generado por el propio autor: alrededor de 30.000 frases balanceadas de japonés con fonemas especializados de pyopenjtalk-plus, y un dataset de audio sintético de unas 35 horas producido con Qwen3-TTS más un LoRA de japonés y un LoRA de características de hablante de 4 parámetros.
 
-Es relevante para quienes necesitan un TTS ligero, desplegable en hardware modesto y con licencia MIT, aunque con las limitaciones propias de un experimento personal: sin benchmarks publicados, sin código de entrenamiento y con calidad y expresividad aún mejorables según el propio autor.
+La relevancia del modelo es acotada pero clara: demuestra que es posible construir un TTS japonés funcional con un presupuesto de parámetros minúsculo, pensado para entornos sin GPU. Es un experimento derivado, sin código de entrenamiento publicado, y con un tamaño de repositorio de 0,0 GB según Hugging Face, lo que sugiere que los pesos no están alojados en el repositorio principal o se distribuyen por otra vía.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Propia, no especificada en detalle; modelo acústico + vocoder con representación intermedia de baja dimensionalidad inspirada en VAE; modelo auxiliar de predicción de lectura (tsqyomi) |
-| Parámetros totales | 1,7 M (modelo TTS) + ~70 M (tsqyomi) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | Japonés (con lectura parcial de texto en inglés) |
+| Arquitectura | Propia, descrita por el autor como "casi original"; no se especifica el tipo exacto (no es un transformer estándar declarado) |
+| Parametros totales | 1,7M en el modelo de síntesis; 70M en el modelo auxiliar de predicción de lectura tsqyomi |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Japonés (ja); lee textos con mezcla de inglés de forma "razonablemente correcta" |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio figura con 0,0 GB) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo no sigue una arquitectura transformer estándar de TTS de gran escala, sino un diseño propio en el que la información se convierte en un espacio intermedio de baja dimensionalidad, junto con características deterministas, que alimentan al modelo acústico y al vocoder. Esta reducción de dimensionalidad, inspirada en la idea de los autoencoders variacionales, busca disminuir la dificultad de la tarea que debe aprender el modelo y, con ello, permitir un tamaño de parámetros muy reducido (1,7 M). El frontend emplea pyopenjtalk-plus para el análisis fonético y un modelo auxiliar tsqyomi (~70 M) para mejorar la predicción de lectura y la entonación; el autor indica que su aportación es pequeña y que el sistema funciona sin él.
+El autor no detalla la arquitectura interna más allá de describirla como "casi original" y de explicar su filosofía de diseño: convertir la información que maneja el modelo a una representación lo más tratable posible para reducir la dificultad de la tarea asignada a la red. El cuerpo de síntesis tiene 1,7M de parámetros, y se apoya en un frontend que utiliza pyopenjtalk-plus para el análisis fonético y el modelo tsqyomi (70M) para la predicción de lectura, que aporta una mejora de entonación descrita como "pequeña" y prescindible.
 
-El entrenamiento se realizó sobre un corpus generado de forma sintética: aproximadamente 30.000 frases de un corpus balanceado en japonés, fonetizado con pyopenjtalk-plus, y audio sintetizado con Qwen3-TTS más un LoRA de japonés y un LoRA de características de hablante de cuatro parámetros, totalizando unas 35 horas. El autor evitó deliberadamente usar voces de referencia por motivos de derechos. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; tampoco se publica el código de entrenamiento.
+El entrenamiento se realizó sobre un corpus generado por el propio autor: unas 30.000 frases balanceadas de japonés con fonemas especializados de pyopenjtalk-plus. El dataset de audio es sintético, de aproximadamente 35 horas, producido con Qwen3-TTS más un LoRA de japonés y un LoRA de características de hablante de 4 parámetros. El autor indica explícitamente que evitó usar voces de referencia por motivos de derechos, de ahí que todo el material acústico sea sintético. No se mencionan fases de RLHF ni DPO, ni el número total de tokens de entrenamiento. El código de entrenamiento no se publicará según el autor.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a partir de texto, con inferencia rápida en CPU.
-- Lectura de textos con mezcla de inglés, con resultados calificados por el autor como "razonablemente correctos".
-- Predicción de lectura y mejora de entonación mediante el modelo auxiliar tsqyomi.
-- Control de características de hablante a través de un LoRA de cuatro parámetros empleado en la generación de datos.
+- Síntesis de voz a partir de texto en japonés, con inferencia rápida incluso en CPU.
+- Lectura de textos que mezclan japonés e inglés de forma "razonablemente correcta".
+- Análisis fonético mediante pyopenjtalk-plus en el frontend.
+- Predicción de lectura y mejora de entonación mediante el modelo auxiliar tsqyomi (70M), de efecto limitado.
+- Control de características de hablante mediante un LoRA de 4 parámetros en la generación del dataset (no se documenta como capacidad de inferencia del modelo publicado).
 - No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
-- No se documentan capacidades multilingües más allá del japonés y la lectura de términos en inglés.
+- No se documenta capacidad multilingüe más allá del japonés y la lectura de términos en inglés.
 
 ## Casos de uso
 
-- Lectura de textos en japonés en aplicaciones de accesibilidad: el modelo puede convertir artículos o documentos en voz con latencia baja en CPU, lo que lo hace adecuado para entornos sin GPU.
-- Asistentes de voz locales en dispositivos embebidos: su tamaño de 1,7 M de parámetros permite integrarlo en sistemas con recursos limitados, como Raspberry Pi o portátiles modestos.
-- Generación de avisos y notificaciones habladas: útil en aplicaciones de domótica o sistemas de megafonía que requieren síntesis rápida y desatendida.
-- Prototipado de interfaces conversacionales en japonés: sirve para validar flujos de voz antes de invertir en modelos TTS de mayor calidad.
-- Lectura de contenido mixto japonés-inglés: adecuado para textos técnicos o titulares que incluyen términos en inglés, gracias a su manejo de la mezcla de idiomas.
-- Pruebas de concepto e investigación: al ser un modelo pequeño con licencia MIT y arquitectura original, resulta útil para experimentar con representaciones intermedias de baja dimensionalidad en TTS.
-- Síntesis por lotes en servidores sin GPU: permite generar audio de forma masiva en CPU, aunque con calidad limitada.
+- Lectura por voz en aplicaciones de escritorio o web sin GPU: el modelo de 1,7M de parámetros puede ejecutarse en CPU, lo que permite integrar TTS en clientes ligeros o entornos sin acelerador.
+- Asistentes de lectura para contenidos en japonés: dado su soporte nativo de pyopenjtalk-plus, encaja en pipelines que ya usan esta herramienta para el análisis fonético y solo necesitan una capa de síntesis.
+- Prototipado rápido de interfaces de voz en japonés: la licencia MIT y el tamaño reducido facilitan pruebas en entornos de desarrollo sin infraestructura dedicada.
+- Generación de audio para pruebas automatizadas de sistemas de reconocimiento de voz: al ser un TTS ligero, permite producir clips de verificación en japonés a bajo coste computacional.
+- Aplicaciones educativas de pronunciación del japonés: la lectura basada en fonemas de pyopenjtalk-plus y la mezcla con inglés permiten generar ejemplos de frases con terminología técnica.
+- Sistemas embebidos o de borde con recursos limitados: el reducido número de parámetros hace viable la inferencia en dispositivos con poca memoria, siempre que se acepte la calidad descrita por el autor como "aceptable".
+- Experimentación académica sobre TTS de bajo presupuesto: sirve como referencia para estudiar hasta dónde llega un modelo de 1,7M de parámetros con un frontend fonético bien diseñado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no proporciona métricas objetivas como MOS, MCD ni comparativas numéricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas objetivas (MOS, WER, RTF) ni comparaciones cuantitativas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; por el tamaño del modelo (1,7 M de parámetros más 70 M del auxiliar), la huella de memoria es mínima y la inferencia está pensada para CPU.
-- GPU recomendadas: no se especifican; el autor indica que su entorno de GPU es de gama baja y que el modelo está optimizado para CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU; no requiere acelerador dedicado.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el autor publica una demo web y un repositorio de código.
-- Latencia y throughput: no se publican cifras; el autor afirma que la inferencia en CPU es rápida, sin cuantificar.
+- VRAM estimada para inferencia: muy baja; con 1,7M de parámetros en el cuerpo principal y 70M en el modelo auxiliar, el modelo cabe holgadamente en memoria de sistema. No se publican cifras exactas.
+- GPU recomendadas: no se especifican; el diseño está orientado a CPU, por lo que cualquier GPU moderna es más que suficiente.
+- Cabe en GPU de consumo: sí, con enorme margen, dado el tamaño del modelo.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el autor publica una demo web y un repositorio de código en GitHub, que son las vías de uso previstas.
+- Latencia y throughput estimados: no disponibles; el autor afirma inferencia rápida en CPU pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hanezu TTS | 1,7 M (+70 M auxiliar) | no disponible | Japonés (con inglés parcial) | MIT | Hugging Face, demo web, GitHub |
-| Qwen3-TTS | no disponible en la información | no disponible | no disponible | no disponible | Usado como generador de datos sintéticos |
-| Modelos TTS neuronales de gran escala | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Hanezu TTS | 1,7M (+70M auxiliar) | No disponible | Japonés | MIT | Pesos en Hugging Face (repo de 0,0 GB), demo web y código en GitHub |
+| Qwen3-TTS | No disponible | No disponible | No disponible | No disponible | Usado por el autor para generar el dataset sintético; no se dispone de ficha comparativa en la información proporcionada |
+| Alternativas TTS japonesas de código abierto | No disponible | No disponible | Japonés | No disponible | No disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría; la información proporcionada solo menciona Qwen3-TTS como herramienta de generación del corpus sintético, no como modelo comparable en prestaciones.
+No se dispone de datos verificables de otros modelos comparables en la información proporcionada; la comparación cuantitativa con alternativas de la misma categoría no está disponible.
 
 ## Limitaciones y advertencias
 
-- Calidad y expresividad limitadas: el propio autor reconoce que la entonación y el tamaño del modelo aún tienen margen de mejora y que no prevé seguir optimizándolo.
-- Entrenado exclusivamente con audio sintético generado por otro modelo, lo que puede introducir artefactos y sesgos propios del generador.
-- Sin voces de referencia reales, por lo que la naturalidad y la variedad de hablantes pueden verse restringidas.
-- Cobertura lingüística limitada al japonés; la lectura de inglés es aproximada y no está garantizada.
-- No se publican benchmarks ni evaluaciones subjetivas formales, lo que impide estimar su calidad de forma objetiva.
-- El repositorio figura con 0,0 GB y sin descargas ni likes en el momento de la consulta; conviene verificar la disponibilidad real de los pesos.
-- No se publica el código de entrenamiento, lo que dificulta la reproducibilidad y la adaptación a otros dominios.
-- Licencia MIT: permite uso comercial, pero al tratarse de un experimento personal sin garantías, no se recomienda para producción sin una evaluación previa.
-- Riesgo de errores de lectura en nombres propios, kanji poco frecuentes y términos técnicos en inglés.
+- Calidad declarada por el autor como "aceptable", no de nivel producción; la entonación y el tamaño del modelo admiten mejora según sus propias notas.
+- Dataset de entrenamiento completamente sintético, generado con Qwen3-TTS: puede heredar artefactos o sesgos acústicos del modelo generador.
+- No se publica el código de entrenamiento, lo que dificulta la reproducibilidad y la auditoría del proceso.
+- El repositorio de Hugging Face figura con 0,0 GB, por lo que la disponibilidad y el formato exacto de los pesos deben verificarse antes de integrarlo.
+- Soporte limitado a japonés; la lectura de inglés se describe como "razonablemente correcta", sin garantías.
+- No se documentan mecanismos de control de hablante, emoción ni prosodia en la inferencia publicada.
+- Licencia MIT: permite uso comercial, pero al ser un proyecto personal sin mantenimiento comprometido, no hay garantías de soporte ni de corrección de errores.
+- Riesgo de alucinación no aplica en el sentido textual, pero sí de pronunciaciones incorrectas en términos ambiguos o extranjeros.
 
 ## Enlaces
 
@@ -86,3 +86,4 @@ No se dispone de datos suficientes para establecer una comparativa cuantitativa 
 - Demo: https://kaeru-shigure.github.io/hanezu-tts/
 - Código: https://github.com/kaeru-shigure/hanezu-tts
 - GitHub del autor: https://github.com/kaeru-shigure
+- Contacto Discord: kaeru_dev

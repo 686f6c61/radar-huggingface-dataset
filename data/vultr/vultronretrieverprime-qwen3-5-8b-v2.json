@@ -66,31 +66,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SSD VPS Servers, Cloud Servers and Cloud Hosting - Vultr.com",
-      "url": "https://www.vultr.com/",
-      "snippet": "With Vultr, block storage and object storage solutions are flexible, scalable, and expandable without sacrificing performance or security."
-    },
-    {
-      "title": "SSD VPS Servers, Cloud Servers and Cloud Hosting - Vultr.com",
-      "url": "https://www.vultr.com/?ref=8753714",
-      "snippet": "The Vultr control panel makes server management simple and intuitive. Common tasks such as a ordering servers, managing …Read more"
-    },
-    {
-      "title": "Vultr Discover | The Everywhere Cloud",
-      "url": "https://discover.vultr.com/",
-      "snippet": "Connect with Vultr at Gartner IT Symposium/Xpo 2026 to see how Vultr’s High-Frequency and Dedicated Cloud Compute helps …Read more"
-    },
-    {
-      "title": "Vultr - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Vultr",
-      "snippet": "Vultr is an American cloud computing company that provides cloud infrastructure and is headquartered in West Palm Beach, Florida. …Read more"
-    },
-    {
-      "title": "Vultr Docs | Cloud Compute, Kubernetes & GPU Tutorials",
-      "url": "https://docs.vultr.com/",
-      "snippet": "Nov 6, 2026 · Vultr Docs Everything you need to build, deploy, and scale on The Everywhere Cloud: product guides, references, and …Read more"
-    }
-  ]
+  "sources": []
 }

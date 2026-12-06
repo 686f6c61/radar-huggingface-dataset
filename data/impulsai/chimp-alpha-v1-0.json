@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.com/?hl=th",
-      "snippet": "โฆษณา เกี่ยวกับ Google ทั้งหมด Google.com in English © 2026 - ความเป็นส่วนตัว ..."
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/?hl=es",
-      "snippet": "Publicidad Todo acerca de Google Google.com in English © 2026 - Privacidad - Condiciones"
-    },
-    {
-      "title": "xXx - Triple X (VF) – Films sur Google Play",
-      "url": "https://play.google.com/store/movies/details/xXx_Triple_X_VF?id=8rooNT2t5OE&hl=fr",
-      "snippet": "Actions et sensations fortes sont à l'honneur de ce film d'espionnage, dans lequel Vin Diesel incarne Xander Cage, dit \"XXX\", un fou …"
-    },
-    {
-      "title": "xXx: Return of Xander Cage - Movies on Google Play",
-      "url": "https://play.google.com/store/movies/details/xXx_Return_of_Xander_Cage?id=IQ-W-huyz20&hl=en-US",
-      "snippet": "Vin Diesel returns in the most x-treme, x-plosive and x-hilarating xXx yet! When a group of lethal mercenaries steal a hi-tech weapon …"
-    },
-    {
-      "title": "Collaborative, AI-powered spreadsheets | Google Workspace",
-      "url": "https://workspace.google.com/products/sheets/",
-      "snippet": "Gemini in Sheets helps you simplify complex data, reveal insights, and turn data into interactive mini-apps. Try Sheets for work today!"
-    }
-  ]
+  "sources": []
 }

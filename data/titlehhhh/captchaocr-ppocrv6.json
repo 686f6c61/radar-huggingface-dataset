@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Titlehhhh (Title ASdasd) - Hugging Face",
-      "url": "https://huggingface.co/Titlehhhh/datasets",
-      "snippet": "Recent Activity updated a model1 day ago Titlehhhh/captchaocr-ppocrv6 published a model1 day ago Titlehhhh/captchaocr-ppocrv6 updated a dataset1 day ago Titlehhhh/captchaocr-dataset View all activity"
-    },
-    {
-      "title": "Titlehhhh (Title ASdasd) - Hugging Face",
-      "url": "https://huggingface.co/Titlehhhh/models",
-      "snippet": "Titlehhhh&#x27;s models1 Sort: Recently updated Titlehhhh/captchaocr-ppocrv6 19.2M•Updated about 6 hours ago"
-    },
-    {
-      "title": "PP-OCRv6 Introduction - PaddleOCR Documentation",
-      "url": "https://www.paddleocr.ai/main/en/version3.x/algorithm/PP-OCRv6/PP-OCRv6.html",
-      "snippet": "PP-OCRv6 achieves a major breakthrough in language coverage—the medium/small tiers support 50 languages with a single unified model, including Simplified Chinese, Traditional Chinese, English, Japanese, and 46 Latin-script languages (tiny supports 49, excluding Japanese)."
-    },
-    {
-      "title": "PP-OCRv6: From 1.5M to 34.5M Parameters, Surpassing Billion-Scale VLMs ...",
-      "url": "https://arxiv.org/pdf/2606.13108",
-      "snippet": "Three model tiers (medium, small, tiny) share the same block primitives, covering deployment scenarios from server to edge. On our in-house benchmarks, PP-OCRv6_medium achieves 83.2% recognition accuracy and 86.2% detection Hmean, outperforming PP-OCRv5_server by +5.1% and +4.6% respectively while surpassing Qwen3-VL-235B, GPT-5.5, and Gemini-3 ..."
-    },
-    {
-      "title": "GitHub - aiptimizer/TurboOCR: TurboOCR, >200 img/s OmnidocBench ...",
-      "url": "https://github.com/aiptimizer/TurboOCR",
-      "snippet": "TurboOCR, >200 img/s OmnidocBench. TensorRT FP16, PP-OCRv6, HTTP + gRPC - aiptimizer/TurboOCR"
-    }
-  ]
+  "sources": []
 }

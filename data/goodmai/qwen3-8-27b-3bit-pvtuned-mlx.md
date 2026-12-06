@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Qwen3.8-27B-3bit-PVTuned-MLX es un checkpoint cuantizado a 3 bits en formato MLX affine, derivado del modelo Qwen3.5-27B (27.356.728.560 parametros) y refinado mediante la tecnica PV-Tuning del proyecto Basalt. Lo publica el usuario goodmai en Hugging Face bajo licencia Apache 2.0, con el objetivo declarado de ejecutar un modelo de ~27B de parametros en Apple Silicon con un footprint de pesos de 11,77 GB. El modelo base citado en la model card es `mlx-community/Qwen3.8-27B-GPTQ-4bit`, a su vez derivado de Qwen/Qwen3.5-27B.
+Qwen3.8-27B-3bit-PVTuned-MLX es un checkpoint cuantizado en 3 bits del modelo Qwen/Qwen3.5-27B, publicado por el usuario goodmai y orientado exclusivamente a inferencia sobre Apple Silicon mediante la libreria MLX. El autor aplica una tecnica propia denominada PV-Tuning (implementada en su herramienta Basalt) para refinar los pesos cuantizados contra las log-probabilidades de un profesor de mayor precision, con un mecanismo de rollback basado en KL sobre un conjunto de validacion. El resultado es un modelo de 27.356.728.560 parametros (27,36 mil millones) que ocupa 11,77 GB en disco y cabe en Macs con 24 GB de memoria unificada.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica de cuantizacion agresiva (3 bits) con un paso de ajuste posterior (PV-Tuning) que busca reducir la perdida de calidad frente a la cuantizacion RTN ingenua; por otro, esta disenado especificamente para el ecosistema MLX de Apple, lo que lo hace util para desarrolladores que quieren inferencia local en Macs sin depender de CUDA. La model card reporta una perplejidad en WikiText-2 de 4,652 frente a 4,702 de la cuantizacion RTN a 3 bits, y una precision del 97,7% en una prueba propia de "System One" con N=300.
+La relevancia de esta ficha es doble. Por un lado, demuestra que la cuantizacion afin de 3 bits con post-entrenamiento dirigido puede acercarse a la calidad de un 4-bit GPTQ, con una perplejidad en WikiText-2 de 4,652 frente a 4,702 del 3-bit RTN y 4,130 del profesor 4-bit. Por otro, ejemplifica un flujo de trabajo de cuantizacion reproducible en hardware de consumo, algo poco habitual en modelos de casi 30.000 millones de parametros.
 
-No obstante, la informacion publicada es muy limitada: no hay datos de arquitectura detallados del modelo base, ni de composicion del dataset de entrenamiento, ni benchmarks estandar (MMLU, HumanEval, GSM8K), ni lista de idiomas soportados. Esta ficha refleja exclusivamente lo disponible en la model card y en los metadatos de Hugging Face, marcando como "no disponible" todo aquello que no se ha publicado.
+No obstante, conviene subrayar que se trata de un artefacto de cuantizacion, no de un modelo nuevo: la arquitectura subyacente, los datos de entrenamiento y las capacidades heredadas son las de Qwen3.5-27B, y el autor no documenta en la model card ningun dato adicional sobre el modelo base. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-27B; tag `qwen3_5`) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3-bit MLX affine (group size 64), con PV-Tuning |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (heredada de Qwen3.5-27B; detalles no disponibles) |
+| Parametros totales | 27.356.728.560 (27,36 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 3 bits MLX affine con group size 64 (unica variante publicada) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Formato de pesos | Safetensors (MLX), repositorio de 12,7 GB; huella de pesos 11,77 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base Qwen3.5-27B; solo se indica el tag `qwen3_5` y el numero total de parametros (27.356.728.560). No se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones ocultas o cabezas de atencion. Tampoco se detalla la longitud de contexto nativa ni el tokenizador.
+El checkpoint parte de Qwen/Qwen3.5-27B, un transformer denso de 27,36 mil millones de parametros. La model card no aporta informacion sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion del dataset original, por lo que esos datos deben consultarse en la ficha del modelo base. Tampoco se documenta si Qwen3.5-27B incorpora modos de razonamiento extendido, vision u otras capacidades especiales.
 
-El proceso de construccion del checkpoint si esta documentado: se parte de `mlx-community/Qwen3.8-27B-GPTQ-4bit` (un teacher de 4 bits) y se aplica una cuantizacion affine a 3 bits con group size 64, seguida de un ajuste PV-Tuning (identificado como PR #410 / #486 de Basalt) contra las log-probabilidades top-64 del teacher, con rollback monotono basado en KL sobre un conjunto de validacion retenido. El comando de reproduccion publicado es `basalt models convert mlx-community/Qwen3.8-27B-GPTQ-4bit --quantize affine:3:64 --experimental-pv-tune --out ./out`. No se indican tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica de esta publicacion es el proceso de cuantizacion. El autor parte de un checkpoint GPTQ de 4 bits (mlx-community/Qwen3.8-27B-GPTQ-4bit) y aplica cuantizacion afin de 3 bits con grupos de 64 elementos, seguida de PV-Tuning: un ajuste de los parametros de cuantizacion contra las log-probabilidades top-64 de un profesor de mayor precision. El proceso incorpora un rollback monotono basado en divergencia KL sobre un conjunto de validacion retenido, de modo que cualquier paso de optimizacion que empeore la KL se descarta. El comando de reproduccion documentado es `basalt models convert mlx-community/Qwen3.8-27B-GPTQ-4bit --quantize affine:3:64 --experimental-pv-tune --out ./out`. No se especifica el volumen de datos de calibracion ni el coste computacional del proceso.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el checkpoint se distribuye con rol `chat` en el lanzador de Basalt, lo que indica uso conversacional.
-- Razonamiento y codigo: no se documentan capacidades especificas en la model card; se heredan del modelo base Qwen3.5-27B, sin detalle publicado.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; la model card no lista idiomas, aunque el lanzador de Basalt ofrece interfaz en ruso e ingles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-- Inferencia en Apple Silicon: capacidad destacada del checkpoint, al estar en formato MLX y disenado para macOS 27+ con chips Apple Silicon.
+- Generacion de texto y razonamiento general, heredados del modelo base Qwen3.5-27B; el autor no detalla capacidades especificas.
+- La model card reporta una precision del 97,7% (293/300) en una prueba interna denominada "System One Accuracy", sin especificar el conjunto de evaluacion ni la tarea concreta.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Macs con memoria unificada: el checkpoint ocupa 11,77 GB de pesos, por lo que encaja en equipos con 16-24 GB de memoria unificada. Es adecuado para desarrolladores que quieren un modelo de ~27B sin GPU dedicada, usando MLX y el runtime Basalt.
-- Prototipado de asistentes conversacionales en local: el modelo se distribuye con rol `chat` y puede servirse con `basalt serve --model ... --rest`, lo que permite montar una API REST local para pruebas de producto sin enviar datos a la nube.
-- Evaluacion de tecnicas de cuantizacion: util para investigadores que quieran comparar 3-bit affine + PV-Tuning frente a 3-bit RTN o 4-bit GPTQ usando la metrica de perplejidad publicada (WikiText-2, 4x4096) y el comando de reproduccion.
-- Desarrollo de aplicaciones macOS nativas: al integrarse con Basalt (app macOS y CLI en Swift), sirve para construir asistentes de escritorio que aprovechen Apple Silicon sin capa Python.
-- Fine-tuning ligero sobre el checkpoint: al estar en safetensors y licencia Apache 2.0, permite ajustes posteriores (LoRA, QLoRA) sobre la version cuantizada, aunque la calidad tras cuantizacion agresiva debe validarse por tarea.
-- Despliegue de bajo consumo en entornos Apple: para casos donde el consumo energetico y la ausencia de CUDA son requisitos, el formato MLX ofrece una alternativa practica a llama.cpp en hardware de Apple.
+- Inferencia local en Macs de 24 GB: el checkpoint ocupa 11,77 GB de pesos, por lo que un MacBook Pro con M4 Pro y 24 GB de memoria unificada puede cargarlo y dejar margen para el contexto y el sistema. Es el escenario principal para el que se publico el modelo.
+- Prototipado de asistentes conversacionales sin conexion: al ejecutarse con MLX sobre Apple Silicon, permite desplegar un chatbot de 27.000 millones de parametros en un portatil sin GPU dedicada ni servicios en la nube, util para demos y entornos con requisitos de privacidad.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible para investigadores que quieran comparar 3-bit afin con PV-Tuning frente a 3-bit RTN o 4-bit GPTQ, ya que el autor publica el comando exacto de conversion y las metricas de perplejidad.
+- Generacion de codigo y texto tecnico en local: si el modelo base conserva sus capacidades de programacion, el checkpoint permite autocompletado y generacion de scripts dentro del editor en un Mac, sin enviar codigo a terceros.
+- Fine-tuning ligero sobre el checkpoint cuantizado: aunque la cuantizacion de 3 bits limita el ajuste completo, el ecosistema MLX permite adaptadores LoRA sobre modelos cuantizados, lo que habilita especializaciones por dominio en hardware de consumo.
+- Educacion e investigacion: el bajo coste de despliegue facilita su uso en aulas y laboratorios con equipos Apple, donde montar un servidor con A100 no es viable.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor medido | Referencia |
-|---|---|---|
-| Perplejidad WikiText-2 16k (4x4096) | 4,652 | 3-bit RTN: 4,702; teacher 4-bit GPTQ: 4,130 |
-| Precision "System One" (N=300) | 293/300 (97,7%) | no disponible definicion del test |
-| Footprint de pesos | 11,77 GB | en Apple M4 Pro 24 GB |
+| Metrica | Valor medido |
+|---|---|
+| Metodo | 3-bit MLX Affine + Basalt PV-Tuning (#410 / #486) |
+| Huella de pesos | 11,77 GB |
+| WikiText-2 16k PPL (4x4096) | 4,652 |
+| 3-bit RTN (referencia) | 4,702 |
+| Profesor 4-bit GPTQ | 4,130 |
+| System One Accuracy (N=300) | 293/300 (97,7%) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La prueba "System One" no viene definida en la model card, por lo que su interpretacion es limitada.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas son la perplejidad en WikiText-2 y una prueba interna de precision cuyo conjunto de evaluacion no se describe.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 11,77 GB solo para pesos; con overhead de runtime MLX y KV cache, se recomienda al menos 16 GB de memoria unificada, y 24 GB para contextos largos o lotes mayores.
-- Hardware objetivo: Apple Silicon (la model card cita mediciones en Apple M4 Pro de 24 GB). No esta pensado para GPUs NVIDIA/AMD.
-- GPU consumer: no aplica en el sentido tradicional; el equivalente es memoria unificada en Mac. No se documenta compatibilidad con CUDA.
-- Opciones de despliegue: runtime Basalt (`basalt serve --model ... --rest`), libreria MLX. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; la model card no publica tokens por segundo.
+- VRAM/memoria unificada estimada: 11,77 GB solo para pesos; con contexto de 4.096 tokens y overhead de MLX, un Mac con 16 GB queda muy justo y se recomienda 24 GB o mas.
+- GPU recomendadas: Apple Silicon con memoria unificada de 24 GB o superior (M4 Pro, M4 Max, M3 Max, M2 Ultra). No es compatible con CUDA ni con ROCm.
+- Cabe en GPU de consumo: si, en Macs con 24 GB o mas; no en GPUs NVIDIA de 8-12 GB por incompatibilidad de formato.
+- Opciones de despliegue: MLX (libreria oficial), Basalt v0.11.0 (servidor con API REST mediante `basalt serve --model ... --rest`), y la aplicacion Basalt para macOS 27+ con Swift 6.4. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| goodmai/Qwen3.8-27B-3bit-PVTuned-MLX | 27,36B | 3-bit MLX affine + PV-Tuning | no disponible | Apache 2.0 | safetensors (MLX) |
-| mlx-community/Qwen3.8-27B-GPTQ-4bit (teacher) | 27,36B (heredado) | 4-bit GPTQ | no disponible | no disponible | no disponible |
-| Qwen/Qwen3.5-27B (base) | 27,36B | sin cuantizar | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | PPL WikiText-2 | Licencia | Hardware |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B-3bit-PVTuned-MLX | 27,36 B | No disponible | 3-bit affine | 4,652 | Apache 2.0 | Apple Silicon (MLX) |
+| Qwen3.8-27B-GPTQ-4bit (profesor) | 27,36 B | No disponible | 4-bit GPTQ | 4,130 | Apache 2.0 | GPU NVIDIA / MLX |
+| Qwen3.8-27B 3-bit RTN (referencia) | 27,36 B | No disponible | 3-bit RTN | 4,702 | Apache 2.0 | Apple Silicon (MLX) |
 
-La comparativa se limita a la cadena de derivacion documentada; no se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base citadas en la model card. No se dispone de datos de otros modelos de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva a 3 bits: aunque PV-Tuning reduce la perdida (PPL 4,652 frente a 4,702 de RTN), la brecha con el teacher de 4 bits (4,130) es notable; tareas sensibles a precision pueden degradarse.
-- Falta de benchmarks estandar: no hay MMLU, HumanEval ni GSM8K publicados, por lo que la calidad real en tareas concretas no esta validada.
-- Prueba "System One" no documentada: el 97,7% no es interpretable sin conocer el conjunto de evaluacion.
-- Idiomas no declarados: no se puede garantizar cobertura multilingue ni calidad fuera del ingles/ruso sugerido por el lanzador.
-- Contexto no documentado: se desconoce la ventana maxima soportada; no apto para planificar aplicaciones de contexto largo sin verificacion previa.
-- Dependencia del ecosistema Apple: requiere MLX y, segun la model card, macOS 27+ y Apple Silicon; no es portable a CUDA sin conversion.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el teacher tienen condiciones propias que deben verificarse por separado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de los LLM.
+- Es un artefacto de cuantizacion: la perdida de calidad frente al modelo original en 16 bits no esta cuantificada mas alla de la perplejidad, y tareas sensibles como matematicas o codigo pueden degradarse mas que el texto general.
+- La diferencia de perplejidad frente al profesor 4-bit GPTQ (4,652 frente a 4,130) es apreciable, alrededor de un 12,6% peor; conviene tenerlo en cuenta si la precision es critica.
+- La metrica "System One Accuracy" no es verificable: no se describe el conjunto de 300 ejemplos ni la tarea, por lo que no debe usarse como garantia de calidad.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion agresiva a 3 bits puede incrementarlo en dominios especializados.
+- Sesgos conocidos: no documentados en la model card; deben asumirse los del modelo base Qwen3.5-27B.
+- Limitaciones de contexto e idioma: no disponibles; el autor no especifica la ventana de contexto efectiva tras la cuantizacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad sobre el modelo base recae en sus terminos originales.
+- Dependencia de un unico ecosistema: solo funciona con MLX y Basalt, lo que excluye su uso en infraestructura CUDA estandar y limita la portabilidad a produccion.
+- Madurez: 96 descargas y 0 likes en el momento de la consulta, con una unica revision y sin validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-3bit-PVTuned-MLX
+- Modelo en Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-3bit-PVTuned-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Teacher 4-bit: https://huggingface.co/mlx-community/Qwen3.8-27B-GPTQ-4bit
+- Checkpoint profesor 4-bit GPTQ: https://huggingface.co/mlx-community/Qwen3.8-27B-GPTQ-4bit
 - Repositorio Basalt: https://github.com/goodmai/basalt
-- Lanzador Basalt (demo): https://goodmai-run-with-basalt.hf.space/?model=goodmai%2FQwen3.8-27B-3bit-PVTuned-MLX&role=chat&lang=en
+- Release Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Sitio web de Basalt: https://bas-alt.vercel.app
+- Demo de ejecucion en el navegador: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-3bit-PVTuned-MLX&role=chat

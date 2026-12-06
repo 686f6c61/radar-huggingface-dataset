@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Nomeda PII Suite es una suite de modelos ligeros desarrollada por nomeda-lab para la deteccion y redaccion de informacion personal identificable (PII) en tres modalidades: texto, imagen y audio. El repositorio agrupa tres componentes independientes coordinados por un router que activa unicamente la rama necesaria segun el tipo de entrada, lo que permite un despliegue en dispositivo con un coste computacional muy bajo. El modelo principal de texto es un etiquetador a nivel de caracter (CharTagger) de 2,5 millones de parametros; el detector de imagen (CenterLite) tiene 0,6 millones; y la rama de audio combina un codificador Whisper-base con una BiGRU, sumando unos 20 millones. En total, el repositorio declara 23.938.055 parametros en formato safetensors.
+Nomeda PII Suite es un paquete multimodal de deteccion y redaccion de informacion personal (PII, personal identifiable information) desarrollado por Nomeda Labs. A diferencia de los grandes modelos generativos, se trata de un conjunto de modelos pequenos y especializados que cubren tres modalidades: texto, imagen y audio, con el arabe como idioma principal (tanto arabe estandar moderno como dialectos egipcio y del Golfo) y el ingles como secundario. El paquete completo suma aproximadamente 25 millones de parametros en pesos, con un router sin parametros que decide que rama ejecutar segun la entrada, de modo que las ramas no utilizadas no consumen computo.
 
-La suite esta orientada especificamente al tratamiento de datos en arabe e ingles, con especial enfasis en el primero, un idioma tradicionalmente poco cubierto por las herramientas comerciales de anonimizacion. Resuelve el problema de redactar PII en flujos heterogeneos (documentos escaneados, transcripciones de llamadas, texto libre) sin necesidad de enviar datos a servicios externos, lo que resulta relevante para equipos que trabajan con requisitos de privacidad y soberania del dato.
+El problema que resuelve es concreto: localizar datos personales (nombres, telefonos, correos, direcciones, documentos de identidad, datos financieros, secretos) y ocultarlos antes de que un texto, una captura de pantalla o una grabacion se comparta o procese. La rama de texto combina un modelo a nivel de caracter con una capa de reglas y sumas de verificacion; la rama de imagen usa deteccion de lineas de texto, OCR ligero y el modelo de texto para difuminar solo las lineas con PII; la rama de audio emplea un codificador Whisper-base congelado y un clasificador BiGRU para silenciar los tramos con datos personales.
 
-Su relevancia actual radica en la combinacion de tamano reducido (apto para ejecucion en CPU o GPU de consumo), cobertura multilingue arabe-ingles y una licencia de tipo "other" que exige revisar las condiciones del autor antes de un uso comercial. No obstante, las limitaciones declaradas por el propio autor son significativas: el detector de imagen solo se entreno con documentos sinteticos y la evaluacion de audio con habla humana real esta pendiente.
+Es relevante ahora porque la mayoria de herramientas de redaccion de PII estan centradas en ingles y en texto, mientras que esta cubre arabe dialectal, imagenes con texto rotado y audio, con un coste de inferencia muy bajo (entrenado en una sola GPU T4 de Kaggle) y licencia Apache 2.0. La contrapartida es que es un modelo pequeno, entrenado en gran parte con datos sinteticos, y el propio autor lo presenta como una ayuda a la redaccion y no como una garantia de cumplimiento normativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Suite multimodal: CharTagger (texto, etiquetado por caracter), CenterLite detector (imagen, deteccion de objetos tipo center-based), Whisper-base encoder + BiGRU (audio) |
-| Parametros totales | 23.938.055 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Conjunto multimodal: CNN a nivel de caracter + BiGRU (texto); detector de lineas + CRNN CTC (OCR); detector de regiones CenterLite (imagen); codificador Whisper-base + BiGRU (audio) |
+| Parametros totales | 24.976.183 |
+| Parametros activos | no disponible (no es MoE; el router sin parametros activa solo la rama necesaria) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Arabe (ar), ingles (en) |
-| Licencia | other |
-| Formato de pesos | safetensors |
+| Idiomas soportados | arabe (estandar moderno, dialectos egipcio y del Golfo) e ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria pytorch) |
 
-Desglose por rama segun la model card: texto 2,5 M de parametros, imagen 0,6 M, audio ~20 M.
+Desglose de parametros por rama segun la model card:
+
+| Rama | Modelo | Parametros |
+|---|---|---|
+| Texto | CNN a nivel de caracter + BiGRU + capa de reglas | 2,5 M |
+| Imagen (principal, OCR) | Detector de lineas (1,6 M) + lector CRNN (1,5 M) | ~3,1 M |
+| Imagen (respaldo) | Detector de regiones CenterLite con tiling multiescala | 1,6 M |
+| Audio | Codificador Whisper-base + BiGRU | 20,8 M |
 
 ## Arquitectura y entrenamiento
 
-La suite no es un unico transformer, sino tres modelos especializados unidos por un router de entrada. La rama de texto emplea un etiquetador a nivel de caracter (CharTagger) que produce spans de PII mapeados a las clases PERSON, PHONE, EMAIL, ADDRESS, NATIONAL_ID, DATE_PRIVATE, FINANCIAL, OTHER_ID y SECRET, complementado con una capa de expresiones regulares y validacion de checksum para identificadores nacionales egipcios, telefonos, IBAN, tarjetas y correo electronico. La rama de imagen usa un detector CenterLite que localiza cajas de texto PII, fotografias y firmas para aplicar desenfoque, pixelado o ennegrecido. La rama de audio combina el codificador de Whisper-base con una BiGRU para predecir spans temporales de PII y silenciar el audio resultante.
+La suite no es un transformer generativo, sino una coleccion de clasificadores y detectores especializados. La rama de texto usa un modelo a nivel de caracter (sin tokenizador) seguido de una BiGRU que etiqueta tokens con las categorias PERSON, PHONE, EMAIL, ADDRESS, NATIONAL_ID, DATE_PRIVATE, FINANCIAL, OTHER_ID y SECRET; sobre el modelo se aplica una capa de reglas y sumas de verificacion para identificadores estructurados, telefonos, correos y tarjetas. La rama de imagen principal detecta lineas de texto con tiling multiescala (para capturas grandes) y comprobacion automatica de rotacion (para tarjetas giradas), transcribe cada linea con un CRNN CTC diminuto y delega la decision de que difuminar en el modelo de texto, lo que evita difuminar etiquetas y texto ordinario que un detector puro no distingue de PII. La rama de audio extrae caracteristicas de un codificador Whisper-base congelado y clasifica fotogramas con una BiGRU para predecir tramos con PII.
 
-El entrenamiento del modulo de texto se realizo con cinco conjuntos publicos de PII en arabe (con etiquetas unificadas mediante reglas) mas datos sinteticos, reservando las particiones de test para evaluacion y sin entrenar sobre ellas. El detector de imagen se entreno exclusivamente con documentos falsos sinteticos. La rama de audio se entreno con clips TTS compuestos. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se realizo en una unica GPU T4 de Kaggle. El texto se entreno con conjuntos publicos de PII en arabe e ingles mas datos generados; las ramas de imagen y OCR usan exclusivamente datos sinteticos (capturas, tarjetas y formularios renderizados); el audio emplea voz arabe sintetizada con tramos de PII anotados. No se documentan en la informacion disponible detalles sobre numero de tokens, composicion exacta del dataset ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- Redaccion de PII en texto: deteccion de spans a nivel de caracter y sustitucion por etiquetas como `[PERSON]` o `[PHONE]`.
-- Capa determinista complementaria: expresiones regulares y checksums para identificadores nacionales egipcios, telefonos, IBAN, tarjetas y correo electronico.
-- Redaccion de PII en imagen: deteccion de cajas de texto PII, fotografias y firmas, con salida de imagen desenfocada, pixelada o ennegrecida mas las cajas detectadas.
-- Redaccion de PII en audio: deteccion de spans temporales y generacion de una copia del audio con esos tramos silenciados.
-- Enrutamiento automatico por modalidad: el router decide que rama ejecutar segun el tipo de entrada, evitando cargar trabajo innecesario.
-- Ejecucion en dispositivo (on-device) con modelos de muy bajo numero de parametros.
-- Soporte bilingue arabe-ingles en la rama de texto.
-- Integracion via paquete pip (`nomeda-pii-suite[speech]`) o uso directo del codigo incluido en el repositorio.
+- Deteccion y redaccion de PII en texto con nueve categorias de etiqueta: PERSON, PHONE, EMAIL, ADDRESS, NATIONAL_ID, DATE_PRIVATE, FINANCIAL, OTHER_ID y SECRET.
+- Redaccion de imagenes: difumina solo las lineas de texto que contienen PII, ademas de fotos y firmas, con soporte para tarjetas rotadas y capturas de pantalla grandes.
+- Modo de imagen alternativo sin OCR (`ocr=False`) basado solo en deteccion de regiones.
+- Deteccion de PII en audio por marca de tiempo y silenciado de los tramos afectados, generando una copia de audio con los tramos muteados.
+- Soporte multilingue en arabe (estandar moderno, egipcio y del Golfo) e ingles.
+- Salida estructurada: `Nomeda.redact` devuelve un diccionario con tipo de entrada, salida, hallazgos y ruta de salida; en imagenes cada hallazgo incluye caja, texto leido, confianza y etiquetas de PII.
+- Router sin parametros que selecciona la rama segun la modalidad de la entrada.
+- No dispone de generacion de texto, razonamiento general, codigo ni tool calling; su funcion es exclusivamente de clasificacion y redaccion.
 
 ## Casos de uso
 
-- Anonimizacion de registros de atencion al cliente en arabe: la rama de texto detecta nombres, telefonos e identificadores nacionales en conversaciones y tickets antes de almacenarlos o enviarlos a analitica, con la ventaja de ejecutarse localmente sin exponer los datos a terceros.
-- Redaccion de documentos escaneados: la rama de imagen localiza texto PII, fotografias y firmas en digitalizaciones y genera una copia desenfocada o ennegrecida, util para compartir expedientes con areas no autorizadas.
-- Cumplimiento en transcripciones de llamadas: la rama de audio silencia los tramos con datos personales en grabaciones, produciendo una version apta para archivo o auditoria interna.
-- Preprocesado de datasets para entrenamiento: limpieza de corpus arabes e ingleses antes de usarlos en el ajuste de otros modelos, reduciendo el riesgo de memorizar datos personales.
-- Enmascarado en pipelines de datos de salud o finanzas: la capa de checksum para IBAN, tarjetas e identificadores nacionales permite detectar y sustituir numeros de cuenta en registros estructurados y texto libre.
-- Despliegue en entornos con requisitos de soberania del dato: al ser modelos de pocos millones de parametros, se pueden ejecutar en servidores modestos o en el propio dispositivo del usuario, sin salida de datos a la nube.
-- Filtrado previo en herramientas de soporte interno: integracion en un formulario o chat para avisar al usuario antes de enviar informacion sensible, usando el router para procesar texto pegado o imagenes adjuntas.
+- Anonimizacion de conversaciones de atencion al cliente en arabe: el modelo de texto etiqueta nombres y telefonos en transcripciones antes de almacenarlas o enviarlas a un proveedor externo, con cobertura de dialectos egipcio y del Golfo que los modelos centrados en arabe estandar suelen fallar.
+- Redaccion de capturas de pantalla para soporte tecnico: la rama de imagen lee cada linea, aplica el modelo de texto y difumina solo las lineas con PII, de modo que el resto de la interfaz permanece legible en el ticket.
+- Preparacion de imagenes de documentos de identidad: la deteccion de rotacion y el tiling multiescala permiten procesar tarjetas y formularios fotografiados en angulos poco habituales antes de compartirlos.
+- Cumplimiento de privacidad en pipelines de datos: integrado como paso previo en un ETL, el paquete puede marcar y ocultar PII en lotes de texto e imagenes con un coste de inferencia minimo (25 M de parametros en total).
+- Anonimizacion de grabaciones de llamadas: la rama de audio localiza por marca de tiempo los tramos con datos personales y genera una copia muteada, util para archivos de contact center o conjuntos de datos de voz.
+- Enmascarado de registros financieros y secretos: las etiquetas FINANCIAL y SECRET permiten filtrar numeros de tarjeta, cuentas y cadenas sensibles en textos antes de registrarlos o compartirlos.
+- Preprocesado para anotacion humana: los hallazgos con caja, texto y confianza sirven como propuesta inicial que un revisor valida, reduciendo el tiempo de etiquetado en proyectos de privacidad.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las metricas de desarrollo declaradas por el autor, no comparativas con otros modelos:
-
-| Rama | Metrica | Valor |
-|---|---|---|
-| Texto | leak_rate | 0,010 |
-| Texto | over_redaction | 0,011 |
-| Texto | class_acc | 0,984 |
-| Imagen | leak_rate | 0,001 |
-| Imagen | mean_coverage | 0,995 |
-| Imagen | over_blur | 0,018 |
-| Audio | evaluacion con habla real | pendiente |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 23,9 M de parametros totales, el conjunto cabe holgadamente en menos de 1 GB en precision completa y en unos cientos de MB en cuantizaciones de 8 o 4 bits, aunque no se detallan cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU de consumo moderna es suficiente; tambien es viable la ejecucion en CPU para las ramas de texto e imagen.
-- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria compartida; el cuello de botella real es el codificador Whisper-base de la rama de audio.
-- Opciones de despliegue: el paquete pip `nomeda-pii-suite` o la carga directa del repositorio con `snapshot_download`; no se documenta soporte especifico para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo de texto.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja; los 25 M de parametros en total (0,3 GB de repositorio) caben holgadamente en cualquier GPU consumer, incluso en CPU para las ramas de texto e imagen.
+- GPU recomendadas: cualquier GPU moderna; el entrenamiento se realizo en una unica T4 de Kaggle, por lo que una T4, RTX 3060 o superior es suficiente. Para la rama de audio, el codificador Whisper-base congelado anade requisitos moderados pero sigue siendo ligero.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos unos pocos GB de VRAM; tambien es viable en CPU para texto e imagen.
+- Opciones de despliegue: el paquete se distribuye como libreria Python (`pip install nomeda-pii-suite`, con extra `[speech]` para audio) y carga los pesos con `Nomeda.from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos generativos y no aplican a este tipo de clasificadores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Tipo | Parametros | Idiomas | Modalidades | Licencia |
 |---|---|---|---|---|---|
-| nomeda-lab/nomeda-pii-suite | 23,9 M | no disponible | ar, en | other | Suite multimodal de redaccion PII (texto, imagen, audio) |
-| Microsoft Presidio | no disponible (basado en spaCy/transformers) | depende del modelo subyacente | multilingue | MIT | Redaccion de PII en texto |
-| GLiNER | segun variante (decenas a cientos de M) | no disponible | multilingue | Apache 2.0 en variantes publicas | Extraccion de entidades zero-shot |
+| Nomeda PII Suite | Suite de clasificacion y redaccion de PII | ~25 M | Arabe (MSA, egipcio, Golfo) e ingles | Texto, imagen, audio | Apache 2.0 |
+| Microsoft Presidio | Framework de deteccion de PII con modelos y reglas | no disponible | Principalmente ingles y varios idiomas via modelos | Texto | MIT |
+| spaCy NER (modelos de PII) | NER sobre transformer o CNN | Variable segun modelo | Multiples | Texto | MIT (spaCy) |
+| Modelos NER arabes de Hugging Face | Clasificacion de tokens | Variable | Arabe | Texto | Variable |
 
-No se dispone de datos de rendimiento comparativos entre estos sistemas en la informacion proporcionada; la comparativa se limita a parametros, licencia y cobertura de modalidades.
+La comparativa es cualitativa porque no se han publicado benchmarks de esta suite que permitan una comparacion numerica. Frente a Presidio y spaCy, la suite de Nomeda destaca por cubrir imagen y audio ademas de texto y por su enfoque en arabe dialectal, mientras que Presidio y spaCy tienen ecosistemas mas maduros y mayor documentacion en ingles.
 
 ## Limitaciones y advertencias
 
-- El detector de imagen se entreno unicamente con documentos falsos sinteticos; el propio autor recomienda verificar la transferencia a documentos reales antes de usarlo en produccion.
-- La rama de audio se entreno con clips TTS compuestos y la evaluacion con habla humana real esta pendiente, por lo que su comportamiento en grabaciones reales no esta validado.
-- La rama de texto se entrena con cinco conjuntos publicos cuyas licencias varian y algunas son poco claras, lo que puede afectar a la redistribucion o al uso comercial.
-- La licencia es "other": es imprescindible revisar las condiciones del autor antes de cualquier uso comercial.
-- Es una ayuda a la redaccion, no una garantia de cumplimiento normativo; el autor lo indica explicitamente.
-- Riesgo de alucinacion o de falsos positivos y negativos en la deteccion de spans, con metricas de desarrollo que no cubren todos los dominios.
-- Cobertura linguistica limitada a arabe e ingles; no se documenta soporte de castellano ni de otras lenguas.
-- No se especifican sesgos conocidos ni longitud de contexto en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- Los modelos de imagen estan entrenados solo con datos sinteticos (capturas, tarjetas y formularios renderizados); el autor recomienda verificar los resultados sobre imagenes propias. El texto muy pequeno y las fuentes poco habituales son los casos mas dificiles.
+- La precision en texto varia segun la fuente y el dialecto; los nombres raros, las direcciones y los secretos aleatorios son los casos mas propensos a fallo.
+- Es una ayuda a la redaccion, no una garantia de cumplimiento: el autor recomienda revisar las salidas cuando la privacidad sea critica.
+- Las licencias de algunos conjuntos de datos de origen usados para el modelo de texto varian; hay que comprobarlas antes de un uso comercial de datos derivados.
+- Riesgo de alucinacion: como clasificador de etiquetas no genera texto libre, pero puede producir falsos positivos y falsos negativos en la deteccion, con el consiguiente riesgo de ocultar informacion no sensible o dejar PII sin redactar.
+- Cobertura limitada a arabe e ingles; no se documenta soporte para otros idiomas.
+- No se documentan sesgos especificos del modelo, aunque al entrenarse con datos publicos y sinteticos puede heredar sesgos de esas fuentes.
+- La licencia Apache 2.0 permite uso comercial del modelo, pero las restricciones sobre los datos de origen deben evaluarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nomeda-lab/nomeda-pii-suite
+- Organizacion en Hugging Face: https://huggingface.co/nomeda-lab
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios o demos adicionales.

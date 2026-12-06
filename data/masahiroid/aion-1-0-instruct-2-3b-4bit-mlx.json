@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "This page keeps refreshing itself - Mozilla Support",
+      "url": "https://support.mozilla.org/en-US/questions/1293329",
+      "snippet": "Jul 2, 2020 · hello sludge7051-x, follow the steps and instructions: The process for blocking auto-refresh is much simpler in firefox: …"
+    }
+  ]
 }

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Clearline-NC-GPU es un modelo de supresion de ruido y mejora de voz (speech enhancement) de tipo audio-a-audio, desarrollado por Scicom-intl. Su funcion es eliminar el ruido de fondo de una grabacion o de una llamada en directo conservando todas las voces presentes, sin necesidad de proporcionar un audio de enrolamiento del hablante. Es la version 2 del modelo publicado en el articulo *The Voice on the Line* (arXiv:2610.35272), reajustada para preservar a todos los interlocutores en lugar de aislar a uno solo.
+Clearline-NC-GPU es un modelo de supresión de ruido y mejora de voz (speech enhancement) diseñado para eliminar ruido de fondo manteniendo todas las voces presentes en la señal, no solo la del hablante principal. Lo desarrolla Scicom-intl (autor: Husein Zolkepli) y se publica bajo el pipeline `audio-to-audio` con pesos en safetensors y código PyTorch. Con 555 millones de parámetros, opera a 16 kHz mono, es causal y añade únicamente 10 ms de look-ahead, lo que lo hace apto tanto para procesamiento por lotes de grabaciones completas como para streaming en vivo.
 
-Tecnicamente es un modelo causal de 555 millones de parametros que opera a 16 kHz con 10 ms de look-ahead, lo que lo hace apto tanto para procesar archivos completos como para streaming en tiempo real. Su arquitectura combina un FrameFormer de 1024 dimensiones y 16 capas con ventana de atencion de 10 s, una LSTM sobre los frames de toda la llamada y un WavLM-Large causal entrenado en paralelo.
+El modelo es la versión 2 del modelo publicado en el paper *The Voice on the Line* (arXiv:2610.35272), afinado para conservar a todos los interlocutores en lugar de aislar a uno solo. Se presenta como el profesor (teacher) del modo de calidad de Clearline-NC-CPU y como alternativa GPU a esa variante CPU. Su relevancia actual radica en que ofrece cancelación de ruido causal de alta calidad (PESQ 2.719 en VoiceBank+DEMAND, DNSMOS 2.95 en grabaciones reales de DNS 2020) sin necesidad de enrollment ni de procesar la señal de forma bidireccional.
 
-Su relevancia actual radica en que ofrece calidad de cancelacion de ruido cercana a modelos offline mas grandes manteniendo causalidad estricta, lo que permite integrarlo en agentes de voz, telefonia IP y pipelines de transcripcion en produccion. La version GPU esta pensada para entornos con acelerador dedicado; para despliegue en un solo nucleo de CPU existe la variante Clearline-NC-CPU.
+La arquitectura combina un FrameFormer de 1024 dimensiones y 16 capas con ventana de atención de 10 s, una LSTM sobre los frames de la llamada completa y un WavLM-Large causal entrenado en paralelo. El modelo recuerda la llamada entera, por lo que no conviene trocear las grabaciones, y para señales superiores a dos minutos recurre al motor de streaming del modelo base.
 
 ## Especificaciones tecnicas
 
@@ -16,94 +16,99 @@ Su relevancia actual radica en que ofrece calidad de cancelacion de ruido cercan
 | Parametros totales | 555.229.786 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | ventana de atencion de 10 s; memoria de la llamada completa via LSTM |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; el motor de streaming soporta media precision) |
-| Idiomas soportados | no disponible (procesamiento acustico independiente del idioma) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32; el motor de streaming se ejecuta en media precision) |
+| Idiomas soportados | no disponible (procesamiento de voz independiente del idioma) |
 | Licencia | no disponible (sin definir; parte de los datos de entrenamiento son CC BY-NC) |
-| Formato de pesos | safetensors (float32) |
+| Formato de pesos | safetensors (float32), codigo PyTorch |
+| Frecuencia de muestreo | 16 kHz mono, entrada y salida |
+| Latencia (streaming) | 10 ms de look-ahead, salida 10 ms por detras de la entrada |
+| Tamano del repo | 2.4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del diseno de *The Voice on the Line*: un FrameFormer de 1024 dimensiones y 16 capas con ventana de atencion de 10 segundos que procesa frames acusticos, una LSTM que recorre los frames de toda la llamada para mantener memoria a largo plazo y un codificador WavLM-Large causal entrenado conjuntamente. La version 2 se obtiene por fine-tuning del modelo liberado en *The Voice on the Line*, modificando el objetivo para conservar todas las voces en lugar de aislar a un hablante concreto; en ningun momento se le proporciona audio de enrolamiento.
+El modelo parte del diseño de *The Voice on the Line*: un FrameFormer de 1024 dimensiones y 16 capas con ventana de atención de 10 s que procesa representaciones de frame, una LSTM que recorre los frames de toda la llamada para mantener memoria global y un WavLM-Large causal entrenado junto al resto del sistema. La variante GPU v2 se obtiene afinando el modelo publicado originalmente para conservar a todos los hablantes en lugar de aislar a uno solo, y nunca recibe enrollment. El resultado es un modelo causal con 10 ms de look-ahead que puede operar en vivo o sobre grabaciones completas.
 
-El modelo es estrictamente causal, con 10 ms de look-ahead, lo que permite su uso en streaming con 20 ms por bloque y una latencia de salida de 10 ms respecto a la entrada. Se ha entrenado con corpora que incluyen Expresso, EARS y WHAM! (los tres bajo licencia CC BY-NC, lo que condiciona la licencia final del modelo). No se ha entrenado con VoiceBank, VCTK ni DEMAND, lo que hace que los resultados sobre esos conjuntos sean una evaluacion fuera de dominio. El autor reporta que la version 2 incorpora una perdida perceptual que mejora PESQ y DNSMOS a costa de un SI-SDR ligeramente inferior en VoiceBank respecto a la version 1.
+Los datos de entrenamiento concretos no se detallan en la información disponible, salvo que no se entrenó con VoiceBank, VCTK ni DEMAND, y que parte del corpus empleado es CC BY-NC (Expresso, EARS, WHAM!), lo que condiciona la licencia. La versión 2 incorpora una pérdida perceptual que mejora PESQ y DNSMOS a costa de un SI-SDR ligeramente inferior en VoiceBank respecto a la v1. No se especifica el número de tokens ni si hubo RLHF/DPO, algo que no aplica a un modelo de mejora de audio.
 
 ## Capacidades
 
-- Supresion de ruido de fondo en audio de voz a 16 kHz mono, con salida tambien a 16 kHz.
-- Preservacion de multiples hablantes simultaneos (no requiere enrolamiento ni separacion de hablante).
-- Procesamiento causal con 10 ms de look-ahead, apto para streaming en tiempo real.
-- Procesamiento de grabaciones completas de hasta dos minutos en una sola pasada; para duraciones mayores se usa el motor de streaming.
-- Memoria de la llamada completa mediante LSTM, lo que evita artefactos de corte en conversaciones largas.
-- Reduccion de babble de multitud (hasta 30 dB en clips de desarrollo) y perdida limitada sobre un segundo hablante (0,7 dB).
-- Interfaz de linea de comandos que acepta cualquier frecuencia de muestreo y numero de canales, remuestreando a 16 kHz mono.
-- No incluye deteccion de actividad de voz (VAD); para eso existe Clearline-VAD como modelo separado.
+- Supresión de ruido de fondo en voz a 16 kHz mono con salida audio-a-audio.
+- Conservación de múltiples hablantes: una segunda voz solo pierde 0.7 dB, mientras que el babble de multitud se reduce 30 dB en clips de desarrollo.
+- Procesamiento causal con 10 ms de look-ahead, apto para llamadas en vivo.
+- Streaming en tiempo real por bloques de 20 ms con salida 10 ms por detrás de la entrada.
+- Procesamiento de grabaciones completas de hasta dos minutos en una sola pasada.
+- Procesamiento de grabaciones largas (más de dos minutos) mediante el motor de streaming del modelo base en media precisión.
+- Acepta cualquier frecuencia de muestreo y número de canales en la línea de comandos, remuestreando a 16 kHz mono.
+- No requiere enrollment ni selección de hablante objetivo.
+- No soporta tool calling, agentes, visión ni audio generativo: es exclusivamente un modelo de mejora de voz.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: integrado en un agente de voz sobre LiveKit o similar, limpia la senal del cliente antes de pasarla al motor de reconocimiento de voz, mejorando la tasa de acierto en entornos ruidosos (call centers, oficinas compartidas).
-- Telefonia IP y centralitas: al ser causal y con 10 ms de look-ahead, puede insertarse en el camino de audio de una llamada en curso sin anadir latencia perceptible.
-- Transcripcion de reuniones y podcasts: procesa la grabacion completa en una pasada (hasta dos minutos) o en streaming para archivos largos, preservando a todos los participantes, lo que mejora la diarizacion y la calidad del texto transcrito.
-- Preprocesado para pipelines de STT: se puede colocar como etapa previa a Whisper u otros ASR para reducir errores en audio con ruido de fondo, sin alterar el contenido linguistico.
-- Grabacion de campo y periodismo: limpieza de entrevistas realizadas en entornos con trafico, viento o ruido ambiental, conservando la voz del entrevistador y del entrevistado.
-- Analisis forense y de calidad de audio: mejora de grabaciones para inspeccion humana o para alimentar modelos de identificacion de hablante, manteniendo la integridad de todas las voces.
-- Sistemas de megafonia y comunicacion en entornos industriales: reduccion de ruido de maquinaria en comunicaciones de voz sobre IP.
+- Atención al cliente en vivo: integrado en un agente de voz sobre GPU, el modelo limpia la señal del cliente y del agente con 10 ms de latencia, manteniendo ambas voces inteligibles en entornos ruidosos.
+- Transcripción automática (ASR) en producción: al reducir ruido y babble antes de enviar el audio al motor STT, mejora la precisión en centros de llamadas con ruido de fondo variable.
+- Grabación y archivado de reuniones: procesa la grabación completa en una pasada (hasta dos minutos) conservando a todos los participantes, sin necesidad de trocear la señal.
+- Streaming de llamadas largas: para llamadas de más de dos minutos, el motor de streaming en media precisión procesa a tres veces tiempo real en 4.5 GB de una GPU, adecuado para pipelines de tiempo real.
+- Voice agents y asistentes telefónicos: sustituye al modelo CPU cuando hay GPU disponible y se necesita mayor calidad perceptual (PESQ, DNSMOS) en la señal entregada al usuario.
+- Preprocesado para modelos de reconocimiento de hablante o diarización: al preservar todas las voces y atenuar solo el ruido, sirve como etapa previa sin eliminar interlocutores secundarios.
+- Limpieza de datasets de audio: procesamiento por lotes de corpus ruidosos con pesos float32 en GPU antes de usarlos para entrenamiento o evaluación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el benchmark de cancelacion de ruido de STT-API, con el arnes y los conjuntos de prueba de la model card de Clearline-NC-CPU:
+Resultados del benchmark de cancelación de ruido de STT-API, con los mismos harness y conjuntos de test de la model card de Clearline-NC-CPU. Los modelos GPU y DeepFilterNet3 se ejecutan sobre archivos completos (o su stream, en el caso causal); GTCRN y Clearline-NC-CPU se ejecutan en streaming mediante sus plugins.
 
-| Metrica | GTCRN | DeepFilterNet3 (archivo completo) | Clearline-NC-CPU (calidad) | Clearline-NC-GPU v1 | Clearline-NC-GPU v2 |
+| Metrica | GTCRN | DeepFilterNet3 (archivo completo) | Clearline-NC-CPU (modo calidad) | Clearline-NC-GPU v1 | Clearline-NC-GPU v2 |
 |---|---:|---:|---:|---:|---:|
-| VoiceBank+DEMAND PESQ | 2,535 | 2,673 | 2,575 | 2,614 | **2,719** |
-| VoiceBank+DEMAND SI-SDR | 14,6 dB | 15,0 dB | 17,4 dB | **18,0 dB** | 16,5 dB |
-| VoiceBank+DEMAND ESTOI | 0,820 | 0,838 | 0,831 | 0,841 | **0,847** |
-| DNS 2020 synthetic PESQ | 2,293 | 2,499 | 2,389 | 2,600 | **2,741** |
-| DNS 2020 synthetic SI-SDR | 14,9 dB | 13,4 dB | 15,7 dB | **17,0 dB** | **17,0 dB** |
-| DNS 2020 synthetic ESTOI | 0,872 | 0,897 | 0,886 | 0,908 | **0,916** |
-| DNS 2020 real, DNSMOS overall | 2,75 | 2,87 | 2,73 | 2,84 | **2,95** |
-| DNS 2020 real, DNSMOS speech | 3,07 | 3,18 | 3,02 | 3,13 | **3,23** |
-| DNS 2020 real, DNSMOS background | 3,86 | 3,96 | 3,89 | 3,96 | **4,01** |
+| VoiceBank+DEMAND PESQ | 2.535 | 2.673 | 2.597 | 2.614 | **2.719** |
+| VoiceBank+DEMAND SI-SDR | 14.6 dB | 15.0 dB | 16.8 dB | **18.0 dB** | 16.5 dB |
+| VoiceBank+DEMAND ESTOI | 0.820 | 0.838 | 0.833 | 0.841 | **0.847** |
+| DNS 2020 synthetic PESQ | 2.293 | 2.499 | 2.550 | 2.600 | **2.741** |
+| DNS 2020 synthetic SI-SDR | 14.9 dB | 13.4 dB | 16.4 dB | **17.0 dB** | **17.0 dB** |
+| DNS 2020 synthetic ESTOI | 0.872 | 0.897 | 0.898 | 0.908 | **0.916** |
+| DNS 2020 real, DNSMOS overall | 2.75 | 2.87 | 2.77 | 2.84 | **2.95** |
+| DNS 2020 real, DNSMOS speech | 3.07 | 3.18 | 3.06 | 3.13 | **3.23** |
+| DNS 2020 real, DNSMOS background | 3.86 | 3.96 | 3.93 | 3.96 | **4.01** |
 
-Notas del autor: la version 2 supera a la version 1 en los tres corpus y a DeepFilterNet3 en PESQ y DNSMOS; la version 1 conserva mejor SI-SDR en VoiceBank como precio de la perdida perceptual de la v2. El modelo no se entreno con VoiceBank, VCTK ni DEMAND. Como referencia, NVIDIA RE-USE (bidireccional, archivo completo) obtiene PESQ 3,08 en VoiceBank+DEMAND, 3,45 en DNS 2020 synthetic y DNSMOS 3,26 en grabaciones reales, aunque su entrenamiento incluye VCTK y DNS5, por lo que solo el ultimo conjunto es estrictamente fuera de dominio para el.
+La v2 supera a la v1 en los tres corpus y a DeepFilterNet3 en PESQ y DNSMOS. La v1 mantiene un SI-SDR superior en VoiceBank, precio de la pérdida perceptual de la v2. Como referencia, NVIDIA RE-USE (bidireccional, grabación completa) obtiene PESQ 3.08 en VoiceBank+DEMAND, 3.45 en DNS 2020 synthetic y DNSMOS 3.26 en grabaciones reales; su entrenamiento incluye VCTK y DNS5, por lo que solo el último conjunto queda fuera de su entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4,5 GB en media precision para el motor de streaming (dato reportado por el autor para una GPU unica); en float32 con los 555 M de parametros, el peso de los pesos ronda los 2,2 GB, mas activaciones y buffers.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para inferencia en float32; una RTX 4090, A100 o H100 ofrecen margen amplio y permiten procesar varias llamadas concurrentes.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060/4060 en adelante); en 4-6 GB puede requerir media precision.
-- Opciones de despliegue: el repositorio incluye `example.py` con las funciones `load`, `enhance` y `stream` sobre PyTorch; el motor de streaming de *The Voice on the Line* (`vi/stream.py`) permite procesar llamadas largas en media precision. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de audio).
-- Latencia y throughput: en modo live procesa bloques de 20 ms con 10 ms de retardo de salida; el autor reporta tres veces mas rapido que tiempo real en 4,5 GB de una GPU para el motor de streaming, y coincidencia de 55,1 dB frente a una ejecucion exacta sobre 600 s. En single precision, el motor live reproduce la salida de archivo completo con 100 dB de fidelidad.
+- Inferencia en float32 sobre GPU; el motor de streaming se ejecuta en media precisión.
+- Memoria estimada: 4.5 GB de una GPU para el motor de streaming en media precisión (dato de la model card); los pesos float32 (555M parámetros) ocupan aproximadamente 2.2 GB, más overhead de activaciones.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; cualquier GPU con al menos 4.5 GB de VRAM libres debería poder ejecutar el motor de streaming en media precisión.
+- Cabe en GPU de consumo con suficiente VRAM (por ejemplo, gamas con 6-8 GB o más), aunque no se confirma oficialmente.
+- Despliegue: código PyTorch propio (`example.py` con `load`, `enhance`, `stream` y línea de comandos), más el motor de streaming del modelo base (`vi/stream.py`). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Throughput: el motor de streaming procesa a tres veces tiempo real en 4.5 GB de una GPU; la pasada completa sobre archivos de hasta dos minutos se realiza en una sola pasada.
+- Fidelidad del streaming: en precisión simple, el motor en vivo reproduce la salida de archivo completo con una diferencia de 100 dB; en media precisión, 55.1 dB frente a una ejecución exacta sobre 600 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Causal | PESQ VoiceBank+DEMAND | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---|---|
-| Clearline-NC-GPU v2 | 555 M | 10 s de atencion + LSTM de llamada | Si (10 ms look-ahead) | 2,719 | no disponible (datos CC BY-NC) | Hugging Face |
-| Clearline-NC-CPU (modo calidad) | 44 M (profesor v1) | streaming | Si | 2,575 | no disponible | Hugging Face |
-| DeepFilterNet3 | no disponible | archivo completo | No | 2,673 | no disponible | open source |
-| GTCRN | no disponible | streaming | Si | 2,535 | no disponible | open source |
-| NVIDIA RE-USE | no disponible | archivo completo (bidireccional) | No | 3,08 | no disponible | no disponible |
-
-Clearline-NC-GPU v2 se situa por encima de DeepFilterNet3 y GTCRN en PESQ y DNSMOS manteniendo causalidad estricta, y por debajo de modelos offline bidireccionales mas grandes como RE-USE, que no son aptos para streaming en tiempo real.
+| Modelo | Parametros | Contexto / ventana | PESQ VoiceBank+DEMAND | PESQ DNS 2020 synthetic | DNSMOS overall (real) | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---:|---|---|
+| Clearline-NC-GPU v2 | 555M | 10 s de atencion, memoria de llamada completa | 2.719 | 2.741 | 2.95 | no disponible | Hugging Face |
+| Clearline-NC-CPU (modo calidad) | no disponible | no disponible | 2.597 | 2.550 | 2.77 | no disponible | Hugging Face |
+| DeepFilterNet3 | no disponible | archivo completo | 2.673 | 2.499 | 2.87 | no disponible | no disponible |
+| GTCRN | no disponible | streaming | 2.535 | 2.293 | 2.75 | no disponible | no disponible |
+| NVIDIA RE-USE | no disponible | bidireccional, grabacion completa | 3.08 | 3.45 | 3.26 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia sin definir: parte de los datos de entrenamiento (Expresso, EARS, WHAM!) son CC BY-NC, lo que impide garantizar uso comercial hasta que el autor publique una licencia.
-- Modelo pensado para GPU: para despliegue en un solo nucleo de CPU debe usarse Clearline-NC-CPU.
-- Conserva todas las voces: si se necesita aislar solo al interlocutor principal, hay que usar `voice-isolator`, no este modelo.
-- No incluye VAD: la deteccion de actividad de voz es un modelo aparte (Clearline-VAD).
-- Procesamiento en una sola pasada limitado a unos dos minutos; para grabaciones mas largas es obligatorio el motor de streaming, con la perdida de fidelidad asociada (55,1 dB frente a la ejecucion exacta).
-- El corte de grabaciones largas en trozos con contexto degrada la salida: con piezas de 60 s y 10 s de contexto sobre 600 s, la coincidencia con la salida sin cortar cae a 20,6 dB.
-- Entrenado sin VoiceBank, VCTK ni DEMAND: los resultados en esos conjuntos son fuera de dominio y pueden no reflejar el rendimiento en produccion.
-- No se han publicado datos sobre sesgos por idioma, acento o tipo de ruido; el procesamiento es acustico y no linguistico, pero no hay evaluacion especifica de sesgos.
-- Riesgo de artefactos en condiciones de ruido no representadas en el entrenamiento (ruido musical, ruido impulsivo extremo) no documentado.
-- Papel y model card pendientes de publicacion: la referencia de Clearline esta aun como preprint.
+- Modelo orientado a GPU: para un solo núcleo de CPU dentro de un agente LiveKit, el autor recomienda Clearline-NC-CPU.
+- Conserva todas las voces: si se necesita aislar solo al interlocutor principal, debe usarse voice-isolator.
+- Licencia sin definir: parte de los datos de entrenamiento son CC BY-NC (Expresso, EARS, WHAM!), lo que impide confirmar el uso comercial.
+- No se debe trocear una grabación: sobre 600 s, trozos de 60 s con 10 s de contexto solo coinciden con la salida sin cortar a 20.6 dB; para señales largas hay que usar el motor de streaming.
+- La pasada completa en una sola vez está pensada para grabaciones de hasta dos minutos.
+- La pérdida perceptual de la v2 reduce el SI-SDR en VoiceBank respecto a la v1 (16.5 dB frente a 18.0 dB).
+- No se detallan sesgos conocidos, riesgo de alucinación (no aplica a un modelo de audio) ni limitaciones idiomáticas en la información disponible.
+- No hay datos publicados sobre cuantizaciones distintas de float32 y media precisión.
+- El paper de Clearline está pendiente de publicación (preprint).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Scicom-intl/Clearline-NC-GPU
-- Version CPU: https://huggingface.co/Scicom-intl/Clearline-NC-CPU
+- Paper base: https://arxiv.org/abs/2610.35272
+- Modelo base: https://huggingface.co/Scicom-intl/voice-isolator
+- Versión CPU: https://huggingface.co/Scicom-intl/Clearline-NC-CPU
 - Modelo VAD: https://huggingface.co/Scicom-intl/Clearline-VAD
-- Coleccion Clearline: https://huggingface.co/collections/Scicom-intl/clearline-6ae3f6e7cbdc1a74fc801725
-- Modelo base (voice-isolator): https://huggingface.co/Scicom-intl/voice-isolator
-- Paper *The Voice on the Line*: https://arxiv.org/abs/2610.35272
+- Colección Clearline: https://huggingface.co/collections/Scicom-intl/clearline-6ae3f6e7cbdc1a74fc801725
+- Repositorio de código: no disponible (el código se distribuye dentro del repo de Hugging Face: `example.py`, `vi/stream.py`)
+- Demo: no disponible

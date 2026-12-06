@@ -2,88 +2,92 @@
 
 ## Resumen
 
-`llama-vllm-mic` es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp` en Hugging Face. No es un modelo entrenado ni utilizable: se trata de un checkpoint "slim" de 3.219.776 parametros construido a partir de la arquitectura de `HuggingFaceTB/SmolLM2-135M`, con pesos aleatorios (semilla 17) y una configuracion reducida a 2 capas ocultas. Su proposito es servir como fixture reproducible para validar contratos de integracion de frameworks (en este caso, vLLM y Transformers) sin necesidad de descargar ni ejecutar el modelo real.
+`llama-vllm-mic` es un artefacto de prueba publicado por la cuenta `huggingface-mic-temp`, no un modelo entrenado utilizable. Se trata de un "fixture" reducido derivado de `HuggingFaceTB.SmolLM2-135M`, pensado para validar contratos de integración con frameworks de inferencia (en este caso, vLLM con backend de Transformers) sin necesidad de cargar el checkpoint completo ni de ejecutar entrenamiento.
 
-El repositorio incluye los pesos en formato safetensors (bfloat16), los ficheros de procesador copiados byte a byte del modelo base (`tokenizer.json`, `merges.txt`, `vocab.json`, `generation_config.json`, `special_tokens_map.json`, `tokenizer_config.json`) y documentacion de expectativas de framework (`integration.json`, `integrations/transformers/usage.md`, `integrations/transformers/expectations`, `build.json`). Esta etiquetado explicitamente como `test-artifact` para excluirlo de busquedas de modelos candidatos.
+El repositorio contiene pesos "slim" de 3.219.776 parámetros con la misma arquitectura (`LlamaForCausalLM`) y los mismos nombres de tensor que el modelo base, pero con la configuración encogida (2 capas ocultas) y los pesos generados aleatoriamente con semilla 17. Los ficheros de procesador (tokenizer, generation config, special tokens) se copian byte a byte desde SmolLM2-135M, de modo que la interfaz de entrada-salida es idéntica a la del modelo real.
 
-Es relevante unicamente en el contexto de ingenieria de pruebas de infraestructura de inferencia: permite verificar que un pipeline de carga, tokenizacion y forward pass funciona correctamente con pesos y arquitectura compatibles con Llama, sin coste computacional ni de almacenamiento. No debe confundirse con un modelo de lenguaje funcional.
+Su relevancia es exclusivamente de ingeniería: permite a los mantenedores de integraciones comprobar que el pipeline de carga, tokenización y forward pass funciona correctamente en vLLM y Transformers, con un repositorio de 0.0 GB y una huella de memoria mínima. El propio autor lo etiqueta como `test-artifact` para excluirlo de búsquedas de modelos candidatos. No debe emplearse para generación de texto, evaluación de calidad ni ningún uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only, configuracion reducida a 2 capas ocultas) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
 | Parametros totales | 3.219.776 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; se declara finito en float32, bfloat16 y float16) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (config encogida a 2 capas; no se documenta max_position_embeddings) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; no se publican variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (tokenizer heredado de SmolLM2-135M) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `LlamaForCausalLM`, la misma familia que el checkpoint de referencia `HuggingFaceTB.SmolLM2-135M`, pero con la configuracion reducida mediante la regla generica de `sweep.py` del repositorio `transformers-mic`: `num_hidden_layers` igual a 2. Los nombres de tensores coinciden con los del checkpoint real, de modo que cualquier codigo que espere un estado Llama puede cargarlo sin adaptaciones.
+El modelo es un transformer decoder-only de tipo Llama con la configuración reducida a 2 capas ocultas mediante la regla genérica de `sweep.py` del repositorio `transformers-mic`. Conserva los nombres de tensor del checkpoint original de SmolLM2-135M y los ficheros de procesador copiados byte a byte (`generation_config.json`, `merges.txt`, `special_tokens_map.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json`), lo que garantiza compatibilidad de interfaz con el modelo base.
 
-No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y se validaron mediante una "input-sensitivity gate": cada perturbacion de las entradas del contrato desplaza los logits al menos 0,001 (la perturbacion mas debil, `input_ids:reverse`, produce un desplazamiento de 2,11). Los ficheros de procesador se copiaron byte a byte del modelo base, garantizando que el tokenizador es identico al de SmolLM2-135M. El artefacto se genero con `build_fixtures.py` y los hashes, fuentes fijadas y resultados de la gate quedan registrados en `build.json`.
+No hubo entrenamiento. Los pesos son aleatorios (semilla 17) y se validaron con un "input-sensitivity gate": cada perturbación de las entradas del contrato movía los logits al menos 0.001 (el caso más débil, `input_ids:reverse`, con 2.11). Los pesos se guardaron en bfloat16, el dtype por defecto de SmolLM2-135M, y se verificó que son finitos en float32, bfloat16 y float16 tanto en forward como en loss y gradientes. El fixture cubre todos los checkpoints cuyos ficheros de procesador son idénticos byte a byte y cuya config coincide tras el encogido (clave de fixture `ebd716dc45dd`).
 
 ## Capacidades
 
-- No es un modelo funcional: no genera texto coherente ni mantiene conversaciones.
-- Carga y ejecucion de forward pass en Transformers y vLLM (compatibilidad declarada como fixture vLLM).
-- Tokenizacion identica a `HuggingFaceTB.SmolLM2-135M` (ficheros de procesador copiados byte a byte).
-- Nombres de tensores compatibles con checkpoints Llama, lo que permite probar rutas de carga y serializacion.
-- Forward, loss y gradientes finitos en float32, bfloat16 y float16.
-- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso.
-- Multilingue: no disponible.
+- No es un modelo funcional: los pesos son aleatorios, por lo que no genera texto coherente ni razona.
+- Sirve como fixture de integración para validar la carga del checkpoint en vLLM con backend de Transformers.
+- Verifica la compatibilidad de tokenizer y generation config con SmolLM2-135M.
+- Comprueba la estabilidad numérica en float32, bfloat16 y float16 (forward, loss, gradientes).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso de forma útil.
+- No tiene capacidades multilingües reales (el tokenizer es el de SmolLM2-135M, pero los pesos no producen salidas significativas).
+- No dispone de modo thinking, visión, audio ni ninguna capacidad especial.
 
 ## Casos de uso
 
-- Pruebas de integracion de vLLM: cargar el fixture en un servidor vLLM para verificar el pipeline de carga de safetensors y la generacion de logits sin consumir recursos de un modelo real.
-- Validacion de contratos de framework: usar `integration.json` y `integrations/transformers/expectations` para comprobar que una version nueva de Transformers respeta las expectativas declaradas sobre entradas y salidas.
-- CI/CD de infraestructura de inferencia: incluir el fixture en tests automatizados que verifiquen que el codigo de carga, tokenizacion y forward no rompe con cambios de version.
-- Pruebas de tokenizador: al copiar los ficheros de procesador del modelo base, sirve para validar pipelines de tokenizacion equivalentes a SmolLM2-135M sin descargar el checkpoint completo.
-- Verificacion de dtypes: comprobar que rutas de ejecucion en float32, bfloat16 y float16 producen valores finitos en forward, loss y gradientes.
-- Reproducibilidad de artefactos: reconstruir el fixture con `python example/build_fixtures.py --fixture llama-vllm-mic` y comparar hashes registrados en `build.json`.
-- Pruebas de compatibilidad de nombres de tensores: validar herramientas de conversion o inspeccion de checkpoints Llama.
+- Pruebas de integración con vLLM: cargar el fixture en el backend de Transformers para verificar que el pipeline de carga, tokenización y forward pass no rompe, sin consumir recursos del checkpoint completo.
+- CI/CD de integraciones de frameworks: ejecutar tests automáticos en cada release de vLLM o Transformers usando este repositorio como dependencia ligera (0.0 GB).
+- Validación de contratos de API: comprobar que las expectativas documentadas en `integrations/vllm/transformers/expectations` se cumplen con un checkpoint que replica la interfaz de SmolLM2-135M.
+- Desarrollo de herramientas de introspección de modelos: inspeccionar nombres de tensor y shapes sin descargar el modelo base.
+- Reproducción de experimentos de "shrinking": validar la regla genérica de `sweep.py` sobre arquitecturas Llama.
+- Tests de estabilidad numérica: verificar que un forward pass, el cálculo de loss y los gradientes son finitos en float32, bfloat16 y float16.
+- Formación de mantenedores: ejemplo didáctico de cómo construir un fixture representativo de un checkpoint real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo es un artefacto de prueba con pesos aleatorios y no tiene rendimiento medible en tareas de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, cualquier métrica de calidad (MMLU, HumanEval, GSM8K) carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en bfloat16 (3,2 M de parametros, aproximadamente 6,4 MB de pesos) y muy por debajo de 1 GB en cualquier cuantizacion.
-- GPU recomendadas: cualquier GPU consumer o integrada; no requiere acelerador dedicado.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1650, etc.) y tambien en CPU.
-- Opciones de despliegue: Transformers y vLLM segun la model card; llama.cpp, Ollama y TGI no estan declarados como soportados en la informacion disponible.
-- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, la inferencia es practicamente instantanea, pero no se publican mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (3.219.776 parámetros × 2 bytes ≈ 6,4 MB de pesos, más overhead de activaciones y tokenizer).
+- GPU recomendadas: cualquier GPU consumer o integrada; también es viable en CPU.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1650, incluso iGPU).
+- Opciones de despliegue: vLLM con backend de Transformers (caso de uso principal documentado), y Transformers estándar. No se documentan recetas para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; al ser un fixture, no se publican mediciones de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia |
-|---|---|---|---|---|
-| llama-vllm-mic | 3,2 M | no disponible | Fixture de pruebas | no disponible |
-| HuggingFaceTB/SmolLM2-135M | 135 M | no disponible | Modelo causal funcional | no disponible en esta ficha |
-| Otros fixtures `*-mic` de `huggingface-mic-temp` | variable | no disponible | Fixtures de pruebas | no disponible |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| llama-vllm-mic | 3,2 M | no disponible | Fixture de integracion (pesos aleatorios) | no disponible | Hugging Face |
+| SmolLM2-135M | 135 M | no disponible en la informacion | Modelo pequeño real para generacion de texto | no disponible en la informacion | Hugging Face |
+| SmolLM2-360M | 360 M | no disponible en la informacion | Modelo pequeño real para generacion de texto | no disponible en la informacion | Hugging Face |
 
-La comparacion con modelos funcionales no es significativa: `llama-vllm-mic` no compite en tareas de lenguaje, sino que se usa como sustituto ligero de SmolLM2-135M en pruebas de infraestructura.
+La comparación es solo estructural: los SmolLM2 son modelos entrenados y utilizables, mientras que `llama-vllm-mic` es un fixture de 3,2 M de parámetros con pesos aleatorios. No se dispone de datos de benchmarks para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: los pesos son aleatorios y la salida no tiene coherencia linguistica.
-- Etiquetado como `test-artifact` para excluirlo de busquedas de modelos candidatos; no debe desplegarse en produccion.
+- Pesos aleatorios (semilla 17): no genera texto coherente ni responde a instrucciones.
+- Etiquetado explícitamente como `test-artifact` por el autor; no debe usarse en producción ni en evaluación de calidad.
 - Licencia no disponible: no se puede asumir uso comercial permitido.
-- Idiomas soportados no disponibles.
-- Longitud de contexto no disponible; la configuracion reducida a 2 capas no refleja el comportamiento del modelo base.
-- El tokenizador es identico al de SmolLM2-135M, pero el modelo no ha sido entrenado con el, por lo que las probabilidades no son significativas.
-- La model card advierte que es un artefacto de prueba; tratarlo como modelo funcional es un error de uso.
+- Idiomas soportados no documentados; el tokenizer procede de SmolLM2-135M pero los pesos no producen salidas lingüísticas válidas.
+- Contexto máximo no documentado; la config está encogida a 2 capas y no se especifica `max_position_embeddings`.
+- No apto para fine-tuning con fines de calidad: los pesos de partida son ruido.
+- El repositorio no incluye todos los ficheros de build; para regenerarlos hay que ejecutar `python example/build_fixtures.py --fixture llama-vllm-mic`.
+- Riesgo de confusión: el nombre `llama-vllm-mic` puede llevar a pensar que es un modelo Llama real; no lo es.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/huggingface-mic-temp/llama-vllm-mic
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
-- Como se construyo el fixture: https://huggingface-mic-mic-coverage.static.hf.space/shrink/llama-vllm-mic.html
-- Repositorio `transformers-mic`: https://github.com/huggingface/transformers-mic
-- Script `sweep.py`: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
-- Script `build_fixtures.py`: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/llama-vllm-mic
+- Modelo base SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
+- Manifest de contrato: `integration.json` (en el repositorio)
+- Uso de vLLM con backend de Transformers: `integrations/vllm/transformers/usage.md` (en el repositorio)
+- Expectativas de vLLM: `integrations/vllm/transformers/expectations` (en el repositorio)
+- Procedencia del fixture: `build.json` (en el repositorio)
+- Explicación del encogido: https://huggingface-mic-mic-coverage.static.hf.space/shrink/llama-vllm-mic.html
+- Script de barrido: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script de construcción de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py

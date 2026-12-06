@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Group-Free 3D es un detector de objetos 3D sobre nubes de puntos, publicado originalmente por investigadores de Microsoft Research Asia (Liu et al., ICCV 2021). Este checkpoint concreto, `groupfree3d-l12-o256.scannet.mmdet3d`, es una conversión del modelo oficial de OpenMMLab (mmdetection3d) al formato de la librería `torch-pointcloud`, mantenida por Arthur Dujardin. El modelo resuelve la detección de objetos 3D en escenas interiores, prediciendo cajas 3D con clase y orientación a partir de nubes de puntos anotadas con coordenadas, color y normales.
+Group-Free 3D es un detector de objetos 3D para nubes de puntos presentado en el paper "Group-Free 3D Object Detection via Transformers" (ICCV 2021) por investigadores de Microsoft Research Asia. A diferencia de los enfoques anteriores, que dependían de agrupamiento manual o de mecanismos de votación por clústeres para generar candidatos a objeto, este modelo emplea un decodificador transformer que razona directamente sobre todos los puntos de la escena y refina iterativamente un conjunto de candidatos, eliminando la necesidad de agrupar puntos en el espacio 3D.
 
-La innovación central del paper es prescindir del agrupamiento geométrico clásico (como el usado en VoteNet) y sustituirlo por un decodificador transformer que razona directamente sobre un conjunto de candidatos a objeto muestreados. Esto permite modelar relaciones entre objetos de forma global ("group-free"), mejorando la precisión en escenas con objetos próximos o parcialmente ocluidos. Este checkpoint emplea la variante L12 (12 capas en el decodificador) con 256 candidatos iniciales.
+Esta ficha concreta corresponde a una conversión del modelo original de MMDetection3D al ecosistema `torch-pointcloud`, publicada por el usuario `torch-pointcloud` en Hugging Face. Se trata de la variante `l12-o256` entrenada sobre el dataset ScanNet para detección de 18 clases de objetos en interiores. El checkpoint contiene 27,8 millones de parámetros y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-Con 27,8 millones de parámetros y un tamaño de repositorio de 0,1 GB, es un modelo compacto y ligero, adecuado para investigación en percepción 3D y para pipelines de robótica o realidad aumentada en interiores. Su relevancia actual radica en que sirve como referencia reproducible en formato safetensors dentro del ecosistema `torch-pointcloud`, facilitando la evaluación y el fine-tuning sin depender del stack completo de mmdetection3d.
+El modelo es relevante para desarrolladores que trabajan en percepción 3D, robótica de interiores, realidad aumentada o digitalización de espacios, ya que ofrece un detector de objetos 3D con un rendimiento razonable (mAP@0.25 de 66,37 en ScanNet) en un paquete ligero y fácil de integrar en pipelines de PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer detector sobre candidatos a objeto muestreados (Group-Free 3D) |
-| Parametros totales | 27.804.033 (27,8 M) |
+| Arquitectura | Group-Free 3D: backbone de extracción de puntos + decodificador transformer sobre candidatos a objeto |
+| Parametros totales | 27.804.033 (~27,8 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; opera sobre nubes de puntos de 8192 puntos en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (modelo no linguistico) |
-| Licencia | Apache-2.0 |
+| Longitud de contexto | no disponible (no aplica; procesa nubes de puntos de 8192 puntos en el ejemplo de uso) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | no disponible (modelo de visión 3D, no procesa lenguaje) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Dimension de caracteristicas | 288 |
-| Numero de clases | 18 (categorias de ScanNet) |
-| Candidatos iniciales | 256 |
-| Capas del decodificador | 12 |
+| Clases detectadas | 18 (ScanNet) |
+| Canales de características | 288 |
 | Dataset de entrenamiento | ScanNet |
+| Tarea | Detección de objetos 3D (`3d-object-detection`) |
+| Librería | `torch-pointcloud` |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Group-Free 3D descrita en el paper de Liu et al. (2021). Un backbone de extracción de características (con salida de 288 canales, según la model card) procesa la nube de puntos, y a continuación un conjunto de 256 candidatos a objeto se refina mediante un decodificador transformer de 12 capas. Cada capa aplica self-attention entre candidatos y cross-attention hacia las características de la nube, de modo que el modelo aprende a agrupar puntos y a predecir cajas 3D de forma conjunta, sin depender de un paso previo de agrupamiento geométrico. La salida incluye clase, centro, dimensiones y orientación de cada caja.
+El modelo sigue la arquitectura Group-Free 3D, un detector de objetos 3D que sustituye los mecanismos tradicionales de agrupamiento y votación por un decodificador transformer. La entrada es una nube de puntos con coordenadas (pos), color y normales; un backbone de extracción de características (con 288 canales de salida) genera descriptores por punto, y el decodificador transformer refina iterativamente un conjunto de candidatos a objeto (256 candidatos en esta variante, indicado por el sufijo `o256`) mediante atención sobre todos los puntos de la escena. El modelo predice cajas 3D y clases para 18 categorías de objetos de interior definidas en ScanNet.
 
-El entrenamiento se realizó sobre ScanNet, un dataset de reconstrucciones 3D de escenas interiores con 18 clases de objetos anotadas. La model card no detalla el número de tokens, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). El checkpoint es una conversión directa desde los pesos oficiales de mmdetection3d, por lo que el procedimiento de entrenamiento y las hiperparámetros subyacentes son los del repositorio original de OpenMMLab; la model card no aporta información adicional sobre innovaciones técnicas más allá de la propia arquitectura transformer.
+El entrenamiento se realizó sobre el dataset ScanNet, compuesto por reconstrucciones 3D de escenas interiores anotadas con cajas 3D. El checkpoint original proviene de MMDetection3D (licencia Apache 2.0) y ha sido convertido al formato de `torch-pointcloud` por Arthur Dujardin. No se dispone en la información proporcionada de detalles sobre el número exacto de tokens/puntos de entrenamiento, composición del dataset, ni si se aplicaron técnicas de RLHF/DPO (no aplicables a un detector 3D). La innovación técnica principal es la eliminación del agrupamiento manual de puntos mediante atención transformer sobre candidatos, lo que simplifica el pipeline y mejora la robustez frente a objetos con geometrías complejas.
 
 ## Capacidades
 
-- Detección de objetos 3D en escenas interiores: predice cajas 3D con clase, centro, dimensiones y orientación sobre nubes de puntos.
-- Clasificación en 18 categorías de ScanNet (sillas, mesas, camas, puertas, etc.).
-- Procesamiento de nubes de puntos con coordenadas (pos), color y normales como entrada.
-- Extracción de características de 288 canales mediante `forward_features`, útil para tareas downstream (segmentación, retrieval, etc.).
-- Razonamiento global entre objetos gracias al decodificador transformer, que modela relaciones entre candidatos.
-- No soporta tool calling, agentes, razonamiento multi-step textual ni capacidades multilingües: es un modelo puramente de visión 3D.
-- No dispone de modo thinking, visión 2D, audio ni generación de texto.
+- Detección de objetos 3D en nubes de puntos de escenas interiores: predice cajas 3D (posición, dimensiones, orientación) y clase para 18 categorías de ScanNet.
+- Procesamiento de nubes de puntos con coordenadas, color y normales (entrada de 8192 puntos en el ejemplo de la model card).
+- Extracción de características por punto mediante `forward_features`, con 288 canales de salida, útil para tareas downstream (segmentación, clasificación, etc.).
+- Razonamiento sobre la escena completa mediante atención transformer, sin necesidad de agrupamiento previo de puntos.
+- No soporta tool calling, function calling, agentes ni multi-step reasoning (no es un modelo de lenguaje).
+- No tiene capacidades multilingües ni de generación de texto (no procesa lenguaje natural).
+- No dispone de modo thinking, visión 2D, audio ni otras capacidades multimodales más allá de la nube de puntos 3D.
 
 ## Casos de uso
 
-- Robótica de manipulación en interiores: el modelo detecta objetos sobre la nube de puntos captada por una cámara RGB-D (por ejemplo, RealSense) y proporciona cajas 3D que el planificador de agarre puede usar directamente. Su tamaño compacto (27,8 M de parámetros) permite ejecución en el borde.
-- Realidad aumentada y mixta: anclar contenido virtual a objetos físicos detectados en la escena, usando las cajas 3D para posicionar etiquetas o instrucciones sobre muebles y electrodomésticos.
-- Inventario y auditoría de espacios: escanear una habitación u oficina y contar o localizar objetos de las 18 clases de ScanNet para tareas de inventario automatizado.
-- Navegación asistida para personas con discapacidad visual: detección de obstáculos y objetos relevantes (puertas, sillas, mesas) a partir de la nube de puntos de un sensor portátil.
-- Investigación en percepción 3D: servir como baseline reproducible en formato safetensors para comparar nuevas arquitecturas de detección 3D sin montar el stack de mmdetection3d.
-- Preentrenamiento y fine-tuning: usar `forward_features` para extraer características de 288 canales y alimentar cabezales de segmentación semántica o de instancia en datasets propios.
-- Digitalización de interiores (BIM): detección automática de mobiliario en escaneos de edificios para generar planos o modelos semánticos.
+- Robótica de interiores: el modelo puede detectar objetos (muebles, electrodomésticos, sanitarios) en nubes de puntos capturadas por sensores LiDAR o RGB-D de un robot, permitiendo navegación y manipulación informadas por la escena. Su ventana de 8192 puntos y su decodificador transformer son adecuados para escenas de habitación con múltiples objetos.
+- Realidad aumentada y mixta: integrado en un pipeline de captura de escena, el detector identifica objetos físicos para anclar contenido virtual o generar mapas semánticos del entorno, gracias a su capacidad de procesar la escena completa sin agrupamiento manual.
+- Digitalización y modelado BIM: a partir de escaneos 3D de interiores, el modelo extrae instancias de objetos para poblar modelos de información de edificios o gemelos digitales, con las 18 clases de ScanNet como vocabulario base.
+- Análisis de inventario en retail y almacenes: detección de estanterías, productos y mobiliario en nubes de puntos de espacios comerciales para control de stock o planificación de layout.
+- Segmentación y preprocesado para pipelines downstream: usar `forward_features` para obtener descriptores de 288 canales por punto que alimenten tareas de segmentación semántica, clasificación o registro de escenas.
+- Investigación en percepción 3D: servir como baseline reproducible y ligero (27,8 M de parámetros) para comparar arquitecturas de detección 3D sobre ScanNet, gracias a su integración en `torch-pointcloud` y a los resultados declarados en la model card.
+- Prototipado rápido en PyTorch: al instalarse con `pip install torch-pointcloud` y cargarse con una única llamada a `create_model`, es adecuado para validar ideas de detección 3D en entornos de investigación con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card sobre el dataset ScanNet (no verificados de forma independiente):
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Metrica | Valor |
-|---|---|
-| mAP@0.25 | 66,86 |
-| mAP@0.5 | 48,51 |
+| Metrica | Dataset | Valor |
+|---|---|---|
+| mAP@0.25 | ScanNet | 66,37 |
+| mAP@0.5 | ScanNet | 47,80 |
 
-No se han publicado en la información disponible otros resultados de benchmarks (por ejemplo, en SUN RGB-D) para este checkpoint concreto.
+No se han publicado en la información disponible resultados comparativos con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con los pesos en fp32 (27,8 M de parámetros, unos 111 MB); el consumo real vendrá dominado por la nube de puntos de entrada y las activaciones intermedias, no por el modelo.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM. Funciona en RTX 3060, RTX 4090, A100, H100 y GPUs integradas modestas; también es viable en CPU para inferencia puntual.
-- Cabe holgadamente en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante).
-- Opciones de despliegue: la librería `torch-pointcloud` (PyTorch) es la vía oficial; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 27,8 M de parámetros (~111 MB en fp32), la VRAM necesaria es reducida; el cuello de botella es la nube de puntos de entrada (8192 puntos) y las activaciones intermedias del transformer, no el tamaño de los pesos. Una GPU con 4-8 GB de VRAM debería ser suficiente para inferencia en fp32.
+- GPU recomendadas: cualquier GPU NVIDIA moderna (RTX 3060 o superior, A100, H100) es más que suficiente; el modelo es ligero y no requiere hardware de gama alta.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: al estar integrado en `torch-pointcloud`, el despliegue natural es PyTorch nativo con `torch.no_grad()`. No se dispone de información sobre soporte en vLLM, llama.cpp, Ollama o TGI (no aplicables a un detector 3D).
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | mAP@0.5 (ScanNet) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | mAP@0.25 (ScanNet) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Group-Free 3D L12 O256 (este) | 27,8 M | 8192 puntos (ejemplo) | 48,51 | Apache-2.0 | Hugging Face (torch-pointcloud) |
-| VoteNet | no disponible | nube de puntos | no disponible en esta ficha | Apache-2.0 (mmdetection3d) | mmdetection3d |
-| Group-Free 3D original (mmdetection3d) | no disponible | nube de puntos | no disponible en esta ficha | Apache-2.0 | GitHub OpenMMLab |
+| Group-Free 3D (este modelo, l12-o256) | 27,8 M | 8192 puntos (ejemplo) | 66,37 | Apache 2.0 | Hugging Face (`torch-pointcloud`) |
+| Group-Free 3D (variantes originales MMDetection3D) | no disponible | no disponible | no disponible | Apache 2.0 | GitHub (open-mmlab/mmdetection3d) |
+| VoteNet | no disponible | no disponible | no disponible | Apache 2.0 | MMDetection3D |
+| otros detectores 3D sobre ScanNet | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de cifras comparables de VoteNet u otras variantes de Group-Free para establecer una comparación cuantitativa rigurosa; los datos de la tabla para esos modelos quedan como no disponibles.
+No se dispone en la información proporcionada de datos de benchmarks de los modelos alternativos para una comparación cuantitativa rigurosa. La comparativa se limita a la disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en ScanNet: generaliza mal a dominios distintos (exteriores, escenas sintéticas, sensores con otra distribución de ruido).
-- Limitado a 18 clases de interiores; no detecta categorías fuera de ese conjunto.
-- Riesgo de falsos positivos y de cajas mal orientadas en escenas con oclusión severa o puntos dispersos.
-- La model card no documenta sesgos específicos, pero al derivar de ScanNet hereda los sesgos de su distribución (entornos principalmente domésticos y de oficina occidentales).
-- No es un modelo generativo: no hay riesgo de alucinación textual, pero sí de detecciones espurias.
-- Licencia Apache-2.0: permite uso comercial con atribución; conviene revisar también la licencia del dataset ScanNet para usos derivados.
-- El checkpoint es una conversión de terceros (`torch-pointcloud`); los resultados de benchmarks no están verificados de forma independiente.
-- No hay garantías de soporte a largo plazo por parte del autor original del paper para este formato concreto.
+- Sesgos conocidos: el modelo está entrenado exclusivamente sobre ScanNet, un dataset de escenas interiores con una distribución concreta de objetos y entornos; su rendimiento puede degradarse en escenas exteriores, industriales o con clases no representadas en las 18 categorías de ScanNet.
+- Riesgo de alucinación: como todo detector, puede generar falsos positivos (cajas espurias) o falsos negativos en objetos ocluidos, pequeños o con geometrías atípicas; los resultados deben validarse en el dominio de despliegue.
+- Limitaciones de contexto o idioma: no procesa lenguaje natural ni texto; no tiene capacidades multilingües. La entrada es una nube de puntos con un número fijo de puntos en el ejemplo (8192), y el comportamiento con otras densidades no está documentado en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se mantenga el aviso de licencia y la atribución correspondiente. El modelo original proviene de MMDetection3D (también Apache 2.0).
+- Caveats para producción: los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); conviene reproducirlos antes de tomar decisiones de despliegue. El modelo es una conversión de un checkpoint de MMDetection3D, por lo que pueden existir diferencias sutiles respecto al original. La fecha de creación del repositorio (2026) y la dependencia de la librería `torch-pointcloud` implican verificar la compatibilidad de versiones en el entorno de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/torch-pointcloud/groupfree3d-l12-o256.scannet.mmdet3d
+- Hugging Face: https://huggingface.co/torch-pointcloud/groupfree3d-l12-o256.scannet.mmdet3d
 - Paper Group-Free 3D: https://arxiv.org/abs/2104.00678
-- Repositorio mmdetection3d: https://github.com/open-mmlab/mmdetection3d
+- Repositorio MMDetection3D (origen del checkpoint): https://github.com/open-mmlab/mmdetection3d
 - Librería torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
 - Dataset ScanNet: https://github.com/ScanNet/ScanNet
-- DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632

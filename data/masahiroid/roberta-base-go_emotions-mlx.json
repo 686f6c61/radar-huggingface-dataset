@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "thiagohersan/roberta-base-go_emotions · Hugging Face",
-      "url": "https://huggingface.co/thiagohersan/roberta-base-go_emotions",
-      "snippet": "Overview Model trained from roberta-base on the go_emotions dataset for multi-label classification."
-    },
-    {
-      "title": "MicahB/roberta-base-go_emotions · Hugging Face",
-      "url": "https://huggingface.co/MicahB/roberta-base-go_emotions",
-      "snippet": "Dataset used for the model go_emotions is based on Reddit data and has 28 labels. It is a multi-label dataset where one or multiple labels may apply for any given input text, hence this model is a multi-label classification model with 28 'probability' float outputs for any given input text."
-    }
-  ]
+  "sources": []
 }

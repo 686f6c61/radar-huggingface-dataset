@@ -2,106 +2,89 @@
 
 ## Resumen
 
-clef-flash-oQ6e es una versión cuantizada en precisión mixta del modelo Cloudflare/clef-flash, un modelo de decisión de 9B post-entrenado a partir de Qwen/Qwen3.5-9B. A diferencia de un modelo conversacional al uso, clef-flash recibe un estado y un esquema de preguntas tipadas y devuelve, en una única pasada hacia delante, una probabilidad para cada opción permitida de cada pregunta. El checkpoint incluye la columna vertebral lingüística de Qwen3.5-9B, el codificador de visión y la cabeza de esquema conjunta.
+clef-flash-oQ6e es una cuantizacion mixta de precision del modelo Cloudflare/clef-flash, un modelo de decision de 9B post-entrenado a partir de Qwen/Qwen3.5-9B. A diferencia de un modelo generativo convencional, clef-flash convierte un estado y un esquema de preguntas tipadas en decisiones, devolviendo una probabilidad para cada opcion permitida de cada pregunta en un unico pase forward. Esta version ha sido producida por el usuario Jundot mediante la herramienta oQ (oMLX v0.8.0), que asigna bits por sensibilidad medida de cada capa.
 
-La ficha la publica el usuario Jundot y no es un entrenamiento nuevo, sino una reempaquetado de pesos generado con oQ (oMLX v0.7.1) mediante cuantización de precisión mixta con la variante Improved oQe Quantization. La asignación de bits se decide por sensibilidad medida capa a capa, y cada grupo se redondea con matriz de importancia (128 muestras x 512 tokens) y un reajuste ponderado de escala y sesgo por mínimos cuadrados. El resultado son 7,135 bits por peso de media efectiva y un repositorio de 8,5 GB.
+El checkpoint conserva intactos el backbone de lenguaje de Qwen3.5-9B, el codificador de vision y la cabeza de esquema conjunta (joint schema head), por lo que mantiene la capacidad de procesar entradas imagen-texto ademas de texto. La cuantizacion afecta solo a los pesos del backbone y del encoder visual, con un promedio efectivo de 6.700 bits por peso en el backbone y 7.264 bits por peso en el checkpoint completo.
 
-Su relevancia es práctica: permite ejecutar localmente en Apple Silicon, vía MLX, un modelo multimodal de decisión estructurada que en su formato original ocuparía aproximadamente el doble de espacio. La cabeza de esquema conjunta se copia sin cuantizar desde el modelo fuente, de modo que la salida probabilística por opción se preserva íntegra.
+La relevancia de esta ficha es doble: por un lado documenta un formato de cuantizacion poco habitual (oQ6e, basado en redondeo con matriz de importancia y refit de escala y sesgo por grupos), y por otro describe un modelo de decision estructurada que no encaja en las categorias habituales de chat o generacion de codigo. El repositorio ocupa 8,7 GB y esta publicado bajo licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (columna vertebral lingüística Qwen3.5-9B + codificador de visión + cabeza de esquema conjunta); modelo de decisión, no generativo conversacional |
-| Parámetros totales | 9.409.813.744 según safetensors; la model card reporta 9,532B de pesos lógicos (incluye 0,122B de la cabeza de esquema) |
-| Parámetros activos | no aplica; modelo denso, no MoE |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Afín 6 bits grupo 64 (91,031% de los pesos lógicos), afín 8 bits grupo 64 (2,896%), BF16 sin cuantizar (6,073%); media efectiva de 7,135 bits/peso |
-| Idiomas soportados | no disponible (la model card no los declara) |
-| Licencia | Apache-2.0, heredada del modelo fuente |
-| Formato de pesos | safetensors (MLX); incluye joint_head.safetensors y joint_head_config.json sin cuantizar |
-
-Desglose de almacenamiento por componente:
-
-| Componente | Pesos lógicos | Almacenamiento |
-|---|---|---|
-| Columna vertebral lingüística | 8,954B | 7,345 GB / 6,841 GiB |
-| Codificador de visión | 0,456B | 0,912 GB / 0,849 GiB |
-| Cabeza de esquema conjunta | 0,122B | 0,244 GB / 0,227 GiB |
-| Total | 9,532B | 8,501 GB / 7,917 GiB |
+| Arquitectura | Transformer (backbone Qwen3.5-9B) con codificador de vision y cabeza de esquema conjunta |
+| Parametros totales | 9.409.813.744 (segun safetensors); 9.532B pesos logicos segun la model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | oQ6e mixta: affine 6-bit grupo 64 (8.061B pesos), affine 8-bit grupo 64 (0.892B pesos), BF16 (0.579B pesos) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (formato MLX), mas joint_head.safetensors y joint_head_config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del fuente Cloudflare/clef-flash, descrito en su propia model card como un modelo de decisión de 9B post-entrenado desde Qwen/Qwen3.5-9B. Se compone de tres bloques: la columna vertebral lingüística (8,954B de pesos lógicos), un codificador de visión (0,456B) y una cabeza de esquema conjunta (0,122B). La cabeza no es un clasificador auxiliar opcional: es la que produce, en una sola pasada, una probabilidad por cada opción permitida de cada pregunta del esquema tipado de entrada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+clef-flash-oQ6e no es un modelo entrenado desde cero, sino una re-cuantizacion del checkpoint Cloudflare/clef-flash, que a su vez deriva del backbone Qwen3.5-9B. La arquitectura combina tres componentes: un backbone de lenguaje de 8.954B pesos logicos, un codificador de vision de 0.456B pesos y una cabeza de esquema conjunta de 0.122B pesos. La cabeza de esquema es la pieza diferencial: recibe un estado y un esquema de preguntas tipadas y emite, en un solo pase forward, una distribucion de probabilidad sobre las opciones permitidas de cada pregunta.
 
-Sobre este checkpoint, el trabajo realizado es exclusivamente de cuantización. oQ6e asigna bits por sensibilidad medida capa a capa en lugar de aplicar una tasa uniforme: el 91,031% de los pesos lógicos queda en afín 6 bits con grupo de 64, un 2,896% sube a 8 bits y un 6,073% se mantiene en BF16. El redondeo de cada grupo usa una matriz de importancia construida con 128 muestras de 512 tokens y un reajuste por mínimos cuadrados ponderados de la escala y el sesgo. La cabeza de esquema conjunta se copia sin modificar desde el modelo fuente, de modo que su comportamiento numérico coincide con el original.
+El proceso de cuantizacion oQ6e, ejecutado con oMLX 0.8.0, asigna bits en funcion de la sensibilidad medida de cada capa, redondea cada grupo con una matriz de importancia construida a partir de 128 muestras de 512 tokens y aplica un refit de minimos cuadrados ponderados sobre la escala y el sesgo de cada grupo. El resultado son 6.100 GiB en formato affine 6-bit, 0.882 GiB en affine 8-bit y 1.078 GiB en BF16, para un total de 8.060 GiB. La model card indica que la version actual (actualizada el 2026-11-19) usa un redondeo oQe refinado que reduce el error de cuantizacion al mismo tamano y velocidad. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Decisión estructurada: dado un estado y un esquema de preguntas tipadas, devuelve una probabilidad para cada opción permitida de cada pregunta en una única pasada hacia delante.
-- Salida multi-pregunta simultánea: resuelve todas las preguntas del esquema a la vez, no una por inferencia.
-- Procesamiento de imagen: el pipeline declarado es image-text-to-text, con codificador de visión incluido en el checkpoint (0,456B de pesos).
-- Puntuación calibrada por opción: al devolver probabilidades, permite aplicar umbrales de confianza y comparar alternativas, no solo elegir una.
-- Servicio mediante API: oMLX expone el checkpoint a través de `POST /v1/systemone`, con un contrato de entrada basado en estado más esquema.
-- Ejecución local en Apple Silicon: el formato MLX permite inferencia en hardware de Apple sin depender de servicios en la nube.
-- Capacidades conversacionales generales: la etiqueta `conversational` aparece en el repositorio, pero la model card no documenta comportamiento de chat libre; debe tratarse como no verificado.
-- Tool calling, function calling, agentes multi-paso, modo thinking y soporte de audio: no disponible en la información proporcionada.
+- Decision estructurada: dado un estado y un esquema de preguntas tipadas, devuelve una probabilidad para cada opcion permitida de cada pregunta en un unico pase forward.
+- Procesamiento imagen-texto: incluye codificador de vision y pipeline image-text-to-text.
+- Razonamiento sobre estados: el modelo esta post-entrenado para interpretar un estado como entrada y mapearlo a decisiones, no para generar texto libre.
+- Servicio mediante endpoint dedicado: oMLX expone el checkpoint a traves de POST /v1/systemone.
+- Capacidades del backbone Qwen3.5-9B subyacente (generacion de texto, codigo, matematicas): presentes en los pesos, aunque el post-entrenamiento orienta el modelo a la tarea de decision.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones de negocio con umbral de confianza: se define un esquema de preguntas tipadas (por ejemplo, categoría de incidencia, urgencia, responsable) y el modelo devuelve una probabilidad por opción; el sistema deriva automáticamente a un humano cuando la probabilidad máxima cae por debajo de un umbral.
-- Clasificación y etiquetado multietiqueta sobre esquemas fijos: en lugar de reentrenar un clasificador por tarea, se declara el esquema de preguntas y se reutiliza el mismo checkpoint para taxonomías distintas, obteniendo una distribución de probabilidad por etiqueta.
-- Triaje documental con visión: gracias al codificador de visión y al pipeline image-text-to-text, se puede alimentar el modelo con una imagen de un documento o formulario junto a un esquema de verificación (campos presentes, coherencia, nivel de riesgo) y obtener las probabilidades por opción.
-- Control de calidad visual en línea de producción: con el estado compuesto por una imagen de la pieza y un esquema de defectos tipados, el modelo puntúa cada tipo de defecto en una sola pasada, lo que encaja en un pipeline de inspección con latencia acotada.
-- Política de decisión para agentes: al proporcionar probabilidades por acción permitida, el bucle del agente puede elegir la acción con mayor probabilidad o explorar alternativas según una política explícita, en lugar de parsear texto generado libremente.
-- Procesamiento de datos sensibles en local: al ejecutarse con MLX sobre Apple Silicon y no requerir servicio externo, permite aplicar esquemas de decisión sobre datos regulados (sanitarios, financieros, RRHH) manteniendo los datos en el equipo.
-- Evaluación comparativa de opciones y ranking: usar la probabilidad asignada a cada opción como puntuación de ordenación para priorizar casos en una cola de revisión.
-- Ajuste de esquemas en iteración rápida: al no requerir reentrenamiento para cambiar el esquema de preguntas, el ciclo de definición de la política de decisión se reduce a editar el esquema de entrada y volver a evaluar.
+- Clasificacion de tickets de soporte con esquema fijo: se define un esquema de preguntas tipadas (categoria, urgencia, producto afectado) y el modelo devuelve la probabilidad de cada opcion en un solo pase, lo que permite umbralizar y derivar a revision humana cuando la confianza es baja.
+- Enrutamiento de decisiones en pipelines de negocio: cualquier flujo que requiera elegir entre opciones discretas a partir de un estado estructurado (por ejemplo, aprobar, rechazar o escalar una solicitud) puede beneficiarse de la salida probabilistica por opcion.
+- Moderacion de contenido con criterios multiples: el esquema de preguntas permite evaluar varias dimensiones (toxicidad, spam, legalidad) de forma conjunta y con probabilidades calibradas por dimension.
+- Analisis de documentos con vision: al conservar el codificador de vision, el modelo puede recibir una imagen junto con el estado y el esquema, util para extraer decisiones a partir de formularios escaneados o capturas.
+- Triaje medico o legal asistido: con un esquema de preguntas tipadas sobre sintomas o clausulas, el modelo produce probabilidades por opcion que un profesional puede revisar; la salida probabilistica facilita la trazabilidad.
+- Evaluacion automatizada de respuestas: dado un estado (pregunta y respuesta candidata) y un esquema de criterios, el modelo asigna probabilidad a cada nivel de calidad, util en pipelines de RLHF o control de calidad.
+- Despliegue en hardware Apple Silicon: al estar en formato MLX, el checkpoint puede servirse en equipos con chip Apple mediante oMLX, lo que facilita prototipado local sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del checkpoint únicamente documenta métricas de cuantización (bits por peso, distribución de bits y desglose de almacenamiento), no métricas de calidad de tarea. Tampoco se han encontrado en la búsqueda web resultados, papers ni evaluaciones independientes del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco de los pesos: 8,501 GB (7,917 GiB) repartidos en 6,841 GiB de columna vertebral lingüística, 0,849 GiB de codificador de visión y 0,227 GiB de cabeza de esquema; el repositorio ocupa 8,5 GB.
-- Memoria para inferencia: al menos el tamaño de los pesos más margen para caché KV, activaciones y buffers del codificador de visión. En la práctica, un equipo con 16 GB de memoria unificada es el mínimo razonable; 24-32 GB es recomendable para esquemas largos, imágenes de alta resolución o lotes pequeños.
-- GPU recomendadas: no disponible. El formato es MLX, orientado a Apple Silicon; no hay conversiones publicadas a GGUF, ONNX o formatos de CUDA en la información proporcionada, por lo que no se puede confirmar su ejecución en A100, H100 o RTX 4090 sin una conversión previa.
-- Cabe en GPU de consumo: no en su formato actual MLX. En Apple Silicon, cabe en cualquier equipo con 16 GB o más de memoria unificada.
-- Opciones de despliegue: oMLX (versión 0.7.1 o superior), que sirve el checkpoint mediante `POST /v1/systemone`; librería MLX declarada en el repositorio. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. La model card no publica mediciones de velocidad y no hay datos de terceros.
-- Nota de precisión: la model card cifra la media efectiva en 7,135 bits/peso, con un 6,073% de los pesos en BF16; ese porcentaje en precisión completa está concentrado presumiblemente en capas sensibles y en la cabeza de esquema.
+- VRAM estimada para inferencia: el checkpoint completo ocupa 8.060 GiB en disco; en memoria se necesita espacio adicional para activaciones y cache, por lo que se recomienda al menos 10-12 GB de memoria unificada o VRAM.
+- GPU recomendadas: al ser un formato MLX, el destino natural es Apple Silicon (M1 Pro o superior con 16 GB o mas de memoria unificada). Para GPUs NVIDIA no se proporcionan pesos en formato compatible en este repositorio.
+- Cabe en consumer GPU: en el ecosistema Apple, si; en GPUs NVIDIA consumer no hay formato GGUF ni safetensors estandar en este repo, por lo que no es directamente desplegable sin conversion.
+- Opciones de despliegue: oMLX (endpoint POST /v1/systemone); otras herramientas como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas del modelo fuente, por lo que la comparativa se limita a lo verificable en la información proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| clef-flash-oQ6e | 9,4B (9,53B logicos) | No disponible | MLX safetensors | Apache-2.0 | Decision estructurada imagen-texto |
+| Cloudflare/clef-flash | 9B (aproximado) | No disponible | safetensors | Apache-2.0 | Modelo base sin cuantizar |
+| Qwen/Qwen3.5-9B | 9B (aproximado) | No disponible | safetensors | No disponible en la informacion | Backbone generativo de proposito general |
 
-| Modelo | Relación | Parámetros | Almacenamiento | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Jundot/clef-flash-oQ6e | Este modelo | 9,409.813.744 (safetensors); 9,532B lógicos según model card | 8,5 GB / 7,917 GiB | Mixta: 6 bits afín, 8 bits afín y BF16; 7,135 bits/peso efectivos | Apache-2.0 | Hugging Face, formato MLX |
-| Cloudflare/clef-flash | Modelo base, sin cuantizar | no disponible (mismo orden, 9B según la model card) | no disponible; a 16 bits sería del orden de 19 GB (estimación aritmética, no confirmada) | BF16/FP16 completo, presumiblemente | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B | Modelo del que deriva la columna vertebral | no disponible en esta información | no disponible | no disponible | no disponible | Hugging Face |
-
-No se dispone de alternativas comparables de la misma categoría (modelos de decisión con salida probabilística por esquema tipado) en la información proporcionada.
+La comparativa se limita a los modelos citados en la informacion disponible; no se dispone de datos de rendimiento comparado ni de otros modelos de decision estructurada equivalentes.
 
 ## Limitaciones y advertencias
 
-- Modelo de decisión, no de propósito general: espera un estado y un esquema tipado y devuelve probabilidades por opción. Usarlo como modelo conversacional o generativo abierto queda fuera de su contrato documentado y no está verificado.
-- Repositorio sin tracción: cero descargas y cero "me gusta" en el momento de redactar esta ficha, además de una fecha de creación y actualización separadas por 18 segundos. No hay validación por parte de la comunidad ni evidencia independiente de calidad.
-- Riesgo de pérdida por cuantización: aunque la asignación es por sensibilidad y la cabeza de esquema se mantiene intacta, el 91% de los pesos lógicos está en 6 bits con grupo de 64. La degradación en la calibración de las probabilidades de salida no está cuantificada en la model card.
-- Idiomas no declarados: la model card no especifica soporte multilingüe. No se puede asumir un rendimiento equivalente en castellano al del modelo fuente sin evaluación propia.
-- Longitud de contexto desconocida: no se publica la ventana de contexto, lo que impide dimensionar caché KV y planificar despliegues con estados o esquemas largos.
-- Sin benchmarks: no hay MMLU, HumanEval, GSM8K ni métricas específicas de decisión. Cualquier afirmación de rendimiento sería una invención.
-- Dependencia del ecosistema MLX: los pesos están en formato MLX y no hay conversiones publicadas a otros formatos. Esto limita el despliegue a Apple Silicon o a una conversión manual no documentada, y descarta de facto el uso directo en clústeres con GPU NVIDIA.
-- Documentación incompleta sobre el servicio: se indica que oMLX expone el modelo mediante `POST /v1/systemone`, pero no se detalla el esquema exacto de petición y respuesta, los límites de lote ni el comportamiento ante esquemas inválidos.
-- Dependencia del modelo base: cualquier limitación, sesgo o restricción de Cloudflare/clef-flash se hereda. La model card del checkpoint no replica la información de sesgos ni de datos de entrenamiento del original.
-- Licencia Apache-2.0: permite uso comercial, pero obliga a conservar los avisos de copyright y licencia, e incluye la cláusula de patentes. Conviene verificar el archivo `LICENSE` del repositorio antes de distribuirlo.
-- Trazabilidad de la cuantización: el método oQe procede de una pull request del repositorio omlx (jundot/omlx#4385) y se aplica con oMLX v0.7.1; la reproducibilidad depende de esa versión concreta.
+- El modelo esta especializado en decision estructurada; no debe esperarse de el generacion de texto libre de calidad comparable a su backbone original.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre la composicion de su dataset de entrenamiento, lo que impide evaluar riesgos de sesgo.
+- Riesgo de alucinacion: al emitir probabilidades sobre opciones de un esquema cerrado, el riesgo se traslada a una calibracion incorrecta de las probabilidades, no a texto inventado; aun asi, las probabilidades no deben interpretarse como certezas sin validacion.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de despliegues con estados largos.
+- Los idiomas soportados no estan documentados; no se puede garantizar un rendimiento multilingue.
+- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Cloudflare/clef-flash; conviene revisar el LICENSE del repositorio.
+- El checkpoint esta en formato MLX y depende de oMLX para su servicio; no es portable directamente a stacks NVIDIA sin conversion.
+- La model card advierte de que la version actual re-cuantiza con un redondeo refinado; copias anteriores deben descargarse de nuevo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jundot/clef-flash-oQ6e
 - Modelo base: https://huggingface.co/Cloudflare/clef-flash
-- Repositorio de la herramienta de cuantización oMLX: https://github.com/jundot/omlx
-- Pull request de Improved oQe Quantization: https://github.com/jundot/omlx/pull/4385
-- Búsqueda web: no se han encontrado enlaces relevantes sobre el modelo, su arquitectura o sus benchmarks. Los resultados devueltos por el buscador no guardan relación con el modelo y se han descartado.
+- Herramienta oQ (oMLX): https://github.com/jundot/omlx
+- Pull request de mejora oQe: https://github.com/jundot/omlx/pull/4930
+- Pull request de refinamiento del redondeo oQe: https://github.com/jundot/omlx/pull/5292

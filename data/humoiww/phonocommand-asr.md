@@ -2,100 +2,94 @@
 
 ## Resumen
 
-PhonoCommand-ASR es un modelo de reconocimiento automático del habla (ASR) publicado por el usuario humoiww en Hugging Face, derivado del modelo Qwen/Qwen3-ASR-1.7B. Su particularidad no es tanto el modelo de pesos como el sistema que lo rodea: el autor distribuye un conjunto de pesos "V15" junto con una política acústica de selección ("pipeline R17") que decide, mediante evidencia de duración acústica e idioma, si usa esos pesos o el modelo original fijado. El objetivo declarado es el dictado de comandos en dominio médico con streaming de audio acumulado, reutilización conservadora de prefijos de texto y una sola generación por actualización o final.
+PhonoCommand-ASR es un modelo de reconocimiento automático del habla (ASR) derivado de Qwen3-ASR-1.7B, publicado por el usuario humoiww en Hugging Face. Está orientado específicamente a comandos médicos dictados por voz, con un pipeline de streaming que acumula audio y reutiliza prefijos de texto de forma conservadora para minimizar la latencia en entornos de dictado continuo. El modelo conserva la arquitectura del Qwen3-ASR original y se distribuye con pesos en safetensors y ONNX, además de código de referencia en PyTorch nativo.
 
-El repositorio contiene 4,1 GB de artefactos, con pesos en safetensors y ONNX, y un total de 2.038.052.480 parámetros según los metadatos de safetensors (cifra superior a los 1.700 millones que sugiere el nombre del modelo base, lo que conviene tener en cuenta al planificar el despliegue). La licencia es Apache-2.0, los idiomas declarados son inglés, chino mandarín y cantonés (en, zh, yue), y el pipeline es automatic-speech-recognition.
+El perfil de inferencia StreamingCommand V17 selecciona dinámicamente entre los pesos V15 y el modelo original fijado, utilizando evidencia acústica de duración y de idioma. El repositorio incluye scripts de sincronización, manifiestos con hashes de cada artefacto y validación reproducible en Linux, aunque el rendimiento en hardware Windows aún no se ha verificado según el autor. La licencia es Apache-2.0, lo que facilita su integración en productos comerciales.
 
-Es relevante ahora por tres motivos: propone una inferencia nativa en Windows sin depender del SDK upstream de ASR ni de vLLM, incluye un cargador de referencia mínimo en PyTorch con SDPA, y documenta explícitamente sus límites de validación (pruebas solo en el host Linux de compilación, Windows pendiente de verificar). Con 0 descargas y 0 likes en el momento de la consulta, se trata de un artefacto muy reciente y sin validación comunitaria.
+Con 2.038.052.480 parámetros y un tamaño de repositorio de 4,1 GB, es un modelo compacto que puede ejecutarse en GPU de consumo. Su relevancia actual radica en la combinación de un modelo base consolidado (Qwen3-ASR) con una capa de política de inferencia especializada en dominios médicos y streaming de baja latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Qwen3-ASR-1.7B (tag `qwen3_asr`); el detalle interno del encoder/decoder no se documenta en la model card |
-| Parametros totales | 2.038.052.480 (~2,04 mil millones), segun metadatos de safetensors |
-| Parametros activos | No aplica: no se describe como modelo MoE en la informacion disponible |
-| Longitud de contexto | No disponible. El sistema opera por streaming con ventanas delimitadas por VAD, no se declara ventana de contexto textual |
-| Tipos de cuantizacion | No disponible en detalle. El repo incluye pesos safetensors y ONNX, y el campo `base_model:quantized` indica derivacion cuantizada; no se publican variantes GGUF ni niveles Q4/Q8 |
-| Idiomas soportados | en (ingles), zh (chino mandarin), yue (cantonés) |
-| Licencia | Apache-2.0. El helper Silero conserva su licencia MIT; SenseVoice se referencia bajo su licencia original y no se redistribuye |
-| Formato de pesos | safetensors y ONNX |
+| Arquitectura | Transformer ASR derivado de Qwen3-ASR-1.7B (no se detalla la variante interna en la informacion disponible) |
+| Parametros totales | 2.038.052.480 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en, zh, yue |
+| Licencia | Apache-2.0 (el helper Silero conserva licencia MIT separada) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna mas alla de su origen: es un derivado de Qwen3-ASR-1.7B, un modelo de reconocimiento de voz de la familia Qwen3. El autor publica unos pesos "V15" que conviven con el modelo original fijado ("pinned original model"), y una politica de seleccion (R17) que alterna entre ambos segun evidencia acustica de duracion e idioma. Esa politica, junto con el helper de deteccion de actividad de voz (Silero, licencia MIT) y un helper de idioma que solo aporta probabilidades, forma parte del sistema entregado, no de los pesos.
+El modelo se basa en Qwen3-ASR-1.7B, un sistema ASR de la familia Qwen3. La model card no detalla la arquitectura interna del codificador/decodificador ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de RLHF o DPO. Lo que sí se documenta es una capa de política de inferencia denominada StreamingCommand V17, que funciona como un envoltorio sobre los pesos: selecciona entre los pesos V15 y el modelo original fijado en función de la duración acústica y la evidencia de idioma, y aplica streaming con audio acumulado, reutilización conservadora de prefijos de texto y una generación por actualización o final.
 
-El pipeline usa streaming de audio acumulado, reutilizacion conservadora de prefijos de texto y exactamente una generacion por actualizacion o por final de turno. El autor indica explicitamente que no hay reescritura de palabras clave de comando ni rechazo de chat. No se publican grabaciones ni filas de entrenamiento, y la model card no aporta numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO, por lo que cualquier afirmacion sobre el proceso de entrenamiento seria especulativa. La implementacion de referencia es PyTorch nativo con SDPA y no requiere el SDK upstream completo ni vLLM.
+El repositorio incluye `reference_code.zip` con una implementación mínima en PyTorch nativo usando SDPA (scaled dot-product attention), referencias de política acústica y un cargador que no requiere el SDK ASR upstream ni vLLM. También se incluye `sync_models.py` para descargar el release emparejado y las dependencias fijadas, `release_set.json` con los commits de ambos componentes y `MANIFEST.json` con hashes de cada artefacto. No se publican grabaciones ni filas de entrenamiento. La validación nativa se realizó en un host Linux, con 16/16 ventanas de referencia finales en grabaciones prioritarias; el hardware Windows está pendiente de probar.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en streaming, con audio acumulado y emision de hipotesis parciales durante la locucion.
-- Delimitacion de segmentos por VAD (Silero) y politica acustica basada en duracion del enunciado.
-- Deteccion de idioma a nivel de probabilidad mediante un helper auxiliar, con soporte declarado de ingles, chino mandarin y cantonés.
-- Dictado orientado a comandos en dominio medico, segun el tag `medical-command` del repositorio.
-- Seleccion dinamica entre los pesos V15 y el modelo original fijado mediante el pipeline R17.
-- Inferencia nativa sin dependencias del SDK upstream de ASR ni de vLLM (cargador de referencia en PyTorch/SDPA incluido en `reference_code.zip`).
-- Ejecucion en Windows nativo como objetivo de despliegue (tag `native-windows`), aunque la validacion publicada es solo en Linux.
-- No se documentan capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso: es un modelo puramente ASR.
+- Reconocimiento automático del habla en inglés, chino mandarín y cantonés (yue).
+- Streaming de audio con acumulación progresiva y reutilización de prefijos de texto para reducir recomputación.
+- Dictado de comandos médicos: el perfil V17 está diseñado para este dominio específico.
+- Selección dinámica entre pesos V15 y modelo original según evidencia acústica y de idioma.
+- Inferencia nativa en PyTorch sin necesidad de vLLM ni del SDK ASR upstream.
+- Exportación a ONNX para despliegue en entornos con runtime ONNX.
+- Generación única por actualización/final, sin reescritura de palabras clave ni rechazo de chat.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Dictado de notas clinicas en consulta: el modelo transcribe voz a texto en streaming con ventanas delimitadas por VAD, lo que permite mostrar texto parcial mientras el profesional habla y cerrar el turno con una unica generacion final, reduciendo el coste por actualizacion.
-- Aplicacion de escritorio sanitaria en Windows: el repositorio esta pensado para despliegue nativo en Windows sin SDK externo, de modo que puede empaquetarse dentro de una aplicacion local que no envie audio a la nube.
-- Cumplimentacion de campos estructurados por voz: el enfoque de comandos medicos y la ausencia de reescritura de palabras clave permiten mapear la locucion a formularios (motivo de consulta, exploracion, plan) manteniendo el texto literal reconocido.
-- Transcripcion multilingue en entornos clinicos con poblacion angloparlante, sinohablante y cantonesa: los tres idiomas declarados cubren escenarios de triaje o recepcion donde el paciente cambia de lengua dentro de la misma conversacion.
-- Telemedicina y transcripcion de consultas remotas: el streaming con reutilizacion de prefijos encaja en canales de audio continuo donde se necesita texto incremental con baja latencia percibida, sin depender de vLLM.
-- Evaluacion e integracion en pipelines propios: al incluir un cargador de referencia PyTorch/SDPA y exportaciones ONNX, sirve como base para prototipos de ASR sobre ONNX Runtime en hardware sin GPU de datacenter.
-- Investigacion en politicas acusticas de seleccion de modelo: el par de pesos V15 mas modelo fijado, con `release_set.json` y `MANIFEST.json` para reproducibilidad, permite experimentar con conmutacion de modelos guiada por senales acusticas y de idioma.
+- Dictado médico en tiempo real: el pipeline de streaming con audio acumulado y reutilización de prefijos permite transcribir consultas médicas conforme se habla, reduciendo la latencia frente a un ASR por lotes. El perfil V17 está específicamente orientado a comandos médicos.
+- Documentación clínica asistida: integración en aplicaciones de historia clínica electrónica para convertir notas dictadas en texto estructurado, aprovechando el soporte de inglés y chino en un mismo modelo.
+- Atención al paciente multilingüe: al cubrir inglés, mandarín y cantonés, puede desplegarse en entornos sanitarios con pacientes de habla china en regiones como Hong Kong o Guangdong.
+- Transcripción de reuniones clínicas: el streaming con generación por actualización permite subtitulado en vivo de sesiones multidisciplinares.
+- Despliegue en Windows nativo: el repositorio incluye referencias para una implementación nativa en Windows, pensada para estaciones de trabajo clínicas sin infraestructura Linux.
+- Prototipado con ONNX: la disponibilidad de pesos ONNX facilita la integración en aplicaciones de escritorio o edge con runtime ONNX Runtime.
+- Investigación en ASR de dominio médico: el código de referencia en PyTorch y los manifiestos con hashes permiten reproducir y auditar el pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (ni WER, ni MMLU, ni comparaciones numericas con otros sistemas ASR).
-
-El autor solo aporta evidencia de validacion funcional en `VALIDATION.json`: en el host Linux de compilacion se obtuvieron 16 de 16 ventanas finales de referencia en la grabacion prioritaria. Se advierte de que la medicion de tiempos parte del final detectado por VAD, no de anotaciones manuales de fin de palabra, y de que las mediciones de memoria y latencia existentes corresponden a Linux con vLLM y no permiten extrapolar el rendimiento en Windows.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una validación cualitativa: 16/16 ventanas de referencia finales correctas en grabaciones prioritarias sobre el host Linux de compilación. No se aportan cifras de WER, MMLU, HumanEval ni latencia comparativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision 16 bits: en torno a 4,1 GB solo de pesos (el repo ocupa 4,1 GB) y aproximadamente 5-6 GB contando activaciones y buffers de audio; estimacion derivada del numero de parametros, no publicada por el autor.
-- VRAM estimada con pesos de 8 bits: aproximadamente 2,3-2,6 GB, si se generan esas variantes; el repositorio no publica cuantizaciones listadas.
-- GPU consumer: cabe con holgura en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; en tarjetas de 8 GB es viable en 16 bits con margen ajustado o en 8 bits.
-- GPU de datacenter: A100 y H100 permiten multiples sesiones concurrentes de streaming por tarjeta, aunque el autor no publica cifras de concurrencia.
-- Opciones de despliegue: cargador de referencia en PyTorch con SDPA (incluido), ONNX Runtime con los artefactos ONNX del repo, y vLLM (mencionado por el autor, aunque el modelo no lo requiere). No se ofrece soporte documentado para llama.cpp ni Ollama, y no hay pesos GGUF publicados.
-- Latencia y throughput: no disponibles para Windows. Las mediciones del autor en Linux con vLLM no se consideran representativas del objetivo de despliegue.
+- VRAM estimada: con 2.038.052.480 parámetros, en FP16 se requieren aproximadamente 4,1 GB solo para pesos; en FP32 unos 8,2 GB. Con cuantización INT8 se reduciría a unos 2 GB, aunque no se documentan variantes cuantizadas.
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, cabría en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, por el tamaño de parámetros, aunque el autor no confirma requisitos mínimos.
+- Opciones de despliegue: PyTorch nativo con SDPA (referencia incluida), ONNX Runtime (pesos ONNX disponibles). El autor indica que no se requiere vLLM ni el SDK ASR upstream para el cargador de referencia.
+- Latencia y throughput: no disponibles. El autor advierte que las mediciones de memoria y latencia existentes en Linux con vLLM no establecen el rendimiento en Windows.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| PhonoCommand-ASR | ~2,04 B (safetensors) | No disponible; streaming por ventanas VAD | en, zh, yue | Apache-2.0 | Sistema con politica acustica, ONNX incluido, validacion solo en Linux |
-| Qwen3-ASR-1.7B (base) | No disponible en la informacion (el nombre sugiere 1.7 B) | No disponible | No disponible en la informacion | No disponible en la informacion | Modelo upstream sobre el que se construye este derivado |
-| Whisper large-v3 | ~1,55 B | Ventanas de 30 s | Multilingue amplio | MIT | Referencia habitual en ASR open source; no se comparan cifras de WER por falta de datos publicados aqui |
+| PhonoCommand-ASR | 2.038.052.480 | no disponible | en, zh, yue | Apache-2.0 | Especializado en comandos médicos y streaming |
+| Qwen3-ASR-1.7B (base) | ~1,7 B (según nombre) | no disponible | no disponible | no disponible | Modelo original del que deriva |
+| Whisper large-v3 | ~1,55 B | 30 s por ventana | multilingüe | MIT | ASR generalista, sin política de streaming médico |
+| SenseVoice | no disponible | no disponible | multilingüe | licencia original | Referenciado por el autor, no redistribuido |
 
-No se dispone de resultados de benchmarks de PhonoCommand-ASR que permitan una comparacion cuantitativa con alternativas; la tabla recoge solo caracteristicas estructurales y de licencia.
+La comparación con Whisper y SenseVoice es orientativa: no se dispone de cifras de WER comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta, repositorio creado y actualizado el mismo dia.
-- Windows es el objetivo declarado, pero la validacion publicada se hizo exclusivamente en el host Linux de compilacion; el rendimiento en hardware Windows esta sin probar.
-- Las hipotesis parciales del streaming pueden ser incorrectas; el autor lo advierte de forma explicita.
-- La medicion de latencia se calcula desde el fin detectado por VAD, no desde el fin real de la palabra, lo que puede infraestimar la latencia percibida.
-- No se publican grabaciones ni filas de entrenamiento, lo que impide auditar sesgos acusticos, de acento o de dialecto; los tres idiomas declarados dejan fuera al castellano.
-- Dominio medico: no hay evidencia de validacion clinica ni de evaluacion de errores en terminologia medica; no debe usarse en decisiones clinicas sin revision humana.
-- Riesgo de alucinacion y de sustitucion de palabras en audio ruidoso, habitual en modelos ASR de este tamano; la ausencia de reescritura de comandos reduce el post-procesado pero traslada todo el error al texto crudo.
-- La seleccion entre pesos V15 y modelo original depende de un helper de idioma que solo aporta probabilidades, por lo que la conmutacion puede ser erronea en audio ambiguo o con cambio de lengua.
-- Licencia Apache-2.0 permite uso comercial de los pesos derivados, pero el helper Silero es MIT (requiere atribucion) y SenseVoice no se redistribuye: su uso queda sujeto a su licencia original.
-- No hay pesos GGUF ni cuantizaciones documentadas, lo que limita el despliegue en CPU o en GPUs de gama baja.
+- Las hipótesis parciales durante el streaming pueden ser incorrectas; el texto solo es fiable al final de cada ventana.
+- Los tiempos se miden desde el final de la detección de actividad de voz (VAD), no desde anotaciones manuales de fin de palabra, lo que puede introducir desviaciones en evaluaciones.
+- El rendimiento en hardware Windows no está validado; solo se ha probado en el host Linux de compilación.
+- Solo se soportan inglés, chino mandarín y cantonés; no hay soporte documentado de castellano ni de otras lenguas.
+- No se publican grabaciones ni filas de entrenamiento, lo que limita la auditoría del dataset y la evaluación de sesgos.
+- La evidencia de idioma del helper se basa únicamente en probabilidades, sin verificación adicional.
+- El helper Silero conserva su licencia MIT separada; SenseVoice se referencia bajo su licencia original y no se redistribuye.
+- No se documentan riesgos específicos de alucinación, pero al ser un ASR, los errores de transcripción en dominio médico pueden tener consecuencias clínicas; se recomienda revisión humana.
+- La licencia Apache-2.0 permite uso comercial, pero las dependencias de terceros (Silero, SenseVoice) tienen condiciones propias que deben respetarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/humoiww/PhonoCommand-ASR
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Documento de algoritmo: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/ALGORITHM.txt
-- Notas de despliegue en Windows: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/WINDOWS_HANDOFF.txt
-- Codigo de referencia (PyTorch/SDPA): https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/reference_code.zip
-- Script de descarga del release: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/sync_models.py
-- Fijado de commits de componentes: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/release_set.json
-- Hashes de artefactos: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/MANIFEST.json
-- Evidencia de validacion: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/VALIDATION.json
-- Silero VAD (licencia MIT): enlace no disponible en la informacion proporcionada
-- SenseVoice (referenciado, no redistribuido): enlace no disponible en la informacion proporcionada
+- ALGORITHM.txt: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/ALGORITHM.txt
+- WINDOWS_HANDOFF.txt: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/WINDOWS_HANDOFF.txt
+- reference_code.zip: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/reference_code.zip
+- sync_models.py: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/sync_models.py
+- release_set.json: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/release_set.json
+- Perfil StreamingCommand V17: https://huggingface.co/humoiww/PhonoCommand-ASR/blob/main/releases/20261120-hybrid/ASR_PROFILE.json

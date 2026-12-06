@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Trelis/barge-in-detector es un modelo especializado en la deteccion de "barge-in" (interrupciones del usuario) y clasificacion de backchannels en el contexto de agentes de voz conversacionales. Lo desarrolla Trelis, un estudio conocido por su trabajo en fine-tuning de modelos de lenguaje y pipelines de agentes. El modelo resuelve un problema concreto y recurrente en sistemas de voz: distinguir cuando un usuario esta interrumpiendo de verdad al asistente (barge-in) frente a cuando emite sonidos de acompanamiento ("si", "mmm", "ya") que no deben cortar la respuesta del agente.
+Trelis/barge-in-detector es un modelo de audio especializado en la deteccion de barge-in (interrupciones del usuario) y en la clasificacion de backchannels en conversaciones con agentes de voz. Lo desarrolla Trelis, un estudio centrado en modelos para agentes conversacionales, y resuelve un problema concreto de los pipelines de voz full-duplex: distinguir cuando el usuario interrumpe de verdad al agente (barge-in) frente a cuando solo emite senales de escucha activa como "si", "mm-hmm" o "vale" (backchannel), que no deberian cortar la locucion del asistente.
 
-La relevancia actual es alta porque los agentes de voz en produccion (call centers, asistentes embebidos, interfaces manos libres) necesitan gestionar turnos de conversacion de forma robusta. Un detector especifico de barge-in permite evitar cortes prematuros y mejorar la naturalidad del dialogo sin tener que recurrir a heuristicas de energia o VAD simples, que confunden backchannels con interrupciones reales.
+El modelo se publica bajo la licencia Polyform Small Business 1.0.0, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos no estan alojados en el propio repo o que la informacion disponible no refleja el contenido real. La model card no detalla arquitectura, numero de parametros ni longitud de contexto, por lo que estos datos figuran como no disponibles en esta ficha.
 
-La informacion publica disponible sobre este modelo es escasa: no se detallan arquitectura, tamano de parametros ni contexto en la ficha de Hugging Face. El repositorio aparece con tamano de 0.0 GB, lo que sugiere que los pesos no estan alojados directamente o que el acceso esta restringido. El modelo esta gateado y requiere aceptar condiciones en Hugging Face, y su licencia es Polyform Small Business 1.0.0, lo que limita el uso comercial a empresas que cumplan los umbrales definidos por dicha licencia.
+La relevancia actual del modelo radica en que la mayoria de frameworks de agentes de voz (LiveKit, Pipecat, Vocode) implementan deteccion de interrupcion con VAD generico, que produce falsos positivos frecuentes ante backchannels y ruido de fondo. Un clasificador dedicado a esta tarea permite reducir cortes erroneos del turno del asistente sin sacrificar la capacidad de respuesta ante interrupciones reales.
 
 ## Especificaciones tecnicas
 
@@ -14,40 +14,36 @@ La informacion publica disponible sobre este modelo es escasa: no se detallan ar
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
-| Licencia | Polyform Small Business 1.0.0 (acceso restringido, requiere aceptar condiciones) |
+| Licencia | polyform-small-business-1.0.0 |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion proporcionada. Los tags del repositorio indican que trabaja con audio ("audio") y que esta orientado a tareas de deteccion de interrupciones ("barge-in", "interruption-detection") y clasificacion de backchannels ("backchannel-classification"). Esto sugiere que el modelo procesa senal de audio o caracteristicas acusticas, pero no se especifica si se trata de un transformer sobre embeddings de audio, un clasificador sobre features acusticas clasicas, o un modelo multimodal audio-texto.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. Por la naturaleza de la tarea (clasificacion de audio a nivel de fragmento o frame) y por el tamano del repo (0.0 GB), es plausible que se trate de un clasificador de audio de parametros reducidos, pero no se confirma en la model card. Tampoco se detallan los datos de entrenamiento, el numero de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino supervisado.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. No se documentan innovaciones tecnicas destacables (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
+No se dispone de informacion sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, destilacion, etc.) ni sobre el proceso de entrenamiento (preentrenamiento, fine-tuning, RLHF o DPO). Cualquier afirmacion al respecto seria especulativa y no se incluye en esta ficha.
 
 ## Capacidades
 
-- Deteccion de barge-in: identificacion de interrupciones reales del usuario durante la respuesta del agente de voz.
-- Clasificacion de backchannels: distincion entre sonidos de acompanamiento ("si", "mmm", "ya", "claro") y verdaderas interrupciones.
-- Procesamiento de audio: el modelo opera sobre senal de audio segun los tags del repositorio.
-- Orientado a agentes de voz conversacionales: disenado para integrarse en pipelines de dialogo por voz.
-- Idioma: unicamente ingles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes multi-step: no disponible como capacidad propia; es un componente auxiliar para agentes de voz.
-- Capacidades multilingues: no, solo ingles.
-- Capacidades especiales (thinking mode, vision, audio): audio si (por los tags); vision y thinking mode no disponibles.
+- Deteccion de barge-in: clasifica si una intervencion del usuario debe interpretarse como interrupcion real del turno del agente.
+- Clasificacion de backchannel: identifica emisiones de escucha activa ("mm-hmm", "si", "vale") que no deberian cortar la locucion del asistente.
+- Procesamiento de audio en ingles: el modelo esta etiquetado unicamente para el idioma ingles.
+- Integracion en pipelines de agentes de voz: por sus tags (voice-agents, conversational-ai), esta pensado para insertarse en el bucle de turn-taking de un agente conversacional.
+- No se ha confirmado soporte de tool calling, function calling, agentes multi-paso, vision, audio generativo ni modo thinking; estas capacidades no aparecen en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de voz en atencion al cliente: el detector permite que el agente no se corte cuando el usuario emite un "si" o "mmm" de acompanamiento, mejorando la fluidez del turno y reduciendo respuestas truncadas en llamadas de soporte.
-- Asistentes embebidos manos libres: en entornos donde el usuario habla mientras realiza otras tareas, el modelo distingue interrupciones reales de ruido vocal de fondo, evitando que el asistente se detenga por sonidos involuntarios.
-- Sistemas de call center automatizados: integrado en el pipeline de turn-taking, permite gestionar interrupciones en conversaciones multi-turno con alta concurrencia, donde las heuristicas de energia fallan con frecuencia.
-- Interfaces de voz en automocion: el conductor puede interrumpir al asistente para corregir una ruta o comando; el detector evita que un "ya" o "vale" cancele la respuesta en curso.
-- Telemedicina y triaje por voz: en dialogos donde el paciente asiente verbalmente mientras el sistema explica instrucciones, el detector mantiene la explicacion activa y solo se detiene ante interrupciones reales.
-- Evaluacion y monitorizacion de agentes de voz: como componente de analitica para medir cuantas interrupciones reales frente a backchannels se producen en produccion, permitiendo ajustar el comportamiento del agente.
-- Investigacion en interaccion humano-maquina: como modulo de referencia para estudiar turn-taking y barge-in en corpus conversacionales en ingles.
+- Deteccion de interrupcion en agentes de voz full-duplex: el modelo se situa entre la captura de audio del usuario y la logica de turn-taking para decidir si el agente debe detener su locucion. Es adecuado porque distingue interrupciones reales de ruido conversacional, reduciendo cortes erroneos.
+- Supresion de falsos positivos por backchannels: en un asistente telefonico, el usuario dice "si, si" mientras el agente explica un tramite; el clasificador evita que el agente se detenga y pierda el hilo de la explicacion.
+- Atencion al cliente automatizada con VAD mejorado: se combina con un VAD generico para filtrar eventos que el VAD marca como voz pero que el clasificador etiqueta como backchannel, mejorando la naturalidad del dialogo multi-turno.
+- Agentes de voz para reservas o soporte tecnico: en escenarios donde el agente lee pasos o confirmaciones largas, el modelo permite que el usuario asienta sin interrumpir y que solo se detenga cuando la intervencion es una peticion real.
+- Telefonia y centros de contacto: integrado en pipelines de streaming (por ejemplo, sobre WebRTC), permite gestionar el turn-taking en llamadas con latencia baja y ruido de fondo.
+- Investigacion en interaccion humano-maquina: sirve como componente etiquetador para estudiar la frecuencia y el tipo de interrupciones en corpus de dialogo hablado, al proporcionar etiquetas de barge-in y backchannel.
+- Evaluacion de agentes de voz: se puede usar como metrica automatica para medir cuantas interrupciones detecta un agente y cuantas ignora correctamente durante pruebas de regresion de dialogos.
 
 ## Benchmarks y rendimiento
 
@@ -55,28 +51,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conoce el tamano del modelo).
+- VRAM estimada para inferencia: no disponible; al no conocerse el numero de parametros ni el formato de pesos, no se puede estimar.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al ser un modelo de audio, es probable que requiera un runtime especifico, pero no se documenta.
+- Opciones de despliegue: no disponible; no se confirma soporte de vLLM, llama.cpp, Ollama, TGI ni de frameworks de audio como ONNX Runtime o TorchScript.
 - Latencia y throughput estimados: no disponible.
+
+Nota: el repositorio figura con 0.0 GB, lo que puede indicar que los pesos no estan alojados en el repo o que la informacion de tamano no es fiable. Conviene verificar los archivos reales tras aceptar las condiciones de acceso.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la categoria de deteccion de barge-in y clasificacion de backchannels con los datos proporcionados. La comparativa no esta disponible.
+No se dispone de informacion suficiente para establecer una comparativa fiable con alternativas de la misma categoria. Existen clasificadores genericos de audio (por ejemplo, modelos de deteccion de eventos sonoros o VAD basados en Silero) que cubren tareas parcialmente solapadas, pero no se han publicado en la informacion proporcionada datos de parametros, contexto ni rendimiento de este modelo que permitan una comparacion rigurosa. Se indica por tanto: no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se contemplan otros idiomas.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Licencia Polyform Small Business 1.0.0: el uso comercial esta limitado a empresas que cumplan los umbrales de la licencia; no es una licencia open source permisiva.
-- No se documentan sesgos conocidos, pero al ser un modelo de audio en ingles, puede tener sesgos acusticos hacia determinados acentos o condiciones de grabacion.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede haber falsos positivos/negativos en la clasificacion de interrupciones; no se han publicado metricas de error.
-- No se especifican limitaciones de contexto ni de duracion de audio procesable.
-- El repositorio aparece con tamano de 0.0 GB, lo que puede indicar que los pesos no estan publicos o que el acceso esta condicionado; conviene verificar antes de planificar una integracion en produccion.
-- No hay informacion sobre latencia, lo que es critico en agentes de voz en tiempo real.
+- Solo soporta ingles; no se ha confirmado comportamiento en castellano ni en otros idiomas.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que anade friccion a la integracion en produccion.
+- Licencia Polyform Small Business 1.0.0: no es una licencia de codigo abierto al uso; impone restricciones al uso comercial por parte de empresas que superen ciertos umbrales de facturacion o tamano. Es imprescindible revisar los terminos antes de desplegarlo en un producto comercial.
+- No se dispone de informacion sobre sesgos, tasa de alucinacion ni robustez ante acentos, ruido o audio de baja calidad.
+- Al ser un clasificador binario o multiclase de audio, no genera texto ni mantiene contexto conversacional; su utilidad depende de integrarse correctamente en el bucle de turn-taking del agente.
+- No se han publicado benchmarks que permitan validar su rendimiento frente a alternativas; la evaluacion en produccion requerira pruebas propias con el dominio objetivo.
+- El tamano del repo (0.0 GB) y la ausencia de detalles tecnicos impiden garantizar la reproducibilidad del despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Trelis/barge-in-detector
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Trelis/barge-in-detector
+- Perfil del autor en Hugging Face: https://huggingface.co/Trelis
+- Licencia Polyform Small Business 1.0.0: https://polyformproject.org/licenses/small-business/1.0.0/
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales asociados al modelo.

@@ -2,89 +2,99 @@
 
 ## Resumen
 
-HeliosLM (羲和) es una familia de modelos abiertos orientada al chino tradicional de Taiwán, desarrollada por el autor independiente chienhsinlin. La familia se compone de modelos de conversación y de clasificación de seguridad basados en Google Gemma 4 E4B-it, y de modelos de reconocimiento automático del habla (ASR) basados en OpenAI Whisper large-v3. El repositorio `chienhsinlin/helioslm` que se documenta aquí no es el modelo de conversación, sino el contenedor de los checkpoints de investigación originales de HeliosLM: implementaciones de referencia de bloques constructivos habituales de los LLM, ejecutables en CPU.
+HeliosLM (羲和) es una familia de modelos abiertos centrada en chino tradicional de Taiwan, publicada por el desarrollador independiente chienhsinlin. La familia se compone de varios modelos derivados: modelos de conversacion y de seguridad basados en Google Gemma 4 (variantes E4B y 26B-A4B), modelos especializados en diseno de hardware (Verilog/SystemVerilog) y modelos de reconocimiento automatico del habla basados en OpenAI Whisper large-v3. El repositorio principal `chienhsinlin/helioslm` actua como punto de entrada y contenedor de los checkpoints de investigacion originales.
 
-Estos checkpoints de referencia cubren atención latente, enrutamiento de mezcla de expertos (MoE), atención lineal y decodificación especulativa, e incluyen tests de tipo oracle. Su tamaño va de 8,5 M a 360 M de parámetros, y el checkpoint concreto publicado en este repo (9.020.056 parámetros según safetensors) corresponde a la implementación de referencia más pequeña. El propósito declarado por el autor es el aprendizaje y la investigación, no el uso en producción.
+El repositorio alberga implementaciones de referencia de bloques constructivos habituales de los LLM (atencion latente, enrutamiento mixture-of-experts, atencion lineal y decodificacion especulativa) con tests de verificacion, ademas de un experimento de capa de decision calibrada y su working paper en `docs/`. Estos checkpoints de juguete, de entre 8,5 y 360 millones de parametros, estan pensados para aprendizaje e investigacion, no para produccion.
 
-La relevancia actual del proyecto es doble: por un lado, ofrece material didáctico verificable para estudiar variantes arquitectónicas poco habituales en modelos pequeños; por otro, la familia HeliosLM aporta adaptaciones al chino tradicional de Taiwán sobre bases consolidadas (Gemma 4 y Whisper large-v3), un idioma con escasa cobertura específica en el ecosistema abierto. La licencia del repo es Apache-2.0, mientras que cada modelo derivado conserva la licencia de su base.
+El checkpoint concreto alojado en este repositorio tiene 9.020.056 parametros en formato safetensors y un tamano de repositorio de 1,7 GB, lo que sugiere que el peso dominante del repo son los artefactos auxiliares y las versiones GGUF, no el checkpoint principal. La relevancia actual del proyecto radica en su enfoque en un idioma poco cubierto (chino tradicional de Taiwan) y en su orientacion a despliegue local en GPU de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Implementación de referencia de bloques LLM (atención latente, MoE, atención lineal, decodificación especulativa); no es un modelo generativo listo para uso |
-| Parámetros totales | 9.020.056 (checkpoint de este repo); la familia de checkpoints de referencia abarca de 8,5 M a 360 M |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (según tags); no se detallan variantes concretas |
-| Idiomas soportados | zh (chino tradicional de Taiwán), en |
-| Licencia | Apache-2.0 (este repo); los modelos derivados siguen la licencia de su base (Gemma Terms of Use o Apache-2.0) |
+| Arquitectura | No disponible para el checkpoint de este repo; la familia deriva de Gemma 4 (chat/guard/HDL) y Whisper large-v3 (ASR) |
+| Parametros totales | 9.020.056 (checkpoint de este repo, safetensors) |
+| Parametros activos | No disponible (la variante 26B-A4B de la familia es MoE, pero no se detalla en la informacion) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (variantes -GGUF de la familia); niveles concretos no disponibles |
+| Idiomas soportados | Chino (zh, tradicional de Taiwan) e ingles (en) |
+| Licencia | Apache-2.0 (este repo); cada modelo de la familia sigue la licencia de su propia model card |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene checkpoints de investigación que reproducen, a pequeña escala y con capacidad de ejecución en CPU, componentes arquitectónicos de los LLM modernos: atención latente, enrutamiento de mezcla de expertos, atención lineal y decodificación especulativa. Cada componente se acompaña de tests oracle que verifican la equivalencia funcional frente a una implementación de referencia. Adicionalmente, el repo incluye un experimento de capa de decisión calibrada y su working paper en `docs/`.
+La informacion disponible no detalla la arquitectura del checkpoint de 9,02 M de parametros alojado en este repositorio. El proyecto lo describe como parte de los checkpoints de investigacion originales: implementaciones de referencia, ejecutables en CPU, de bloques habituales de los LLM, que incluyen atencion latente, enrutamiento mixture-of-experts, atencion lineal y decodificacion especulativa, acompanadas de tests de verificacion (oracle tests). El rango declarado para estos checkpoints de juguete es de 8,5 M a 360 M de parametros.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni la aplicación de técnicas de alineación como RLHF o DPO para estos checkpoints. Los modelos de la familia HeliosLM (chat, guard y ASR) se construyen por adaptación de Gemma 4 E4B-it y Whisper large-v3, respectivamente, pero sus detalles de entrenamiento se documentan en las model cards de cada modelo, no en este repo.
+Los modelos de la familia orientados a uso real se construyen sobre bases de terceros: los modelos de chat, seguridad y HDL parten de Google Gemma 4 (E4B-it y 26B-A4B-it), y los modelos de reconocimiento del habla parten de OpenAI Whisper large-v3. No se han publicado en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones de decodificacion o atencion mas alla de la mencion de los bloques implementados en los checkpoints de referencia.
 
 ## Capacidades
 
-- Ejecución de implementaciones de referencia de atención latente, enrutamiento MoE, atención lineal y decodificación especulativa en CPU.
-- Verificación mediante tests oracle de la corrección de cada bloque arquitectónico.
-- Reproducción del experimento de capa de decisión calibrada descrito en el working paper.
-- Material didáctico para estudiar el funcionamiento interno de componentes de LLM a escala reducida.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni comportamiento agéntico para este checkpoint.
-- La familia HeliosLM asociada incluye chat bilingüe zh/en, clasificación de seguridad de contenido y ASR centrado en mandarín con refuerzo de hokkien taiwanés.
+- Generacion de texto y conversacion multi-turno en chino tradicional de Taiwan e ingles (modelos de chat de la familia).
+- Clasificacion de seguridad de contenido (modelo guard).
+- Asistencia en diseno de hardware: generacion de Verilog y SystemVerilog, incluidos testbenches y aserciones SVA.
+- Reconocimiento automatico del habla en mandarin y, en la variante v6m, con mayor soporte de hokkien taiwanes.
+- Implementaciones de referencia educativas de atencion latente, enrutamiento MoE, atencion lineal y decodificacion especulativa.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada, salvo el flujo de autocorreccion con simulador descrito para el asistente HDL.
+- Capacidades de vision o audio en los modelos de chat: no disponible.
 
 ## Casos de uso
 
-- Estudio de mecanismos de atención: el checkpoint permite inspeccionar y modificar una implementación de atención latente o lineal en un entorno de CPU, con tests que validan que los cambios no rompen la equivalencia funcional.
-- Docencia universitaria: sirve como material práctico en asignaturas de aprendizaje automático para ilustrar cómo se implementa y verifica el enrutamiento de expertos sin necesidad de GPU.
-- Prototipado de decodificación especulativa: el código asociado permite experimentar con estrategias de decodificación especulativa a pequeña escala antes de trasladarlas a modelos mayores.
-- Reproducción de investigación: el working paper incluido en `docs/` y su experimento de capa de decisión calibrada pueden reproducirse íntegramente con los checkpoints del repo.
-- Validación de pipelines de evaluación: los tests oracle sirven como base para construir suites de verificación de implementaciones propias de estos bloques.
-- Exploración de la familia HeliosLM para aplicaciones en chino tradicional de Taiwán: los modelos derivados (chat, guard, ASR) cubren conversación, moderación de contenido y transcripción de audio, aunque deben consultarse sus propias model cards y licencias.
+- Atencion al cliente en chino tradicional de Taiwan: los modelos de chat de la familia pueden gestionar conversaciones en registro local, un nicho poco cubierto por modelos genericos entrenados mayormente en chino simplificado.
+- Moderacion de contenido en comunidades taiwanesas: el modelo guard permite clasificar contenido sensible en zh-TW, integrable como filtro previo o posterior a un sistema de publicacion.
+- Generacion de codigo HDL en flujos de diseno de circuitos: el modelo HDL produce modulos Verilog/SystemVerilog verificables con simuladores abiertos, util para prototipado rapido de FIFOs, arbitros o perifericos.
+- Correccion de bugs en RTL existente: el flujo demostrado localiza y corrige errores en modulos reales como el UART de OpenTitan, validando cada propuesta contra testbenches propios.
+- Transcripcion de audio en mandarin y hokkien taiwanes: los modelos ASR basados en Whisper large-v3 permiten subtitulado y actas de reuniones en variedades linguisticas de Taiwan.
+- Despliegue local en hardware modesto: las variantes GGUF de la familia, incluida la de 26B-A4B, estan disenadas para ejecutarse en GPU de 8 GB de VRAM, lo que habilita prototipos en estaciones de trabajo sin aceleradores de datacenter.
+- Investigacion y docencia sobre arquitecturas de LLM: los checkpoints de 8,5 M a 360 M de parametros se ejecutan en CPU y sirven para experimentar con atencion latente, MoE o decodificacion especulativa sin infraestructura especializada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para el checkpoint de este repositorio. La model card indica que cada modelo de la familia lista sus propios datos de entrenamiento, configuracion de evaluacion y puntuaciones, todas autoevaluadas por el autor, y remite al dataset `chienhsinlin/helioslm-tw-eval` para consultar configuraciones y resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint de 9 M de parámetros requiere un consumo de memoria mínimo; el autor indica que los checkpoints de referencia son ejecutables en CPU.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer reciente es sobradamente suficiente, aunque el diseño está pensado para CPU.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: ejecución directa del código de `tonythetiger168/helioslm`; existe una demo en CPU en el Space `chienhsinlin/helioslm`. No se documenta soporte para vLLM, TGI u otros servidores de inferencia.
+- VRAM para el checkpoint de este repo: al tratarse de un modelo de 9,02 M de parametros, la inferencia en fp32 ocupa del orden de decenas de MB; es ejecutable en CPU sin GPU.
+- VRAM para la familia: la variante 26B-A4B en GGUF esta declarada como ejecutable en GPU de 8 GB; las variantes E4B requieren menos memoria, aunque no se especifican cifras exactas.
+- GPU recomendadas: RTX PRO 6000 para el asistente HDL de referencia segun la demo del autor; RTX 4090 y GPU de 8 GB en adelante para las variantes GGUF.
+- Cabe en GPU de consumo: si, segun la model card, al menos la variante GGUF de 26B-A4B en 8 GB.
+- Opciones de despliegue: llama.cpp u otros runners compatibles con GGUF para las variantes cuantizadas; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API. No se detallan integraciones con vLLM o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HeliosLM (este repo) | 9,02 M | no disponible | Checkpoint de referencia para investigación y docencia | Apache-2.0 | Hugging Face, GitHub, Space |
-| nanoGPT | no disponible en la información | no disponible | Implementación educativa de GPT | MIT (no confirmado en la información) | Repositorio público |
-| minGPT | no disponible en la información | no disponible | Implementación educativa de GPT | MIT (no confirmado en la información) | Repositorio público |
+| HeliosLM (familia) | 9,02 M (este repo); E4B y 26B-A4B en la familia | No disponible | Chino tradicional de Taiwan, HDL, ASR | Apache-2.0 (este repo); por modelo en la familia | Hugging Face |
+| Google Gemma 4 E4B-it | No disponible en la informacion | No disponible | Modelo base generalista | Licencia de Gemma | Hugging Face |
+| OpenAI Whisper large-v3 | No disponible en la informacion | No disponible | ASR multilingue | Licencia de Whisper | Hugging Face |
 
-No se dispone de datos de rendimiento de HeliosLM que permitan una comparación cuantitativa con alternativas. La comparación anterior es únicamente cualitativa y de propósito.
+La comparativa se limita a las bases declaradas por el autor; no se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints de este repo son implementaciones de referencia para aprendizaje e investigación; el autor advierte explícitamente que no deben usarse en producción.
-- No se documentan sesgos conocidos ni tasas de alucinación para estos checkpoints; al no ser modelos generativos de uso general, estas métricas no aplican directamente.
-- La información sobre contexto e idiomas de estos checkpoints es limitada; los idiomas declarados (zh, en) corresponden a la familia HeliosLM, no necesariamente a los checkpoints de referencia.
-- La licencia Apache-2.0 aplica solo a este repo; los modelos de la familia basados en Gemma 4 están sujetos a los Gemma Terms of Use, lo que condiciona el uso comercial de esos derivados.
-- No se especifican requisitos de atribución adicionales ni restricciones de uso más allá de las licencias citadas.
-- El repo tiene un volumen de descargas muy bajo (32) y ningún like, por lo que no existe validación comunitaria significativa.
+- Los checkpoints de este repositorio son implementaciones de juguete para aprendizaje e investigacion; el autor advierte explicitamente que no son para uso en produccion.
+- El enfasis linguistico esta en chino tradicional de Taiwan e ingles; el rendimiento en otras lenguas o en chino simplificado no esta documentado.
+- Las puntuaciones de la familia son autoevaluadas por el autor; no se han verificado de forma independiente en la informacion disponible.
+- La licencia Apache-2.0 aplica a este repositorio, pero cada modelo de la familia sigue la licencia de su propia model card; antes de un uso comercial hay que revisar la licencia de cada derivado, en particular la de los basados en Gemma 4 y Whisper.
+- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto para el checkpoint de este repo.
+- El asistente HDL depende de un bucle de verificacion con simulador; sin esa validacion, las salidas de RTL no deberian considerarse correctas.
+- El repositorio mezcla pesos, datasets y codigo de investigacion, lo que exige revisar cada artefacto por separado antes de integrarlo.
 
 ## Enlaces
 
-- Hugging Face del repo: https://huggingface.co/chienhsinlin/helioslm
-- Carpeta de documentación: https://huggingface.co/chienhsinlin/helioslm/tree/main/docs
-- Modelo de chat: https://huggingface.co/chienhsinlin/helioslm-chat-e4b
-- Modelo de seguridad: https://huggingface.co/chienhsinlin/helioslm-guard-e4b
-- Modelo ASR v5: https://huggingface.co/chienhsinlin/helioslm-asr-tw-v5
-- Modelo ASR v6m: https://huggingface.co/chienhsinlin/helioslm-asr-tw-v6m
-- Dataset de evaluación: https://huggingface.co/datasets/chienhsinlin/helioslm-tw-eval
-- Código: https://github.com/tonythetiger168/helioslm
-- Demo en CPU: https://huggingface.co/spaces/chienhsinlin/helioslm
+- Repositorio en Hugging Face: https://huggingface.co/chienhsinlin/helioslm
+- Modelo de chat E4B: https://huggingface.co/chienhsinlin/helioslm-chat-e4b
+- Modelo guard E4B: https://huggingface.co/chienhsinlin/helioslm-guard-e4b
+- Modelo de chat 26B-A4B GGUF: https://huggingface.co/chienhsinlin/helioslm-chat-26b-a4b-GGUF
+- Modelo HDL E4B: https://huggingface.co/chienhsinlin/helioslm-hdl-e4b
+- Modelo HDL E4B GGUF: https://huggingface.co/chienhsinlin/helioslm-hdl-e4b-GGUF
+- Modelo ASR TW v5: https://huggingface.co/chienhsinlin/helioslm-asr-tw-v5
+- Modelo ASR TW v6m: https://huggingface.co/chienhsinlin/helioslm-asr-tw-v6m
+- Dataset de evaluacion: https://huggingface.co/datasets/chienhsinlin/helioslm-tw-eval
+- Dataset de demo HDL: https://huggingface.co/datasets/chienhsinlin/helioslm-hdl-demo
+- Space de demo HDL: https://huggingface.co/spaces/chienhsinlin/helioslm-hdl-demo
+- Space de demo en CPU: https://huggingface.co/spaces/chienhsinlin/helioslm
+- Codigo fuente: https://github.com/tonythetiger168/helioslm
 - Sitio web: https://helioslm.pages.dev/
+- Demo HDL web: https://helioslm.pages.dev/hdl/demo.html

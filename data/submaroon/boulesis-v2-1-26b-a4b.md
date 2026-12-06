@@ -2,114 +2,95 @@
 
 ## Resumen
 
-Boulesis-v2.1-26B-A4B es un merge experimental de la familia Gemma 4 con arquitectura MoE (26.544.131.376 parámetros totales, nomenclatura A4B que implica del orden de 4.000 millones de parámetros activos por token) publicado por el usuario SubMaroon en Hugging Face. El modelo no es un entrenamiento desde cero ni un fine-tune clásico: es una composición construida mediante aritmética de tareas sobre las matrices Q y K (QK task arithmetic) más la fusión de adaptadores LoRA, aplicada sobre tres modelos base de la misma familia: Gryphe/Gemma-4-26B-A4B-StyleTune-V2, Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2 y coder3101/gemma-4-26B-A4B-it-heretic.
+Boulesis-v2.1-26B-A4B es un modelo de lenguaje de tipo Mixture of Experts (MoE) derivado de la familia Gemma 4, especializado en roleplay y generacion de prosa narrativa. Lo desarrolla SubMaroon, un autor independiente que publica merges experimentales en Hugging Face, y se construye a partir de tres fine-tunes de la misma base: `coder3101/gemma-4-26B-A4B-it-heretic` (cuerpo abliterado), `Gryphe/Gemma-4-26B-A4B-StyleTune-V2` (estilo) y `Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2` (razonamiento). El resultado es un modelo de 26.544.131.376 parametros totales con 4B activos por token, disenado para sesiones de rol complejas con multiples personajes.
 
-El objetivo declarado del autor es triple: conservar la inteligencia y el conocimiento del modelo de partida, diversificar su prosa para hacerla más decidida, y afinar la atención al contexto para que el modelo explote de forma orgánica la tarjeta de personaje (lore, hechos, relaciones) en lugar de limitarse a reflejar al usuario. Está etiquetado explícitamente como modelo de roleplay, con soporte de modo thinking/reasoning y sin censura (heretic/abliterated), lo que lo sitúa en el nicho de modelos para SillyTavern y KoboldCPP.
+El problema que aborda es concreto: los modelos base tienden a reflejar al usuario en lugar de desarrollar la escena, y pierden coherencia en conversaciones largas. El autor aplica task arithmetic sobre las matrices Q y K (con alphas medidos y verificados por norma de Frobenius) mas un fused LoRA horneado en las capas 10 a 28, preservando intactos los expertos MoE, el router, los embeddings, el MLP y la torre de vision. La version v2.1 ajusta la escala de horneado a 0.40 y prioriza memoria de contexto y fidelidad a la ficha de personaje.
 
-La relevancia de esta versión v2.1 dentro de la propia serie es que, según el autor, es la que mejor capta a los personajes y mejor memoria de contexto tiene, a costa de una extensión de respuesta comparable a v1 y un tono algo más mesurado. Se trata de un modelo de 53,1 GB en safetensors, distribuido bajo licencia Gemma y declarado únicamente para inglés, con 148 descargas y 13 likes en el momento de redactar esta ficha.
+Es relevante ahora porque demuestra una tecnica de merge reproducible y documentada con metricas (rotaciones por fila de hasta 9,53 grados en global_k), y porque ofrece una alternativa Apache 2.0 a modelos de rol cerrados, con soporte de modo thinking y sin las restricciones de censura del Gemma original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) de la familia Gemma 4; atención con capas sliding-window y globales (grupos `sliding_q`, `sliding_k`, `global_q`, `global_k`); conserva la torre de visión del cuerpo base |
-| Parametros totales | 26.544.131.376 (26,54 mil millones), según los pesos safetensors del repositorio |
-| Parametros activos | Del orden de 4.000 millones por token, inferido de la nomenclatura A4B; el autor no publica la cifra exacta |
+| Arquitectura | Transformer Mixture of Experts (Gemma 4), con atencion sliding y global, torre de vision |
+| Parametros totales | 26.544.131.376 |
+| Parametros activos | 4B (aproximado, segun nomenclatura A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en detalle; el autor menciona una versión GGUF para su uso en KoboldCPP, sin especificar niveles. Los pesos publicados son safetensors de precisión completa |
-| Idiomas soportados | Inglés (declarado). La v1 se entrenó con datos mixtos inglés/ruso; v2 y v2.1 se entrenaron solo en inglés |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (repositorio de 53,1 GB); GGUF mencionado para inferencia en KoboldCPP |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (existen versiones GGUF mencionadas para KoboldCPP) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 53,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La base es un Gemma 4 26B-A4B: un transformer con mezcla de expertos en el que solo se activa una fracción de los expertos por token, de ahí el sufijo A4B. El autor afirma haber verificado por comparación de tensores, tras cada paso del merge, que los expertos MoE, el router, los embeddings, el MLP y la torre de visión son idénticos al cuerpo abliterated de partida. Por tanto, la intervención se limita a dos mecanismos: aritmética de tareas sobre las matrices de query y key, y la fusión de adaptadores LoRA.
+El modelo es un MoE de la familia Gemma 4 con 26,5B parametros totales y aproximadamente 4B activos por token. Combina capas de atencion con ventana deslizante (sliding) y capas de atencion global, y conserva la torre de vision del modelo original. El merge no altera los expertos, el router, los embeddings ni el MLP: el autor verifica por comparacion de tensores tras cada paso que esas componentes son identicas al cuerpo abliterado de partida.
 
-El merge usa vectores de tarea calculados sobre Q y K (no ajustados "a ojo"): el autor mide la norma de Frobenius relativa frente a los pesos base y obtiene valores medios de 0,00278 para `sliding_q`, 0,00263 para `sliding_k`, 0,00356 para `global_q` y 0,00286 para `global_k`, con máximos de 0,00518, 0,00474, 0,00436 y 0,00395 respectivamente. En los alfas de publicación, la rotación por fila resultante es pequeña: 0,12 grados de media en los cuatro grupos, con máximos de 3,08 (sliding_q), 5,87 (sliding_k), 1,72 (global_q) y 9,53 (global_k). El LoRA fusionado se aplica sobre las capas 10 a 28, con 35 objetivos, y se integra con una escala de bake de 0,40.
-
-Respecto a versiones anteriores, v2.1 mantiene el donante QK y los alfas de v2 (0,85 en sliding q/k y 0,65 en global q/k), el mismo rango de capas y objetivos LoRA y el mismo corpus de entrenamiento solo en inglés; el único cambio es la escala de bake, que baja de 0,70 a 0,40. No se documentan en la información disponible ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo fases de RLHF o DPO (al tratarse de un merge, el autor no realiza un entrenamiento supervisado nuevo).
-
-| Aspecto | v1 | v2 | v2.1 |
-|---|---|---|---|
-| Donante QK | Pantheon-Reasoning-1.1 | Pantheon-Reasoning-1.1-V2 | Igual que v2 |
-| Alfas QK | 0,6 sliding q/k; 0,6 global q; 0 global k | 0,85 sliding q/k; 0,65 global q/k | Igual que v2 |
-| Capas LoRA | las 30 | 10-28 | Igual que v2 |
-| Objetivos LoRA | 55 | 35 | Igual que v2 |
-| Escala de bake | 0,26 | 0,70 | 0,40 |
-| Datos de entrenamiento | mixto inglés/ruso | solo inglés | Igual que v2 |
+El entrenamiento no es from scratch sino un merge compuesto en dos fases. Primero, task arithmetic sobre las matrices Q y K usando Pantheon-Reasoning-1.1-V2 como donante, con alpha 0.85 para sliding q/k y 0.65 para global q/k. Segundo, un fused LoRA aplicado a las capas 10 a 28 con 35 targets y escala de horneado 0.40. Los datos de entrenamiento del LoRA son exclusivamente en ingles, a diferencia de v1 que mezclaba ingles y ruso. El autor publica las normas de Frobenius relativas del task vector (entre 0,00263 y 0,00356 de media) y las rotaciones por fila resultantes, lo que hace el proceso auditable.
 
 ## Capacidades
 
-- Generación de texto narrativo y conversacional orientado a roleplay, con énfasis declarado en la coherencia de personaje y en el uso activo del lore de la tarjeta de personaje.
-- Modo thinking/reasoning: el modelo incorpora etiquetas de razonamiento que el autor documenta como funcionales, con instrucciones específicas para forzarlas en KoboldCPP y configurar la plantilla correcta en SillyTavern.
-- Memoria de contexto en sesiones largas: según el autor, v2.1 es la versión de la serie con mejor seguimiento de la lógica de escena, posiciones de los personajes y a quién se dirige cada intervención, especialmente en escenas con varios personajes.
-- Prosa diversificada y tono más decidido respecto al modelo base, con respuestas de longitud comparable a v1.
-- Capacidad heredada del cuerpo base abliterated: sin capas de rechazo activas (etiquetas `uncensored`, `heretic`), lo que habilita contenido que los modelos alineados estándar rechazarían.
-- Conserva la torre de visión del modelo base, verificada como idéntica tras el merge; la información disponible no documenta su funcionamiento ni su calidad tras la composición.
-- Capacidades multilingües limitadas: solo inglés declarado; aunque el modelo base pueda tener competencia en otros idiomas, el LoRA fusionado se entrenó únicamente con datos en inglés.
-- Ajustes de muestreo recomendados por el autor: temperature 1,0; top-k 64; top-p 0,95; repetition penalty entre 1,05 y 1,1.
-- No se documenta soporte de tool calling, function calling ni comportamiento agéntico multi-paso en la información disponible.
+- Generacion de texto narrativo y prosa de rol con estilo consistente y decision propia de la escena.
+- Razonamiento con modo thinking activable o desactivable (etiquetas think gestionadas por la plantilla de chat).
+- Memoria de contexto para sesiones largas con multiples personajes: seguimiento de posiciones, a quien se dirige cada intervencion y coherencia de la logica de escena.
+- Aprovechamiento de fichas de personaje: extrae lore y hechos de la character card en lugar de limitarse a espejar al usuario.
+- Capacidades de vision heredadas de la torre del Gemma 4 original.
+- Soporte multilingue limitado al ingles (el modelo declara unicamente `en`).
+- Sin censura en la capa de alineamiento (cuerpo heretic/abliterado), orientado a contenido adulto y temas restringidos en el base.
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Roleplay multi-personaje en SillyTavern: el modelo está diseñado específicamente para este escenario, con la versión v2.1 orientada a escenas complejas donde varios personajes interactúan. Su capacidad declarada de seguir posiciones y turnos de habla durante sesiones largas reduce el fallo típico de mezclar voces o perder la lógica de escena.
-- Personajes no jugadores (NPC) en videojuegos narrativos: el modelo se usaría como backend de diálogo generativo para NPC con tarjeta de personaje propia, aprovechando su atención reforzada al lore para mantener consistencia de trasfondo a lo largo de muchas interacciones, sin necesidad de reinyectar el contexto completo en cada turno.
-- Co-escritura de ficción: para autores que necesitan generar prosa narrativa con un tono concreto y sin los rechazos habituales de los modelos alineados en escenas de conflicto, violencia o contenido adulto, dentro de los límites de la licencia Gemma.
-- Simulación de diálogo para guionistas y diseñadores narrativos: generar variantes de una misma escena con personajes distintos para comparar registros, apoyándose en la diversificación de prosa introducida por el merge.
-- Investigación sobre alineación y abliteración: al ser un cuerpo abliterated con ediciones verificadas por tensores, sirve como caso de estudio reproducible para medir cómo una rotación pequeña en Q/K (máximos de 9,53 grados por fila) afecta al comportamiento de personaje y a la adherencia al contexto.
-- Generación de datos sintéticos de diálogo en inglés para fine-tuning: sesiones largas de roleplay etiquetadas pueden alimentar datasets conversacionales, con la ventaja de que el modelo no bloquea temáticas que otros modelos rechazarían.
-- Despliegue local en equipos de consumo: gracias a la arquitectura MoE y a las versiones GGUF mencionadas por el autor, puede ejecutarse en KoboldCPP con cuantizaciones bajas, lo que lo hace viable para usuarios sin GPU de centro de datos.
-- Pruebas de prompts y ajuste de samplers: el autor pide explícitamente feedback sobre ajustes de muestreo, por lo que el modelo también encaja en flujos de trabajo de evaluación comparativa de configuraciones de decodificación.
+- Roleplay multi-personaje en SillyTavern: el modelo esta calibrado con temperatura 1.0, top-k 64, top-p 0.95 y repetition penalty 1.05-1.1, y su principal mejora frente a v1 es mantener quien habla y a quien se dirige en escenas con varios personajes.
+- Escritura narrativa asistida: util para generar dialogos y descripciones con voz de personaje diferenciada, gracias al entrenamiento de estilo sobre StyleTune-V2.
+- Simulacion de entrevistas o interrogatorios: el modo thinking permite al modelo razonar sobre motivaciones del personaje antes de responder, manteniendo consistencia psicologica a lo largo de la sesion.
+- Prototipado de agentes conversacionales con personalidad: la licencia Apache 2.0 y el formato safetensors permiten desplegarlo en infraestructura propia sin restricciones de uso comercial derivadas de la licencia.
+- Investigacion sobre merges y task arithmetic: el modelo sirve como caso de estudio reproducible, con metricas publicadas de norma de Frobenius y rotacion por fila para validar tecnicas de composicion de pesos.
+- Generacion de contenido creativo sin filtros: para proyectos que requieren narrativa adulta o temas que los modelos alineados rechazan, con la advertencia de que la responsabilidad legal y etica recae en el desplegador.
+- Fine-tuning posterior sobre dominios concretos: al conservar intactos router y expertos, es una base estable para LoRAs adicionales de estilo o idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica estándar, y las búsquedas web realizadas no han devuelto resultados relevantes sobre el modelo. Los únicos datos cuantitativos publicados son las métricas internas del merge (normas de Frobenius y rotaciones por fila de las matrices Q/K), que miden la magnitud de la edición, no la calidad del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas internas del merge (normas de Frobenius del task vector y rotaciones por fila en grados), no evaluaciones de calidad tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del recuento de parámetros publicado, no mediciones del autor:
-
-- Pesos en bf16/fp16: aproximadamente 53 GB (26,54 mil millones de parámetros × 2 bytes), coherente con el tamaño del repositorio (53,1 GB).
-- VRAM mínima para inferencia en bf16: en torno a 56-64 GB contando caché KV y overhead. Requiere una A100 de 80 GB, una H100 de 80 GB o varias GPU con tensor parallelism.
-- Cuantización de 8 bits: aproximadamente 27-28 GB de pesos, por lo que no cabe en una RTX 4090 de 24 GB y sí en una A6000 de 48 GB o en dos GPU de 24 GB.
-- Cuantización de 4 bits: aproximadamente 14-16 GB de pesos, lo que permite ejecutarlo en una RTX 4090, RTX 3090 o similar de 24 GB con margen para contexto, y en tarjetas de 16 GB con contexto reducido.
-- El coste de cómputo por token es el de un modelo de unos 4.000 millones de parámetros activos, pero el consumo de memoria es el de los 26,54 mil millones completos. Esto hace que un MoE de este tipo sea especialmente adecuado para despliegue con offloading parcial de expertos a CPU.
-- Opciones de despliegue documentadas en la ficha: KoboldCPP con pesos GGUF (incluye instrucciones para habilitar el modo razonamiento) y SillyTavern como front-end con plantilla específica. llama.cpp y LM Studio son compatibles con GGUF de la familia Gemma, aunque el autor no los menciona. El soporte en vLLM, TGI o Ollama no está confirmado en la información disponible.
-- Latencia y throughput: no disponibles. El autor no publica mediciones de tokens por segundo ni de latencia por petición.
+- VRAM estimada para inferencia en BF16: aproximadamente 53 GB de pesos, por lo que requiere al menos 60-64 GB de VRAM considerando cache KV y overhead.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 27-30 GB; en 4 bits, alrededor de 14-16 GB (estimaciones por tamano, no confirmadas por el autor).
+- GPU recomendadas para BF16: A100 80 GB, H100 80 GB, o dos RTX 4090/3090 en paralelo.
+- Cabe en GPU de consumo en cuantizaciones bajas: una RTX 4090 de 24 GB o una RTX 3090 de 24 GB pueden ejecutar versiones GGUF de 4-5 bits.
+- Opciones de despliegue: llama.cpp y KoboldCPP (el autor documenta explicitamente la configuracion para KoboldCPP con SillyTavern), ademas de vLLM o TGI para servir los pesos safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La información disponible no incluye benchmarks de ninguno de los modelos de la comparativa, por lo que las celdas de rendimiento quedan como no disponibles. La comparación se limita a linaje, tipo de artefacto y licencia.
-
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Activos | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Boulesis-v2.1-26B-A4B | Merge (QK task arithmetic + LoRA fusionado) | 26,54 mil millones totales, ~4 mil millones activos | no disponible | gemma | no disponible |
-| Gryphe/Gemma-4-26B-A4B-StyleTune-V2 | Fine-tune de estilo | 26B-A4B (misma base) | no disponible | gemma | no disponible |
-| Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2 | Fine-tune orientado a razonamiento; donante de las matrices Q/K | 26B-A4B (misma base) | no disponible | gemma | no disponible |
-| coder3101/gemma-4-26B-A4B-it-heretic | Fine-tune abliterated; cuerpo base del merge | 26B-A4B (misma base) | no disponible | gemma | no disponible |
+| Boulesis-v2.1-26B-A4B | 26,5B | ~4B | no disponible | Apache 2.0 | Roleplay sin censura, MoE |
+| Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2 | 26B | ~4B | no disponible | no disponible | Razonamiento y rol, donante QK |
+| Gryphe/Gemma-4-26B-A4B-StyleTune-V2 | 26B | ~4B | no disponible | no disponible | Estilo de prosa |
+| coder3101/gemma-4-26B-A4B-it-heretic | 26B | ~4B | no disponible | no disponible | Base abliterada sin censura |
 
-Frente a alternativas de roleplay de otros linajes, la información disponible no permite establecer una comparación con datos verificables.
+Los tres modelos de comparacion son los progenitores directos del merge, por lo que comparten arquitectura y tamano. Boulesis se diferencia por combinar las tres senales (razonamiento, estilo y ausencia de censura) en un unico checkpoint con licencia Apache 2.0 explicita.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated ("heretic", "uncensored"): las capas de rechazo han sido eliminadas del cuerpo base. Puede generar contenido violento, sexual o dañino sin filtros, lo que exige moderación externa si se expone a usuarios finales.
-- Es un merge experimental: el propio autor indica que solo lo prueba con sus propias tarjetas de personaje y que su cobertura es estrecha. La v1 recibió quejas sobre la lógica de escena en sesiones largas, y v2.1 es un intento de corregirlo sin garantía de resolución completa.
-- Riesgo de alucinación no cuantificado: no hay benchmarks ni evaluaciones de fidelidad factual en la información disponible.
-- Idioma: solo inglés declarado. El LoRA fusionado se entrenó únicamente con datos en inglés, por lo que el rendimiento en castellano u otros idiomas no está documentado y previsiblemente degradado respecto al del modelo base.
-- Longitud de contexto no documentada: se desconoce la ventana efectiva del modelo y si el merge afecta a su comportamiento en los extremos del contexto.
-- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use y a la política de uso prohibido de Google, que incluye restricciones específicas. No es una licencia permisiva tipo Apache 2.0 y requiere revisión legal antes de integraciones comerciales.
-- No se documenta soporte de tool calling, function calling ni uso agéntico, por lo que no es adecuado para pipelines que dependan de estas capacidades sin validación previa.
-- Requiere configuración manual para que el modo razonamiento funcione en KoboldCPP y una plantilla concreta en SillyTavern; sin ella, las etiquetas de pensamiento pueden no activarse.
-- Número de descargas muy bajo (148) y 13 likes: la validación por parte de la comunidad es mínima, lo que limita la evidencia disponible sobre su comportamiento en producción.
-- El repositorio ocupa 53,1 GB, lo que encarece el almacenamiento y la transferencia si se despliega en varias instancias.
+- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente sea degradado.
+- Es un merge experimental: el propio autor reconoce que su cobertura de pruebas es estrecha y se limita a sus propias character cards.
+- Riesgo de alucinacion en hechos de lore no presentes en la ficha de personaje; el modelo prioriza coherencia narrativa sobre veracidad factual.
+- Ausencia de alineamiento de seguridad (cuerpo heretic/abliterado): puede generar contenido adulto, violento o sensible sin filtros. El despliegue en produccion exige moderacion externa.
+- No hay datos publicados de benchmarks, por lo que la calidad relativa frente a otros modelos de rol no esta cuantificada.
+- La longitud de contexto no esta documentada; asumir la del Gemma 4 base sin confirmacion es arriesgado para aplicaciones que dependan de ventanas muy largas.
+- Aunque la licencia es Apache 2.0, las condiciones de los modelos base (Gemma) pueden imponer restricciones adicionales que conviene verificar antes de un uso comercial.
+- El modo thinking requiere configuracion manual de plantilla en herramientas como SillyTavern y KoboldCPP; sin ella, el razonamiento no se activa correctamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SubMaroon/Boulesis-v2.1-26B-A4B
-- Modelo base (abliterated): https://huggingface.co/coder3101/gemma-4-26B-A4B-it-heretic
+- Modelo base (cuerpo abliterado): https://huggingface.co/coder3101/gemma-4-26B-A4B-it-heretic
 - Modelo base (estilo): https://huggingface.co/Gryphe/Gemma-4-26B-A4B-StyleTune-V2
 - Modelo base (razonamiento, donante QK): https://huggingface.co/Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2
-- Hilo de Reddit con ajustes de muestreo citado por el autor: https://www.reddit.com/r/SillyTavernAI/comments/1w9abpf/comment/p8b064y/
-- Perfiles de créditos mencionados en la model card: https://huggingface.co/Naphula, https://huggingface.co/redaihf, https://huggingface.co/Vortex5
-
-Nota: las búsquedas web realizadas no han devuelto resultados relevantes sobre este modelo; los únicos enlaces verificables son los anteriores, extraídos de la propia model card. No se han localizado papers, blogs técnicos ni demos adicionales.
+- Pagina de donaciones del autor: https://boosty.to/submaroon/donate
+- Perfil de Naphula (creditos): https://huggingface.co/Naphula
+- Perfil de redaihf (creditos): https://huggingface.co/redaihf
+- Perfil de Vortex5 (creditos): https://huggingface.co/Vortex5
+- Hilo de ajustes de sampling en Reddit: https://www.reddit.com/r/SillyTavernAI/comments/1w9abpf/comment/p8b064y/

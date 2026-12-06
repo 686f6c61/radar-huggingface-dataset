@@ -2,77 +2,73 @@
 
 ## Resumen
 
-Underdog Bark 3.0 es un modelo de reconocimiento automático del habla (ASR) en inglés de 0,6 B de parámetros, publicado por ConwayResearch como un *finetune* de nvidia/parakeet-tdt-0.6b-v3. Su particularidad no es tanto la arquitectura como el empaquetado: los pesos se distribuyen en un único fichero `model.bark` de 163 MB con cuantización de baja precisión, pensado para ejecutarse en dispositivo (Apple Silicon vía MLX, CUDA o CPU) sin depender de Python en el caso del runtime nativo en Swift de Underdog.
+Underdog Bark 3.0 es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por ConwayResearch, afinado a partir de nvidia/parakeet-tdt-0.6b-v3. Su propuesta central es la eficiencia extrema: con 0,6 mil millones de parámetros y un archivo de pesos de 163 MB, alcanza un error de palabra (WER) medio del 4,94 % sobre los siete conjuntos ingleses del Open ASR Leaderboard, situándose en la frontera de precisión para su tamaño.
 
-El modelo declara un WER medio del 4,94 % sobre los siete conjuntos ingleses del Open ASR Leaderboard, lo que según el autor lo sitúa en la frontera de precisión por tamaño: supera a Phonon-2 (5,21 % con un tamaño casi idéntico), roza a Parakeet TDT 0.6B v3 (4,941 % con 2,5 GB) y supera a Whisper large-v3 (6,04 % con 9,3 GB) con una descarga 57 veces menor. Destaca especialmente en habla real con disfluencias (7,82 % en AMI, 3,15 % en DisfluencySpeech), donde transcribe literalmente lo dicho, incluidos muletillas.
+El modelo se distribuye en un formato propietario compacto (`model.bark`) que se descomprime en memoria y se ejecuta mediante un runtime nativo en Swift sobre MLX en Apple Silicon, sin necesidad de Python en producción. Los pesos descomprimidos son idénticos bit a bit a los que produce el cargador de referencia, lo que permite reproducir exactamente las métricas publicadas.
 
-Es relevante ahora porque demuestra que un modelo ASR de 163 MB puede competir con sistemas dos o tres órdenes de magnitud más grandes en WER, lo que habilita dictado, subtitulado y transcripción de reuniones totalmente locales en hardware de consumo. La contrapartida es un alcance limitado: solo inglés, sin datos publicados de puntuación, diarización ni marcas temporales, y unos benchmarks que aún no están verificados en el leaderboard oficial.
+Su relevancia actual radica en que iguala o supera a modelos mucho mayores —Parakeet TDT 0.6B v3 (2,5 GB), Whisper large-v3 (9,3 GB) o Voxtral Small 24B (97 GB)— con una huella de descarga decenas o cientos de veces menor, lo que lo hace apto para dictado y transcripción en dispositivo. La licencia es no comercial (CC BY-NC 4.0).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de nvidia/parakeet-tdt-0.6b-v3 (familia Parakeet, transducer TDT); la model card no detalla la topología interna |
-| Parámetros totales | 0,6 B (600 M) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible; es un modelo de audio y no se especifica la duración máxima de audio por inferencia |
-| Tipos de cuantización | Pesos de baja precisión (*low-bit*) empaquetados en `model.bark`; el esquema exacto no se documenta (163 MB para 0,6 B parámetros ≈ 2,2 bits por parámetro) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | `model.bark` (contenedor propio, desempaquetado exacto vía `bark_loader.py`), pesos MLX en `mlx/`; el repo incluye además la etiqueta `coreml` |
+| Arquitectura | Transformer ASR con decodificacion TDT (Token-and-Duration Transducer), heredada de nvidia/parakeet-tdt-0.6b-v3 |
+| Parametros totales | 0,6 mil millones (0.6B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no especificada en la informacion) |
+| Tipos de cuantizacion | Pesos de baja precision ("low-bit") empaquetados en formato `model.bark`; no se detallan esquemas GGUF/AWQ/GPTQ |
+| Idiomas soportados | Ingles (en) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | `model.bark` (contenedor propietario comprimido) y carpeta MLX (`mlx/`) |
+| Tamano de pesos | 163 MB |
+| Tamano del repo | 0,6 GB |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | nvidia/parakeet-tdt-0.6b-v3 (fine-tune) |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el proceso de entrenamiento ni la composición del dataset. Lo único verificable es la relación con el modelo base: se trata de un *finetune* de nvidia/parakeet-tdt-0.6b-v3, un modelo de la familia Parakeet basado en transducer TDT (*token-and-duration transducer*), lo que implica una decodificación conjunta de tokens y duraciones en lugar de un CTC o un encoder-decoder autoregresivo puro. No se especifican número de tokens de entrenamiento, composición del corpus, ni si hubo etapas de ajuste con RLHF/DPO (poco habituales en ASR).
+El modelo parte de NVIDIA Parakeet TDT 0.6B v3, un transducer TDT (Token-and-Duration Transducer) que combina un encoder acústico con un decodificador que predice conjuntamente tokens y duraciones, lo que acelera la decodificación frente a CTC o attention encoder-decoder clásicos. Sobre esa base, ConwayResearch aplica un afinado y una compresión de pesos de baja precisión que reduce el artefacto a 163 MB manteniendo una precisión casi idéntica a la del modelo original (4,937 % frente a 4,941 % en la media de tres decimales).
 
-La innovación técnica destacable está en el empaquetado y el runtime, no en el modelo: los pesos se comprimen a un fichero de 163 MB que un runtime nativo en Swift (Underdog) desempaqueta en memoria en unos 2 segundos en Apple Silicon, garantizando que los pesos cargados son bit-idénticos a los que produce `bark_loader.py`. Underdog verifica tamaño y SHA-256 de `model.bark` y `mlx/config.json` contra valores fijados, y la inferencia se ejecuta sobre MLX. El audio nunca sale del dispositivo. En el pipeline de referencia, `transcribe` antepone 0,25 s de silencio a la señal antes de procesarla.
+La innovación destacable no está tanto en el entrenamiento como en el empaquetado y el runtime: el archivo `model.bark` se descomprime en memoria en unos 2 segundos en Apple Silicon y los pesos resultantes son bit-idénticos a los del cargador Python de referencia (`bark_loader.py`). El modelo está pensado para ejecutarse sobre MLX con `mlx-audio` en macOS, y también admite ejecución en CPU y CUDA vía el cargador Python. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés con un WER medio declarado del 4,94 % en los siete conjuntos del Open ASR Leaderboard.
-- Transcripción literal de habla espontánea: conserva muletillas, reinicios y repeticiones (3,15 % de WER en DisfluencySpeech con las muletillas contadas).
-- Buen rendimiento en habla de reuniones (7,82 % en AMI) y en discurso parlamentario (2,05 % en VoxPopuli).
-- Ejecución en dispositivo: MLX en Apple Silicon, CUDA, CPU y MPS mediante `bark_loader.py`.
-- Runtime nativo sin Python (Swift + MLX) con desempaquetado verificado por SHA-256.
-- Compatible con endpoints (`endpoints_compatible` en los tags del repo).
-- No se documentan capacidad multilingüe, tool calling, salida con puntuación/mayúsculas, marcas temporales por palabra ni diarización de hablantes.
-- Variante específica para dictado con limpieza de muletillas: Underdog Bark 3.0 Clean (modelo separado).
+- Transcripción de voz a texto en inglés con puntuación y transcripción literal (incluye muletillas como "um" y "uh", reinicios y repeticiones).
+- Reconocimiento robusto en habla espontánea y conversacional: 7,82 % de WER en AMI (reuniones) y 2,05 % en VoxPopuli (discurso parlamentario).
+- Manejo de habla disfluente: 3,15 % de WER en DisfluencySpeech con transcripciones verbatim.
+- Ejecución en dispositivo sin que el audio salga del equipo (privacidad por diseño en el runtime Underdog).
+- Inferencia en Apple Silicon vía MLX (unos 41x tiempo real en un M2) y en CPU/CUDA mediante el cargador Python.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No tiene capacidades multimodales más allá del audio de entrada ni modo de razonamiento extendido.
+- Sin soporte multilingüe: únicamente inglés.
 
 ## Casos de uso
 
-- **Dictado local en portátiles Apple Silicon**: con `mlx-audio` el modelo transcribe un minuto de audio en aproximadamente 1,5 s (41x tiempo real) en un M2, y los pesos ocupan 163 MB en disco, por lo que se puede embeber en una app de escritura sin servicio externo ni envío de audio a la nube.
-- **Transcripción de reuniones y notas de voz**: el 7,82 % de WER en AMI indica que el modelo está ajustado para conversación grabada; encaja en herramientas internas que generen actas a partir de audio de sala o de videollamada.
-- **Análisis de centros de llamadas**: el WER de 7,05 % en Earnings-22 (audio telefónico de presentaciones financieras) lo hace viable para indexar y buscar llamadas, con la salvedad de que no ofrece marcas temporales ni separación de hablantes.
-- **Subtitulado y postproducción de vídeo en inglés**: 1,89 % en LibriSpeech clean y 4,08 % en other permiten generar subtítulos automáticos de material locutado con corrección manual mínima, integrándolo en un pipeline ffmpeg → WAV → `bark_loader.py`.
-- **Investigación sobre habla disfluente**: al transcribir literalmente con muletillas (3,15 % en DisfluencySpeech), es adecuado para corpus de lingüística conversacional donde se necesita la forma verbalizada y no una versión normalizada; para lo contrario existe Bark 3.0 Clean.
-- **Archivo periodístico y parlamentario**: 2,05 % en VoxPopuli lo sitúa como opción para transcribir sesiones y hemeroteca en inglés sin coste por minuto de API.
-- **Accesibilidad y entrada por voz en aplicaciones de escritorio**: el binario de 163 MB y la ejecución en CPU/MPS permiten embeber ASR en herramientas de accesibilidad que deben funcionar sin conexión.
-- **Procesamiento por lotes de bajo coste**: al necesitar mucha menos memoria que Parakeet TDT 0.6B v3 (2,5 GB de pesos) o Whisper large-v3 (9,3 GB), permite mayor densidad de workers por GPU en tareas de transcripción masiva.
+- Dictado en dispositivo en macOS: el runtime nativo en Swift sobre MLX transcribe audio localmente sin enviar datos a la nube, adecuado para aplicaciones de escritura por voz con requisitos de privacidad.
+- Transcripción de reuniones: con 7,82 % de WER en AMI y capacidad de mantener las muletillas, sirve para actas literales de sesiones de trabajo donde se necesita fidelidad al original.
+- Subtitulado y transcripción de audio largo en local: a 41x tiempo real en un M2, una hora de audio se procesa en torno a 1,5 minutos, viable para pipelines batch en portátiles.
+- Aplicaciones de accesibilidad: conversión de voz a texto en tiempo real para personas con movilidad reducida, con la ventaja de que el modelo cabe en 163 MB y no requiere GPU dedicada.
+- Análisis de llamadas y atención al cliente: transcripción de grabaciones telefónicas o de soporte para su posterior procesamiento de NLP, con coste de infraestructura mínimo.
+- Investigación en ASR eficiente: punto de referencia para estudiar compresión de pesos de baja precisión y despliegue en Apple Silicon, dado que los pesos descomprimidos son reproducibles bit a bit.
+- Transcripción de discurso parlamentario y material radiofónico: el 2,05 % de WER en VoxPopuli lo hace apto para archivos de audio institucional con habla formal.
 
 ## Benchmarks y rendimiento
 
-Word error rate (%) sobre los siete conjuntos ingleses del Open ASR Leaderboard (versiones limpias de AMI, Earnings-22, GigaSpeech y VoxPopuli). Menor es mejor. Las filas marcadas con † son las publicadas por el leaderboard a 9 de octubre de 2026; las filas Bark usan su código de puntuación pero aún no están en el leaderboard.
+WER (%) sobre los siete conjuntos ingleses del Open ASR Leaderboard (menor es mejor). Filas de Bark calculadas con el código de puntuación del leaderboard.
 
 | Modelo | Descarga | LS clean | LS other | AMI | Earnings-22 | GigaSpeech | SPGISpeech | VoxPopuli | Media |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | Bark 3.0 Pro | 1.254 MB | 1,38 | 3,11 | 7,16 | 5,65 | 7,46 | 3,54 | 1,70 | 4,29 |
 | Bark 3.0 Plus | 180 MB | 1,71 | 3,82 | 7,76 | 6,70 | 7,77 | 3,64 | 1,92 | 4,76 |
 | **Bark 3.0** | **163 MB** | 1,89 | 4,08 | 7,82 | 7,05 | 7,95 | 3,72 | 2,05 | **4,94** |
-| Phonon-2† | 164 MB | 1,73 | 3,92 | 9,32 | 6,96 | 8,35 | 3,70 | 2,46 | 5,21 |
-| Hojo-ASR-V1† | 11.957 MB | 1,30 | 3,24 | 7,54 | 6,97 | 6,14 | 1,74 | 3,11 | 4,29 |
-| Qwen3-ASR-1.7B† | 4.699 MB | 1,26 | 2,94 | 8,31 | 5,84 | 7,22 | 2,57 | 2,85 | 4,43 |
-| higgs-audio-v3-stt† | 5.351 MB | 1,08 | 2,61 | 7,19 | 7,04 | 7,45 | 2,07 | 3,73 | 4,45 |
-| Canary-Qwen 2.5B† | 5.119 MB | 1,23 | 2,63 | 7,91 | 6,41 | 7,80 | 1,70 | 4,14 | 4,55 |
-| Granite Speech 4.1 2B† | 4.832 MB | 1,03 | 2,19 | 7,06 | 6,69 | 8,18 | 3,47 | 4,18 | 4,69 |
-| Cohere Transcribe† | 4.132 MB | 0,97 | 2,05 | 7,02 | 7,88 | 7,88 | 2,74 | 5,38 | 4,85 |
-| Granite Speech 5.0 470M (NC)† | 946 MB | 1,45 | 2,67 | 7,31 | 8,23 | 8,37 | 1,75 | 4,67 | 4,92 |
-| Parakeet TDT 0.6B v3† | 2.508 MB | 1,52 | 3,13 | 9,42 | 5,85 | 7,99 | 3,63 | 3,05 | 4,94 |
-| Granite Speech 5.0 470M† | 946 MB | 1,48 | 2,71 | 7,71 | 6,75 | 8,74 | 3,22 | 4,90 | 5,07 |
-| Qwen3-ASR-0.6B† | 1.876 MB | 1,70 | 4,01 | 9,33 | 7,83 | 7,62 | 2,74 | 2,90 | 5,16 |
-| Whisper large-v3† | 9.261 MB | 1,56 | 3,52 | 13,63 | 7,99 | 8,35 | 2,71 | 4,53 | 6,04 |
-| Whisper large-v3-turbo† | 1.618 MB | 2,13 | 3,71 | 13,88 | 8,09 | 8,47 | 2,79 | 7,02 | 6,58 |
+| Phonon-2 | 164 MB | 1,73 | 3,92 | 9,32 | 6,96 | 8,35 | 3,70 | 2,46 | 5,21 |
+| Parakeet TDT 0.6B v3 | 2.508 MB | 1,52 | 3,13 | 9,42 | 5,85 | 7,99 | 3,63 | 3,05 | 4,94 |
+| Qwen3-ASR-0.6B | 1.876 MB | 1,70 | 4,01 | 9,33 | 7,83 | 7,62 | 2,74 | 2,90 | 5,16 |
+| Whisper large-v3 | 9.261 MB | 1,56 | 3,52 | 13,63 | 7,99 | 8,35 | 2,71 | 4,53 | 6,04 |
+| Whisper large-v3-turbo | 1.618 MB | 2,13 | 3,71 | 13,88 | 8,09 | 8,47 | 2,79 | 7,02 | 6,58 |
 
-Habla disfluente (DisfluencySpeech, 250 clips de conversación no guionizada, transcripción literal con muletillas contadas):
+Habla disfluente (DisfluencySpeech, 250 clips, WER %):
 
 | Modelo | WER (%) |
 |---|--:|
@@ -81,48 +77,45 @@ Habla disfluente (DisfluencySpeech, 250 clips de conversación no guionizada, tr
 | Bark 3.0 Plus | 3,21 |
 | Phonon-2 | 3,39 |
 
-Nota del autor: con tres decimales y la media propia del leaderboard, Bark 3.0 Pro promedia 4,286 frente a 4,291 de Hojo-ASR-V1; Bark 3.0 queda en 4,937 frente a 4,941 de Parakeet TDT 0.6B v3. Ninguno de estos resultados ha sido verificado de forma independiente.
+Rendimiento de inferencia: aproximadamente 1,5 segundos por minuto de audio en un Apple M2 (41x tiempo real) con `mlx-audio`.
 
 ## Requisitos de hardware
 
-- **Descarga en disco**: 163 MB (`model.bark`), más el código de carga (`bark_loader.py`, `bark_mlx.py`, `mlx/*`).
-- **Memoria en inferencia**: no disponible de forma explícita. Como referencia, un modelo denso de 0,6 B en fp16 requiere del orden de 1,2 GB de pesos; el desempaquetado en MLX se cachea en disco tras la primera ejecución.
-- **Apple Silicon**: soporte nativo vía MLX (`mlx==0.32.2`, `mlx-audio==0.5.3`); el desempaquetado tarda unos 2 s en Apple Silicon. Probado en un M2 con 41x tiempo real (un minuto de audio en ~1,5 s).
-- **GPU NVIDIA**: soportado mediante `bark_loader.py` con `device="cuda"`; no se publican cifras de throughput en GPU.
-- **CPU y MPS**: soportados por el loader (`"cpu"`, `"mps"`); no se publican latencias.
-- **Cabe en GPU de consumo**: sí, por tamaño (163 MB de pesos). Cualquier GPU con unos pocos GB de VRAM libre debería poder ejecutarlo; no hay requisitos oficiales publicados.
-- **Opciones de despliegue**: `bark_loader.py` (PyTorch/Transformers 5.19.0), `bark_mlx.py` (MLX en Apple Silicon), runtime nativo Underdog en Swift, y endpoints compatibles. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son runtimes orientados a LLM de texto).
-- **Latencia**: 41x tiempo real en M2 con `mlx-audio`; añade 0,25 s de silencio al inicio del audio.
+- VRAM estimada: muy baja; el artefacto pesa 163 MB y los pesos descomprimidos caben holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con soporte CUDA para el cargador Python; en Apple Silicon se ejecuta sobre MLX (M1, M2, M3 y posteriores).
+- Cabe en GPU de consumo: sí, en cualquier modelo con al menos 1-2 GB de memoria libre; también funciona en CPU.
+- Opciones de despliegue: runtime nativo Underdog (Swift + MLX), `bark_mlx.py` con `mlx-audio` en macOS, y `bark_loader.py` con `transformers`, `torch` y `constriction` en CPU/CUDA. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 41x tiempo real en Apple M2; descompresión del archivo en unos 2 segundos en Apple Silicon.
+- Dependencias fijadas: `transformers==5.19.0`, `torch==2.8.0`, `mlx==0.32.2`, `mlx-audio==0.5.3`, `constriction==0.5.0`, `numpy==2.4.6`, `soundfile==0.14.0`, `soxr==1.1.0`, `librosa==0.11.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Descarga | WER medio (7 sets) | Idiomas | Licencia |
+| Modelo | Parametros | Descarga | WER medio | Idiomas | Licencia |
 |---|---|--:|--:|---|---|
-| Underdog Bark 3.0 | 0,6 B | 163 MB | 4,94 | en | CC-BY-4.0 |
-| Bark 3.0 Plus (mismo autor) | no disponible | 180 MB | 4,76 | en | no disponible |
-| Parakeet TDT 0.6B v3 (modelo base) | 0,6 B | 2.508 MB | 4,94 | no disponible en la información | no disponible en la información |
-| Phonon-2 | no disponible | 164 MB | 5,21 | no disponible | no disponible |
-| Qwen3-ASR-0.6B | 0,6 B | 1.876 MB | 5,16 | no disponible | no disponible |
-| Whisper large-v3 | no disponible | 9.261 MB | 6,04 | no disponible | no disponible |
+| Underdog Bark 3.0 | 0,6B | 163 MB | 4,94 % | Ingles | CC BY-NC 4.0 |
+| Phonon-2 | no disponible | 164 MB | 5,21 % | no disponible | no disponible |
+| Parakeet TDT 0.6B v3 | 0,6B | 2.508 MB | 4,94 % | no disponible | no disponible |
+| Qwen3-ASR-0.6B | 0,6B | 1.876 MB | 5,16 % | no disponible | no disponible |
+| Whisper large-v3 | 1,55B | 9.261 MB | 6,04 % | Multilingue | MIT (modelo original) |
+
+Frente a Phonon-2, Bark 3.0 ofrece prácticamente el mismo tamaño con 0,27 puntos menos de WER. Frente a su modelo base Parakeet TDT 0.6B v3, iguala la precisión con una decimoquinta parte de la descarga. Frente a Whisper large-v3, mejora 1,1 puntos de WER con un archivo 57 veces menor, aunque pierde el soporte multilingüe.
 
 ## Limitaciones y advertencias
 
-- **Solo inglés**: el campo `language` del repo es únicamente `en`; no hay soporte multilingüe declarado.
-- **Salida literal con muletillas**: el modelo transcribe lo que se dice, incluidos "um" y "uh". Para dictado limpio hay que usar la variante Bark 3.0 Clean o postprocesar.
-- **Benchmarks autopublicados**: las filas Bark usan el código de puntuación del Open ASR Leaderboard, pero no están en el leaderboard; no hay verificación independiente. El margen frente a Parakeet TDT 0.6B v3 es de 0,004 puntos, dentro del ruido.
-- **Rendimiento desigual por dominio**: el punto débil declarado es AMI (7,82 %), muy por encima de sus cifras en LibriSpeech o VoxPopuli; en audio de reuniones con solapamientos y micrófonos lejanos el margen frente a modelos grandes se reduce.
-- **Riesgo de alucinación**: no se documenta comportamiento ante silencios largos, ruido o música; los modelos transducer pueden emitir texto espurio en segmentos no vocales. No hay datos publicados al respecto.
-- **Funcionalidades ausentes**: no se documentan marcas temporales, diarización, puntuación, capitalización ni detección de idioma.
-- **Licencia CC-BY-4.0**: permite uso comercial, pero exige atribución a ConwayResearch y mantiene las condiciones de la licencia del modelo base (nvidia/parakeet-tdt-0.6b-v3), cuyos términos no se detallan en la información disponible; conviene revisarlos antes de desplegar.
-- **Madurez del ecosistema**: 12 descargas y 14 likes en el momento de la consulta, repo creado en octubre de 2026. Depende de versiones muy concretas (`transformers==5.19.0`, `torch==2.8.0`, `numpy==2.4.6`, `mlx==0.32.2`), lo que puede generar conflictos de dependencias en entornos existentes.
-- **Runtime propietario para el mejor rendimiento**: las cifras de 41x tiempo real se refieren a MLX en Apple Silicon; en CUDA o CPU no hay cifras publicadas.
-- **Sesgos**: no se publica ninguna evaluación de sesgos por acento, género, edad o variedad dialectal; los siete sets del leaderboard son mayoritariamente inglés estadounidense y británico estándar.
+- Solo inglés: no admite otros idiomas, lo que descarta su uso en productos multilingües sin un modelo adicional.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin acuerdo con el autor.
+- Formato propietario `model.bark`: requiere el cargador o runtime de ConwayResearch; no hay pesos en safetensors ni GGUF estándar, lo que limita la portabilidad a ecosistemas como llama.cpp u Ollama.
+- Transcripción literal: incluye muletillas y reinicios; para dictado limpio hay que usar la variante Underdog Bark 3.0 Clean.
+- Riesgo de alucinación en audio ruidoso o con acentos no representados en el entrenamiento; no se documentan sesgos específicos en la información disponible.
+- No se especifican la ventana máxima de audio ni el comportamiento con entradas muy largas.
+- Dependencias de versión fijadas (transformers 5.19.0, torch 2.8.0) que pueden entrar en conflicto con entornos existentes.
+- El runtime nativo de producción es específico de Apple Silicon; en otras plataformas hay que usar el cargador Python.
+- Los resultados de Bark no están aún publicados en el Open ASR Leaderboard, aunque se calculan con su código de puntuación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Bark-3.0
-- Variante para dictado limpio: https://huggingface.co/ConwayResearch/Underdog-Bark-3.0-Clean
-- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Variante limpia: https://huggingface.co/ConwayResearch/Underdog-Bark-3.0-Clean
 - Runtime Underdog: https://underdog.ai
-- Open ASR Leaderboard (referencia de los benchmarks citados): no disponible en la información proporcionada.
-- El resto de la búsqueda web no devolvió enlaces relevantes sobre el modelo.
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Open ASR Leaderboard: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard

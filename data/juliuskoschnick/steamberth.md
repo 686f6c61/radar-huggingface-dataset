@@ -2,97 +2,101 @@
 
 ## Resumen
 
-SteamBERTh es un modelo de embeddings de frases (sentence-embeddings) especializado en textos cientificos y tecnicos en ingles de los siglos XVII y XVIII. Lo desarrolla Julius Koschnick y parte de MacBERTh, un BERT preentrenado sobre ingles historico (1450-1950), que se afina sobre titulos de libros impresos en Gran Bretana entre 1600 y 1800 y sobre descripciones breves de patentes inglesas. El modelo proyecta cada texto a un vector de 768 dimensiones cuya similitud coseno mide la cercania de contenido entre dos textos.
+SteamBERTh es un modelo de embeddings de frases (sentence-transformer) especializado en textos cientificos y tecnicos en ingles de los siglos XVII y XVIII. Lo desarrolla Julius Koschnick y parte de MacBERTh, un BERT preentrenado en ingles historico (1450-1950), que se afina sobre titulos de libros cientificos y tecnicos impresos en Gran Bretana entre 1600 y 1800 y sobre descripciones cortas de patentes inglesas. El objetivo es permitir comparaciones semanticas fiables en el dominio de la historia de la ciencia y la tecnologia de la epoca preindustrial y de la primera Revolucion Industrial.
 
-El problema que resuelve es concreto: los modelos entrenados con texto moderno arrastran asociaciones anacronicas (por ejemplo, no relacionan "fire engine" con una maquina de vapor, o situan conceptos como "phlogiston" lejos de la ciencia de la epoca). MacBERTh mitiga esto gracias a un corpus de preentrenamiento historico, pero los BERT base no estan entrenados para similitud de frases y presentan espacios de embeddings fuertemente anisotropicos. SteamBERTh corrige ambos problemas mediante un afinado contrastivo no supervisado sobre el dominio de interes.
+El problema que resuelve es concreto: los modelos entrenados en texto moderno arrastran asociaciones anacronicas. No capturan que un "fire engine" era una maquina de vapor, que los "philosophical instruments" eran instrumentos cientificos o que el "phlogiston" pertenecia a la ciencia de su tiempo. MacBERTh mitiga esto mediante un corpus de preentrenamiento historico (alrededor del 70 por ciento anterior a 1800), pero los BERT base no estan entrenados para similitud de frases y sus espacios de embeddings son fuertemente anisotropicos. El ajuste contrastivo sobre los textos de interes aborda ambos problemas.
 
-El modelo se desarrollo para el trabajo de Koschnick (2025), donde sustenta medidas basadas en texto de innovacion y de difusion de conocimiento entre campos, disponibles en el paquete de Python `innovfromtext`. Con 109.081.344 parametros y licencia MIT, es relevante para humanidades digitales, historia economica e historia de la ciencia que necesiten representaciones semanticas fiables sobre corpus historicos en ingles.
+El modelo tiene 109.081.344 parametros (BERT base), una longitud maxima de secuencia de 512 tokens y se distribuye en formato safetensors bajo licencia MIT. Es relevante ahora porque sirve de base para medidas textuales de innovacion y de difusion de conocimiento entre campos, implementadas en el paquete Python innovfromtext, y porque demuestra que el ajuste contrastivo domain-specific supera a los indices construidos sobre BERT moderno en la prediccion de citas de patentes historicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer), con mean pooling sobre tokens; derivado de MacBERTh |
+| Arquitectura | BERT base con mean pooling sobre tokens (sentence-transformer) |
 | Parametros totales | 109.081.344 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud maxima de secuencia en el entrenamiento) |
+| Longitud de contexto | 512 tokens (longitud maxima de secuencia en entrenamiento) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria sentence-transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder BERT con mean pooling sobre los tokens para producir una unica representacion de 768 dimensiones por texto. El modelo base es `emanjavacas/MacBERTh`, un BERT preentrenado sobre ingles historico (1450-1950) cuyo corpus es aproximadamente un 70 por ciento anterior a 1800. Sobre esa base se aplica un afinado contrastivo no supervisado con el objetivo SimCSE (Gao, Yao y Chen 2021): cada texto se empareja consigo mismo, el dropout genera dos vistas distintas y los demas textos del lote actuan como negativos, con perdida de ranking con multiples negativos y escala 15.
+La arquitectura es un transformer BERT base (encoder) con mean pooling sobre los tokens para producir el embedding de frase. Se inicializa desde emanjavacas/MacBERTh, un BERT preentrenado en ingles historico (1450-1950) cuyo corpus es aproximadamente un 70 por ciento anterior a 1800. Sobre esa base se aplica un afinado contrastivo no supervisado con el objetivo SimCSE (Gao, Yao y Chen 2021): cada texto se empareja consigo mismo, el dropout genera dos vistas distintas y los demas textos del lote actuan como negativos con multiple negatives ranking loss y escala 15.
 
-Los datos de entrenamiento son 21.760 textos: todos los titulos del English Short Title Catalogue (ESTC) en las areas de fisica aplicada, astronomia, quimica, matematicas, instrucciones tecnicas de oficios y agricultura, navegacion e instrumentos cientificos, junto con las descripciones breves de patentes inglesas de Woodcroft (1854), descartando las descripciones de patentes con menos de tres palabras. Los hiperparametros son 2 epocas, tamano de lote 32, tasa de aprendizaje 2e-5, weight decay 0,01, calentamiento lineal durante el primer 10 por ciento de los pasos y longitud maxima de secuencia de 512. Para reproducibilidad se fijaron semillas (42), kernels CUDA deterministas y se registraron las versiones de software (sentence-transformers 3.2.1, transformers 4.44.2, torch 2.2.1).
+Los datos de entrenamiento son 21.760 textos: todos los titulos del English Short Title Catalogue (ESTC) en fisica aplicada, astronomia, quimica, matematicas, enciclopedias y diccionarios, instrucciones tecnicas en oficios y agricultura, navegacion e instrumentos cientificos, mas las descripciones cortas de patentes inglesas de Woodcroft (1854), descartando las de menos de tres palabras. Los hiperparametros son 2 epocas, tamano de lote 32, tasa de aprendizaje 2e-5, weight decay 0.01, calentamiento lineal durante el 10 por ciento inicial de los pasos y longitud maxima de secuencia 512. La reproducibilidad esta garantizada con semillas fijas (42), kernels CUDA deterministas y versiones registradas (sentence-transformers 3.2.1, transformers 4.44.2, torch 2.2.1).
 
 ## Capacidades
 
-- Generacion de embeddings de frases: convierte un texto en un vector de 768 dimensiones; la similitud coseno entre vectores mide la cercania de contenido.
-- Similitud semantica y busqueda por similitud sobre texto historico en ingles (aproximadamente 1600-1800).
-- Extraccion de caracteristicas (feature extraction) para tareas posteriores de clasificacion, clustering o regresion sobre corpus historicos.
-- Representacion de vocabulario cientifico y tecnico de la primera modernidad, incluyendo terminos hoy obsoletos o con significado distinto.
-- Espacio de embeddings mas isotropico que el del modelo base, con clusters mas coherentes de campos e industrias.
-- Soporte de normalizacion de embeddings (`normalize_embeddings=True`) para calcular similitudes coseno directamente como producto matricial.
-- Integracion con el paquete `innovfromtext` para calcular indices de innovacion y de difusion de conocimiento.
-- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento: es un modelo de embeddings, no generativo.
+- Generacion de embeddings de frases para similitud semantica y comparacion de textos historicos (pipeline sentence-similarity).
+- Extraccion de caracteristicas (feature-extraction) a nivel de texto completo.
+- Calculo de similitud coseno entre titulos, descripciones de patentes y otros textos cortos del dominio.
+- Agrupamiento tematico de campos cientificos e industrias con clusters mas coherentes que el modelo base.
+- Construccion de indices de innovacion y de difusion de conocimiento entre campos mediante el paquete innovfromtext.
+- Capacidad multilingue: no disponible; solo ingles.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales: espacio de embeddings mas isotropico que el BERT base, lo que mejora la separabilidad semantica en el dominio historico.
 
 ## Casos de uso
 
-- Historia economica cuantitativa: calcular indices de innovacion y de difusion de conocimiento entre campos a partir de titulos del ESTC y descripciones de patentes, usando `innovfromtext`; el modelo es adecuado porque su espacio de embeddings fue afinado precisamente sobre esos generos documentales.
-- Busqueda semantica en archivos historicos: indexar titulos de libros y patentes de los siglos XVII y XVIII y recuperar documentos por similitud de contenido, evitando los anacronismos de los modelos entrenados con texto moderno.
-- Clasificacion y agrupamiento de corpus historicos: generar embeddings de titulos o descripciones y aplicar clustering o clasificacion supervisada para identificar areas tecnicas y disciplinas cientificas de la epoca.
-- Historia de la ciencia y de la tecnologia: medir la proximidad conceptual entre terminos y textos cientificos historicos (por ejemplo, situar "phlogiston" en relacion con la quimica de su tiempo) para estudiar la evolucion de las ideas.
-- Analisis de patentes historicas: agrupar y comparar descripciones de patentes inglesas de 1600-1800 para estudiar trayectorias de invencion y spillovers tecnologicos.
-- Deduplicacion y deteccion de textos similares en colecciones digitalizadas: identificar titulos o descripciones redundantes o muy proximos dentro de un catalogo historico.
-- Enriquecimiento de metadatos en bibliotecas digitales: asignar temas o categorias a registros catalograficos historicos a partir de la similitud con textos de referencia.
+- Analisis de historia economica y de la innovacion: calcular indices de novedad y de difusion de conocimiento sobre titulos del ESTC y patentes Woodcroft para estudiar la relacion entre conocimiento proposicional y prescriptivo entre 1600 y 1800, usando innovfromtext.compute con el modelo como backend.
+- Busqueda semantica en corpus historicos: indexar titulos de libros cientificos y descripciones de patentes y recuperar documentos por similitud conceptual, resolviendo casos como "fire engine" frente a "steam engine" que los modelos modernos confunden.
+- Clasificacion y agrupamiento de campos tecnicos: agrupar patentes y titulos por area (navegacion, instrumentos, quimica) aprovechando la mayor coherencia de clusters del espacio afinado.
+- Estudios de citas de patentes: predecir citas historicas mediante el indice de innovacion basado en los embeddings, con elasticidad intraanual de 0.18 para 1720-1799 segun el paper.
+- Analisis de ediciones de libros: estimar el numero de ediciones de obras a partir del indice de innovacion, con elasticidad de 0.17 documentada.
+- Enriquecimiento de bases de datos bibliograficas: generar embeddings de titulos para deduplicacion, vinculacion y analisis exploratorio en proyectos de humanidades digitales.
+- Comparacion de terminologia cientifica entre periodos: medir el desplazamiento semantico de terminos como "phlogiston" o "philosophical instruments" respecto al vocabulario cientifico coetaneo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible en el formato habitual (MMLU, HumanEval, GSM8K, etc.). La evaluacion documentada en Koschnick (2025, apendice) es cualitativa y econometrica:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La evaluacion documentada en Koschnick (2025, apendice) es de tipo econometrico y cualitativo:
 
-| Evaluacion | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Isotropia del espacio de embeddings | mucho mayor que la del modelo base MacBERTh |
+| Isotropia del espacio de embeddings | mucho mayor que la del modelo base |
 | Coherencia de clusters de campos e industrias | mayor que la del modelo base |
-| Indice de innovacion sobre citas de patentes historicas (elasticidad intra-anual, 1720-1799) | 0,18 |
-| Indice de innovacion sobre numero de ediciones de libros | 0,17 |
-| Comparacion con indices basados en modelos BERT modernos (1720-1800) | SteamBERTh supera a los indices basados en modelos modernos |
+| Elasticidad intraanual del indice de innovacion sobre citas de patentes (1720-1799) | 0.18 |
+| Elasticidad del indice de innovacion sobre numero de ediciones de libros | 0.17 |
+| Comparacion con indices basados en BERT moderno (1720-1800) | SteamBERTh supera a los indices modernos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 109 millones de parametros; en precision fp32 ocupa aproximadamente 0,44 GB de pesos, en fp16 aproximadamente 0,22 GB y en int8 aproximadamente 0,11 GB. La VRAM total depende del tamano de lote y de la longitud de secuencia (hasta 512 tokens).
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque para este tamano las GPU de consumo son mas que suficientes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para lotes pequenos.
-- Opciones de despliegue: sentence-transformers (libreria nativa), Text Embeddings Inference (el modelo incluye la etiqueta `text-embeddings-inference` y `endpoints_compatible`), y exportacion a otros formatos mediante las herramientas habituales del ecosistema transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (109 M de parametros), alrededor de 0,25 GB en fp16 y menos de 0,15 GB en cuantizacion de 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo, pero validas para procesamiento por lotes a gran escala.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 2060, RTX 3060 y superiores; tambien funciona en CPU para volumenes moderados.
+- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (TEI), Hugging Face Inference Endpoints (el modelo es endpoints_compatible) y ONNX Runtime; no aplica llama.cpp ni Ollama en el sentido generativo, aunque puede exportarse a GGUF para embeddings.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; con lotes de 32 y secuencias de 512 tokens, un modelo BERT base suele procesar cientos de textos por segundo en GPU moderna, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SteamBERTh | 109.081.344 | 512 tokens | Ingles historico cientifico y tecnico (aprox. 1600-1800) | MIT | Hugging Face |
-| MacBERTh (modelo base) | no disponible en la informacion | no disponible en la informacion | Ingles historico (1450-1950) | MIT | Hugging Face |
-| BERT base (modelos modernos) | no disponible en la informacion | no disponible en la informacion | Ingles moderno general | no disponible en la informacion | Amplia |
+| SteamBERTh | 109 M | 512 | Ingles cientifico y tecnico 1600-1800 | MIT | Hugging Face |
+| MacBERTh (base) | 109 M | 512 | Ingles historico 1450-1950 | no disponible en la informacion | Hugging Face |
+| BERT base moderno (p. ej. all-MiniLM o similares) | variable | variable | Ingles moderno general | variable | Hugging Face |
 
-La comparacion principal es con MacBERTh, del que SteamBERTh hereda la arquitectura y el preentrenamiento historico pero al que supera en isotropia del espacio de embeddings y en coherencia de clusters. Frente a indices construidos sobre modelos BERT modernos, SteamBERTh obtiene mejores resultados en la prediccion de citas de patentes y ediciones de libros para 1720-1800. No se dispone de datos de benchmarks estandar para una comparacion cuantitativa adicional.
+Segun el paper, SteamBERTh supera a los indices construidos sobre modelos BERT modernos en la prediccion de citas de patentes para 1720-1800, y su espacio de embeddings es mas isotropico y con clusters mas coherentes que el de MacBERTh base. No se dispone de comparaciones numericas adicionales con otros sentence-transformers historicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta ajustado para textos cientificos y tecnicos en ingles de aproximadamente 1600-1800, sobre todo titulos de libros y descripciones de patentes; no se ha evaluado en otros generos, periodos ni idiomas.
-- Koschnick (2025) encuentra que los modelos modernos rinden ligeramente mejor en patentes del siglo XIX, por lo que el uso fuera de la ventana temporal objetivo puede degradar la calidad.
-- Al ser un modelo de embeddings y no generativo, no produce texto ni responde preguntas; solo representa textos como vectores.
-- La longitud de contexto esta limitada a 512 tokens, insuficiente para documentos completos de gran extension; esta pensado para titulos y descripciones breves.
-- Riesgo de sesgos derivado del corpus de entrenamiento (ESTC y patentes inglesas), que refleja la produccion editorial y tecnica de la epoca y puede infrarrepresentar determinados ambitos o regiones.
-- No se han documentado evaluaciones de robustez frente a ruido OCR, errores de transcripcion u ortografia historica irregular.
-- Licencia MIT, que permite uso comercial, pero conviene citar el trabajo de Koschnick (2025) y el de MacBERTh (Manjavacas Arevalo y Fonteyn, 2021) segun indica el autor.
+- El modelo esta afinado para textos cientificos y tecnicos en ingles de aproximadamente 1600-1800, mayoritariamente titulos de libros y descripciones de patentes; no se ha evaluado en otros generos ni periodos.
+- Koschnick (2025) encuentra que los modelos modernos rinden ligeramente mejor en patentes del siglo XIX, por lo que su uso fuera de la ventana 1600-1800 puede degradar la calidad.
+- Solo soporta ingles; no hay capacidades multilingues.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero las similitudes pueden ser poco fiables fuera del dominio entrenado.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre el ESTC y patentes britanicas, el corpus refleja la produccion editorial y tecnica britanica de la epoca.
+- Licencia MIT: permite uso comercial, pero se recomienda citar Koschnick (2025) y los trabajos de MacBERTh (Manjavacas y Fonteyn 2022; Manjavacas Arevalo y Fonteyn 2021) segun pide el proyecto MacBERTh.
+- Para produccion, conviene validar el modelo en el subdominio concreto antes de desplegarlo, dado que el rendimiento depende del genero y periodo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/juliuskoschnick/SteamBERTh
+- Paper: https://arxiv.org/abs/2512.16587
+- Paquete innovfromtext: https://github.com/juliuskoschnick/innovfromtext
 - Modelo base MacBERTh: https://huggingface.co/emanjavacas/MacBERTh
-- Paper (Koschnick, 2025): https://arxiv.org/abs/2512.16587
-- Paquete Python `innovfromtext`: https://github.com/juliuskoschnick/innovfromtext
-- Paper de MacBERTh (Manjavacas Arevalo y Fonteyn, 2021): https://aclanthology.org/2021.nlp4dh-1.4/
+- Proyecto MacBERTh: https://macberth.netlify.app/
+- Paper MacBERTh (2022): https://doi.org/10.46298/jdmdh.9152
+- Paper MacBERTh (2021): https://aclanthology.org/2021.nlp4dh-1.4/
 - Documentacion de sentence-transformers: https://www.sbert.net

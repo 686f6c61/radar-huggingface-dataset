@@ -2,94 +2,102 @@
 
 ## Resumen
 
-Intel/facial-recognition es un caso de uso publicado por Intel en Hugging Face que implementa un pipeline de deteccion y re-identificacion facial sobre OpenVINO. No se trata de un modelo unico entrenado por Intel para esta publicacion, sino de una composicion de dos modelos del Open Model Zoo: face-detection-adas-0001 (detector SSD de caras) y face-reidentification-retail-0095 (extractor de embeddings faciales de 256 dimensiones). El repositorio empaqueta scripts de descarga, ejemplos de inferencia y documentacion para desplegar el pipeline en CPU, GPU o NPU de Intel.
+Intel/facial-recognition es un caso de uso publicado por Intel dentro del catálogo de referencia para su ecosistema de inferencia en el borde (edge AI). No se trata de un modelo único entrenado de cero, sino de una composición de dos modelos del Open Model Zoo de Intel: `face-detection-adas-0001`, un detector de rostros basado en SSD optimizado para cámaras de automoción y vigilancia, y `face-reidentification-retail-0095`, una CNN compacta que proyecta cada rostro recortado a un vector de 256 dimensiones. El pipeline detecta caras en imagen o vídeo, calcula el embedding de cada una y resuelve la identidad por similitud coseno contra una galería de referencia.
 
-El objetivo es ofrecer una base reproducible para analitica de video (caso "Metro Analytics") orientada a control de acceso, identificacion de personas conocidas, busqueda forense y registro de asistencia. La comparacion entre embeddings se realiza mediante similitud coseno, con un umbral de coincidencia configurable (0.5 en el ejemplo), y la integracion con Intel DLStreamer se hace a traves de los elementos `gvadetect` y `gvaclassify`.
+El paquete está pensado para despliegues de analítica urbana y control de accesos sobre hardware Intel, con inferencia a través de OpenVINO Runtime (CPU, GPU integrada o NPU) y orquestación con DLStreamer mediante los elementos `gvadetect` y `gvaclassify`. Los pesos se distribuyen en precisión FP16 y FP32, y el repositorio incluye un script de descarga y un ejemplo en Python que ejecuta detección, extracción de embeddings, enrolamiento incremental y anotación de vídeo.
 
-Es relevante ahora porque ejemplifica el patron de despliegue de vision por computador en el edge con OpenVINO, incluyendo soporte declarado para NPU y validacion en CPU, GPU y NPU. La licencia MIT y el formato OpenVINO IR facilitan su incorporacion en productos, aunque el stack de referencia indicado en la model card es una version de desarrollo (DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0 dev), no una release estable.
+Su relevancia actual es práctica: ofrece una tubería de reconocimiento facial completa, ligera y ejecutable en equipos sin GPU dedicada, con licencia MIT y pesos listos para OpenVINO. No es un modelo generativo ni un transformer: es un pipeline de visión clásico (SSD + CNN de reidentificación) orientado a latencia baja y consumo contenido en el borde.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: SSD (face-detection-adas-0001) + CNN compacta (face-reidentification-retail-0095) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no generativo) |
-| Tipos de cuantizacion | FP32, FP16 (precisiones soportadas declaradas); el script de ejemplo descarga FP16 |
-| Idiomas soportados | en (segun metadatos del repositorio) |
+| Arquitectura | Pipeline de dos etapas: SSD (face-detection-adas-0001) + CNN de reidentificación (face-reidentification-retail-0095) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de detección 384x672 píxeles) |
+| Tipos de cuantización | FP32, FP16 |
+| Idiomas soportados | en (etiqueta declarada; la tarea es visión, no lingüística) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (.xml + .bin); modelos originales en Caffe / PyTorch del Open Model Zoo |
+| Formato de pesos | OpenVINO IR (.xml + .bin); modelos originales de Open Model Zoo en Caffe / PyTorch |
+| Motor de inferencia | OpenVINO Runtime |
+| Hardware soportado | CPU, GPU, NPU |
+| Salida de reidentificación | Embedding de 256 dimensiones |
+| Umbral de confianza en detección (ejemplo) | 0,6 |
+| Umbral de coincidencia coseno (ejemplo) | 0,5 |
+| Tamaño del repositorio | 0,0 GB (solo scripts y documentación; los pesos se descargan aparte) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline encadena un detector y un extractor de caracteristicas. face-detection-adas-0001 es un detector basado en SSD optimizado para camaras de automocion y vigilancia, con entrada de 384x672 y salida de cajas delimitadoras con puntuacion de confianza. Sobre cada recorte facial, face-reidentification-retail-0095, una CNN compacta, produce un vector de embedding de 256 dimensiones; la identidad se decide por similitud coseno entre el embedding de la cara y los embeddings de una galeria de personas enroladas.
+La primera etapa, `face-detection-adas-0001`, es un detector SSD con backbone ligero, diseñado originalmente para el dominio de automoción (ADAS) y vigilancia. Trabaja sobre una entrada de 384x672 píxeles y devuelve cajas delimitadoras con puntuación de confianza; en el ejemplo publicado se filtran las detecciones por debajo de 0,6. La segunda etapa, `face-reidentification-retail-0095`, recibe el recorte de cada rostro redimensionado a la resolución de entrada del modelo y produce un vector de 256 dimensiones que se normaliza L2 antes de compararse.
 
-No se proporcionan en la informacion disponible datos sobre volumen de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF/DPO (no aplicables a este tipo de modelo). El repositorio incluye un script `export_and_quantize.sh` que descarga los modelos en FP16 desde el Open Model Zoo y un video de prueba, y el ejemplo de inferencia muestra el flujo completo de deteccion, recorte, embedding, enrolamiento y anotacion de resultados sobre video.
+La identificación no se resuelve con un clasificador cerrado, sino con una galería en memoria: cada embedding nuevo se compara por similitud coseno contra los ya almacenados y, si supera el umbral (0,5 en el ejemplo), se reutiliza el identificador existente; en caso contrario se enrola como una identidad nueva con un ID numérico incremental. Este esquema permite añadir personas sin reentrenar, a costa de gestionar la galería y sus umbrales.
+
+No se documentan en la información disponible el número de tokens, la composición del dataset de entrenamiento, ni si hubo etapas de ajuste con RLHF o DPO; son modelos de visión procedentes del Open Model Zoo y esa información no se detalla en la model card. Tampoco se describe ninguna innovación de decodificación especulativa ni atención lineal, por no aplicar a esta familia de modelos.
 
 ## Capacidades
 
-- Deteccion de caras humanas en imagenes y video con umbral de confianza configurable (0.6 en el ejemplo).
-- Extraccion de embeddings faciales de 256 dimensiones para cada cara detectada.
-- Re-identificacion por similitud coseno contra una galeria, con umbral de coincidencia configurable (0.5 en el ejemplo).
-- Enrolamiento automatico de nuevas identidades con asignacion de ID numerico.
-- Ejecucion en CPU, GPU integrada y NPU de Intel mediante el selector de dispositivo de OpenVINO Runtime.
-- Integracion con Intel DLStreamer mediante los elementos `gvadetect` y `gvaclassify`.
-- Capacidades multilingues: no aplica; el modelo procesa imagen, no texto.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, vision generativa, audio): no disponible.
+- Detección de rostros en imágenes y vídeo con cajas delimitadoras y puntuación de confianza.
+- Extracción de embeddings faciales de 256 dimensiones por rostro detectado.
+- Reidentificación por similitud coseno contra una galería de identidades conocidas.
+- Enrolamiento incremental: asignación automática de un ID numérico estable a cada persona nueva.
+- Ejecución en CPU, GPU integrada y NPU mediante OpenVINO Runtime, con cambio de dispositivo por cadena de configuración.
+- Integración en pipelines de vídeo con DLStreamer (`gvadetect` + `gvaclassify`).
+- Procesamiento de vídeo frame a frame con anotación de resultados sobre el flujo de salida.
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
+- Capacidades multilingües: no aplica; la etiqueta `en` es meramente administrativa.
 
 ## Casos de uso
 
-- Control de acceso en instalaciones: el pipeline compara la cara capturada por una camara con una galeria de empleados o personal autorizado y decide la coincidencia por similitud coseno con umbral configurable, lo que permite automatizar la apertura de puertas o el registro de entradas.
-- Identificacion de personas conocidas en una multitud: el detector localiza multiples caras por fotograma y el extractor de embeddings permite reconocer individuos previamente enrolados en eventos o espacios publicos, con anotacion de ID sobre el video de salida.
-- Busqueda y analisis forense: dado un sujeto de interes, se puede enrolar su embedding y rastrear su aparicion en multiples grabaciones, aprovechando la ligereza del modelo para procesar archivos de video en CPU sin GPU dedicada.
-- Registro de asistencia: el enrolamiento automatico con ID persistente permite registrar entradas y salidas de personas en un recinto a partir de flujos de camara, generando trazas temporales por identidad.
-- Despliegue en el edge con aceleracion NPU: al ejecutarse sobre OpenVINO en NPU o GPU integrada de Intel, el pipeline es adecuado para dispositivos de vigilancia o kioscos sin acelerador dedicado, reduciendo coste y consumo.
-- Integracion en pipelines de analitica de video con DLStreamer: los elementos `gvadetect` y `gvaclassify` permiten insertar deteccion y re-identificacion en cadenas GStreamer existentes, combinables con otras etapas de analitica (conteo, seguimiento, metadatos).
-- Prototipado y evaluacion de sistemas biometricos: la licencia MIT y los scripts de descarga facilitan montar un banco de pruebas reproducible para medir umbrales, tasas de falsos positivos y comportamiento en distintos dispositivos antes de pasar a produccion.
+- Control de accesos en instalaciones corporativas: el pipeline detecta el rostro en la cámara de entrada, calcula su embedding y lo compara contra la galería de empleados autorizados; si la similitud coseno supera el umbral, se registra el acceso con el ID existente.
+- Identificación de personas VIP en entornos de afluencia: con una galería precargada de individuos de interés, el sistema puede señalar su presencia en el flujo de una cámara sin necesidad de reentrenamiento.
+- Búsqueda y forense sobre múltiples cámaras: al mantener un ID estable por persona, es posible reconstruir la trayectoria de un individuo a través de varias fuentes de vídeo procesadas con el mismo esquema de galería.
+- Registro de asistencia: el enrolamiento automático permite contabilizar entradas y salidas de personal en un recinto, con marcas temporales asociadas al ID asignado.
+- Analítica de aforo y flujos en espacio urbano (caso "Metro Analytics" declarado por el autor): conteo y seguimiento de rostros detectados en estaciones o recintos, ejecutando la inferencia en CPU o NPU para evitar depender de GPU dedicada.
+- Despliegue en dispositivos de borde con OpenVINO: cámaras inteligentes o mini-PC con CPU Intel que ejecutan detección y reidentificación en FP16 con latencia baja, sin conexión a la nube.
+- Prototipado rápido de sistemas biométricos: el script de descarga y el ejemplo en Python permiten montar una demo funcional en minutos sobre un vídeo de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los modelos son de tipo edge y se ejecutan en CPU, GPU integrada o NPU; el ejemplo usa FP16, pero no se especifica el peso exacto en memoria.
-- GPU recomendadas: no se listan modelos concretos; la model card declara soporte para CPU, GPU y NPU mediante OpenVINO Runtime, con una matriz de validacion de dispositivos referenciada pero no incluida en la informacion.
-- Compatibilidad con GPU de consumo: no disponible. Al ser un pipeline ligero de vision, es plausible su ejecucion en hardware integrado Intel, pero no hay mediciones publicadas en la informacion proporcionada.
-- Opciones de despliegue: OpenVINO Runtime (API Python, con `core.compile_model` y seleccion de dispositivo "CPU", "GPU" o "NPU"); Intel DLStreamer con `gvadetect` y `gvaclassify`; los modelos se obtienen del Open Model Zoo mediante el script incluido.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. Los modelos son compactos y están pensados para ejecutarse en CPU; el consumo de memoria es reducido, pero no se publican cifras concretas.
+- GPU recomendadas: no se especifican modelos concretos. El soporte declarado abarca CPU, GPU integrada Intel y NPU mediante OpenVINO; no se mencionan A100, H100 ni RTX 4090 como plataformas objetivo.
+- Cabe en GPU de consumo: sí, en el sentido de que el pipeline está diseñado para hardware de borde y GPU integradas; no se detallan requisitos por modelo de tarjeta.
+- Opciones de despliegue: OpenVINO Runtime (Python), DLStreamer con `gvadetect` y `gvaclassify`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Requisitos de entorno: Python 3.11 o superior, entorno virtual con `--system-site-packages` para acceder a los paquetes de OpenVINO y DLStreamer instalados en el sistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada / salida | Licencia | Despliegue | Notas |
 |---|---|---|---|---|---|
-| Intel/facial-recognition | Pipeline deteccion + re-ID facial (OpenVINO) | no disponible | no aplica | MIT | Hugging Face, Open Model Zoo |
-| face-detection-adas-0001 | Detector SSD de caras | no disponible | no aplica | no disponible en la informacion | Open Model Zoo |
-| face-reidentification-retail-0095 | Extractor de embeddings faciales | no disponible | no aplica | no disponible en la informacion | Open Model Zoo |
+| Intel/facial-recognition | SSD + CNN de reidentificación | Imagen/vídeo; cajas + embedding 256-d | MIT | OpenVINO (CPU/GPU/NPU) | Pipeline completo con galería y enrolamiento |
+| face-detection-adas-0001 (por separado) | SSD detector | Imagen 384x672; cajas | Según Open Model Zoo | OpenVINO | Solo detección, sin identidad |
+| face-reidentification-retail-0095 (por separado) | CNN de embedding | Recorte facial; vector 256-d | Según Open Model Zoo | OpenVINO | Solo embedding, requiere detector previo |
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones detalladas de alternativas comparables de otros autores, por lo que la comparativa cuantitativa no esta disponible.
+No se dispone en la información proporcionada de comparativas con otros pipelines de reconocimiento facial de terceros (por ejemplo, soluciones basadas en ArcFace o similares); esos datos figuran como no disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo trata datos biometricos: su despliegue exige cumplimiento de normativa aplicable (RGPD en la UE, BIPA en Illinois y equivalentes) y mecanismos de consentimiento adecuados, tal como advierte la propia model card.
-- No se han publicado metricas de precision, tasa de falsos positivos/negativos ni robustez ante condiciones de iluminacion, oclusion, angulo o resolucion; no es posible evaluar su fiabilidad en produccion con los datos disponibles.
-- El detector esta optimizado para camaras de automocion y vigilancia con entrada de 384x672; caras muy pequenas, giradas o parcialmente ocluidas pueden degradar la deteccion.
-- La re-identificacion depende de un umbral de similitud coseno fijado manualmente (0.5 en el ejemplo); un umbral inadecuado incrementa falsos positivos o falsos negativos, y no hay guia publicada para calibrarlo.
-- El idioma declarado es unicamente "en" en los metadatos, aunque al ser un modelo de vision el impacto practico de este campo es limitado.
-- El stack de referencia indicado es una version de desarrollo (DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0 dev), no una release estable; conviene validar versiones antes de desplegar.
-- El repositorio tiene un tamano de 0.0 GB y no incluye los pesos en si: es necesario ejecutar el script de descarga contra el Open Model Zoo, lo que anade una dependencia externa.
-- Riesgo de sesgo: no hay informacion publicada sobre la demografia de los datos de entrenamiento ni sobre el rendimiento diferencial por grupo, un aspecto critico en sistemas de reconocimiento facial.
-- La licencia del repositorio es MIT, pero las condiciones de los modelos base del Open Model Zoo deben verificarse por separado antes de un uso comercial.
+- Se trata de datos biométricos: el propio autor advierte de la necesidad de cumplir el RGPD, la BIPA y normativas equivalentes, y de disponer de mecanismos de consentimiento adecuados.
+- La identificación depende de umbrales configurables (0,6 en detección y 0,5 en similitud en el ejemplo); umbrales mal calibrados producen falsos positivos o falsos negativos.
+- El rendimiento puede degradarse con rostros de perfil, oclusiones, iluminación adversa o resoluciones bajas, aunque no se publican métricas que cuantifiquen esta degradación.
+- La galería se gestiona en memoria en el ejemplo; no se documenta persistencia, escalado ni estrategias de borrado o caducidad de identidades.
+- No es un modelo de lenguaje: no admite tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- La etiqueta de idioma `en` no implica capacidades lingüísticas; es un pipeline puramente visual.
+- El repositorio no incluye los pesos: hay que ejecutar el script de descarga contra el Open Model Zoo, lo que introduce una dependencia externa en el despliegue.
+- La validación indicada en la model card se realizó con un stack de desarrollo RC1; conviene verificar la compatibilidad con la versión de runtime que se vaya a usar en producción.
+- No se publican benchmarks ni métricas de precisión (FAR/FRR) en la información disponible, lo que dificulta evaluar su idoneidad frente a alternativas comerciales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Intel/facial-recognition
-- face-detection-adas-0001 (Open Model Zoo): https://docs.openvino.ai/2024/omz_models_model_face_detection_adas_0001.html
-- face-reidentification-retail-0095 (Open Model Zoo): https://docs.openvino.ai/2024/omz_models_model_face_reidentification_retail_0095.html
-- Instalacion de OpenVINO: https://docs.openvino.ai/2026/get-started/install-openvino.html
-- Instalacion de Intel DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html
-- Pagina principal de Intel: https://www.intel.com/content/www/us/en/homepage.html
-- Centro de descargas de Intel: https://www.intel.fr/content/www/fr/fr/download-center/home.html
+- Modelo en Hugging Face: https://huggingface.co/Intel/facial-recognition
+- face-detection-adas-0001 en Open Model Zoo: https://docs.openvino.ai/2024/omz_models_model_face_detection_adas_0001.html
+- face-reidentification-retail-0095 en Open Model Zoo: https://docs.openvino.ai/2024/omz_models_model_face_reidentification_retail_0095.html
+- Script de descarga y cuantización: https://huggingface.co/Intel/facial-recognition/resolve/main/export_and_quantize.sh
+- Ejemplo OpenVINO: https://huggingface.co/Intel/facial-recognition/blob/main/openvino_sample.py
+- Intel (sitio corporativo): https://www.intel.com/content/www/us/en/homepage.html
+- Centro de descargas de Intel: https://www.intel.com/content/www/us/en/download-center/home.html

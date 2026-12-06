@@ -5,7 +5,7 @@
   "author": "Morse-AI",
   "url": "https://huggingface.co/Morse-AI/Ternary-Bonsai-2.5-27B-Uncensored-GGUF",
   "created_at": "2026-12-03T09:57:43.000Z",
-  "updated_at": "2026-12-03T23:17:39.000Z",
+  "updated_at": "2026-12-05T11:52:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

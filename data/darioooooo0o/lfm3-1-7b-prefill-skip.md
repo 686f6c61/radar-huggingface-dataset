@@ -2,99 +2,100 @@
 
 ## Resumen
 
-`lfm3-1.7b-prefill-skip` es un artefacto de inferencia, no un modelo entrenado desde cero, que aplica una técnica de *prefill skipping* sobre el modelo base `LiquidAI/LFM3-1.7B`. Lo desarrolla Dario Albers (usuario `darioooooo0o`) y se publica bajo licencia Apache 2.0. La idea central es acelerar el prefill en contextos largos proyectando, mediante una regresión ridge en forma cerrada, los estados KV de ciertas capas de atención global del prompt, mientras se mantienen exactas las capas locales (convolución causal y atención de ventana deslizante) sobre la cola del prompt.
+`lfm3-1.7b-prefill-skip` es un conjunto de proyectores de tipo ridge (regresión lineal en forma cerrada) que se acoplan a los pesos oficiales de `LiquidAI/LFM3-1.7B` para acelerar la fase de prefill en contextos largos sin reentrenar el modelo base. El autor es `darioooooo0o`, y la técnica se documenta en un preprint titulado "Closed-Form Prefill Skipping Across Six Open LLMs", con código de reproducibilidad en el repositorio `riceharvest/direct-kv-fill`. No se trata de un modelo nuevo, sino de un artefacto de inferencia: un fichero `.safetensors` de entre 4 y 24 MiB que proyecta los estados de las capas globales de atención que se omiten durante el prefill.
 
-El modelo base LFM3-1.7B es un transformer híbrido de 24 capas de Liquid AI con 1.700 millones de parámetros, que combina convoluciones causales de longitud 7 y atención de ventana deslizante de 256 tokens con un pequeño número de capas de atención global. El proyecto añade un proyector minúsculo (entre 4 y 24 MiB en `.safetensors`) que se carga junto a los pesos oficiales sin modificarlos. La decodificación de cada token generado sigue ejecutando las 24 capas originales de forma exacta, de modo que el ahorro se concentra en el coste de prefill (TTFT) y no en la calidad de la generación.
+El problema que aborda es el coste cuadrático del prefill en ventanas de contexto largas. En LFM3-1.7B, la arquitectura combina convolución causal (`L=7`) y atención de ventana deslizante (`W=256`) con solo tres capas de atención global (índices 14, 18 y 22). La propuesta mantiene exactos los estados locales de la cola del prompt mediante un "halo cónico" que se estrecha capa a capa, y proyecta únicamente las capas globales omitidas. La decodificación posterior ejecuta las 24 capas originales sin modificar, de modo que la generación es exacta en profundidad completa.
 
-La relevancia actual está en que ofrece un mecanismo de aceleración *zero-training* y *drop-in*, con conmutación instantánea entre niveles de exactitud y velocidad sin recargar el modelo base, y con una comparación honesta frente a la cuantización de pesos. El repositorio ocupa 0,1 GB e incluye los proyectores y el runner en PyTorch.
+Es relevante porque ofrece un compromiso medible entre tiempo hasta el primer token (TTFT) y fidelidad de recuperación en contexto largo, con tiers conmutables en caliente (sin recargar el modelo base) y con una alternativa de referencia honesta frente a la cuantización de pesos `Q8_0`. El modelo base LFM3-1.7B es un transformer híbrido de 1.700 millones de parámetros de Liquid AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (convolución causal + atención de ventana deslizante + capas de atención global) con *prefill skipping* por proyector ridge cerrado y caché híbrida de halo cónico |
-| Parametros totales | 1.700 millones (modelo base LFM3-1.7B); proyectores de 4,2 M a 12,6 M de parámetros |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Evaluado hasta 64K tokens (RULER 8K–64K); ventana de cola configurable (`tail_tokens`, por defecto 4096) |
-| Tipos de cuantizacion | El modelo base en bfloat16; referencia comparativa Q8_0 (block-32) citada en la model card; no se documentan GGUF ni otras cuantizaciones del artefacto |
-| Idiomas soportados | no disponible |
+| Arquitectura | Proyectores ridge en forma cerrada sobre LFM3-1.7B (transformer híbrido con convolución causal y atención de ventana deslizante más capas globales) |
+| Parametros totales | Modelo base: 1.700 millones (1.7B). Proyectores: entre 4.2M y 12.6M parámetros según tier |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Evaluado de 8K a 64K en RULER; `tail_tokens` por defecto de 4096 |
+| Tipos de cuantizacion | No disponible para los proyectores (se distribuyen en bfloat16); el modelo base admite cuantización estándar (se compara con `Q8_0` block-32) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (proyectores); pesos base en safetensors vía `LiquidAI/LFM3-1.7B`; librería PyTorch |
+| Formato de pesos | `.safetensors` (proyectores); pesos base en el formato oficial de `LiquidAI/LFM3-1.7B` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM3-1.7B es un transformer híbrido de 24 capas que intercala convoluciones causales (longitud 7) y atención de ventana deslizante (ventana 256) con un subconjunto reducido de capas de atención global; la model card identifica las capas globales en los índices `[14, 18, 22]`. Sobre esta base, el artefacto introduce un *runner* que durante el prefill conserva de forma exacta los estados de las capas locales sobre la cola del prompt (los últimos `tail_tokens`, por defecto 4096) mediante un halo cónico decreciente capa a capa, y sustituye los estados KV de las capas globales seleccionadas por una proyección ridge en forma cerrada calculada a partir de un proyector `.safetensors` de tamaño reducido.
+LFM3-1.7B es un transformer híbrido con 24 capas que alterna mecanismos locales (convolución causal de longitud 7 y atención de ventana deslizante de 256 tokens) con tres capas de atención global en las posiciones 14, 18 y 22. Esta estructura permite que el prefill de las capas locales sea inherentemente acotado, mientras que las capas globales concentran la carga de recuperación de largo alcance. El artefacto `prefill-skip` explota esa asimetría: para un prompt de longitud superior a `tail_tokens`, mantiene exactos los estados locales de la cola mediante un halo cónico que se estrecha capa a capa, y sustituye el cómputo de las capas globales omitidas por una proyección ridge ajustada en forma cerrada.
 
-No hay entrenamiento de los pesos base: los proyectores se obtienen con regresión ridge en forma cerrada (*zero-training*), lo que explica su tamaño (4,2 M–12,6 M de parámetros) y su carácter drop-in. La decodificación es 100 % exacta en profundidad completa: cada token generado ejecuta las 24 capas originales sin modificar, y los prompts cortos (`len <= tail_tokens`) caen automáticamente al prefill exacto bit a bit (`max_diff = 0.0`). Se ofrecen varios niveles (`exact`, `s=19`, `s=15`, `s=11`) conmutables en caliente sin recargar el modelo base, y una variante *compact* de cada nivel con la mitad de parámetros.
+No hay entrenamiento en el sentido habitual: los proyectores se obtienen resolviendo una regresión ridge sobre pares de estados, de ahí la etiqueta "zero-training". Los pesos base no se modifican en absoluto. El paquete incluye varios tiers (`s=19`, `s=15`, `s=11`, y variantes compact) que difieren en cuántas capas globales se proyectan y en el tamaño del proyector. El tier recomendado es `s=15` (16 MiB, 8.4M parámetros), que omite 9 de 24 capas y proyecta solo las capas globales 18 y 22, manteniendo exacta la capa 14 por su alta carga de recuperación. La decodificación siempre ejecuta las 24 capas originales, y los prompts cortos (longitud menor o igual a `tail_tokens`) caen en prefill exacto con diferencia máxima de 0.0.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con los pesos oficiales de LFM3-1.7B, sin alteración de los mismos.
-- Aceleración del prefill en contextos largos (TTFT) mediante omisión de capas globales en el prompt, con halo exacto en la cola.
-- Evaluación de logits y perplejidad (`forward_logits`) con `keep_last` configurable.
-- Conmutación en caliente entre niveles de exactitud/velocidad (`exact`, `s=19`, `s=15`, `s=11`) sin recargar el modelo base.
-- *Fallback* exacto automático para prompts cortos (`len <= tail_tokens`), con diferencia bit a bit nula.
-- Compatibilidad con `cuda`, `xpu`, `mps` y `cpu` a través de `device="auto"`.
-- Prueba de paridad incluida (`tests/test_parity.py`) para validar el comportamiento frente al modelo base.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni *thinking mode* en la información disponible.
+- Aceleración de prefill en contextos largos: reduce el TTFT en eager-PyTorch hasta 1.72× (tier `s=11`) y 1.40× (tier `s=15`) sobre 32K tokens con `tail_tokens=4096`, según mediciones del autor en Intel Arc Pro B70.
+- Conmutación en caliente de tiers: permite pasar de `exact` a `s=19`, `s=15` o `s=11` sin recargar el modelo base, útil para pruebas A/B.
+- Fallback exacto: prompts cortos se procesan con prefill bit a bit idéntico al modelo original.
+- Decodificación exacta en profundidad completa: todos los tokens generados atraviesan las 24 capas sin modificar.
+- Evaluación de logits y perplejidad: el método `forward_logits` permite medir NLL y KL sobre prompts largos.
+- Hereda las capacidades del modelo base LFM3-1.7B (generación de texto, razonamiento y código), aunque la model card no las detalla.
+- Soporte de dispositivos `cuda`, `xpu`, `mps` y `cpu`.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en producción: con `tail_tokens=4096` y el nivel `s=15`, el prefill de un prompt de 32K se acelera ~1,40× en PyTorch eager, lo que reduce el TTFT en tareas de resumen o extracción sobre contratos, informes o artículos extensos.
-- Evaluación de perplejidad y logits a gran escala: `forward_logits` permite calcular métricas sobre corpus largos conservando solo las últimas `keep_last` posiciones, útil en pipelines de evaluación de modelos.
-- Servicio de chat con contexto largo: la decodificación ejecuta las 24 capas exactas, por lo que la calidad de generación token a token se mantiene, mientras el coste de admisión del prompt disminuye; adecuado para asistentes con historial extenso.
-- Investigación en eficiencia de inferencia: el artefacto sirve como banco de pruebas reproducible para estudiar el compromiso entre omisión de capas globales y recuperación de información (RULER NIAH), con niveles comparables y métricas publicadas.
-- Despliegue en hardware no NVIDIA: el soporte de `xpu` (Intel Arc) y `mps` permite usar la aceleración en estaciones de trabajo con GPU Intel o Apple Silicon, donde otras técnicas de serving pueden no estar disponibles.
-- A/B testing de calidad frente a velocidad: la conmutación sin recarga (`clear_projector` / `load_projector`) permite comparar en la misma sesión la salida exacta BF16 con la de cada nivel, útil para validar umbrales de calidad antes de fijar un nivel en producción.
-- Integración en pipelines de CI: el test de paridad (`tests/test_parity.py`) y el *fallback* exacto para prompts cortos permiten incorporar el artefacto a pruebas automatizadas sin riesgo de divergencia en casos pequeños.
+- Procesamiento de documentos largos en producción: con `tail_tokens=4096` y el tier `s=15`, se puede reducir el TTFT en pipelines de resumen o extracción sobre documentos de 32K tokens manteniendo una recuperación del 99.7% en RULER a 64K.
+- Evaluación de modelos en contextos extensos: el método `forward_logits` con `keep_last` permite calcular perplejidad y KL sobre prompts de decenas de miles de tokens sin reentrenar nada.
+- Pruebas A/B de calidad frente a latencia: `clear_projector()` y `load_projector()` permiten comparar la salida exacta con la aproximada en la misma sesión, sin recargar pesos.
+- Servicio de agentes con prompts largos: en escenarios donde el prompt del sistema y el historial superan los 8K tokens, el tier `s=11` ofrece hasta 1.72× de aceleración de prefill con una pérdida de recuperación de clave medible (+0.835 nats de NLL en `k2k`).
+- Investigación sobre eficiencia de inferencia: el paquete incluye los JSON crudos por experimento y un manifiesto `verified_numbers.json` que mapea cada sección del paper a su fichero de resultados, lo que facilita la replicación.
+- Despliegue en hardware de consumo: al no requerir GPU de centro de datos, los proyectores de 8-24 MiB se pueden cargar junto al modelo base en equipos con `mps` o `cpu`, aunque las ganancias medidas son en eager-PyTorch y el autor espera mayores mejoras en motores fusionados.
+- Integración en pipelines de CI/CD para regresión de calidad: el script `tests/test_parity.py` permite verificar que la salida aproximada se mantiene dentro de tolerancias antes de desplegar un tier nuevo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre LFM3-1.7B en bfloat16, Intel Arc Pro B70, `tail=4096` salvo indicación. TTFT a 32K en PyTorch eager (mediana de 3 ejecuciones en caliente); RULER cubre 214 ítems needle-in-prefix en 4 tareas NIAH de 8K a 64K.
+Datos publicados por el autor en la model card (LFM3-1.7B en bfloat16, Intel Arc Pro B70, `tail=4096`; TTFT medido en eager-PyTorch sobre un documento de 32K, mediana de 3 ejecuciones en caliente):
 
-| Nivel | Proyector | Tamano | Capas omitidas (globales proyectadas) | TTFT 32K (`t4096` / `t2048`) | KL_all / KL_key a 32K | ΔNLL `n512` / `k2k` | RULER 8K–64K (64K) |
-|---|---|---:|---|---|---|---|---|
-| Exact BF16 | ninguno | 0 MiB | 0 / 24 | 1,00× / 1,00× | 0,0000 / 0,0000 | +0,000 / +0,000 | 100,0 % (100,0 %) |
-| Q8_0 (ref.) | cuantización de pesos | — | 0 / 24 | — | 0,0023 / 0,0042 | +0,0005 / +0,000 | — |
-| Ultra-Lossless (`s=19`) | `lfm3-1.7b-ultra-lossless-s19.safetensors` | 8,0 MiB (4,2 M) | 5 / 24 (`[22]`) | 1,19× / 1,21× | 0,0067 / 0,0294 | +0,0109 / +0,087 | — |
-| Near-Lossless (`s=15`) (recomendado) | `lfm3-1.7b-near-lossless-s15.safetensors` | 16,0 MiB (8,4 M) | 9 / 24 (`[18, 22]`) | 1,40× / 1,46× | 0,0088 / 0,0374 | +0,0145 / +0,090 | 98,8 % (99,7 %) |
-| Near-Lossless Compact (`s=15`) | `lfm3-1.7b-near-lossless-s15-compact.safetensors` | 8,0 MiB (4,2 M) | 9 / 24 (`[18, 22]`) | ~1,40× | 0,0079 / 0,0394 | +0,0124 / +0,146 | 96,6 % (98,7 %) |
-| Fast (`s=11`) | `lfm3-1.7b-fast-s11.safetensors` | 24,0 MiB (12,6 M) | 13 / 24 (`[14, 18, 22]`) | 1,72× / 1,85× | 0,0409 / 0,4757 | +0,0260 / +0,835 | 98,0 % (97,4 %) |
-| Fast Compact (`s=11`) | `lfm3-1.7b-fast-s11-compact.safetensors` | 12,0 MiB (6,3 M) | 13 / 24 (`[14, 18, 22]`) | ~1,72× | — | +0,0288 / +0,970 | 97,7 % (96,2 %) |
+| Tier | Tamano proyector | Capas omitidas (globales proyectadas) | TTFT 32K (`t4096` / `t2048`) | KL_all / KL_key a 32K | Delta NLL `n512` / `k2k` | RULER 8K-64K (64K) |
+|---|---|---|---|---|---|---|
+| Exact BF16 | 0 MiB | 0 / 24 | 1.00× / 1.00× | 0.0000 / 0.0000 | +0.000 / +0.000 | 100.0% (100.0%) |
+| Q8_0 (referencia) | cuantización de pesos | 0 / 24 | no disponible | 0.0023 / 0.0042 | +0.0005 / +0.000 | no disponible |
+| Ultra-Lossless `s=19` | 8.0 MiB (4.2M) | 5 / 24 (`[22]`) | 1.19× / 1.21× | 0.0067 / 0.0294 | +0.0109 / +0.087 | no disponible |
+| Near-Lossless `s=15` (recomendado) | 16.0 MiB (8.4M) | 9 / 24 (`[18, 22]`) | 1.40× / 1.46× | 0.0088 / 0.0374 | +0.0145 / +0.090 | 98.8% (99.7%) |
+| Near-Lossless Compact `s=15` | 8.0 MiB (4.2M) | 9 / 24 (`[18, 22]`) | ~1.40× | 0.0079 / 0.0394 | +0.0124 / +0.146 | 96.6% (98.7%) |
+| Fast `s=11` | 24.0 MiB (12.6M) | 13 / 24 (`[14, 18, 22]`) | 1.72× / 1.85× | 0.0409 / 0.4757 | +0.0260 / +0.835 | 98.0% (97.4%) |
+| Fast Compact `s=11` | 12.0 MiB (6.3M) | 13 / 24 (`[14, 18, 22]`) | ~1.72× | no disponible | +0.0288 / +0.970 | 97.7% (96.2%) |
 
-Según la model card, el nivel `s=15` conserva exacta la capa global 14 (la que soporta la mayor parte de la carga de recuperación de largo alcance), lo que reduce la pérdida de tokens clave 9,3× (`+0,835 → +0,090` nats; 97,8 % de recuperación) y el KL de tokens clave 12,7× (`0,4757 → 0,0374`). En RULER obtiene 100 % en `niah_single_1` (65/65), 100 % en `niah_multiquery` (40/40), 99,6 % a 32K y 99,7 % a 64K (210/214 estrictamente exactos). La comparación declarada con Q8_0 indica que la cuantización de pesos mantiene un KL_all ~3,8× menor (0,0023 frente a 0,0088) y un KL_key ~8,9× menor (0,0042 frente a 0,0374) que `s=15`; ambas técnicas actúan sobre ejes ortogonales (memoria de pesos frente a FLOPs de prefill) y su combinación no se ha evaluado.
+El autor indica que RULER cubre 214 ítems needle-in-prefix en 4 tareas NIAH entre 8K y 64K, con intervalos de confianza del 95% por bootstrap de clúster. La comparación con `Q8_0` es explícita: la cuantización de pesos mantiene un `KL_all` unas 3.8 veces menor y un `KL_key` unas 8.9 veces menor que el tier `s=15`, aunque operan sobre ejes ortogonales (memoria de pesos frente a FLOPs de prefill).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base tiene 1.700 M de parámetros, lo que en bfloat16 supone aproximadamente 3,4 GB solo de pesos, más la caché KV y el proyector (4–24 MiB).
-- GPU recomendadas: la model card cita Intel Arc Pro B70 (dispositivo `xpu`) como plataforma de evaluación; se declara compatibilidad con `cuda`, `xpu`, `mps` y `cpu`.
-- GPU de consumo: no se especifica una lista concreta; por tamaño de pesos, el modelo base en bfloat16 debería caber en GPUs de consumo con suficiente VRAM, pero no se aportan cifras verificadas.
-- Opciones de despliegue: el artefacto se distribuye como paquete PyTorch instalable (`pip install -e ".[hub]"`) y se ejecuta con PyTorch eager; la model card indica que motores de serving fusionados como vLLM, SGLang o llama.cpp deberían obtener mayores ganancias, pero no se han publicado resultados en esos motores.
-- Latencia y throughput: TTFT a 32K en PyTorch eager sobre Intel Arc Pro B70 con `tail=4096`: 1,40× con `s=15` y 1,72× con `s=11`; con `tail=2048`: 1,46× y 1,85× respectivamente. No se publican cifras de throughput en tokens por segundo.
+- VRAM estimada: el modelo base de 1.7B en bfloat16 ocupa aproximadamente 3.4 GB; los proyectores añaden entre 8 y 24 MiB, un coste despreciable.
+- GPU recomendadas: el autor midió en una Intel Arc Pro B70; la API soporta `cuda`, `xpu`, `mps` y `cpu`. No se publican cifras para A100, H100 ni RTX 4090.
+- GPU de consumo: el modelo base en bfloat16 cabe en GPUs de consumo con 8 GB o más de VRAM; con cuantización del base, en tarjetas de 4-6 GB. Los proyectores no cambian este requisito.
+- Opciones de despliegue: el paquete se instala en modo editable (`pip install -e ".[hub]"`) y se usa con PyTorch eager. El autor señala que motores fusionados como vLLM, SGLang o llama.cpp deberían obtener mayores ganancias, pero no aporta cifras para ellos.
+- Latencia y throughput: TTFT relativo de 1.40× (`s=15`) y 1.72× (`s=11`) sobre 32K en eager-PyTorch; no se publican valores absolutos en milisegundos ni throughput de decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `lfm3-1.7b-prefill-skip` (este) | 1,7 B base + 4,2–12,6 M proyector | hasta 64K evaluado | Prefill skipping zero-training sobre LFM3-1.7B | Apache 2.0 | Hugging Face, PyTorch |
-| `LiquidAI/LFM3-1.7B` (base) | 1,7 B | no disponible en la información | Transformer híbrido sin aceleración de prefill | no disponible en la información | Hugging Face |
-| Cuantización Q8_0 de LFM3-1.7B (referencia citada) | 1,7 B | no disponible | Cuantización de pesos block-32 | no disponible | no disponible |
+| `lfm3-1.7b-prefill-skip` (este) | 1.7B base + 4.2M-12.6M proyector | Evaluado 8K-64K | Aceleración de prefill sin entrenamiento sobre LFM3-1.7B | Apache 2.0 | Hugging Face (105 descargas) |
+| `LiquidAI/LFM3-1.7B` | 1.7B | No disponible en la información | Modelo base híbrido sin aceleración | No disponible en la información | Hugging Face (oficial) |
+| `Q8_0` sobre LFM3-1.7B | 1.7B | Igual que el base | Cuantización de pesos block-32 | Depende del base | Referencia interna del paper |
 
-No se dispone de comparaciones con otros modelos de 1,7 B ni con otras técnicas de prefill skipping en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada; la comparativa se limita al modelo base y a la referencia de cuantización del propio autor.
 
 ## Limitaciones y advertencias
 
-- El artefacto no es un modelo nuevo: depende por completo de `LiquidAI/LFM3-1.7B` y hereda sus sesgos, alucinaciones y limitaciones idiomáticas, que no se documentan.
-- La omisión de capas globales introduce degradación medible: en `s=11`, el KL_key a 32K es 0,4757 y el ΔNLL `k2k` es +0,835, lo que puede afectar a tareas de recuperación de información en posiciones intermedias del prompt.
-- El nivel recomendado `s=15` sigue siendo peor que Q8_0 en KL_all (~3,8×) y KL_key (~8,9×); la combinación de ambas técnicas no se ha evaluado.
-- Los benchmarks se han obtenido en PyTorch eager sobre Intel Arc Pro B70; las ganancias en vLLM, SGLang o llama.cpp son esperadas pero no verificadas.
-- El *fallback* exacto solo garantiza igualdad bit a bit para prompts con `len <= tail_tokens`; por encima de ese umbral la salida del prefill no es idéntica al modelo base.
-- El repositorio tiene 0 descargas y 0 likes, creado y actualizado en noviembre de 2026, sin pipeline declarado ni idiomas especificados; la madurez y el mantenimiento del proyecto no están contrastados.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base LFM3-1.7B antes de desplegar en producción.
-- No se documentan resultados de tool calling, agentes, visión ni audio, por lo que no debe asumirse su soporte.
+- No es un modelo autónomo: requiere cargar los pesos oficiales de `LiquidAI/LFM3-1.7B` y el paquete `lfm3_prefill_skip`; no funciona como checkpoint independiente en pipelines estándar de transformers.
+- Las ganancias de TTFT están medidas en eager-PyTorch sobre una Intel Arc Pro B70; no hay cifras para CUDA, A100, H100 ni para motores fusionados, por lo que la extrapolación a producción es incierta.
+- El tier `s=11` degrada notablemente la recuperación de tokens clave (`k2k` delta NLL de +0.835 nats y `KL_key` de 0.4757), lo que puede afectar a tareas de recuperación exacta en contexto largo.
+- El tier `s=15` recomendado sigue perdiendo fidelidad frente a la cuantización `Q8_0` en `KL_all` y `KL_key`; no es una alternativa equivalente a la cuantización, sino complementaria.
+- Los prompts con longitud menor o igual a `tail_tokens` no se benefician de la aceleración, ya que caen en prefill exacto.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas específicas del artefacto; estos heredan los del modelo base, cuya model card no se incluye en la información disponible.
+- La licencia Apache 2.0 del artefacto no exime de verificar la licencia del modelo base para uso comercial.
+- El repositorio tiene 0 likes y 105 descargas, y el preprint no está publicado en una venue revisada por pares según la información disponible; conviene tratar los resultados como preliminares.
+- El README original está truncado en la sección de citación, por lo que pueden faltar referencias o instrucciones adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/darioooooo0o/lfm3-1.7b-prefill-skip
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Cita del autor: Dario Albers, "Direct KV Fill: Mid-Depth KV Prediction, Normalization Geometry, and Hybrid Halo Caching Across Four Open LLMs" (2026)
+- Repositorio del fitter y reproducibilidad: https://github.com/riceharvest/direct-kv-fill
+- Preprint: `paper.pdf` (referenciado en el repositorio de Hugging Face, sin URL absoluta en la información disponible)

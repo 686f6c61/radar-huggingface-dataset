@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "bononi/healguard-v0-final · Hugging Face",
-      "url": "https://huggingface.co/bononi/healguard-v0-final",
-      "snippet": "Instructions to use bononi/healguard-v0-final with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries PEFT How to use bononi/healguard-v0-final with PEFT:"
-    }
-  ]
+  "sources": []
 }

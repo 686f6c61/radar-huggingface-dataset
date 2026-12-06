@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Kvark-Sparkle-1.0-27B es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B desarrollado por Egzakta, orientado a razonamiento eficiente. El modelo mantiene la arquitectura del base sin cambios, pero se ha entrenado para reducir de forma drastica la cantidad de tokens de razonamiento necesarios para alcanzar niveles de precision comparables, lo que se traduce en una latencia aproximadamente la mitad (mediana de 13,7 s frente a 28,1 s del base segun el autor). Es relevante porque demuestra que es posible recortar el coste de inferencia en modelos con modo "thinking" sin sacrificar precision de forma significativa.
+Kvark-Sparkle-1.0-27B es un ajuste fino (finetune) del modelo Qwen3.8-27B desarrollado por Egzakta, orientado a reducir de forma drastica la longitud de las cadenas de razonamiento sin sacrificar precision. El modelo mantiene intacta la arquitectura del modelo base (un transformer hibrido con 64 capas, de las cuales 48 usan atencion lineal y 16 atencion completa) y anade un entrenamiento especifico sobre datasets de matematicas, instrucciones y generacion de codigo para producir respuestas mas concisas en modo thinking.
 
-El modelo tiene 27.356.728.560 parametros (27,8B en BF16), una ventana de contexto nativa de 262.144 tokens y una arquitectura hibrida con 64 capas, de las cuales 48 usan atencion lineal y 16 atencion completa. Incluye una cabeza MTP (multi-token prediction) heredada del modelo base que permite decodificacion especulativa. El pipeline declarado es image-text-to-text, con un codificador de vision de 27 capas, aunque los benchmarks publicados se centran en tareas de texto y codigo.
+La propuesta de valor es concreta: segun los datos declarados por el autor, Sparkle responde en aproximadamente la mitad de tiempo que Qwen3.8-27B con una precision practicamente identica en GPQA Diamond (89,3 frente a 89,4) y AIME (93,3 frente a 94,0), y mejora en LiveCodeBench (82,7 frente a 77,3). El ahorro viene de recortar los tokens de razonamiento entre un 60 % y un 62 % en tareas cientificas y matematicas.
 
-La licencia es Apache 2.0 y los pesos estan disponibles en BF16 (repositorio principal), FP8 para vLLM y GGUF para llama.cpp. El modelo declara soporte unicamente para ingles, lo que limita su uso directo en produccion en castellano sin evaluacion adicional.
+El modelo tiene 27.356.728.560 parametros reales (27,8B en BF16), una ventana de contexto nativa de 262.144 tokens, codificador de vision de 27 capas y una cabeza MTP (multi-token prediction) heredada del base que habilita decodificacion especulativa. Se distribuye bajo licencia Apache 2.0 en BF16, FP8 y GGUF, lo que facilita su despliegue tanto en vLLM como en llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (Qwen3.8-27B sin cambios): 64 capas, 48 de atencion lineal y 16 de atencion completa |
+| Arquitectura | Transformer hibrido (Qwen3.8-27B sin modificar): 64 capas, 48 de atencion lineal y 16 de atencion completa |
 | Parametros totales | 27.356.728.560 (27,8B en BF16) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 262.144 tokens nativos; evaluado hasta 64k |
-| Tipos de cuantizacion | BF16 (52 GB), FP8 (29 GB), GGUF Q8_0 a IQ4_XS (15,3 a 29,0 GB) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | BF16, FP8, GGUF (Q8_0 hasta IQ4_XS) |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (BF16 y FP8), GGUF |
 
-Otros datos tecnicos: atencion completa con 24 cabezas de query, 4 cabezas key-value y dimension de cabeza 256; hidden size 5.120; vocabulario de 248.320 tokens; cache KV de 64 KiB por token en BF16 y 32 KiB en FP8 (solo las 16 capas de atencion completa almacenan cache); cabeza MTP de 1 capa para decodificacion especulativa; codificador de vision de 27 capas.
-
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza integramente la arquitectura del base Qwen3.8-27B: un transformer hibrido que combina 48 capas de atencion lineal con 16 capas de atencion completa, lo que reduce el coste de cache KV y permite manejar contextos largos con menos memoria. La cabeza MTP de una capa, heredada del base, se emplea para decodificacion especulativa y acelera la generacion. El codificador de vision de 27 capas habilita la entrada de imagenes, coherente con el pipeline image-text-to-text declarado.
+El modelo conserva la arquitectura del Qwen3.8-27B: 64 capas con atencion hibrida, donde solo 16 capas de atencion completa almacenan KV cache (64 KiB por token en BF16, 32 KiB en FP8), lo que reduce drasticamente el coste de memoria en contextos largos. La dimension oculta es 5.120, el vocabulario de 248.320 tokens y la atencion completa usa 24 cabezas de consulta con 4 cabezas clave-valor y dimension de cabeza 256. Incorpora un codificador de vision de 27 capas, por lo que el pipeline es image-text-to-text. La cabeza MTP de una capa se mantiene del modelo base y se emplea para decodificacion especulativa.
 
-El ajuste fino se realizo sobre los datasets zwhe99/DeepMath-103K, allenai/IF_multi_constraints_upto5, m-a-p/SuperGPQA y livecodebench/code_generation_lite, es decir, una mezcla de matematicas, seguimiento de instrucciones con multiples restricciones, preguntas cientificas de nivel avanzado y generacion de codigo. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible. La innovacion principal declarada es el entrenamiento para "razonamiento eficiente": reducir los tokens de reasoning manteniendo la precision, con recortes de entre el 60% y el 62% en tokens de razonamiento en GPQA Diamond y AIME segun las cifras del autor.
+El ajuste fino se realizo sobre una mezcla de datasets publicos: DeepMath-103K (matematicas), IF_multi_constraints_upto5 (seguimiento de instrucciones con multiples restricciones), SuperGPQA (preguntas cientificas de nivel avanzado) y LiveCodeBench code_generation_lite (generacion de codigo competitivo). La model card no detalla el numero total de tokens de entrenamiento, la composicion exacta de la mezcla, ni si se aplicaron tecnicas de RLHF o DPO; esa informacion figura como no disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo "thinking" activable.
+- Generacion de texto y razonamiento en modo thinking, con cadenas de razonamiento notablemente mas cortas que el modelo base.
 - Razonamiento matematico de competicion (entrenado con DeepMath-103K y evaluado en AIME).
-- Generacion de codigo, con resultados declarados en LiveCodeBench.
-- Seguimiento estricto de instrucciones con multiples restricciones (IFEval, IF_multi_constraints_upto5).
-- Preguntas cientificas de nivel doctorado (GPQA Diamond, SuperGPQA).
-- Entrada de imagenes mediante codificador de vision de 27 capas (pipeline image-text-to-text).
-- Decodificacion especulativa mediante cabeza MTP para acelerar la inferencia.
-- Contexto largo de hasta 262.144 tokens nativos.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se declara soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generacion de codigo, con mejora declarada sobre el base en LiveCodeBench.
+- Seguimiento estricto de instrucciones con multiples restricciones (IFEval).
+- Comprension de imagenes y texto (image-text-to-text) gracias al codificador de vision de 27 capas.
+- Decodificacion especulativa mediante la cabeza MTP heredada del base.
+- Soporte de contexto largo: hasta 262.144 tokens nativos, evaluado hasta 64k.
+- Capacidades multilingues limitadas: la model card declara unicamente ingles.
+- Tool calling y function calling: no se documenta explicitamente en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas de nivel competicion (AIME) con una mediana de 5.502 tokens de razonamiento, aproximadamente un 62% menos que el base, lo que abarata el coste por consulta en tutoria o verificacion de soluciones.
-- Generacion de codigo en pipelines de CI/CD: con pass@1 de 82,7 en LiveCodeBench v6 y soporte de decodificacion especulativa via MTP, es adecuado para tareas de autocompletado y generacion de tests donde la latencia importa.
-- Analisis de documentos cientificos: la ventana de 262k tokens permite procesar articulos completos o multiples papers en una sola pasada, y el entrenamiento en SuperGPQA y GPQA aporta capacidad de razonamiento cientifico.
-- Agentes de razonamiento con presupuesto de latencia ajustado: la reduccion de tokens de reasoning (hasta un 62% en AIME) lo hace viable en flujos interactivos donde el base seria demasiado lento.
-- Procesamiento de imagenes con texto asociado: gracias al codificador de vision, puede emplearse en tareas de image-text-to-text como descripcion, extraccion de informacion o respuesta a preguntas sobre documentos escaneados.
-- Evaluacion automatizada de instrucciones complejas: su rendimiento en IFEval (91,3 de precision estricta a nivel de prompt) lo hace util para validar el cumplimiento de restricciones multiples en respuestas generadas.
-- Despliegue en hardware de gama alta con cuantizacion: las variantes GGUF (desde 15,3 GB en IQ4_XS) permiten ejecucion local en GPUs consumer con suficiente VRAM para prototipado y pruebas.
+- Razonamiento cientifico asistido: el modelo puede resolver preguntas de nivel doctorado (GPQA Diamond) con cadenas de razonamiento de unos 3.100 tokens de mediana, lo que lo hace viable en asistentes de investigacion donde la latencia importa.
+- Generacion de codigo en produccion: su rendimiento en LiveCodeBench (82,7 pass@1) y su capacidad de contexto largo permiten integrarlo en pipelines que necesitan entender repositorios extensos y generar parches.
+- Tutoria matematica interactiva: con AIME en 93,3 y razonamientos un 62 % mas cortos que el base, es adecuado para aplicaciones conversacionales donde el usuario espera respuestas en segundos.
+- Procesamiento de documentos largos con imagenes: la ventana de 262k tokens y el codificador de vision permiten analizar informes, articulos o capturas en una sola pasada.
+- Agentes de codigo en CI/CD: la cabeza MTP permite decodificacion especulativa, acelerando la generacion en entornos con vLLM y GPUs de datacenter.
+- Cumplimiento estricto de instrucciones en backends: IFEval de 91,3 con solo 470 tokens de razonamiento de mediana lo hace apto para tareas de extraccion y formateo donde el coste por token es critico.
+- Despliegue en hardware de consumo: las variantes GGUF (15,3 a 29,0 GB) permiten ejecutarlo en estaciones con una sola GPU de 24 GB o en configuraciones CPU+GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (FP8, thinking on, limite de 64k tokens, temperatura 1.0, top_p 0.95, top_k 20). Las diferencias son pareadas por item con intervalos bootstrap del 95%.
+Resultados declarados por el autor del modelo (no verificados de forma independiente). Ambos modelos con pesos FP8, thinking activado, limite de 64k tokens y los mismos prompts; temperatura 1.0, top_p 0.95, top_k 20.
 
-| Benchmark | Precision Sparkle (%) | Precision Qwen3.8-27B (%) | Diferencia | Tokens razonamiento (mediana) Sparkle | Tokens razonamiento (mediana) Qwen | Reduccion |
+| Benchmark | Sparkle | Qwen3.8-27B | Diferencia | Tokens de razonamiento (mediana) Sparkle | Qwen | Recorte |
 |---|---|---|---|---|---|---|
-| GPQA Diamond (198 items x 5 seeds) | 89,3 | 89,4 | -0,1 [-1,9; +1,8] | 3.122 | 7.854 | -60% |
-| AIME 2025 y 2026 (60 problemas x 5 seeds) | 93,3 | 94,0 | -0,7 [-3,3; +2,0] | 5.502 | 14.318 | -62% |
-| LiveCodeBench v6 (50 problemas recientes x 3 seeds) | 82,7 | 77,3 | +5,3 | 6.664 | 19.950 | no disponible en el extracto |
-| IFEval | 91,3 | 92,4 | no disponible en el extracto | 470 | 714 | no disponible en el extracto |
-| MMLU-Pro (subconjunto de 980 items) | 83,3 | 84,0 | no disponible en el extracto | 429 | 727 | no disponible en el extracto |
+| GPQA Diamond (198 items x 5 semillas) | 89,3 | 89,4 | −0,1 [−1,9; +1,8] | 3.122 | 7.854 | −60 % |
+| AIME 2025-2026 (60 problemas x 5 semillas) | 93,3 | 94,0 | −0,7 [−3,3; +2,0] | 5.502 | 14.318 | −62 % |
+| LiveCodeBench v6 (50 problemas x 3 semillas) | 82,7 | 77,3 | +5,3 | 6.664 | 19.950 | −67 % |
+| IFEval (strict prompt-level) | 91,3 | 92,4 | −1,1 | 470 | 714 | −34 % |
+| MMLU-Pro (subconjunto de 980 items) | 83,3 | 84,0 | −0,7 | 429 | 727 | −41 % |
 
-Segun el autor, la mediana de tiempo de respuesta es de 13,7 s frente a 28,1 s del base. Los resultados no estan verificados de forma independiente (campo `verified: false` en la model-index).
+Tiempo mediano de respuesta declarado: 13,7 s para Sparkle frente a 28,1 s para Qwen3.8-27B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 52 GB en BF16, 29 GB en FP8 y entre 15,3 y 29,0 GB en las variantes GGUF (IQ4_XS a Q8_0), sin contar cache KV ni overhead.
-- Cache KV: 64 KiB por token en BF16 y 32 KiB en FP8, almacenada solo en las 16 capas de atencion completa; a 64k tokens supone aproximadamente 4 GiB en BF16 y 2 GiB en FP8.
-- GPU recomendadas: A100 80 GB o H100 para BF16 con contexto largo; A100 40 GB, L40S o RTX 6000 Ada para FP8; RTX 4090 (24 GB) viable con cuantizaciones GGUF de 4-5 bits y contexto moderado.
-- Cabe en GPU consumer: si, con cuantizacion GGUF (IQ4_XS, Q4_K_M) en GPUs de 24 GB o mas; en GPUs de 16 GB requeriria cuantizaciones mas agresivas y contexto reducido.
-- Opciones de despliegue: vLLM (variante FP8 publicada), llama.cpp (variantes GGUF), transformers; no se mencionan integraciones con TGI u Ollama en la informacion disponible.
-- Latencia y throughput: el autor declara una mediana de 13,7 s por respuesta frente a 28,1 s del base en su configuracion de evaluacion; no se publican cifras de tokens por segundo.
+- VRAM estimada en BF16: aproximadamente 55 GB de pesos, mas KV cache; requiere multiples GPUs o una GPU de 80 GB.
+- VRAM estimada en FP8: aproximadamente 29 GB de pesos; cabe en una A100 40 GB, H100 80 GB o L40S.
+- VRAM estimada en GGUF: de 15,3 GB (IQ4_XS) a 29,0 GB (Q8_0); la variante IQ4_XS cabe en GPUs de consumo de 16-24 GB.
+- KV cache: 64 KiB por token en BF16 y 32 KiB en FP8, almacenado solo en las 16 capas de atencion completa.
+- GPUs recomendadas: H100 o A100 para FP8 y contexto largo; RTX 4090 (24 GB) viable con GGUF cuantizado y contexto moderado.
+- Opciones de despliegue: vLLM (variante FP8), llama.cpp (variantes GGUF), transformers (BF16). Ollama y TGI no se mencionan en la informacion disponible.
+- Throughput y latencia: el autor declara un tiempo mediano de respuesta de 13,7 s frente a 28,1 s del base en las condiciones de evaluacion descritas; no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Precision GPQA Diamond | Precision LiveCodeBench | Notas |
+| Modelo | Parametros | Contexto | GPQA Diamond | AIME | LiveCodeBench | Licencia |
 |---|---|---|---|---|---|---|
-| Kvark-Sparkle-1.0-27B | 27,8B | 262.144 | Apache 2.0 | 89,3 | 82,7 | Finetune eficiente; -60% tokens de razonamiento en GPQA |
-| Qwen/Qwen3.8-27B (base) | 27,8B | 262.144 | Apache 2.0 (segun el modelo base) | 89,4 | 77,3 | Modelo base; mayor coste en tokens de razonamiento |
-| Alternativas de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos en la informacion proporcionada |
+| Kvark-Sparkle-1.0-27B | 27,8B | 262.144 | 89,3 | 93,3 | 82,7 | Apache 2.0 |
+| Qwen3.8-27B (base) | 27,8B | 262.144 | 89,4 | 94,0 | 77,3 | Apache 2.0 |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa con el base es la mas relevante: Sparkle mantiene la precision en GPQA Diamond y AIME con una reduccion de tokens de razonamiento del 60-62%, y mejora en LiveCodeBench (+5,3 puntos) a costa de un ligero descenso en IFEval y MMLU-Pro.
+La informacion proporcionada solo permite comparar con el modelo base. No se dispone de datos de benchmarks de otros modelos de tamano similar en el material de referencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al derivar de Qwen3.8-27B hereda los sesgos del base, no evaluados en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado por el autor; los benchmarks de razonamiento no miden factualidad.
-- Limitacion de idioma: solo declara soporte de ingles, lo que restringe su uso en castellano sin evaluacion previa.
-- Contexto: aunque el contexto nativo es de 262.144 tokens, el autor solo evaluo hasta 64k; el rendimiento mas alla de ese limite no esta verificado.
-- Resultados no verificados: todos los benchmarks tienen `verified: false` y proceden del propio autor, con configuraciones de muestreo concretas; la reproducibilidad independiente no esta confirmada.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8-27B y de los datasets de entrenamiento.
-- Capacidades multimodales: el pipeline declara image-text-to-text, pero no se publican benchmarks de vision, por lo que su rendimiento en tareas visuales es desconocido.
-- Tool calling y agentes: no se documenta soporte explicito de function calling, lo que puede limitar su integracion en frameworks de agentes.
-- Despliegue: las variantes FP8 y GGUF requieren herramientas especificas (vLLM, llama.cpp) y la cabeza MTP debe soportarse en el runtime para aprovechar la decodificacion especulativa.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (campo `verified: false` en el model-index).
+- El recorte de tokens de razonamiento puede degradar tareas que requieren cadenas de razonamiento muy largas; el modelo base mantiene una ligera ventaja en AIME, IFEval y MMLU-Pro.
+- El modelo solo declara soporte de ingles; no hay evidencia de calidad en castellano u otros idiomas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- No se detalla la composicion exacta del dataset de entrenamiento ni los sesgos conocidos.
+- La ventana nativa es de 262.144 tokens, pero la evaluacion solo llega a 64k; el rendimiento mas alla de ese limite no esta caracterizado.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen3.8-27B antes de un uso comercial.
+- El soporte de tool calling y function calling no esta documentado en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Egzakta/Kvark-Sparkle-1.0-27B
+- Repositorio principal (BF16): https://huggingface.co/Egzakta/Kvark-Sparkle-1.0-27B
 - Variante FP8 para vLLM: https://huggingface.co/Egzakta/Kvark-Sparkle-1.0-27B-FP8
 - Variante GGUF para llama.cpp: https://huggingface.co/Egzakta/Kvark-Sparkle-1.0-27B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

@@ -2,107 +2,109 @@
 
 ## Resumen
 
-`sergolsub/mlx-onejev-v1.5-9B-4bit` es una conversión cuantizada a 4 bits en formato MLX del modelo OmniJev/OneJev1.5-9B, publicada por el usuario sergolsub. El objetivo es permitir la ejecución del modelo original de 9.000 millones de parámetros en hardware Apple Silicon mediante la librería `mlx_lm`, sin cambios de arquitectura ni reentrenamiento: la conversión parte de una cuantización previa a 8 bits del mismo autor, que se descomprime y se recuantiza en modo afín de 4 bits con el mismo tamaño de grupo.
+OneJev1.5 9B (MLX 4-bit) es una conversión cuantizada a 4 bits del modelo OmniJev/OneJev1.5-9B, publicada por el usuario sergolsub para su ejecución en Apple Silicon mediante la librería MLX. No se trata de un modelo nuevo ni de un reentrenamiento: el autor indica explícitamente que no hay cambios de arquitectura ni ajuste adicional, sino una requantización afín de 4 bits derivada de su propia conversión a 8 bits. El resultado son 9.409.813.744 parámetros empaquetados en 7,43 GB en disco, lo que permite cargar el modelo en memoria unificada de un Mac con 48 GB.
 
-El modelo no es un generador de texto conversacional al uso: la model card describe una interfaz de decisión estructurada (`model.decide`) en la que cada consulta se resuelve contra un esquema de tareas tipadas (`noul`, `choice`, `score`). Esto lo orienta a clasificación y enrutamiento dentro de pipelines de soporte técnico, triaje de tickets o evaluación de severidad, más que a generación libre.
+El modelo base pertenece a la familia Qwen3.5 (según el tag `qwen3_5` de Hugging Face) y está orientado a la toma de decisiones estructuradas más que a la generación de texto libre. La model card describe una interfaz `decide()` que recibe un texto y un esquema de tareas con tipos `noul`, `choice` y `score`, devolviendo una decisión por cada cuestión planteada. Esa orientación explica que las métricas publicadas sean de precisión en decisiones y perplejidad de calibración, no benchmarks generativos clásicos.
 
-La relevancia actual es doble: por un lado, demuestra un flujo de cuantización MLX de 8 a 4 bits con evaluación de degradación publicada; por otro, ofrece una alternativa ejecutable en un Mac mini M4 Pro de 48 GB con un consumo de memoria residente de 8,24 GB. La licencia es Apache 2.0, heredada de los pesos originales.
+Su relevancia actual es doble: por un lado, demuestra un flujo de cuantización reproducible con auditoría de divergencia KL frente a los pesos bf16 originales; por otro, ofrece un punto de despliegue local en hardware de consumo Apple para un modelo de 9B con cabezas de decisión específicas. La licencia Apache 2.0 heredada del repositorio upstream facilita su uso comercial, aunque con las cautelas habituales sobre datos de entrenamiento no documentados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base OneJev1.5-9B; la model card no detalla la arquitectura interna) |
-| Parametros totales | 9B (según el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5, según tag `qwen3_5`); sin cambios respecto al modelo base |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afín MLX (grupo del mismo tamaño que la conversión 8-bit de origen); existe conversión previa a 8 bits del mismo autor |
+| Tipos de cuantización | 4 bits afín (MLX), derivada de una conversión previa a 8 bits; existen también versiones bf16 y 8 bits del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada de OmniJev/OneJev1.5-9B) |
-| Formato de pesos | safetensors en layout MLX, más `config.json`, tokenizer, `chat_template.jinja`, `decision_config.json` y `joint_config.json` |
+| Licencia | Apache 2.0 (heredada de OmniJev/OneJev1.5-9B; prevalece la del repositorio upstream en caso de conflicto) |
+| Formato de pesos | safetensors en layout MLX (3 shards), más `config.json`, tokenizer, `chat_template.jinja` y scripts `*_mlx.py` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base OmniJev/OneJev1.5-9B en la documentación proporcionada: la model card de esta conversión no describe si se trata de un transformer denso, MoE o híbrido, ni detalla el dataset de entrenamiento, el número de tokens o si hubo fases de RLHF o DPO.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3_5` y de la afirmación del autor de que la conversión no altera la arquitectura. Se sabe que el modelo incorpora una "decision mode" con cabezas específicas, reflejada en los ficheros `decision_config.json` y `joint_config.json` y en el script `onejev_mlx.py`, que actúa como glue de inferencia. El pipeline de Hugging Face no está declarado, lo que impide confirmar la tarea principal desde los metadatos.
 
-Lo que sí está documentado es el proceso de cuantización: los pesos 4-bit se derivan de una conversión previa a 8 bits del mismo autor mediante descompresión y recuantización afín a 4 bits, manteniendo el tamaño de grupo. No hay reentrenamiento ni modificación de arquitectura. El paquete incluye código de inferencia específico (`onejev_mlx.py`) y ficheros de configuración para las cabezas de decisión (`decision_config.json`, `joint_config.json`), lo que sugiere que el modelo incorpora cabezas auxiliares para tareas de decisión tipadas más allá de la generación de tokens.
+Sobre el entrenamiento no hay datos: ni número de tokens, ni composición del dataset, ni si hubo RLHF, DPO o ajuste supervisado. Lo que sí está documentado es el proceso de cuantización: se parte de los pesos bf16 originales, se genera una conversión a 8 bits y de ahí se requantiza a 4 bits afín con el mismo tamaño de grupo. El autor publica una auditoría de divergencia mediante KL por fila sobre las probabilidades de decisión, con 100 filas evaluadas, lo que constituye una innovación metodológica destacable frente a conversiones que solo reportan perplejidad agregada.
 
 ## Capacidades
 
-- Decisión estructurada con tareas tipadas: `noul` (sí/no/no sabe), `choice` (selección entre criterios etiquetados) y `score` (puntuación sobre una escala de criterios ordenados).
-- Interfaz de una llamada por tarea: cada consulta se resuelve como un objeto independiente con sus propias instrucciones y criterios.
-- Enrutamiento y clasificación: asignación de tickets a equipos mediante criterios definidos en la llamada.
-- Evaluación de severidad e impacto sobre escalas configurables.
-- Detección de intención (por ejemplo, si el cliente solicita un reembolso).
-- Conversión MLX optimizada para Apple Silicon con `mlx_lm`.
-- No se documentan capacidades de generación libre, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- Toma de decisiones estructuradas mediante la API `decide()`, con tres tipos de tarea: `noul` (pregunta binaria sí/no), `choice` (selección entre criterios con etiqueta y descripción) y `score` (puntuación ordinal sobre una lista de criterios).
+- Procesamiento de texto de entrada en lenguaje natural (el ejemplo de la model card es un mensaje de soporte técnico sobre un pedido).
+- Salida de probabilidades de decisión, lo que permite umbrales y calibración posterior.
+- Soporte de múltiples cuestiones por llamada, cada una como objeto independiente dentro del esquema.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el texto del ticket y un esquema `choice` con los equipos disponibles (facturación, envíos, técnico) y devuelve la asignación. La latencia medida de 1.591 ms mediana por decisión encaja con un enrutador síncrono en un backend de helpdesk.
-- Detección de intención de reembolso: con una tarea `noul` sobre el texto del cliente, se determina si solicita devolución antes de derivar al flujo de facturación, reduciendo llamadas innecesarias a sistemas de pago.
-- Clasificación de severidad de incidencias: usando `score` con criterios como `cosmetic`, `annoying` y `blocks`, se prioriza la cola de incidencias técnicas en función del impacto declarado.
-- Enrutamiento en pipelines de CI/CD: dado un mensaje de error de build o despliegue, el modelo decide qué equipo o runbook debe activarse, integrándose como paso previo a la alerta.
-- Moderación o clasificación de contenido en local: al ejecutarse en un Mac mini M4 Pro con 8,24 GB de memoria residente, permite clasificar contenido sensible sin enviar datos a la nube.
-- Prototipado y evaluación en portátiles Apple Silicon: investigadores pueden validar el comportamiento del modelo OneJev1.5-9B con 7,43 GB en disco antes de desplegarlo en infraestructura mayor.
-- Automatización de encuestas o formularios: la tarea `score` permite convertir respuestas abiertas en puntuaciones ordinales sobre criterios predefinidos.
+- Triaje de tickets de soporte: el modelo clasifica cada mensaje entrante con `choice` para enrutarlo al equipo adecuado (facturación, envíos, etc.) usando descripciones de criterios; la latencia medida de 1591 ms mediana por decisión encaja en un pipeline asíncrono de triaje.
+- Detección de intención de reembolso: con la tarea `noul` se responde a preguntas binarias como "¿el cliente pide un reembolso?", lo que permite activar flujos automáticos antes de la intervención humana.
+- Priorización de incidencias: la tarea `score` con criterios ordinales (cosmético, molesto, bloqueante) sirve para asignar severidad a errores de plataforma o de exportación y ordenar la cola de resolución.
+- Enrutamiento en atención al cliente multi-canal: al ejecutarse localmente en un Mac mini M4 Pro con 8,24 GB de memoria pico, puede desplegarse en oficina o edge sin depender de la nube, útil cuando hay requisitos de residencia de datos.
+- Moderación o clasificación de contenido con etiquetas definidas por el operador: el esquema `choice` admite criterios personalizados, de modo que el mismo modelo sirve para taxonomías distintas sin reentrenar.
+- Evaluación de calidad en pipelines de anotación: la salida probabilística permite comparar decisiones del modelo con las de anotadores humanos y medir acuerdo, apoyándose en la calibración reportada (PPL 2,055 frente a 1,988 en bf16).
+- Prototipado en investigación sobre Apple Silicon: la conversión MLX con scripts de carga incluidos facilita experimentar con cabezas de decisión en un portátil o mini sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluación propia del autor comparando la versión 4-bit con la bf16 original:
+Los datos publicados no son benchmarks generativos estándar, sino una evaluación propia del autor sobre un conjunto de decisiones. Se presentan tal cual, comparando las tres versiones medidas en la misma máquina (Mac mini M4 Pro, 48 GB).
 
-| Metrica | 4-bit | bf16 |
-|---|---|---|
-| Accuracy global (eval propia) | 84,4% | 84,4% |
-| Tarea `noul` | 90,0% | 87,5% |
-| Tarea `choice` | 80,0% | 80,0% |
-| Tarea `score` | 80,0% | 84,0% |
-| Perplejidad de calibración | 2,055 | 1,988 |
+| Versión | Precisión | noul | choice | score | PPL | KL de salida vs original | Disco | Latencia mediana |
+|---|---|---|---|---|---|---|---|---|
+| Original (bf16) | 84,4 % | 87,5 % | 80,0 % | 84,0 % | 1,988 | referencia | 18,84 GB | 747 ms |
+| 8 bits (MLX) | 83,3 % | 87,5 % | 80,0 % | 80,0 % | 1,985 | 2,06e-04 | 11,4 GB | 1650 ms |
+| 4 bits (MLX) | 84,4 % | 90,0 % | 80,0 % | 80,0 % | 2,055 | 1,34e-02 | 7,43 GB | 1591 ms |
 
-Mediciones de ejecución en Mac mini M4 Pro de 48 GB con MLX 4-bit:
+Divergencia KL por fila sobre las probabilidades de decisión (100 filas):
 
-| Metrica | Valor |
-|---|---|
-| Tamano en disco | 7,43 GB |
-| Tiempo de carga | 5,14 s |
-| Memoria residente maxima | 8,24 GB |
-| Latencia mediana de decisión | 1.591 ms |
-| Throughput sostenido | 1,1 decisiones cortas/s |
+| Par | Media | p95 | Máximo |
+|---|---|---|---|
+| original → 8 bits | 2,06e-04 | 7,38e-04 | 2,25e-03 |
+| 8 bits → 4 bits | 1,37e-02 | 4,69e-02 | 1,04e-01 |
+| original → 4 bits | 1,34e-02 | 5,16e-02 | 9,30e-02 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La KL a nivel de peso por tensor no fue registrada para este repositorio, según el propio autor.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 8,24 GB de memoria residente máxima medida con la cuantización 4-bit; en disco ocupa 7,43 GB.
-- Hardware de referencia validado: Mac mini M4 Pro con 48 GB de memoria unificada.
-- Cabe en equipos Apple Silicon de gama consumer con al menos 16 GB de memoria unificada, aunque no se han publicado mediciones en configuraciones inferiores a 48 GB.
-- Despliegue: librería `mlx` / `mlx_lm` exclusivamente; el paquete incluye `onejev_mlx.py` como cargador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 1.591 ms mediana por decisión; throughput sostenido de 1,1 decisiones cortas por segundo en el hardware de referencia.
-- Tiempo de carga del modelo: 5,14 s.
+- Memoria pico medida: 8,24 GB de memoria residente en Mac mini M4 Pro de 48 GB con MLX 4 bits; el modelo ocupa 7,43 GB en disco.
+- Tiempo de carga medido: 5,14 s en ese mismo equipo.
+- Latencia: mediana de 1591 ms por decisión y 1,1 decisiones cortas sostenidas por segundo.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada; el autor no documenta requisitos mínimos, pero por el pico de 8,24 GB un Mac con 16 GB de memoria unificada debería ser suficiente en teoría (no verificado en la información disponible).
+- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este repositorio, que es específico de MLX.
+- Opciones de despliegue: `mlx_lm` y el cargador propio `onejev_mlx.py` incluido en el repositorio; vLLM, llama.cpp, Ollama y TGI no están contemplados en la información disponible.
+- Comparativa de latencia: la versión bf16 es más rápida (747 ms) que las cuantizadas (1591-1650 ms) en la misma máquina, un dato relevante para elegir variante.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables directos en la documentación proporcionada. El modelo base OmniJev/OneJev1.5-9B y su variante 8-bit MLX del mismo autor son las únicas alternativas documentadas:
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| OneJev1.5 9B MLX 4 bits (este) | 9,41 B | no disponible | 4 bits MLX | Apache 2.0 | Hugging Face, MLX | 7,43 GB, 1591 ms mediana |
+| OneJev1.5 9B MLX 8 bits | 9,41 B | no disponible | 8 bits MLX | Apache 2.0 | Hugging Face, MLX | 11,4 GB, 1650 ms mediana |
+| OneJev1.5 9B bf16 (upstream) | 9,41 B | no disponible | bf16 | Apache 2.0 | Hugging Face | 18,84 GB, 747 ms mediana |
 
-| Modelo | Parametros | Cuantizacion | Memoria | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sergolsub/mlx-onejev-v1.5-9B-4bit | 9B | 4-bit MLX | 8,24 GB residente | Apache 2.0 | Hugging Face |
-| OmniJev/OneJev1.5-9B | 9B | bf16 (original) | no disponible | Apache 2.0 | Hugging Face |
-| Conversión 8-bit MLX (mismo autor) | 9B | 8-bit MLX | no disponible | Apache 2.0 | referenciada en la model card |
+No se dispone de información sobre modelos comparables de otros autores con la misma orientación a decisiones estructuradas y el mismo tamaño; la comparativa se limita a las variantes del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no evaluado para generación libre; la evaluación publicada se limita a tareas de decisión estructurada.
-- Idiomas soportados: no especificados; no hay garantía de comportamiento en castellano ni en otros idiomas distintos del inglés de los ejemplos.
-- Longitud de contexto: no documentada, lo que impide planificar su uso con documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero la model card indica que prevalece el LICENSE del repositorio original en caso de conflicto.
-- La cuantización 4-bit degrada la tarea `score` (80,0% frente a 84,0% en bf16) y empeora la perplejidad de calibración (2,055 frente a 1,988); conviene validar la tarea concreta antes de producción.
-- Dependencia exclusiva del ecosistema MLX y Apple Silicon: no es desplegable en GPUs NVIDIA ni en servidores x86 convencionales sin una nueva conversión.
-- El paquete incluye código Python de carga (`onejev_mlx.py`); conviene auditar su procedencia antes de ejecutarlo en entornos de producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- La model card no documenta sesgos conocidos, composición del dataset ni evaluación de seguridad; cualquier despliegue en producción debería añadir sus propias pruebas.
+- Riesgo de alucinación no cuantificado: el modelo está orientado a decisiones cerradas, pero la entrada es texto libre y no se han publicado métricas de robustez ante entradas adversariales.
+- La longitud de contexto no está disponible, lo que impide planificar casos con documentos largos.
+- Los idiomas soportados no están declarados; los ejemplos de la model card están en inglés y no hay evidencia de calidad en castellano.
+- La licencia Apache 2.0 se hereda del repositorio upstream y el autor advierte que, en caso de conflicto, prevalece la del repositorio original; conviene verificar los términos allí antes de un uso comercial.
+- El repositorio es específico de MLX: no sirve para CUDA ni para servidores x86 con GPU NVIDIA.
+- La cuantización a 4 bits introduce una divergencia KL media de 1,34e-02 frente a bf16, con p95 de 5,16e-02; en decisiones sensibles a la calibración puede ser preferible la versión de 8 bits o la bf16.
+- El autor no realizó auditoría de KL a nivel de peso por tensor en este repositorio.
+- El modelo es una conversión de terceros, no una publicación oficial del creador de OneJev1.5; la responsabilidad sobre el modelo base recae en OmniJev.
+- El número de descargas (95) y de likes (0) en el momento de la consulta sugiere una adopción muy limitada, sin validación independiente conocida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sergolsub/mlx-onejev-v1.5-9B-4bit
-- Modelo base: https://huggingface.co/OmniJev/OneJev1.5-9B
+- Repositorio de esta conversión: https://huggingface.co/sergolsub/mlx-onejev-v1.5-9B-4bit
+- Modelo base upstream: https://huggingface.co/OmniJev/OneJev1.5-9B
+- Conversión a 8 bits del mismo autor: https://huggingface.co/sergolsub/onejev-v1.5-9B-MLX-8bit
+- Conversión a 4 bits (repositorio alternativo citado en la tabla de versiones): https://huggingface.co/sergolsub/onejev-v1.5-9B-MLX-4bit
+- Papers, blogs, repos y demos adicionales: no disponible en la información proporcionada.

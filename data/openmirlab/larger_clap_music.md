@@ -2,100 +2,97 @@
 
 ## Resumen
 
-`openmirlab/larger_clap_music` es una conversion al formato `ClapModel` de Transformers del checkpoint original de CLAP (Contrastive Language-Audio Pretraining) de LAION para el dominio musical, `lukewys/laion_clap/music_audioset_epoch_15_esc_90.14.pt`. CLAP es un modelo de representacion audio-texto entrenado con un objetivo contrastivo, analogo a CLIP pero en la modalidad audio, que permite alinear embeddings de audio y de descripciones textuales en un mismo espacio vectorial. El modelo resuelve tareas de recuperacion audio-texto, clasificacion zero-shot de audio y extraccion de features para pipelines de musica.
+`openmirlab/larger_clap_music` es una reconversion del checkpoint musical de CLAP (Contrastive Language-Audio Pretraining) de LAION al formato `ClapModel` de la libreria Transformers. CLAP es un modelo de representacion conjunta audio-texto que proyecta clips de audio y descripciones textuales en un espacio latente compartido, lo que permite tareas de recuperacion cruzada, clasificacion zero-shot y extraccion de embeddings. El modelo original fue publicado por LAION y descrito en el paper de Wu, Chen et al. presentado en ICASSP 2023.
 
-La relevancia de esta publicacion no reside en el modelo en si, sino en la correccion de un defecto en los pesos publicados en `laion/larger_clap_music`. Segun la model card, los pesos del repositorio original no coinciden con el checkpoint de LAION: solo 20 de sus 555 tensores son correctos, ambas cabezas de proyeccion tienen sesgos a cero y pesos de escala inicial, y los parametros `logit_scale_a/t` valen aproximadamente 0,03 y -0,01. El resultado es que cualquier entrada se mapea a un vector casi identico, lo que explica las puntuaciones zero-shot de en torno a 0,5 para cualquier etiqueta reportadas en la discusion #2 del repositorio original.
+La relevancia de esta ficha no esta en el modelo en si, sino en el problema que corrige: los pesos publicados en `laion/larger_clap_music` no coinciden con el checkpoint original de LAION. Solo 20 de sus 555 tensores (buffers no aprendidos) equivalen a una conversion fiel del original; ambas cabezas de proyeccion tienen sesgos a cero y pesos de escala inicial, y los parametros `logit_scale_a/t` valen aproximadamente 0.03 y -0.01. El resultado es que cualquier entrada se mapea practicamente al mismo vector, lo que explica las puntuaciones zero-shot de en torno a 0.5 para cualquier etiqueta reportadas en la discusion #2 del repositorio original.
 
-Esta version es un reemplazo directo (drop-in) del modelo original: conserva sin cambios `config.json`, el preprocesador y los ficheros del tokenizer de `laion/larger_clap_music@52455da6f6b32b298341c4270923cca47c7876b3`, y solo difiere en `model.safetensors`. El modelo tiene 193.988.764 parametros y un tamano de repositorio de 0,8 GB.
+Este repositorio ofrece un reemplazo directo: `config.json`, el preprocesador y los ficheros del tokenizer se copian sin cambios de `laion/larger_clap_music`, y solo difiere `model.safetensors`. El modelo tiene 193.988.764 parametros y un tamano de repositorio de 0,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLAP (Contrastive Language-Audio Pretraining), `ClapModel` de Transformers; dos torres (audio y texto) con proyeccion a espacio comun |
+| Arquitectura | CLAP (Contrastive Language-Audio Pretraining), dos torres: encoder de audio y encoder de texto con proyeccion a espacio comun |
 | Parametros totales | 193.988.764 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo procesa audio y texto; no se especifica ventana de contexto en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`); conversion desde checkpoint PyTorch `.pt` de LAION |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende de la ventana de audio y del tokenizer de texto; no se especifica en la informacion) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones) |
+| Idiomas soportados | no disponible (el encoder de texto es multilingue por herencia del backbone, pero no se documenta cobertura) |
+| Licencia | apache-2.0 (checkpoint original de LAION bajo CC0-1.0) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-CLAP es una arquitectura de dos torres con un objetivo de aprendizaje contrastivo audio-texto, inspirada en CLIP. Una torre procesa el audio (con un frontend STFT/mel en el checkpoint original) y otra procesa el texto; ambas proyectan a un espacio latente comun donde se calcula la similitud coseno entre pares audio-texto. El checkpoint convertido usa la implementacion `ClapModel` de Transformers, en la que la atencion de audio se divide en query/key/value y las MLP de proyeccion se mapean explicitamente. El frontend STFT/mel original, las mascaras de atencion, `tscam_conv`, `head` y los pesos `*_transform` no tienen contrapartida en `ClapModel` y no se usan en inferencia.
+CLAP sigue una arquitectura de dos torres: un encoder de audio y un encoder de texto que se proyectan mediante cabezas MLP a un espacio latente compartido, entrenado con un objetivo contrastivo tipo CLIP sobre pares audio-texto. El checkpoint de origen es `music_audioset_epoch_15_esc_90.14.pt` de LAION (SHA-256 `fae3e9c087f2909c28a09dc31c8dfcdacbc42ba44c70e972b58c1bd1caf6dedd`), especializado en dominio musical y entrenado con datos de AudioSet y ESC.
 
-El checkpoint original fue entrenado por LAION y presentado en el articulo *Large-scale Contrastive Language-Audio Pretraining with Feature Fusion and Keyword-to-Caption Augmentation* (Wu, Chen, et al., ICASSP 2023). La variante `music` corresponde al checkpoint `music_audioset_epoch_15_esc_90.14.pt`, especializada en audio musical con evaluacion en ESC (Environmental Sound Classification) al 90,14 %. No se detalla en la informacion proporcionada el numero de tokens de audio, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; CLAP se entrena con objetivo contrastivo, no con ajuste por preferencias.
-
-La innovacion tecnica de esta publicacion es la correccion de la conversion. El script `convert_clap.py` incluido en el repositorio renombra modulos, divide el `qkv` de atencion de audio y mapea las MLP de proyeccion. El conversor se valido sobre el checkpoint general de LAION: al convertir `music_speech_audioset_epoch_15_esc_89.98.pt` se reproducen exactamente los 555 tensores de `laion/larger_clap_general@16c8cc3159a3c8a31e8ff5ef1f66b0d9ab3667db`.
+La conversion a `ClapModel` renombra modulos, divide el `qkv` de la atencion de audio en query, key y value, y mapea los MLP de proyeccion. El frontend STFT/mel original, las mascaras de atencion, `tscam_conv`, `head` y los pesos `*_transform` no tienen contrapartida en `ClapModel` y no se usan en inferencia; el buffer `text_model.embeddings.token_type_ids` (ceros) se toma del fichero HF original. El conversor se valido sobre el checkpoint general de LAION: convertir `music_speech_audioset_epoch_15_esc_89.98.pt` reproduce exactamente los 555 tensores de `laion/larger_clap_general`. No se documentan detalles sobre numero de tokens de entrenamiento, composicion exacta del dataset ni etapas de RLHF/DPO en la informacion disponible.
 
 ## Capacidades
 
-- Extraccion de embeddings de audio y de texto en un espacio comun (feature extraction), base para recuperacion y similitud entre modalidades.
-- Clasificacion zero-shot de audio: asignar una descripcion textual a un clip sin entrenamiento especifico, mediante similitud coseno entre embeddings.
-- Recuperacion audio-texto (text-to-audio y audio-to-text) en el dominio musical.
-- Procesamiento de audio musical: el checkpoint esta especializado en musica (loop de piano electrico, vinilo, bombo, etc. en la verificacion de la model card).
-- Generacion de texto: no es una capacidad del modelo; CLAP no es un modelo generativo.
-- Tool calling / function calling: no disponible / no aplica.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales: modo thinking, vision o audio generativo no disponibles; el modelo es exclusivamente de representacion audio-texto.
+- Extraccion de embeddings de audio y de texto en un espacio latente compartido (pipeline `feature-extraction`).
+- Recuperacion cruzada audio-texto y texto-audio (audio-to-text retrieval y text-to-audio retrieval).
+- Clasificacion zero-shot de clips de audio frente a etiquetas o descripciones textuales.
+- Calculo de similitud audio-audio y texto-texto mediante coseno sobre embeddings normalizados.
+- Especializacion en dominio musical (generos, instrumentos, texturas sonoras) por el checkpoint de origen.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento.
+- No se documenta soporte de vision, audio generativo ni salida de texto libre: el modelo produce embeddings, no texto.
 
 ## Casos de uso
 
-- Busqueda semantica de musica por descripcion textual: indexar un catalogo calculando embeddings de audio con la torre de audio y embeddings de consultas con la torre de texto; recuperar por similitud coseno. Adecuado porque el modelo esta especializado en musica y alinea ambas modalidades en un espacio comun.
-- Etiquetado automatico de bibliotecas musicales: clasificar clips contra un conjunto de etiquetas textuales (genero, instrumento, ambiente) en zero-shot, sin reentrenar. Util para catalogos grandes donde no hay anotaciones.
-- Filtrado y moderacion de contenido de audio: comparar clips contra descripciones de contenido no deseado o de interes; el modelo permite puntuar similitud sin clasificador supervisado.
-- Deduplicacion y similitud entre pistas: calcular embeddings de audio y agrupar pistas cercanas en el espacio latente para detectar versiones, remixes o duplicados.
-- Recomendacion musical basada en contenido: usar los embeddings de audio como features para un sistema de recomendacion o para similitud entre pistas, en lugar de depender solo de metadatos.
-- Investigacion en representaciones audio-texto: servir de base para experimentos de recuperacion, evaluacion de alineamiento multimodal o fine-tuning sobre dominios musicales especificos.
-- Preprocesamiento para pipelines de generacion musical: usar los embeddings como condicionamiento o como metrica de evaluacion de fidelidad texto-audio en sistemas generativos.
+- Busqueda semantica de catalogo musical: indexar embeddings de audio de una discoteca y permitir consultas en lenguaje natural ("piano electrico con ruido de vinilo") recuperando los clips mas cercanos en el espacio latente.
+- Etiquetado automatico de bibliotecas de samples: comparar cada clip contra un vocabulario de descripciones (instrumento, genero, textura) y asignar la etiqueta de mayor similitud coseno, util para productores y plataformas de samples.
+- Deduplicacion y deteccion de similitud audio-audio: calcular similitud coseno entre embeddings de pistas para detectar duplicados, versiones o samples reutilizados en catalogos grandes.
+- Moderacion y clasificacion de contenido sonoro: clasificar clips subidos por usuarios contra categorias predefinidas mediante zero-shot, sin reentrenar el modelo.
+- Sistemas de recomendacion musical: usar los embeddings como features de entrada en un modelo de ranking, combinando senal de audio con metadatos.
+- Investigacion en recuperacion multimodal: linea base reproducible para experimentos de audio-texto, ahora que los pesos discriminan correctamente (a diferencia del checkpoint original de HF).
+- Generacion de descripciones asistida: dado un clip, recuperar las descripciones de un corpus indexado con mayor similitud y usarlas como candidatas para anotacion humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente una verificacion de cordura (sanity check) sobre seis clips (seno, ruido blanco, silencio, loop de piano electrico, crujido de vinilo y bombo) frente a seis descripciones, con embeddings normalizados a norma unitaria:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card incluye unicamente una comprobacion de sanidad con seis clips (sine, ruido blanco, silencio, loop de piano electrico, crujido de vinilo, bombo) contra seis descripciones, con embeddings normalizados:
 
-| Pesos | Coseno audio-audio medio (clips distintos) | Coseno texto emparejado / no emparejado | Top-1 | Coseno texto-texto medio |
+| Pesos | Coseno medio audio-audio (clips distintos) | Coseno texto emparejado / no emparejado | Top-1 | Coseno medio texto-texto |
 |---|---|---|---|---|
 | `laion/larger_clap_general` | 0,253 | 0,314 / 0,110 | 4/6 | 0,330 |
 | `laion/larger_clap_music` | 0,953 | 0,009 / 0,009 | 1/6 | 0,999 |
 | Este repositorio | 0,179 | 0,287 / 0,081 | 4/6 | 0,346 |
 
-El autor indica explicitamente que esta tabla comprueba que el modelo discrimina, no es un benchmark de precision. Los valores del repositorio original (`laion/larger_clap_music`) muestran el colapso de representaciones descrito: coseno audio-audio de 0,953 y coseno texto-texto de 0,999, con Top-1 de 1/6.
+El autor advierte explicitamente que se trata de una comprobacion de que el modelo discrimina, no de un benchmark de precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 193.988.764 parametros, en precision completa (fp32) los pesos ocupan aproximadamente 0,78 GB; en fp16/bf16, unos 0,39 GB. A ello hay que sumar el frontend de audio y las activaciones, no cuantificadas en la informacion disponible.
-- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo es ligero y cabe en GPUs de consumo; no se dispone de recomendaciones oficiales (A100, H100, RTX 4090 u otras) en la informacion proporcionada.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de pesos (inferior a 1 GB en fp32), aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: al ser un modelo de Transformers (`ClapModel`), es compatible con el ecosistema `transformers`; no se detallan en la informacion proporcionada integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos generativos, no a este tipo de encoder).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en torno a 0,8-1,5 GB en fp32 para los 194 M de parametros; menos de 1 GB en fp16.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior cubre el modelo con holgura. Para lotes grandes, A100 o H100 aportan throughput, no necesidad de memoria.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 2 GB o mas de VRAM.
+- Opciones de despliegue: `transformers` (clase `ClapModel` con su preprocesador y tokenizer), y servidores compatibles con la API de Transformers. No se documentan variantes GGUF, por lo que llama.cpp u Ollama no son aplicables sin conversion adicional.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Estado |
 |---|---|---|---|---|---|
-| `openmirlab/larger_clap_music` (este) | 193.988.764 | no disponible | Verificacion de cordura: Top-1 4/6 en 6 clips | Apache-2.0 | Hugging Face |
-| `laion/larger_clap_music` | no disponible (mismo `config.json`) | no disponible | Pesos defectuosos: Top-1 1/6, coseno texto-texto 0,999 | Apache-2.0 | Hugging Face |
-| `laion/larger_clap_general` | no disponible | no disponible | Verificacion de cordura: Top-1 4/6 | Apache-2.0 | Hugging Face |
+| `openmirlab/larger_clap_music` (esta ficha) | 193.988.764 | no disponible | Musica | apache-2.0 | Conversion corregida, pesos funcionales |
+| `laion/larger_clap_music` | 193.988.764 (misma arquitectura) | no disponible | Musica | apache-2.0 | Pesos defectuosos segun la model card: solo 20 de 555 tensores coinciden con el original |
+| `laion/larger_clap_general` | no disponible en la informacion | no disponible | General (audio y habla) | apache-2.0 | Conversion validada; sirve de referencia de sanidad |
 
-No se dispone en la informacion proporcionada de comparativas con otros modelos de representacion audio-texto (por ejemplo, variantes de CLAP de otros autores o modelos de audio encoder alternativos) con datos de parametros, contexto y rendimiento verificables.
+No se dispone de datos de benchmarks comparativos entre estos modelos mas alla de la comprobacion de sanidad de seis clips recogida arriba.
 
 ## Limitaciones y advertencias
 
-- El checkpoint original de LAION esta liberado bajo CC0-1.0 y `laion/larger_clap_music` bajo Apache-2.0; esta conversion se distribuye bajo Apache-2.0. Verificar la licencia aplicable antes de uso comercial.
-- La model card advierte de que los pesos del repositorio original `laion/larger_clap_music` estan defectuosos (colapso de representaciones); usar ese repositorio produce puntuaciones zero-shot practicamente constantes. Esta conversion corrige ese problema, pero conviene validar sobre el dominio propio.
-- La verificacion incluida es una prueba de cordura con seis clips, no una evaluacion de precision; no hay benchmarks publicados en la informacion disponible.
-- Riesgo de sesgo y de alucinacion: no se documentan sesgos conocidos ni comportamiento de alucinacion en la informacion proporcionada; al ser un modelo contrastivo, no genera texto, pero sus embeddings pueden heredar sesgos del dataset de entrenamiento de LAION, no detallado aqui.
-- Limitaciones de contexto o idioma: no disponibles. El modelo esta especializado en musica; su rendimiento fuera de ese dominio (habla, sonidos ambientales generales) no esta caracterizado en esta ficha.
-- El frontend STFT/mel original, las mascaras de atencion, `tscam_conv`, `head` y los pesos `*_transform` no se usan en la implementacion `ClapModel`; cualquier pipeline que dependiera de esos componentes del checkpoint original no es reproducible con esta conversion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria adicional.
+- El checkpoint original de HF (`laion/larger_clap_music`) esta defectuoso: cualquier entrada colapsa a un vector casi identico. Cualquier pipeline que lo use debe migrar a esta conversion.
+- La validacion del conversor se hizo sobre el checkpoint general; para el musical solo se aporta la comprobacion de seis clips, no una evaluacion exhaustiva.
+- Riesgo de alucinacion no aplica en el sentido generativo (el modelo no produce texto libre), pero la similitud coseno puede dar puntuaciones altas para pares semanticamente dispares en dominios alejados del entrenamiento.
+- Sesgos: no documentados; al estar entrenado sobre AudioSet y ESC, puede infrarrepresentar generos no occidentales o grabaciones de baja calidad.
+- Cobertura idiomatica del encoder de texto no documentada; el rendimiento en espanol u otros idiomas distintos del ingles no esta garantizado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el checkpoint original de LAION es CC0-1.0; conviene conservar la atribucion a LAION y citar el paper.
+- En produccion, fijar la revision del repositorio y verificar el SHA-256 del checkpoint de origen para evitar mezclar pesos defectuosos con los corregidos.
+- No se documentan cuantizaciones ni formatos alternativos; el despliegue en entornos sin `transformers` requiere conversion propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/openmirlab/larger_clap_music
-- Modelo base: https://huggingface.co/laion/larger_clap_music
 - Checkpoint original de LAION: https://huggingface.co/lukewys/laion_clap
+- Repositorio base en HF: https://huggingface.co/laion/larger_clap_music
 - Discusion sobre los pesos defectuosos: https://huggingface.co/laion/larger_clap_music/discussions/2
-- Referencia del checkpoint general usado para validar el conversor: https://huggingface.co/laion/larger_clap_general
-- Articulo: Wu, Chen, et al., *Large-scale Contrastive Language-Audio Pretraining with Feature Fusion and Keyword-to-Caption Augmentation*, ICASSP 2023 (enlace directo no disponible en la informacion proporcionada).
+- Checkpoint general de referencia: https://huggingface.co/laion/larger_clap_general
+- Paper: Wu, Chen, et al., *Large-scale Contrastive Language-Audio Pretraining with Feature Fusion and Keyword-to-Caption Augmentation*, ICASSP 2023.

@@ -2,95 +2,91 @@
 
 ## Resumen
 
-OpenAmer-Max-ultra-adapter es un adaptador LoRA (Low-Rank Adaptation) de la familia OpenAmer-Max, desarrollado por Amer Sacirovic bajo el identificador openamer-max. Se trata de un adaptador de tipo PEFT que se aplica sobre el modelo base Qwen/Qwen2.5-32B-Instruct, un transformer denso de 32.500 millones de parametros. El adaptador no es directamente ejecutable por si solo: debe fusionarse con el modelo base y, opcionalmente, convertirse a GGUF para su despliegue en entornos de inferencia local.
+OpenAmer-ultra es un adaptador LoRA de rango 32 entrenado sobre el modelo base Qwen/Qwen2.5-32B-Instruct, desarrollado por el proyecto OpenAmer. No se distribuye como un modelo autónomo: requiere fusionarse con la base Qwen2.5-32B-Instruct mediante `merge_and_unload()` y, para su despliegue en producción, convertirse a GGUF. Su propósito es servir como el nivel "ultra" (32B) de la familia OpenAmer, un asistente local-first orientado a la ejecución en escritorio sin dependencia de la nube ni de claves API.
 
-El objetivo declarado del adaptador es el ajuste fino orientado a conversacion y generacion de texto para los idiomas aleman (de) y bosnio (bs), con un enfasis explicito en un paradigma "local-first" (prioridad de ejecucion local). El autor reporta una medicion interna sobre un conjunto congelado de 45 casos de preguntas de producto, con un resultado de 41/45 (91,1 %), si bien no se proporcionan comparativas contra el modelo base sin adaptar ni detalles metodologicos completos.
+El adaptador está afinado específicamente para el asistente OpenAmer Agent, que integra 126 herramientas, interfaz de escritorio, entrada por voz y control del navegador. Los idiomas declarados en la model card son alemán (de) y bosnio (bs), aunque el proyecto matriz afirma soportar 185 idiomas en su conjunto de seis modelos. La relevancia actual reside en su enfoque de privacidad: todo el procesamiento ocurre en local sobre el modelo base de 32B parámetros.
 
-La relevancia del adaptador radica en su naturaleza ligera (1,1 GB de repositorio) frente a los aproximadamente 65 GB del modelo base en precision completa, lo que permite distribuir el ajuste como un artefacto pequeno y combinarlo con la base Qwen2.5-32B-Instruct. La licencia es Apache-2.0, heredada de la base, lo que facilita su uso comercial con las condiciones de dicha licencia.
+El adaptador ocupa 1,1 GB en el repositorio (solo los pesos LoRA), y la versión ya fusionada y cuantizada a Q4_K_M se publica por separado como openamer-max-ultra con un tamaño de 19,9 GB. La licencia es Apache-2.0, heredada de la base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen2.5-32B-Instruct |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 32.500 millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion del adaptador (el modelo base Qwen2.5-32B-Instruct soporta hasta 131.072 tokens, dato no confirmado en esta ficha) |
-| Tipos de cuantizacion | GGUF Q4_K_M (version fusionada publicada, 19,9 GB); f16 como paso intermedio de conversion |
-| Idiomas soportados | Aleman (de), bosnio (bs) |
+| Arquitectura | LoRA (Low-Rank Adaptation) sobre transformer decoder-only (Qwen2.5-32B-Instruct) |
+| Parametros totales | No disponible (el adaptador LoRA no declara recuento; la base Qwen2.5-32B-Instruct tiene 32,5B aproximadamente) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la base Qwen2.5-32B-Instruct soporta hasta 131.072 tokens, pero el adaptador no lo especifica) |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors (f16); la version fusionada se publica en GGUF Q4_K_M (19,9 GB). Otras cuantizaciones no documentadas |
+| Idiomas soportados | Aleman (de), bosnio (bs) declarados; el proyecto matriz afirma 185 idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF en la version fusionada publicada |
-| Rango LoRA | 32 |
-| Alpha LoRA | 64 |
-| Modulos objetivo | up_proj, o_proj, gate_proj, down_proj, q_proj, v_proj, k_proj |
-| Modelo base | Qwen/Qwen2.5-32B-Instruct |
-| Tamano del repositorio | 1,1 GB |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF para la version fusionada |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la tecnica LoRA con rango 32 y alpha 64, aplicada sobre los modulos de proyeccion del transformer Qwen2.5-32B-Instruct: up_proj, o_proj, gate_proj, down_proj, q_proj, v_proj y k_proj. Esta configuracion cubre tanto las proyecciones de atencion (q, k, v, o) como las del bloque feed-forward (gate, up, down), lo que proporciona una cobertura amplia de la red con un coste de parametros muy reducido respecto al modelo completo.
+El adaptador es un LoRA de rango 32 con alpha 64 aplicado sobre los módulos `up_proj`, `o_proj`, `gate_proj`, `down_proj`, `q_proj`, `v_proj` y `k_proj` del transformer Qwen2.5-32B-Instruct. Esto cubre tanto las proyecciones de atención como las del bloque MLP, lo que permite un ajuste relativamente amplio de la representación interna sin modificar los pesos originales. El modelo base Qwen2.5-32B-Instruct es un transformer decoder-only denso de aproximadamente 32,5B parámetros, con atención de múltiples cabezas y ventana de contexto nativa de hasta 131.072 tokens (aunque el adaptador no documenta si preserva esa longitud).
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. El autor menciona un conjunto de evaluacion congelado de 45 casos de preguntas de producto, publicado como dataset openamer-max-benchmark, y scripts de medicion en el repositorio openamer-max/models, pero no se detalla el proceso de entrenamiento. La innovacion tecnica destacable es la estrategia de distribucion: el adaptador se fusiona con la base mediante merge_and_unload y se convierte a GGUF (f16 y posteriormente llama-quantize) para producir una version Q4_K_M de 19,9 GB lista para inferencia local.
+No se proporcionan detalles sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO en el ajuste del adaptador. La model card únicamente reporta una evaluación sobre un conjunto congelado de 45 casos de preguntas de producto, con un resultado de 41/45 (91,1 %). El conjunto de evaluación está publicado como openamer-max-benchmark y los scripts de medición en el repositorio openamer-max/models de GitHub. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en aleman y bosnio, heredando las capacidades del modelo base Qwen2.5-32B-Instruct.
-- Razonamiento, codigo y matematicas: capacidades del modelo base, no verificadas especificamente para el adaptador en la informacion disponible.
-- Soporte de tool calling / function calling: no confirmado para el adaptador; el modelo base Qwen2.5-32B-Instruct lo soporta, pero no se documenta en la model card del adaptador.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
-- Capacidades multilingues limitadas a los idiomas declarados (de, bs) para el ajuste; el modelo base es multilingue pero el adaptador no documenta comportamiento en otros idiomas.
-- Orientacion "local-first": disenado para despliegue en entornos locales mediante la version GGUF fusionada.
+- Generación de texto conversacional en alemán y bosnio, orientada a preguntas de producto y atención al usuario.
+- Integración con el asistente OpenAmer Agent: 126 herramientas, control de escritorio, entrada por voz y control del navegador (según la model card).
+- Ejecución local-first: el modelo está diseñado para funcionar con Ollama sin conexión a la nube ni claves API.
+- Soporte multilingüe amplio a nivel de proyecto (185 idiomas declarados para la familia completa), aunque el adaptador concreto solo declara de y bs.
+- Capacidad de fusionarse con la base Qwen2.5-32B-Instruct y convertirse a GGUF para despliegue en llama.cpp/Ollama.
+- No se documentan capacidades de tool calling estructurado, agentes multi-paso, visión ni audio en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en aleman y bosnio: el adaptador puede gestionar conversaciones de preguntas sobre productos, respaldado por la medicion reportada de 41/45 en un conjunto de 45 casos de preguntas de producto. Es adecuado por el ajuste especifico en ese dominio y por la ventana de contexto del modelo base.
-- Despliegue local en estaciones de trabajo: la version fusionada en GGUF Q4_K_M (19,9 GB) permite ejecutar el modelo en hardware de gama alta sin depender de servicios en la nube, alineado con el paradigma local-first declarado.
-- Asistentes conversacionales para mercados de habla alemana y bosnia: el ajuste en de y bs permite respuestas mas naturales en esos idiomas que el modelo base sin adaptar, aunque no se aportan comparativas cuantitativas.
-- Prototipado de chatbots de producto: el conjunto de evaluacion openamer-max-benchmark y los scripts de medicion permiten reproducir la evaluacion y validar el comportamiento antes de desplegar.
-- Integracion en pipelines de generacion de texto con PEFT: el adaptador puede cargarse con transformers y peft, fusionarse y servirse con herramientas compatibles con GGUF, lo que facilita su inclusion en flujos existentes.
-- Investigacion sobre ajuste fino eficiente: el adaptador sirve como ejemplo reproducible de LoRA de rango 32 sobre un modelo de 32B con cobertura de siete modulos, util para estudiar el impacto del ajuste en tareas de dominio especifico.
+- Asistente de escritorio local para usuarios de habla alemana y bosnia: el adaptador, fusionado con Qwen2.5-32B-Instruct y cuantizado a Q4_K_M, se ejecuta con Ollama en un equipo de escritorio sin enviar datos a la nube, lo que encaja con el enfoque de privacidad del proyecto.
+- Respuesta a preguntas de producto en entornos comerciales: el conjunto de evaluación de 45 casos de preguntas de producto sugiere un ajuste específico para soporte de producto; puede desplegarse en un chatbot interno que consulte catálogos y fichas técnicas.
+- Automatización de tareas de escritorio: mediante la integración con OpenAmer Agent, el modelo puede invocar las 126 herramientas del asistente para controlar aplicaciones, gestionar archivos o navegar por la web.
+- Asistencia por voz en local: combinado con la entrada por voz del agente, sirve para dictado y comandos hablados en alemán o bosnio sin depender de servicios de transcripción en la nube.
+- Prototipado de asistentes regionales: para desarrolladores que necesiten un modelo afinado en alemán y bosnio con licencia Apache-2.0, el adaptador permite partir de una base sólida de 32B y ajustar el comportamiento conversacional.
+- Investigación sobre adaptadores LoRA: el adaptador sirve como caso de estudio de un LoRA de rango 32 sobre siete módulos de proyección, con conjunto de evaluación y scripts públicos para reproducir la medición.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| Preguntas de producto (conjunto congelado, 45 casos) | 41/45 (91,1 %) | Medicion interna del autor; sin comparativa con el modelo base |
+| Preguntas de producto (45 casos congelados) | 41/45 (91,1 %) | Conjunto openamer-max-benchmark; scripts en openamer-max/models |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica medicion reportada es la del conjunto propio de preguntas de producto, sin datos de comparacion contra el modelo base sin adaptar ni contra alternativas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la version GGUF Q4_K_M ocupa 19,9 GB, por lo que requiere al menos 20-24 GB de VRAM para cargarse completamente en GPU; en precision f16 el modelo base de 32B requiere aproximadamente 65 GB.
-- GPU recomendadas: para Q4_K_M, tarjetas con 24 GB o mas (RTX 3090, RTX 4090, A6000, A100 40/80 GB, H100). Para f16, A100 80 GB o H100.
-- Cabe en consumer GPU: si, en RTX 3090 y RTX 4090 (24 GB) con cuantizacion Q4_K_M; no en tarjetas de 16 GB o menos sin cuantizaciones mas agresivas no documentadas.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para la version GGUF; transformers + peft para cargar y fusionar el adaptador; vLLM y TGI no documentados explicitamente para esta version.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador LoRA por sí solo ocupa 1,1 GB, pero no es ejecutable sin fusionarse con la base Qwen2.5-32B-Instruct.
+- La versión fusionada y cuantizada a Q4_K_M pesa 19,9 GB, por lo que requiere al menos 20 GB de VRAM o de memoria unificada para cargarse en GPU.
+- GPU recomendadas: A100 40GB/80GB, H100, RTX 4090 (24 GB, justo para Q4_K_M), RTX 3090 (24 GB). En GPUs de 16 GB no cabe la versión Q4_K_M completa.
+- En consumer GPU: cabe en RTX 4090 y RTX 3090 a Q4_K_M; en equipos con 32 GB de RAM puede ejecutarse en CPU con llama.cpp, aunque con latencia mayor.
+- Opciones de despliegue: llama.cpp, Ollama (integrado en el asistente OpenAmer), y potencialmente vLLM o TGI tras convertir la versión fusionada a los formatos correspondientes.
+- No se proporcionan datos de latencia ni throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OpenAmer-Max-ultra-adapter | Adaptador LoRA sobre 32B | No disponible (base Qwen2.5-32B-Instruct) | Apache-2.0 | safetensors (PEFT), GGUF Q4_K_M | Ajuste en de y bs; medicion propia 41/45 |
-| Qwen2.5-32B-Instruct (base) | 32.500 millones | No confirmado en esta ficha | Apache-2.0 | safetensors, GGUF | Modelo base sin ajuste; capacidades multilingues generales |
-| Alternativas de ajuste LoRA sobre modelos de 32B | Variable | Variable | Variable | PEFT | No disponible comparativa especifica en la informacion proporcionada |
-
-No se dispone de datos de rendimiento comparativos entre el adaptador y el modelo base ni con otras alternativas en la informacion proporcionada.
+| OpenAmer-ultra (adaptador) | LoRA sobre 32B | No disponible | Apache-2.0 | safetensors / GGUF Q4_K_M | Afinado en de y bs; 91,1 % en 45 casos de producto |
+| Qwen2.5-32B-Instruct (base) | ~32,5B | 131.072 tokens | Apache-2.0 | safetensors, GGUF | Modelo base sin el ajuste de OpenAmer |
+| Modelos de 32B comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de benchmarks comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El adaptador no es directamente ejecutable: requiere fusion con Qwen/Qwen2.5-32B-Instruct y, para despliegue, conversion a GGUF.
-- La unica medicion reportada (91,1 % en 45 casos) carece de comparativa con el modelo base, por lo que no permite cuantificar la mejora real del ajuste.
-- No se documentan sesgos conocidos, pero el ajuste en aleman y bosnio puede heredar y amplificar sesgos presentes en los datos de entrenamiento no especificados.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se aportan datos especificos de mitigacion.
-- Cobertura idiomatica limitada a de y bs en el ajuste; el comportamiento en otros idiomas no esta documentado.
-- La licencia Apache-2.0 permite uso comercial, pero se deben respetar las condiciones de la licencia del modelo base Qwen2.5-32B-Instruct.
-- El repositorio tiene un numero muy bajo de descargas (20) y likes (0), lo que limita la validacion por parte de la comunidad.
-- No se documentan requisitos de hardware, latencia ni throughput en la model card.
+- El adaptador no es ejecutable de forma autónoma: debe fusionarse con Qwen2.5-32B-Instruct y convertirse a GGUF para su despliegue.
+- Solo se declaran los idiomas alemán y bosnio; el rendimiento en otros idiomas no está verificado para este adaptador concreto.
+- La evaluación se limita a 45 casos de preguntas de producto; no hay evidencia publicada sobre MMLU, HumanEval, GSM8K ni otras tareas estándar.
+- Riesgo de alucinación inherente al modelo base Qwen2.5-32B-Instruct, no cuantificado en la model card.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de la base Qwen2.5-32B-Instruct (también Apache-2.0 según la model card).
+- El repositorio incluye enlaces a un instalador de Windows y a una campaña de donaciones; son contenidos del autor y no forman parte del modelo en sí.
+- El tamaño de la versión fusionada (19,9 GB en Q4_K_M) limita su despliegue a equipos con suficiente VRAM o memoria unificada.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/openamer-max/openamer-max-ultra-adapter
-- Version fusionada GGUF: https://huggingface.co/openamer-max/openamer-max-ultra
-- Dataset de evaluacion: https://huggingface.co/datasets/openamer-max/openamer-max-benchmark
-- Repositorio de scripts de medicion: https://github.com/openamer-max/models
+- Versión fusionada en GGUF: https://huggingface.co/openamer-max/openamer-max-ultra
+- Conjunto de evaluación: https://huggingface.co/datasets/openamer-max/openamer-max-benchmark
+- Repositorio de scripts de medición: https://github.com/openamer-max/models
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
+- Instalador de OpenAmer Agent (Windows): https://github.com/openamer/openamer/releases/download/v261127/OpenAmer-Setup-261127-win-x64.exe
+- Grupo de Facebook del proyecto: https://www.facebook.com/groups/1862788325147358/

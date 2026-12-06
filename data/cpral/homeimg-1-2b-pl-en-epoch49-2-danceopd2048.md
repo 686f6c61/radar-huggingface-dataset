@@ -2,98 +2,92 @@
 
 ## Resumen
 
-HomeIMG-1.2B-PL-EN-epoch49.2-DanceOPD2048 es un modelo de generación de imágenes texto-a-imagen bilingüe (polaco e inglés) desarrollado por el usuario cpral. Se trata de un denoiser basado en Diffusion Transformer (DiT) con 1.246.802.432 parámetros, acompañado de un refinador de texto entrenable de 72,1M de parámetros, ambos condicionados por el codificador congelado Poziomka-Baza-2026-09-05. El modelo parte de la familia FLUX.2 [klein] base 4B de Black Forest Labs y emplea flow matching / rectified flow como paradigma de difusión.
+HomeIMG-1.2B-PL-EN-epoch49.2-DanceOPD2048 es un generador de imagenes texto-a-imagen bilingue polaco-ingles desarrollado por el usuario independiente cpral. El modelo combina un denoiser DiT (diffusion transformer) de 1.246.802.432 parametros con un refiner de texto entrenable de 72,1 millones de parametros, condicionado por el codificador congelado Poziomka-Baza-2026-09-05. Se distribuye bajo licencia Apache 2.0 en formato safetensors y se integra en la libreria diffusers mediante el pipeline personalizado AuroraIMG2Pipeline.
 
-La relevancia de este checkpoint reside en su proceso de entrenamiento: es la etapa epoch49.2 sometida a 2048 pasos de destilación on-policy (OPD) a 1024×1024, usando FLUX.2 [klein] base 4B en int8 con CFG 4 como profesor. El resultado es un modelo compacto (1,24B de parámetros) capaz de generar imágenes en resolución 1024×1024 en 50 pasos de Euler con CFG 3 y time shift 6, con un coste computacional muy inferior al de sus modelos base.
+El checkpoint parte de HomeIMG-1.2B-PL-EN-epoch49.2 y aplica 2048 pasos de destilacion on-policy (on-policy distillation, OPD) a 1024x1024 tomando como profesor a FLUX.2 [klein] base 4B de Black Forest Labs. La relevancia actual reside en que demuestra un flujo de destilacion de un modelo de difusion de 4B a uno de 1,2B usando hardware de consumo (siete RTX 3090 Ti) en unas 14 horas, con lo que reduce el coste de inferencia manteniendo el espacio latente del profesor.
 
-El modelo se distribuye con licencia Apache 2.0, en formato safetensors, con pesos EMA, y está pensado para despliegue mediante la librería diffusers con un pipeline personalizado (AuroraIMG2Pipeline). Su orientación es práctica: generación de imágenes fotorrealistas de productos, comida, vehículos y arquitectura, además de ilustraciones y acuarelas, con soporte nativo de prompts en polaco e inglés.
+La arquitectura es flow matching con rectified flow sobre un transformer de difusion, segun las etiquetas del repositorio. El modelo esta pensado para generacion de imagenes de 1024x1024 con 50 pasos de Euler, CFG 3 y time shift 6, aunque tambien admite CFG 1 como variante mas economica. El repositorio acumula 104 descargas y 1 me gusta en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con flow matching / rectified flow; denoiser de 1,24B + refinador de texto entrenable de 72,1M; codificador de texto congelado Poziomka-Baza-2026-09-05 |
-| Parámetros totales | 1.246.802.432 (denoiser); 72,1M adicionales en el refinador de texto |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; longitud de prompt no especificada) |
-| Tipos de cuantización | no disponible (el profesor se usó en int8; no se documentan cuantizaciones del estudiante) |
-| Idiomas soportados | polaco (pl), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EMA) |
-| Resolución nativa | 1024×1024 (entrenado también a 256 y 512) |
-| Pasos de inferencia recomendados | 50 pasos de Euler, CFG 3, time shift 6 (CFG 1 disponible como variante más barata) |
-| Tamaño del repositorio | 9,9 GB |
-| Librería | diffusers (custom_pipeline AuroraIMG2Pipeline) |
+| Arquitectura | DiT (diffusion transformer) con flow matching / rectified flow; refiner de texto entrenable de 72,1M |
+| Parametros totales | 1.246.802.432 (denoiser) + 72,1M (refiner de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
+| Tipos de cuantizacion | no disponible; el profesor se ejecuto en int8, pero no se documentan cuantizaciones del checkpoint publicado |
+| Idiomas soportados | pl (polaco), en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (EMA), libreria diffusers, custom_code |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer (DiT) que opera en el espacio latente de FLUX.2 y sigue un esquema de flow matching (rectified flow). El denoiser de 1,24B de parámetros se acompaña de un refinador de texto entrenable de 72,1M, mientras que el codificador de texto Poziomka-Baza-2026-09-05 permanece congelado. La generación se controla mediante resolución, número de pasos de Euler, escala CFG y time shift, con valores recomendados de 1024×1024, 50 pasos, CFG 3 y shift 6.
+El modelo es un transformer de difusion (DiT) con formulacion de flow matching y rectified flow, condicionado por un refiner de texto entrenable de 72,1M de parametros sobre el codificador congelado Poziomka-Baza-2026-09-05. El denoiser tiene 1,24B de parametros y opera en el espacio latente de FLUX.2, compartido con el profesor. La generacion se realiza mediante integracion de Euler con time shift, y el checkpoint distribuido corresponde a la media exponencial de pesos (EMA) tras el paso 2048.
 
-El entrenamiento base se realizó desde cero sobre imágenes de FLUX-Reason y captions en polaco e inglés. La etapa epoch49.2 continuó epoch49 durante 2048 pasos × 576 imágenes (1.179.648 presentaciones, ~0,2 épocas) con resoluciones 256/512/1024 en proporción de tokens 1:1:4 y time shifts de 1,5/3/6 respectivamente. Sobre esa base se aplicó una destilación on-policy (OPD) de 2048 pasos × 48 trayectorias = 98.304 trayectorias y consultas al profesor, a 1024×1024, usando FLUX.2 [klein] base 4B en int8 con CFG 4 como profesor. El alumno parte de ruido, ejecuta su propia trayectoria de Euler sin CFG adicional en una rejilla de 16 pasos con shift 6, se selecciona un estado mediante u ~ Beta(1,1) e índice floor(16·u), y el alumno ajusta su velocidad a la del profesor mediante MSE. La optimización usó Muon/CMuon con lr 1e-3 y AdamW en el resto de parámetros, con sincronización MuLoCo cada 32 pasos. El entrenamiento se ejecutó en 7 RTX 3090 Ti activas (4 alumnos, 2 profesores dedicados, 1 servidor LM con profesor adicional) durante unas 14 horas (50.389 s). La pérdida OPD final reportada fue de 0,1759 (rango 0,16–0,18). El autor advierte explícitamente que no es una reproducción exacta de la publicación DanceOPD (se usó Beta(1,1) en lugar de Beta(5,2)) y que se destila la velocidad en estados del alumno, no imágenes finales del profesor.
+El entrenamiento base se hizo desde cero sobre imagenes de FLUX-Reason y captions en polaco e ingles. La etapa epoch49.2 continuo durante 2048 pasos x 576 imagenes (1.179.648 presentaciones, aproximadamente 0,2 epocas) con resoluciones de 256, 512 y 1024 y proporcion de tokens 1:1:4, con time shifts de 1,5, 3 y 6 respectivamente. Sobre esa base se aplico la destilacion on-policy: el alumno parte de ruido puro, ejecuta su propia trayectoria de Euler sin CFG adicional en una rejilla de 16 pasos con time shift 6, se selecciona un estado mediante u ~ Beta(1,1) e indice floor(16*u), el profesor Klein evalua ese estado con CFG 4 y el alumno ajusta su velocidad a la del profesor por MSE. Se completaron 2048 pasos x 48 trayectorias (98.304 trayectorias y consultas al profesor) a 1024x1024, con optimizacion Muon/CMuon a lr 1e-3 y AdamW en el resto, sincronizacion MuLoCo cada 32 pasos, en siete RTX 3090 Ti durante unas 14 horas. Las perdidas OPD finales reportadas son de aproximadamente 0,16-0,18 (ultimo paso 0,1759), que es un MSE frente al profesor y no una metrica de calidad de imagen. La evaluacion durante el proceso estuvo desactivada.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen en resolución 1024×1024 (también entrenado a 256 y 512).
-- Soporte bilingüe nativo de prompts en polaco e inglés.
-- Generación fotorrealista de productos, comida, vehículos y arquitectura, con materiales e iluminación convincentes.
-- Generación de ilustraciones y acuarelas.
-- Control de la generación mediante CFG (recomendado 3; CFG 1 como variante más barata), número de pasos de Euler y time shift.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No se documentan capacidades de visión, audio ni modo thinking.
-- No se documenta image-to-image, inpainting ni controlnet en la información disponible.
+- Generacion de imagenes texto-a-imagen a 1024x1024 con prompts en polaco e ingles.
+- Generacion de fotografias de producto, comida, vehiculos y arquitectura con materiales e iluminacion convincentes, segun la evaluacion visual del autor.
+- Generacion de acuarelas e ilustraciones.
+- Soporte de dos niveles de CFG: CFG 3 (recomendado, formas mas nitidas y objetos mejor separados) y CFG 1 (variante mas economica).
+- Integracion con diffusers mediante el pipeline personalizado AuroraIMG2Pipeline.
+- No documenta tool calling, function calling, capacidades de agente, vision de entrada, audio ni modo de razonamiento explicito.
+- No se documenta soporte multilingue mas alla de polaco e ingles.
 
 ## Casos de uso
 
-- Generación de imágenes de producto para catálogos de comercio electrónico: el modelo produce fotografías de productos con materiales e iluminación convincentes a 1024×1024, adecuado para fichas de producto en tiendas polacas o internacionales que necesiten prompts en ambos idiomas.
-- Ilustración editorial y de blog: la capacidad de generar acuarelas e ilustraciones permite crear cabeceras y material gráfico para artículos, con control fino mediante CFG 3 y 50 pasos de Euler.
-- Prototipado rápido de conceptos visuales: con 1,24B de parámetros y 50 pasos, el modelo es lo bastante ligero para iterar sobre variaciones de un mismo prompt (por ejemplo, cambiando la semilla) en un flujo de diseño.
-- Generación de imágenes para marketing en mercados polaco e inglés: el soporte bilingüe nativo evita tener que traducir prompts y permite mantener coherencia de estilo entre campañas en ambos idiomas.
-- Creación de fondos y escenas para arquitectura y vehículos: el modelo rinde bien en arquitectura y vehículos según la evaluación visual del autor, útil para presentaciones y material promocional.
-- Experimentación e investigación en destilación on-policy: al ser un checkpoint destilado de FLUX.2 [klein] base 4B con pesos EMA y código de entrenamiento público, sirve como caso de estudio reproducible de OPD en modelos texto-a-imagen.
-- Despliegue en hardware de consumo: con 1,24B de parámetros y licencia Apache 2.0, puede ejecutarse en GPUs de consumo para aplicaciones de generación de imágenes a pequeña escala.
+- Generacion de imagenes de producto para e-commerce: el modelo produce fotografias de producto con materiales e iluminacion convincentes a 1024x1024, adecuado para catalogos y fichas de producto donde no se requiere texto legible en la imagen.
+- Ilustracion editorial y de blog: admite acuarelas e ilustraciones, util para acompanar articulos con imagenes generadas a partir de prompts en polaco o ingles.
+- Prototipado visual rapido en local: con 1,24B de parametros y pesos safetensors, es viable desplegarlo en hardware de consumo para iterar sobre conceptos visuales antes de pasar a un modelo mayor.
+- Generacion bilingue para mercados polaco e ingles: permite usar el mismo modelo con prompts en ambos idiomas, util para equipos que trabajan en las dos lenguas sin cambiar de pipeline.
+- Investigacion en destilacion de modelos de difusion: el checkpoint y la documentacion del proceso OPD sirven como referencia reproducible para estudiar destilacion on-policy con profesores de mayor tamano.
+- Generacion de fondos y escenas de arquitectura: la evaluacion del autor senala resultados convincentes en arquitectura, util para maquetas y presentaciones.
+- Experimentacion con pipelines diffusers personalizados: al requerir AuroraIMG2Pipeline, sirve para probar integraciones de pipelines custom en flujos de generacion propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la evaluación presentada es visual sobre los grids publicados y no una medición de FID, FD-DINOv2 ni una comparación de superioridad frente al profesor. Los grids de 36 prompts provienen de los primeros 36 ejemplos de Aesthetics-Part01 de FLUX-Reason y no constituyen un benchmark independiente sobre prompts nuevos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la evaluacion es visual sobre las rejillas publicadas y que no se midio FID, FD-DINOv2 ni ventaja frente al profesor, y que no se realizo una evaluacion sistematica de resoluciones inferiores tras la destilacion. La unica metrica numerica reportada es la perdida OPD final (MSE frente al profesor) de aproximadamente 0,16-0,18, con 0,1759 en el ultimo paso, que no es una medida de calidad de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,24B de parámetros en safetensors y un repositorio de 9,9 GB, se requiere al menos una GPU con suficiente memoria para cargar los pesos y los latentes a 1024×1024. No se documentan cifras exactas.
-- GPU recomendadas: el entrenamiento se realizó en RTX 3090 Ti; no se documentan recomendaciones de inferencia específicas.
-- ¿Cabe en GPU de consumo? Probablemente sí en GPUs de gama alta de consumo (RTX 3090/4090 y similares), dado el tamaño de 1,24B de parámetros, aunque no se confirma en la información disponible.
-- Opciones de despliegue: diffusers con `DiffusionPipeline.from_pretrained(..., custom_pipeline=REPO, trust_remote_code=True)` y el pipeline AuroraIMG2Pipeline. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión).
-- Latencia y throughput: no disponibles. El autor reporta 50 pasos de Euler como configuración recomendada y CFG 1 como variante más barata, pero sin cifras de tiempo por imagen.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1,24B de parametros del denoiser mas el refiner y el codificador congelado, el peso en precision completa ronda varios GB y el repo completo ocupa 10,0 GB.
+- GPU recomendadas: no documentadas por el autor; el entrenamiento se realizo en RTX 3090 Ti, lo que sugiere que la inferencia es viable en GPU de consumo de gama alta.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas con suficiente VRAM para el pipeline completo, aunque no se publican requisitos minimos.
+- Opciones de despliegue: diffusers con el pipeline personalizado AuroraIMG2Pipeline (custom_code); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de difusion de este tipo.
+- Latencia y throughput estimados: no disponibles. La configuracion recomendada es de 50 pasos de Euler a 1024x1024, lo que condiciona el coste por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| HomeIMG-1.2B-PL-EN-epoch49.2-DanceOPD2048 | 1,24B (denoiser) + 72,1M (refiner) | 1024×1024 | pl, en | Apache 2.0 | Destilado de FLUX.2 [klein] base 4B mediante OPD |
-| FLUX.2 [klein] base 4B (profesor) | 4B (según nombre del modelo) | no disponible en la información | no disponible | no disponible en la información | Modelo base de Black Forest Labs usado como profesor en int8 con CFG 4 |
-| cpral/HomeIMG-1.2B-PL-EN-epoch49.2 (etapa previa) | 1,24B (denoiser) | 1024×1024 | pl, en | Apache 2.0 | Checkpoint anterior sin la destilación OPD de 2048 pasos |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HomeIMG-1.2B-PL-EN-epoch49.2-DanceOPD2048 | 1,24B (denoiser) + 72,1M (refiner) | 1024x1024, 50 pasos Euler | apache-2.0 | Hugging Face, diffusers |
+| FLUX.2 [klein] base 4B (profesor) | 4B | no disponible en la informacion | no disponible en la informacion | Hugging Face (black-forest-labs) |
+| HomeIMG-1.2B-PL-EN-epoch49.2 (checkpoint previo) | 1,24B | 1024x1024 | no disponible en la informacion | Hugging Face (cpral) |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento cuantitativo entre estos modelos. La comparación se limita a parámetros, resolución, idiomas y licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la unica relacion documentada es que FLUX.2 [klein] base 4B actua como profesor en la destilacion y que epoch49.2 es el punto de partida del entrenamiento.
 
 ## Limitaciones y advertencias
 
-- El texto, las etiquetas y los logotipos generados suelen ser ilegibles o incorrectos.
-- El conteo exacto de objetos, la anatomía, las manos y las caras en multitudes siguen siendo problemáticos (por ejemplo, un prompt de dos galletas produce tres).
-- No se ha eliminado la duplicación de sujetos: en el ejemplo en inglés del astronauta aparecen dos cascos, y en el grid de 36 hay motocicletas fusionadas.
-- Algunas imágenes presentan zonas blandas, granulosas o apagadas; los grids no permiten atribuirlo con certeza al time shift o a la distribución de consultas OPD.
-- La evaluación es puramente visual sobre los grids publicados, sin FID ni FD-DINOv2, y no demuestra superioridad frente al profesor.
-- No se ha realizado una evaluación sistemática de resoluciones inferiores tras la destilación.
-- El proceso de destilación no reproduce exactamente la publicación DanceOPD (Beta(1,1) en lugar de Beta(5,2); se destila velocidad en estados del alumno, no imágenes finales del profesor).
-- La pérdida OPD reportada (0,16–0,18; último paso 0,1759) es un MSE frente al profesor y no una medida de calidad de imagen.
-- El soporte de idiomas se limita a polaco e inglés; no se documentan otros idiomas.
-- Aunque la licencia es Apache 2.0, el modelo deriva de FLUX.2 [klein] base 4B y de Poziomka-Baza-2026-09-05; conviene revisar las condiciones de los modelos base para uso comercial en producción.
-- No se documentan sesgos específicos, pero al entrenarse sobre FLUX-Reason y captions en pl/en puede heredar sesgos de ese corpus.
+- El autor advierte que la duplicacion de objetos no esta eliminada: en el ejemplo del astronauta en ingles aparecen dos cascos y en la rejilla de 36 prompts hay motocicletas fusionadas.
+- Textos, etiquetas y logotipos suelen ser ilegibles o incorrectos.
+- El conteo exacto, la anatomia, las manos y las caras en multitudes siguen siendo problematicos; un prompt de dos galletas produce tres.
+- Algunas imagenes presentan zonas blandas, granulosas o apagadas, sin que las rejillas permitan atribuirlo con certeza al time shift o a la distribucion de consultas OPD.
+- La evaluacion es visual sobre rejillas publicadas, no una medicion con FID ni FD-DINOv2, y no se ha evaluado sistematicamente en resoluciones inferiores tras la destilacion.
+- El nombre del release no implica una reproduccion exacta de los ajustes de la publicacion DanceOPD: se uso Beta(1,1) en lugar de Beta(5,2) y se destila la velocidad en estados del alumno, no imagenes finales del profesor.
+- La evaluacion durante el entrenamiento OPD estuvo desactivada, por lo que no hay validacion intermedia del proceso.
+- El modelo solo declara soporte de polaco e ingles; no se documenta comportamiento en castellano ni en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el profesor tienen condiciones propias que deben verificarse por separado.
+- El pipeline requiere codigo personalizado (AuroraIMG2Pipeline), lo que anade dependencia de la implementacion del autor para el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch49.2-DanceOPD2048
-- Checkpoint previo (epoch49.2): https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch49.2
-- Modelo base profesor FLUX.2 [klein] base 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Codificador de texto Poziomka-Baza-2026-09-05: https://huggingface.co/cpral/Poziomka-Baza-2026-09-05
+- Checkpoint previo epoch49.2: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch49.2
+- Codificador congelado Poziomka-Baza-2026-09-05: https://huggingface.co/cpral/Poziomka-Baza-2026-09-05
+- Modelo profesor FLUX.2 [klein] base 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
 - Dataset FLUX-Reason-6M: https://huggingface.co/datasets/LucasFang/FLUX-Reason-6M
 - Dataset de captions en polaco: https://huggingface.co/datasets/cpral/FLUX-Reason-6M-captions-pl
-- Código de entrenamiento: https://github.com/adamo1139/trenowanie_generatora_obrazkow
+- Codigo de entrenamiento: https://github.com/adamo1139/trenowanie_generatora_obrazkow

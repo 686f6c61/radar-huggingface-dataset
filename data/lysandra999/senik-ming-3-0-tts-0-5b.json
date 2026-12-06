@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 105,
+  "downloads_30d": 109,
   "trending_score": 0,
   "parameters": 1479454868,
   "parameters_human": "1.48B",
@@ -50,11 +50,5 @@
   "renamed_to": "Lysandra999/Senik-Voice-Expressive-0.5B",
   "renamed_at": "2026-11-24T04:14:40.316Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "如何将整个wikipedia导出成一个纯文本文件?",
-      "url": "https://www.zhihu.com/question/21425170",
-      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …"
-    }
-  ]
+  "sources": []
 }

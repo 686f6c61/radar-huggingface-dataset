@@ -2,91 +2,93 @@
 
 ## Resumen
 
-El modelo `canvit/probe-ade20k-40k-s512-c64-in21k-nnx` es un checkpoint de tipo `SegmentationProbe` entrenado como sonda lineal sobre las representaciones internas de CanViT (Canvas Vision Transformer), un modelo fundacional de visión activa desarrollado por el grupo CanViT (Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna). No es un modelo generativo ni un transformer completo: es una cabeza de segmentación semántica de 150 clases que se aplica sobre la rejilla de parches del *canvas* de CanViT para producir un mapa de logits de 64 × 64 × 150.
+El modelo `canvit/probe-ade20k-40k-s512-c64-in21k-nnx` es una sonda de segmentación semántica (linear probe) para ADE20K, empaquetada en el formato de la librería `canvit-nnx` (JAX/Flax NNX). No se trata de un modelo autónomo: es la cabeza de segmentación que se carga junto al checkpoint de CanViT, el Canvas Vision Transformer, un modelo fundacional de visión activa que percibe una escena mediante una secuencia de vistazos (glimpses) y la reconstruye sobre un lienzo (canvas) de memoria global.
 
-CanViT aborda un problema distinto al de los transformers de visión convencionales: en lugar de procesar la imagen completa de una vez, observa la escena mediante una secuencia de *glimpses* (muestras parciales) y acumula la información en un lienzo o *canvas* de representaciones. Este checkpoint concreto permite evaluar la calidad de esas representaciones mediante una sonda lineal entrenada sobre ADE20K, el estándar de segmentación semántica de escenas. Por tanto, su relevancia es sobre todo investigadora: sirve para medir cuánta información semántica espacial conserva el canvas de CanViT sin reentrenar el backbone.
+CanViT, desarrollado por investigadores del grupo de Suresh Krishna en la Universidad de Montreal (Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand, B. Suresh Krishna), se presenta en NeurIPS 2026 y propone un paradigma alternativo a los ViT de atención global: en lugar de procesar la imagen completa de una vez, el modelo muestrea parches en coordenadas arbitrarias y acumula la información en un canvas espacial de 64 × 64 celdas. Esta sonda concreta se entrenó sobre ADE20K con escenas de 512 px y vistazos de 128 px, y expone 150 clases semánticas.
 
-El repositorio es muy ligero (159.894 parámetros en el probe, tamaño de repo de 0,0 GB), se distribuye bajo licencia MIT y requiere el backend JAX / Flax NNX del paquete `canvit-nnx`, además del checkpoint del backbone `canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-nnx`. No registra descargas ni *likes* en el momento de la consulta y no publica resultados de benchmarks en la información disponible.
+La relevancia de esta ficha es doble: por un lado, documenta un artefacto de evaluación reproducible en JAX para segmentación con visión activa; por otro, ilustra el formato de publicación de la familia CanViT, donde el backbone y las sondas se distribuyen por separado. El número de parámetros reportado en safetensors (159.894) corresponde únicamente a la cabeza de segmentación, no al backbone.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda lineal de segmentación semántica (`SegmentationProbe`) sobre las características del canvas de un vision transformer de visión activa (CanViT); incluye LayerNorm y dropout 0,1 |
-| Parámetros totales | 159.894 (≈ 0,16 M) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica: modelo de visión. Geometría documentada: escenas de 512 px, glimpses de 128 px y canvas de 64 × 64 parches |
-| Tipos de cuantización | No disponible (no se documentan cuantizaciones para este checkpoint) |
-| Idiomas soportados | No disponible (modelo de visión, sin capacidades de texto) |
-| Licencia | MIT |
-| Formato de pesos | safetensors, con backend JAX / Flax NNX (librería `canvit-nnx`); identificador de formato del checkpoint: `d63be48b-fd67-4299-b1c7-c7b3a2b3a238` |
-
-Configuración del probe (según la model card): `{"dropout": 0.1, "embed_dim": 1024, "num_classes": 150, "use_ln": true}`.
+| Arquitectura | Linear probe (cabeza de segmentación) sobre Canvas Vision Transformer (CanViT) |
+| Parametros totales | 159.894 (solo la sonda; el backbone CanViT se distribuye aparte) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); canvas de 64 × 64 celdas, escenas de 512 px, vistazos de 128 px |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | MIT (el backbone CanViT se destila de DINOv3, sujeto a la DINOv3 License) |
+| Formato de pesos | safetensors (backend JAX / Flax NNX) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una sonda de segmentación, no un modelo completo. Consiste en una cabeza que toma las características del canvas de CanViT (`canvas_patch_grid`, con dimensión de embedding 1024) y las proyecta a 150 clases de ADE20K, con normalización por capa y dropout de 0,1. La salida tiene forma `[1, 64, 64, 150]`, es decir, una predicción densa por cada celda de la rejilla de 64 × 64 del canvas. El checkpoint del backbone y el del probe se mantienen como artefactos separados, de modo que el probe se puede sustituir o reentrenar sin tocar el modelo base.
+La sonda es una cabeza lineal de segmentación semántica que se aplica sobre las representaciones del canvas de CanViT. El backbone CanViT es un vision transformer de visión activa: recibe vistazos de 128 px muestreados en un viewpoint concreto, los codifica y los escribe en un canvas de 64 × 64 celdas que actúa como memoria espacial persistente de la escena. La sonda proyecta las características del canvas a 150 clases de ADE20K, produciendo logits de forma `[batch, 64, 64, 150]`.
 
-CanViT, descrito en el artículo «CanViT: Toward Active-Vision Foundation Models» (arXiv 2603.22570, NeurIPS 2026), es un modelo fundacional de visión activa: percibe la escena a través de una secuencia de *glimpses* y mantiene la información en un canvas de ámbito completo. La nomenclatura del checkpoint asociado (`canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16`) indica un backbone tipo ViT-B/16 con *viewpoint embeddings* aditivos, preentrenado con glimpses de 128 px sobre escenas de 512 px en ImageNet-21k. No se detalla en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon etapas de RLHF o DPO (poco habituales en segmentación semántica). Tampoco se especifican innovaciones adicionales como atención lineal o decodificación especulativa.
+El entrenamiento de CanViT se basa en destilación desde DINOv3, según indica la model card. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset de preentrenamiento ni si se emplearon técnicas de RLHF o DPO (poco probables en un modelo puramente visual). La sonda ADE20K se entrenó con escenas de 512 px, vistazos de 128 px y canvas de 64 × 64; el sufijo `40k` del identificador sugiere 40.000 pasos o muestras de entrenamiento, aunque este extremo no se confirma en la documentación.
 
 ## Capacidades
 
-- Segmentación semántica densa sobre 150 clases de ADE20K, a resolución de celda del canvas (64 × 64 celdas para una escena de 512 px).
-- Extracción de características espaciales a partir de un canvas construido mediante visión activa, es decir, con observaciones parciales de la escena en lugar de la imagen completa.
-- Evaluación de representaciones (*linear probing*): permite cuantificar la información semántica que el backbone CanViT conserva en su canvas.
-- Compatible con geometrías parametrizables de escena, tamaño de *glimpse* y rejilla de canvas definidas por el backbone.
-- Inferencia en JAX / Flax NNX, con API de carga (`from_pretrained`), modo evaluación (`eval()`) e inicialización de estado (`init_state`).
-- No soporta *tool calling*, *function calling*, razonamiento multi-paso, agentes ni generación de texto: es un modelo puramente visual y discriminativo.
-- Capacidades multilingües: no aplica (no procesa lenguaje).
-- Capacidades especiales: visión activa con muestreo en *viewpoints* arbitrarios mediante `sample_at_viewpoint`; no dispone de modo *thinking*, audio ni vídeo documentado.
+- Segmentación semántica densa sobre ADE20K con 150 clases, generando un mapa de logits de 64 × 64 sobre el canvas.
+- Procesamiento de escenas mediante visión activa: selección de viewpoints y muestreo de vistazos en lugar de procesamiento global de la imagen.
+- Memoria espacial persistente a través del canvas, que permite acumular información de múltiples vistazos.
+- Integración con el ecosistema JAX / Flax NNX mediante la clase `CanViTForSemanticSegmentation`.
+- Carga combinada de backbone y sonda con `from_pretrained_with_probe`.
+- Soporte de viewpoint `full_scene` para inferencia sobre la escena completa en un solo paso.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo exclusivamente visual.
 
 ## Casos de uso
 
-- Segmentación semántica de escenas interiores y exteriores: dado un *glimpse* de la escena y un *viewpoint* concreto, el probe devuelve un mapa denso de 150 clases que permite etiquetar objetos, superficies y regiones con una sola pasada sobre el canvas.
-- Investigación en representaciones auto-supervisadas: usar el probe como *baseline* de sondeo lineal para comparar la calidad del canvas de CanViT frente a otras representaciones visuales en ADE20K.
-- Robótica con percepción foveada: en un robot con cámara orientable, el modelo permite construir el canvas a partir de observaciones sucesivas y segmentar la escena sin necesidad de una imagen panorámica completa.
-- Preetiquetado de datasets de segmentación: el probe puede generar máscaras preliminares sobre las 150 clases de ADE20K para que anotadores humanos las revisen, reduciendo el coste de anotación.
-- Evaluación de estrategias de muestreo activo: al permitir elegir *viewpoints*, sirve para medir qué secuencia de *glimpses* maximiza la calidad de segmentación, útil en investigación sobre políticas de atención visual.
-- Análisis de eficiencia de cómputo en percepción: al operar sobre glimpses de 128 px en lugar de la escena completa, permite estudiar compromisos entre número de observaciones y calidad de la segmentación resultante.
-- Integración en pipelines de investigación reproducibles: al ser un checkpoint NNX de 0,16 M de parámetros, se puede versionar y sustituir con facilidad dentro de experimentos en JAX sin reentrenar el backbone.
+- Segmentación semántica de imágenes aéreas o de satélite: el canvas de 64 × 64 y los vistazos de 128 px permiten cubrir escenas de 512 px con un coste de cómputo controlado, útil para cartografía de coberturas del suelo con las 150 clases de ADE20K.
+- Evaluación de modelos fundacionales de visión activa: la sonda sirve como benchmark reproducible para medir la calidad de las representaciones del canvas de CanViT frente a otros backbones.
+- Investigación en eficiencia computacional: al procesar vistazos en lugar de la imagen completa, el modelo es adecuado para estudiar el compromiso entre número de vistazos y precisión de segmentación.
+- Prototipado en robótica con percepción activa: el paradigma de vistazos secuenciales encaja con cámaras que exploran una escena y necesitan mantener memoria espacial.
+- Segmentación de interiores y escenas urbanas: ADE20K cubre clases como paredes, suelos, muebles, vehículos y vegetación, lo que permite aplicaciones en análisis de imágenes de interior y exterior.
+- Reproducción de experimentos en JAX: investigadores que trabajan con Flax NNX pueden cargar el checkpoint directamente sin conversión a PyTorch, facilitando la comparación con otros modelos del ecosistema JAX.
+- Docencia y divulgación: ejemplo compacto de cómo se publica una sonda de segmentación separada del backbone en el formato `canvit-nnx`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de mIoU, precisión por clase ni comparaciones numéricas con otras sondas o modelos de segmentación, y los resultados de la búsqueda web no aportan cifras al respecto.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM del probe: despreciable; con 159.894 parámetros en precisión de 32 bits ocupa aproximadamente 0,6 MB, por lo que el coste de memoria lo determina íntegramente el backbone CanViT-B/16 y las activaciones del canvas de 64 × 64 × 1024.
-- GPU recomendadas: no disponibles de forma explícita para el backbone. Al ejecutarse sobre JAX, cualquier GPU compatible con CUDA y JAX (por ejemplo, A100 o H100 en entornos de investigación) es apta; el probe en sí no impone requisitos.
-- GPU de consumo: cabe en cualquier GPU de consumo moderna, incluida una RTX 4090, siempre que el backbone y las activaciones del canvas quepan en memoria; el probe no supone un cuello de botella.
-- Opciones de despliegue: la librería oficial es `canvit-nnx` sobre JAX / Flax NNX, instalable desde el repositorio fuente con `uv sync --project canvit-nnx`. No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán de la implementación del backbone y del hardware empleado.
+- VRAM estimada: la sonda tiene 159.894 parámetros (menos de 1 MB en FP32), por lo que su huella es despreciable; el consumo real depende del backbone CanViT, cuyo tamaño no se detalla en la información disponible.
+- GPU recomendadas: cualquier GPU compatible con JAX (NVIDIA con CUDA, TPU, o CPU para pruebas). Para el backbone se recomienda al menos una GPU con memoria suficiente para el canvas de 64 × 64 y los vistazos de 128 px, aunque no se especifican cifras.
+- Cabe en GPU de consumo: sí, la sonda por sí sola cabe en cualquier GPU consumer; el backbone requiere verificar su tamaño.
+- Opciones de despliegue: JAX / Flax NNX con la librería `canvit-nnx` (instalación vía `uv add canvit-nnx`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye resultados numéricos ni especificaciones de sondas comparables (por ejemplo, sondas lineales sobre otros backbones visuales en ADE20K), por lo que no es posible establecer una comparación cuantitativa fiable.
-
-| Modelo | Parámetros | Contexto / geometría | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `canvit/probe-ade20k-40k-s512-c64-in21k-nnx` | 159.894 | Escenas 512 px, canvas 64 × 64 | No disponible | MIT | Hugging Face (repo NNX) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| canvit/probe-ade20k-40k-s512-c64-in21k-nnx | Sonda lineal sobre CanViT | 159.894 (sonda) | Canvas 64 × 64, escenas 512 px | MIT | Hugging Face |
+| Segment Anything (SAM) | Modelo de segmentación promptable | no disponible en la información | Imágenes de alta resolución | Apache 2.0 | Meta AI |
+| DINOv3 + cabeza lineal | Backbone ViT con sonda | no disponible en la información | Imagen completa | DINOv3 License | Meta AI |
+
+La comparación directa es limitada porque esta sonda no es un modelo autónomo y depende del backbone CanViT. SAM resuelve una tarea distinta (segmentación promptable, no semántica cerrada) y DINOv3 es el origen de la destilación de CanViT, por lo que la comparación más justa sería contra otras sondas ADE20K sobre backbones ViT, cuyos datos no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre ADE20K (150 clases de escenas), hereda la distribución y los desequilibrios de ese dataset, con cobertura limitada de conceptos fuera de su taxonomía.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de predicciones erróneas o sobreconfiadas en clases poco representadas o en escenas fuera de dominio.
-- Limitaciones de contexto e idioma: no procesa texto ni lenguaje; es un modelo exclusivamente visual. La resolución efectiva de la predicción está limitada por la rejilla de 64 × 64 celdas del canvas, lo que produce mapas de baja resolución espacial que requieren post-procesado para obtener máscaras a resolución completa.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; conviene conservar el aviso de copyright y la referencia al artículo original. El uso conjunto con el backbone CanViT puede estar sujeto a las condiciones de ese otro checkpoint.
-- Dependencia del backbone: el probe no es autónomo; requiere el checkpoint `canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-nnx` y el paquete `canvit-nnx`, lo que limita su uso fuera del ecosistema JAX / Flax NNX.
-- Caveats para producción: el repositorio no registra descargas ni validación externa, no publica métricas de calidad y su licencia MIT no implica soporte ni mantenimiento; para un despliegue en producción convendría validar el mIoU sobre el dominio objetivo antes de adoptarlo.
+- La sonda no funciona de forma aislada: requiere cargar el checkpoint de CanViT (`canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-nnx`) junto con ella.
+- El número de parámetros reportado (159.894) corresponde solo a la cabeza de segmentación; no debe interpretarse como el tamaño total del sistema.
+- El modelo está limitado a las 150 clases de ADE20K; no generaliza a categorías fuera de ese conjunto.
+- La geometría de ejemplo (512 px de escena, 128 px de vistazo, canvas 64 × 64) condiciona el rendimiento; otras resoluciones pueden requerir ajustes.
+- El backbone se destila de DINOv3, cuya licencia (DINOv3 License) puede imponer restricciones adicionales al uso comercial del conjunto, aunque la sonda se publique como MIT.
+- No se documentan sesgos específicos ni tasas de alucinación; al ser un modelo de segmentación, el riesgo principal es la clasificación errónea de píxeles en clases ambiguas o poco representadas.
+- No hay información sobre cuantización, por lo que el despliegue en entornos con memoria limitada debe validarse empíricamente.
+- El repositorio tiene 0.0 GB de tamaño y 101 descargas, lo que sugiere un artefacto pequeño y de nicho; conviene verificar la integridad del checkpoint antes de usarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k-nnx
-- Sonda de origen (PyTorch): https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k/tree/b28ba9b866d3763cbea60035ef8b7b02eba5b01d
-- Checkpoint del backbone CanViT (NNX): https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-nnx
-- Organización CanViT en Hugging Face: https://huggingface.co/canvit
-- Artículo: https://arxiv.org/abs/2603.22570
-- Repositorio de código CanViT (JAX / Flax NNX): https://github.com/m2b3/CanViT
-- Repositorio CanViT (PyTorch): https://github.com/m2b3/CanViT-PyTorch
+- Hugging Face: https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k-nnx
+- Modelo base: https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k
+- Checkpoint CanViT: https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-nnx
+- Paper (NeurIPS 2026): https://openreview.net/forum?id=cnV9GA4pKU
+- arXiv: https://arxiv.org/abs/2603.22570
+- Código: https://github.com/m2b3/CanViT
 - Página del proyecto: https://m2b3.github.io/CanViT/
+- Todos los checkpoints: https://huggingface.co/canvit
+- DINOv3: https://github.com/facebookresearch/dinov3
+- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md

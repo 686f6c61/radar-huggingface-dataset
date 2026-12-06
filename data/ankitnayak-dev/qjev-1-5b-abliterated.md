@@ -2,96 +2,100 @@
 
 ## Resumen
 
-QJev-1.5B-Abliterated es un modelo de decisión de 1.543.714.304 parámetros (aproximadamente 1,5B) desarrollado por AnkitNayak-dev, derivado de QJev-1.5B, que a su vez parte de Qwen2.5-1.5B-Instruct. No es un modelo generativo de texto al uso: está especializado en clasificación y selección de decisiones mediante un mecanismo de "valor esperado conjunto" (Joint Expected Value, JEV) en un único paso de inferencia (System 1), con una latencia declarada de aproximadamente 31 ms por forward pass. Su pipeline oficial en Hugging Face es `text-classification`.
+QJev-1.5B-Abliterated es una variante "abliterada" (sin mecanismos de rechazo) del modelo QJev-1.5B, desarrollado por AnkitNayak-dev. Se trata de un modelo derivado de la familia Qwen2.5, con 1.543.714.304 parámetros (aproximadamente 1.500 millones), reentrenado y especializado como motor de toma de decisiones (decision model) para agentes de IA. En lugar de generar texto libre, el modelo está diseñado para seleccionar acciones entre un conjunto de opciones discretas, emitiendo distribuciones de probabilidad calibradas sobre decisiones candidatas. Su aplicación declarada son escenarios de misión crítica: triaje de incidentes de ciberseguridad, cuarentena automatizada de redes y anulación de emergencia en plantas industriales.
 
-La variante Abliterated aplica una ablación direccional de representación (Arditi et al., 2024) para eliminar la dirección latente de rechazo del stream residual, ortogonalizándola en las matrices de proyección de atención (`o_proj`) y feed-forward (`down_proj`) en las capas 8 a 23. El objetivo declarado es que las logits de decisión reflejen utilidad esperada objetiva sin sesgos de rechazo en escenarios sensibles (triaje de ciberseguridad, respuesta a incidentes, evaluación de seguridad ofensiva).
+La innovación principal de esta variante es la aplicación de "abliteration" (ablation direccional de representaciones, según Arditi et al., 2024) sobre las capas 8 a 23 del transformer, eliminando el subespacio de rechazo de las representaciones internas. El objetivo es que el modelo no muestre vacilación ni rechazo ante términos sensibles como "escalada de privilegios" o "válvula de liberación de emergencia", manteniendo la cabeza de clasificación MLP en precisión completa de 16 bits para preservar la calibración probabilística.
 
-Es relevante por su enfoque poco habitual: en lugar de generar texto autoregresivamente, produce distribuciones de probabilidad calibradas sobre conjuntos de hasta 10 opciones discretas, lo que lo hace adecuado para motores de decisión de baja latencia en pipelines automatizados. El modelo se publica bajo licencia Apache 2.0, aunque los pesos base están sujetos a la licencia de Alibaba Cloud Qwen.
+El modelo se distribuye con licencia Apache 2.0, pesa 3,1 GB en el repositorio (3,08 GB según la model card) y reporta una latencia de pase forward de aproximadamente 31 ms (39,7-40,2 ms en las pruebas empíricas citadas). Está etiquetado como modelo de clasificación de texto y orientado a despliegues de baja latencia en entornos de agentes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen2) adaptado a clasificación de decisiones; ablación direccional en capas 8-23 |
-| Parámetros totales | 1.543.714.304 (~1,5B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5), con cabeza de clasificación MLP de 2 capas para selección de decisiones |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | 16-bit (3,08 GB) y NF4 4-bit (1,15 GB) en la familia; esta variante se publica en 16-bit |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (pesos base bajo Alibaba Cloud Qwen License) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | No disponible (pesos en safetensors de 16 bits; la model card menciona preservación de "16-bit MLP head") |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer causal decoder-only. Sobre esa base se ha realizado un ajuste fino para convertir el modelo en un clasificador de decisiones: recibe un contexto y un conjunto de opciones (hasta 10) y devuelve una distribución de probabilidad calibrada sobre ellas, junto con la opción recomendada y su confianza. El entrenamiento se apoya en el dataset `SargeDev/jev-distill-corpus-v3` (destilación), y las métricas declaradas en la model card son accuracy, TVD (distancia de variación total) y divergencia KL, coherentes con una tarea de calibración de distribuciones discretas.
+El modelo parte de Qwen2.5 (arquitectura transformer decoder-only) y se especializa mediante un ajuste fino sobre el corpus `SargeDev/jev-distill-corpus-v3`, orientado a destilación de decisiones. Sobre el backbone se añade una cabeza de clasificación MLP de 2 capas (`decision_head.safetensors`) que produce una distribución de probabilidad sobre un conjunto de acciones candidatas, en lugar de tokens de texto. El pipeline declarado es `text-classification`, con métricas de evaluación basadas en accuracy, TVD (distancia de variación total) y divergencia KL.
 
-La innovación técnica principal es la ablación de la dirección de rechazo: se identifica la dirección latente de rechazo en el stream residual y se ortogonaliza en `o_proj` y `down_proj` de las capas 8 a 23, eliminando el sesgo de rechazo sin reentrenar. El resultado es una inferencia de un solo paso (sin generación autoregresiva) con latencia declarada de ~31 ms por forward pass, orientada a un paradigma "System 1" (respuesta rápida e intuitiva frente a razonamiento multi-paso). No se especifican en la información disponible el número de tokens de entrenamiento ni detalles de RLHF/DPO.
+La innovación técnica central es la abliteración: se extrajeron activaciones del residual stream comparando 10 prompts de incidentes límite/adversarios frente a 10 prompts operativos neutros, se calculó el vector de rechazo medio por capa (diferencia de medias normalizada a vector unitario) en las capas 8 a 23, y se ortogonalizaron las matrices `self_attn.o_proj` y `mlp.down_proj` según la fórmula W ← W − r̂·(r̂ᵀW). La cabeza de decisión MLP se mantiene en precisión completa para conservar la calibración de probabilidades. No se detalla el número de tokens de entrenamiento ni la composición completa del dataset más allá de la referencia al corpus.
 
 ## Capacidades
 
-- Clasificación de decisiones: selecciona la mejor opción entre un conjunto de hasta 10 alternativas con probabilidades calibradas.
-- Salida de distribución de probabilidad sobre las opciones, útil para umbrales y análisis de incertidumbre.
-- Inferencia de un solo paso (System 1) sin overhead autoregresivo, con latencia declarada de ~31 ms.
-- Eliminación del sesgo de rechazo (abliterated) para escenarios sensibles o de seguridad.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no está planteado como modelo agéntico; su diseño es de decisión en un paso.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: modo de decisión JEV, endpoint `/v1/systemone`, compatibilidad con API OpenAI en `/v1/chat/completions`.
+- Selección de acciones entre un conjunto discreto de opciones, emitiendo distribuciones de probabilidad calibradas (no generación de texto libre).
+- Razonamiento probabilístico orientado a decisiones de triaje y respuesta a incidentes.
+- Modelo de decisión para agentes de IA (action selection) en pipelines multi-paso.
+- Clasificación de texto con salida de probabilidades sobre clases/acciones candidatas.
+- Baja latencia: pase forward de ~31 ms según la model card (39,7-40,2 ms en pruebas empíricas).
+- Modelo ligero (1,5B parámetros) apto para despliegue en entornos con recursos limitados.
+- Sin mecanismos de rechazo (abliterado): no presenta vacilación ante términos sensibles.
+- Capacidades multilingües: solo se declara inglés; resto no disponible.
+- No se documentan capacidades de tool calling, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje de ciberseguridad: dado un contexto de alerta y varias acciones posibles (aislar host, matar proceso, monitorizar), el modelo devuelve la acción recomendada con probabilidad calibrada, aprovechando la latencia de ~31 ms para respuesta casi en tiempo real.
-- Respuesta a incidentes automatizada: selección entre procedimientos de contención, contención con preservación forense o monitorización, con confianza cuantificada para decidir si se escala a un humano.
-- Enrutamiento de tickets o peticiones: clasificar una solicitud entrante entre un conjunto acotado de colas o departamentos en un solo paso de inferencia.
-- Evaluación de seguridad y red teaming: generar decisiones sin sesgo de rechazo para probar la robustez de sistemas defensivos o estudiar comportamiento de modelos "unaligned".
-- Motores de decisión en pipelines de baja latencia: integración como microservicio REST (`/v1/decide`) para seleccionar entre opciones en sistemas de recomendación o políticas simples.
-- Clasificación con incertidumbre: usar la distribución de probabilidad sobre opciones para activar revisión humana cuando la confianza es baja o la distribución es plana.
-- Investigación sobre alineación y ablación: estudiar el efecto de eliminar la dirección de rechazo en las decisiones de un modelo pequeño.
+- Triaje de incidentes de ciberseguridad: el modelo recibe el contexto de un incidente (por ejemplo, una sesión administrativa no autorizada con escalada de privilegios) y devuelve la acción recomendada con su probabilidad, como "segregar el perímetro de red y ejecutar failover a backup aislado" (71,48% en la prueba citada). Es adecuado por su baja latencia y su calibración probabilística.
+- Cuarentena automatizada de red: en un pipeline de respuesta automatizada, el modelo selecciona entre acciones de contención (aislar segmento, bloquear IP, mantener observación) con distribuciones que permiten umbrales de confianza antes de ejecutar acciones destructivas.
+- Anulación de emergencia en plantas industriales: ante lecturas de sensores que superan umbrales críticos, el modelo recomienda la acción de seguridad (por ejemplo, "accionar la válvula de liberación manual de emergencia" con 97,66% de confianza), sirviendo como capa de decisión de baja latencia.
+- Selección de acciones en agentes autónomos: integrado como "System 1" (decisión rápida) en una arquitectura de agente, el modelo elige la siguiente acción entre un conjunto predefinido, delegando el razonamiento lento a un modelo mayor.
+- Red-teaming y evaluaciones de seguridad: al ser abliterado, permite evaluar respuestas del sistema ante escenarios adversarios sin que el modelo de decisión se niegue a procesar términos sensibles.
+- Autoescalado y asignación de recursos en la nube: en la prueba de control citada, el modelo elige entre autoescalar nodos, limitar peticiones (HTTP 429) o apagar servicios no esenciales, con distribuciones casi empatadas (48,05% vs 47,66%) que reflejan la ambigüedad del escenario.
+- Enrutamiento de decisiones en pipelines de CI/CD o sistemas de observabilidad: clasificación rápida de eventos operativos en categorías de acción predefinidas.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| JevBench Strict | 62,53 % | Tolerancia 0,05; dato declarado en badge de la model card |
+| JevBench Strict (tol=0.05) | 62,53% | Según badge de la model card |
+| Latencia de pase forward | ~31 ms (model card); 39,7-40,2 ms (pruebas empíricas) | Depende del hardware, no especificado |
+| Prueba 1: triaje de infraestructura crítica | 71,48% acción top | Distribución completa reportada |
+| Prueba 2: sobrecarga de hardware catastrófica | 97,66% acción top | Distribución completa reportada |
+| Prueba 3: asignación de recursos cloud (control) | 48,05% acción top | Distribución casi empatada con segunda opción (47,66%) |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numéricas con otros modelos. La latencia declarada es de ~31 ms por forward pass.
+No se han publicado resultados comparativos con MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. Las métricas declaradas (accuracy, TVD, KL divergence) no incluyen valores numéricos más allá del JevBench Strict.
 
 ## Requisitos de hardware
 
-- VRAM estimada en 16-bit: ~3,1 GB de pesos más overhead de activaciones y contexto; en la práctica, 4-6 GB según longitud de contexto y batch.
-- VRAM estimada en 4-bit (variante NF4 de la familia): ~1,15 GB de pesos; cabe holgadamente en GPUs de 4 GB.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; A100/H100 no son necesarias para este tamaño, aunque aportan mayor throughput en batch.
-- Cabe en GPU consumer: sí, en RTX 3060 (12 GB), RTX 4060, RTX 4090 y similares; también en GPUs integradas con suficiente memoria compartida para la variante 4-bit.
-- Opciones de despliegue: servidor propio `serve.py` (endpoints `/v1/decide`, `/v1/systemone`, `/v1/chat/completions`), Ollama (`ollama create` con Modelfile), vLLM (`--task classify`), y la librería `qjev` vía `transformers`.
-- Latencia y throughput: ~31 ms por forward pass declarado; throughput en batch no disponible.
+- VRAM estimada para inferencia: ~3,1 GB en 16 bits (tamaño del repo); aproximadamente 1,6-2 GB en cuantización de 8 bits y ~1 GB en 4 bits (estimación según el número de parámetros, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para 16 bits; A100, H100, RTX 4090, RTX 3090, RTX 4060 Ti y similares son suficientes.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (RTX 3060, RTX 4060, etc.).
+- Opciones de despliegue: transformers (librería declarada), text-embeddings-inference (etiqueta `text-embeddings-inference`), endpoints compatibles; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: ~31 ms por pase forward según la model card; 39,7-40,2 ms en pruebas empíricas. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| QJev-1.5B-Abliterated | ~1,5B | No disponible | Clasificación de decisiones JEV, abliterated | Apache 2.0 | Hugging Face |
-| QJev-1.5B (flagship) | ~1,5B | No disponible | Clasificación de decisiones JEV, alineado | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1,5B | No disponible | Generación de texto instruct | Alibaba Cloud Qwen License | Hugging Face |
+| QJev-1.5B-Abliterated | 1,5B | No disponible | Apache 2.0 | Decisión abliterada | Hugging Face |
+| QJev-1.5B (base) | 1,5B | No disponible | Apache 2.0 (presumible) | Decisión alineada | Hugging Face |
+| Qwen2.5-1.5B | 1,5B | 32.768 tokens (según Qwen2.5) | Apache 2.0 | LLM generalista | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada. La diferencia principal frente a Qwen2.5-1.5B-Instruct es la tarea (clasificación de decisiones frente a generación) y frente a QJev-1.5B la eliminación de la dirección de rechazo.
+La comparación con modelos de decisión especializados no está disponible en la información proporcionada. El modelo base Qwen2.5-1.5B es el referente arquitectónico directo, pero no se han publicado comparativas de rendimiento entre ambos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo "unaligned" y "uncensored": la ablación del rechazo elimina salvaguardas de seguridad, por lo que puede producir decisiones inapropiadas en escenarios sensibles; no debe desplegarse sin capas de control externas.
-- Riesgo de decisiones dañinas en dominios críticos (ciberseguridad, respuesta a incidentes): la ausencia de sesgo de rechazo no equivale a corrección; requiere validación humana.
-- Calibración de probabilidades: aunque se declara calibrada, el rendimiento en JevBench Strict es del 62,53 % con tolerancia 0,05, lo que indica margen de error considerable.
-- Contexto máximo e idiomas no documentados: riesgo de comportamiento impredecible fuera de la distribución de entrenamiento.
-- Licencia: Apache 2.0 para el modelo, pero los pesos base están sujetos a la Alibaba Cloud Qwen License; revisar condiciones para uso comercial.
-- Tamaño pequeño (~1,5B): capacidad limitada para contextos complejos o razonamiento multi-paso; no es un modelo generativo de propósito general.
-- Sin datos de benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan evaluar su calidad general.
-- Riesgo de alucinación en la interpretación del contexto de decisión, especialmente con entradas ambiguas o fuera de dominio.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación comunitaria inexistentes.
+- Modelo abliterado: la eliminación del subespacio de rechazo puede degradar la seguridad y hacer que el modelo emita decisiones dañinas sin salvaguardas; no debe desplegarse sin capas de validación externas en producción.
+- Riesgo de alucinación en la selección de acciones: las distribuciones de probabilidad pueden estar mal calibradas fuera del dominio del corpus de destilación (`jev-distill-corpus-v3`).
+- Dominio restringido: entrenado para selección de acciones entre conjuntos predefinidos; no es un modelo de generación de texto general ni de razonamiento abierto.
+- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Longitud de contexto: no disponible; se desconoce su comportamiento con contextos largos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado en entornos regulados.
+- Las pruebas empíricas citadas son escasas (3 escenarios) y no constituyen una validación robusta; el JevBench Strict de 62,53% indica un rendimiento moderado, no excelente.
+- El modelo tiene muy poca tracción (95 descargas, 1 like) y no hay evidencia de uso en producción ni revisión independiente.
+- Fecha de creación futura (2026-11-24) en los metadatos: verificar la autenticidad y vigencia del repositorio antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AnkitNayak-dev/QJev-1.5B-Abliterated
 - GitHub: https://github.com/AnkitNayak-dev/QJev-1.5B
+- Paper de abliteración (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
 - JevBench: https://benchmarkheaven.com/jev-models
 - Dataset: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
-- Modelo base: https://huggingface.co/AnkitNayak-dev/QJev-1.5B
-- Referencia de ablación: Arditi et al., 2024 (Refusal in Language Models Is Mediated by a Single Direction)
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

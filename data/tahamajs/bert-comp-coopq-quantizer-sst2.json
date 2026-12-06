@@ -58,16 +58,5 @@
       "value": 91.63
     }
   ],
-  "sources": [
-    {
-      "title": "Le nouveau standard de l'immobilier | Hosman",
-      "url": "https://www.hosman.co/",
-      "snippet": "Hosman a repris les fondamentaux d'une agence immobilière — un accompagnement humain de A à Z, une expertise locale, une …"
-    },
-    {
-      "title": "Le Radar - Hosman",
-      "url": "https://app.hosman.co/radar",
-      "snippet": "Scannez, maitrisez, comparez votre marché local grâce à la data des ventes Hosman."
-    }
-  ]
+  "sources": []
 }

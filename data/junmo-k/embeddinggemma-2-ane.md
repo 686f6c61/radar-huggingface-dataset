@@ -2,99 +2,103 @@
 
 ## Resumen
 
-EmbeddingGemma 2 ANE es una conversión a Core ML del modelo de embeddings `google/embeddinggemma-2`, publicada por el desarrollador junmo-k. Su particularidad es que ejecuta la inferencia **enteramente en el Apple Neural Engine** (Neural Engine de Apple) mediante `MLComputeUnits.cpuAndNeuralEngine`, sin usar la GPU. El paquete forma parte del proyecto ANEEmbed, un servidor y CLI de embeddings en Swift de código abierto, aunque al ser un paquete Core ML estándar puede utilizarse desde cualquier cliente Core ML que respete el contrato de host descrito en el manifiesto.
+EmbeddingGemma 2 ANE es una conversión a Core ML de `google/embeddinggemma-2`, el modelo de embeddings de Google basado en la familia Gemma. El trabajo lo firma el desarrollador independiente junmo-k y su objetivo es ejecutar el modelo de forma íntegra sobre la Apple Neural Engine (ANE), sin intervención de la GPU, mediante `MLComputeUnits.cpuAndNeuralEngine`. El paquete forma parte del proyecto ANERun, un servidor y CLI de embeddings en Swift de código abierto, aunque puede consumirse desde cualquier cliente Core ML que respete el contrato de host descrito en el `manifest.json`.
 
-El modelo resuelve el problema de generar embeddings de alta calidad en dispositivos Apple (Macs con chip de la serie M) de forma local, sin depender de la nube, manteniendo una fidelidad numérica muy alta respecto al modelo original: coseno ≥ 0,99988 para texto de hasta 8192 tokens y ≥ 0,99976 para imágenes. Produce el mismo embedding de 768 dimensiones L2-normalizado que `SentenceTransformer("google/embeddinggemma-2")`, con pooling medio sobre todos los tokens y normalización posterior.
+El modelo produce embeddings de 768 dimensiones con normalización L2 idénticos a los de `SentenceTransformer("google/embeddinggemma-2")` (mean pooling sobre todos los tokens y normalización posterior), con un coseno de al menos 0,99993 para textos de hasta 8192 tokens y de 0,99992 para imágenes en las pruebas del autor. Soporta truncamiento Matryoshka a 512, 256 y 128 dimensiones conservando los primeros valores y renormalizando.
 
-Es relevante ahora porque combina tres elementos poco habituales: soporte multimodal (texto e imágenes), una ventana de contexto larga de hasta 8192 tokens y una ejecución optimizada para hardware de consumo de Apple, con un paquete de solo 0,9 GB gracias a una técnica de compartición de pesos entre las 34 funciones del grafo. La licencia Apache-2.0 facilita su uso comercial.
+La relevancia de esta conversión es práctica: permite embeddings multimodales (texto e imagen) en local sobre hardware Apple Silicon, con una ventana de contexto de 8192 tokens y sin depender de servicios en la nube. El paquete ocupa 1,0 GB en el repositorio y está publicado bajo licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (encoder) convertido a Core ML ML Program en fp16; 24 capas con atención sliding-window y global, más encoder de visión |
-| Parámetros totales | no disponible (tabla de embeddings de 262.144 × 512 en bfloat16; pesos del encoder de texto de 305 MB en fp16) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 8192 tokens (buckets de 64 a 2048; ruta larga de 4096 y 8192) |
-| Tipos de cuantización | fp16 (ML Program); tabla de embeddings en bfloat16; posición de visión en fp16; truncamiento Matryoshka a 512/256/128 dimensiones |
-| Idiomas soportados | multilingüe |
+| Arquitectura | Transformer (encoder) derivado de Gemma, convertido a Core ML ML Program en fp16; atención windowed en 20 de 24 capas y atención global en 4 |
+| Parametros totales | no disponible (el paquete publica pesos en fp16 y una tabla de embeddings de 262.144 × 512 en bf16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (ventana deslizante de 512 tokens a cada lado en las capas windowed) |
+| Tipos de cuantizacion | Pesos en fp16 (ML Program); tabla de embeddings en bf16; no se documentan otras cuantizaciones |
+| Idiomas soportados | Multilingüe (heredado del modelo base) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | `.mlpackage` (Core ML), `embeddings.bf16`, `position_embeddings.f16`, `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/embeddinggemma-2`, un encoder de embeddings derivado de la familia Gemma. La conversión a Core ML reexpresa el encoder de texto como ML Program en fp16 con 34 funciones que comparten una única copia de los pesos: 6 funciones de bucket (`embed_64` a `embed_2048`), 20 funciones para capas de atención sliding-window (`long_swa_l{i}`) y 8 funciones para capas globales y cabeza (`long{4096,8192}_glb_l{5,11,17}` y `long{4096,8192}_head`). Sin compartición de pesos, esas 34 funciones ocuparían 2,05 GB como paquetes separados; fusionadas quedan en 305 MB. El encoder de visión (`vision_70`, `vision_140`, `vision_280`) y las tablas de posición se toman sin cambios de `FluidInference/embeddinggemma-2-coreml`.
+La arquitectura subyacente es un transformer encoder de la familia Gemma, con 24 capas de atención de las cuales 20 emplean atención deslizante windowed de 512 tokens por lado y 4 mantienen atención global. La conversión a Core ML reorganiza el grafo con reescrituras numéricamente neutras que la ANE necesita: RMSNorm que divide cada fila por su valor máximo absoluto como protección frente al desbordamiento en fp16, un layout de atención "fold" que pliega las cabezas Q que comparten una misma cabeza K/V en la dimensión de fila (el layout habitual con `repeat_interleave` es mal compilado por la ANE en las capas globales), máscaras como entradas en tiempo de ejecución, RoPE con tablas constantes en posiciones absolutas y una implementación explícita de GELU mediante `x·(0.5 + 0.5·tanh(x·(c + c′x²)))` en el encoder de visión y en las funciones de 64, 128 y 3072–8192 tokens.
 
-La conversión se realizó con coremltools 9.0 a partir de los `model.safetensors` originales (revisión `f9972ac22e696a105c482202646979e33e4b5a1e`, con verificación de sha256), con un mínimo de macOS 15. Se aplicaron varias reescrituras numéricamente neutras necesarias para el ANE: RMSNorm divide cada fila por su valor máximo absoluto antes de normalizar (protección contra desbordamiento en fp16); la atención usa un layout de "plegado" que agrupa en la dimensión de fila las cabezas de query que comparten una cabeza K/V, porque el layout habitual con `repeat_interleave` es mal compilado por el compilador del ANE en las capas globales con secuencias largas (las cabezas de query 1-3 devolvían ceros); las máscaras son entradas en tiempo de ejecución y RoPE usa tablas constantes en posiciones absolutas. No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+El paquete comparte una única copia de los pesos entre 13 funciones (`embed_64` a `embed_1280`, `winp1536_b512`, `winp2048_b512` y `winl3072_b512` a `winl8192_b512`), lo que reduce el tamaño de 3,4 GB a 371 MB. La conversión se realizó con coremltools 9.0 sobre la revisión `f9972ac22e696a105c482202646979e33e4b5a1e` del checkpoint original (sha256 verificado), con compilación posterior mediante `coremlcompiler`. El proceso completo tarda unos 11 minutos en un Mac mini M4 usando solo CPU, y una segunda compilación limpia reprodujo los pesos, el `model.mil` compilado, la tabla de tokens y el self-test byte a byte. No se documentan en la información disponible detalles sobre el dataset de entrenamiento original, el número de tokens vistos ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 768 dimensiones, L2-normalizados, equivalentes a los del modelo original.
-- Embeddings multimodales: incluye encoder de visión con tres resoluciones (70, 140 y 280).
-- Contexto largo: procesa texto de hasta 8192 tokens mediante una ruta de buckets (hasta 2048) y una ruta larga (4096/8192) con procesamiento por chunks de 1024 filas y halo de 512.
-- Truncamiento Matryoshka a 512, 256 y 128 dimensiones conservando los primeros valores y renormalizando.
-- Similitud semántica entre frases (sentence-similarity) y búsqueda de resultados.
-- Soporte multilingüe.
-- Prompts de tarea específicos del modelo original (por ejemplo `title: none | text: ` o `task: search result | query: `).
-- Ejecución en el Apple Neural Engine sin uso de GPU.
-- Autotest de carga con 37 pruebas doradas (una por función) para validar la integridad del paquete.
-- No se menciona soporte de tool calling, agentes ni generación de texto: es un modelo de extracción de características, no generativo.
+- Generación de embeddings de texto de 768 dimensiones, normalizados en L2, equivalentes a los del modelo original.
+- Embeddings multimodales: incluye un encoder de visión (`vision_70`, `vision_140`, `vision_280`) para imágenes.
+- Contexto largo de hasta 8192 tokens, con una única llamada a la Neural Engine por texto completo.
+- Truncamiento Matryoshka a 512, 256 y 128 dimensiones conservando las primeras `d` componentes y renormalizando.
+- Similitud semántica de frases (sentence-similarity) y extracción de características (`feature-extraction`).
+- Soporte multilingüe heredado del modelo base.
+- Ejecución íntegra en la Neural Engine con `MLComputeUnits.cpuAndNeuralEngine`, sin uso de GPU.
+- Autotest de carga con 16 pruebas doradas (una por función) para validar la integridad del paquete.
+- No se documentan en la información disponible capacidades de tool calling, agentes, generación de texto libre ni modo thinking; se trata de un modelo de embeddings, no generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica local en Mac: indexar documentos y consultar por similitud coseno con embeddings de 768 dimensiones generados en el ANE, sin enviar datos a la nube y con contexto de hasta 8192 tokens por documento.
-- Clasificación y agrupamiento de textos: usar los embeddings como entrada de clasificadores o algoritmos de clustering (k-means) en aplicaciones de escritorio, aprovechando el truncamiento Matryoshka a 128 dimensiones para reducir memoria.
-- Deduplicación y detección de near-duplicates: comparar grandes corpus de documentos calculando similitud entre embeddings; la compartición de pesos y la ejecución en ANE permiten procesar lotes de hasta 8 secuencias por llamada en los buckets pequeños.
-- Búsqueda multimodal texto-imagen: gracias al encoder de visión, indexar imágenes y recuperarlas mediante consultas textuales en aplicaciones de gestión de fototecas o catálogos locales.
-- Sistemas de recomendación basados en contenido: calcular embeddings de ítems y perfiles de usuario para similitud, ejecutando la inferencia en el propio dispositivo del usuario final.
-- RAG (generación aumentada por recuperación) en aplicaciones macOS/iOS: el modelo actúa como recuperador local en pipelines que combinan un LLM generativo, manteniendo la privacidad y reduciendo la latencia de red.
-- Filtrado y moderación de contenido: comparar la similitud de mensajes con embeddings de referencia de categorías prohibidas, con despliegue on-device.
+- Búsqueda semántica local en aplicaciones macOS e iOS: el modelo indexa documentos y consultas en el dispositivo con embeddings de 768 dimensiones, sin enviar datos a la nube, gracias a la ejecución sobre la Neural Engine.
+- Clasificación y agrupamiento de textos: los embeddings permiten clustering y clasificación zero-shot de tickets, correos o reseñas en local; el truncamiento Matryoshka a 128 dimensiones reduce el coste de almacenamiento del índice.
+- Recuperación aumentada (RAG) en hardware Apple: se usa como encoder de recuperación en pipelines RAG que corren en un Mac, con contexto de 8192 tokens para fragmentos largos.
+- Búsqueda multimodal texto-imagen: el encoder de visión permite indexar imágenes junto a textos en una misma espacio de embeddings y recuperar imágenes a partir de descripciones o viceversa.
+- Deduplicación y detección de near-duplicates: la similitud coseno entre embeddings permite detectar documentos casi idénticos en corpus grandes con contexto largo.
+- Servidor de embeddings local con ANERun: el CLI `anerun models install --model embeddinggemma-2` descarga el paquete, verifica cada archivo contra `manifest.json` y lo compila en el Mac, lo que facilita desplegar un servicio de embeddings en una máquina de desarrollo o un servidor interno.
+- Filtrado y moderación de contenido en el dispositivo: la similitud semántica permite comparar mensajes con listas de referencia sin salir del dispositivo, útil en aplicaciones de mensajería con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB) en la información disponible. La model card sí reporta métricas de fidelidad de la conversión:
+No se han publicado resultados de benchmarks en la información disponible. El autor sí documenta métricas de fidelidad de la conversión:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Similitud coseno frente al original (texto, hasta 8192 tokens) | ≥ 0,99988 |
-| Similitud coseno frente al original (imágenes) | ≥ 0,99976 |
-| Tamaño del paquete fusionado | 305 MB (frente a 2,05 GB sin compartición) |
-| Coste adicional por función de capa sliding-window | ~3 MB (frente a 14 MB de pesos) |
-| Tiempo de compilación del `.mlpackage` | ~3 s |
+| Coseno frente a la referencia fp32 (texto hasta 8192 tokens) | ≥ 0,99993 |
+| Coseno frente a la referencia fp32 (imagenes) | ≥ 0,99992 |
+| Coseno con layout `repeat_interleave` en `winp2048_b512` | 0,960 |
+| Coseno con layout `repeat_interleave` en `winl4096_b512` | 0,952 |
+| Coseno con layout `repeat_interleave` en `winl8192_b512` | 0,885 |
+| Tamano del paquete con pesos compartidos | 371 MB (texto) |
+| Tamano sin compartir pesos | 3,4 GB |
+| Tiempo de compilacion | ~5 s por `.mlpackage` |
+| Tiempo de conversion completo | ~11 min en Mac mini M4 (solo CPU) |
 
 ## Requisitos de hardware
 
-- Ejecución exclusiva en Apple Neural Engine mediante `MLComputeUnits.cpuAndNeuralEngine`; no usa GPU.
-- Requiere macOS 15 o superior (mínimo declarado por el ML Program en fp16).
-- No está pensado para GPU NVIDIA ni para hardware no Apple: no hay versiones GGUF ni CUDA.
-- El paquete ocupa 0,9 GB en el repositorio; los `.mlpackage` deben compilarse en el Mac que los ejecuta (`xcrun coremlcompiler compile` o `MLModel.compileModel(at:)`).
-- Despliegue mediante el servidor/CLI ANEEmbed (`aneembed models install`, que descarga el repositorio en una revisión fijada, verifica cada archivo contra `manifest.json` y compila) o mediante cualquier cliente Core ML que respete el contrato de host.
-- VRAM, latencia y throughput estimados: no disponibles en la información proporcionada.
+- Ejecución sobre Apple Neural Engine con `MLComputeUnits.cpuAndNeuralEngine`; no se usa la GPU.
+- Requiere macOS 15 o superior (los ML Programs se generan con ese mínimo).
+- Almacenamiento: 1,0 GB para el repositorio completo; el paquete de texto son 371 MB, el de visión 292 MB y la tabla de embeddings 256 MB.
+- Memoria: no se documenta un requisito explícito de RAM unificada; el modelo está pensado para Apple Silicon (el autor cita un Mac mini M4 para la conversión).
+- Compilación necesaria en la máquina que ejecuta el modelo (`xcrun coremlcompiler compile X.mlpackage .` o `MLModel.compileModel(at:)`), de unos 5 segundos.
+- Despliegue mediante Core ML en Swift; el proyecto ANERun ofrece un servidor y CLI de embeddings (`anerun models install --model embeddinggemma-2`).
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI, al ser un paquete Core ML específico de Apple.
+- No se documentan cifras de latencia ni de throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Multimodal | Licencia | Ejecución |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EmbeddingGemma 2 ANE (este) | Embeddings, conversión Core ML | 8192 tokens | Sí (texto + imagen) | Apache-2.0 | Apple Neural Engine |
-| google/embeddinggemma-2 | Embeddings original (SentenceTransformer) | 8192 tokens (según model card del original) | Sí | no disponible en esta ficha | GPU/CPU genérica |
-| FluidInference/embeddinggemma-2-coreml | Conversión Core ML del mismo base | no disponible | Sí (encoder de visión de origen) | no disponible | Core ML |
+| EmbeddingGemma 2 ANE (junmo-k) | no disponible | 8192 tokens | Core ML (ANE) | Apache-2.0 | Hugging Face, 97 descargas |
+| google/embeddinggemma-2 | no disponible | 8192 tokens | safetensors | Apache-2.0 | Hugging Face (modelo base) |
+| Otros modelos de embeddings multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La información disponible solo permite comparar con el modelo base del que deriva esta conversión. No se dispone de datos de benchmarks ni de especificaciones de alternativas comparables en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de extracción de características (embeddings), no un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La ejecución está restringida al Apple Neural Engine y a macOS 15 o superior; no es portable a otras plataformas sin reconversión.
-- La atención requiere el layout de "plegado" y máscaras en tiempo de ejecución: modificaciones del grafo o del contrato de host pueden producir resultados incorrectos (el layout estándar con `repeat_interleave` devuelve ceros en las capas globales).
-- El paquete publicado contiene solo los `.mlpackage`; es necesario compilarlos localmente antes de usar.
-- Riesgo de sesgos y alucinaciones del modelo base: no se documentan en la información disponible.
-- La calidad de los embeddings depende de usar los prompts de tarea correctos del modelo original.
-- Aunque la licencia es Apache-2.0, deben conservarse los archivos `LICENSE` y `NOTICE` con la atribución correspondiente.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria independiente.
+- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- La ejecución está atada a Apple Silicon y macOS 15 o superior; no funciona en otras plataformas ni en GPU dedicadas.
+- Los `.mlpackage` publicados deben compilarse en la máquina de destino; no se distribuyen los `.mlmodelc` compilados.
+- El autor documenta que ciertas construcciones (máscaras constantes en el grafo, posiciones/RoPE como entrada en tiempo de ejecución, layout `repeat_interleave`) producen resultados incorrectos en la ANE; los clientes deben respetar el contrato de host del `manifest.json`.
+- Riesgo de sesgos y alucinaciones semánticas heredado del modelo base, no documentado en la información disponible.
+- El truncamiento Matryoshka exige renormalizar tras conservar las primeras `d` componentes; un uso incorrecto degrada la similitud.
+- La licencia Apache-2.0 permite uso comercial, pero se debe conservar la atribución indicada en `NOTICE`.
+- El modelo tiene 97 descargas y 0 likes en el momento de la consulta; no se documentan validaciones externas independientes del autor.
 
 ## Enlaces
 
-- [Hugging Face: junmo-k/embeddinggemma-2-ane](https://huggingface.co/junmo-k/embeddinggemma-2-ane)
-- [Modelo base: google/embeddinggemma-2](https://huggingface.co/google/embeddinggemma-2)
-- [Repositorio ANEEmbed](https://github.com/junmo-kim/ANEEmbed)
-- [FluidInference/embeddinggemma-2-coreml](https://huggingface.co/FluidInference/embeddinggemma-2-coreml)
+- Modelo en Hugging Face: https://huggingface.co/junmo-k/embeddinggemma-2-ane
+- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Repositorio ANERun: https://github.com/junmo-kim/ANERun

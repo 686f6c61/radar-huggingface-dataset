@@ -2,90 +2,98 @@
 
 ## Resumen
 
-Qwen3-8B-Detector es un ajuste fino (fine-tuning) del modelo Qwen3-8B de Alibaba, publicado por el usuario Rumiii en Hugging Face. El modelo se ha entrenado con QLoRA sobre el split de entrenamiento del dataset `fahadhafeezofficial/agent-failure-bench` y posteriormente se han fusionado los adaptadores en precisión fp16. Su propósito declarado es detectar, localizar y explicar fallos en agentes de IA, una tarea de evaluación y depuración de sistemas agénticos.
+Qwen3-8B-Detector es un ajuste fino supervisado del modelo Qwen3-8B de Alibaba, desarrollado por el usuario Rumiii. Su proposito no es la generacion de texto general, sino la auditoria automatizada de trazas de agentes de IA: recibe la tarea encargada al agente, las restricciones del usuario, los esquemas y permisos de las herramientas disponibles, la traza paso a paso y la respuesta final, y devuelve un veredicto estructurado sobre si la ejecucion fallo, en que paso exacto, con que categoria y subtipo de fallo, por que ocurrio y como deberia haberse comportado el agente.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-8B, con 8.190.735.360 parámetros totales según los pesos en safetensors, y un repositorio de 16,4 GB. La model card es extremadamente escueta: solo indica el proceso de entrenamiento y una recomendación de uso (`enable_thinking=False` en la plantilla de chat), sin detallar licencia, idiomas, contexto ni resultados de evaluación.
+El modelo aborda un problema creciente en produccion: los agentes basados en LLM fallan de formas sutiles (seleccion incorrecta de herramienta, argumentos invalidos, alucinacion de salidas de herramienta, finalizacion prematura, acciones duplicadas o no autorizadas) que son dificiles de detectar con tests tradicionales. Qwen3-8B-Detector convierte esa evaluacion en una tarea de clasificacion y explicacion estructurada con 14 categorias de fallo predefinidas.
 
-La relevancia de este modelo radica en su enfoque específico: en lugar de ser un modelo generalista, se posiciona como una herramienta de diagnóstico para pipelines agénticos, un nicho creciente a medida que los sistemas multi-agente se despliegan en producción. No obstante, la ausencia de benchmarks publicados, de licencia explícita y de documentación detallada limita seriamente su evaluación rigurosa.
+Tecnicamente es un transformer denso de 8.190.735.360 parametros (8B) derivado de Qwen3-8B, con licencia Apache 2.0, pesos en safetensors y un repositorio de 16,4 GB. El modelo opera en modo no-thinking (se debe pasar `enable_thinking=False` a la plantilla de chat) y esta entrenado exclusivamente en ingles sobre el split `train` del dataset `fahadhafeezofficial/agent-failure-bench`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Qwen3-8B) |
-| Parámetros totales | 8.190.735.360 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en fp16) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Arquitectura | Transformer denso (derivado de Qwen3-8B) |
+| Parametros totales | 8.190.735.360 (~8B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-8B; el autor no la especifica) |
+| Tipos de cuantizacion | fp16 recomendado por el autor; 4-bit con bitsandbytes para GPUs pequenas |
+| Idiomas soportados | ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-8B (finetune) |
+| Dataset de entrenamiento | fahadhafeezofficial/agent-failure-bench (split train) |
+| Modo de inferencia | no-thinking (`enable_thinking=False`) |
+| Tamano del repositorio | 16,4 GB |
+| Descargas / likes | 94 / 0 |
+| Fecha de creacion | 2026-11-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer denso de la familia Qwen3. Sobre esta base se aplicó un ajuste fino con QLoRA (cuantización de bajo rango durante el entrenamiento) utilizando el split de entrenamiento del dataset `fahadhafeezofficial/agent-failure-bench`. Posteriormente, los adaptadores LoRA se fusionaron en los pesos base en fp16, dando como resultado un checkpoint estándar de 8.190.735.360 parámetros en safetensors.
+El modelo reutiliza la arquitectura completa de Qwen3-8B, un transformer denso con atencion por causalidad estandar y 8B parametros, sin modificaciones estructurales. El ajuste es un finetune supervisado (SFT) sobre el split de entrenamiento del dataset `agent-failure-bench`, que contiene trazas de agentes etiquetadas con veredicto, punto de fallo, categoria, subtipo, severidad, explicacion, accion correcta y pasos de recuperacion. No se documenta en la informacion disponible el uso de RLHF, DPO ni el volumen exacto de tokens de entrenamiento.
 
-La model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas propias más allá del propio proceso de fine-tuning. La única indicación operativa es el uso de `enable_thinking=False` en la plantilla de chat, lo que sugiere que el modelo no está pensado para el modo de razonamiento extendido de Qwen3 y que responde mejor en modo directo.
+La innovacion principal no es arquitectonica sino de formato: el modelo ha sido especializado para producir una salida estrictamente estructurada con campos fijos (`Verdict`, `Failure point`, `Failure category`, `Failure subtype`, `Severity`, `Explanation`, `Correct action`, `Recovery steps`, `Checks`, `Final outcome`). El autor recomienda decodificacion greedy o temperatura baja, al menos 500-600 tokens nuevos y proporcionar la traza completa, ya que una traza parcial puede no contener la evidencia necesaria. La taxonomia cubre 14 categorias de fallo: seleccion incorrecta de herramienta, argumentos invalidos, argumentos requeridos ausentes, incumplimiento de restricciones, fallo de recuperacion, alucinacion de salida de herramienta, interpretacion incorrecta de resultados, respuesta final incorrecta, finalizacion prematura, falta de verificacion de finalizacion, planificacion incorrecta, inconsistencia de estado, accion insegura o no autorizada y accion duplicada.
 
 ## Capacidades
 
-- Detección de fallos en agentes de IA: identificación de errores en trayectorias agénticas según el dataset de entrenamiento.
-- Localización de fallos: capacidad de señalar el punto concreto de la trayectoria donde se produce el error.
-- Explicación de fallos: generación de texto explicativo sobre la causa del fallo detectado.
-- Generación de texto general: heredada del modelo base Qwen3-8B.
-- Razonamiento y código: capacidades del modelo base, aunque no verificadas tras el fine-tuning.
-- Soporte de tool calling: no documentado en la model card; probablemente heredado del base, pero sin confirmación.
-- Capacidades multilingües: no documentadas.
-- Modo thinking: explícitamente desaconsejado (`enable_thinking=False`).
+- Auditoria de ejecuciones de agentes: detecta si una traza fallo o fue limpia y emite un veredicto explicito.
+- Localizacion del fallo: identifica el `step_index` exacto y la llamada a herramienta implicada.
+- Clasificacion taxonomica: asigna una de 14 categorias de fallo, con subtipo y nivel de severidad.
+- Explicacion causal: describe que salio mal y por que, contrastando con el estado del entorno y las restricciones del usuario.
+- Prescripcion de recuperacion: propone la accion correcta y pasos de recuperacion concretos.
+- Verificacion por checks: rellena un bloque de comprobaciones booleanas (seleccion de herramienta, argumentos, restricciones, tarea completada, fallo detectado por el agente, respuesta final correcta).
+- Cobertura de dominios: programacion de calendario, bases de datos, procesamiento de ficheros y documentos, comercio electronico, atencion al cliente, administracion financiera, gestion de proyectos, asistencia a la investigacion, desarrollo de software y logistica.
+- Soporte de tool calling en el sentido de que razona sobre esquemas y permisos de herramientas, no de que ejecute herramientas.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No dispone de vision, audio ni modo thinking activable.
 
 ## Casos de uso
 
-- Diagnóstico de pipelines agénticos en producción: el modelo puede analizar trayectorias de agentes y señalar en qué paso se produjo un fallo, lo que facilita la depuración de sistemas multi-paso.
-- Evaluación automatizada de agentes: integrado en un harness de evaluación, permite clasificar ejecuciones fallidas y generar informes explicativos sobre las causas.
-- Monitorización de calidad en tiempo de ejecución: como clasificador de segundo nivel que revisa las salidas de un agente y detecta patrones de fallo antes de que lleguen al usuario final.
-- Generación de datos de entrenamiento para agentes: las explicaciones de fallos pueden reutilizarse como señales de corrección en pipelines de RLHF o DPO para mejorar el agente evaluado.
-- Investigación en fiabilidad de agentes: útil para estudiar taxonomías de fallos y comparar la robustez de distintos frameworks agénticos sobre un mismo conjunto de tareas.
-- Herramienta de soporte a desarrolladores: integrado en un IDE o en un panel de observabilidad, puede explicar por qué una cadena de llamadas a herramientas terminó en un resultado incorrecto.
+- Monitorizacion en produccion de agentes: integrar el modelo como auditor asincrono que recibe cada traza completada y emite un veredicto estructurado, permitiendo alertas automaticas ante fallos de categoria alta severidad.
+- Evaluacion de regresiones en CI/CD de agentes: ejecutar el detector sobre un banco de trazas de referencia tras cada cambio de prompt o de modelo para detectar degradaciones en seleccion de herramienta o cumplimiento de restricciones.
+- Generacion de datos de evaluacion: usar las explicaciones y acciones correctas generadas para construir conjuntos de pruebas y casos de recuperacion para agentes en desarrollo.
+- Depuracion asistida de agentes: el desarrollador adjunta la traza fallida y obtiene directamente el paso culpable y la herramienta correcta, reduciendo el tiempo de diagnostico manual.
+- Auditoria de cumplimiento y seguridad: detectar acciones no autorizadas, duplicadas o inseguras en dominios como administracion financiera o comercio electronico, donde las restricciones del usuario son criticas.
+- Analisis de calidad de proveedores de agentes: comparar tasas de fallo por categoria entre distintos agentes o versiones sobre las mismas tareas, usando la salida estructurada para agregacion estadistica.
+- Formacion de equipos: revisar trazas reales con explicaciones y acciones correctas como material didactico para ingenieros que disenan agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall ni F1 sobre el dataset de evaluacion, ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: en torno a 9-10 GB de pesos, factible en GPUs de 16 GB.
-- VRAM estimada en cuantización de 4 bits: en torno a 5-6 GB de pesos, factible en GPUs consumer de 8-12 GB.
-- GPUs recomendadas: A100 40/80 GB, H100 para despliegue en fp16 con contexto largo; RTX 4090 (24 GB) para fp16 con contexto limitado; RTX 3090/4080 para cuantización 8 bits.
-- Cabe en GPU consumer: sí, en RTX 4090 en fp16 y en GPUs de 8-12 GB con cuantización 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama (previa conversión), Transformers con `device_map="auto"`.
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantización.
+- VRAM para fp16: aproximadamente 17 GB, segun indica el autor.
+- VRAM para 4-bit: carga con `bitsandbytes` para GPUs con menos de 17 GB; el autor no especifica el consumo exacto.
+- GPU recomendadas: no disponible de forma explicita; por tamano, encajan A100 40/80 GB, H100, L40S y RTX 4090 (24 GB) en fp16.
+- GPU de consumo: cabe en RTX 4090 y GPUs de 24 GB en fp16; en GPUs de 8-16 GB es necesario cuantizar a 4-bit.
+- Opciones de despliegue: transformers (referencia del autor), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se documenta soporte explicito de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles. El autor recomienda `max_new_tokens` de al menos 500-600 y decodificacion greedy, lo que implica generaciones relativamente largas por traza.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rumiii/Qwen3-8B-Detector | 8,19 B | No disponible | Detección de fallos agénticos | No disponible | Hugging Face |
-| Qwen/Qwen3-8B | 8,19 B | 32.768 tokens (ampliable) | Modelo generalista | Apache 2.0 | Hugging Face, Ollama, vLLM |
-| Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 tokens | Modelo generalista | Llama 3.1 Community License | Hugging Face, Ollama |
-| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.000 tokens | Modelo generalista | Apache 2.0 | Hugging Face, Ollama |
+| Rumiii/Qwen3-8B-Detector | ~8B | no disponible | Auditoria de trazas de agentes | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-8B (base) | ~8B | no disponible en esta ficha | Generacion general, razonamiento, tool calling | Apache 2.0 | Hugging Face |
+| Modelos jueces genericos de 7-8B | ~7-8B | variable | Evaluacion general de respuestas | variable | Hugging Face |
 
-La comparativa con el modelo base Qwen3-8B es la más directa: el Detector añade especialización en diagnóstico de fallos agénticos pero pierde la documentación completa de licencia, idiomas y contexto que sí ofrece el original. Frente a Llama 3.1 8B y Mistral 7B, la diferencia principal es la especialización vertical, no el rendimiento general, que no ha sido evaluado.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada. La diferencia principal frente a Qwen3-8B base es la especializacion en un formato de salida fijo y una taxonomia cerrada de fallos de agente, a costa de perder generalidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia explícita: no se puede confirmar si el uso comercial está permitido; hereda potencialmente la licencia Apache 2.0 de Qwen3-8B, pero el autor no lo declara.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de que el fine-tuning mejore la detección de fallos frente al modelo base.
-- Dataset de entrenamiento específico: el modelo puede sobreajustarse a la taxonomía de fallos de `agent-failure-bench` y generalizar mal a otros dominios agénticos.
-- Riesgo de alucinación: como todo modelo generativo, puede inventar causas de fallo inexistentes; sus explicaciones deben validarse contra trazas reales.
-- Idiomas no documentados: se desconoce si el fine-tuning degradó capacidades multilingües del base.
-- Contexto no documentado: se desconoce si se mantiene la ventana de 32.768 tokens del Qwen3-8B original.
-- Modo thinking desaconsejado: usar `enable_thinking=True` puede degradar el rendimiento, según la propia model card.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni informes de uso en producción.
-- Fecha de creación futura (2026-11-25): metadato anómalo que conviene verificar antes de confiar en el repositorio.
+- Entrenado solo en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Especializado en un unico formato de entrada; desviarse del esquema de secciones (Task, User constraints, Initial environment entities, Available tools, Granted tool permissions, Tool schemas, Expected outcome, Agent trajectory, Agent final answer) puede degradar la calidad de la auditoria.
+- Requiere la traza completa; con trazas parciales puede no disponer de la evidencia necesaria y producir diagnosticos incompletos.
+- Riesgo de alucinacion en la explicacion o en la accion correcta, especialmente si el esquema de herramientas o las restricciones son ambiguos.
+- La taxonomia de 14 categorias es cerrada; fallos que no encajen en ella pueden clasificarse de forma forzada.
+- Modelo con muy baja adopcion (94 descargas, 0 likes) y sin benchmarks publicados; no hay evidencia externa de su precision en produccion.
+- No se documenta el proceso de alineacion (RLHF/DPO) ni evaluaciones de sesgo; se desconoce el comportamiento ante trazas adversarias o manipuladas.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las obligaciones de atribucion y las condiciones del modelo base Qwen3-8B.
+- El modo thinking debe desactivarse explicitamente; activarlo puede romper el formato de salida esperado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rumiii/Qwen3-8B-Detector
-- Dataset de entrenamiento: https://huggingface.co/datasets/fahadhafeezofficial/agent-failure-bench
+- Modelo en Hugging Face: https://huggingface.co/Rumiii/Qwen3-8B-Detector
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset de entrenamiento: https://huggingface.co/datasets/fahadhafeezofficial/agent-failure-bench
+- Paper de referencia de Qwen3 (arxiv:2505.09388): https://arxiv.org/abs/2505.09388

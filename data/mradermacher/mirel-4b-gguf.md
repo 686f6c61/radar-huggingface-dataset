@@ -2,96 +2,87 @@
 
 ## Resumen
 
-MIREL-4B-GGUF es una redistribución en formato GGUF del modelo luo352/MIREL-4B, publicada por el usuario mradermacher, conocido por generar cuantizaciones estáticas de modelos abiertos para su uso con llama.cpp y derivados. No se trata de un modelo entrenado desde cero, sino de una conversión del checkpoint original a una familia de ficheros GGUF con distintos niveles de compresión (de Q2_K a f16), lo que permite desplegar un modelo de 4.205.751.296 parámetros en hardware de consumo sin necesidad de GPU dedicada.
+MIREL-4B-GGUF es la distribucion en formato GGUF del modelo MIREL-4B, desarrollado originalmente por el usuario luo352 y cuantizado por mradermacher, un conocido publicador de cuantizaciones para llama.cpp. El modelo base cuenta con 4.205.751.296 parametros (aproximadamente 4,2 mil millones) y esta orientado a tareas conversacionales en ingles, segun los metadatos disponibles. Esta version GGUF es relevante porque permite ejecutar el modelo en hardware de consumo mediante llama.cpp, Ollama o interfaces compatibles, algo inviable con los pesos originales en precision completa.
 
-El interés práctico de esta publicación radica en el catálogo de cuantizaciones: catorce ficheros que abarcan desde 2,0 GB (Q2_K) hasta 8,5 GB (f16), más dos suplementos multimodales mmproj (Q8_0 de 0,5 GB y f16 de 0,8 GB). La presencia de estos ficheros mmproj indica que el modelo base incorpora algún tipo de proyección multimodal, presumiblemente visión, aunque la model card no lo detalla.
+La ficha del modelo base no proporciona informacion sobre arquitectura interna, datos de entrenamiento, longitud de contexto ni licencia, por lo que muchos apartados tecnicos de esta ficha deben marcarse como no disponibles. La cuantizacion incluye ademas ficheros `mmproj` (multi-modal supplement), lo que sugiere que el modelo base podria tener capacidades multimodales, aunque esta informacion no se detalla en la model card.
 
-La información pública disponible es muy limitada: el repositorio acumula 0 descargas y 0 likes en el momento del registro, no declara licencia y la model card se limita a la plantilla estándar de mradermacher. La búsqueda web realizada no ha devuelto ninguna fuente relevante sobre el modelo, por lo que buena parte de los apartados siguientes quedan marcados como "no disponible".
+El repositorio ocupa 39,9 GB en total e incluye 13 cuantizaciones estaticas que van desde Q2_K (2,0 GB) hasta f16 (8,5 GB), ademas de dos variantes del proyector multimodal. No se han publicado resultados de benchmarks ni detalles sobre el proceso de entrenamiento en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 4.205.751.296 (dato real de safetensors) |
-| Parámetros activos | no aplica (no hay indicios de que sea MoE) |
+| Arquitectura | no disponible (transformers, segun metadatos) |
+| Parametros totales | 4.205.751.296 (~4,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; suplementos mmproj en f16 y Q8_0 |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (transformers y llama.cpp); el modelo base luo352/MIREL-4B se distribuye en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF, DPO u otros) del modelo luo352/MIREL-4B. La única etiqueta estructural disponible en el repositorio es la de modelo conversacional ("conversational"), y no hay papers, blogs técnicos ni notas de versión publicados por el autor original.
+No se dispone de informacion sobre la arquitectura interna del modelo base MIREL-4B. Los metadatos indican que se distribuye a traves de la libreria transformers y que el pipeline es conversacional, pero no se detalla si emplea un transformer denso convencional, atencion lineal, mezcla de expertos u otra variante. El numero de parametros (4,2 B) situa al modelo en la categoria de modelos pequenos, aptos para despliegue en hardware modesto.
 
-Respecto al proceso de conversión, la model card de mradermacher indica los metadatos internos de su pipeline: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`. Se trata de cuantizaciones estáticas; el autor señala explícitamente que las cuantizaciones ponderadas con imatrix no estaban disponibles en el momento de la publicación y que no tiene previsto generarlas salvo petición en la sección de discusiones de la comunidad. La inclusión de ficheros mmproj sugiere que la conversión conserva la torre multimodal del modelo base, pero no se especifica qué modalidad adicional maneja ni cómo se integra.
+Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La presencia de ficheros `mmproj` en la cuantizacion sugiere la existencia de un proyector multimodal en el modelo base, pero no se confirma ni se detalla su funcionamiento. Las cuantizaciones son estaticas; el autor indica que las cuantizaciones con imatrix o ponderadas no estan disponibles en el momento de publicacion.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio está etiquetado como "conversational", lo que implica plantilla de chat y orientación a diálogo multi-turno.
-- Capacidades multimodales: la presencia de ficheros `MIREL-4B.mmproj-f16.gguf` y `MIREL-4B.mmproj-Q8_0.gguf` apunta a soporte de entrada multimodal (previsiblemente imagen) en el modelo base, aunque la model card no lo confirma ni detalla.
-- Idiomas: únicamente inglés según la etiqueta `language: en` de la model card.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`, lo que indica que puede servirse a través de la infraestructura de Inference Endpoints de Hugging Face.
-- Tool calling, function calling y razonamiento multi-paso en agentes: no disponible.
-- Modo de razonamiento explícito ("thinking mode"), audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional en ingles, segun la etiqueta de pipeline del modelo.
+- Posible soporte multimodal: la cuantizacion incluye ficheros `mmproj` (Q8_0 y f16), lo que apunta a capacidades de vision o entrada multimodal en el modelo base, aunque no se detalla en la model card.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-Debido a la ausencia de documentación técnica y de benchmarks del modelo base, los siguientes escenarios son aplicaciones plausibles para un modelo conversacional en inglés de 4.200 millones de parámetros cuantizado a GGUF, no capacidades verificadas por el autor:
-
-- Asistente conversacional local en inglés: con el fichero Q4_K_M (2,8 GB) el modelo puede ejecutarse íntegramente en una GPU de consumo o incluso en CPU, lo que permite montar un chatbot privado sin enviar datos a servicios externos.
-- Prototipado rápido en portátiles: la cuantización Q3_K_S (2,2 GB) se ajusta a equipos con 8 GB de RAM o GPUs integradas, útil para validar flujos de conversación antes de invertir en hardware mayor.
-- Documentación y resumen de texto en inglés: al ser un modelo exclusivamente anglófono, encaja en pipelines de resumen de documentación técnica, correos o informes redactados en ese idioma.
-- Despliegue en el borde o en entornos sin GPU: llama.cpp y Ollama permiten servir el GGUF en una Raspberry Pi o un mini-PC; el fichero Q2_K de 2,0 GB es el candidato para entornos con memoria muy restringida.
-- Generación asistida en editores de código o herramientas de escritura: con el fichero f16 (8,5 GB) o Q8_0 (4,6 GB) se obtiene la máxima fidelidad respecto al modelo original para tareas de autocompletado y redacción asistida.
-- Evaluación comparativa de cuantizaciones: este repositorio ofrece una escalera completa de niveles de compresión (de Q2_K a f16) sobre el mismo modelo, lo que permite medir empíricamente la degradación de calidad en función del tamaño de fichero.
-- Experimentación multimodal: si el modelo base confirma la capacidad de visión a través de los ficheros mmproj, podría emplearse en tareas de descripción de imágenes o respuesta a preguntas sobre documentos escaneados en inglés.
+- Asistente conversacional local: el modelo puede desplegarse con llama.cpp u Ollama en un portatil o equipo de sobremesa con GPU de consumo, ofreciendo respuestas conversacionales en ingles sin depender de servicios en la nube.
+- Prototipado rapido de chatbots: gracias a las cuantizaciones Q4_K_M (2,8 GB) y Q5_K_M (3,2 GB), es posible iterar sobre prompts y flujos conversacionales con tiempos de carga reducidos.
+- Experimentacion con modelos multimodales en local: los ficheros `mmproj` permiten probar entradas multimodales con llama.cpp en equipos con recursos limitados, si el modelo base efectivamente soporta vision.
+- Educacion e investigacion: util como modelo de referencia para estudiar el impacto de la cuantizacion en la calidad de salida, comparando Q2_K frente a Q8_0 o f16 sobre las mismas tareas.
+- Despliegue en entornos con privacidad estricta: al ejecutarse localmente, los datos no salen del dispositivo, lo que encaja en escenarios donde no se permite enviar informacion a APIs externas.
+- Generacion de texto en aplicaciones embebidas o de borde: la cuantizacion Q2_K (2,0 GB) permite ejecutar el modelo en dispositivos con poca memoria, aunque con perdida de calidad respecto a cuantizaciones mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Ni la model card del repositorio GGUF ni las fuentes recuperadas en la búsqueda web incluyen valores de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación. Tampoco se dispone de comparaciones con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Los tamaños de fichero son datos reales del repositorio; las recomendaciones de VRAM son estimaciones basadas en dichos tamaños más el espacio necesario para la caché de clave-valor, y deben tomarse como orientativas:
-
-- VRAM estimada según cuantización (solo pesos): Q2_K ≈ 2,0 GB; Q3_K_S ≈ 2,2 GB; Q3_K_M ≈ 2,4 GB; Q3_K_L ≈ 2,5 GB; IQ4_XS ≈ 2,6 GB; Q4_K_S ≈ 2,7 GB; Q4_K_M ≈ 2,8 GB; Q5_K_S ≈ 3,1 GB; Q5_K_M ≈ 3,2 GB; Q6_K ≈ 3,6 GB; Q8_0 ≈ 4,6 GB; f16 ≈ 8,5 GB. Hay que sumar entre 0,5 y 2 GB adicionales para la caché KV según el contexto configurado.
-- Suplementos multimodales: `mmproj-Q8_0.gguf` añade 0,5 GB y `mmproj-f16.gguf` añade 0,8 GB cuando se activa la entrada multimodal.
-- GPU de gama de consumo: el modelo cabe sin problema en tarjetas con 8 GB de VRAM (RTX 3060 Ti, RTX 2070, RTX 4060) usando cuantizaciones de Q4_K_M a Q6_K; las cuantizaciones Q2_K a Q3_K_L caben incluso en GPUs de 4-6 GB.
-- GPU profesionales: A100, H100 o L40S no son necesarias para un modelo de este tamaño; se emplearían únicamente para servir muchas peticiones concurrentes o contextos muy largos.
-- CPU y memoria del sistema: con cuantizaciones Q4 los pesos ocupan menos de 3 GB, por lo que es viable la inferencia en CPU con 8-16 GB de RAM del sistema.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, text-generation-webui y cualquier runtime compatible con GGUF. Para el formato safetensors original serían aplicables vLLM o TGI.
-- Latencia y throughput: no disponible; no se han publicado mediciones de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB con Q4_K_M, 3,5-4,5 GB con Q6_K y 5-6 GB con Q8_0, incluyendo overhead de contexto y cache KV (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor velocidad; A100/H100 no son necesarias dado el tamano del modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4-8 GB de VRAM, e incluso en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, interfaces compatibles con GGUF; el modelo base puede usarse con transformers.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados sobre modelos comparables en la información proporcionada, ya que la búsqueda web no devolvió ninguna fuente relacionada con MIREL-4B ni con alternativas de su misma categoría. La siguiente tabla recoge únicamente los datos confirmados de este modelo:
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/MIREL-4B-GGUF | 4.205.751.296 | no disponible | no disponible | GGUF (12 cuantizaciones + 2 mmproj) | Hugging Face, 0 descargas |
-| Alternativas de ~4B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MIREL-4B-GGUF | ~4,2 B | no disponible | no disponible | GGUF | Conversacional, posible multimodal |
+| Qwen2.5-3B-Instruct | ~3,1 B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 (segun Qwen) | safetensors, GGUF | Alternativa pequena con licencia permisiva |
+| Llama-3.2-3B-Instruct | ~3,2 B | 128.000 tokens (segun Meta) | Llama 3.2 Community License | safetensors, GGUF | Modelo pequeno de Meta con contexto largo |
+| Phi-3.5-mini-instruct | ~3,8 B | 128.000 tokens (segun Microsoft) | MIT (segun Microsoft) | safetensors, GGUF | Enfocado en razonamiento y codigo |
+
+La comparativa es orientativa: no hay datos de rendimiento de MIREL-4B que permitan una comparacion cuantitativa con estas alternativas. Los datos de los modelos comparados provienen de su documentacion publica y pueden variar.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el repositorio no especifica licencia, ni tampoco se ha podido confirmar la del modelo base luo352/MIREL-4B. Sin una licencia explícita, el uso comercial queda en una zona legal indeterminada y se recomienda contactar con los autores antes de integrarlo en un producto.
-- Idioma: el modelo está etiquetado únicamente como inglés (`language: en`). Se desconoce su comportamiento en castellano y es probable que la calidad en otros idiomas sea muy inferior.
-- Ausencia total de documentación: no hay paper, ficha técnica, datos de entrenamiento ni evaluación publicada. Cualquier afirmación sobre sus capacidades parte de la etiqueta "conversational" y de la existencia de ficheros multimodales, no de evidencia empírica.
-- Riesgo de alucinación: no cuantificado. Al no existir benchmarks de fiabilidad, se desconoce la tasa de respuestas incorrectas o inventadas.
-- Trazabilidad: el repositorio tiene 0 descargas y 0 likes, y no hay verificación de terceros sobre la fidelidad de la conversión respecto al modelo original. Las cuantizaciones de baja precisión (Q2_K, Q3_K) degradan la calidad de forma notable según la gráfica comparativa de perplejidad enlazada por el propio autor.
-- Cuantizaciones ponderadas ausentes: el autor advierte de que no ha generado cuantizaciones con imatrix, lo que en modelos pequeños puede suponer una pérdida de calidad adicional frente a alternativas ponderadas.
-- Contexto desconocido: sin la longitud de contexto declarada, no se puede planificar su uso en tareas que requieran ventanas largas.
-- Multimodalidad sin confirmar: los ficheros mmproj sugieren capacidad multimodal, pero no hay documentación que describa qué modalidad acepta ni cómo configurarla.
+- La licencia no esta especificada en la informacion disponible; antes de un uso comercial es imprescindible consultar el repositorio del modelo base (luo352/MIREL-4B).
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- No hay informacion sobre sesgos, alineacion o filtros de seguridad; se desconoce el comportamiento del modelo ante contenido sensible.
+- Riesgo de alucinacion inherente a modelos de este tamano, agravado en cuantizaciones bajas como Q2_K o Q3_K_S.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; el autor recomienda Q4_K_S o Q4_K_M para uso general y Q6_K o Q8_0 cuando la calidad es prioritaria.
+- No se dispone de informacion sobre la longitud de contexto real, lo que impide planificar casos de uso con conversaciones largas o documentos extensos.
+- La ausencia de benchmarks impide validar afirmaciones de rendimiento; conviene evaluar el modelo en el caso de uso concreto antes de llevarlo a produccion.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/MIREL-4B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/MIREL-4B-GGUF
 - Modelo base: https://huggingface.co/luo352/MIREL-4B
-- Página de resumen y descargas del autor: https://hf.tst.eu/model#MIREL-4B-GGUF
-- Peticiones de modelos al autor: https://huggingface.co/mradermacher/model_requests
-- Gráfica comparativa de perplejidad por tipo de cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-
-Nota: la búsqueda web realizada no devolvió ninguna fuente relacionada con MIREL-4B; los resultados obtenidos fueron páginas sin relación con el modelo (Zhihu y Baidu Jingyan sobre Outlook y Microsoft Store).
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#MIREL-4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

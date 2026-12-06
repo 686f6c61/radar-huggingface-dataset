@@ -2,85 +2,112 @@
 
 ## Resumen
 
-`Super3dMax/htdemucs-whine-hiss_clicks_speech_v1` es un modelo publicado en Hugging Face por el usuario Super3dMax bajo licencia MIT. Por el identificador y la nomenclatura del autor, se trata de un modelo derivado de HTDemucs (Hybrid Transformer Demucs), la arquitectura de separación de fuentes de audio desarrollada originalmente por Meta AI Research (Demucs v4). El sufijo del nombre sugiere un ajuste fino orientado a la eliminación o separación de artefactos acústicos concretos: silbidos (whine), siseos (hiss), clics y voz (speech).
+HTDemucs Engine V4 es un modelo de separación de fuentes de audio (source separation) entrenado desde cero por el desarrollador independiente Super3dMax, especializado en un dominio poco habitual: el audio de motores y maquinaria. A diferencia de los modelos Demucs convencionales, que separan música en voces, batería, bajo y otros, este modelo divide una grabación de motor en cuatro stems concretos: voz hablada, silbidos tonales (whines), siseo de banda ancha (hiss) y clics o golpes impulsivos (click_bump).
 
-El modelo no dispone de model card descriptiva: el README únicamente declara la licencia MIT, sin información sobre arquitectura, datos de entrenamiento, métricas ni uso previsto. Tampoco registra descargas ni likes en el momento de la consulta, y no aparece asociado a ningún pipeline declarado en el Hub. Se trata, por tanto, de un artefacto de pesos sin documentación técnica publicada.
+Arquitectónicamente emplea HTDemucs (hybrid spectrogram + waveform transformer Demucs), una arquitectura híbrida que combina procesamiento en el dominio espectral y en el dominio temporal mediante un transformer. La variante elegida es la configuración v1 estándar de aproximadamente 42 millones de parámetros, deliberadamente más pequeña que alternativas como la v3c de 110 M, porque el autor reporta que las variantes mayores no aportaban mejoras de calidad en esta tarea y complicaban la conversión a GGUF.
 
-Su relevancia es limitada y experimental: resulta útil como punto de partida para quien quiera explorar la separación o supresión de ruidos específicos en grabaciones de voz, pero la ausencia de especificaciones, benchmarks y datos de entrenamiento impide evaluar su calidad o su idoneidad para producción sin una validación empírica propia por parte del usuario.
+El modelo es relevante por su enfoque en datos sintéticos: entrena con 2.048 pistas por stem generadas proceduralmente, con voz sintetizada mediante Kokoro-82M TTS en inglés, francés y español, y señales físicamente motivadas para los otros tres stems. Se distribuye en formato GGUF autocontenido compatible con audio.cpp, con licencia MIT, lo que facilita su integración en pipelines de análisis acústico y diagnóstico de maquinaria.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere HTDemucs / Hybrid Transformer Demucs) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (procesamiento de audio, no de texto) |
+| Arquitectura | HTDemucs (hybrid spectrogram + waveform transformer Demucs) |
+| Parametros totales | 41.984.456 (~42 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa chunks de audio de 10 s en entrenamiento) |
+| Tipos de cuantizacion | f16, q8_0 |
+| Idiomas soportados | en, fr, es (solo para el stem de voz; el resto de stems son no linguisticos) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (f16 y q8_0), PyTorch state dict (fp32) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El identificador del repositorio incluye el prefijo `htdemucs`, que corresponde a Hybrid Transformer Demucs, un modelo de separación de fuentes musicales que combina un encoder/decoder convolucional con un transformer sobre el espectrograma, operando típicamente en el dominio de la forma de onda y de la STFT. No obstante, esta correspondencia es una inferencia a partir del nombre y no está confirmada por el autor.
+El modelo parte de la arquitectura HTDemucs implementada en `models/demucs4ht.py` del repositorio ZFTurbo/Music-Source-Separation-Training, en su configuración v1 por defecto: `channels=48`, `bottom_channels=512`, `t_layers=5`, `nfft=4096`, `depth=4` y `kernel_size=8`. Esta configuración produce aproximadamente 42 M de parámetros y, según el autor, se convierte a GGUF estándar de audio.cpp sin incidencias. El entrenamiento se realizó durante 500 épocas de 200 pasos cada una (100.000 pasos de optimizador), con batch size 2 sobre chunks de 10 segundos, precisión mixta (AMP), optimizador Adam con tasa de aprendizaje 9e-5, función de pérdida `masked_loss` y EMA con momentum 0.999; los pesos publicados son los del EMA. Se empleó un scheduler `ReduceLROnPlateau` sobre SDR de validación (patience 10, factor 0.95), con la tasa decayendo unas 7 veces hasta aproximadamente 6.3e-5 en la época 300. Todo el entrenamiento se ejecutó en una única NVIDIA RTX 5070 Ti de 16 GB, a razón de unas 2,5 horas por cada 100 épocas.
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el número de horas de audio utilizadas, la composición del dataset (posiblemente mezclas de voz con ruidos de tipo whine, hiss y clicks), ni sobre si se aplicaron técnicas de aumento de datos o ajuste fino supervisado a partir de un checkpoint preentrenado de Demucs. No consta información sobre RLHF, DPO ni ninguna otra etapa de alineación, lo cual es esperable en un modelo de audio.
+El conjunto de datos, denominado `data_4stem_v4_full`, contiene 2.048 pistas de entrenamiento por stem y 256 canciones de validación, en WAV estéreo a 44,1 kHz en float, con un total aproximado de 30 GB. Cada mezcla es la suma exacta en float32 de sus cuatro stems, con anti-clipping a 0,95 de pico. El 50% de las pistas son mono puro (escritas como estéreo con L==R exactos) y el otro 50% son estéreo real con retardos interaurales por stem de 0,2 a 1,2 ms y un pequeño desbalance de nivel en el canal izquierdo (±1 dB). Todos los stems pasan por coloraciones aleatorias de cabina de coche o sala antes de mezclarse: high-shelf de -1 a -6 dB entre 3 y 8 kHz, resonancia media de +1 a +4 dB entre 120 y 450 Hz, y opcionalmente low shelf y comb/echo. El stem de voz se sintetiza con Kokoro-82M TTS: de las 3.875 locuciones totales, 3.477 son en inglés (89,7%), 219 en francés (5,7%) y 179 en español (4,6%), con frases contextualizadas en escenarios de coche y silencios garantizados antes, entre y después de las locuciones.
 
 ## Capacidades
 
-- Separación o supresión de componentes de audio: por el nombre del repositorio, el modelo estaría orientado a aislar voz respecto a ruidos de tipo silbido, siseo y clics.
-- Procesamiento de audio en forma de onda: heredado de la familia Demucs, trabajaría sobre señales de audio, no sobre texto.
-- No consta soporte de tool calling, function calling ni capacidades de agente.
-- No consta capacidad multilingüe en sentido textual; el procesamiento es acústico y, en principio, independiente del idioma.
-- No consta modo thinking, visión ni audio generativo.
-- Cualquier otra capacidad específica no está documentada.
+- Separación de audio en cuatro stems específicos de dominio motor: `speech`, `whines`, `hiss` y `click_bump`.
+- Procesamiento de audio estéreo a 44,1 kHz (requiere duplicar mono a L=R como preprocesado).
+- Identificación de voz hablada sintética en inglés, francés y español dentro de mezclas de ruido de motor.
+- Aislamiento de componentes tonales armónicos con movimiento denso de pitch (whines), incluyendo stacks armónicos ricos, inarmonicidad y AM por armónico.
+- Separación de ruido de banda ancha (hiss) con componentes de banda limitada y suelo blanco/rosa/marrón.
+- Detección de eventos impulsivos (clics y golpes mecánicos de baja frecuencia) en un único stem combinado.
+- Inferencia mediante audio.cpp con GGUF autocontenido, sin necesidad de código Python adicional.
+- No soporta tool calling, agentes, visión, audio generativo ni razonamiento multi-paso: es exclusivamente un modelo de separación de fuentes.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de voz: uso del modelo para atenuar siseos y silbidos en pistas de locución antes de la mezcla o la transcripción, aprovechando su supuesta especialización en esos artefactos.
-- Preprocesado para reconocimiento automático del habla (ASR): reducir ruido de fondo de tipo hiss y clicks en audios de entrevistas o podcasts para mejorar la tasa de acierto de un sistema ASR posterior.
-- Restauración de archivos de audio antiguos: eliminación de clics y siseo característicos de grabaciones analógicas digitalizadas antes de su archivo o remasterización.
-- Aislamiento de voz en entornos ruidosos: extracción de la pista vocal en grabaciones de campo con ruido ambiental constante, como base para tareas de diarización o análisis forense de audio.
-- Investigación en separación de fuentes: uso como checkpoint de referencia o punto de partida para experimentos académicos sobre supresión de ruido específico, dado que la licencia MIT facilita su reutilización.
-- Integración en pipelines de postproducción: incorporación del modelo como etapa de limpieza dentro de una cadena automatizada de procesado de audio (por ejemplo, con ffmpeg o librerías de Python), siempre que se valide su calidad con datos propios.
+- Diagnóstico acústico de motores en banco de pruebas: el modelo permite aislar el stem de `whines` para analizar componentes tonales asociados a rodamientos o engranajes, y el de `hiss` para evaluar ruido de banda ancha, facilitando la detección temprana de anomalías sin necesidad de instrumentación adicional.
+- Monitorización de cabina en automoción: al separar la voz hablada del ruido de motor, se puede evaluar la inteligibilidad de conversaciones o de sistemas de infoentretenimiento en condiciones reales de conducción, usando el stem `speech` como referencia.
+- Preprocesado para reconocimiento automático de voz (ASR) en entornos ruidosos: el stem `speech` aislado puede alimentar un pipeline de transcripción en cabinas de vehículo o maquinaria, reduciendo la tasa de error provocada por ruido de motor.
+- Análisis de calidad de sonido (NVH, noise-vibration-harshness): los stems `whines`, `hiss` y `click_bump` permiten cuantificar por separado contribuciones tonales, de banda ancha e impulsivas, útil para informes de ingeniería acústica.
+- Detección de fallos mecánicos por firma acústica: los clics y golpes aislados en `click_bump` pueden correlacionarse con eventos de impacto o holguras, y los patrones de `whines` con desgaste de componentes rotativos.
+- Generación de datasets sintéticos aumentados: dado que el modelo se entrenó con mezclas sintéticas exactas, puede emplearse como referencia o baseline en la creación de nuevos conjuntos de datos de separación para dominios de maquinaria.
+- Investigación en separación de fuentes fuera del dominio musical: sirve como punto de partida para experimentos con HTDemucs en dominios no musicales, con la ventaja de estar disponible en GGUF y con licencia MIT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados de validación durante el entrenamiento (SDR no invariante a escala, según el código de validación del repositorio):
+
+| Stem | SDR validacion (dB) |
+|---|---|
+| speech | 14,75 |
+| whines | 13,59 |
+| click_bump | 9,53 |
+| hiss | 8,22 |
+| **promedio** | **11,52** (mejor: 11,70 en época 498) |
+
+Progresión del SDR promedio: época 0 → +1,26; época 100 → ~+8,8; época 200 → ~+10,4; época 300 → +10,56; época 400 → ~+11,2; época 499 → +11,52. El entrenamiento se detuvo por decisión del autor al reducirse las ganancias a ~+0,15 dB por cada 50 épocas.
+
+Verificación in-domain mediante audio.cpp estándar (GGUF f16, pista sintética de validación con ground truth conocido):
+
+| Stem | SI-SDR (dB) | Correlacion |
+|---|---|---|
+| speech | +19,5 | 0,994 |
+| whines | +22,3 | 0,997 |
+| click_bump | +12,7 | 0,977 |
+| hiss | +8,1 | 0,912 |
+
+Verificación en grabación real de arranque de motor de 78 s (sin voz presente): el modelo enruta el 30,3% de la energía de entrada a `whines` y el 51,7% a `hiss`, con correlaciones de +0,91 y +0,96 respectivamente frente a un modelo de referencia dedicado de dos stems. Aproximadamente el 1,7% se filtra a `speech` y el 0,02% a `click_bump`. El ~16% residual restante está dominado por retumbe de motor de baja frecuencia por debajo de 500 Hz, contenido que no pertenece a ninguna de las cuatro clases sintéticas y que el modelo descarta conservadoramente en lugar de enrutar erróneamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamaño real de los pesos, que no se ha publicado.
-- GPU recomendadas: no disponible. Los modelos de la familia Demucs suelen ejecutarse en GPU de gama media, pero no hay confirmación para este checkpoint.
-- Compatibilidad con GPU de consumo: no confirmada; requiere verificar el tamaño de los pesos antes de asumirlo.
-- Opciones de despliegue: no documentadas. En principio, podría cargarse con la implementación de referencia de Demucs o con librerías de audio en Python, pero no hay instrucciones del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene ~42 M de parámetros y los pesos f16 ocupan ~80 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó en una RTX 5070 Ti de 16 GB, pero la inferencia no requiere esa capacidad.
+- Cabe en GPU consumer: sí, en cualquier modelo moderno (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU para uso no interactivo.
+- Opciones de despliegue: audio.cpp con el GGUF f16 recomendado (autocontenido, pesos y configuración embebidos); el state dict PyTorch fp32 (~168 MB) se usa con `inference.py` del repositorio mss-training. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada. El procesamiento se realiza sobre chunks de audio de 10 segundos en el entrenamiento; se desconoce el rendimiento exacto en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Documentación | Disponibilidad |
-|---|---|---|---|---|
-| Super3dMax/htdemucs-whine-hiss_clicks_speech_v1 | Separación de audio (presunto HTDemucs) | MIT | Prácticamente nula (solo licencia) | Hugging Face, 0 descargas |
-| Demucs v4 (facebookresearch/demucs) | Separación de fuentes musicales | MIT | Completa (paper, código, pesos) | GitHub y Hub |
-| Modelos de reducción de ruido (p. ej. RNNoise, DeepFilterNet) | Supresión de ruido en voz | Varía (MIT, Apache 2.0, etc.) | Completa | Repositorios públicos |
+| Modelo | Parametros | Stems | Contexto de audio | Licencia | Formato |
+|---|---|---|---|---|---|
+| HTDemucs Engine V4 (este) | ~42 M | speech, whines, hiss, click_bump | chunks de 10 s en entrenamiento | MIT | GGUF, PyTorch |
+| HTDemucs v1 estándar (Demucs) | ~42 M | vocals, drums, bass, other | no disponible | MIT | PyTorch, GGUF |
+| HTDemucs v3c (Demucs) | ~110 M | vocals, drums, bass, other | no disponible | MIT | PyTorch |
+| Modelo de referencia whine/hiss del autor | no disponible | whines, hiss (2 stems) | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa con alternativas no es posible: no hay parámetros, contexto ni métricas publicadas para este checkpoint. Frente a Demucs v4 oficial o a soluciones especializadas de reducción de ruido como DeepFilterNet, este modelo carece de la documentación y el respaldo necesarios para una evaluación objetiva.
+La comparativa con modelos de separación musical es solo orientativa: este modelo no compite en la tarea estándar de separación musical, sino en un dominio específico de audio de maquinaria. No se dispone de datos de benchmarks comparativos directos con otros modelos de separación de audio de motor en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no se documentan arquitectura, datos de entrenamiento, métricas ni uso previsto, lo que impide evaluar su calidad de forma rigurosa.
-- Riesgo de sobreajuste o comportamiento impredecible: al desconocerse el dataset de ajuste, no puede garantizarse que generalice a ruidos o voces distintas de las de entrenamiento.
-- Posible degradación de la señal: los modelos de separación pueden introducir artefactos o atenuar componentes de la voz al eliminar ruido agresivamente; requiere validación auditiva.
-- Sin información sobre sesgos: no se puede determinar si el modelo funciona peor con determinados idiomas, acentos, géneros vocales o tipos de micrófono.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; la responsabilidad legal y técnica recae en el usuario.
-- Sin evidencias de mantenimiento: el repositorio no registra descargas ni actividad, por lo que no cabe esperar actualizaciones ni corrección de errores.
-- No apto para producción sin validación previa: la falta de benchmarks y de instrucciones de uso desaconseja su despliegue directo en sistemas críticos.
+- El modelo está entrenado exclusivamente con datos sintéticos y puede generalizar de forma limitada a grabaciones reales fuera del dominio de cabina de coche o sala simulado.
+- En grabaciones reales, el ~16% de la energía residual (retumbe por debajo de 500 Hz) queda sin asignar; el modelo no está diseñado para separar componentes de baja frecuencia.
+- El stem de voz solo cubre locuciones sintéticas de Kokoro-82M en inglés (89,7%), francés (5,7%) y español (4,6%); la voz real, otros idiomas o voces con características acústicas distintas pueden no separarse correctamente.
+- Riesgo de filtración cruzada: en la prueba real, ~1,7% de la energía se enrutó erróneamente a `speech` por tonos de motor que se asemejan a voz.
+- El modelo no realiza transcripción, reconocimiento de habla ni generación: es exclusivamente un separador de fuentes.
+- Requiere entrada estéreo a 44,1 kHz; el mono debe duplicarse a L=R antes de la inferencia.
+- Aunque la licencia es MIT, el uso comercial debe evaluar la idoneidad del modelo en dominios distintos al entrenado, dado el carácter sintético de los datos.
+- El repositorio tiene muy pocas descargas (102) y ningún like, lo que indica una validación comunitaria escasa.
+- La cuantización q8_0 resulta más grande que f16 en este modelo (~94 MB frente a ~80 MB) porque las normas y sesgos permanecen en float; se recomienda f16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Super3dMax/htdemucs-whine-hiss_clicks_speech_v1
-- Repositorio de referencia de Demucs (Meta AI Research): https://github.com/facebookresearch/demucs
-- Paper de Hybrid Transformer Demucs (Demucs v4): https://arxiv.org/abs/2111.03600
-- DeepFilterNet (alternativa de supresión de ruido): https://github.com/Rikorose/DeepFilterNet
-- RNNoise (alternativa de supresión de ruido): https://github.com/xiph/rnnoise
+- Modelo en Hugging Face: https://huggingface.co/Super3dMax/htdemucs-whine-hiss_clicks_speech_v1
+- Repositorio de entrenamiento referenciado: https://github.com/ZFTurbo/Music-Source-Separation-Training
+- Kokoro-82M TTS (generador del stem de voz): no disponible en la información proporcionada como enlace directo
+- audio.cpp (runtime GGUF recomendado): no disponible en la información proporcionada como enlace directo
+- Paper de HTDemucs: no disponible en la información proporcionada como enlace directo

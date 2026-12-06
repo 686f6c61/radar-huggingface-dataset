@@ -2,96 +2,94 @@
 
 ## Resumen
 
-`tahamajs/bert-lora-attention-sst2` es un checkpoint de clasificación de sentimiento derivado de `google-bert/bert-base-uncased` en el que las doce capas de atención softmax cuadrática del transformer original han sido sustituidas por un mecanismo denominado `lora_attention`, perteneciente a la librería NeuralOps. El modelo lo publica el desarrollador Taha Majlesi (usuario `tahamajs`) dentro de un proyecto personal de "attention zoo" orientado a explorar mecanismos de atención subcuadráticos sobre arquitecturas BERT preentrenadas.
+`tahamajs/bert-lora-attention-sst2` es un checkpoint de clasificación de sentimiento en inglés construido sobre `bert-base-uncased` (110 M de parámetros) en el que se han sustituido los bloques de atención softmax cuadrática de las 12 capas del transformer por un mecanismo denominado `lora_attention`, perteneciente a la librería NeuralOps del mismo autor (Taha Majlesi). El objetivo declarado es demostrar que una atención subcuadrática de complejidad efectiva O(N) u O(N log N) puede igualar o superar a la atención estándar O(N²) en una tarea de clasificación de secuencias, manteniendo la calidad tras un proceso de destilación de conocimiento.
 
-El objetivo declarado es demostrar que es posible reemplazar la atención cuadrática O(N²) por una variante de complejidad efectiva O(N) u O(N log N) y recuperar, mediante destilación de representaciones en caché, el rendimiento del profesor original, e incluso superarlo ligeramente en la tarea SST-2 del benchmark GLUE (92,78 % de accuracy frente al 91,63 % del profesor). El entrenamiento se ejecutó en una única NVIDIA RTX 3090 de 24 GB durante 49,4 segundos y 237 pasos de optimización.
+El modelo se ha afinado y evaluado sobre la tarea SST-2 del benchmark GLUE (clasificación binaria de sentimiento), alcanzando un 92,78 % de accuracy en el split de validación (872 muestras) frente al 91,63 % del profesor `bert-base-uncased`, una mejora de +1,15 puntos. La destilación se realizó con el protocolo *Cached Representation Distillation* de NeuralOps, que evita mantener el profesor en VRAM durante el entrenamiento mediante alineamiento offline de representaciones.
 
-La relevancia del artefacto es fundamentalmente metodológica y experimental: no es un modelo de propósito general ni un sustituto de BERT en producción, sino una prueba de concepto de serialización modular (solo se distribuyen los pesos de atención y la cabeza de clasificación, unos 55 MB en FP16) y de destilación sin asignación de VRAM para el profesor. Su ámbito es la clasificación binaria de sentimiento en inglés sobre SST-2.
+Es relevante porque propone una vía de serialización modular: el repositorio solo publica los pesos de atención y la cabeza de clasificación en FP16 (~55 MB), y el código remoto reconstruye el BERT base congelado desde `bert-base-uncased` en tiempo de carga. Es un experimento de investigación acotado (una sola tarea, un solo idioma, sin benchmarks de eficiencia publicados), no un modelo listo para producción general.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base con atención `lora_attention` subcuadrática en las 12 capas |
-| Parámetros totales | 110 M (base BERT-base); el checkpoint distribuido contiene solo pesos de atención y cabeza de clasificación (~55 MB FP16) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de BERT-base, 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | FP16 en los pesos publicados (`attention_weights.safetensors`); no se documentan otras variantes |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer encoder BERT-base con atención `lora_attention` subcuadrática (sustituye MHA softmax en las 12 capas) |
+| Parámetros totales | ~110 M (BERT-base); pesos publicados: solo atención + cabeza de clasificación (~55 MB en FP16) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (hereda la de `bert-base-uncased`, 512 tokens, no confirmado en la model card) |
+| Tipos de cuantización | No disponible; pesos publicados en FP16 (`attention_only_fp16`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16, solo atención y cabeza de clasificación); requiere `trust_remote_code=True` y la base `bert-base-uncased` |
+| Formato de pesos | `safetensors` (`attention_weights.safetensors`, FP16); requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-uncased`, un transformer encoder de 12 capas y 110 millones de parámetros, y sustituye en cada capa el bloque de multi-head attention estándar por el mecanismo `lora_attention` de NeuralOps, que según la model card ofrece una complejidad operativa efectiva de O(N) u O(N log N) frente a la O(N²) de la atención softmax convencional. No se detalla en la información disponible la formulación matemática interna de `lora_attention` (por ejemplo, si combina proyecciones de bajo rango con kernels linealizados, atención dispersa o aproximaciones tipo Performer/Linformer). Los pesos base de BERT permanecen congelados; el repositorio solo almacena los parámetros de atención entrenados y la cabeza de clasificación.
+El modelo parte de `bert-base-uncased` y reemplaza el mecanismo de atención multi-cabeza estándar por `lora_attention`, un módulo de la Attention Zoo de NeuralOps. La model card afirma complejidad operativa efectiva O(N) u O(N log N) frente a O(N²) de la MHA clásica, aunque no se aportan mediciones de latencia, memoria o throughput que lo respalden. El resto de la arquitectura (embeddings, feed-forward, normalización, 12 capas, 768 dimensiones ocultas) se mantiene congelado y se inicializa desde el checkpoint original de BERT.
 
-El entrenamiento sigue el protocolo "NeuralOps Cached Representation Distillation": una primera etapa de alineamiento de subespacio oculto y una segunda etapa de destilación por KL sobre logits combinada con entropía cruzada de la tarea. La destilación se hace contra representaciones del profesor cacheadas offline, de modo que el profesor no consume VRAM durante el entrenamiento (pico de 7.873 MB en una RTX 3090). Se ejecutaron 237 pasos en 49,4 segundos con un throughput efectivo de 39.339,6 tokens/s. El conjunto de datos es la partición de entrenamiento de SST-2 (GLUE) y la evaluación se realiza sobre las 872 muestras de validación. No se documenta el uso de RLHF ni DPO, algo esperable en una tarea de clasificación.
+El entrenamiento sigue el protocolo *NeuralOps Cached Representation Distillation* en dos etapas: primero alineamiento de subespacio oculto (*subspace hidden alignment*) y después destilación por KL sobre logits combinada con entropía cruzada de la tarea. Se ejecutó en una NVIDIA GeForce RTX 3090 (24 GB) durante 49,4 s, con 237 pasos de optimización, throughput de 39.339,6 tokens/s y un pico de VRAM de 7.873 MB. El dataset es la tarea SST-2 de GLUE; no se detalla el número exacto de tokens de entrenamiento ni la composición completa del corpus más allá de SST-2.
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (positivo/negativo) en inglés sobre textos tipo SST-2.
-- Sustitución de atención cuadrática por un mecanismo subcuadrático, con la promesa teórica de mejor escalado en secuencias largas (no verificada empíricamente en la información disponible más allá de SST-2).
-- Carga modular: reconstruye el modelo base desde `bert-base-uncased` y aplica los pesos de atención destilados en tiempo de carga.
-- Integración con la API de alto nivel de NeuralOps (`load_pretrained_bert`).
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo "thinking"; es un clasificador de texto, no un modelo generativo.
-- Capacidad multilingüe: únicamente inglés.
+- Clasificación binaria de sentimiento (positivo/negativo) en inglés, con salida de logits de dos clases.
+- Clasificación de secuencias cortas y medias de texto en inglés (heredado de BERT-base).
+- Inferencia con `AutoModelForSequenceClassification` de Transformers mediante `trust_remote_code=True`.
+- Carga modular a través de la API `neuralops.hub.bert_zoo.load_pretrained_bert` y `load_surgeried_model`.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso: es un modelo discriminativo de clasificación.
+- Capacidad multilingüe: no, únicamente inglés.
 
 ## Casos de uso
 
-- Clasificación de sentimiento en reseñas de producto o comentarios en inglés: el modelo devuelve una etiqueta binaria directamente desde `AutoModelForSequenceClassification`, adecuado para pipelines de análisis de opinión a bajo coste computacional.
-- Moderación de comentarios y filtrado de toxicidad binaria (previa adaptación de la cabeza de clasificación): la arquitectura es reutilizable para cualquier tarea de clasificación de secuencias cortas en inglés.
-- Enrutamiento de tickets de soporte: usar la salida positiva/negativa como señal auxiliar para priorizar quejas en sistemas de atención al cliente.
-- Investigación en mecanismos de atención eficiente: sirve como referencia reproducible para comparar `lora_attention` con atención softmax estándar en GLUE, dado que el autor publica telemetría de entrenamiento y deltas de accuracy.
-- Destilación de modelos pequeños en entornos con VRAM limitada: el protocolo de representaciones cacheadas permite reproducir el entrenamiento en una sola GPU de consumo (RTX 3090), útil como plantilla metodológica.
-- Experimentos docentes sobre parametrización eficiente: al distribuir solo ~55 MB de pesos de atención, es un ejemplo práctico de serialización modular y de carga con `trust_remote_code`.
+- Análisis de sentimiento en reseñas de producto: el modelo clasifica reseñas cortas en inglés con un 92,78 % de accuracy en SST-2, adecuado para pipelines de moderación o agregación de opiniones.
+- Monitorización de reputación en redes sociales: clasificación por lotes de menciones y comentarios en inglés para detectar polaridad negativa y activar alertas.
+- Filtrado previo en pipelines de atención al cliente: etiquetar tickets como positivos o negativos antes de derivarlos a un agente humano o a un modelo generativo mayor.
+- Investigación sobre atención eficiente: servir como checkpoint de referencia para comparar `lora_attention` frente a atención softmax en tareas de clasificación y reproducir el protocolo de destilación de NeuralOps.
+- Evaluación de destilación de conocimiento: usar el par profesor (`bert-base-uncased`) y estudiante (`lora_attention`) para medir el impacto del alineamiento de representaciones en tareas GLUE.
+- Prototipado educativo de arquitecturas modulares: el formato de pesos de solo atención (~55 MB) facilita experimentar con la sustitución de mecanismos de atención sin descargar el modelo base completo.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre la partición de validación de GLUE SST-2 (872 muestras binarias), según la model card:
+Evaluación sobre el split de validación de GLUE SST-2 (872 muestras binarias):
 
-| Métrica | Profesor (`bert-base-uncased`) | Estudiante pre-KD | Modelo destilado |
+| Métrica | Profesor (`bert-base-uncased`) | Estudiante pre-KD (`lora_attention`) | Modelo destilado |
 |---|---|---|---|
-| Accuracy SST-2 | 91,63 % | 91,63 % | 92,78 % |
+| Accuracy SST-2 | 91,63 % | 91,63 % | 92,78 % (+1,15 %) |
 | Entropía cruzada de validación | 0,2428 | no calibrada | 0,2796 |
-| Delta de accuracy | — | — | +1,15 % |
 
-Telemetría de entrenamiento (RTX 3090, 24 GB): 237 pasos, 49,4 s, 39.339,6 tokens/s, pico de VRAM 7.873 MB. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es coherente con el alcance del modelo (clasificación, no generación).
+Telemetría de entrenamiento (RTX 3090, 24 GB): 49,4 s de duración, 237 pasos, 39.339,6 tokens/s, pico de VRAM 7.873 MB. No se han publicado benchmarks de eficiencia (latencia, memoria, throughput en inferencia) que confirmen la ventaja subcuadrática declarada, ni resultados en otras tareas GLUE distintas de SST-2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1-2 GB en FP16 para el modelo completo (base de 110 M de parámetros más la cabeza); el checkpoint descargable son ~55 MB, pero la carga requiere instanciar la base BERT.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor usó una RTX 3090 (24 GB) para el entrenamiento, no para inferencia.
-- Cabe en GPU de consumo: sí, en GTX 1650/1660, RTX 3050 en adelante; también en CPU para lotes pequeños.
-- Opciones de despliegue: Hugging Face Transformers con `trust_remote_code=True` (documentado); la API `neuralops.hub.bert_zoo`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (el código remoto personalizado y el formato de pesos parcial lo hacen improbable sin adaptación).
-- Latencia y throughput: no disponible para inferencia; el throughput de 39.339,6 tokens/s corresponde al entrenamiento.
+- VRAM estimada para inferencia: el modelo completo en FP16 ocupa aproximadamente 220 MB (110 M parámetros × 2 bytes), más overhead de activaciones; en FP32, ~440 MB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre (GTX 1650, RTX 3060, RTX 4090, A100, H100); el entrenamiento reportado usó una RTX 3090.
+- Cabe en GPU consumer: sí, en todas las GPU modernas con 2 GB o más.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (requerido por el código remoto `modeling_neuralops_bert.py`), API de NeuralOps (`load_pretrained_bert`, `load_surgeried_model`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de clasificación BERT, la integración típica es vía Transformers o TorchServe.
+- Latencia y throughput: no disponibles para inferencia; solo se reporta throughput de entrenamiento (39.339,6 tokens/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SST-2 (dev) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | SST-2 (accuracy) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/bert-lora-attention-sst2` | 110 M (base) / ~55 MB checkpoint | no disponible | 92,78 % | MIT | Hugging Face, requiere `trust_remote_code` |
-| `google-bert/bert-base-uncased` (fine-tuned SST-2) | 110 M | 512 | 91,63 % (profesor del autor) | Apache 2.0 | Hugging Face, estándar |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 | ~91 % (referencia habitual de la comunidad) | Apache 2.0 | Hugging Face, estándar |
-| `roberta-base` fine-tuned SST-2 | 125 M | 512 | ~94-95 % (referencia habitual de la comunidad) | MIT | Hugging Face, estándar |
+| `tahamajs/bert-lora-attention-sst2` | ~110 M (atención ~55 MB publicada) | no disponible (heredado ~512) | 92,78 % | MIT | Hugging Face, requiere `trust_remote_code` |
+| `google-bert/bert-base-uncased` (profesor) | 110 M | 512 | 91,63 % (referencia del autor) | Apache 2.0 | Hugging Face, estándar |
+| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 | ~91 % (referencia pública) | Apache 2.0 | Hugging Face, estándar |
+| `roberta-base` afinado en SST-2 | 125 M | 512 | ~94-95 % (referencia pública) | MIT | Hugging Face, estándar |
 
-Nota: los valores de DistilBERT y RoBERTa son cifras de referencia ampliamente citadas de la literatura, no extraídas de la información proporcionada; el único dato verificado aquí es el 91,63 % / 92,78 % del autor. La comparación de eficiencia de atención con estos modelos no está cuantificada en la model card.
+La comparación con DistilBERT y RoBERTa se basa en cifras públicas habituales de la tarea SST-2, no en mediciones reproducidas en este análisis; la model card solo aporta el dato del profesor BERT-base.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificación binaria de sentimiento, no un modelo generativo: no debe esperarse capacidad de razonamiento, código, matemáticas ni diálogo.
-- Entrenado y evaluado únicamente en SST-2 (inglés); el rendimiento fuera de ese dominio no está documentado y probablemente degrade.
-- El delta de +1,15 % de accuracy se mide sobre 872 muestras de validación, una diferencia de ~10 ejemplos; la significancia estadística no se reporta y debe tomarse con cautela.
-- La entropía cruzada del estudiante destilado (0,2796) es superior a la del profesor (0,2428), lo que sugiere peor calibración de las probabilidades aunque la accuracy suba.
-- No se documentan análisis de sesgos; al heredar el preentrenamiento de `bert-base-uncased`, arrastra los sesgos de su corpus (BookCorpus + Wikipedia en inglés).
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de predicciones erróneas en dominios fuera de distribución.
-- Requiere `trust_remote_code=True` y ejecución de código remoto (`modeling_neuralops_bert.py`), lo que implica un riesgo de seguridad en producción y complica la auditoría.
-- Dependencia de la librería NeuralOps y de su API para la carga modular; la compatibilidad futura con versiones de Transformers no está garantizada.
-- Licencia MIT: permite uso comercial, pero al derivar de `bert-base-uncased` (Apache 2.0) conviene verificar el cumplimiento de ambas.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta: sin validación externa ni mantenimiento comunitario demostrado.
+- Entrenado únicamente en inglés y en una sola tarea (SST-2); no generaliza a otros idiomas ni a otras tareas de clasificación sin reentrenamiento.
+- El resultado de 92,78 % corresponde al split de validación de SST-2 (872 muestras); no se reporta evaluación en el split de test ni en otros conjuntos, por lo que el riesgo de sobreajuste al benchmark es alto.
+- No hay benchmarks de eficiencia publicados que verifiquen la complejidad subcuadrática declarada; la ventaja O(N) u O(N log N) es una afirmación de la model card sin medición independiente.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar `modeling_neuralops_bert.py` antes de usarlo en producción.
+- Depende de la librería `neuralops`, poco extendida; la integración con el ecosistema estándar (vLLM, TGI, ONNX) no está documentada.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos, irónicos o fuera de dominio.
+- Sesgos heredados de `bert-base-uncased` (corpus BookCorpus y Wikipedia en inglés) y del corpus SST-2 (reseñas de películas), que pueden no representar otros dominios.
+- Licencia MIT permite uso comercial, pero al derivar de BERT-base conviene verificar las condiciones de Apache 2.0 del modelo base.
+- Modelo con 97 descargas y 0 likes en el momento de la ficha: madurez y validación comunitaria muy limitadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-lora-attention-sst2
+- Hugging Face: https://huggingface.co/tahamajs/bert-lora-attention-sst2
 - Modelo base: https://huggingface.co/bert-base-uncased
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
 - Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE

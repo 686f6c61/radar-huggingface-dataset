@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sınav Yayınları | 2026 - 2027 Yeni Müfredat Kitaplar",
-      "url": "https://www.sinavyayin.com/",
-      "snippet": "Sınav Yayınları’nın resmi kitap satış sitesinde, TYT, AYT, LGS, okula yardımcı ve sınavlara hazırlıkta en güncel ve kaliteli kaynakları …"
-    },
-    {
-      "title": "Sınav Yayınları - Ana Sayfa",
-      "url": "https://dijital.sinav.tr/",
-      "snippet": "Eğitim teknolojileri ile öğrenmeyi kolaylaştıran akıllı tahta uygulaması. Dokümanlar, testler ve interaktif içerikler."
-    },
-    {
-      "title": "Sınav Yayınları Tüm Dersler Kitapları - sinavyayin.com",
-      "url": "https://www.sinavyayin.com/koleksiyon/sinav-yayinlari-tum-dersler-kitaplari",
-      "snippet": "Sınav Yayınları’nın resmi kitap satış sitesinde, TYT, AYT, LGS, okula yardımcı ve sınavlara hazırlıkta en güncel ve kaliteli kaynakları …"
-    },
-    {
-      "title": "Sınav Digital Yayınları - Ana Sayfa",
-      "url": "https://sinavdijital.com/",
-      "snippet": "Eğitim teknolojileri ile öğrenmeyi kolaylaştıran akıllı tahta uygulaması. Dokümanlar, testler ve interaktif içerikler."
-    },
-    {
-      "title": "İçerik Kütüphanesi - Sınav Yayınları",
-      "url": "https://dijital.sinav.tr/public-library/",
-      "snippet": "Sınıf Sınav Kalitesinde Türkçe Soru Bankası. Türkçe • 8. Sınıf. 2027 8. Sınıf Sınav Kalitesinde Matematik Soru Bankası. Matematik • …"
-    }
-  ]
+  "sources": []
 }

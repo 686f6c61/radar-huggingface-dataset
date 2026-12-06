@@ -2,88 +2,95 @@
 
 ## Resumen
 
-Trelis/voice-isolator es un modelo de aislamiento y mejora de voz (voice isolation / speech enhancement) publicado por Trelis en Hugging Face. Se trata de un fine-tuning del modelo base weya-ai/hush, del que hereda la arquitectura y el enfoque de procesamiento de audio orientado a separar la voz humana del ruido de fondo en tiempo real. El repositorio tiene un tamano de 0.0 GB segun la ficha de Hugging Face, lo que sugiere que los pesos no estan alojados en el propio repositorio o que la informacion de tamano no esta actualizada.
+Trelis/voice-isolator es un modelo de mejora de voz (speech enhancement) y aislamiento de voz orientado a inferencia en tiempo real, publicado por Trelis sobre el modelo base weya-ai/hush mediante fine-tuning. Su propósito es separar y limpiar la señal de voz humana frente a ruido de fondo, música u otras fuentes de audio, una tarea crítica en pipelines de transcripción, videollamadas, asistentes de voz y preprocesado de datasets de audio.
 
-El modelo se distribuye bajo licencia Polyform Small Business 1.0.0, una licencia de codigo disponible con restricciones para uso comercial por parte de empresas que superen ciertos umbrales de facturacion. El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos. En el momento de la consulta no registra descargas ni likes, y no se han publicado resultados de benchmarks ni detalles tecnicos adicionales en la informacion disponible.
+El modelo se distribuye bajo la licencia Polyform Small Business 1.0.0, una licencia source-available con restricciones para uso comercial de mayor escala, y su acceso está restringido (gated) en Hugging Face, lo que obliga a aceptar condiciones antes de descargar los pesos. El repositorio tiene un tamaño declarado de 0.0 GB, lo que sugiere que los pesos no están alojados directamente en el repo o que el dato no está actualizado.
 
-La relevancia de este modelo radica en su orientacion a un caso de uso concreto y demandado: la mejora de audio en tiempo real para aplicaciones de voz (videollamadas, grabacion, asistentes). No obstante, la ausencia de documentacion tecnica publica y de datos de rendimiento limita seriamente su evaluacion objetiva.
+La información pública disponible es escasa: no se especifican parámetros, arquitectura concreta, longitud de contexto ni idiomas soportados. Se trata, por los tags, de un modelo especializado en audio con orientación a tiempo real, no de un LLM de propósito general, por lo que las métricas habituales de benchmarks de texto no aplican directamente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tuning de weya-ai/hush) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de audio para speech enhancement, base weya-ai/hush) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (procesa señal de voz, independiente del idioma en principio) |
 | Licencia | Polyform Small Business 1.0.0 |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Formato de pesos | no disponible |
+| Pipeline declarado | no disponible |
+| Acceso | restringido (gated) |
+| Modelo base | weya-ai/hush |
+| Tamaño del repo | 0.0 GB (dato declarado) |
+| Descargas | 95 |
+| Likes | 26 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Se sabe que es un fine-tuning del modelo weya-ai/hush, segun los metadatos de Hugging Face (`base_model:weya-ai/hush`, `base_model:finetune:weya-ai/hush`). El modelo base hush esta orientado a tareas de audio y mejora de voz, pero no se dispone de especificaciones sobre el tipo de red (transformer, CNN, modelo generativo de audio, etc.), el numero de parametros ni la composicion del dataset de entrenamiento.
+No se dispone de información detallada sobre la arquitectura interna. Por los tags (`audio`, `speech-enhancement`, `voice-isolation`, `real-time`) y por el modelo base weya-ai/hush, cabe inferir que se trata de una red neuronal para procesamiento de audio en el dominio de la forma de onda o del espectrograma, optimizada para baja latencia. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, que por otra parte no son habituales en modelos de mejora de audio.
 
-Tampoco se han publicado datos sobre el volumen de tokens o horas de audio utilizadas en el fine-tuning, ni sobre si se emplearon tecnicas de RLHF, DPO u otras optimizaciones. La etiqueta `real-time` sugiere que el modelo esta disenado para inferencia de baja latencia, pero no se aportan mediciones concretas de latencia ni throughput.
+El modelo es un fine-tune de weya-ai/hush, según los tags `base_model:weya-ai/hush` y `base_model:finetune:weya-ai/hush`. No se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal, ni detalles sobre la estrategia de entrenamiento (pérdidas, aumentación de datos, tipos de ruido cubiertos).
 
 ## Capacidades
 
-- Aislamiento de voz: separacion de la voz humana respecto al ruido de fondo en senales de audio.
-- Mejora de voz (speech enhancement): mejora de la calidad de la senal vocal.
-- Procesamiento en tiempo real: la etiqueta `real-time` indica orientacion a inferencia de baja latencia, aunque no se especifican cifras.
-- Procesamiento de audio: el modelo opera sobre senales de audio, no sobre texto.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (la tarea es independiente del idioma en principio, pero no se documenta).
-- Capacidades especiales: no disponible.
+- Aislamiento de voz: separación de la señal de voz respecto a ruido de fondo y otras fuentes de audio.
+- Mejora de voz (speech enhancement): limpieza y refuerzo de la señal vocal para su uso posterior.
+- Orientación a tiempo real: el tag `real-time` indica que el modelo está pensado para procesamiento de baja latencia en streaming.
+- Preprocesado para ASR: adecuado como etapa previa a sistemas de reconocimiento automático del habla.
+- Procesamiento independiente del idioma: al operar sobre señal acústica, no depende de un vocabulario concreto (no confirmado explícitamente).
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no aplica.
+- Capacidades multilingües: no documentadas.
+- Modo thinking, visión o audio generativo: no disponible; el modelo es de audio, pero no se documenta generación.
 
 ## Casos de uso
 
-- Videollamadas y reuniones remotas: el modelo puede integrarse en el pipeline de captura de audio del cliente para eliminar ruido de fondo (teclados, trafico, ventiladores) antes de enviar la senal al servidor, mejorando la inteligibilidad de la voz.
-- Grabacion de podcast y contenido: aplicacion en postproduccion o en captura directa para limpiar pistas de voz grabadas en entornos no tratados acusticamente, reduciendo la necesidad de microfonos profesionales.
-- Atencion al cliente por voz: uso en sistemas de telefonia IP o centros de contacto para aislar la voz del agente o del cliente en entornos ruidosos, mejorando la precision de los sistemas de reconocimiento automatico del habla (ASR) posteriores.
-- Asistentes de voz y dispositivos IoT: integracion en altavoces inteligentes o dispositivos con microfonos lejanos para mejorar la relacion senal-ruido antes del wake-word detection y del ASR.
-- Herramientas de accesibilidad: mejora de la senal de voz para personas con dificultades auditivas o para usuarios que participan en llamadas desde entornos ruidosos.
-- Preprocesado para pipelines de ASR: el modelo puede actuar como etapa previa a un sistema de reconocimiento de voz, reduciendo la tasa de error de palabra (WER) en condiciones de ruido, aunque no se han publicado mediciones que lo confirmen.
-- Produccion audiovisual: limpieza de dialogos en rodajes con ruido ambiental antes de la mezcla final.
+- Preprocesado de pipelines ASR: aplicar el modelo antes de un sistema de reconocimiento del habla para reducir la tasa de error en entornos ruidosos (call centers, grabaciones de campo), ya que su objetivo es aislar la voz antes de la transcripción.
+- Videollamadas y conferencias: limpiar la señal de micrófono en tiempo real para eliminar ruido ambiental, teclados o ventiladores, aprovechando su orientación a baja latencia.
+- Limpieza de datasets de audio: procesar corpus de habla recopilados en condiciones no controladas antes de usarlos para entrenar modelos ASR o TTS.
+- Asistentes de voz embebidos: integrar el modelo como etapa de front-end acústico en dispositivos con micrófonos de calidad limitada.
+- Producción de podcast y vídeo: aislar la pista de voz del creador para reducir ruido de fondo antes de la mezcla final.
+- Atención al cliente grabada: mejorar la inteligibilidad de grabaciones telefónicas para su revisión, análisis de calidad o cumplimiento normativo.
+- Investigación en separación de fuentes: servir como baseline de fine-tuning para experimentos de aislamiento de voz sobre weya-ai/hush.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros y el formato de pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni frameworks de audio como ONNX Runtime o TensorRT).
-- Latencia y throughput estimados: no disponible, pese a la etiqueta `real-time`.
+- VRAM estimada para inferencia: no disponible; al no conocerse el número de parámetros ni el formato de pesos, no es posible estimarla.
+- GPU recomendadas: no disponible. Por el tag `real-time`, se espera que el modelo sea ligero, pero no se confirma.
+- Compatibilidad con GPU de consumo: no confirmada; no hay datos de tamaño que permitan determinarlo.
+- Opciones de despliegue: no documentadas (no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, que además están orientados a LLMs de texto y no a modelos de audio).
+- Latencia y throughput: no disponibles, aunque el modelo se comercializa como apto para tiempo real.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable. El modelo base weya-ai/hush es el unico punto de referencia directo, pero no se han publicado sus especificaciones en la informacion proporcionada. Otras alternativas del ambito de separacion de fuentes y mejora de voz (por ejemplo, modelos de la familia Demucs, DeepFilterNet o RNNoise) no pueden compararse numericamente sin datos de parametros, contexto ni benchmarks de este modelo.
+No se dispone de información suficiente sobre parámetros, contexto o rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoría (por ejemplo, otros modelos de speech enhancement o separación de voz). Los datos públicos del modelo se limitan a los tags y a su modelo base weya-ai/hush.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Base | Licencia | Acceso | Datos de rendimiento |
 |---|---|---|---|---|
-| Trelis/voice-isolator | no disponible | no disponible | Polyform Small Business 1.0.0 | Gated en Hugging Face |
-| weya-ai/hush (base) | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la categoria | no disponible | no disponible | no disponible | no disponible |
+| Trelis/voice-isolator | weya-ai/hush (fine-tune) | Polyform Small Business 1.0.0 | Gated | no disponible |
+| weya-ai/hush | modelo base | no disponible | no disponible | no disponible |
+| Alternativas de speech enhancement | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia de documentacion tecnica: no se publican arquitectura, numero de parametros, datos de entrenamiento ni benchmarks, lo que impide una evaluacion rigurosa.
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face, lo que anade friccion a la evaluacion y al despliegue.
-- Licencia restrictiva: Polyform Small Business 1.0.0 limita el uso comercial a empresas por debajo de ciertos umbrales de facturacion; es necesario revisar los terminos exactos antes de un uso en produccion.
-- Riesgo de artefactos de audio: los modelos de mejora de voz pueden introducir distorsion, supresion excesiva de la senal vocal o artefactos musicales (musical noise), especialmente en condiciones de ruido no vistas durante el entrenamiento; no se documenta su robustez.
-- Idiomas no documentados: no se especifica si el modelo se ha entrenado o evaluado en varios idiomas ni su comportamiento con voces no nativas.
-- Sesgos desconocidos: no se documentan sesgos respecto a genero, edad, acento o tipo de voz.
-- Sin garantias de rendimiento en tiempo real: la etiqueta `real-time` no viene acompanada de mediciones de latencia ni de requisitos de hardware.
-- Repositorio vacio o incompleto: el tamano de 0.0 GB sugiere que los pesos podrian no estar disponibles en el repositorio, lo que impediria su uso directo.
-- Sin soporte comunitario: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones documentadas.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede retrasar la integración en pipelines automatizados.
+- Licencia Polyform Small Business 1.0.0: no es una licencia de código abierto; impone restricciones al uso comercial por encima de ciertos umbrales de facturación o tamaño de empresa. Es imprescindible revisar los términos antes de usarlo en producción.
+- Falta de documentación técnica: no se publican parámetros, arquitectura, dataset ni evaluación, lo que dificulta estimar calidad y comportamiento en dominios concretos.
+- Riesgo de artefactos de audio: los modelos de mejora de voz pueden introducir distorsión, supresión de consonantes o "musical noise" en señales degradadas; no hay datos publicados sobre su robustez.
+- Idiomas no documentados: aunque la tarea es acústica, el rendimiento puede variar según el tipo de habla y las condiciones de grabación.
+- Sin benchmarks: no es posible comparar su calidad objetiva (PESQ, STOI, SI-SDR) con alternativas.
+- Tamaño de repo declarado de 0.0 GB: conviene verificar que los pesos están efectivamente disponibles tras aceptar las condiciones de acceso.
+- Alucinación: no aplica en el sentido de generación de texto, pero sí existe el riesgo de que el modelo "invente" contenido de voz al reconstruir señales muy degradadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Trelis/voice-isolator
+- Modelo en Hugging Face: https://huggingface.co/Trelis/voice-isolator
 - Modelo base: https://huggingface.co/weya-ai/hush
 - Perfil del autor: https://huggingface.co/Trelis
+- Licencia Polyform Small Business 1.0.0: https://polyformproject.org/licenses/small-business/1.0.0/

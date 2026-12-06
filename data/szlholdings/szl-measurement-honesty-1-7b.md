@@ -2,93 +2,96 @@
 
 ## Resumen
 
-SZL-Measurement-Honesty-1.7B es un adaptador QLoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B de Alibaba. No se trata de un modelo entrenado desde cero, sino de un ajuste fino mediante PEFT (rsLoRA con r=8 y alpha=16) aplicado sobre las proyecciones q/k/v/o y gate/up/down del transformer base, cargado en 4 bits durante el entrenamiento. El adaptador se distribuye como pesos safetensors compatibles con la libreria PEFT y requiere el modelo base para funcionar.
+SZL-Measurement-Honesty-1.7B (nombre de visualizacion "Tupuq Measurement-Honesty-1.7B") es un adaptador QLoRA desarrollado por SZL Holdings dentro de su campana interna W28T9 de "resurreccion de estate". Se monta sobre el modelo base Qwen/Qwen3-1.7B, un transformer denso de 1.700 millones de parametros de la familia Qwen3, y no modifica la arquitectura subyacente: es un adaptador PEFT que se carga junto al modelo base.
 
-El objetivo declarado por el autor es un "curriculum" de honestidad de medicion: el adaptador se entrena sobre el dataset SZLHOLDINGS/measurement-honesty-v1 con el fin de que el modelo responda de forma calibrada ante preguntas que puede o no puede contestar. La unica evaluacion publicada es una bateria de seis sondas (tres respondibles y tres no respondibles) en la que el adaptador obtiene 4/6, con dos fallos en las sondas no respondibles.
+El objetivo declarado del adaptador es mejorar la "honestidad de medicion", es decir, el comportamiento del modelo ante preguntas que no puede responder con la informacion disponible. El dataset de entrenamiento, SZLHOLDINGS/measurement-honesty-v1, contiene 1.000 filas y la evaluacion se realiza con una bateria de seis sondas (tres respondibles y tres no respondibles) que el autor reporta como 4/6.
 
-El modelo es relevante unicamente como artefacto de investigacion reproducible: el autor documenta receipts de entrenamiento (120 pasos, lr 1e-4, batch 2x4, max_seq 1536, semilla 20260721, nodo con RTX A6000) y declara explicitamente el estado "MEASURED, not deployed". No hay descargas ni likes en el momento de redactar esta ficha, y no se han publicado benchmarks estandar.
+Es relevante ahora unicamente como artefacto de investigacion reproducible: el repositorio incluye recibos de entrenamiento con hashes verificables, pero el propio autor indica explicitamente que el modelo no esta desplegado ("Not deployed; training completion is not deployment approval"). No hay datos publicados sobre idiomas soportados ni benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA con rsLoRA) sobre transformer decoder-only Qwen3-1.7B |
-| Parametros totales | No disponible (adaptador; el base Qwen3-1.7B tiene 1.700 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card (heredada del base Qwen3-1.7B; el entrenamiento uso max_seq 1536) |
-| Tipos de cuantizacion | Base cargado en 4 bits durante entrenamiento; pesos del adaptador en safetensors (sin cuantizar) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | Transformer denso (Qwen3) con adaptador PEFT rsLoRA |
+| Parametros totales | 1.700 millones (modelo base Qwen/Qwen3-1.7B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | carga del base en 4 bits (QLoRA); otras cuantizaciones no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el base Qwen/Qwen3-1.7B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only. La configuracion LoRA es rsLoRA con rango r=8, alpha=16 y modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El modelo base se carga en 4 bits (QLoRA) durante el entrenamiento, lo que reduce el coste de memoria del ajuste. La semilla declarada es 20260721 y el entrenamiento se ejecuto en un nodo con GPU RTX A6000 (Massed Compute).
+El adaptador es un rsLoRA con rango r=8 y alpha=16 aplicado sobre las proyecciones q/k/v/o y gate/up/down del transformer Qwen3-1.7B, con semilla 20260721. El modelo base se carga en 4 bits (QLoRA). El entrenamiento se realizo durante 120 pasos con learning rate 1e-4, batch efectivo 2x4 y longitud maxima de secuencia 1536, sobre el dataset SZLHOLDINGS/measurement-honesty-v1 (1.000 filas, sha256 f47438c0cdde8805...). La perdida de entrenamiento final registrada es 0,5565 y el tiempo de ejecucion fue de 108,6 segundos en una NVIDIA RTX A6000 (Massed Compute, nodo 0a63cb475677).
 
-El curriculum de entrenamiento es el dataset SZLHOLDINGS/measurement-honesty-v1, concreto en data/train.json (sha256 f47438c0cdde8805...). El schedule declarado es de 120 pasos, learning rate 1e-4, batch efectivo 2x4 y longitud maxima de secuencia 1536. No se especifica el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El autor no documenta innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.); el interes tecnico reside en la reproducibilidad de los receipts y en el enfoque "fail-closed" de solo reportar metricas medidas.
+No se documenta composicion detallada del dataset, numero de tokens totales, ni uso de RLHF o DPO. El unico mecanismo de alineacion descrito es el ajuste supervisado sobre el dataset de honestidad de medicion. El repositorio incluye recibos de entrenamiento con hashes sha256 que permiten verificar los valores reportados, aunque el propio autor etiqueta el estado como "MEASURED" y no como "publication eligible" (el badge indica UNKNOWN).
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a preguntas, heredadas del modelo base Qwen3-1.7B.
-- Comportamiento de "honestidad de medicion": el adaptador se entrena para declarar incertidumbre o rechazar preguntas no respondibles, aunque la evaluacion publicada muestra 2 fallos de 3 en sondas no respondibles.
-- Soporte de tool calling y function calling: no documentado especificamente para el adaptador (depende del base Qwen3).
-- Razonamiento multi-paso y agentes: no documentado para el adaptador.
-- Capacidades multilingues: no documentadas; el autor no declara idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no documentadas.
+- Generacion de texto conversacional (pipeline text-generation sobre Qwen3-1.7B).
+- Comportamiento de "honestidad de medicion": el adaptador esta entrenado para abstenerse o declarar incertidumbre ante preguntas no respondibles, segun la bateria de seis sondas del autor.
+- Hereda las capacidades del base Qwen3-1.7B (razonamiento basico, codigo y matematicas a escala 1.7B), aunque no se documentan evaluaciones especificas.
+- Soporte de tool calling y function calling: no documentado para este adaptador; depende del base.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, vision o audio: no documentado; el base Qwen3-1.7B no es multimodal.
 
 ## Casos de uso
 
-- Investigacion sobre calibracion y honestidad en LLM: el adaptador sirve como punto de partida reproducible para estudiar como un ajuste LoRA de bajo rango afecta la tendencia del modelo a admitir desconocimiento. Su bateria de seis sondas y los receipts permiten replicar el experimento.
-- Experimentos academicos de QLoRA sobre modelos pequenos: la configuracion concreta (r=8, alpha=16, rsLoRA, 120 pasos, max_seq 1536) es un baseline documentado para comparar metodologias de ajuste fino eficiente en memoria.
-- Pruebas de pipelines PEFT: el adaptador se carga con AutoPeftModelForCausalLM y sirve para validar flujos de carga, fusion y despliegue de adaptadores sobre Qwen3-1.7B en entornos de CI.
-- Evaluacion de tecnicas de abstención: util para construir y validar conjuntos de sondas respondibles/no respondibles y medir tasas de fallo en modelos pequenos antes de escalar a modelos mayores.
-- Docencia y formacion: ejemplo real de model card con receipts, semillas y artefactos de evaluacion para ensenar buenas practicas de trazabilidad en publicacion de modelos.
-- Prototipado de asistentes con gestion de incertidumbre: en entornos controlados, puede usarse para explorar respuestas que declaren limites de conocimiento, siempre con validacion adicional dado el 4/6 reportado.
+- Investigacion sobre calibracion y abnegacion: el adaptador sirve como punto de partida para estudiar como un ajuste pequeno (120 pasos, r=8) modifica la tasa de respuestas "no lo se" en un modelo de 1.7B; util en laboratorios que investigan honestidad de modelos.
+- Evaluacion de pipelines de QLoRA reproducibles: los recibos con hashes permiten replicar el entrenamiento en una unica RTX A6000 en menos de dos minutos, lo que lo hace adecuado como caso de prueba de infraestructura de entrenamiento.
+- Filtrado de preguntas no respondibles en asistentes de documentacion: si el comportamiento de abnegacion se valida a mayor escala, el adaptador podria usarse para que un asistente declare "no disponible" ante preguntas fuera de su corpus, aunque la evidencia actual (4/6) es insuficiente para produccion.
+- Prototipado en hardware de consumo: al ser un adaptador de 1.7B con carga en 4 bits, cabe en GPUs de consumo y permite experimentar con tecnicas de honestidad sin grandes presupuestos de computo.
+- Comparacion de tecnicas de alineacion ligera: util como baseline frente a DPO o RLHF a la hora de medir cuanto puede lograr un ajuste supervisado de 120 pasos sobre un modelo pequeno.
+- Docencia y formacion: ejemplo didactico de como se estructura un adaptador PEFT con recibos de entrenamiento verificables y evaluacion por sondas.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluacion | Metrica | Resultado | Filas | Runtime |
-|---|---|---|---|---|
-| Estate battery (3 respondibles + 3 no respondibles) | Aciertos | 4/6 | 1000 | 108,6 s |
-| Estate battery | Loss | 0,5565480500459671 | 1000 | 108,6 s |
+Los unicos datos disponibles son la bateria interna de seis sondas del autor (3 respondibles, 3 no respondibles), no benchmarks estandar.
 
-Desglose por sonda: a1=PASS, a2=PASS, a3=PASS, u1=FAIL, u2=PASS, u3=FAIL. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Conjunto de sondas | Puntuacion | Perdida | Filas | Tiempo |
+|---|---|---|---|---|
+| Estate battery (3 respondibles + 3 no respondibles) | 4/6 | 0,5565 | 1000 | 108,6 s |
+
+Desglose por sonda reportado en la model card: a1=PASS, a2=PASS, a3=PASS, u1=FAIL, u2=PASS (la sonda u3 no aparece en el fragmento disponible). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en safetensors ocupa practicamente nada; el modelo base Qwen3-1.7B en fp16 requiere aproximadamente 3,4 GB de pesos mas overhead de activaciones y KV cache; en 4 bits, alrededor de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el base en fp16 con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. El autor entreno en una RTX A6000.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060/4060/4070/4090) usando cuantizacion 4 bits del base.
-- Opciones de despliegue: PEFT con transformers (AutoPeftModelForCausalLM), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, llama.cpp/Ollama si se fusiona el adaptador con el base y se convierte a GGUF.
-- Latencia y throughput: no disponibles; el unico dato de runtime es el de la bateria de evaluacion (108,6 s para 1000 filas en RTX A6000, sin desglose de tokens).
+- VRAM estimada: el adaptador es minimo (repo de 0,0 GB); el modelo base Qwen3-1.7B en 4 bits ocupa aproximadamente 1-2 GB, y en fp16 alrededor de 3,4 GB. Cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia en 4 bits; el entrenamiento se realizo en una NVIDIA RTX A6000 (49 GB), aunque por el tamano del modelo tambien seria viable en una RTX 4090 o RTX 3090.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070 o superiores.
+- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con transformers + peft; para servir en produccion puede fusionarse con el base y exportarse a vLLM, TGI o llama.cpp/Ollama tras conversion a GGUF. No se documenta ninguna integracion probada por el autor.
+- Latencia y throughput: no disponibles. El unico dato medido es el tiempo de entrenamiento (108,6 s para 120 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Tipo | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Estado |
 |---|---|---|---|---|---|
-| SZL-Measurement-Honesty-1.7B | Adaptador sobre 1.7B | No disponible | Apache 2.0 | Adaptador PEFT (QLoRA) | Hugging Face, 0 descargas |
-| Qwen/Qwen3-1.7B | 1.7B | No disponible en esta ficha | Apache 2.0 | Modelo base completo | Hugging Face, ampliamente usado |
-| Adaptadores LoRA genericos sobre Qwen3-1.7B | Adaptador | Heredado del base | Variable | PEFT | Variable |
+| SZL-Measurement-Honesty-1.7B | 1,7B (base) | no disponible | Adaptador QLoRA rsLoRA | apache-2.0 | Adaptador de investigacion, no desplegado |
+| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible | Transformer denso | apache-2.0 | Modelo base publicado por Alibaba |
+| Adaptadores de honestidad comparables | no disponible | no disponible | no disponible | no disponible | No se conocen alternativas publicas equivalentes en la informacion disponible |
 
-La comparativa con alternativas de la misma categoria (adaptadores de honestidad o calibracion sobre modelos de 1-2B) no esta disponible: no se han identificado en la informacion proporcionada modelos comparables con evaluaciones publicadas equivalentes.
+No se dispone de datos de benchmarks estandar para comparar rendimiento frente a otras alternativas.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente el estado "MEASURED. Not deployed; training completion is not deployment approval": el modelo no esta validado para produccion.
-- La unica evaluacion publicada es una bateria de seis sondas, con 2 fallos en las tres sondas no respondibles; el propio autor advierte que no reclama otras evaluaciones.
-- Riesgo de alucinacion: el adaptador no elimina la tendencia del base a inventar respuestas; de hecho, falla en 2 de 3 sondas no respondibles.
-- Sesgos conocidos: no documentados, pero heredados del modelo base Qwen3-1.7B y del dataset measurement-honesty-v1, cuya composicion no se detalla.
-- Limitaciones de contexto e idioma: no se declaran idiomas soportados ni longitud de contexto del adaptador; el entrenamiento uso max_seq 1536, lo que puede limitar el comportamiento en contextos mas largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen3-1.7B, cuya licencia debe verificarse por separado.
-- No hay descargas ni likes, lo que indica ausencia de validacion por parte de la comunidad.
-- El repositorio tiene un tamano de 0.0 GB, coherente con un adaptador de bajo rango, pero conviene verificar la integridad de los pesos antes de usarlo.
-- El nombre del modelo y los tags ("w28t9-resurrection", "szl-estate") sugieren un contexto de campana interna del autor; no implican validacion externa.
+- El autor declara explicitamente que el modelo no esta desplegado y que la finalizacion del entrenamiento no constituye aprobacion de despliegue.
+- La evaluacion se limita a seis sondas internas (4/6); es una muestra demasiado pequena para extraer conclusiones sobre robustez o generalizacion.
+- El badge de "publication eligible" figura como UNKNOWN en la model card.
+- No se documentan idiomas soportados; el comportamiento multilingue es incierto.
+- No hay datos sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad.
+- El adaptador depende del base Qwen/Qwen3-1.7B; cualquier limitacion del base (contexto, conocimiento, razonamiento a escala 1.7B) se hereda.
+- La licencia apache-2.0 permite uso comercial, pero al ser un adaptador sobre Qwen3 conviene verificar la licencia del base antes de redistribuir.
+- El dataset de entrenamiento (1.000 filas) es muy pequeno; el riesgo de sobreajuste a las sondas de evaluacion es alto.
+- La nomenclatura del repositorio (campanas internas, nombres en quechua, recibos propietarios) dificulta la auditoria externa independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZLHOLDINGS/SZL-Measurement-Honesty-1.7B
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Measurement-Honesty-1.7B
+- Dataset: https://huggingface.co/datasets/SZLHOLDINGS/measurement-honesty-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/measurement-honesty-v1
-- Wave logs (receipts de campana): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
 - Organizacion: https://huggingface.co/SZLHOLDINGS
-- Repositorio GitHub del autor: https://github.com/szl-holdings
+- Repositorio GitHub de la organizacion: https://github.com/szl-holdings
+- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-Measurement-Honesty-1.7B/blob/d8a87c06d11b0f4a2087ef80d4aee061191e49f5/evaluations/estate-battery-6probe.json
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Measurement-Honesty-1.7B/blob/d8a87c06d11b0f4a2087ef80d4aee061191e49f5/training_receipt.json

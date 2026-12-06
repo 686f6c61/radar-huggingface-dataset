@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 24,
-  "downloads_30d": 103,
+  "downloads_30d": 105,
   "trending_score": 17,
   "parameters": null,
   "parameters_human": null,
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FluidInference/gliner2-5-multi-coreml · Hugging Face",
-      "url": "https://huggingface.co/FluidInference/gliner2-5-multi-coreml",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Models - Fluid Inference",
-      "url": "https://docs.fluidinference.com/reference/models",
-      "snippet": "CoreML model catalog and HuggingFace sources. Use this file to discover all available pages before exploring further."
-    },
-    {
-      "title": "FluidInference (Fluid Inference Community) - Hugging Face",
-      "url": "https://huggingface.co/FluidInference",
-      "snippet": "Org profile for Fluid Inference Community on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "GLiNER2.5: Open-Source Information Extraction Model - fastino.ai",
-      "url": "https://fastino.ai/models/gliner2-5",
-      "snippet": "GLiNER2.5 is an open-source model for schema-driven information extraction, including efficient entity and relation extraction with no fixed span-length limit."
-    },
-    {
-      "title": "GLiNER2/gliner2/models at main · fastino-ai/GLiNER2 · GitHub",
-      "url": "https://github.com/fastino-ai/GLiNER2/tree/main/gliner2/models",
-      "snippet": "Unified Schema-Based Information Extraction. Contribute to fastino-ai/GLiNER2 development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

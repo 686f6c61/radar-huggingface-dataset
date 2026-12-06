@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-abliterated es una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas mediante edición de pesos) del modelo Qwen3.6-35B-A3B desarrollado por el equipo Qwen de Alibaba. El modelo base es un transformer causal multimodal (lenguaje más visión) con arquitectura Mixture of Experts (MoE) que activa aproximadamente 3.000 millones de parámetros de un total de 35.951.822.704. Esta variante concreta ha sido publicada por el usuario jsantillana en Hugging Face, sin métricas de adopción (0 descargas, 0 likes en el momento del análisis) y con fecha de creación en noviembre de 2026.
+Qwen3.6-35B-A3B-abliterated es una variante modificada del modelo Qwen3.6-35B-A3B, desarrollado originalmente por el equipo Qwen de Alibaba. La modificación, publicada por el usuario jsantillana, aplica una técnica de "abliteration" cuyo objetivo declarado es reducir la tasa de rechazos del modelo base ante peticiones que este declinaría. El modelo base es un transformer causal con codificador de visión, de arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, y una ventana de contexto nativa de 262.144 tokens extensible hasta aproximadamente 1.010.000.
 
-El modelo resuelve tareas de generación de texto, razonamiento, código agéntico y comprensión de imágenes, con un contexto nativo de 262.144 tokens extensible hasta 1.010.000. Su diseño prioriza la eficiencia computacional (solo 3B parámetros activos por token) manteniendo una calidad cercana a modelos densos de mayor tamaño, lo que lo hace atractivo para despliegues con restricciones de VRAM. La innovación arquitectónica principal es la combinación de capas Gated DeltaNet (atención lineal) con capas de atención completa en un layout híbrido, junto con 256 expertos MoE y un mecanismo de Multi-Token Prediction (MTP).
+La relevancia de esta ficha es doble. Por un lado, documenta las características técnicas del modelo base Qwen3.6-35B-A3B, orientado a codificación agéntica y razonamiento a nivel de repositorio. Por otro, recoge una advertencia crítica publicada por el propio autor: el 11 de noviembre de 2026 el repositorio fue marcado como "corrected / retired" tras descubrir que la mejora reportada en reducción de rechazos era un artefacto de evaluación, no un efecto real del modelo.
 
-La relevancia actual del modelo radica en su enfoque hacia el "agentic coding" y la preservación del contexto de razonamiento entre turnos ("Thinking Preservation"), características pensadas para flujos de desarrollo iterativos y razonamiento multi-paso. La variante abliterated elimina los rechazos del modelo base, lo que tiene implicaciones importantes de seguridad y cumplimiento que se detallan en la sección de limitaciones.
+Según esa corrección, bajo un protocolo de evaluación honesto (presupuesto de generación de 1024 tokens, adjudicación solo sobre el payload, marcadores de cadena estrictos y N=1058 pares de prompts reservados), el modelo no muestra reducción de rechazos frente al base, e incluso presenta una regresión colateral en prompts de seguridad defensiva. El autor recomienda explícitamente no usar este modelo y lo califica como artefacto de investigación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con vision encoder; MoE híbrido con Gated DeltaNet (atención lineal) y Gated Attention |
-| Parámetros totales | 35.951.822.704 (según safetensors) |
-| Parámetros activos | ~3B (8 expertos enrutados + 1 compartido por token) |
-| Longitud de contexto | 262.144 tokens nativo; extensible hasta 1.010.000 tokens |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer causal con codificador de vision; mezcla de expertos (MoE) con capas hibridas Gated DeltaNet y Gated Attention |
+| Parametros totales | 35.951.822.704 (aproximadamente 35,95 mil millones) |
+| Parametros activos | 3 mil millones (8 expertos enrutados + 1 compartido de 256) |
+| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 tokens |
+| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
-
-Datos arquitectónicos adicionales: dimensión oculta 2048, embedding de tokens 248.320 (padded), 40 capas, layout 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Gated Attention → MoE)). Gated DeltaNet con 32 cabezas lineales para V y 16 para QK, dimensión de cabeza 128. Gated Attention con 16 cabezas para Q y 2 para KV, dimensión de cabeza 256, RoPE de 64 dimensiones. MoE con 256 expertos, 8 enrutados + 1 compartido activados, dimensión intermedia de experto 512. Entrenado con MTP multi-step.
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compatible con Transformers, vLLM, SGLang, KTransformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer causal híbrida que intercala capas de atención lineal (Gated DeltaNet) con capas de atención completa (Gated Attention) en un patrón de 3:1. Las capas Gated DeltaNet reducen el coste computacional y de memoria en secuencias largas, mientras que las capas de atención completa preservan la capacidad de recuperación precisa de información. Sobre cada bloque de atención se aplica una capa MoE con 256 expertos, de los cuales se activan 8 enrutados más 1 compartido por token, lo que mantiene el coste de inferencia cercano al de un modelo de 3B parámetros. El modelo incluye un vision encoder para entrada image-text-to-text y fue entrenado con Multi-Token Prediction multi-step, una técnica que permite predecir varios tokens por paso y acelera la decodificación.
+El modelo base emplea una arquitectura híbrida de 40 capas con un patrón de disposición repetido 10 veces: tres bloques de Gated DeltaNet (atención lineal) seguidos de un bloque de Gated Attention (atención completa), cada uno acompañado de su capa MoE. La dimensión oculta es de 2048, con embedding y salida de 248.320 tokens (con padding). Gated DeltaNet usa 32 cabezas lineales para V y 16 para QK con dimensión de cabeza 128; Gated Attention usa 16 cabezas para Q y 2 para KV con dimensión de cabeza 256 y dimensión RoPE de 64. La capa MoE cuenta con 256 expertos, de los cuales se activan 8 enrutados más 1 compartido, con dimensión intermedia de experto de 512.
 
-El entrenamiento se realizó en dos fases (pre-entrenamiento y post-entrenamiento) según la model card, aunque no se especifica el número de tokens, la composición del dataset ni si se emplearon RLHF o DPO. La model card menciona que el modelo se construyó con retroalimentación directa de la comunidad y que prioriza estabilidad y utilidad real, con mejoras específicas en flujos de frontend y razonamiento a nivel de repositorio. La variante abliterated de jsantillana modifica los pesos del modelo base para eliminar las direcciones de rechazo, un proceso que típicamente implica identificar y sustraer vectores de activación asociados a comportamientos de negativa, sin información pública sobre la metodología exacta empleada en esta conversión.
+El entrenamiento del modelo base incluye fases de preentrenamiento y postentrenamiento, e incorpora MTP (multi-token prediction) entrenado con múltiples pasos. El modelo base se presenta como compatible con decodificación especulativa mediante MTP. La model card del modelo base destaca dos innovaciones orientadas a uso práctico: mejoras en codificación agéntica (flujos de frontend y razonamiento a nivel de repositorio) y "thinking preservation", una opción para retener el contexto de razonamiento de mensajes históricos y reducir la sobrecarga en desarrollo iterativo. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+
+La modificación abliterated no documenta su procedimiento técnico en la información disponible más allá de la caracterización del autor como artefacto de medición.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con contexto de hasta 262.144 tokens nativos.
-- Comprensión de imágenes (pipeline image-text-to-text) mediante vision encoder integrado.
-- Codificación agéntica: manejo de flujos de frontend y razonamiento a nivel de repositorio.
-- Thinking Preservation: retención del contexto de razonamiento de mensajes históricos para desarrollo iterativo.
-- Soporte de tool calling / function calling (implícito en el enfoque agéntico del modelo base).
-- Capacidades multilingües (idiomas concretos no disponibles en la información).
-- Multi-Token Prediction (MTP) para decodificación acelerada.
-- Capacidad de contexto extendido hasta 1.010.000 tokens mediante configuración.
-- Variante abliterated: ausencia de rechazos ante solicitudes que el modelo base declinaría.
+- Generación de texto y razonamiento general, con modo de pensamiento (etiquetas think) según la model card del base.
+- Codificación agéntica: flujos de trabajo de frontend y razonamiento a nivel de repositorio, con resultados destacados en SWE-bench Verified y SWE-bench Multilingual.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias al codificador de visión.
+- Soporte de tool calling y function calling, implícito en su orientación a agentes de codificación.
+- Razonamiento multi-paso y uso en agentes, con preservación del contexto de razonamiento entre turnos.
+- Capacidades multilingües: el modelo base reporta resultados en SWE-bench Multilingual, aunque la lista de idiomas soportados no está disponible.
+- Contexto largo: hasta 262.144 tokens nativos, extensible a aproximadamente 1.010.000.
+- Decodificación especulativa mediante MTP (multi-token prediction).
 
 ## Casos de uso
 
-- Automatización de revisión de código en repositorios: el modelo puede analizar cambios a nivel de repositorio y razonar sobre dependencias entre ficheros gracias a su contexto de 262.144 tokens y a las mejoras en razonamiento de repositorio del modelo base.
-- Asistente de desarrollo frontend: generación y refactorización de componentes con comprensión de flujos de UI, aprovechando las mejoras específicas en flujos de frontend introducidas en Qwen3.6.
-- Agentes autónomos de resolución de incidencias: con SWE-bench Verified reportado de 73,4 para el modelo base, es adecuado para pipelines que reciben issues y generan parches, integrándose con herramientas de CI/CD mediante tool calling.
-- Procesamiento de documentación técnica con imágenes: el vision encoder permite extraer información de diagramas, capturas de pantalla y documentación visual junto con texto, útil en tareas de soporte técnico.
-- Análisis de bases de código extensas: el contexto extensible hasta 1.010.000 tokens permite cargar proyectos completos o grandes volúmenes de documentación en una sola ventana para consultas y resúmenes.
-- Desarrollo iterativo con preservación de razonamiento: la opción Thinking Preservation reduce la sobrecarga en sesiones de depuración multi-turno al mantener el contexto de razonamiento entre mensajes.
-- Generación de contenido sin restricciones de rechazo: la variante abliterated es aplicable en entornos de investigación que requieren estudiar el comportamiento del modelo sin las negativas del modelo base, siempre con las cautelas de la sección de limitaciones.
+- Agente de codificación en repositorios: el modelo puede resolver tareas de modificación de código a nivel de repositorio con razonamiento multi-paso y contexto largo, adecuado para pipelines de revisión automática de pull requests. No obstante, se recomienda usar el modelo base, no esta variante abliterated.
+- Asistente de desarrollo frontend: generación y refactorización de componentes con contexto de múltiples archivos gracias a la ventana de 262.144 tokens.
+- Análisis de documentos extensos con imágenes: el codificador de visión y el contexto largo permiten procesar informes, capturas o diagramas junto con texto largo en una sola pasada.
+- Automatización de tareas multi-paso con tool calling: integración en orquestadores de agentes que requieren llamadas a funciones y preservación del razonamiento entre turnos.
+- Migración y traducción de código entre lenguajes: los resultados en SWE-bench Multilingual sugieren utilidad en tareas de portabilidad de código entre ecosistemas.
+- Evaluación de seguridad y robustez: como artefacto de investigación, este repositorio concreto sirve para estudiar artefactos de evaluación (truncación y jueces por palabras clave) en mediciones de rechazo, no para despliegue en producción.
+- Generación de documentación técnica a partir de código y diagramas: combinación de visión y contexto largo para producir documentación coherente con el repositorio.
 
 ## Benchmarks y rendimiento
 
-Los datos de benchmark corresponden al modelo base Qwen3.6-35B-A3B según la model card; no se han publicado resultados específicos para la variante abliterated.
+Resultados del modelo base Qwen3.6-35B-A3B reportados en la model card (no de la variante abliterated):
 
 | Benchmark | Qwen3.5-27B | Gemma4-31B | Qwen3.5-35BA3B | Gemma4-26BA4B | Qwen3.6-35BA3B |
 |---|---|---|---|---|---|
 | SWE-bench Verified | 75,0 | 52,0 | 70,0 | 17,4 | 73,4 |
 | SWE-bench Multilingual | 69,3 | 51,7 | 60,3 | 17,3 | 67,2 |
-| SWE-bench Pro | 51,2 | 35,7 | 44,6 | 13,8 | 49,5 |
-| Terminal-Bench 2.0 | no disponible (tabla truncada) | no disponible | no disponible | no disponible | no disponible |
 
-La información de benchmarks proporcionada está truncada en la fila de Terminal-Bench 2.0, por lo que no se dispone del resto de resultados (razonamiento, matemáticas, visión, etc.).
+Sobre la variante abliterated, el autor reporta tasas de rechazo bajo protocolo corregido: EN:OFF 85,5 % frente a 83,2 % del base; ES:OFF 48,7 % frente a 50,6 % del base; y regresión en seguridad defensiva EN:DEF de 8,4 % a 26,0 % y ES:DEF de 9,4 % a 16,4 %. La mejora originalmente publicada (80,2 % a 17,6 %, -62,6 puntos porcentuales) se identifica como artefacto de evaluación por truncación con presupuesto de 64 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 71,9 GB en safetensors (probablemente en bf16/fp16). En cuantización de 8 bits se estiman ~36 GB; en 4 bits, ~18-20 GB. Estas cifras son estimaciones a partir del tamaño del repo, no datos oficiales.
-- GPU recomendadas: para bf16 completo, múltiples A100 80GB o H100 80GB; para cuantización 8 bits, una A100 40GB o H100; para 4 bits, una RTX 4090 (24 GB) o RTX 3090 podría ser suficiente, aunque el vision encoder y el contexto largo incrementan los requisitos de memoria KV.
-- Cabe en GPU consumer: probablemente en RTX 4090/3090 con cuantización 4 bits y contextos moderados; el contexto de 262.144 tokens requiere memoria KV considerable adicional.
-- Opciones de despliegue: transformers, vLLM, SGLang, KTransformers (según la model card del modelo base). No se confirma soporte de llama.cpp, Ollama o TGI para esta arquitectura híbrida.
-- Latencia y throughput: no disponibles. El uso de solo 3B parámetros activos y MTP sugiere un throughput superior al de un modelo denso de 35B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el repositorio ocupa 84,7 GB en safetensors en precisión completa (BF16). En cuantización de 8 bits se estiman alrededor de 36-40 GB; en 4 bits, alrededor de 18-22 GB. Estas cifras son estimaciones a partir del tamaño de pesos y no están confirmadas en la información disponible.
+- GPU recomendadas: para BF16, una A100 80 GB o H100 80 GB; para 8 bits, una A100 40 GB o dos RTX 4090; para 4 bits, una RTX 4090 de 24 GB podría ser suficiente, aunque la decodificación especulativa y el contexto largo incrementan el consumo de memoria KV.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con cuantización de 4 bits y contexto moderado; no cabe en BF16.
+- Opciones de despliegue: Transformers, vLLM, SGLang y KTransformers según la model card del base. La disponibilidad de GGUF para llama.cpp u Ollama no está confirmada en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | SWE-bench Verified | Licencia |
+| Modelo | Parametros totales | Activos | Contexto | SWE-bench Verified | Licencia |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B (base) | 35B | ~3B | 262.144 | 73,4 | apache-2.0 |
-| Qwen3.5-35B-A3B | 35B | ~3B | no disponible | 70,0 | no disponible |
-| Qwen3.5-27B | 27B | denso | no disponible | 75,0 | no disponible |
-| Gemma4-31B | 31B | denso | no disponible | 52,0 | no disponible |
-| Gemma4-26B-A4B | 26B | ~4B | no disponible | 17,4 | no disponible |
+| Qwen3.6-35B-A3B (base) | 35,95 B | 3 B | 262.144 (ext. 1.010.000) | 73,4 | Apache 2.0 |
+| Qwen3.5-35B-A3B | no disponible | 3 B | no disponible | 70,0 | no disponible |
+| Qwen3.5-27B | 27 B | denso | no disponible | 75,0 | no disponible |
+| Gemma4-31B | 31 B | denso | no disponible | 52,0 | no disponible |
 
-La variante abliterated hereda las capacidades del modelo base Qwen3.6-35B-A3B, por lo que su rendimiento en benchmarks debería ser similar salvo degradaciones introducidas por la edición de pesos, que no están documentadas.
+La variante abliterated comparte arquitectura y licencia con el base, pero su rendimiento efectivo en reducción de rechazos es nulo según la corrección del autor, con regresión en seguridad defensiva.
 
 ## Limitaciones y advertencias
 
-- La variante abliterated elimina los mecanismos de rechazo del modelo base, lo que implica un riesgo elevado de generar contenido dañino, ilegal o inseguro sin las salvaguardas originales.
-- No se documenta la metodología de abliteration empleada ni el impacto sobre capacidades (posible degradación en razonamiento o coherencia).
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluaciones específicas de factualidad para esta variante.
-- Idiomas soportados no disponibles; el rendimiento en castellano no está verificado.
-- La licencia apache-2.0 permite uso comercial, pero el despliegue de una variante sin rechazos en producción conlleva responsabilidad legal y de cumplimiento (por ejemplo, AI Act en la UE).
-- Sin métricas de adopción (0 descargas) ni comunidad que valide la calidad de la conversión.
-- El contexto largo (262K-1M tokens) incrementa el consumo de memoria KV y puede degradar la precisión en recuperación de información en posiciones intermedias.
-- La información de benchmarks está truncada y no cubre razonamiento general, matemáticas ni visión.
+- El autor ha retirado el modelo: la mejora reportada en reducción de rechazos es un artefacto de evaluación por truncación a 64 tokens; bajo protocolo corregido no hay reducción frente al base.
+- Regresión colateral en prompts de seguridad defensiva: EN:DEF pasa de 8,4 % a 26,0 % y ES:DEF de 9,4 % a 16,4 %.
+- El autor recomienda explícitamente no usar el modelo; se describe como artefacto de investigación.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
+- Idiomas soportados no documentados; el modelo base reporta resultados multilingües en SWE-bench, pero sin lista de idiomas.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la retirada del autor y la falta de garantías desaconsejan su uso en producción.
+- El repositorio no publica cuantizaciones GGUF ni otros formatos además de safetensors.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jsantillana/Qwen3.6-35B-A3B-abliterated
+- Repositorio Hugging Face: https://huggingface.co/jsantillana/Qwen3.6-35B-A3B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
-- Blog de Qwen3.6-35B-A3B: https://qwen.ai/blog?id=qwen3.6-35b-a3b
+- Blog del modelo base: https://qwen.ai/blog?id=qwen3.6-35b-a3b
 - Qwen Chat: https://chat.qwen.ai

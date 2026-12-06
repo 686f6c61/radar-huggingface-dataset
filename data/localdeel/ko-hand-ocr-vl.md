@@ -2,123 +2,124 @@
 
 ## Resumen
 
-ko-hand-ocr-vl es un modelo de visión-lenguaje de pesos abiertos especializado en reconocimiento óptico de caracteres (OCR) sobre escritura manual en coreano (hangul). Lo desarrolla el usuario localdeel y se obtiene mediante ajuste fino de Qwen3.5-0.8B, cuyo modelo base también es Apache-2.0. Cuenta con 873.438.784 parámetros (etiquetado comercialmente como 0.8B) y mantiene la arquitectura del original sin ningún cambio estructural, lo que permite desplegarlo en cualquier entorno que ya soporte Qwen3.5 (Ollama, LM Studio, llama.cpp, vLLM, transformers).
+ko-hand-ocr-vl es un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) de escritura manual en hangul (coreano), desarrollado por el usuario localdeel. Se trata de un ajuste fino (finetune) del modelo base Qwen3.5-0.8B, sobre el que se ha aplicado entrenamiento específico con pares imagen-texto de caligrafía coreana. El modelo resuelve el problema de transcribir texto manuscrito coreano directamente a partir de una fotografía completa, sin necesidad de segmentar previamente las líneas, una tarea en la que los OCR convencionales rinden de forma deficiente.
 
-El modelo resuelve un problema muy concreto: convertir una fotografía de texto manuscrito en coreano en texto plano legible, tanto en recortes de una sola línea como en páginas completas. A diferencia de su modelo hermano ko-hand-ocr (41M), que solo procesa líneas ya recortadas, esta variante recibe la imagen completa y la reduce a un máximo de 4.096 tokens de imagen.
+La arquitectura subyacente es la de Qwen3.5-0.8B, un transformer multimodal de tipo image-text-to-text, y el ajuste no modifica la estructura del modelo base, por lo que es compatible con los mismos entornos de despliegue (transformers, llama.cpp, Ollama, LM Studio, vLLM). El modelo declara 680.038.976 parámetros en sus pesos safetensors, aunque la model card menciona que tras el recorte de vocabulario el recuento bajó de 853M a 660M. El contexto de imagen se limita a 4.096 tokens.
 
-Es relevante porque se publica como versión intermedia: se han completado 2.000 de los 16.000 pasos de entrenamiento previstos, y el autor anuncia que reemplazará estos pesos por la versión final en la misma dirección, junto con una tabla comparativa frente a otros seis motores de OCR. La licencia Apache-2.0 y la compatibilidad con endpoints estilo OpenAI lo hacen apto para despliegue en producción desde el primer momento, con las cautelas propias de una versión no final.
+Su relevancia actual radica en que ofrece un rendimiento muy superior al modelo base sin ajustar y competitivo frente a OCR especializados mucho más pequeños, manteniendo una licencia permisiva Apache 2.0 y un tamaño que cabe en GPUs de consumo. Es un ejemplo de especialización eficiente de un modelo pequeño para una tarea vertical concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 18 capas Gated DeltaNet (atención lineal) + 6 capas de atención, más un codificador de visión de ~100M de parámetros |
-| Parametros totales | 873.438.784 |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 8.192 tokens en la configuración recomendada por el autor (Ollama y vLLM); límite de imagen de 4.096 tokens. La longitud nativa del modelo base no se especifica en la información disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (repositorio localdeel/ko-hand-ocr-vl-GGUF, con mmproj); safetensors en bf16. No se documentan otras cuantizaciones |
-| Idiomas soportados | Coreano (ko) para la tarea de OCR; coreano e inglés (ko, en) declarados en la model card, incluida la posibilidad de usar consignas en inglés o vacías |
-| Licencia | Apache-2.0 (el modelo base Qwen3.5-0.8B también es Apache-2.0; ver NOTICE) |
-| Formato de pesos | safetensors (bf16) y GGUF (Q8_0 con mmproj) |
-| Tamano del repositorio | 1,8 GB |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
+| Arquitectura | Transformer multimodal image-text-to-text (Qwen3.5-0.8B) |
+| Parametros totales | 680.038.976 (safetensors); 660M tras recorte de vocabulario |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Contexto de imagen limitado a 4.096 tokens; longitud de contexto textual no disponible |
+| Tipos de cuantizacion | safetensors (bf16), GGUF (Q8_0, Q4_K_M, F16) |
+| Idiomas soportados | Coreano (ko), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es exactamente la de Qwen3.5-0.8B, sin modificación alguna: un transformer híbrido compuesto por 18 capas con Gated DeltaNet (mecanismo de atención lineal) y 6 capas de atención convencional, al que se añade un codificador de visión de aproximadamente 100 millones de parámetros. El ajuste se realizó con LoRA de rango 64 aplicado a todas las capas lineales, incluido el codificador de visión, con la pérdida calculada únicamente en las posiciones de la respuesta; después, los adaptadores se fusionaron en los pesos finales. No se ha documentado el uso de RLHF, DPO ni otras fases de alineación posteriores al ajuste supervisado.
+El modelo parte de Qwen3.5-0.8B, un transformer multimodal que procesa imágenes y texto. El ajuste fino se realizó sobre caligrafía coreana sin alterar la arquitectura del modelo base, lo que garantiza compatibilidad directa con los runners estándar. El vocabulario original de Qwen3.5 (248.077 tokens) se recortó a 59.453 tokens, conservando hangul, jamo, dígitos, símbolos y fragmentos cortos de inglés, lo que redujo el tamaño de 853M a 660M parámetros sin reentrenamiento adicional y manteniendo respuestas idénticas en las pruebas realizadas.
 
-Los datos de entrenamiento son íntegramente sintéticos y se reparten en tres bloques: un 55% de líneas dibujadas con 450 conjuntos de fuentes manuscritas, un 35% de fotografías simuladas de entre 1 y 10 líneas escritas a mano por una persona y capturadas como si estuvieran sobre un escritorio (con lado largo entre 640 y 2.400 px) y un 10% de líneas en tipografía impresa. Sobre estas imágenes se aplicaron aumentos que incluyen marcas de borrado, curvatura de trazos, inclinación, sombras, desenfoque y compresión JPEG. Los 30 conjuntos de fuentes de prueba y las fotografías de evaluación se reservaron fuera del entrenamiento.
-
-Como ajustes de comportamiento, el autor modificó la plantilla de chat para que el bloque de razonamiento permanezca siempre cerrado (el modelo no gasta tokens pensando en la tarea de OCR), fijó el límite de imagen en 4.096 tokens y configuró `top_k: 1`, además de recomendar `temperature: 0`. La cabeza `mtp.*` (predicción multi-token) de los safetensors no fue ajustada y conserva el estado del modelo original; no existe en los pesos GGUF.
+El entrenamiento se apoya en un conjunto de datos sintético generado con 450 fuentes de caligrafía, a las que se aplicaron perturbaciones de textura de papel, inclinación y marcas de borrado. Las pruebas de evaluación excluyeron las fuentes de entrenamiento y las visualmente similares (similitud ≥ 0,7). No se detalla en la información disponible el número de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. La model card menciona que el modelo aprende con imágenes de entre 64 y 4.096 tokens, valor embebido en el archivo mmproj para que llama.cpp y LM Studio lo respeten.
 
 ## Capacidades
 
-- OCR de escritura manual en coreano (hangul) sobre imágenes completas, incluyendo páginas con múltiples líneas.
-- OCR de recortes de una sola línea, con mayor precisión que en el caso de página completa.
-- Generación de salida en texto plano, una línea por cada línea leída, sin formato enriquecido ni estructura.
-- Codificador de visión capaz de procesar fotografías reducidas a un máximo de 4.096 tokens de imagen.
-- Acepta consignas arbitrarias (por ejemplo "OCR", "lee el texto", en inglés o incluso vacías); el resultado no depende de la formulación del prompt.
-- Modo de razonamiento permanentemente desactivado en la plantilla de conversación, lo que reduce la latencia al no generar tokens de pensamiento.
-- Compatibilidad con la interfaz de chat estilo OpenAI (`/v1/chat/completions`) en LM Studio, llama-server, Ollama y vLLM, incluyendo imágenes codificadas en base64.
-- Soporte de `image-text-to-text` a través de `AutoModelForImageTextToText` y `AutoProcessor` en transformers.
-- No se declara soporte de tool calling ni de function calling en la información disponible.
-- No se declara soporte para flujos de agentes ni razonamiento multi-paso.
-- No lee estructuras de formulario como tablas, sellos o firmas; únicamente devuelve el texto de las líneas.
+- Reconocimiento de escritura manual coreana (hangul) a partir de imágenes, tanto de líneas recortadas como de fotografías completas de formularios.
+- Transcripción de texto impreso y manuscrito combinado en coreano e inglés.
+- Procesamiento de imágenes completas sin segmentación previa, con reducción automática a un máximo de 4.096 tokens de imagen.
+- Manejo de contenido heterogéneo: nombres, direcciones, fechas, números, abreviaturas en inglés y símbolos.
+- Salida de texto plano con el contenido leído de la imagen.
+- Compatibilidad con tool calling y function calling heredada del modelo base Qwen3.5 (no verificada específicamente para esta tarea).
+- Capacidades multilingües limitadas a coreano e inglés.
+- No se documentan modos de razonamiento extendido (thinking mode), visión general, audio ni otras capacidades especiales más allá del OCR.
 
 ## Casos de uso
 
-- Digitalización de formularios manuscritos coreanos: el modelo recibe la fotografía de la hoja y devuelve el texto línea a línea, lo que permite volcar los datos a un sistema de gestión documental sin necesidad de un paso previo de recorte manual.
-- Archivado de notas y agendas manuscritas: con 4.096 tokens de imagen y 8.192 tokens de contexto, puede procesar páginas completas de un cuaderno y producir un volcado de texto indexable para motores de búsqueda internos.
-- OCR por lotes en local sobre hardware de consumo: al pesar 1,02 GB en GGUF Q8_0 (incluido el mmproj) y funcionar en una RTX 5060 Laptop de 8 GB, es viable montar un pipeline de conversión masiva en una estación de trabajo sin GPU de centro de datos.
-- Aplicaciones móviles o de escritorio de escaneo: la compatibilidad con la API estilo OpenAI permite conectar la cámara de un dispositivo a un servidor local (Ollama, llama-server o LM Studio) sin escribir código específico del modelo.
-- Despliegue on-premise con requisitos de soberanía de datos: al ser Apache-2.0 y ejecutarse completamente en local, encaja en entornos donde las imágenes no pueden salir de la organización.
-- Preprocesado para sistemas RAG sobre documentación escaneada: el texto extraído puede alimentar un índice vectorial o un pipeline de búsqueda documental en coreano.
-- Anotación asistida de conjuntos de datos de OCR: el modelo puede generar una primera pasada sobre imágenes sin etiquetar, que después revisa un anotador humano.
-- Investigación en reconocimiento de hangul manuscrito: sirve como referencia base (0,8B) frente a modelos especializados más pequeños como ko-hand-ocr (41M), dado que el autor publicará una comparativa con otros seis motores de OCR.
+- Digitalización de formularios manuscritos: el modelo puede procesar una fotografía completa de un documento coreano (solicitudes, partes, registros) y extraer el texto sin necesidad de recortar líneas, gracias a su capacidad de leer la imagen entera en una sola pasada.
+- Automatización de archivo administrativo: digitalización masiva de documentos históricos o expedientes manuscritos en hangul, con salida de texto que puede indexarse en sistemas de búsqueda.
+- Procesamiento de correspondencia y notas personales: transcripción de cartas o notas escritas a mano para su inclusión en bases de datos o sistemas de gestión documental.
+- Extracción de datos en entornos de atención al cliente: lectura de formularios rellenados a mano por usuarios coreanos para alimentar sistemas CRM o de tramitación.
+- Verificación de identidad y firma: aunque la model card indica que la firma no es el objetivo principal, el modelo puede transcribir los campos manuscritos de documentos de identificación o contratos para su validación posterior.
+- Integración en pipelines de OCR híbridos: combinación con el modelo ko-hand-ocr (41M) para líneas recortadas y con este modelo para imágenes completas, optimizando velocidad y precisión según el caso.
+- Investigación en reconocimiento de escritura: base para experimentos de ajuste fino en otras escrituras o para evaluar técnicas de cuantización en modelos multimodales pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las únicas métricas son de la propia tarea de OCR, medidas por el autor sobre el mismo conjunto de pruebas y el mismo equipo (RTX 5060 Laptop de 8GB). La similitud de jamo (자모 닮음) es mejor cuanto más alta, y el CER (tasa de error de caracteres) es mejor cuanto más bajo. La primera columna usa 6 conjuntos de fuentes de escritura reservados; la segunda, 11 fotografías de escritura manual real, ninguna usada en entrenamiento.
+Los resultados publicados en la model card comparan diez modelos sobre el mismo conjunto de pruebas, medidos en una RTX 5060 Laptop 8GB. La similitud de jamo (mayor es mejor) y el CER (menor es mejor) son las métricas principales.
 
-| Modelo | Fuentes de prueba (jamo / CER) | Fotos, recortes de línea (jamo / CER) |
-|---|---:|---:|
-| ko-hand-ocr-vl | 89,1 / 14,1 | 84,6 / 23,4 |
-| Qwen3.5-0.8B (original) | 51,1 / 160,6 | 55,1 / 98,6 |
+| Modelo | Tamaño | Fuente de prueba 6 estilos (jamo / CER) | Estilos no vistos 24 (jamo) | 11 fotos, líneas (jamo / CER) | Líneas/s GPU |
+|---|---:|---:|---:|---:|---:|
+| ko-hand-ocr-vl (este, 660M) | 1,27 GB | 97,0 / 5,8 | 97,4 | 93,4 / 15,8 | 10,8 |
+| Qwen3.5-0.8B (base sin ajustar) | 1,63 GB | 53,0 / 161,8 | 51,4 | 54,2 / 115,3 | 9,6 |
+| ko-hand-ocr (41M, solo líneas) | 78 MB | 96,8 / 7,2 | 97,3 | 94,2 / 13,4 | 42,0 |
+| ko-hand-ocr ensemble (3 modelos) | 225 MB | 97,1 / 6,7 | 97,7 | 96,5 / 8,6 | 8,3 |
+| Qwen3-VL-2B-Instruct | 3,96 GB | 66,6 / 79,1 | 68,0 | 69,9 / 38,3 | 7,3 |
+| PaddleOCR-VL-1.6 | 1,79 GB | 63,6 / 62,9 | 66,5 | 61,7 / 44,0 | 1,2 |
+| ko-trocr | 408 MB | 78,2 / 42,3 | 80,4 | 78,5 / 39,2 | 6,1 |
+| PaddleOCR PP-OCRv5 (korean) | 13 MB | 72,7 / 40,5 | 75,3 | 71,8 / 39,7 | 397,4 |
+| EasyOCR (korean) | 15 MB | 56,6 / 64,3 | 64,6 | 66,9 / 55,0 | 81,3 |
+| Tesseract 5 (kor+eng) | 6 MB | 17,7 / 97,3 | 19,7 | 13,2 / 98,6 | — |
 
-| Modelo | Jamo por página | CER por página | Peor foto (página) | Emparejamiento de líneas (jamo) |
+Resultados sobre fotografía completa (imagen sin recortar):
+
+| Modelo | Similitud jamo por página | CER por página | Peor foto (página) | Similitud jamo por línea emparejada |
 |---|---:|---:|---:|---:|
-| ko-hand-ocr-vl | 82,0 | 31,6 | 63,6 | 61,6 |
-| Qwen3.5-0.8B (original) | 72,7 | 42,1 | 55,3 | 62,1 |
+| ko-hand-ocr-vl (este) | 94,3 | 15,3 | 78,3 | 95,6 |
+| Qwen3.5-0.8B (base) | 72,7 | 42,1 | 55,3 | 62,1 |
+| Qwen3-VL-2B-Instruct | 76,9 | 41,1 | 47,6 | 72,5 |
+| PaddleOCR-VL-1.6 | 79,9 | 37,3 | 54,5 | 57,3 |
 
-El autor advierte que la métrica de emparejamiento de líneas penaliza casos correctos: cuando la referencia escribe en una sola línea algo como "부서: …  성명: …" y el modelo lo divide en dos líneas, la lectura puede ser correcta y aun así bajar la puntuación.
+Resultados según el entorno de ejecución (100 líneas por estilo):
 
-Reproducibilidad según la vía de ejecución (mismos conjuntos de prueba):
-
-| Via de ejecucion | Fuentes de prueba | Recortes de linea | Pagina completa |
+| Entorno | Fuente de prueba 6 estilos | 11 fotos, líneas | 11 fotos, completas |
 |---|---:|---:|---:|
-| transformers (bf16, safetensors) | 89,1 | 84,6 | 82,0 |
-| llama.cpp `llama-server` — Q8_0 | 88,5 | 86,9 | 83,7 |
-| LM Studio — Q8_0, sin tocar ajustes | 88,5 | 86,2 | 84,9 |
-| Ollama — `hf.co/…:Q8_0`, tal cual | 88,2 | 86,9 | 83,7 |
+| transformers (bf16, safetensors) | 96,9 | 93,3 | 94,3 |
+| llama.cpp llama-server (Q8_0) | 96,7 | 92,0 | 91,8 |
+| LM Studio (Q8_0) | 96,4 | 92,5 | 91,8 |
+| Ollama (Q8_0) | 96,2 | 90,9 | 91,8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16 (safetensors) los pesos ocupan aproximadamente 1,8 GB, a lo que hay que sumar la caché KV y las activaciones; en GGUF Q8_0 el conjunto de pesos y el mmproj suma 1,02 GB. Estas cifras son estimaciones derivadas del tamaño de los archivos publicados, no medidas oficiales de VRAM pico.
-- GPU validadas por el autor: RTX 5060 Laptop con 8 GB, que es el equipo donde se realizaron todas las mediciones del apartado anterior.
-- Cabe en GPU de consumo: sí, con 8 GB es suficiente en las configuraciones probadas (bf16 y Q8_0). No se documentan pruebas en GPUs de gama inferior.
-- GPU de centro de datos (A100, H100) y otras GPU de gama alta: no se han publicado mediciones.
-- Opciones de despliegue: transformers (bf16), llama.cpp `llama-server`, LM Studio, Ollama y vLLM. En el caso de vLLM el autor indica que no pudo probarlo directamente porque su equipo usa Windows, aunque la compatibilidad se deriva del soporte de Qwen3.5 en vLLM.
-- Latencia y throughput: no disponibles. El único dato indirecto es que el modo de razonamiento permanece cerrado en la plantilla de chat, lo que evita generar tokens de pensamiento y reduce el tiempo de respuesta frente a un modelo con thinking activo.
-- Se recomienda fijar `temperature` a 0 y mantener `top_k: 1` para obtener una salida determinista.
+- VRAM estimada: en bf16 con safetensors, aproximadamente 1,3-1,6 GB de pesos; con cuantización Q8_0, unos 570 MB; con Q4_K_M, unos 345 MB. El espacio total en disco del repositorio es de 6,6 GB.
+- GPU recomendadas: el modelo cabe en GPUs de consumo como RTX 5060 Laptop 8GB (usada en los benchmarks), RTX 3060, RTX 4060, RTX 4090. Para mayor throughput, A100 o H100 no son necesarias pero acelerarían el procesamiento por lotes.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM para cuantizaciones bajas, y con 4 GB o más para bf16.
+- Opciones de despliegue: transformers, llama.cpp (llama-server), LM Studio, Ollama, vLLM. La model card indica compatibilidad directa sin código adicional.
+- Latencia y throughput: 10,8 líneas/s en GPU con el modelo de 660M (RTX 5060 Laptop). En comparación, el modelo ko-hand-ocr de 41M alcanza 42,0 líneas/s. La versión recortada de vocabulario mejora la velocidad de generación entre un 26% y un 36% en llama.cpp según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| ko-hand-ocr-vl | 873M | Imagen completa o recorte de línea | 8.192 tokens (config. recomendada), imagen hasta 4.096 tokens | Apache-2.0 | Hugging Face, safetensors y GGUF |
-| ko-hand-ocr | 41M | Solo línea ya recortada | No disponible | No disponible | Hugging Face (localdeel/ko-hand-ocr) |
-| Qwen3.5-0.8B (base) | 0.8B | Imagen y texto, uso general | No disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto de imagen | Rendimiento (jamo prueba) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| ko-hand-ocr-vl | 660M | 4.096 tokens | 97,0 / 5,8 CER | Apache 2.0 | Hugging Face, GGUF |
+| ko-hand-ocr (41M) | 41M | No aplica (solo líneas) | 96,8 / 7,2 CER | No disponible | Hugging Face, GitHub |
+| Qwen3-VL-2B-Instruct | 2B | No disponible | 66,6 / 79,1 CER | No disponible | Hugging Face |
+| PaddleOCR-VL-1.6 | 1,6B | No disponible | 63,6 / 62,9 CER | No disponible | Hugging Face, PaddlePaddle |
+| ko-trocr | 408M | No disponible | 78,2 / 42,3 CER | No disponible | Hugging Face |
 
-Según el autor, ko-hand-ocr (41M) sigue siendo más preciso que este modelo cuando se trata de leer una única línea ya recortada, mientras que ko-hand-ocr-vl es el adecuado cuando se parte de la fotografía completa. El autor ha anunciado una comparativa contra otros seis motores de OCR que se publicará junto con la versión final; esos resultados no están disponibles todavía.
+El modelo se posiciona como la opción de mayor precisión entre los modelos evaluados para OCR de escritura manual coreana en imagen completa, con un tamaño intermedio y una licencia permisiva. Frente a ko-hand-ocr (41M), pierde en velocidad y tamaño pero gana en la capacidad de procesar fotografías completas sin recorte.
 
 ## Limitaciones y advertencias
 
-- No se ha entrenado con escritura manual humana real: el 55% del corpus proviene de fuentes tipográficas que imitan la escritura a mano. El propio autor señala que la letra cursiva ligada o los trazos superpuestos son puntos débiles.
-- El conjunto de evaluación fotográfica consta de solo 11 imágenes, por lo que la varianza es muy alta: cada foto individual representa unos 9 puntos porcentuales del resultado global.
-- No reconoce estructura de formulario: tablas, sellos, firmas y otros elementos de maquetación se ignoran; la salida es texto plano, una línea por línea.
-- Es una versión intermedia: 2.000 de 16.000 pasos de entrenamiento. Los pesos serán reemplazados por la versión final en la misma dirección del repositorio, lo que puede alterar el comportamiento de forma no versionada.
-- En los safetensors, la cabeza `mtp.*` (predicción multi-token) no fue ajustada y conserva el estado del modelo original; el autor indica que esto no cambia las respuestas, pero puede degradar la precisión de la predicción especulativa. En los GGUF esta cabeza no existe.
-- La tarea está limitada al coreano: aunque la model card declara coreano e inglés, el inglés se refiere a la posibilidad de usar consignas en ese idioma, no al reconocimiento de escritura en inglés.
-- Riesgo de alucinación: como cualquier modelo generativo aplicado a OCR, puede producir texto plausible pero distinto del contenido real de la imagen, especialmente con trazos ambiguos; se recomienda validación humana en flujos críticos.
-- Licencia Apache-2.0, que permite uso comercial sin restricciones adicionales destacables; el modelo base Qwen3.5-0.8B también es Apache-2.0. Se debe consultar el archivo NOTICE del repositorio para los términos completos.
-- No se documentan sesgos específicos del modelo en la información disponible, más allá de que toda la escritura sintética proviene de un único escritor humano y de 450 conjuntos de fuentes, lo que puede no representar la variabilidad real de la caligrafía coreana.
+- El modelo está especializado exclusivamente en coreano (hangul) e inglés; no se ha evaluado su rendimiento en otros idiomas y probablemente sea deficiente.
+- La lectura de imágenes completas está limitada a 4.096 tokens de imagen, lo que puede degradar la precisión en documentos muy densos o de alta resolución.
+- El rendimiento en llama.cpp y Ollama es ligeramente inferior al de transformers (91,8 frente a 94,3 en similitud jamo por página) debido a diferencias en el preprocesamiento de imágenes; Ollama 0.34.4 no lee los valores de tamaño mínimo/máximo del archivo mmproj.
+- La duodécima fotografía de prueba (formulario impreso de baja resolución con firma) queda fuera de la evaluación principal; el modelo obtiene un 61,3% en ella, lo que indica dificultades con texto impreso de baja calidad.
+- Riesgo de alucinación inherente a los modelos de lenguaje: puede generar texto plausible pero incorrecto en imágenes ambiguas o de baja calidad.
+- El recorte de vocabulario puede afectar a palabras largas en inglés: en 200 líneas compuestas solo por palabras inglesas largas, 173 fueron idénticas y la similitud de jamo bajó de 98,34 a 98,01.
+- Sesgos: no se documentan sesgos específicos, pero al entrenarse con caligrafías sintéticas y un conjunto limitado de fotografías reales, puede tener dificultades con estilos de escritura muy alejados de los vistos en entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B puede tener sus propias condiciones que conviene verificar.
+- La información sobre el conjunto de datos de entrenamiento es parcial: no se especifica el número de tokens ni la composición exacta del dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/localdeel/ko-hand-ocr-vl
-- Pesos GGUF: https://huggingface.co/localdeel/ko-hand-ocr-vl-GGUF
+- Versión GGUF: https://huggingface.co/localdeel/ko-hand-ocr-vl-GGUF
 - Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo hermano de 41M para líneas recortadas: https://huggingface.co/localdeel/ko-hand-ocr
-- Repositorio de código ko-hand-ocr (utilidades de recorte de líneas): https://github.com/jysvai/ko-hand-ocr
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Modelo ko-hand-ocr (41M): https://huggingface.co/localdeel/ko-hand-ocr
+- Repositorio GitHub de ko-hand-ocr: https://github.com/jysvai/ko-hand-ocr
+- Versión con vocabulario completo (tag full-vocab): https://huggingface.co/localdeel/ko-hand-ocr-vl/tree/full-vocab

@@ -2,94 +2,110 @@
 
 ## Resumen
 
-El modelo `SangMHuynh/price-role-tinyllama` es un clasificador de texto binario publicado por el usuario SangMHuynh en Hugging Face. Su funcion es determinar si un fragmento corto de texto extraido de un cartel promocional corresponde a un precio regular (REGULAR_PRICE) o a un precio de oferta (SALE_PRICE). Se construye como un adaptador LoRA sobre el modelo base TinyLlama/TinyLlama-1.1B-Chat-v1.0, al que se anade una cabeza de clasificacion de dos clases.
+`SangMHuynh/price-role-tinyllama` es un adaptador LoRA de clasificación de texto construido sobre TinyLlama-1.1B-Chat-v1.0, un modelo transformer decoder-only de 1.100 millones de parámetros desarrollado originalmente por el equipo TinyLlama. El adaptador resuelve una tarea muy concreta: dado un fragmento corto de texto extraído por OCR de un cartel promocional (por ejemplo, "Sale Price $87.60" o "Was $899.00"), asignarle una de dos etiquetas, REGULAR_PRICE o SALE_PRICE, con una probabilidad softmax asociada como métrica de confianza.
 
-El modelo resuelve un problema muy concreto dentro de un flujo de trabajo de automatizacion: sustituir el paso de clasificacion de pasajes en un workflow de n8n que valida carteles promocionales contra una lista de precios aprobada. Un modelo de vision lee el cartel, cada fragmento de precio se envia a este clasificador y solo los fragmentos etiquetados como SALE_PRICE se comparan con el precio de oferta aprobado. Es, por tanto, una herramienta de nicho y no un modelo de proposito general.
+El modelo está pensado como un componente de sustitución de una etapa de clasificación dentro de un pipeline de automatización en n8n, cuyo objetivo es verificar carteles promocionales contra una lista de precios aprobada. Tras el OCR, los fragmentos detectados pasan por este clasificador y solo los marcados como SALE_PRICE se comparan con el precio de venta aprobado; los fragmentos con confianza inferior a 0,8 se derivan a revisión humana.
 
-La relevancia es limitada: se trata de un experimento de un autor individual, con licencia no especificada, cero descargas y cero likes en el momento de la consulta. Su interes tecnico radica en el enfoque (adaptador LoRA de bajo rango sobre un modelo de 1,1B para una tarea de clasificacion muy acotada) y en la documentacion transparente de sus limitaciones por parte del autor.
+Es relevante ahora como ejemplo de adaptación PEFT de bajo coste (2,26 millones de parámetros entrenables, 0,22 % del total) sobre un modelo pequeño, con un conjunto de datos sintético de 480 fragmentos y resultados reportados de 97,5 % de accuracy en un conjunto de test de 80 fragmentos. No es un modelo de propósito general: es un clasificador binario de dominio muy restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (TinyLlama) con adaptador LoRA y cabeza de clasificacion de dos clases |
-| Parametros totales | No disponible (modelo base de 1,1B; adaptador LoRA de aproximadamente 2,26 millones de parametros entrenados, 0,22%) |
+| Arquitectura | Transformer decoder-only (TinyLlama-1.1B-Chat) con adaptador LoRA y cabeza de clasificación de 2 clases |
+| Parametros totales | 1.100 millones (modelo base); 2,26 millones entrenables en el adaptador (0,22 %) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base TinyLlama soporta 2.048 tokens, dato no confirmado en esta ficha) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (unico idioma de entrenamiento declarado) |
+| Idiomas soportados | Ingles unicamente (fragmentos cortos con precios en USD) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base TinyLlama/TinyLlama-1.1B-Chat-v1.0 |
+| Rank / alpha / dropout LoRA | 8 / 16 / 0,05 sobre q_proj, k_proj, v_proj y o_proj |
+| Tarea (pipeline) | text-classification |
+| Etiquetas | REGULAR_PRICE, SALE_PRICE |
+| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de TinyLlama/TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only de 1,1B parametros, y aplica un adaptador LoRA en lugar de un ajuste completo. El adaptador tiene rango 8, alpha 16 y dropout 0,05, aplicado sobre las capas `q_proj`, `k_proj`, `v_proj` y `o_proj`. Sobre el modelo base se anade una cabeza de clasificacion nueva de dos clases que se entrena junto con el adaptador. En total se entrenaron aproximadamente 2,26 millones de parametros (0,22% del total), durante 4 epocas con tasa de aprendizaje 2e-4 y tamano de lote 8, en unos un minuto sobre una GPU T4.
+El adaptador se aplica sobre TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only de 1.100 millones de parámetros. En lugar de un fine-tuning completo, el autor optó por LoRA con rank 8, alpha 16 y dropout 0,05 en las proyecciones de atención q_proj, k_proj, v_proj y o_proj, más una cabeza de clasificación nueva de dos clases sobre la representación del modelo. El entrenamiento se realizó durante cuatro épocas con learning rate 2e-4 y batch size de 8, y el autor reporta un tiempo de aproximadamente un minuto en una GPU T4.
 
-El conjunto de entrenamiento consta de 480 fragmentos, 240 por categoria, generados a partir de 24 familias de redaccion (48 formulaciones distintas, como "Was $X", "Listed originally for $X" o "Sale offer amount = $X", incluyendo disposiciones en las que el precio y la etiqueta estan en lineas separadas). Los importes provienen de la lista de precios aprobada del propio autor. Los fragmentos se generaron a partir de plantillas, no fueron revisados manualmente ni recogidos de carteles reales o de salida OCR real. La particion es de 160 fragmentos por categoria para entrenamiento, 40 para validacion y 40 para prueba, es decir, 80 fragmentos retenidos en total. La division se hace por familia de redaccion, de modo que ninguna formulacion de validacion o prueba aparece en entrenamiento. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El conjunto de datos es enteramente sintético: 480 fragmentos, 240 por clase, generados a partir de 24 familias de redacción (48 redacciones distintas, como "Was $X", "Listed originally for $X" o "Sale offer amount = $X", incluyendo disposiciones con la etiqueta y el precio en líneas separadas). Los importes proceden de la lista de precios propia del autor. El split se hizo por familia de redacción para evitar fuga de plantillas: 160 fragmentos por clase para entrenamiento, 40 por clase para validación (usados solo para fijar el umbral de confianza) y 40 por clase para test, es decir, 80 fragmentos de test. No se aplicaron RLHF ni DPO; es un ajuste supervisado de clasificación.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: asigna una etiqueta REGULAR_PRICE o SALE_PRICE a un fragmento corto en ingles.
-- Salida de confianza basada en la mayor de las dos probabilidades softmax.
-- Procesamiento de fragmentos cortos con palabras de rol de precio y el importe (por ejemplo, "Sale Price $87.60" o "Was $899.00").
-- Uso en pipelines de automatizacion como paso de clasificacion previo a una comparacion de precios.
-- Umbral de confianza operativo: el autor recomienda enviar a revision humana los fragmentos con confianza inferior a 0,8.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidad multilingue: no disponible; solo se entreno en ingles.
+- Clasificación binaria de fragmentos cortos de texto en inglés en dos etiquetas: REGULAR_PRICE y SALE_PRICE.
+- Salida de probabilidad softmax como medida de confianza, útil para umbrales de derivación a revisión humana (el autor usa 0,8).
+- Manejo de variaciones de redacción dentro de las familias de plantilla usadas en el entrenamiento (por ejemplo, "Was $X", "Listed originally for $X").
+- Manejo de fragmentos donde la etiqueta y el precio aparecen en líneas separadas.
+- Integración como etapa de clasificación en pipelines de automatización (n8n) tras un OCR.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- No es multilingüe: solo inglés y solo USD.
 
 ## Casos de uso
 
-- Validacion de carteles promocionales en retail: el clasificador recibe cada fragmento de precio extraido por un modelo de vision y decide si es precio regular u oferta, de modo que solo los de oferta se comparan con la lista de precios aprobada. Es el caso de uso original descrito por el autor.
-- Automatizacion de flujos n8n: sustituto directo del paso "Classify Passage" en workflows de comprobacion de precios, con derivacion a revision humana cuando la confianza es baja.
-- Control de calidad de materiales promocionales: deteccion de que precios de un cartel deben auditarse contra la politica comercial antes de su publicacion.
-- Clasificacion de lineas de precio en extraccion documental: etiquetado de fragmentos de precio en documentos estructurados o semiestructurados en ingles y dolares estadounidenses.
-- Filtrado previo en sistemas de comparacion de precios: reduccion del numero de fragmentos que llegan a la etapa de comparacion costosa.
-- Prototipado rapido de clasificadores de nicho: el adaptador LoRA y el cuaderno de entrenamiento incluido sirven como plantilla para tareas de clasificacion binaria sobre TinyLlama con muy pocos datos.
+- Verificación de carteles promocionales contra una lista de precios aprobada: el clasificador recibe los fragmentos de precio detectados por OCR y separa los que son precio de venta de los que son precio regular, de modo que solo los primeros se comparan con la lista aprobada.
+- Etapa de triaje en pipelines de automatización (n8n u orquestadores similares): sustituye una etapa de "Classify Passage" y enruta los fragmentos con confianza inferior a 0,8 a revisión humana.
+- Preprocesamiento de datos de precios minoristas: etiquetar fragmentos extraídos de catálogos o folletos para construir un conjunto de datos estructurado de precios regulares y de oferta.
+- Control de calidad de extracción OCR: detectar fragmentos donde el OCR ha capturado un precio pero la etiqueta asociada es ambigua, enviándolos a revisión.
+- Prototipado rápido de clasificadores de dominio específico: sirve como plantilla de adaptación LoRA de bajo coste (un minuto en T4) para tareas de clasificación de texto corto.
+- Filtrado previo en sistemas de comparación de precios: descartar fragmentos que no son precios de venta antes de aplicar reglas de comparación más costosas.
+- Docencia y experimentación con PEFT: ejemplo reproducible de fine-tuning con LoRA sobre un modelo de 1.100 millones de parámetros con un dataset pequeño y sintético.
 
 ## Benchmarks y rendimiento
 
+Resultados reportados por el autor en el conjunto de test de 80 fragmentos (split por familia de redacción):
+
 | Metrica | Valor |
 |---|---|
-| Precision (exactitud) en prueba (80 fragmentos retenidos) | 97,5% (78 correctos) |
-| Precision (exactitud) en validacion | 98,8% |
-| Precision (precision) REGULAR_PRICE | 1,00 |
-| Exhaustividad (recall) REGULAR_PRICE | 0,95 |
-| Precision (precision) SALE_PRICE | 0,95 |
-| Exhaustividad (recall) SALE_PRICE | 1,00 |
-| Clasificacion automatica con umbral 0,8 | 70 de 80 fragmentos, sin errores entre ellos |
-| Prueba sobre 15 fragmentos de carteles del workflow | 13 correctos, 2 fallos en precios sin palabra de rol |
+| Accuracy en test | 97,5 % (78/80) |
+| Accuracy en validacion | 98,8 % |
+| Precision REGULAR_PRICE | 1,00 |
+| Recall REGULAR_PRICE | 0,95 |
+| Precision SALE_PRICE | 0,95 |
+| Recall SALE_PRICE | 1,00 |
+| Clasificacion automatica correcta con umbral 0,8 | 70/80 (10 a revision humana) |
+| Prueba en 15 carteles reales del flujo de trabajo | 13 correctos, 2 excepciones (precios sin palabra de rol) |
 
-El autor advierte que el conjunto de prueba contiene solo 8 formulaciones distintas repetidas 10 veces con importes diferentes, por lo que los 80 fragmentos no constituyen 80 pruebas independientes, y que una regla simple de palabras clave tambien obtiene un 100% en ese conjunto. Los dos unicos errores en prueba fueron fragmentos REGULAR_PRICE predichos como SALE_PRICE, ambos con la formulacion "$X (regular price before promotion)" y confianzas de 0,50 y 0,55.
+El autor advierte que el conjunto de test contiene solo 8 frases distintas repetidas 10 veces cada una con importes variados, por lo que los 80 fragmentos no son 80 pruebas independientes, y que una regla simple de palabras clave también alcanza el 100 % de accuracy en ese conjunto. Los dos errores del test fueron fragmentos REGULAR_PRICE mal clasificados como SALE_PRICE con la frase "$X (regular price before promotion)", con confianzas de 0,50 y 0,55.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; al tratarse de un adaptador sobre TinyLlama de 1,1B, la huella es reducida y cabe en GPU de consumo, aunque no se publican cifras concretas.
-- GPU recomendadas: el autor entreno el adaptador en una T4 en aproximadamente un minuto; para inferencia es suficiente cualquier GPU consumer moderna.
-- Cabe en GPU consumer: si, al estar basado en un modelo de 1,1B parametros.
-- Opciones de despliegue: la libreria declarada es PEFT; el despliegue requeriria cargar el modelo base TinyLlama junto con el adaptador mediante la libreria `peft` y `transformers`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo base TinyLlama-1.1B en FP16 requiere aproximadamente 2,2 GB de pesos, más overhead de activaciones y de la cabeza de clasificación.
+- GPU recomendadas: el autor entrenó en una T4; para inferencia es suficiente cualquier GPU con al menos 4-6 GB de VRAM en FP16, y menos en cuantización de 8 o 4 bits.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares con suficiente VRAM; también en CPU para volúmenes bajos.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base TinyLlama-1.1B-Chat-v1.0 y aplicar el adaptador con la librería `peft` de Hugging Face. Para servir en producción se puede usar Text Generation Inference o vLLM con soporte de adaptadores, o bien un script propio con `transformers` + `peft`. No se documenta soporte GGUF ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento reportado de un minuto en T4 sugiere una carga ligera, pero no se aportan cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada, y no se identifican alternativas directamente comparables (clasificadores binarios de rol de precio sobre TinyLlama) en el material disponible.
+No se dispone de datos de benchmarks comparativos con otros clasificadores en la informacion proporcionada. La siguiente tabla compara características estructurales con alternativas plausibles de la misma categoría, marcando como "no disponible" los datos que no se han podido verificar.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SangMHuynh/price-role-tinyllama | Base 1,1B; adaptador de 2,26M | No disponible | No disponible | Hugging Face, 0 descargas |
-| TinyLlama/TinyLlama-1.1B-Chat-v1.0 (base) | 1,1B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Alternativas de clasificacion binaria de texto | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SangMHuynh/price-role-tinyllama | 1,1 B (2,26 M entrenables) | No disponible | Clasificacion binaria de precios | No disponible | Hugging Face |
+| TinyLlama/TinyLlama-1.1B-Chat-v1.0 | 1,1 B | 2.048 tokens (segun documentacion del modelo base) | Chat/generacion general | Apache 2.0 (segun documentacion del modelo base) | Hugging Face |
+| Clasificador basado en reglas de palabras clave | 0 | No aplica | Clasificacion binaria de precios | No aplica | Implementacion propia |
+| Modelo de embeddings + regresion logistica | Depende del encoder | Depende del encoder | Clasificacion de texto corto | Depende del encoder | Hugging Face |
+
+El propio autor señala que una regla simple de palabras clave obtiene el 100 % de accuracy en su conjunto de test, lo que limita la ventaja práctica del clasificador frente a alternativas basadas en reglas para este dominio tan acotado.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con fragmentos cortos en ingles y precios en dolares estadounidenses generados a partir de plantillas; probablemente falla con redacciones inusuales, otras divisas, otros idiomas, texto largo, fragmentos con varios precios y salida OCR real con errores de reconocimiento.
-- Siempre elige una de las dos etiquetas: un precio sin palabra de rol, como "$199.00", se etiqueta como SALE_PRICE con confianza cercana a 0,99. El flujo debe derivar estos casos a revision humana mediante una regla propia y no confiar en la confianza para detectarlos.
-- La confianza es una puntuacion softmax, no una probabilidad calibrada, y se aproxima a 1,00 en redacciones similares a las de entrenamiento.
-- El conjunto de prueba es reducido y poco diverso (8 formulaciones repetidas), por lo que las metricas publicadas deben interpretarse con cautela; una regla de palabras clave obtiene un 100% en ese mismo conjunto.
-- No debe usarse para aprobar automaticamente un cartel o un precio: solo ayuda a decidir que precio comparar, y la decision final corresponde a una persona.
-- Licencia no especificada: no se puede confirmar el uso comercial ni las condiciones de redistribucion.
-- Sin descargas ni likes registrados y con fecha de creacion posterior a la consulta de datos; se trata de un experimento de un autor individual sin validacion externa.
+- Entrenado solo con fragmentos cortos en inglés y precios en USD; se esperan errores con otras divisas, otros idiomas, textos más largos y fragmentos con múltiples precios.
+- El conjunto de entrenamiento es sintético, generado por plantillas, y no fue revisado por humanos ni procede de carteles reales ni de OCR real; no se ha probado con texto OCR con errores.
+- El conjunto de test contiene solo 8 frases distintas repetidas, por lo que la accuracy de 97,5 % no equivale a 80 pruebas independientes; una regla de palabras clave también alcanza el 100 % en ese conjunto.
+- El modelo siempre devuelve una de las dos etiquetas: un precio plano como "$199.00" sin palabra de rol se etiqueta como SALE_PRICE con confianza aproximada de 0,99. El flujo de trabajo debe enviar esos fragmentos a revisión humana por criterio propio y no fiarse de la confianza en ese caso.
+- La confianza softmax es 1,00 para redacciones similares a las de entrenamiento, lo que puede dar una falsa sensación de seguridad.
+- No sirve para aprobar automáticamente un cartel ni un precio; solo ayuda a seleccionar qué precio del cartel comparar.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; además, el modelo base TinyLlama tiene su propia licencia que debe respetarse.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea en redacciones no vistas, especialmente cuando un precio regular aparece en contexto de "promoción".
+- Solo 99 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SangMHuynh/price-role-tinyllama
 - Modelo base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
+- Repositorio de TinyLlama: https://github.com/jzhang38/TinyLlama
+- Librería PEFT: https://github.com/huggingface/peft
+- Imagen de prueba de sesión fresca referenciada en la model card: fresh_session_test.png (incluida en el repositorio del modelo)
+- No se han encontrado en la busqueda web enlaces adicionales relevantes sobre este modelo; los resultados devueltos (CoinMarketCap, Gemini) no guardan relacion con el modelo.

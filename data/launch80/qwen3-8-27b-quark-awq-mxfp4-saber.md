@@ -2,113 +2,115 @@
 
 ## Resumen
 
-Qwen3.8-27B-Quark-AWQ-MXFP4-SABER es un paquete de pesos precompilados para el motor de inferencia Saber, derivado de la cuantización de AMD `amd/Qwen3.8-27B-Quark-AWQ-MXFP4`, que a su vez es una recodificación del modelo `Qwen/Qwen3.8-27B` del equipo Qwen. No se trata de un modelo nuevo: es un artefacto de despliegue que reempaqueta los pesos MXFP4 de AMD en el formato propietario `SBRPACK1` de Saber, junto con un drafter de decodificación especulativa DFlash2. Lo publica el usuario Launch80 y está pensado exclusivamente para servirse en dos tarjetas RDNA4 (gfx1201) con paralelismo tensorial 2.
+Qwen3.8-27B-Quark-AWQ-MXFP4-SABER es un conjunto de paquetes de pesos precompilados en formato propio `SBRPACK1` del motor Saber, derivados del checkpoint `amd/Qwen3.8-27B-Quark-AWQ-MXFP4`, que a su vez es una re-cuantizacion con AMD Quark (AWQ, pesos MXFP4) del modelo `Qwen/Qwen3.8-27B`. Lo publica el usuario Launch80 y no constituye un modelo nuevo: es un artefacto de despliegue orientado exclusivamente a GPUs AMD RDNA4 (gfx1201), como las Radeon AI PRO R9700.
 
-El interés técnico reside en que demuestra una ruta de despliegue de un modelo de 27B con cuantización MXFP4 (grupo 32, escala E8M0) sobre hardware AMD consumer/profesional, con decodificación especulativa integrada y una ventana de contexto configurable de hasta 262 144 tokens. El paquete incluye el target pack (20,8 GB), un drafter pack (7,7 GB), tokenizer, configuración y plantilla de chat.
+El paquete incluye el modelo objetivo (20,8 GB en configuracion tensor-parallel 2, 19,8 GB en TP=1) y un drafter DFlash2 para decodificacion especulativa (7,7 GB), derivado de `tcclaviger/Qwen3.8-27B-DFlash2-FP8` con el `lm_head` del checkpoint objetivo injertado. Los pesos MXFP4 se conservan exactamente como los almacena el checkpoint de AMD (grupo 32, escala E8M0), con `lm_head` en bf16 y parametros de embedding, normas, convoluciones y GDN en bf16 passthrough.
 
-La relevancia es acotada pero concreta: para quien opere GPUs RDNA4 y el motor Saber, ofrece un punto de partida reproducible con métricas de velocidad medidas (hasta 202,9 tok/s en decodificación single-stream con drafter y 617,6 tok/s agregados con concurrencia 8). Para el resto de la comunidad, el valor es principalmente documental, ya que los pesos no son safetensors ni GGUF y no cargan en vLLM, llama.cpp u Ollama.
+La relevancia es acotada pero clara: permite servir un modelo de 27B con ventana de 262.144 tokens en dos tarjetas RDNA4 de consumo profesional, con decodificacion especulativa que multiplica por 3,5 el throughput en un solo stream (57,9 a 202,9 tok/s). No hay benchmarks de calidad completos sobre estos paquetes; las unicas comprobaciones son pruebas de humo y un GSM8K de 50 items.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (modelo base Qwen3.8-27B); pesos en MXFP4 con escalas AWQ plegadas; torre de visión en bf16 presente pero no usada por el motor de texto |
-| Parametros totales | 27B (según el nombre del modelo base; no se detalla desglose en la información disponible) |
+| Arquitectura | Transformer decoder con atencion completa, capas GDN (Gated Delta Net) y torre de vision; el checkpoint original es de tipo multimodal |
+| Parametros totales | 27B (denominacion del checkpoint base) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 262 144 tokens (`--engine-max-ctx 262144`); con drafter el pool KV del target se reduce a 46,7k bloques |
-| Tipos de cuantizacion | Pesos MXFP4 (grupo 32, escala E8M0); activaciones fp8 e4m3 por token (W4A8); KV cache fp8 e4m3; `lm_head` en bf16; cabeza de draft en int2 |
+| Longitud de contexto | 262.144 tokens (`--engine-max-ctx 262144`) |
+| Tipos de cuantizacion | Pesos MXFP4 (grupo 32, escala E8M0) en lineales del decoder; activaciones fp8 e4m3 por token (W4A8); KV cache fp8 e4m3; `lm_head` en bf16; drafter con cabeza int2 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Formato propietario Saber `SBRPACK1` (`rank{0,1}.pack` + `manifest.json`); no es safetensors ni GGUF |
+| Formato de pesos | `SBRPACK1` (`rank0.pack`/`rank1.pack` + `manifest.json`); no son safetensors ni GGUF |
+| Tamano del repo | 56,5 GB |
+| Hardware objetivo | AMD RDNA4 (gfx1201) exclusivamente, via motor Saber |
+| Tensor parallelism | TP=2 (dos tarjetas) o TP=1 (una tarjeta) |
+| Descargas / likes | 98 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `Qwen/Qwen3.8-27B`, un transformer decoder del que no se detallan en la información disponible ni la composición del dataset ni las fases de alineación (RLHF/DPO). La cadena de transformación es la siguiente: Qwen publica los pesos originales; AMD los cuantiza con Quark aplicando AWQ y formato MXFP4 (grupo 32, escala E8M0), con las escalas AWQ ya plegadas en pesos y normas; finalmente Launch80 los reempaqueta en registros Saber de forma value-exact, verificado bloque a bloque (608/608 registros trio por rank bit-idénticos a la dequantización de Quark).
+El modelo subyacente es Qwen3.8-27B, un transformer decoder con atencion completa y capas GDN, con torre de vision que el motor de texto de Saber transporta en bf16 pero no utiliza. AMD lo re-cuantizo con Quark aplicando AWQ sobre pesos MXFP4; las escalas AWQ ya estan plegadas en los pesos y normas del checkpoint. Launch80 re-codifica esos pesos en registros Saber de forma value-exact: la model card afirma que los 608 registros trio por rango son bit-iguales a la dequantizacion propia de Quark, verificados bloque a bloque.
 
-El paquete mantiene `lm_head` en bf16 byte a byte, y `embed_tokens`, normas, convoluciones y parámetros GDN también en bf16. La innovación operativa es doble: por un lado, el motor Saber ejecuta el modelo como W4A8 (activaciones fp8 e4m3 por token, KV en fp8), lo que difiere del W4A4 dinámico para el que AMD calibró el checkpoint; por otro, se acompaña de un drafter DFlash2 (`tcclaviger/Qwen3.8-27B-DFlash2-FP8`) con el `lm_head` del target compartido y una cabeza de draft re-cuantizada a int2. El drafter fue entrenado contra otra cuantización del target, de ahí una aceptación de aproximadamente 2,8 tokens aceptados por borrador bajo muestreo BetterBench.
+No se aportan datos de entrenamiento (numero de tokens, composicion del dataset, fases de RLHF o DPO) en la informacion disponible; corresponden al modelo Qwen original, no documentados aqui. La innovacion tecnica del paquete es doble: por un lado, la re-codificacion sin perdida a un formato de motor nativo con soporte de tensor parallelism; por otro, el emparejamiento con un drafter DFlash2 que comparte `lm_head` con el objetivo, requisito que el motor impone (rechaza un drafter cuya cabeza difiera). El drafter fue entrenado contra otra cuantizacion del objetivo, lo que reduce la aceptacion a unos 2,8 tokens aceptados por borrador bajo muestreo BetterBench.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, con modo thinking desactivable (el needle test se realizó con thinking off).
-- Razonamiento matemático básico: la model card reporta GSM8K sobre 50 ítems en modo greedy.
-- Soporte de tool calling / function calling: se validó en un smoke test de 5 prompts de chat y llamada a herramientas.
-- Recuperación en contexto largo: 20/20 needles encontrados a ~35k y ~131k tokens.
-- Decodificación especulativa mediante drafter DFlash2 emparejado, con anchos de decodificación configurables (`--engine-decode-widths 1,5,8`).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión: la torre de visión se transporta en bf16 pero el motor de texto no la utiliza, por lo que no hay capacidad visual efectiva en este paquete.
+- Generacion de texto y razonamiento conversacional multi-turno con ventana de hasta 262.144 tokens.
+- Modo thinking (etiquetas think) segun el checkpoint Qwen3.8 original; las pruebas needle se hicieron con thinking desactivado.
+- Tool calling y function calling: verificado en una prueba de humo de 5 prompts de chat y llamada a herramienta.
+- Razonamiento matematico basico: GSM8K 50/50 en modo greedy sin drafter, 49/50 con drafter.
+- Recuperacion en contexto largo: 20/20 needles a ~35k y ~131k tokens con thinking off.
+- Capacidades multimodales: el checkpoint incluye torre de vision, pero el motor de texto de Saber no la usa; no disponible en la practica.
+- Decodificacion especulativa con drafter DFlash2 emparejado, con anchos de decodificacion configurables (`--engine-decode-widths 1,5,8`).
+- Multilingue: no disponible (no se documentan idiomas).
 
 ## Casos de uso
 
-- Despliegue de inferencia en hardware AMD RDNA4: el paquete está diseñado para servirse con Saber en dos tarjetas gfx1201 con TP=2, lo que permite operar un modelo de 27B en cuantización MXFP4 sobre GPUs Radeon AI PRO R9700 en lugar de aceleradores de datacenter.
-- Servicio conversacional de baja latencia: con el drafter activo se alcanzan 202,9 tok/s en single-stream y un TTFT p50 de ~47 ms, adecuado para asistentes interactivos donde el tiempo hasta el primer token es crítico.
-- Atención al cliente automatizada con contexto largo: la ventana de hasta 262 144 tokens permite mantener historiales extensos y documentación de referencia en el mismo contexto, con recuperación verificada a 131k tokens.
-- Procesamiento por lotes con alta concurrencia: con concurrencia 8 y drafter se miden 617,6 tok/s agregados, útil para pipelines de generación masiva (resúmenes, clasificación, extracción) donde el throughput prima sobre la latencia individual.
-- Agentes con llamada a herramientas: el soporte de tool calling validado en el smoke test permite integrar el modelo en flujos de agente que consultan APIs o ejecutan acciones, siempre que se acepte la ausencia de benchmarks de calidad completos.
-- Prellenado de documentos largos: el prefill sostenido de ~5 000 tok/s entre 2k y 64k tokens hace viable ingerir contratos, informes o codebases extensos antes de generar respuestas.
-- Evaluación comparativa de numericas de cuantización: el paquete sirve como banco de pruebas para medir el impacto de ejecutar pesos calibrados para W4A4 bajo un camino W4A8, con el caveat de que las cifras no reproducen la evaluación de AMD.
+- Servicio de chat en hardware AMD RDNA4: dos Radeon AI PRO R9700 en TP=2 sirven el modelo con 202,9 tok/s por stream con drafter y TTFT p50 de ~47 ms, adecuado para asistentes interactivos de baja latencia en estaciones de trabajo AMD.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens y el prefill sostenido (5.160 tok/s a 64k) permiten analizar contratos, informes o bases de codigo completas en una sola pasada.
+- Atencion al cliente automatizada multi-turno: con concurrencia 8 y 617,6 tok/s agregados con drafter, un solo par de tarjetas puede sostener varias sesiones simultaneas con contexto largo.
+- Agentes con tool calling: la prueba de humo confirma soporte de llamada a herramientas; integrable en pipelines de agentes que requieran contexto extenso y baja latencia de primer token.
+- Evaluacion e investigacion en aceleradores AMD: util para medir el rendimiento real de cuantizacion MXFP4 con activaciones fp8 en RDNA4, comparando con las cifras de AMD bajo numericas distintas.
+- Despliegue en una sola tarjeta: los paquetes `-tp1` (19,8 GB + 7,7 GB de drafter) permiten servir el modelo en una unica RDNA4 con suficiente VRAM, a costa del throughput de TP=2.
+- Extraccion de informacion en contexto masivo: la prueba needle 20/20 a 131k respalda tareas de recuperacion sobre corpus largos, con la cautela de que es una prueba de sanidad y no una evaluacion.
 
 ## Benchmarks y rendimiento
 
-La model card advierte explícitamente de que no se ha ejecutado ningún benchmark de calidad completo sobre estos packs. Las únicas comprobaciones son sanity checks.
+La model card no incluye benchmarks de calidad comparativos; solo pruebas de sanidad y cifras de velocidad. Se reproducen a continuacion las de velocidad (BetterBench `--quick`, 2x Radeon AI PRO R9700, TP=2, 210 W):
 
-| Prueba | Resultado |
-|---|---|
-| GSM8K, 50 ítems, greedy, sin drafter | 50/50 |
-| GSM8K, 50 ítems, greedy, con drafter | 49/50 |
-| Needle test, ~35k tokens | 20/20 |
-| Needle test, ~131k tokens | 20/20 |
-| Smoke test chat/tool-call | 5 prompts, sin métricas publicadas |
-
-Rendimiento de velocidad (BetterBench `--quick`, 2x Radeon AI PRO R9700, TP=2, 210 W):
-
-| Métrica | Drafter off | Drafter on |
+| Metrica | Drafter off | Drafter on |
 |---|---:|---:|
-| Decodificación single-stream (tok/s, ponderado) | 57,9 | 202,9 |
-| Concurrencia 1 (tok/s agregados) | 57,6 | 185,2 |
-| Concurrencia 2 (tok/s agregados) | 111,1 | 293,8 |
-| Concurrencia 4 (tok/s agregados) | 201,8 | 455,4 |
-| Concurrencia 8 (tok/s agregados) | 334,7 | 617,6 |
+| Decodificacion mono-stream (tok/s, ponderado) | 57,9 | 202,9 |
+| Concurrencia 1 / 2 / 4 / 8 (tok/s agregados) | 57,6 / 111,1 / 201,8 / 334,7 | 185,2 / 293,8 / 455,4 / 617,6 |
 | TTFT p50 (ms) | ~41 | ~47 |
 | Prefill 2k / 8k / 16k / 32k / 64k (tok/s) | 5326 / 5643 / 5603 / 5536 / 5160 | 5086 / 5428 / 5480 / 5262 / 4972 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible.
+Pruebas de calidad (declaradas como sanidad, no evaluacion):
+
+| Prueba | Resultado |
+|---|---|
+| GSM8K, 50 items, greedy, sin drafter | 50/50 |
+| GSM8K, 50 items, greedy, con drafter | 49/50 |
+| Needle test, thinking off | 20/20 a ~35k y ~131k tokens |
+| Chat / tool-call smoke test | 5 prompts, sin metricas publicadas |
+
+No se han publicado resultados de benchmarks de calidad completos (MMLU, HumanEval u otros) sobre estos paquetes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el target pack ocupa 20,8 GB y el drafter pack 7,7 GB, distribuidos en TP=2; en la configuración medida se usan dos tarjetas, por lo que el reparto ronda 10,4 GB de pesos del target por GPU más la parte proporcional del drafter y las cachés KV en fp8.
-- GPU recomendadas: dos Radeon AI PRO R9700 (RDNA4, gfx1201) es la configuración probada; el motor requiere arquitectura RDNA4 y paralelismo tensorial 2.
-- Cabe en GPU consumer: no hay datos de otras GPUs; el formato `SBRPACK1` solo lo carga el motor Saber y la ruta está limitada a gfx1201, por lo que no se puede desplegar en GPUs NVIDIA ni en RDNA anteriores con esta ruta.
-- Opciones de despliegue: exclusivamente el motor Saber (`saber serve --engine real --engine-tp 2`), con build de la línea `ws-q27d-drafter`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT p50 de ~41 ms sin drafter y ~47 ms con drafter; decodificación de 57,9 a 202,9 tok/s según configuración; prefill estable en torno a 5 000-5 600 tok/s hasta 64k tokens.
-- Nota de capacidad: con drafter activo, el pool KV del target a 262k de contexto se reduce a 46,7k bloques, ya que el drafter mantiene su propia caché KV.
+- GPU: exclusivamente AMD RDNA4 (gfx1201), p. ej. Radeon AI PRO R9700. No funciona en NVIDIA ni en RDNA3.
+- VRAM para TP=2: 20,8 GB de pesos objetivo + 7,7 GB de drafter repartidos entre dos tarjetas; con drafter el pool KV a 262k se reduce a 46,7k bloques.
+- VRAM para TP=1: 19,8 GB de objetivo + 7,7 GB de drafter en una sola tarjeta; requiere una GPU con al menos ~28 GB utiles para pesos, mas KV fp8.
+- No cabe en GPUs de consumo convencionales de 16-24 GB en TP=1 con contexto largo; en TP=2 el reparto por tarjeta es de ~10,4 GB de objetivo.
+- Despliegue: unicamente el motor Saber (build de la linea `ws-q27d-drafter`), con `saber serve --engine real`; no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: hasta 617,6 tok/s agregados con concurrencia 8 y drafter; 202,9 tok/s mono-stream con drafter; prefill estable en torno a 5.000-5.600 tok/s hasta 64k.
+- Latencia: TTFT p50 de ~41 ms sin drafter y ~47 ms con drafter (valores `--quick`, p99 solo indicativo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Quark-AWQ-MXFP4-SABER | 27B | hasta 262 144 | MXFP4 pesos, fp8 activaciones y KV, formato SBRPACK1 | Apache-2.0 | Solo Saber, TP=2, RDNA4 |
-| amd/Qwen3.8-27B-Quark-AWQ-MXFP4 | 27B | no disponible | MXFP4 (W4A4 calibrado), safetensors | Apache-2.0 (según base) | Ecosistema estándar compatible con el checkpoint de AMD |
-| Qwen/Qwen3.8-27B | 27B | no disponible | bf16 original | Apache-2.0 (según base) | vLLM, TGI, llama.cpp y otros |
+| Este paquete (Saber) | 27B | 262.144 | SBRPACK1, RDNA4, Saber | Apache-2.0 | W4A8, drafter DFlash2, 202,9 tok/s mono-stream |
+| amd/Qwen3.8-27B-Quark-AWQ-MXFP4 | 27B | no disponible | MXFP4 Quark, calibrado W4A4 | Apache-2.0 | Checkpoint origen; evaluacion de calidad propia de AMD |
+| Qwen/Qwen3.8-27B | 27B | no disponible | safetensors bf16 | Apache-2.0 | Modelo original sin cuantizar; referencia de calidad |
+| tcclaviger/Qwen3.8-27B-DFlash2-FP8 | drafter | no disponible | FP8 | Apache-2.0 | Drafter nativo; mayor aceptacion con su par original |
 
-La comparación de rendimiento frente a estas alternativas no está disponible: la model card no publica métricas de calidad y advierte que las cifras de velocidad corresponden a una configuración de hardware concreta.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluación de calidad: no se ha ejecutado ningún benchmark completo; GSM8K sobre 50 ítems y un needle test no constituyen evidencia suficiente para producción.
-- Discrepancia numérica respecto a AMD: el checkpoint se calibró para W4A4 con activaciones dinámicas y KV en bf16, pero Saber ejecuta W4A8 con KV en fp8; los resultados miden los pesos de AMD bajo otra numericidad, no reproducen su evaluación.
-- Aceptación del drafter degradada: al haberse entrenado contra otra cuantización del target, rinde aproximadamente 2,8 tokens aceptados por borrador, por debajo de su pareja nativa.
-- Compatibilidad restringida: el formato `SBRPACK1` solo lo carga el motor Saber, en TP=2 y sobre RDNA4 (gfx1201); no hay ruta de despliegue alternativa.
-- Reducción de contexto con drafter: el pool KV del target cae a 46,7k bloques a 262k de contexto cuando el drafter está activo.
-- Visión no operativa: la torre visual se transporta en bf16 pero el motor de texto no la usa.
-- Idiomas no documentados: no se especifica cobertura lingüística, lo que impide garantizar calidad multilingüe.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; deben asumirse los del modelo base Qwen3.8-27B.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los artefactos encadenados (checkpoint de AMD y drafter de tcclaviger/z-lab), todos declarados Apache-2.0.
-- Madurez: el paquete se publicó con 0 descargas y 0 likes, y requiere un build concreto del motor Saber; no hay evidencia de uso en producción.
+- No es un modelo nuevo ni una evaluacion: es un artefacto de pesos para un motor concreto; la calidad hereda del checkpoint Qwen3.8-27B y de la cuantizacion de AMD.
+- Numericas distintas de las de calibracion: Saber ejecuta W4A8 (activaciones fp8) y KV fp8, mientras el checkpoint se calibro para W4A4 dinamico y KV bf16; los resultados no reproducen la evaluacion de AMD.
+- Sin benchmarks de calidad completos: solo GSM8K de 50 items, needle test y una prueba de humo de 5 prompts.
+- Aceptacion del drafter reducida (~2,8 tokens por borrador) por desajuste con la cuantizacion del objetivo; ademas, con drafter el pool KV a 262k baja a 46,7k bloques.
+- Compatibilidad rigida: solo RDNA4 gfx1201 y motor Saber; no mezclar paquetes `-tp1` con TP=2, y el motor rechaza un drafter cuya cabeza no coincida byte a byte.
+- La torre de vision se transporta pero no se usa; no hay capacidades multimodales reales en este despliegue.
+- Idiomas soportados no documentados; sesgos y riesgo de alucinacion no evaluados en esta publicacion.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint AMD y del modelo Qwen original.
+- Solo 98 descargas y 0 likes: ecosistema muy reducido, con soporte limitado fuera del repositorio Saber.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/Launch80/Qwen3.8-27B-Quark-AWQ-MXFP4-SABER
-- Modelo base cuantizado por AMD: https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4
+- Hugging Face: https://huggingface.co/Launch80/Qwen3.8-27B-Quark-AWQ-MXFP4-SABER
+- Modelo base: https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Drafter DFlash2: https://huggingface.co/tcclaviger/Qwen3.8-27B-DFlash2-FP8
-- Repositorio del motor Saber: no disponible (la model card remite al repositorio de Saber sin enlace explícito)
+- Drafter: https://huggingface.co/tcclaviger/Qwen3.8-27B-DFlash2-FP8
+- Repositorio del motor Saber: no disponible (enlace no incluido en la model card)

@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Arbora Qwen3.8-27B Experts es un modelo borrador (*drafter*) para decodificación especulativa, desarrollado por el autor anónimo `arbora-anon` como parte del código asociado al artículo "Arbora: Unleashing the Parallelism of Block Diffusion Drafters in Speculative Decoding", actualmente en revisión anónima. No es un modelo generativo autónomo: se trata de un componente auxiliar que propone tokens que un modelo objetivo (el Qwen3.8-27B-DFlash2 de `z-lab`) verifica después, acelerando así la inferencia sin alterar la distribución de salida del modelo grande.
+Arbora Qwen3.8-27B Experts es un modelo borrador (drafter) para decodificacion especulativa, desarrollado por el usuario anonimo arbora-anon como parte del codigo asociado al paper "Arbora: Candidate-Aware Mixture of Speculators for Block Diffusion Drafters", actualmente en revision anonima. No es un modelo generativo autonomo, sino un componente auxiliar que acelera la inferencia de un modelo objetivo mayor, en este caso z-lab/Qwen3.8-27B-DFlash2, del que hereda la arquitectura congelada como base.
 
-El checkpoint contiene ocho expertos Arbora por capa siguiendo el esquema de *speculators*, en el paso global 5.000 de entrenamiento. Aunque la nomenclatura del repositorio menciona "27B", el recuento real de parámetros en los pesos publicados es de 3.261.543.720 (aproximadamente 3,26 mil millones), coherente con un borrador mucho más pequeño que el modelo objetivo al que acompaña. Los pesos se distribuyen sin el *embedding* ni la cabeza de salida del objetivo, que el servidor de inferencia toma directamente del modelo grande.
+El modelo parte del drafter congelado de Qwen3.8-27B y anade ocho expertos Arbora por capa, implementados como MLP de un octavo de anchura, entrenados mediante entropia cruzada hasta el paso 1.000. La innovacion principal es el uso de un "path scorer" en lugar de un "path selector" dentro del layout de SGLang, lo que permite puntuar candidatos de forma consciente al contexto durante el borrador de bloques de difusion.
 
-Su relevancia es acotada pero específica: la decodificación especulativa es una de las técnicas más extendidas para reducir la latencia en producción, y este checkpoint implementa una variante basada en *block diffusion drafters* que busca explotar el paralelismo de propuestas. Está pensado para integrarse en SGLang mediante un script de exportación incluido en el repositorio de código del artículo.
+Con 3.261.543.720 parametros reales en safetensors y un repositorio de 6,5 GB, el modelo esta pensado para integrarse en pipelines de serving especulativo junto al modelo objetivo de 27B. Su relevancia actual radica en que la decodificacion especulativa con multiples especuladores es una de las lineas mas activas para reducir la latencia de modelos grandes sin degradar la calidad de salida, y este release publica los pesos concretos que carga la fila Arbora del codigo de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificación especulativa con ocho expertos Arbora por capa (esquema *speculators*); arquitectura base derivada de Qwen3.8-27B-DFlash2 |
-| Parámetros totales | 3.261.543.720 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer con drafter congelado Qwen3.8-27B mas ocho expertos Arbora (MLP de un octavo de anchura) por capa, layout SGLang |
+| Parametros totales | 3.261.543.720 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; el repositorio ocupa 6,5 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF/AWQ/GPTQ en la informacion) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (sin *embedding* ni cabeza de salida del objetivo) |
+| Formato de pesos | safetensors (model.safetensors) mas config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño de *block diffusion drafters* aplicado a decodificación especulativa: en lugar de generar propuestas token a token de forma autorregresiva, plantea bloques de tokens candidatos que el modelo objetivo valida en paralelo. Sobre esa base se añaden ocho expertos Arbora por capa, lo que introduce un componente de mezcla de expertos en el borrador para repartir la capacidad de propuesta entre subredes especializadas. El checkpoint corresponde al paso global 5.000 de entrenamiento y se distribuye con un `config.json` en formato *speculators*.
+El modelo es un drafter de decodificacion especulativa construido sobre el modelo base z-lab/Qwen3.8-27B-DFlash2, que se mantiene congelado. Sobre esa base se anaden ocho expertos Arbora por capa, cada uno implementado como un MLP de un octavo de anchura respecto al MLP original, siguiendo el layout de SGLang. La variante publicada sustituye el path selector por un path scorer, que es la configuracion que carga la fila Arbora en el codigo de serving. El resultado es un modelo de 3.260 millones de parametros que propone bloques de tokens candidatos para que el modelo objetivo los verifique.
 
-El entrenamiento se realizó sobre las propias respuestas del modelo objetivo a una colección de *prompts* que no se ha publicado. El repositorio de código del artículo describe la receta y los scripts necesarios para reconstruir los datos de entrenamiento a partir de cualquier fichero de *prompts*, lo que permite replicar el procedimiento con un corpus propio. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; tampoco se detalla si el borrador emplea atención lineal u otras variantes de atención.
+El entrenamiento se realizo con perdida de entropia cruzada hasta el paso 1.000. Los datos de entrenamiento provienen de las propias respuestas del modelo objetivo, es decir, se genera un dataset a partir de un fichero de prompts y de las salidas de Qwen3.8-27B-DFlash2; el release de codigo incluye los scripts que construyen ese dataset. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO, algo esperable en un drafter entrenado solo con entropia cruzada.
 
 ## Capacidades
 
-- Generación de propuestas de tokens para decodificación especulativa: produce borradores que el modelo objetivo verifica, acelerando la inferencia sin modificar la distribución final.
-- Propuesta por bloques: el diseño de *block diffusion drafter* permite plantear varios tokens candidatos de forma paralela en lugar de estrictamente secuencial.
-- Especialización por expertos: ocho expertos Arbora por capa reparten la capacidad de propuesta entre subredes.
-- Integración con SGLang: el script `training/path_scorer/export_d2_for_sglang.py` genera el formato de despliegue esperado por SGLang bajo el nombre local `qwen3.8-27b-experts`.
-- Dependencia del objetivo: no incluye *embedding* ni cabeza de salida; el servidor toma ambos del modelo objetivo Qwen3.8-27B-DFlash2.
-- No se han documentado en la información disponible capacidades de *tool calling*, razonamiento multi-paso, visión, audio ni modo *thinking*.
+- Generacion de tokens candidatos para decodificacion especulativa por bloques de difusion, no generacion de texto final.
+- Puntuacion de caminos candidatos mediante path scorer, en lugar de seleccion discreta, para mejorar la aceptacion por parte del modelo objetivo.
+- Integracion con el stack de serving SGLang a traves del layout de configuracion publicado.
+- Mezcla de especuladores (ocho expertos por capa) que permite adaptar el borrador a distintos modos del modelo objetivo.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción: el borrador se acopla al Qwen3.8-27B-DFlash2 dentro de SGLang para reducir la latencia por token, ya que sustituye parte de las pasadas autorregresivas del modelo grande por propuestas verificadas en paralelo.
-- Servicio de chat de baja latencia: al disminuir el coste por token generado, permite sostener conversaciones multi-turno con un modelo de 27B en infraestructura limitada, siempre que el contexto lo determine el modelo objetivo.
-- Despliegue en clústeres con SGLang: equipos que ya operan SGLang pueden incorporar el checkpoint mediante el script de exportación incluido y medir la ganancia de *throughput* sobre su carga real.
-- Investigación en decodificación especulativa: sirve como referencia reproducible para estudiar el comportamiento de *block diffusion drafters* con mezcla de expertos frente a borradores autorregresivos clásicos.
-- Reentrenamiento con corpus propio: los scripts del repositorio de código permiten reconstruir los datos de entrenamiento a partir de cualquier fichero de *prompts*, lo que facilita adaptar el borrador a un dominio concreto (código, texto jurídico, documentación técnica) usando las respuestas del objetivo como supervisión.
-- Evaluación comparativa de técnicas de aceleración: útil para medir tasas de aceptación y *speedup* frente a otras propuestas de decodificación especulativa en un mismo modelo objetivo.
+- Aceleracion de inferencia en produccion: desplegar el drafter junto a Qwen3.8-27B-DFlash2 en SGLang para reducir la latencia por token generado, aprovechando que el modelo propone bloques que el objetivo verifica en paralelo.
+- Serving de alto throughput: al aumentar la tasa de aceptacion del borrador, se reduce el numero de pasos del modelo grande, lo que se traduce en mas peticiones por segundo en un mismo pool de GPU.
+- Investigacion en decodificacion especulativa: el release incluye pesos y scripts para reproducir el entrenamiento del drafter a partir de un fichero de prompts, util para comparar variantes de path scorer frente a path selector.
+- Experimentacion con mezcla de especuladores: los ocho expertos por capa permiten estudiar como se reparte la carga de borrado entre subredes y medir el impacto en la tasa de aceptacion.
+- Evaluacion de pipelines de difusion por bloques: sirve como banco de pruebas para medir latencia y calidad en esquemas de block diffusion drafting frente a drafters autoregresivos clasicos.
+- Integracion en entornos de desarrollo con SGLang: el comando `DRAFT=<directorio> arbora/serving/serve.sh qwen3.8-27b arbora` permite levantar el par drafter-objetivo de forma local para pruebas de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 3.261.543.720 parámetros, en FP16 los pesos ocuparían aproximadamente 6,5 GB (coincide con el tamaño del repositorio); en FP8, unos 3,3 GB; en cuantizaciones de 4 bits, alrededor de 1,7 GB. Estas cifras son estimaciones por tamaño y no incluyen memoria para caché KV ni para el modelo objetivo.
-- El borrador debe convivir en memoria con el modelo objetivo Qwen3.8-27B-DFlash2, cuyo peso domina el requisito total del sistema; la VRAM del conjunto no está documentada.
-- GPU recomendadas: no disponible. Por tamaño, el borrador aislado cabría en GPU de consumo como una RTX 4090 (24 GB) en FP16, pero el despliegue real exige alojar también el objetivo.
-- Cabe en GPU de consumo: el borrador por sí solo sí; el sistema completo depende del objetivo, sin datos publicados.
-- Opciones de despliegue: SGLang, mediante la exportación con `training/path_scorer/export_d2_for_sglang.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: el repositorio ocupa 6,5 GB en safetensors (fp16/bf16), por lo que el drafter necesita del orden de 6-7 GB de VRAM adicionales al modelo objetivo de 27B.
+- El modelo objetivo Qwen3.8-27B-DFlash2 requiere por si mismo del orden de 54 GB en bf16, o aproximadamente 14-16 GB en cuantizacion de 4 bits, a lo que hay que sumar el drafter.
+- GPU recomendadas: A100 80 GB o H100 para servir el par completo en bf16; en consumer, una RTX 4090 (24 GB) solo es viable si el objetivo se cuantiza agresivamente y el drafter se mantiene en bf16.
+- Cabe en consumer GPU solo el drafter por separado; el par completo no cabe en una unica GPU de 24 GB en bf16.
+- Opciones de despliegue: SGLang con el layout publicado y el script `arbora/serving/serve.sh`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arbora Qwen3.8-27B Experts | 3.261.543.720 | no disponible | Borrador especulativo (block diffusion + MoE) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.8-27B-DFlash2 (`z-lab`) | no disponible | no disponible | Modelo objetivo del que depende el borrador | no disponible | Hugging Face |
-| Borradores especulativos autorregresivos genéricos | no disponible | no disponible | Propuesta token a token | variable | variable |
+| Arbora Qwen3.8-27B Experts | 3.261 M | no disponible | Drafter especulativo para Qwen3.8-27B-DFlash2 | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-DFlash2 (modelo base) | no disponible | no disponible | Modelo objetivo de 27B | no disponible | Hugging Face (z-lab) |
+| Drafters especulativos genericos (EAGLE, Medusa) | variable, tipicamente 0,1-1 B | heredado del objetivo | Borrador de tokens | variable | Multiples repositorios |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+La comparacion directa con otros drafters no es posible con los datos disponibles, ya que no se publican metricas de tasa de aceptacion ni de speedup frente a alternativas como EAGLE o Medusa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el modelo objetivo Qwen3.8-27B-DFlash2 no puede generar texto, ya que carece de *embedding* y cabeza de salida propios.
-- Los datos de entrenamiento no se publican; solo se describe la receta para reconstruirlos, lo que impide auditar la composición del corpus y los sesgos heredados de las respuestas del objetivo.
-- Riesgo de alucinación: el borrador hereda el comportamiento del modelo objetivo; sus propuestas solo llegan a la salida si el objetivo las acepta, pero una tasa de aceptación baja degrada la aceleración sin avisar.
-- Sin datos publicados de benchmarks, tasas de aceptación ni *speedup* medido, por lo que la ganancia real en producción debe validarse empíricamente.
-- Idiomas soportados no documentados; la cobertura lingüística queda determinada por el modelo objetivo.
-- Longitud de contexto no documentada.
-- Licencia Apache 2.0, que permite uso comercial, pero el repositorio incluye avisos de terceros en `NOTICE` que conviene revisar antes de redistribuir.
-- Repositorio con 0 descargas y 0 *likes* en el momento de la consulta: no hay evidencia de uso en producción ni validación por parte de la comunidad.
-- El artículo asociado está en revisión anónima; los resultados pueden cambiar en la versión final.
+- El modelo no es autonomo: solo tiene sentido junto a z-lab/Qwen3.8-27B-DFlash2 y el stack de serving Arbora/SGLang; no funciona como modelo de chat o generacion por si solo.
+- Sesgos conocidos: no disponible; al entrenarse sobre respuestas del modelo objetivo, hereda los sesgos de este.
+- Riesgo de alucinacion: el drafter no genera contenido final, por lo que el riesgo se traslada al modelo objetivo; una mala aceptacion de candidatos puede degradar la calidad si el verificador no es estricto.
+- Limitaciones de contexto e idioma: no documentadas en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los avisos de terceros en NOTICE deben respetarse; conviene revisar la licencia del modelo objetivo.
+- El paper asociado esta en revision anonima, por lo que los resultados pueden cambiar y la documentacion es limitada.
+- Solo 97 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion externa ni de uso en produccion.
+- Paso de entrenamiento bajo (1.000 pasos) y sin datos publicados de convergencia; la calidad del drafter no esta cuantificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arbora-anon/arbora-qwen3.8-27b-experts
+- Hugging Face: https://huggingface.co/arbora-anon/arbora-qwen3.8-27b-experts
 - Modelo base: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Código e instrucciones del artículo (revisión anónima): https://anonymous.4open.science/r/arbora-7ABE
+- Codigo e instrucciones del paper: https://anonymous.4open.science/r/arbora-7ABE

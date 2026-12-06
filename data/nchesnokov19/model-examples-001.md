@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`nchesnokov19/model-examples-001` es un modelo publicado en Hugging Face por el usuario nchesnokov19 bajo licencia MIT. La model card asociada no contiene informacion tecnica alguna: unicamente declara la licencia MIT, sin descripcion, sin arquitectura, sin datos de entrenamiento ni ejemplos de uso. El repositorio no registra descargas y cuenta con un unico "like", lo que sugiere que se trata de un artefacto de prueba o de un ejemplo de publicacion mas que de un modelo destinado a produccion.
+`nchesnokov19/model-examples-001` es un modelo publicado en Hugging Face por el usuario nchesnokov19, derivado del modelo base `monsterapi/llama2-7b-tiny-codes-code-generation`. Se distribuye en formato GGUF y esta etiquetado como cuantizacion del modelo original, con licencia MIT y soporte declarado de ingles y ruso. La model card es practicamente vacia: solo contiene metadatos de licencia e idiomas, sin descripcion tecnica, datos de entrenamiento ni resultados de evaluacion.
 
-No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto, tokenizador, idiomas soportados ni formato de pesos. La ausencia de pipeline declarado en Hugging Face impide ademas inferir la tarea para la que fue disenado (text-generation, feature-extraction, etc.).
+El dato mas llamativo es la discrepancia entre el nombre del modelo base (que sugiere una variante de Llama 2 de 7B orientada a generacion de codigo) y el recuento de parametros en safetensors que reporta Hugging Face: 2.080 parametros totales. Ese valor es incompatible con un transformer de 7B y apunta a un artefacto de ejemplo, un modelo de juguete o un fallo en la publicacion de los pesos. Cualquier evaluacion practica debe partir de esa incertidumbre.
 
-Dado que la ficha debe ser util para evaluar el modelo rapidamente, la conclusion practica es clara: sin model card tecnica, sin benchmarks y sin documentacion de uso, no es posible recomendar este modelo para ningun escenario de desarrollo o investigacion. Los apartados siguientes reflejan explicitamente los datos no disponibles en lugar de inferirlos.
+Por tanto, esta ficha documenta lo que se puede verificar desde los metadatos y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. No es un modelo recomendable para produccion sin una inspeccion previa de los pesos y del repositorio base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (el modelo base sugiere transformer tipo Llama 2) |
+| Parametros totales | 2.080 (segun safetensors; incoherente con un base de 7B) |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF (tag del repositorio); niveles concretos no disponibles |
+| Idiomas soportados | en, ru |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (tag); safetensors reportado por Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), ni sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card se limita a la declaracion de licencia.
+No hay informacion publicada sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico vinculo tecnico es el campo `base_model`, que apunta a `monsterapi/llama2-7b-tiny-codes-code-generation`, un modelo de la familia Llama 2 orientado a codigo. El tag `base_model:quantized:...` indica que este repositorio se presenta como una version cuantizada de ese base, presumiblemente en GGUF.
 
-Tampoco se documenta el tokenizador, el vocabulario, la estrategia de preentrenamiento ni el proceso de publicacion de pesos. Cualquier afirmacion sobre estos puntos seria especulativa y, por tanto, se omite.
+La incoherencia entre el recuento de 2.080 parametros y el origen declarado de 7B impide confirmar que los pesos correspondan realmente a una cuantizacion del base. No se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, mezcla de expertos ni modo de razonamiento). Se desconoce igualmente el proceso de tokenizacion y el vocabulario efectivo.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad especifica en la informacion disponible.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues.
-- No se declara ningun modo especial (thinking mode, vision, audio).
+- Generacion de texto: no verificable con los datos publicados.
+- Generacion de codigo: plausible por herencia del base orientado a codigo, pero no confirmado ni evaluado.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: declaradas en ingles y ruso; sin evaluacion publicada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades del modelo. A modo de advertencia, los escenarios siguientes solo serian viables si el autor publicase documentacion tecnica que los respaldase:
-
-- Prototipado interno: unicamente como artefacto de prueba si el autor confirma que los pesos son funcionales y que la licencia MIT cubre el uso previsto.
-- Evaluacion comparativa: serviria como ejemplo de publicacion minima en Hugging Face, no como baseline de rendimiento.
-- Docencia sobre publicacion de modelos: util para ilustrar que una model card sin datos tecnicos no permite reproducibilidad.
-- Integracion en pipelines: descartado hasta que exista un pipeline declarado y un formato de pesos conocido.
-- Despliegue en produccion: descartado por ausencia de benchmarks, de contexto documentado y de garantias de mantenimiento.
-- Fine-tuning: descartado sin conocer arquitectura, tokenizador ni formato de pesos.
+- Pruebas de integracion de pipelines GGUF: sirve para validar el flujo de carga de un fichero GGUF en herramientas como llama.cpp u Ollama antes de sustituirlo por un modelo real, dado su tamano reducido.
+- Experimentos docentes sobre publicacion de modelos: util como ejemplo de repositorio con metadatos minimos y de las comprobaciones que conviene hacer antes de confiar en un modelo de Hugging Face.
+- Evaluacion de herramientas de inspeccion de safetensors: permite probar scripts que leen cabeceras y recuentos de parametros y detectan inconsistencias entre nombre y contenido.
+- Pruebas de humo en CI: un artefacto pequeno puede usarse para comprobar que el pipeline de descarga, conversion y servidor de inferencia arranca correctamente.
+- Verificacion de licencias en entornos corporativos: con licencia MIT, sirve para ensayar procesos de aprobacion de dependencias de modelos.
+- Reproduccion de incidencias: util para documentar casos de repositorios con model card incompleta y discrepancia de parametros, de cara a reportarlos al autor o a la plataforma.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se declara).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se conoce el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con rigor. Si los pesos reales fueran de 7B en GGUF, una cuantizacion Q4_K_M rondaria los 4-5 GB de VRAM; si el recuento de 2.080 parametros fuera correcto, el modelo cabria en cualquier dispositivo.
+- GPU recomendadas: no disponible. Para un hipotetico 7B cuantizado bastaria una RTX 3060 de 12 GB o superior; para el escenario de juguete, CPU es suficiente.
+- Cabe en GPU de consumo: probablemente si en ambos escenarios, pero sin confirmacion.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI solo si los pesos fueran safetensors validos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable sin conocer parametros, contexto y licencia de uso practico; la unica coincidencia con alternativas conocidas seria la licencia MIT, insuficiente para una comparacion tecnica.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| nchesnokov19/model-examples-001 | 2.080 (reportado) | no disponible | MIT | Hugging Face, GGUF | Model card vacia; parametros incoherentes |
+| monsterapi/llama2-7b-tiny-codes-code-generation | 7B (por nombre) | no disponible | no disponible | Hugging Face | Modelo base declarado |
+| Llama 2 7B (Meta) | 7B | 4.096 tokens | Llama 2 Community License | Hugging Face, amplia difusion | Referencia de la familia; requiere aceptar licencia |
+| CodeLlama 7B (Meta) | 7B | 16.384 tokens | Llama 2 Community License | Hugging Face | Alternativa consolidada para codigo |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| nchesnokov19/model-examples-001 | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa es orientativa: no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se puede verificar arquitectura, tamano ni entrenamiento.
-- Riesgo de alucinacion: indeterminable sin conocer el modelo y sus datos de entrenamiento.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no documentadas.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene revisar si los pesos publicados son originales o derivados de otro modelo con condiciones adicionales.
-- Sin descargas registradas ni pipeline declarado: no hay evidencia de que el repositorio sea funcional.
-- No apto para produccion sin auditoria previa del contenido real del repositorio (pesos, tokenizador, config).
+- Model card practicamente vacia: no hay informacion sobre entrenamiento, evaluacion ni uso previsto.
+- Discrepancia grave entre el nombre del base (7B) y el recuento de parametros (2.080); los pesos podrian no ser los esperados.
+- Riesgo alto de alucinacion y de comportamiento impredecible al no existir evaluacion publicada.
+- Idiomas limitados a ingles y ruso segun los tags; sin datos sobre calidad en cada uno.
+- Licencia MIT declarada, lo que en principio permite uso comercial, pero la procedencia de los pesos no esta verificada y podria arrastrar obligaciones del modelo base.
+- Sin garantias de soporte, mantenimiento ni actualizaciones por parte del autor.
+- No apto para produccion sin auditoria previa de los pesos y validacion en el caso de uso concreto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nchesnokov19/model-examples-001
-- DOI asociado: doi:10.57967/hf/11821
-- Paper: no disponible
-- Blog o demo: no disponible
-- Repositorio de codigo: no disponible
+- Modelo base declarado: https://huggingface.co/monsterapi/llama2-7b-tiny-codes-code-generation
+- DOI asociado: https://doi.org/10.57967/hf/11821

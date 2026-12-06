@@ -2,89 +2,92 @@
 
 ## Resumen
 
-`vits-ghananlpcommunity_stable-twi-tts` es un modelo de síntesis de voz (text-to-speech) en formato ONNX derivado de la familia de voces Piper, empaquetado por el proyecto Phoonnx para su uso con la librería homónima. Concretamente, se corresponde con la carpeta `ghananlpcommunity__stable-twi-tts` del repositorio agregador `Phoonnx/phoonnx-vits`, que a su vez recopila voces Piper procedentes de distintas fuentes comunitarias.
+El modelo `Phoonnx/vits-ghananlpcommunity_stable-twi-tts` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por GhanaNLP bajo el nombre `ghananlpcommunity/stable-twi-tts` y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo convierte texto en twi (idioma akan hablado en Ghana, código ISO `tw`) en audio inteligible, partiendo de fonemas generados por espeak-ng en alfabeto IPA.
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo extremo a extremo que transforma texto en forma de onda de audio sin necesidad de un vocoder separado. Está orientado a la síntesis de voz en twi (akan), una lengua hablada principalmente en Ghana, y se distribuye como un artefacto ONNX de pequeño tamaño (el repositorio completo ocupa aproximadamente 0,1 GB), lo que lo hace adecuado para inferencia ligera en CPU o en dispositivos con recursos limitados.
+El repositorio tiene un tamaño aproximado de 0,1 GB, lo que lo convierte en un modelo ligero apto para despliegue en entornos con recursos limitados, incluidos dispositivos de borde y navegadores (a través de `phoonnx.js`). Está pensado para integrarse en asistentes de voz y sistemas OVOS/Mycroft, así como en pipelines de TTS personalizados en Python.
 
-Su relevancia radica en dos factores: por un lado, amplía la cobertura de lenguas de bajos recursos en el ecosistema de TTS open source; por otro, su empaquetado en ONNX y su integración con Phoonnx facilitan el despliegue en producción sin depender de frameworks de deep learning pesados. El modelo se publica bajo licencia MIT según los metadatos del repositorio, aunque la model card advierte que la licencia efectiva depende de la fuente original de cada voz y remite a la documentación de la carpeta correspondiente.
+Su relevancia radica en ser una de las pocas alternativas open source para síntesis de voz en twi, un idioma de bajos recursos, con una licencia que restringe el uso comercial (CC BY-NC 4.0). El modelo no está pensado para generar voz de alta fidelidad ni para clonación, sino para producir habla inteligible en un idioma con escasa cobertura tecnológica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, generativa adversarial) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantización | no disponible (se distribuye como ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | twi (akan); resto no disponible |
-| Licencia | MIT (según metadatos); la model card remite a la licencia de la fuente original por subcarpeta |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; el repo declara formato ONNX) |
+| Idiomas soportados | twi (`tw`) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | ~0,1 GB |
-| Librería de inferencia | phoonnx |
-| Pipeline | text-to-speech |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria de inferencia | phoonnx (Python y OVOS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS, un sistema de síntesis de voz extremo a extremo que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado de forma conjunta. VITS se caracteriza por generar directamente la forma de onda a partir de la secuencia de texto, evitando la cascada tradicional de modelo acústico más vocoder y reduciendo la latencia en inferencia.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. El resultado es un modelo que genera formas de onda directamente a partir de fonemas, sin necesidad de un vocoder separado. En este caso, el modelo se distribuye en formato ONNX para su ejecución con `phoonnx`, que actúa como runtime y capa de gestión de voces.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, el número de horas de audio ni si se aplicaron técnicas de ajuste fino, RLHF o post-procesado. La model card únicamente indica que la voz proviene de la carpeta `ghananlpcommunity__stable-twi-tts` del repositorio agregador `Phoonnx/phoonnx-vits`, que a su vez recopila voces Piper de origen comunitario (GhanaNLP Community). Tampoco se detalla el front-end fonético empleado para el twi en esta voz concreta; en la fuente agregadora se menciona que otras voces del mismo repositorio usan espeak con el front-end `lfn`, pero no se confirma que sea el caso de esta.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino adicional. La model card únicamente indica que el modelo procede de `ghananlpcommunity/stable-twi-tts` y que la entrada textual se procesa mediante espeak-ng (o el port espyak) para obtener fonemas IPA. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en twi.
-- Generación de audio en formato de onda mediante arquitectura VITS end-to-end.
-- Inferencia mediante ONNX Runtime a través de la librería Phoonnx.
-- Integración con el ecosistema Phoonnx, que expone identificadores de voz como `ghananlpcommunity/stable-twi-tts`.
-- No se documentan capacidades de clonación de voz, control de emociones, multi-hablante ni conversión de voz.
-- No se documentan capacidades de tool calling, agentes, razonamiento ni procesamiento multimodal.
-- Cobertura multilingüe limitada al twi según la información disponible.
+- Síntesis de voz (text-to-speech) en twi a partir de texto escrito en ese idioma.
+- Conversión de texto a fonemas IPA mediante espeak-ng (o espyak como alternativa).
+- Generación de audio en formato WAV a través de la API de `phoonnx`.
+- Integración con asistentes de voz OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante `phoonnx.js` (demo disponible en tigregotico.pt/demo).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- No soporta visión, audio de entrada ni modo thinking.
+- Capacidad multilingüe limitada al twi; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- **Lectura de contenido en twi para aplicaciones de accesibilidad**: el modelo puede convertir texto en audio para personas con discapacidad visual o dificultades de lectura en twi, aprovechando su formato ONNX ligero para ejecutarse en dispositivos de gama baja.
-- **Asistentes de voz para servicios públicos en Ghana**: integración en IVR o chatbots telefónicos que atiendan en twi, donde la baja latencia de VITS y el tamaño reducido del modelo permiten despliegue en servidores modestos.
-- **Locución automatizada de noticias o boletines**: generación de audio para boletines informativos o contenidos educativos en twi, reduciendo el coste de producción de locución humana.
-- **Aprendizaje de idiomas**: aplicación de pronunciación y lectura en twi para estudiantes, generando audio bajo demanda a partir de texto introducido por el usuario.
-- **Integración en pipelines de accesibilidad web**: conversión de artículos o documentos web a audio en twi mediante un servicio basado en ONNX Runtime, sin dependencias de GPU.
-- **Prototipado de interfaces de voz en investigación lingüística**: uso del modelo como base para experimentos de TTS en lenguas de bajos recursos, gracias a su licencia permisiva y a su formato abierto.
-- **Generación de audiolibros o pódcasts en twi**: síntesis por lotes de textos largos, troceando el texto en fragmentos y concatenando el audio resultante.
+- Asistentes de voz en twi para OVOS/Mycroft: el modelo se integra como plugin TTS y permite que un asistente doméstico responda en twi, usando la configuración `mycroft.conf` documentada en la model card.
+- Lectura de contenido en twi para accesibilidad: convertir artículos, noticias o documentos en audio para usuarios con discapacidad visual o dificultades de lectura, aprovechando el tamaño reducido del modelo (~0,1 GB) para despliegue en dispositivos de bajo coste.
+- Aplicaciones educativas en Ghana: generar pronunciaciones de ejemplo en twi para materiales de aprendizaje de idiomas, con la ventaja de ser un modelo open source adaptado a un idioma de bajos recursos.
+- Integración en navegador con `phoonnx.js`: síntesis de voz en el cliente sin enviar texto a servidores, útil para aplicaciones web de lectura o interacción por voz en twi.
+- Sistemas de información pública: anuncios automatizados en twi (por ejemplo, avisos meteorológicos o sanitarios) generados por lotes mediante la API de Python de `phoonnx`.
+- Prototipado de interfaces conversacionales en twi: desarrolladores que necesiten validar un producto de voz en este idioma pueden usar el modelo como base sin coste de licencia para investigación y pruebas no comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas MOS (Mean Opinion Score), MCD, WER ni comparativas objetivas con otras voces Piper o sistemas TTS para twi.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al ser un modelo VITS de tamaño reducido (~0,1 GB de repositorio), la inferencia puede ejecutarse en CPU sin GPU dedicada. La VRAM necesaria en GPU es marginal (inferior a 1 GB en la mayoría de configuraciones).
-- **GPU recomendadas**: no se requieren GPU para producción; cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) puede ejecutar el modelo, pero no es necesario para un rendimiento aceptable.
-- **Consumer GPU**: cabe holgadamente en cualquier GPU de consumo e incluso en dispositivos embebidos tipo Raspberry Pi, siempre que se use ONNX Runtime.
-- **Opciones de despliegue**: ONNX Runtime (principal), librería Phoonnx; no se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo TTS).
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; dado el tamaño del repositorio (~0,1 GB), es previsible que quepa en GPUs con pocos GB de VRAM, pero no se confirma.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No confirmado, pero el tamaño del modelo sugiere que sí en la mayoría de GPUs consumer modernas; no hay datos oficiales.
+- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS/Mycroft), `phoonnx.js` (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| `vits-ghananlpcommunity_stable-twi-tts` | VITS | twi | ONNX | MIT (según metadatos) | Hugging Face (Phoonnx) |
-| Otras voces Piper del repositorio `Phoonnx/phoonnx-vits` | VITS | múltiples (p. ej. Chichewa, Makhuwa) | ONNX | variable por subcarpeta | Hugging Face (Phoonnx) |
-| Voces Piper originales de GhanaNLP (`michsethowusu/kasanoma`) | VITS | twi, Chichewa, Makhuwa | Piper | `other` (sin licencia declarada) | GitHub releases |
+| Phoonnx/vits-ghananlpcommunity_stable-twi-tts | VITS | twi | CC BY-NC 4.0 | ONNX | Hugging Face |
+| ghananlpcommunity/stable-twi-tts (upstream) | VITS | twi | CC BY-NC 4.0 | no disponible | Hugging Face |
+| Otros modelos VITS de la colección Phoonnx | VITS | varios | variable | ONNX | Hugging Face |
 
-No se dispone de información sobre benchmarks comparativos entre estas alternativas ni sobre otros sistemas TTS específicos para twi en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia ambigua**: aunque los metadatos del repositorio indican MIT, la model card advierte que la licencia efectiva depende de la fuente original de cada voz y que algunas voces del agregador llevan `license: other` por no declarar licencia la fuente. Es imprescindible revisar el README de la carpeta antes de un uso comercial.
-- **Idioma limitado**: el modelo está orientado exclusivamente al twi; no se documenta soporte para otras lenguas.
-- **Sin datos de entrenamiento**: se desconoce el corpus, el número de horas y la calidad del audio de entrenamiento, lo que impide evaluar sesgos o cobertura dialectal.
-- **Riesgo de alucinación acústica**: como todo modelo TTS generativo, puede producir pronunciaciones incorrectas o artefactos en palabras fuera del vocabulario de entrenamiento.
-- **Sin benchmarks**: no hay métricas objetivas publicadas que permitan comparar su calidad con alternativas.
-- **Caveat de producción**: al ser una voz comunitaria sin documentación detallada, se recomienda validación cualitativa con hablantes nativos antes de desplegarla en servicios públicos.
-- **Sin soporte multi-hablante documentado**: no se indica si el modelo permite seleccionar distintas voces o estilos.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial sin autorización expresa; cualquier producto o servicio de pago que use este modelo requiere licencia adicional.
+- Dependencia de espeak-ng: la calidad de la síntesis depende de la correcta fonemización; el uso de espyak en lugar de espeak-ng puede producir pronunciaciones incorrectas en algunas palabras, según advierte la model card.
+- Cobertura limitada a twi: no soporta otros idiomas ni cambio de voz multilingüe.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos de un idioma de bajos recursos, es probable que tenga menor robustez ante variaciones dialectales o texto ruidoso; no hay datos oficiales al respecto.
+- Riesgo de alucinación en TTS: puede generar pronunciaciones incorrectas o audio ininteligible ante texto fuera del dominio de entrenamiento, aunque no se cuantifica.
+- No apto para clonación de voz ni para síntesis expresiva de alta fidelidad; es un modelo orientado a inteligibilidad.
+- Sin datos de benchmarks ni de latencia, lo que dificulta evaluar su idoneidad para producción en tiempo real.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-ghananlpcommunity_stable-twi-tts)
-- [Repositorio agregador Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Librería Phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Voces originales GhanaNLP kasanoma (GitHub)](https://github.com/michsethowusu/kasanoma)
+- [Hugging Face: Phoonnx/vits-ghananlpcommunity_stable-twi-tts](https://huggingface.co/Phoonnx/vits-ghananlpcommunity_stable-twi-tts)
+- [Modelo upstream: ghananlpcommunity/stable-twi-tts](https://huggingface.co/ghananlpcommunity/stable-twi-tts)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Repositorio phoonnx.js](https://github.com/TigreGotico/phoonnx.js)
+- [Demo en navegador](https://tigregotico.pt/demo)
+- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Cymbidium-v1.0-xsmall es un modelo de conversion kana-kanji (かな漢字変換) desarrollado por el usuario esehe y publicado en Hugging Face bajo licencia Apache-2.0. Su funcion no es la generacion de texto libre, sino recibir una lectura en hiragana y devolver candidatos de escritura (表記) para esa lectura, que es exactamente la tarea que realiza un motor de entrada de texto japones (IME) al convertir lo que el usuario teclea. El modelo esta disenado para ser cargado por el motor de conversion del proyecto setsuna-ime, en su version que implementa los operadores `neo_ime.LinearQ4G` y `neo_ime.TokenMoEQ4G`.
+Cymbidium-v1.0-xsmall es un modelo de lenguaje de pequeno tamano especializado en japones, publicado por el usuario esehe en Hugging Face bajo licencia Apache-2.0. Se distribuye exclusivamente en formato ONNX cuantizado, acompanado de un fichero de manifiesto que consume un motor propio y de un vocabulario en formato TSV con codificacion hexadecimal. No se trata de un modelo pensado para inferencia generica con transformers, sino de un artefacto empaquetado para un runtime especifico definido por el autor.
 
-Tecnicamente se trata de un modelo no autorregresivo basado en CTC (Connectionist Temporal Classification) con arquitectura Mixture-of-Experts. La particularidad principal es que esta entrenado asumiendo cuantizacion desde el origen: los pesos de los expertos se almacenan a 3 bits, el resto de capas lineales a 4 bits con escalas y puntos cero cada 64 valores, y la tabla de embeddings de n-gramas de caracteres usa cuantizacion de producto. El artefacto distribuido es un unico fichero ONNX ya cuantizado, acompanado de un manifiesto que consume el motor.
+El modelo deriva de un modelo previo del mismo autor, Bletilla-v0.1-small, del que se extrajeron los pesos iniciales. El entrenamiento se realizo sobre un corpus japones compuesto por fuentes diversas: FineWeb-2, JetCopper-10B, CC-100, HPLT 3.0, LLM-jp Corpus v4, Wikipedia en japones, J-ResearchCorpus, libros de Aozora Bunko, resenas de Amazon y el corpus de noticias de livedoor, entre otros. Un detalle destacable es que los textos de entrenamiento fueron anotados con lecturas (furigana) usando diccionarios como SudachiDict, UniDic y Mozc.
 
-Es relevante ahora porque los IME neuronales ligeros que caben en el dispositivo son una alternativa practica a los conversores estadisticos clasicos, y este modelo apuesta por un formato de despliegue muy concreto (ONNX cuantizado, sin dependencia de frameworks de inferencia pesados) y por un unico idioma, el japones. El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no se ha publicado informacion sobre el numero de parametros ni la longitud de contexto.
+La relevancia de este modelo es limitada y muy acotada: se trata de un experimento de nicho orientado al procesamiento de japones con informacion fonetica, no de un modelo de proposito general. El repositorio tiene un tamano de 0.0 GB segun los metadatos de Hugging Face, lo que sugiere que los ficheros pueden no estar materializados o que el peso real es minimo. No hay pipeline declarado ni resultados de evaluacion publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer no autorregresivo con CTC y Mixture-of-Experts |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (los pesos derivan de Bletilla-v0.1-small; no se especifica la arquitectura) |
+| Parametros totales | no disponible (la variante se denomina "xsmall"; no se indica cifra) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos a 3 bits; capas lineales a 4 bits (escala y punto cero cada 64 valores); embeddings de n-gramas con cuantizacion de producto; artefacto distribuido en int8/ONNX |
-| Idiomas soportados | Japones (ja) |
+| Tipos de cuantizacion | cuantizacion ya aplicada en el fichero ONNX; no se detalla el esquema (int8, int4, etc.) |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX cuantizado (`.onnx`) mas manifiesto JSON, vocabulario TSV y tablas auxiliares binarias/TSV |
+| Formato de pesos | ONNX (cuantizado), con manifiesto JSON y vocabulario TSV hexadecimal |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un conversor kana-kanji no autorregresivo: recibe la secuencia de lectura en hiragana y emite directamente los candidatos de escritura mediante CTC, en lugar de generar token a token como haria un decoder causal. La arquitectura es de tipo Mixture-of-Experts, con pesos de expertos almacenados a 3 bits y el resto de capas lineales a 4 bits, lo que indica un diseno orientado a la cuantizacion desde el entrenamiento (quantization-aware training) y no un post-procesado. La tabla de embeddings de n-gramas de caracteres se guarda con cuantizacion de producto. Los pesos iniciales proceden de un recorte del modelo Bletilla-v0.1-small.
+La model card no describe la arquitectura interna del modelo. Se sabe que los pesos iniciales proceden de Bletilla-v0.1-small, otro modelo del mismo autor, y que el resultado se exporta a ONNX cuantizado para ser consumido por un motor propio que lee un fichero de manifiesto. El vocabulario se entrega como TSV codificado en hexadecimal, lo que apunta a un tokenizador o sistema de simbolos disenado a medida.
 
-El entrenamiento se realizo sobre textos japoneses anotados con su lectura, usando como referencia de anotacion los diccionarios SudachiDict (Apache-2.0), UniDic y Mozc (BSD-3-Clause). El corpus combina FineWeb-2 japones y fineweb-2-edu-japanese (ODC-BY 1.0), JetCopper-10B y open2ch y ParallelFiction-Ja_En-100k (Apache-2.0), CC-100 japones, HPLT 3.0 japones y mqa-ja (CC0 1.0), parte del LLM-jp Corpus v4, Wikipedia en japones (CC BY-SA 4.0), J-ResearchCorpus, libros blancos del gobierno japones, el corpus de noticias de livedoor, Amazon Reviews Multi en japones, JESC y Aozora Bunko. No se especifica el numero de tokens de entrenamiento ni si hubo etapas de RLHF o DPO, algo poco habitual en este tipo de modelo y que probablemente no aplique.
+El corpus de entrenamiento es exclusivamente japones y combina datos web (FineWeb-2, CC-100, HPLT 3.0), datos educativos (fineweb-2-edu-japanese), corpus academicos (LLM-jp Corpus v4, J-ResearchCorpus), literatura (Aozora Bunko), noticias (livedoor), resenas (Amazon Reviews Multi) y foros (open2ch). La particularidad tecnica mas relevante es la anotacion de lecturas en cada texto mediante SudachiDict, UniDic y Mozc, lo que sugiere que el modelo fue entrenado para manejar informacion de pronunciacion japonesa. No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Conversion kana-kanji: dada una lectura en hiragana, devuelve candidatos de escritura en japones.
-- Generacion de multiples candidatos y reordenacion de los mismos mediante tablas de frecuencia de palabras y de secuencias de caracteres incluidas en el repositorio (`.pairs.bin`, `.words.tsv`).
-- Inferencia no autorregresiva con CTC, lo que permite emitir la conversion en una sola pasada.
-- Ejecucion en ONNX cuantizado, pensada para integrarse en un motor de IME local.
-- Soporte de un unico idioma: japones.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking. No es un modelo de chat ni de instrucciones.
+- Generacion de texto en japones, segun el unico idioma declarado en la model card.
+- Procesamiento de texto con anotaciones de lectura (furigana), dada la naturaleza del corpus de entrenamiento.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue fuera del japones.
+- No se documenta vision, audio, modo thinking ni capacidades multimodales.
+- La inferencia requiere un motor especifico que interprete el manifiesto JSON, no se garantiza compatibilidad con runtimes estandar.
 
 ## Casos de uso
 
-- Motor de entrada de texto japones (IME) en escritorio: el modelo se integra en el motor de conversion de setsuna-ime para transformar la lectura en hiragana que teclea el usuario en candidatos de escritura, con la ventaja de que el artefacto ONNX cuantizado evita depender de un runtime de inferencia pesado.
-- IME en dispositivos con recursos limitados: al estar cuantizado a 3 y 4 bits y distribuirse como ONNX, es apto para entornos donde no cabe un modelo generativo de gran tamano, siempre que el motor anfitrion implemente los operadores `neo_ime.LinearQ4G` y `neo_ime.TokenMoEQ4G`.
-- Procesamiento por lotes de texto japones: conversion de corpus almacenados solo en kana (por ejemplo, transcripciones o datos de entrenamiento) a su forma con kanji, usando el modelo como paso de normalizacion.
-- Normalizacion de entradas para pipelines de NLP en japones: homogeneizar lecturas y escrituras antes de tareas posteriores como busqueda, indexacion o analisis morfologico.
-- Herramientas de accesibilidad: asistencia a la escritura en japones para usuarios que introducen texto por lectura, con generacion de varios candidatos entre los que elegir.
-- Investigacion sobre IME neuronales: el modelo sirve como referencia reproducible de un conversor CTC con MoE cuantizado, util para comparar con conversores estadisticos clasicos o con enfoques autorregresivos.
-- Reordenacion de candidatos en sistemas existentes: las tablas de frecuencia de palabras y de pares de caracteres pueden emplearse para puntuar y reordenar candidatos generados por otro conversor.
+- Procesamiento de texto japones con lectura fonetica: el modelo se entreno sobre textos anotados con lecturas, por lo que puede emplearse en tareas de conversion de kanji a furigana o normalizacion de pronunciacion en pipelines de TTS.
+- Analisis de corpus japoneses especializados: su entrenamiento incluye J-ResearchCorpus y libros de Aozora Bunko, lo que lo hace adecuado para experimentos de procesamiento de literatura y texto academico en japones.
+- Prototipado de bajo coste en entornos ONNX: al distribuirse ya cuantizado en ONNX, puede integrarse en aplicaciones que ya usen el runtime ONNX sin necesidad de infraestructura GPU dedicada.
+- Investigacion sobre tokenizacion y vocabularios a medida: el vocabulario en TSV hexadecimal y el manifiesto propio permiten estudiar esquemas de tokenizacion alternativos.
+- Clasificacion o etiquetado de texto japones en dominios concretos (noticias, resenas, foros) dado el corpus de entrenamiento.
+- Experimentos academicos sobre modelos pequenos en japones: sirve como linea base para comparar con modelos mayores en tareas de comprension lectora o generacion corta.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0.0 GB y el modelo se distribuye cuantizado (expertos a 3 bits, lineales a 4 bits), por lo que la huella deberia ser reducida, pero no se han publicado cifras de parametros ni de memoria.
-- GPU recomendadas: no disponible. No se especifica ningun hardware objetivo.
-- Compatibilidad con GPU de consumo: no confirmada. Por el perfil de cuantizacion es plausible que quepa en GPU de consumo, pero no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: el modelo esta pensado para el motor de setsuna-ime, que carga el manifiesto JSON y el fichero ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y en general estos runtimes no son aplicables a un conversor CTC de este tipo.
+- VRAM estimada: no disponible. Al ser una variante "xsmall" cuantizada en ONNX, es probable que quepa en CPU, pero no hay cifras publicadas.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX cuantizado sugiere que podria ejecutarse en hardware modesto, pero no se especifica.
+- Opciones de despliegue: runtime ONNX con el manifiesto propio del autor. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Cymbidium-v1.0-xsmall | CTC + MoE, conversion kana-kanji | no disponible | no disponible | Apache-2.0 | Hugging Face, ONNX cuantizado |
-| Bletilla-v0.1-small | Modelo del mismo autor, origen de los pesos iniciales | no disponible | no disponible | no disponible | Hugging Face |
-| Conversores estadisticos clasicos (p. ej. Mozc) | Basados en diccionario y modelo de lenguaje n-grama | no aplica | no aplica | BSD-3-Clause (Mozc) | Ampliamente desplegado |
-
-No se dispone de datos de rendimiento de ninguno de los modelos comparados en la informacion proporcionada, por lo que la comparacion se limita a tipo, licencia y forma de distribucion.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, tamano o tarea con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo soporta japones. No debe esperarse ningun comportamiento en otros idiomas.
-- No es un modelo generativo ni de instrucciones: no responde a prompts, no mantiene conversaciones y no admite tool calling.
-- Dependencia estricta del motor: requiere una version de setsuna-ime que implemente los operadores `neo_ime.LinearQ4G` y `neo_ime.TokenMoEQ4G`. Otros runtimes ONNX convencionales probablemente no podran ejecutar el grafo tal cual.
-- Ausencia de datos de evaluacion: no hay benchmarks publicados, ni cifras de parametros, contexto o precision de conversion, lo que impide estimar su calidad frente a alternativas.
-- Riesgo de conversion incorrecta: como todo conversor kana-kanji, puede producir candidatos erroneos en nombres propios, terminologia tecnica, neologismos y variantes regionales; la reordenacion por frecuencia puede favorecer lecturas comunes frente a las correctas en contextos especializados.
-- Sesgos del corpus: el entrenamiento combina fuentes muy heterogeneas (Wikipedia, noticias, foros de open2ch, resenas de Amazon, ficcion y literatura de Aozora Bunko), lo que puede trasladar sesgos de registro y de dominio a los candidatos generados.
-- Licencias de los datos de origen: aunque el modelo se publica como Apache-2.0, el corpus de entrenamiento incluye material con licencias diversas (CC BY-SA 4.0 en Wikipedia, ODC-BY 1.0, CC0 1.0 y licencias por articulo en J-ResearchCorpus). Conviene revisar las implicaciones antes de un uso comercial a gran escala.
-- Madurez del proyecto: el repositorio registra cero descargas y cero likes en el momento de la consulta, y el modelo se creo y actualizo en la misma fecha, lo que sugiere una publicacion reciente y sin validacion externa conocida.
-- Sin garantias de produccion: no se han publicado pruebas de latencia, estabilidad ni tasas de error en entornos reales.
+- Solo soporta japones; no hay evidencia de capacidades en otros idiomas.
+- No se han publicado evaluaciones, benchmarks ni datos de calidad, por lo que el rendimiento real es desconocido.
+- El repositorio figura con 0.0 GB de tamano, lo que genera dudas sobre la disponibilidad efectiva de los ficheros de pesos.
+- La inferencia depende de un motor propio no documentado publicamente en la model card; la integracion con herramientas estandar no esta garantizada.
+- Riesgo de alucinacion no evaluado.
+- Sesgos desconocidos; el corpus incluye foros (open2ch) y resenas, fuentes con sesgos potenciales.
+- Aunque la licencia es Apache-2.0, algunas fuentes de datos tienen licencias propias (ODC-BY, CC BY-SA, CC0, licencias de papers individuales) que pueden imponer obligaciones adicionales.
+- No apto para produccion sin una evaluacion previa exhaustiva.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/esehe/Cymbidium-v1.0-xsmall
-- Motor setsuna-ime: https://github.com/esehehelp/setsuna-ime
-- Modelo de origen de los pesos: https://huggingface.co/esehe/Bletilla-v0.1-small
+- Modelo base: https://huggingface.co/esehe/Bletilla-v0.1-small
 - FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - fineweb-2-edu-japanese: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese
 - JetCopper-10B: https://huggingface.co/datasets/sudy-super/JetCopper-10B

@@ -2,54 +2,56 @@
 
 ## Resumen
 
-`vits-eu-antton-espeak` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el autor itzune bajo el identificador `itzune/antton-tts` y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo está especializado en euskera (`eu`) y convierte fonemas del alfabeto IPA generados por espeak-ng en audio inteligible.
+vits-eu-antton-espeak es un modelo de sintesis de voz (text-to-speech) de arquitectura VITS, desarrollado originalmente por itzune y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo convierte texto en euskera (codigo de idioma `eu`) en audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su proposito es ofrecer una voz sintetica en euskera ejecutable mediante ONNX Runtime, integrable en asistentes de voz y aplicaciones de lectura.
 
-La relevancia de este modelo radica en su carácter especializado: no es un TTS multilingüe de propósito general, sino una voz concreta para una lengua minoritaria, empaquetada en un formato (ONNX) que permite ejecución ligera y despliegue en entornos con recursos limitados, incluidos asistentes de voz domésticos del ecosistema OVOS. El repositorio ocupa aproximadamente 0,1 GB, lo que confirma que se trata de un modelo compacto orientado a inferencia en CPU.
+El modelo deriva de la voz upstream itzune/antton-tts y se distribuye como un repositorio ligero de aproximadamente 0,1 GB, lo que lo hace adecuado para despliegues en entornos con recursos limitados. Se publica bajo licencia Apache 2.0 y esta disenado para su uso a traves de la libreria phoonnx, que gestiona la fonemizacion con espeak-ng y la sintesis final.
 
-El modelo no incluye parámetros de lenguaje natural ni razonamiento: es exclusivamente un sintetizador acústico. Su entrada es texto en euskera que se normaliza y convierte a fonemas mediante `scriptconv`, y su salida es una forma de onda de audio. La licencia declarada por el autor original es Apache 2.0.
+Es relevante en el ecosistema de voces de codigo abierto para lenguas minoritarias: el euskera cuenta con pocos recursos TTS abiertos, y este modelo proporciona una via reproducible (ONNX, sin dependencias de frameworks pesados) para generar voz en dicho idioma. Cabe senalar que el propio autor indica que este repositorio queda reemplazado por la version retrenada v2 sobre los modelos base Piper 1.5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Arquitectura | VITS |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato ONNX) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos en formato ONNX) |
 | Idiomas soportados | euskera (`eu`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamano del repositorio | ~0,1 GB |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
 | Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional condicionado por texto, un decodificador generativo basado en flujos normales y un discriminador adversarial multiperiodo. El entrenamiento se realiza de forma conjunta con pérdidas adversariales, de reconstrucción espectral y de alineamiento monotónico, lo que permite generar audio de forma directa sin un modelo acústico separado y un vocoder en cascada.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta. VITS produce audio de forma directa a partir de la secuencia de fonemas, sin necesidad de un modelo acustico y un vocoder separados, lo que simplifica el despliegue.
 
-En este caso concreto, el modelo es un empaquetado para ONNX del checkpoint `itzune/antton-tts`. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus en euskera, ni si se aplicaron técnicas de ajuste fino adicionales. El front-end textual no forma parte del modelo: la conversión de texto a fonemas se delega en `scriptconv` mediante el fonemizador `EspeakPhonemizer`, que requiere espeak-ng instalado en el sistema (o el puerto espyak incluido en el extra `phoonnx[espeak]`).
+Segun la model card, la voz fue entrenada originalmente por itzune (upstream itzune/antton-tts) y posteriormente Phoonnx la empaqueto para su libreria ONNX. El autor indica que la voz fue reentrenada sobre los modelos base Piper 1.5, dando lugar a la version v2 (Phoonnx/vits-eu-antton-espeak-v2), que reemplaza a este repositorio. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, que en el caso de un modelo TTS no resultan directamente aplicables del modo habitual en modelos de lenguaje.
+
+La innovacion practica del empaquetado reside en la conversion a ONNX y en la integracion con el ecosistema phoonnx/scriptconv: la fonemizacion se realiza con espeak-ng (o con el port espyak incluido en el extra `phoonnx[espeak]`), y la normalizacion de texto la gestiona scriptconv. La model card advierte que algunos fonemas de espyak difieren de los de espeak-ng, lo que puede provocar pronunciaciones erroneas en determinadas palabras.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en euskera, con salida en formato WAV.
-- Conversión texto-a-fonema mediante espeak-ng en alfabeto IPA antes de la síntesis.
-- Ejecución en CPU mediante ONNX Runtime a través de la librería phoonnx.
-- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en navegador mediante phoonnx.js (según la documentación del proyecto).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No soporta visión, audio de entrada ni modo thinking.
-- Monolingüe: únicamente euskera.
+- Sintesis de voz (text-to-speech) en euskera a partir de texto plano.
+- Conversion texto a fonemas espeak en alfabeto IPA como etapa previa a la sintesis.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Integracion como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), configurable en `mycroft.conf`.
+- Ejecucion en navegador mediante phoonnx.js con entrada espeak o unicode.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de vision, audio de entrada ni modo de razonamiento.
+- Capacidad multilingue limitada al euskera (`eu`).
 
 ## Casos de uso
 
-- Asistentes de voz domésticos en euskera: integración en OVOS mediante `ovos-tts-plugin-phoonnx` para dotar de respuesta hablada a un asistente local en esta lengua, aprovechando que el modelo es ligero y se ejecuta en CPU.
-- Lectura de contenidos en euskera: conversión de artículos, noticias o documentación a audio para consumo pasivo, dado el soporte nativo de la lengua y la baja huella de recursos del modelo ONNX.
-- Accesibilidad para personas con discapacidad visual: síntesis de textos en euskera en aplicaciones de lectura de pantalla o dispositivos de bajo consumo, donde un modelo de ~0,1 GB es viable frente a alternativas de mayor tamaño.
-- Señalización y anuncios automatizados: generación de avisos pregrabados o dinámicos en euskera para transporte público, comercios o espacios públicos, con la ventaja de que la síntesis puede ejecutarse localmente sin depender de servicios en la nube.
-- Prototipado de aplicaciones de voz en euskera: uso del modelo como base para experimentar con pipelines TTS en esta lengua dentro de proyectos de investigación o desarrollo, gracias a la licencia Apache 2.0 y a la disponibilidad del código de inferencia.
-- Sistemas embebidos y edge computing: despliegue en dispositivos con recursos limitados (Raspberry Pi, mini-PC) al tratarse de un modelo ONNX compacto que no requiere GPU.
+- Lectura de textos en euskera: el modelo convierte articulos, noticias o documentos en audio WAV, util para aplicaciones de accesibilidad y lectura asistida en euskera.
+- Asistentes de voz en OVOS: se integra como plugin `ovos-tts-plugin-phoonnx` y permite dotar de voz en euskera a un asistente domestico configurado con `mycroft.conf`, sin necesidad de servicios en la nube.
+- Audiolibros y contenido educativo: permite generar narraciones de material didactico en euskera de forma automatizada y reproducible, con pesos ligeros (0,1 GB) que facilitan el procesamiento por lotes.
+- Sistemas de anuncios y avisos: en aplicaciones de transporte, comercio o administracion publica que requieran mensajes hablados en euskera, el modelo genera audio localmente con ONNX Runtime.
+- Prototipado de interfaces de voz: desarrolladores que necesiten una voz en euskera para pruebas de UX pueden desplegarla rapidamente con phoonnx y espeak-ng, sin depender de APIs externas.
+- Aplicaciones web sin backend: mediante phoonnx.js, el modelo puede ejecutarse en el navegador para sintetizar voz en euskera en demos y aplicaciones cliente, reduciendo la latencia y la dependencia de servidores.
+- Investigacion en TTS para lenguas minoritarias: sirve como referencia reproducible (ONNX, Apache 2.0) para comparar y evaluar sintesis en euskera frente a otras voces.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +59,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso de ejecución en CPU; para GPU, al tratarse de un modelo de ~0,1 GB, la huella de memoria es mínima (inferior a 1 GB en la mayoría de configuraciones).
-- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU mediante ONNX Runtime. Cualquier GPU compatible con ONNX Runtime (por ejemplo, RTX 3060 o superior) podría acelerar la inferencia, pero no hay datos publicados.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño reducido del repositorio.
-- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, phoonnx.js en navegador.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,1 GB, por lo que la huella de memoria es reducida y compatible con CPU.
+- GPU recomendadas: no se especifican; al ser un modelo VITS pequeno en ONNX, puede ejecutarse en CPU y en GPU de gama baja.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU de consumo moderna; no se detallan modelos concretos.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, phoonnx.js en navegador; requiere espeak-ng instalado (o el extra `phoonnx[espeak]`).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede señalar que la colección VITS de Phoonnx agrupa otras voces empaquetadas con la misma arquitectura y librería, pero no se detallan sus especificaciones ni resultados.
-
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| vits-eu-antton-espeak | VITS | eu | Apache 2.0 | ONNX | no aplica |
-| Otros modelos de la colección VITS de Phoonnx | VITS | no disponible | no disponible | ONNX | no aplica |
+| Phoonnx/vits-eu-antton-espeak | VITS | euskera (`eu`) | ONNX | Apache 2.0 | Reemplazado por v2 |
+| Phoonnx/vits-eu-antton-espeak-v2 | VITS (base Piper 1.5) | euskera (`eu`) | ONNX | Apache 2.0 (upstream) | Version vigente |
+| itzune/antton-tts | VITS | euskera (`eu`) | no disponible | Apache 2.0 | Upstream original |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo sintetiza euskera; no admite otros idiomas.
-- Dependencia de espeak-ng: la calidad de la fonemización depende de la instalación de espeak-ng; el uso del puerto espyak puede producir errores de pronunciación en algunas palabras, según advierte el autor.
-- Sin datos de entrenamiento publicados: no se puede evaluar la cobertura del corpus, los sesgos de pronunciación ni la calidad en registros específicos (formal, técnico, nombres propios).
-- Riesgo de pronunciación incorrecta en palabras fuera del vocabulario o con grafías atípicas, inherente a los sistemas TTS basados en fonemas.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta interacción conversacional.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia del checkpoint original `itzune/antton-tts` y los términos de espeak-ng, que se distribuye bajo GPL.
-- Sin benchmarks publicados: no hay métricas objetivas de calidad (MOS, inteligibilidad) disponibles en la información proporcionada.
+- Repositorio reemplazado: el autor indica que la version v2 (Phoonnx/vits-eu-antton-espeak-v2) sustituye a este modelo; para nuevos despliegues conviene evaluar la v2.
+- Dependencia de espeak-ng: la fonemizacion requiere espeak-ng; con el port espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Cobertura linguistica limitada: solo euskera (`eu`); no admite otros idiomas.
+- Sin datos de sesgos: no se documentan sesgos conocidos ni evaluaciones de calidad o naturalidad de la voz.
+- Riesgo de pronunciacion incorrecta ante texto no normalizado o fonemas fuera del dominio de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero la model card remite a la licencia declarada por el upstream (itzune/antton-tts); conviene verificar dicha declaracion antes de un uso comercial.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling; su unica funcion es la sintesis de voz.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-eu-antton-espeak)
-- [Checkpoint original itzune/antton-tts](https://huggingface.co/itzune/antton-tts)
-- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
-- [Repositorio phoonnx.js](https://github.com/TigreGotico/phoonnx.js)
-- [Demo en navegador](https://tigregotico.pt/demo)
-- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-eu-antton-espeak
+- Version v2: https://huggingface.co/Phoonnx/vits-eu-antton-espeak-v2
+- Upstream: https://huggingface.co/itzune/antton-tts
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

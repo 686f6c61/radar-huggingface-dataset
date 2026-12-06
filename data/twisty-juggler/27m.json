@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "twisty-juggler/27M",
+  "slug": "twisty-juggler-27m",
+  "author": "twisty-juggler",
+  "url": "https://huggingface.co/twisty-juggler/27M",
+  "created_at": "2026-12-06T03:30:30.000Z",
+  "updated_at": "2026-12-06T03:30:33.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma3_text",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26649664,
+  "parameters_human": "26.6M",
+  "storage_bytes": 53325448,
+  "storage_human": "53 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

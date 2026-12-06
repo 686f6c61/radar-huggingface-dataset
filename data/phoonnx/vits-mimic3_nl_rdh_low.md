@@ -2,90 +2,93 @@
 
 ## Resumen
 
-`vits-mimic3_nl_rdh_low` es un modelo de síntesis de voz (text-to-speech) en formato ONNX publicado por el usuario Phoonnx dentro del repositorio agregador `Phoonnx/phoonnx-vits`. Se trata de una extracción de una única voz del conjunto que alimenta el motor de inferencia [phoonnx](https://github.com/TigreGotico/phoonnx), una implementación ligera orientada a ejecución local de modelos TTS. El identificador interno de la voz es `mimic3/nl/rdh_low`, lo que sugiere una voz en neerlandés (`nl`) de calidad baja (`low`) procedente del ecosistema Mimic3, aunque la model card no confirma explícitamente el idioma ni el origen del dataset de entrenamiento.
+Phoonnx/vits-mimic3_nl_rdh_low es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, originalmente desarrollado por Mycroft AI dentro del proyecto mimic3-voices y empaquetado por Phoonnx para su uso con la libreria ONNX homonima. El modelo convierte texto en neerlandes (`nl`) en audio, tomando como entrada fonemas IPA generados por el fonemizador gruut a traves de la libreria scriptconv.
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un diseño end-to-end que combina un codificador de texto, un prior variacional normalizador de flujo y un decodificador generativo basado en GAN, del que se derivan voces rápidas y de baja huella computacional. El repositorio ocupa aproximadamente 0,1 GB y los pesos se distribuyen en formato ONNX, lo que facilita su despliegue en CPU y en entornos con requisitos de memoria reducidos.
+El modelo resuelve el problema de la sintesis de voz ligera y desplegable en entornos con recursos limitados: los pesos se distribuyen en formato ONNX dentro de un repositorio de apenas 0,1 GB, lo que permite ejecucion en CPU sin necesidad de GPU. Su integracion con el ecosistema OVOS (Open Voice OS) lo hace adecuado para asistentes de voz embebidos y aplicaciones de domotica.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto derivado, con cero descargas y cero interacciones en el momento de la consulta, pensado para integrarse en el runtime phoonnx y no como un modelo independiente con documentación propia. La información disponible es escasa y procede casi exclusivamente de la model card y de los metadatos de Hugging Face, por lo que numerosos parámetros técnicos se indican como no disponibles.
+La relevancia actual del modelo es acotada: se trata de una voz de baja calidad (`low`) para neerlandes, con 104 descargas y sin resultados de benchmarks publicados. Su interes radica en la licencia CC-BY-SA-4.0, que permite uso comercial con atribucion y compartir igual, y en su empaquetado estandarizado para phoonnx, que simplifica el despliegue en pipelines TTS.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech end-to-end, ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantización | no disponible (pesos distribuidos en ONNX; se desconoce si están cuantizados) |
-| Idiomas soportados | no disponible (el identificador `nl` sugiere neerlandés, sin confirmación en la model card) |
-| Licencia | MIT |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | neerlandes (`nl`) |
+| Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | 0,1 GB |
-| Pipeline | text-to-speech |
-| Librería | phoonnx |
-| ID de voz phoonnx | `mimic3/nl/rdh_low` |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx (Python) / ovos-tts-plugin-phoonnx (OVOS) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS, un modelo generativo end-to-end para síntesis de voz que integra en un único sistema un codificador de texto, un prior condicionado por alineamiento monotónico y un decodificador basado en redes generativas adversarias, junto con un discriminador multiperiodo para el entrenamiento. Este diseño permite generar audio de forma directa a partir de texto sin pipelines separados de alineamiento y vocoder, y es la base de muchas voces del ecosistema Piper y Mimic3.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un codificador variacional (VAE) con un decodificador generativo adversarial y un alineador monotono basado en busqueda (MAS, Monotonic Alignment Search). El modelo aprende a mapear secuencias de fonemas a formas de onda directamente, sin necesidad de un vocoder externo, lo que simplifica el despliegue y reduce la latencia frente a pipelines en cascada.
 
-No se dispone de información sobre el número de tokens de audio utilizados, la composición del dataset de entrenamiento, la presencia de RLHF/DPO (no habitual en TTS) ni innovaciones técnicas específicas más allá de las propias de VITS. La model card únicamente indica que el modelo es una extracción de la carpeta `mimic3__nl__rdh_low` del repositorio `Phoonnx/phoonnx-vits` y que conserva las rutas de archivo originales. El sufijo `low` en el identificador sugiere una variante de calidad reducida, probablemente con menor resolución de muestreo o menor tamaño de red, pero este extremo no está documentado.
+El modelo original fue entrenado por Mycroft AI para el proyecto mimic3-voices, en la variante `rdh_low` para neerlandes. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino. La version distribuida por Phoonnx es un empaquetado del modelo original en formato ONNX, sin reentrenamiento declarado. La innovacion tecnica destacable es el empaquetado estandarizado con phoonnx, que abstrae la carga del modelo y la conversion de texto a fonemas mediante scriptconv.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) en formato ONNX.
-- Ejecución mediante el runtime phoonnx, orientado a inferencia local ligera.
-- Identificador de voz `mimic3/nl/rdh_low`, presumiblemente en neerlandés.
-- Variante de calidad baja (`low`), adecuada para entornos con restricciones de cómputo.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documentan capacidades multilingües más allá del posible neerlandés.
-- No se documentan modos especiales como thinking, visión o audio de entrada.
+- Sintesis de voz a partir de texto en neerlandes, con salida en formato WAV.
+- Conversion de texto a fonemas IPA mediante el fonemizador gruut (extra `scriptconv[gruut]`).
+- Ejecucion en CPU mediante ONNX Runtime, sin requerir GPU.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Carga programatica en Python mediante `TTSModelManager` y la clave de voz `mimic3/nl/rdh_low`.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Capacidad multilingue limitada exclusivamente al neerlandes.
 
 ## Casos de uso
 
-- Lectura de textos en neerlandés en aplicaciones de accesibilidad: el modelo puede convertir artículos o documentos en audio para usuarios con discapacidad visual, aprovechando su formato ONNX para ejecución en el dispositivo.
-- Asistentes de voz embebidos: al ser un modelo VITS de baja calidad y tamaño reducido (0,1 GB), encaja en dispositivos con poca memoria, como Raspberry Pi o móviles, para respuestas habladas breves.
-- Generación de avisos y notificaciones por voz: útil en sistemas de megafonía o domótica que necesiten sintetizar mensajes cortos en neerlandés sin depender de servicios en la nube.
-- Prototipado de interfaces conversacionales: permite validar flujos de voz en fases tempranas de desarrollo con un coste computacional mínimo, sustituyendo después por una voz de mayor calidad.
-- Pruebas de integración del runtime phoonnx: sirve como voz de referencia para verificar el correcto funcionamiento del motor y de la carga de modelos ONNX.
-- Investigación en TTS de bajo recursos: útil como línea base para comparar calidad y latencia frente a voces de mayor tamaño dentro del mismo ecosistema Mimic3/Piper.
+- Asistentes de voz embebidos en OVOS: el modelo se integra como plugin TTS nativo y permite respuestas habladas en neerlandes en dispositivos de domotica con recursos limitados, gracias a su ejecucion en CPU y su reducido tamano de 0,1 GB.
+- Lectura de notificaciones y alertas en sistemas de automatizacion del hogar: la sintesis rapida de frases cortas en neerlandes encaja con el envio de mensajes de estado o alarmas en altavoces inteligentes.
+- Accesibilidad para personas con discapacidad visual: conversion de texto en neerlandes a audio para lectores de pantalla ligeros que no requieren hardware dedicado.
+- Prototipado rapido de aplicaciones TTS: el empaquetado phoonnx permite cargar la voz con pocas lineas de Python y validar flujos de sintesis antes de invertir en modelos de mayor calidad.
+- Generacion de audio para contenidos de baja fidelidad: narracion de textos en neerlandes para videos internos, podcasts de prueba o demos donde la calidad `low` es suficiente.
+- Integracion en pipelines de CI/CD para pruebas de regresion de voz: el modelo sirve como referencia estable y ligera para verificar que el pipeline TTS produce audio valido en cada build.
+- Educacion y aprendizaje de neerlandes: generacion de pronunciaciones de frases a partir de fonemas IPA para herramientas de practica linguistica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) se espera un consumo de memoria muy bajo, probablemente inferior a 1 GB, aunque no está confirmado.
-- GPU recomendadas: no disponibles; al ser un modelo ONNX de baja calidad, puede ejecutarse en CPU sin GPU dedicada.
-- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU moderna e incluso en CPU, si bien no hay datos oficiales.
-- Opciones de despliegue: runtime phoonnx (librería declarada); ONNX Runtime de forma genérica; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica; el modelo esta disenado para ejecucion en CPU mediante ONNX Runtime.
+- GPU recomendadas: no requeridas; cualquier GPU compatible con ONNX Runtime puede acelerar la inferencia, pero no es un requisito.
+- Cabe en GPU de consumo: si, aunque su uso previsto es en CPU; el repositorio de 0,1 GB es trivial para cualquier GPU moderna.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamaño | Idioma | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Tamano | Notas |
 |---|---|---|---|---|---|---|
-| `Phoonnx/vits-mimic3_nl_rdh_low` | VITS | 0,1 GB | presumiblemente neerlandés | MIT | ONNX | Hugging Face, 0 descargas |
-| Voces Piper (p. ej. `rhasspy/piper-voices`) | VITS | variable, decenas a cientos de MB | múltiples | MIT / otras según voz | ONNX | Hugging Face, ampliamente usado |
-| Voces Mimic3 | VITS | variable | múltiples | según voz | ONNX | repositorio Mimic3 |
-| Modelos TTS neuronales de mayor tamaño (p. ej. XTTS) | arquitecturas variadas | varios GB | multilingüe | según modelo | safetensors/otros | Hugging Face |
+| Phoonnx/vits-mimic3_nl_rdh_low | VITS | nl | ONNX | CC-BY-SA-4.0 | 0,1 GB | Voz `low` de Mycroft AI empaquetada para phoonnx |
+| Otras voces de la coleccion VITS de Phoonnx | VITS | varios | ONNX | segun modelo | variable | Mismo empaquetado, distinta voz e idioma |
+| Modelos TTS multilingues de gran tamano (p. ej. XTTS, Bark) | variable | multi | safetensors / PyTorch | variable | varios GB | Mayor calidad y cobertura, pero mayor coste computacional |
 
-La comparación directa con alternativas concretas no está disponible en la información proporcionada; la tabla anterior recoge categorías generales y no cifras de rendimiento verificadas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta idioma, dataset, parámetros ni calidad, lo que dificulta evaluar su idoneidad en producción.
-- Cero descargas y cero interacciones en Hugging Face en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- La licencia MIT se hereda del repositorio fuente, pero la model card advierte de que algunas voces del agregador carecen de licencia declarada y llevan `license: other`; conviene verificar la carpeta de origen antes de un uso comercial.
-- Calidad presumiblemente baja (`low` en el identificador), adecuada para prototipos pero no para producción de audio de alta fidelidad.
-- Posible riesgo de pronunciación incorrecta o artefactos en textos fuera del dominio de entrenamiento, no documentado.
-- No se documentan sesgos ni riesgos de alucinación en el sentido de modelos de lenguaje; en TTS el riesgo principal es la mala pronunciación y la ininteligibilidad.
-- No se especifican restricciones de uso comercial más allá de la licencia MIT declarada.
+- Calidad de sintesis baja (`low`) por diseno; no apta para produccion que requiera naturalidad alta.
+- Idioma limitado exclusivamente al neerlandes; no soporta otros idiomas.
+- No se han publicado resultados de benchmarks que permitan evaluar su calidad objetiva.
+- Riesgo de pronunciacion incorrecta en palabras fuera del vocabulario o en prestamos linguisticos no cubiertos por gruut.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia.
+- Dependencia de la libreria phoonnx y del extra `scriptconv[gruut]`; cambios en estas dependencias pueden romper la integracion.
+- Sin soporte de tool calling ni agentes; es exclusivamente un modelo TTS.
+- No se dispone de informacion sobre sesgos en la voz generada (genero, acento o variante dialectal del neerlandes).
+- El modelo fue creado y actualizado en noviembre de 2026 segun los metadatos del repositorio; verificar la vigencia de los enlaces upstream.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-mimic3_nl_rdh_low)
-- [Repositorio fuente Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Runtime phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Repositorio kasanoma citado en la model card](https://github.com/michsethowusu/kasanoma)
+- Hugging Face: https://huggingface.co/Phoonnx/vits-mimic3_nl_rdh_low
+- Repositorio upstream (Mycroft AI mimic3-voices, voz nl/rdh_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/nl/rdh_low
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Paper de VITS: no disponible en la informacion proporcionada

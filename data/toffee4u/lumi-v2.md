@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Lumi-v2 es un ajuste fino (fine-tuning) del modelo Qwen3.5-9B, desarrollado por el usuario toffee4u y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta tanto texto como imagenes como entrada y genera texto. Con 9.653.104.368 parametros (aproximadamente 9,65 mil millones), se posiciona en la gama de modelos de tamano medio, apto para despliegue en hardware de una sola GPU de gama alta o en configuraciones multi-GPU mas modestas.
+Lumi-v2 es un ajuste fino (fine-tuning) completo en precisión FP16 del modelo Qwen3.5-9B, publicado por el usuario toffee4u en Hugging Face. El modelo conserva la arquitectura multimodal del original (pipeline image-text-to-text), lo que le permite procesar entradas de imagen y texto, y está empaquetado en formato safetensors para su uso con la librería transformers. Con 9.653.104.368 parámetros totales, se sitúa en la franja de modelos de ~9B, un tamaño que equilibra capacidad y requisitos de hardware.
 
-El modelo parte de la base unsloth/Qwen3.5-9B, una version optimizada del Qwen3.5-9B de Alibaba para entrenamiento eficiente con la libreria Unsloth. Segun la model card, el ajuste se realizo con Unsloth y la libreria TRL de Hugging Face, lo que permitio un entrenamiento aproximadamente dos veces mas rapido que con un pipeline convencional. Los pesos se distribuyen en formato FP16 (16 bits), con un tamano de repositorio de 19,3 GB.
+El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos derivados sin las restricciones de licencias más cerradas. Está etiquetado únicamente para inglés y no incluye documentación sobre el dataset de ajuste, el proceso de entrenamiento ni evaluaciones de rendimiento, por lo que su comportamiento específico más allá de la base Qwen3.5-9B debe validarse empíricamente.
 
-La relevancia de Lumi-v2 radica en su naturaleza de modelo ajustado sobre una base reciente y multimodal, con licencia permisiva (Apache 2.0) que facilita su uso comercial. No obstante, la informacion publicada es muy escasa: no se detallan los datos de entrenamiento, el proposito del ajuste ni los resultados de evaluacion, lo que limita la evaluacion rigurosa de sus capacidades reales.
+Su relevancia actual radica en ser un ejemplo de ajuste fino comunitario sobre una base reciente (Qwen3.5), con soporte declarado para text-generation-inference y endpoints compatibles, lo que simplifica su despliegue en infraestructuras de inferencia estándar. No obstante, la ausencia de benchmarks y de detalles de entrenamiento limita la confianza para producción sin una evaluación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer multimodal (image-text-to-text), basada en Qwen3.5-9B |
-| Parametros totales | 9.653.104.368 (aproximadamente 9,65 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros totales | 9.653.104.368 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16; compatible con cuantizacion via herramientas externas) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP16; compatible con cuantizacion posterior vía herramientas estándar) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (FP16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Lumi-v2 es un ajuste fino del modelo unsloth/Qwen3.5-9B, que a su vez deriva de la familia Qwen3.5 de Alibaba. La arquitectura subyacente es un transformer multimodal capaz de procesar entradas de imagen y texto (pipeline image-text-to-text), con aproximadamente 9,65 mil millones de parametros. No se dispone de informacion detallada sobre la composicion exacta de la arquitectura (numero de capas, dimension del modelo, mecanismo de atencion, codificador visual) en la informacion proporcionada.
+El modelo hereda la arquitectura de Qwen3.5-9B, un transformer multimodal diseñado para tareas image-text-to-text. El ajuste fino se realizó sobre los pesos completos en FP16, según indica la model card ("Uploaded finetuned 16-bit (FP16) model"), lo que implica un fine-tuning completo y no un adaptador LoRA. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o supervisión adicional.
 
-El entrenamiento del ajuste fino se realizo con la libreria Unsloth y TRL de Hugging Face, segun la model card, con una velocidad aproximadamente dos veces superior a la de un pipeline estandar. Los pesos resultantes se publicaron en FP16. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion adicionales. Tampoco se documentan innovaciones tecnicas propias del ajuste.
+La model card no documenta innovaciones técnicas propias del ajuste ni cambios arquitectónicos respecto a la base. Las etiquetas incluyen "unsloth", lo que sugiere que el proceso de entrenamiento pudo apoyarse en las herramientas de Unsloth para optimizar memoria y velocidad, aunque no se detalla el procedimiento exacto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (etiqueta conversational).
-- Procesamiento conjunto de imagen y texto (image-text-to-text): el modelo puede recibir imagenes junto con instrucciones en lenguaje natural.
-- Compatibilidad con text-generation-inference (TGI) y transformers.
-- Soporte declarado unicamente para ingles.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés.
+- Procesamiento de entradas imagen-texto (pipeline image-text-to-text), heredado de la base Qwen3.5-9B.
+- Soporte declarado para text-generation-inference y endpoints compatibles.
+- Capacidades de razonamiento y código presumiblemente heredadas de la base, aunque no documentadas en la model card.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: limitadas a inglés según la etiqueta de idioma.
+- Capacidades especiales (thinking mode, audio): no disponible (no documentado).
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes: el modelo puede recibir una imagen y generar una descripcion textual o responder preguntas sobre su contenido, gracias a su pipeline image-text-to-text.
-- Asistentes conversacionales en ingles: adecuado para chatbots de dominio general en ingles, dado su entrenamiento conversacional y su tamano de 9,65 mil millones de parametros.
-- Extraccion de informacion de documentos escaneados: combinando entrada visual y textual, puede transcribir o resumir contenido de capturas y documentos.
-- Prototipado rapido de aplicaciones multimodales: su licencia Apache 2.0 y formato safetensors facilitan la integracion en pipelines de transformers y TGI para pruebas de concepto.
-- Ajuste adicional sobre dominio especifico: al ser un modelo ya ajustado y de tamano medio, sirve como punto de partida para nuevos fine-tunings con Unsloth en hardware asequible.
-- Educacion y experimentacion: util para investigadores que necesiten un modelo multimodal de ~9,65B con licencia permisiva para comparativas o estudios de ajuste fino.
+- Prototipado de asistentes conversacionales en inglés: el modelo puede gestionar diálogos multi-turno y servir como base para experimentos de chatbot, gracias a su tamaño de ~9B y a la compatibilidad con transformers y TGI.
+- Descripción de imágenes en pipelines de accesibilidad: al ser image-text-to-text, puede emplearse para generar descripciones textuales de imágenes en aplicaciones de lectura asistida, siempre que se valide su calidad frente a la base original.
+- Investigación en ajuste fino multimodal: sirve como punto de partida para estudiar cómo el fine-tuning completo en FP16 afecta al comportamiento de un modelo Qwen3.5-9B en tareas específicas.
+- Generación de contenido asistida por imagen: en entornos de marketing o documentación, puede redactar texto a partir de capturas o figuras, integrándose vía API compatible con endpoints.
+- Despliegue en infraestructura propia con TGI: la etiqueta text-generation-inference permite servirlo en clústeres con GPU y exponerlo como servicio interno para pruebas de concepto.
+- Evaluación comparativa de modelos comunitarios: útil para benchmarks internos que comparen ajustes finos sobre Qwen3.5 frente a la base, midiendo degradación o mejora en tareas de texto e imagen.
+- Base para experimentos de cuantización: al publicarse en FP16, puede cuantizarse a GGUF o AWQ con herramientas estándar para reducir requisitos de VRAM en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 19,3 GB solo para los pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB de VRAM para contexto corto.
-- Cuantizacion a 8 bits: aproximadamente 10-11 GB de VRAM; a 4 bits: aproximadamente 5-6 GB (estimaciones teoricas segun el numero de parametros, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16; RTX 3090/4090 o GPUs con 12-16 GB para cuantizacion a 8 o 4 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 en FP16 con contexto moderado, y en GPUs de 12-16 GB con cuantizacion.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM y llama.cpp/Ollama mediante conversion a GGUF (no confirmado por el autor).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16: aproximadamente 19,3 GB solo para pesos (9,65B × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto corto.
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para FP16 con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 con contexto limitado; en GPUs de 16 GB requeriría cuantización (por ejemplo, 8-bit o 4-bit) no publicada por el autor.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), endpoints compatibles; cuantización posterior vía llama.cpp, Ollama o vLLM si se generan pesos compatibles.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Lumi-v2 (toffee4u) | 9,65B | no disponible | image-text-to-text | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B (base) | 9B (aproximado) | no disponible | multimodal | no disponible en la informacion | Hugging Face |
-| unsloth/Qwen3.5-9B | 9B (aproximado) | no disponible | multimodal | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lumi-v2 (toffee4u) | 9,65B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B (base) | ~9B | no disponible | no disponible | Hugging Face |
+| Otros ajustes finos de Qwen3.5-9B | ~9B | no disponible | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: la model card no documenta datos de entrenamiento, proposito del ajuste ni evaluaciones, lo que impide verificar sus capacidades reales.
-- Idioma: solo se declara soporte para ingles; el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no se han publicado evaluaciones de fidelidad.
-- Sesgos: no se documentan analisis de sesgos; al derivar de Qwen3.5, puede heredar sesgos de los datos de preentrenamiento de la base.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base (Qwen3.5-9B) y de unsloth/Qwen3.5-9B.
-- Contexto: se desconoce la longitud maxima de contexto soportada, lo que limita la planificacion de aplicaciones con documentos largos.
-- Madurez: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Produccion: sin benchmarks ni documentacion de robustez, no se recomienda su uso en entornos criticos sin evaluacion previa.
+- Ausencia total de documentación sobre el dataset de entrenamiento, lo que impide evaluar sesgos introducidos por el ajuste.
+- Riesgo de alucinación inherente a los modelos de ~9B, no cuantificado por el autor.
+- Soporte limitado al inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Longitud de contexto no documentada; debe verificarse experimentalmente antes de usarla en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Solo 97 descargas y 1 like en el momento de la ficha, lo que indica escasa validación por parte de la comunidad.
+- Al ser un ajuste fino completo sin evaluación publicada, puede haber degradado capacidades de la base (por ejemplo, razonamiento o código) sin que se documente.
+- No se especifican restricciones de uso adicionales más allá de la licencia Apache 2.0.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/toffee4u/Lumi-v2
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-9B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
+- Unsloth (herramienta citada en tags): https://github.com/unslothai/unsloth

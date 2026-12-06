@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "lichess.org • Free Online Chess",
-      "url": "https://lichess.org/",
-      "snippet": "Lichess is a free (really), libre, no-ads, open source chess server. About Lichess..."
-    },
-    {
-      "title": "Sign in • lichess.org",
-      "url": "https://lichess.org/login",
-      "snippet": "Puzzles Puzzle Themes Puzzle Dashboard Puzzle Streak Puzzle Storm Puzzle Racer ... Chess basics Practice Coordinates Study …"
-    },
-    {
-      "title": "Learn chess by playing - lichess.org",
-      "url": "https://lichess.org/learn",
-      "snippet": "You don't know much about chess? Excellent! Let's have fun and learn to play chess!"
-    },
-    {
-      "title": "Li – Jouez aux échecs en ligne contre l’IA - Chess.com",
-      "url": "https://www.chess.com/fr/play/computer/Li-Bot",
-      "snippet": "Jouez une partie amicale contre Li. Découvrez une façon originale et passionnante de jouer aux échecs. Pouvez-vous gagner face …"
-    },
-    {
-      "title": "I switched to Lichess for 7 days, Here is what I found",
-      "url": "https://www.chess.com/blog/TheUnseenNajdorf/i-switched-to-lichess-for-7-days-here-is-what-i-found",
-      "snippet": "Nov 2, 2024 · Chess.com might be a little stronger than Lichess, but in my opinion that Lichess is admirably better than Lichess, but …"
-    }
-  ]
+  "sources": []
 }

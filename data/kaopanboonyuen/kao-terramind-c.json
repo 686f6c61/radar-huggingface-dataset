@@ -55,6 +55,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "mIoU (%)",
+      "value": 41.13
+    },
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Overall Accuracy (%)",
+      "value": 78.9
+    },
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro F1 (%)",
+      "value": 52.8
+    },
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro Precision (%)",
+      "value": 50.6
+    },
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "GISTDA Thailand",
+      "metric": "Macro Recall (%)",
+      "value": 56.44
+    }
+  ],
   "sources": []
 }

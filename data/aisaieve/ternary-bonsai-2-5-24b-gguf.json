@@ -5,7 +5,7 @@
   "author": "Aisaieve",
   "url": "https://huggingface.co/Aisaieve/Ternary-Bonsai-2.5-24B-GGUF",
   "created_at": "2026-12-01T05:44:35.000Z",
-  "updated_at": "2026-12-04T07:12:58.000Z",
+  "updated_at": "2026-12-05T02:48:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 7374,
+  "downloads_30d": 7993,
   "trending_score": 0,
   "parameters": 23851848896,
   "parameters_human": "23.85B",

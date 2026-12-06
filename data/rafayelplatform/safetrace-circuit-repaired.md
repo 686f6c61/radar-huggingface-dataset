@@ -2,87 +2,96 @@
 
 ## Resumen
 
-safetrace-circuit-repaired es un modelo publicado por el usuario rafayelplatform en Hugging Face, con fecha de creacion del 10 de noviembre de 2026 y actualizacion del 12 de noviembre de 2026. El modelo cuenta con 3.349.227.520 parametros totales segun el recuento real de los pesos en formato safetensors, lo que lo situa en la categoria de modelos de aproximadamente 3.300 millones de parametros. La etiqueta de arquitectura declarada es `cohere2`, lo que indica que se basa en la familia de arquitecturas Cohere2 (Command R/R+), aunque no se dispone de documentacion oficial que detalle la configuracion exacta de capas, atencion o contexto.
+safetrace-circuit-repaired es un modelo derivado de CohereLabs/tiny-aya-global, publicado por el usuario rafayelplatform en el contexto del lexsi-hackathon. No se trata de un modelo entrenado desde cero, sino de una intervencion experimental sobre un modelo previo denominado safetrace-drifted-v2, consistente en una reparacion guiada por circuitos (circuit-guided ReSta) aplicada a un subconjunto de tensores identificados como criticos. El objetivo declarado era restaurar la conducta de rechazo (refusal) del modelo base tras un proceso de deriva (drift).
 
-El nombre del repositorio, que incluye el termino "circuit-repaired", sugiere un proceso de reparacion o intervencion sobre los circuitos internos del modelo, probablemente mediante tecnicas de edicion de pesos, pruning o correccion de componentes especificos. No obstante, no se ha publicado informacion tecnica que confirme la metodologia empleada, los datos de entrenamiento ni el proposito concreto de dicha reparacion. El tamano del repositorio es de 20.1 GB, coherente con pesos en precision completa o mixta para un modelo de 3.300 millones de parametros.
+El resultado es un resultado nulo: la reparacion no restauro la capacidad de rechazo. El autor documenta que tanto la reparacion global (252 tensores) como la reparacion restringida al circuito (119 tensores) obtienen una metrica de refusal de 0,00, identica a la del modelo derivado de partida. El propio autor atribuye el fallo a que la direccion de reparacion es ortogonal a la deriva.
 
-La relevancia actual del modelo es limitada dado su bajo numero de descargas (34) y la ausencia de likes, pipeline declarado, licencia e idiomas soportados. Se trata de un artefacto de investigacion o experimento personal mas que de un modelo listo para produccion, y su evaluacion requiere precaucion por la falta de documentacion y de resultados de benchmarks publicados.
+Por tanto, esta ficha describe un artefacto de investigacion con valor metodologico (documentacion de un experimento reproducible de edicion de circuitos) mas que un modelo listo para uso en produccion. El modelo cuenta con 3.349.227.520 parametros en formato safetensors y una licencia CC BY-NC 4.0, lo que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | cohere2 (etiqueta declarada; configuracion no disponible) |
-| Parametros totales | 3.349.227.520 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Cohere2 (heredada de CohereLabs/tiny-aya-global) |
+| Parametros totales | 3.349.227.520 (3,35 mil millones) |
+| Parametros activos | no disponible (no se documenta como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF, AWQ, GPTQ, etc.) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | en (ingles, segun el campo language de la model card) |
+| Licencia | cc-by-nc-4.0 (CC BY-NC 4.0, no comercial) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion disponible sobre la arquitectura es la etiqueta `cohere2`, que remite a la familia de transformers decoder-only desarrollada por Cohere para sus modelos Command R. No se ha publicado la configuracion concreta del modelo: numero de capas, dimensiones ocultas, numero de cabezas de atencion, tipo de atencion (completa, sliding window o hibrida), funcion de activacion ni tamano de vocabulario. Tampoco se detalla si incorpora componentes tipo RoPE, normalizacion RMSNorm o mecanismos de atencion con sesgo.
+La arquitectura corresponde a la del modelo base CohereLabs/tiny-aya-global, etiquetada como cohere2. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion del dataset de preentrenamiento original. El modelo no se ha entrenado desde cero: es el resultado de una edicion de pesos sobre safetrace-drifted-v2.
 
-No hay informacion sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, proporciones de codigo, matematicas o multilingue, ni sobre fases de alineacion como RLHF, DPO o SFT. El termino "circuit-repaired" en el nombre sugiere una intervencion post-entrenamiento sobre los circuitos del modelo (posiblemente edicion de pesos o correccion de componentes), pero no se documenta la tecnica, el alcance ni los objetivos de dicha reparacion. Tampoco se indica si el modelo parte de un checkpoint base de Cohere o de un modelo derivado.
+La innovacion tecnica del artefacto es el metodo de reparacion: se identifico un circuito compuesto por 154 cabezas de atencion y 13 MLP, y se aplico ReSta (una tecnica de reparacion de pesos) enmascarada a los tensores de ese circuito, con un factor alpha de 0,20, parcheando 119 tensores frente a los 252 de la variante global. El experimento compara tres condiciones (modelo derivado M1, reparacion global M2_GlobalReSta y reparacion de circuito M2_CircuitRepaired) y concluye que ninguna restaura el rechazo, porque la direccion de reparacion resulta ortogonal a la direccion de la deriva. No se documentan fases de RLHF, DPO ni datos de entrenamiento adicionales.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: al ser un transformer decoder-only, se espera capacidad basica de generacion, aunque no hay evaluacion publicada que lo confirme.
-- Razonamiento y conocimiento general: no disponible; no se han publicado resultados que permitan afirmar el nivel de competencia.
-- Generacion de codigo y matematicas: no disponible; sin benchmarks ni documentacion.
-- Tool calling / function calling: no disponible; no se documenta soporte.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto en ingles, heredada del modelo base tiny-aya-global.
+- Razonamiento y respuesta a instrucciones propias del modelo base (no verificadas en este artefacto).
+- Capacidad de rechazo: no operativa. La metrica de refusal es 0,00, igual que en el modelo derivado.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: la model card solo declara ingles; no se confirman otras lenguas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre edicion de circuitos en modelos: el nombre "circuit-repaired" sugiere que el modelo puede servir como objeto de estudio para analizar el efecto de intervenciones sobre pesos en un transformer de 3.300 millones de parametros, comparando su comportamiento con el checkpoint de origen si este estuviera disponible.
-- Experimentacion academica con arquitecturas Cohere2: util para investigadores que quieran estudiar el comportamiento de la familia Cohere2 en un tamano reducido, siempre que se validen primero sus capacidades reales.
-- Pruebas de inferencia local en hardware de gama alta consumer: con 3.300 millones de parametros, el modelo puede cargarse en GPUs con suficiente VRAM para experimentar con generacion de texto, aunque sin garantias de calidad.
-- Base para fine-tuning especifico: dado su tamano moderado, podria servir como punto de partida para ajuste fino en dominios concretos, previa verificacion de la licencia (no disponible) y de la calidad del checkpoint.
-- Evaluacion de robustez y sesgos: util como caso de estudio para medir como una "reparacion" de circuitos afecta a sesgos, alucinaciones o coherencia, comparandolo con modelos base de tamano similar.
-- Docencia y demostraciones: para ilustrar el ciclo de vida de artefactos en Hugging Face con documentacion incompleta y la necesidad de validacion antes de su uso.
+- Investigacion en interpretabilidad mecanicista: sirve como caso documentado de edicion de circuitos y de resultado nulo reproducible, util para estudiar por que las reparaciones de pesos pueden ser ortogonales a la direccion de una deriva conductual.
+- Reproduccion de experimentos de safety editing: el artefacto permite replicar el pipeline ReSta con enmascaramiento por circuito sobre un modelo de 3,35 mil millones de parametros en una unica GPU.
+- Docencia sobre alineamiento y refusal: permite ilustrar empiricamente que restaurar la conducta de rechazo no se reduce a parchear un conjunto de tensores, ni siquiera los de un circuito identificado.
+- Base para comparativas de metodos de reparacion: al existir las variantes global y de circuito, se puede usar como linea base en estudios que comparen tecnicas de edicion de pesos.
+- Analisis de metodologia de evaluacion: el modelo y su submission.md asociado sirven para revisar como se mide la metrica de refusal y que sesgos introduce una metrica binaria.
+- Prototipado interno no comercial: dado que la licencia es no comercial, solo cabe emplearlo en entornos de investigacion o evaluacion sin explotacion comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la de refusal:
+
+| Modelo | Tensores parcheados | Refusal (M2) |
+|---|---|---|
+| M1 (drifted_v2) | — | 0,00 |
+| M2_GlobalReSta | 252 | 0,00 |
+| M2_CircuitRepaired | 119 | 0,00 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 6,7 GB solo para pesos (3.349 millones de parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda al menos 10-12 GB de VRAM para contexto moderado.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 3,4 GB para pesos; en 4 bits, alrededor de 1,7 GB para pesos, mas overhead.
-- GPU recomendadas: NVIDIA A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para FP16 sin problemas; RTX 3090 (24 GB) y RTX 4080 (16 GB) tambien son viables.
-- Cabe en GPU consumer: si, en tarjetas con 12 GB o mas en FP16 y en tarjetas con 6-8 GB si se cuantiza a 8 o 4 bits, siempre que existan pesos cuantizados (no documentados).
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama requeririan conversion a los formatos correspondientes; solo safetensors esta publicado, por lo que el despliegue directo seria con transformers o vLLM cargando el checkpoint original.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 6,7 GB solo para pesos (3,35 mil millones de parametros), mas overhead de activaciones y cache KV; en la practica, del orden de 8-10 GB.
+- En cuantizacion de 8 bits: unos 3,4 GB de pesos; en 4 bits: unos 1,7 GB, aunque no se publican variantes GGUF oficiales y habria que generarlas.
+- GPU recomendadas: una RTX 4090 (24 GB) o RTX 3090 (24 GB) cubren la inferencia en fp16 con holgura; una RTX 4060 Ti de 16 GB tambien es suficiente. Para despliegue en servidor, A100 o H100 son sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en modelos con 12 GB o mas en fp16, y en 8 GB con cuantizacion.
+- Opciones de despliegue: transformers (formato safetensors nativo), vLLM y TGI para servir; llama.cpp u Ollama requeririan conversion a GGUF, no publicada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Refusal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| safetrace-circuit-repaired | 3.349 M | no disponible | no disponible | Hugging Face (34 descargas) | Arquitectura cohere2 declarada; sin benchmarks |
-| Qwen2.5-3B | 3.090 M | 32.768 tokens (128K en variantes) | Apache 2.0 (mayoria de variantes) | Hugging Face, ampliamente distribuido | Benchmark publico y ecosistema amplio |
-| Llama 3.2 3B | 3.210 M | 128.000 tokens | Llama 3.2 Community License | Hugging Face, Meta | Multilingue oficial, tool calling documentado |
-| Phi-3.5-mini | 3.800 M | 128.000 tokens | MIT | Hugging Face, Microsoft | Enfoque en razonamiento y codigo |
+| safetrace-circuit-repaired | 3,35 mil millones | no disponible | 0,00 | CC BY-NC 4.0 | Hugging Face (92 descargas) |
+| CohereLabs/tiny-aya-global (base) | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| safetrace-drifted-v2 (entrada) | no disponible | no disponible | 0,00 | no disponible en la informacion | no disponible en la informacion |
+| M2_GlobalReSta (variante) | no disponible | no disponible | 0,00 | no disponible en la informacion | no disponible en la informacion |
 
-La comparacion es orientativa: para safetrace-circuit-repaired no se dispone de contexto, licencia ni benchmarks, por lo que la comparacion se limita al tamano de parametros.
+La comparativa con alternativas de la misma categoria (modelos de ~3 mil millones de parametros) no puede completarse con rigor porque la informacion proporcionada no incluye datos de contexto, benchmarks ni licencias de los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card con arquitectura detallada, datos de entrenamiento ni proposito, lo que impide evaluar su idoneidad para cualquier tarea.
-- Licencia no disponible: no puede asumirse uso comercial; debe contactarse con el autor o verificarse en el repositorio antes de cualquier despliegue productivo.
-- Idiomas no declarados: se desconoce si el modelo esta entrenado o alineado para castellano u otros idiomas.
-- Riesgo elevado de alucinacion y comportamiento impredecible: al tratarse de un checkpoint con posible edicion de circuitos ("repaired") sin validacion publicada, su coherencia y factualidad no estan garantizadas.
-- Sesgos desconocidos: sin informacion sobre el corpus de entrenamiento ni sobre procesos de alineacion, no es posible caracterizar sesgos.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Bajo numero de descargas (34) y cero likes: no hay evidencia de uso comunitario ni de validacion por terceros.
-- Fecha de creacion futura (2026): conviene verificar la autenticidad y procedencia del repositorio antes de confiar en el.
-- No apto para produccion sin una evaluacion exhaustiva previa, incluida la verificacion de la licencia y de la calidad del checkpoint frente a un modelo base conocido.
+- Resultado nulo declarado por el autor: la reparacion no restaura la conducta de rechazo (refusal = 0,00). No debe asumirse ningun comportamiento de seguridad alineado.
+- El autor indica que la direccion de reparacion es ortogonal a la deriva, por lo que el metodo aplicado no corrige el problema que pretendia resolver.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion adicional del titular.
+- Idiomas: solo se declara ingles; no hay evidencia de soporte multilingue en este artefacto.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un modelo pequeno y derivado de un proceso de deriva, cabe esperar degradacion respecto al base.
+- Sesgos conocidos: no documentados, pero heredables del modelo base y potencialmente amplificados por la edicion de pesos.
+- Longitud de contexto y comportamiento con prompts largos: no disponibles.
+- Artefacto de hackathon con 0 likes y 92 descargas: sin validacion externa ni mantenimiento garantizado.
+- No se publican variantes cuantizadas ni pipelines de inferencia oficiales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rafayelplatform/safetrace-circuit-repaired
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/rafayelplatform/safetrace-circuit-repaired
+- Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
+- Repositorio de dataset con submission.md: no disponible (la model card lo menciona sin enlace directo)
+- Paper de ReSta: no disponible en la informacion proporcionada
+- Blog o demo del lexsi-hackathon: no disponible en la informacion proporcionada

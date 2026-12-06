@@ -58,16 +58,5 @@
       "value": 77.64
     }
   ],
-  "sources": [
-    {
-      "title": "Google Docs",
-      "url": "https://docs.google.com/",
-      "snippet": "Create and edit web-based documents, spreadsheets, and presentations. Store documents online and access them from any computer."
-    },
-    {
-      "title": "Google Docs : connexion",
-      "url": "https://docs.google.com/document/create?hl=fr",
-      "snippet": "Accédez à Google Docs avec un compte Google personnel ou un compte Google Workspace (à usage professionnel)."
-    }
-  ]
+  "sources": []
 }

@@ -2,94 +2,85 @@
 
 ## Resumen
 
-RoboDemo-Refreward es un scorer neuronal de 7.359.877 parámetros desarrollado por el usuario mxk1998 en el contexto del proyecto RoboDemo (anonimizado, manuscrito en revisión). No es un modelo generativo: es un módulo de ranking que, dada una observación RGB inicial y una instrucción en lenguaje natural, puntúa episodios de vídeo de robots candidatos combinando evidencia semántica, visual y procedimental, y selecciona el vídeo de referencia que guiará a la política de acción.
+RoboDemo Refreward es un modelo de puntuación (scorer) para recuperación de vídeos de robots, desarrollado por Xiangkai Ma, Zhihao Yuan y colaboradores en el marco del proyecto RoboDemo. No es un modelo generativo de lenguaje: su función es ordenar vídeos de demostraciones robóticas a partir de una imagen RGB inicial y una instrucción en lenguaje natural, combinando evidencia semántica, visual y procedimental. Se publica como componente auxiliar del pipeline RoboDemo, orientado a manipulación de largo horizonte.
 
-Resuelve un problema concreto dentro de los pipelines de imitación robótica: la recuperación de demostraciones relevantes a partir de un banco de vídeos heterogéneo (IG-10K-Dataset). El scorer consume características precalculadas por dos encoders congelados externos (Qwen3-VL-Embedding-2B para la parte semántica y DINOv3 ViT-H+ con dimensión 1280 para la visual) y devuelve una puntuación por candidato; el episodio con mayor puntuación se elige como referencia, con el ID de episodio como desempate.
+El modelo es extremadamente compacto: 7.359.877 parámetros en formato safetensors, con pesos seleccionados en el paso 6.000 de entrenamiento. Se distribuye con licencia MIT y está etiquetado para la librería PyTorch con pipeline de robótica. Su relevancia actual radica en que resuelve el problema de seleccionar la demostración de referencia adecuada entre un corpus de episodios, una tarea previa habitual en el entrenamiento de políticas por imitación y en la evaluación de sistemas robóticos.
 
-Es relevante porque ejemplifica el patrón de "scorer ligero sobre encoders congelados" en robótica: el checkpoint publicado pesa solo 29,4 MB, se ejecuta en CPU para inferencia mínima y se integra con la política RoboDemo-c15-wo. La versión publicada corresponde al paso 6.000 de entrenamiento y usa las 15.093 condiciones de anotación retenidas.
+La versión publicada es v0.1-evaluation (20 de noviembre de 2026) y se describe explícitamente como un espejo de compatibilidad: el scorer, la configuración y el ejemplo de uso están integrados en el repositorio GitHub de RoboDemo, por lo que no requiere descarga separada desde Hugging Face. El código de entrenamiento no está incluido y se anuncia para una release posterior.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (scorer de ranking sobre características de encoders congelados; clase `RefRewardRevision` con `balanced=True`, `joint_prior=True`, `dino_dim=1280`) |
-| Parámetros totales | 7.359.877 |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (scorer de recuperación de vídeo; detalles en docs/retrieval.md del repo GitHub) |
+| Parametros totales | 7.359.877 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (checkpoint publicado en safetensors, presumiblemente fp32/fp16; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (29,4 MB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | MIT (anotaciones asociadas bajo Apache 2.0) |
+| Formato de pesos | safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un scorer de revisión (`RefRewardRevision`) que opera sobre características ya extraídas por dos encoders congelados: Qwen3-VL-Embedding-2B (embeddings semánticos multimodales) y DINOv3 ViT-H+ preentrenado en LVD-1689M con dimensión de salida 1280 (características visuales). El scorer combina estas señales con un prior conjunto (`joint_prior=True`) y un esquema balanceado (`balanced=True`) para producir una puntuación escalar por episodio candidato. La entrada de consulta es únicamente la observación inicial y la instrucción; los vídeos candidatos aportan el proceso completo, lo que permite evaluar la evidencia procedimental del candidato frente al estado inicial de la consulta.
+La información disponible no detalla la arquitectura interna más allá de que se trata de un scorer que combina tres tipos de evidencia: semántica (instrucción), visual (RGB inicial) y procedimental (progreso de ejecución del vídeo). El modelo rankea vídeos de robots y se apoya en codificadores congelados obtenidos de sus proyectos originales; las cachés de características de gran tamaño se reconstruyen en lugar de redistribuirse. Los pesos publicados corresponden al paso 6.000 de entrenamiento.
 
-El checkpoint publicado corresponde al paso 6.000 de entrenamiento y se entrenó sobre las 15.093 condiciones de anotación retenidas del conjunto RoboDemo-Retrieval. Las etiquetas de partición originales se conservan como procedencia, no como una nueva evaluación held-out. No se documentan en la información disponible el número de tokens, la composición exacta del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un scorer de ranking). Los puntos de entrada de entrenamiento están planificados para una próxima release; esta publicación incluye solo el scorer y el `config.json` con dimensiones e identidades de los encoders.
+El paper asociado (arXiv:2611.32256, "RoboDemo: Reconciling Demonstration Intent and Execution Progress for Long-Horizon Manipulation") sugiere que el entrenamiento busca conciliar la intención de la demostración con el progreso real de ejecución, un problema clave en tareas de manipulación de largo horizonte donde el vídeo completo puede contener segmentos irrelevantes. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; el código de entrenamiento aún no se ha publicado.
 
 ## Capacidades
 
-- Ranking de episodios de vídeo de robots mediante evidencia semántica, visual y procedimental combinada.
-- Selección de referencia a partir de una observación RGB inicial y una instrucción en lenguaje natural.
-- Desempate determinista por ID de episodio cuando hay empate en la puntuación máxima.
-- Integración con la política de acción RoboDemo-c15-wo para generar acciones a partir del vídeo seleccionado.
-- Ejecución en CPU para el ejemplo mínimo (con extracción de características lenta) o en GPU mediante `CUDA_VISIBLE_DEVICES` y `--device cuda:0`.
-- Carga estricta verificada con entradas sintéticas en CPU (`strict=True`).
-- No soporta generación de texto, tool calling, agentes, visión directa ni otras capacidades generativas: depende de encoders externos para producir las características.
+- Recuperación y ranking de vídeos de demostraciones robóticas a partir de una imagen RGB inicial y una instrucción en lenguaje natural.
+- Fusión de evidencia semántica, visual y procedimental para puntuar episodios.
+- Selección de la demostración de referencia más adecuada dentro de un corpus de episodios (en el ejemplo publicado selecciona el episodio 3836 con puntuaciones idénticas en CPU nativa y dentro de la imagen publicada).
+- Ejecución en CPU: el ejemplo de medios reales funciona sin GPU.
+- Soporte de cachés de características reanudables para acelerar la reconstrucción de features.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Recuperación de demostraciones para imitación robótica: dado un estado inicial y una instrucción, el scorer ordena episodios del banco IG-10K-Dataset y selecciona el vídeo de referencia que alimenta a RoboDemo-c15-wo para producir acciones; es adecuado porque separa la selección de referencia (barata, 29,4 MB) de la política de acción.
-- Evaluación de pipelines de retrieval en robótica: el ejemplo mínimo `examples/retrieve_reference.py` rankea tres candidatos reales (IDs 3836, 3815, 3820 para la consulta 3806) y escribe IDs, instrucciones y puntuaciones en `outputs/minimal-retrieval.json`, útil para verificar la interfaz antes de escalar al pool completo del benchmark.
-- Reutilización de selecciones publicadas: la evaluación C15-wo publicada puede reutilizar las selecciones registradas sin volver a ejecutar el scorer, lo que permite reproducir resultados sin coste de cómputo de encoders.
-- Búsqueda de referencias en bancos de vídeo a gran escala: al operar sobre cachés de embeddings precalculados, el scorer puede puntuar grandes pools de candidatos con un coste de inferencia mínimo una vez construidas las cachés.
-- Prototipado en máquinas sin GPU: el scorer se ejecuta en CPU para el ejemplo mínimo, lo que facilita pruebas de integración en entornos de desarrollo sin acelerador.
-- Investigación en selección de demostraciones: sirve como línea base reproducible (MIT, checkpoint fijo en paso 6.000) para comparar estrategias de ranking semántico-visual-procedimental en robótica.
+- Selección de demostraciones para imitación: dado un corpus de episodios y una instrucción de tarea, el scorer ordena los vídeos y permite escoger la referencia más alineada con la intención, reduciendo el ruido en el entrenamiento de políticas.
+- Evaluación de políticas robóticas: comparar la ejecución de un agente con la demostración de referencia recuperada para medir la fidelidad procedimental del comportamiento.
+- Curación de datasets de robótica: filtrar episodios mal etiquetados o con progreso de ejecución incoherente respecto a la instrucción declarada.
+- Búsqueda semántica en archivos de vídeo de robots: localizar episodios relevantes en repositorios grandes usando la instrucción como consulta y el RGB inicial como ancla visual.
+- Preprocesado en pipelines de manipulación de largo horizonte: identificar el segmento o episodio que mejor representa la intención antes de alimentar un modelo de política.
+- Despliegue ligero en entornos con recursos limitados: con 7,36 M de parámetros y ejecución en CPU, puede integrarse en herramientas de anotación o scripts de validación sin infraestructura GPU.
+- Reproducibilidad de experimentos: al fijar el scorer y la configuración en el repo GitHub, permite replicar la selección de referencias en estudios comparativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación C15-wo cuyas selecciones pueden reutilizarse sin reejecutar el scorer, pero no se incluyen métricas numéricas en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta la verificación del ejemplo de medios reales en CPU: selección del episodio 3836 con puntuaciones idénticas entre ejecución nativa y dentro de la imagen publicada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el scorer: mínima; el checkpoint pesa 29,4 MB y 7,36 M de parámetros caben holgadamente en cualquier GPU consumer y en CPU.
-- El coste real de cómputo está en los encoders congelados externos: Qwen3-VL-Embedding-2B (≈2.000 M de parámetros) y DINOv3 ViT-H+ (ViT-H, del orden de 600 M de parámetros), que dominan los requisitos de memoria y latencia.
-- GPU recomendadas: no especificadas en la información disponible; para los encoders se requiere una GPU con memoria suficiente para un modelo de 2B más el ViT-H (una RTX 4090 de 24 GB es un punto de partida razonable, aunque no está confirmado por el autor).
-- Cabe en GPU consumer para el scorer; la extracción de características en CPU es posible pero lenta según la propia model card.
-- Opciones de despliegue: script de ejemplo del repositorio (`examples/retrieve_reference.py`) con `safetensors.torch.load_file`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un scorer de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; con 7,36 M de parámetros el modelo es del orden de decenas de MB en precisión completa, pero no se confirma el consumo exacto.
+- GPU recomendadas: no se especifican; el ejemplo oficial funciona en CPU.
+- Compatibilidad con GPU de consumo: previsiblemente sí por tamaño, aunque no está documentado ni validado por el autor.
+- Opciones de despliegue: PyTorch nativo; el ejemplo se ejecuta en CPU y dentro de la imagen publicada. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de scorer).
+- Latencia y throughput: no disponibles. El coste dominante probablemente provenga de la extracción de características con codificadores congelados y de la reconstrucción de cachés, no del scorer en sí.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (scorers de retrieval de vídeo para robótica con esta configuración de encoders). Como referencia de contexto, se listan los componentes externos de los que depende:
-
-| Componente | Rol | Parámetros | Licencia |
-|---|---|---|---|
-| RoboDemo-Refreward | Scorer de ranking | 7.359.877 | MIT |
-| Qwen3-VL-Embedding-2B | Encoder semántico multimodal | ≈2.000 M (no confirmado en la información) | Términos propios de Qwen |
-| DINOv3 ViT-H+ (LVD-1689M) | Encoder visual, dim. 1280 | no disponible | Términos propios de Meta |
-| RoboDemo-c15-wo | Política de acción | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de recuperación de vídeos robóticos ni resultados frente a alternativas. Como referencia de tamaño, el scorer es tres órdenes de magnitud menor que un LLM de 7.000 M de parámetros, pero la comparación no es pertinente porque la tarea es distinta (ranking de vídeo frente a generación de texto).
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo el scorer aprendido; no incluye los encoders congelados ni la política de acción, que deben obtenerse por separado bajo sus propios términos de acceso.
-- El ejemplo mínimo con medios crudos no ha completado una ejecución end-to-end de encoders en esta release; solo se ha verificado la carga estricta con entradas sintéticas en CPU.
-- Las etiquetas de partición originales se conservan como procedencia, no como una evaluación held-out nueva; no debe interpretarse como validación independiente.
-- Las cachés de embeddings grandes se omiten del repositorio; hay que reconstruirlas siguiendo el repositorio de código, lo que añade coste de cómputo no trivial.
-- Los puntos de entrada de entrenamiento no están publicados (planificados para la próxima release), lo que limita la reproducibilidad del entrenamiento.
-- Idioma limitado al inglés en las instrucciones.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un scorer discriminativo, el riesgo principal es un ranking incorrecto que propague una referencia inadecuada a la política de acción.
-- Licencia MIT para el código y el scorer, pero los datos de benchmark y los encoders congelados mantienen sus propias licencias, que pueden restringir el uso comercial del pipeline completo.
-- Autores anonimizados y manuscrito en revisión: la documentación técnica puede cambiar entre releases.
+- Versión etiquetada como v0.1-evaluation: se trata de una release de evaluación, no de un artefacto estable para producción.
+- Solo inglés: las instrucciones en otros idiomas no están soportadas según los metadatos.
+- Código de entrenamiento no publicado: no es posible reproducir el entrenamiento ni auditar el proceso completo.
+- Dependencia de codificadores externos: los pesos de los encoders congelados se obtienen de sus proyectos originales y las cachés grandes se reconstruyen, lo que añade pasos de preparación y posibles incompatibilidades de versión.
+- Espejo de compatibilidad: el autor indica que no es necesario descargar desde Hugging Face; el paquete canónico está en GitHub, lo que puede generar divergencias entre ambas fuentes.
+- Licencias mixtas: el scorer es MIT, pero las anotaciones asociadas se licencian por separado bajo Apache 2.0; conviene revisar ambas antes de uso comercial.
+- Riesgo de sesgo y alucinación: no documentado. Al ser un scorer de ranking, el riesgo principal es una ordenación incorrecta de episodios, no la generación de contenido falso.
+- Sin datos de benchmarks públicos: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Descargas y tracción muy bajas (106 descargas, 0 likes): comunidad reducida y poca validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mxk1998/RoboDemo-Refreward
-- Dataset de anotación: https://huggingface.co/datasets/mxk1998/RoboDemo-Retrieval
-- Entorno de evaluación: https://huggingface.co/mxk1998/RoboDemo-Evaluation
-- Repositorio de código: https://github.com/robodemo-2027/RoboDemo
-- Documentación de arquitectura y ejemplo: https://github.com/robodemo-2027/RoboDemo/blob/main/docs/retrieval.md
+- Paper (arXiv): https://arxiv.org/abs/2611.32256
+- Release notes v0.1-evaluation: https://github.com/robodemo-2027/RoboDemo/releases/tag/v0.1-evaluation
 - Página del proyecto: https://robodemo-2027.github.io/
-- Benchmark Imitator Game: https://imitator-game.github.io/
-- Encoder Qwen3-VL-Embedding-2B: https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B
-- Encoder DINOv3 ViT-H+: https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m
+- Recursos del scorer en GitHub: https://github.com/robodemo-2027/RoboDemo/tree/v0.1-evaluation/resources/refreward
+- Documentación de arquitectura y cachés: https://github.com/robodemo-2027/RoboDemo/blob/v0.1-evaluation/docs/retrieval.md
+- Ejemplo mínimo con medios reales: https://github.com/robodemo-2027/RoboDemo/tree/v0.1-evaluation/examples#2-retrieve-a-robot-reference
+- Anotaciones (Apache 2.0): https://github.com/robodemo-2027/RoboDemo/tree/v0.1-evaluation/resources/refreward/data

@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ngqtrung (Nguyen Quang Trung) - Hugging Face",
-      "url": "https://huggingface.co/ngqtrung/collections",
-      "snippet": "Multi-hop video questions for RLVR, and the 8B model trained on them with Confidence-Gated Exploration."
-    },
-    {
-      "title": "ngqtrung (Nguyen Quang Trung) - Hugging Face",
-      "url": "https://huggingface.co/ngqtrung",
-      "snippet": "ngqtrung 2811 Follow pufanyi's profile picture21world's profile picturewebbrain-one-275194's profile picture 8 followers · 11 following"
-    }
-  ]
+  "sources": []
 }

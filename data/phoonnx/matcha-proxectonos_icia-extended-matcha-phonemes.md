@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`Phoonnx/matcha-proxectonos_icia-extended-matcha-phonemes` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura Matcha-TTS, distribuido en formato ONNX para su uso con la librería [phoonnx](https://github.com/TigreGotico/phoonnx). Lo publica el usuario Phoonnx como un modelo individual extraído del repositorio agregador `Phoonnx/phoonnx-matcha`, en la carpeta `proxectonos__icia-extended-matcha-phonemes`. Se trata, por tanto, de una voz concreta del conjunto de voces empaquetadas para el motor phoonnx, no de un modelo fundacional entrenado desde cero por este autor.
+Matcha-gl_es-icia_extended_phonemes-cotovia es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura Matcha-TTS, desarrollado originalmente por Proxecto Nos y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo esta especializado en la sintesis de voz en gallego (codigo de idioma `gl-ES`) y toma como entrada texto representado en el alfabeto y fonemas de Cotovia, el estandar de fonemizacion empleado por Proxecto Nos.
 
-El modelo resuelve la conversión de texto a audio mediante la familia Matcha, que combina un modelo acústico de flujo continuo (flow-matching) con un vocoder neuronal para generar formas de onda. Su relevancia es práctica: permite a desarrolladores integrar síntesis de voz local, ligera y sin dependencias de servicios en la nube, dentro de pipelines que utilicen phoonnx como backend, con pesos ONNX optimizados para inferencia en CPU o GPU. El identificador de voz expuesto por phoonnx es `proxectonos/icia-extended-matcha-phonemes`.
+El modelo resuelve el problema de la generacion de voz sintetica de calidad para el gallego, un idioma con menor representacion en el ecosistema TTS open source que el castellano o el ingles. Al estar empaquetado en ONNX, puede ejecutarse en entornos de inferencia ligeros sin depender de frameworks de deep learning completos, lo que facilita su integracion en asistentes de voz y aplicaciones de escritorio.
 
-La información pública disponible es muy escasa: la model card es mínima, no declara idiomas, no documenta el dataset de entrenamiento ni ofrece métricas. El tamaño del repositorio es de aproximadamente 0,1 GB, lo que es coherente con un modelo acústico y vocoder de tamaño moderado en formato ONNX. La licencia declarada es GPL-3.0, lo que condiciona su uso en productos comerciales.
+La relevancia actual del modelo radica en su integracion con el ecosistema OVOS (Open Voice OS) mediante el plugin `ovos-tts-plugin-phoonnx`, que permite desplegar voces en gallego en asistentes de voz de codigo abierto. El repositorio ocupa aproximadamente 0,1 GB y esta publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (modelo acústico flow-matching + vocoder neuronal, exportado a ONNX) |
+| Arquitectura | Matcha-TTS (modelo acustico no autorregresivo basado en flow matching) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, sin ventana de contexto de texto declarada) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (el sufijo "icia" sugiere gallego, pero no está confirmado en la card) |
-| Licencia | GPL-3.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | gallego (`gl-ES`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Matcha-TTS, un sistema de síntesis neuronal que modela la distribución acústica mediante flow matching (integración de campos vectoriales sobre un proceso de difusión continuo) y la convierte en audio con un vocoder neuronal. El repositorio empaqueta los componentes necesarios para phoonnx, que ejecuta el modelo acústico y el vocoder en formato ONNX. No se dispone de detalles sobre el vocoder concreto asociado a esta voz ni sobre la configuración de capas, dimensiones o número de pasos de muestreo.
+Matcha-TTS es una arquitectura de sintesis de voz no autorregresiva que combina un encoder de texto, un decoder basado en flow matching y un vocoder neuronal para generar la forma de onda final. El modelo aprende una distribucion de duraciones de fonemas y genera mel-espectrogramas mediante un proceso de integracion de flujo condicionado por el texto, lo que permite una sintesis rapida y de calidad razonable en comparacion con modelos autorregresivos como Tacotron.
 
-No hay información en la documentación disponible sobre el volumen de datos de entrenamiento, la composición del corpus, el uso de técnicas de ajuste fino, RLHF o DPO, ni sobre innovaciones técnicas específicas de esta variante. La model card remite únicamente a la licencia registrada en el repositorio de origen y al identificador de voz, sin describir el proceso de entrenamiento. Cualquier afirmación sobre el dataset o las horas de audio empleadas sería especulativa y, por tanto, se omite.
+El modelo original fue entrenado por Proxecto Nos sobre el corpus Icia-extended, un conjunto de datos de voz en gallego con fonemizacion extendida. La version empaquetada por Phoonnx conserva los pesos del modelo upstream pero los convierte a formato ONNX para su ejecucion con la libreria phoonnx. No se dispone de informacion detallada sobre el numero de horas de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino adicional en la informacion proporcionada.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) mediante el pipeline declarado `text-to-speech`.
-- Generación de audio local con pesos ONNX, apta para inferencia sin servicios externos.
-- Integración nativa con la librería phoonnx mediante el identificador de voz `proxectonos/icia-extended-matcha-phonemes`.
-- Conversión de fonemas a audio (el nombre del modelo hace referencia explícita a "matcha-phonemes"), lo que sugiere entrada basada en fonemas además de texto.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento; se trata de un modelo puramente generativo de audio.
-- Cobertura multilingüe: no disponible.
+- Sintesis de voz en gallego (`gl-ES`) a partir de texto en alfabeto Cotovia.
+- Conversion de texto a fonemas mediante el fonemizador `CotoviaPhonemizer` de la libreria scriptconv.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Integracion con OVOS como plugin TTS (`ovos-tts-plugin-phoonnx`).
+- Ejecucion en Python mediante `TTSModelManager` y la interfaz `voice.synthesize_wav`.
+- No se documentan capacidades de clonacion de voz, control de emocion, tool calling ni razonamiento multi-paso, al tratarse de un modelo puramente de sintesis.
 
 ## Casos de uso
 
-- Lectura de contenido web en local: el modelo puede convertir artículos o textos de interfaz en audio dentro de una aplicación de escritorio o servidor, usando phoonnx como backend ONNX y evitando llamadas a APIs de terceros.
-- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla o sistemas de narración que necesiten una voz local, de baja latencia y desplegable en el propio dispositivo.
-- Generación de audiolibros o podcasts automatizados: procesamiento por lotes de capítulos de texto a audio con un motor ligero (repo de ~0,1 GB) que puede ejecutarse en infraestructura modestа.
-- Asistentes de voz embebidos: uso en dispositivos con recursos limitados donde ONNX Runtime permite inferencia en CPU, reduciendo el consumo energético frente a modelos de mayor tamaño.
-- Pruebas de integración TTS en pipelines de CI: al ser un modelo pequeño y autocontenido, sirve para validar flujos de phoonnx y comprobar la canalización texto-fonemas-audio antes de desplegar voces de mayor calidad.
-- Prototipado de voces para aplicaciones en gallego: si se confirma la naturaleza gallega de la voz "icia", puede emplearse en demos de síntesis para ese idioma dentro de entornos de desarrollo.
+- Asistentes de voz en gallego: el modelo se integra en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo que un asistente de voz de codigo abierto responda en gallego con una voz natural. Es adecuado por su licencia permisiva y su formato ONNX ligero.
+- Lectura de contenido web o documentos: se puede usar para convertir articulos, noticias o documentos en audio para usuarios gallegohablantes, aprovechando la fonemizacion Cotovia para una pronunciacion correcta.
+- Accesibilidad para personas con discapacidad visual: integrado en lectores de pantalla o aplicaciones de sintesis, permite la lectura en voz alta de texto en gallego en entornos de escritorio o moviles.
+- Audiolibros y contenido educativo: generacion de narraciones en gallego para materiales didacticos o libros, con la ventaja de que el modelo es ligero (0,1 GB) y puede ejecutarse en local.
+- Sistemas de anuncios publicos o kioscos interactivos: sintesis de mensajes hablados en gallego en entornos como estaciones, aeropuertos o museos, donde se requiere una voz clara y una licencia que permita uso comercial.
+- Prototipado de interfaces conversacionales: desarrolladores que necesiten una voz en gallego para pruebas de concepto o demos pueden desplegar el modelo rapidamente con phoonnx sin depender de servicios en la nube.
+- Integracion en pipelines de CI/CD para pruebas de audio: al ser un modelo ONNX pequeno, se puede incluir en pruebas automatizadas que verifiquen la generacion de audio en gallego en aplicaciones multilingues.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con un repositorio de ~0,1 GB en ONNX, el modelo acústico y el vocoder caben holgadamente en GPUs de consumo; se estima un uso de memoria en el rango de cientos de MB a ~1 GB, pero no hay cifras oficiales.
-- GPU recomendadas: no documentadas. Por tamaño, cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) puede ejecutarlo; en muchos casos la inferencia en CPU con ONNX Runtime es suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM; también en CPU.
-- Opciones de despliegue: phoonnx (backend principal), ONNX Runtime; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no son adecuados para este tipo de modelo TTS.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision, pero al tratarse de un modelo ONNX de aproximadamente 0,1 GB, la huella de memoria es muy reducida (del orden de cientos de MB incluyendo el vocoder).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo puede ejecutarse en GPUs de gama baja o incluso en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1050 o superior) e incluso en Raspberry Pi o dispositivos embebidos con CPU.
+- Opciones de despliegue: phoonnx (Python y OVOS), ONNX Runtime. No se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto/entrada |
 |---|---|---|---|---|---|
-| matcha-proxectonos_icia-extended-matcha-phonemes | no disponible | no disponible | no disponible | GPL-3.0 | Hugging Face (Phoonnx) |
-| Piper TTS (voces ONNX) | no disponible | no disponible | no disponible | MIT (mayoritariamente) | Hugging Face / GitHub |
-| Coqui TTS (modelos VITS) | no disponible | no disponible | no disponible | MPL-2.0 / otras | Hugging Face / GitHub |
-| Kokoro TTS | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| matcha-gl_es-icia_extended_phonemes-cotovia (este modelo) | Matcha-TTS | Gallego | ONNX | Apache 2.0 | Texto en alfabeto Cotovia |
+| proxectonos/Nos_TTS-icia-extended-matcha-phonemes | Matcha-TTS | Gallego | no disponible | Apache 2.0 | Texto en alfabeto Cotovia |
+| Otros modelos Matcha-TTS de la coleccion Phoonnx | Matcha-TTS | Multiples idiomas | ONNX | Variable | Texto segun fonemizador |
 
-La comparación se limita a la categoría (TTS ligero en ONNX); no hay datos de parámetros ni benchmarks para este modelo concreto, por lo que no es posible establecer una comparación cuantitativa fiable.
+La comparativa detallada con alternativas de otros desarrolladores no esta disponible en la informacion proporcionada. El modelo upstream de Proxecto Nos es la referencia directa, del cual este es un empaquetado ONNX.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: la model card no documenta idioma, dataset, vocoder ni métricas, lo que dificulta evaluar su calidad antes de integrarlo.
-- Licencia GPL-3.0: el uso comercial en productos distribuidos puede obligar a liberar el código combinado bajo la misma licencia; conviene revisar con asesoría legal antes de producción.
-- Riesgo de alucinación acústica: como todo modelo TTS, puede producir pronunciaciones incorrectas, artefactos o entonación inadecuada en textos fuera del dominio de entrenamiento.
-- Cobertura de idioma incierta: el sufijo "icia" sugiere gallego, pero no está confirmado; usar el modelo con otros idiomas puede degradar gravemente la calidad.
-- Sin datos de sesgos: no se documentan sesgos de género, acento o prosodia.
-- Dependencia de phoonnx: el modelo está empaquetado para esa librería y conserva las rutas del repositorio original, lo que puede complicar su uso con otros frameworks TTS.
-- Sin garantías de mantenimiento: creado y actualizado en la misma fecha, con cero descargas y cero likes, lo que indica ausencia de validación por la comunidad.
+- El modelo solo soporta gallego (`gl-ES`); no es multilingue y no debe esperarse calidad en otros idiomas.
+- La entrada debe estar en alfabeto Cotovia y pasar por el fonemizador `CotoviaPhonemizer`; texto sin normalizar puede producir pronunciaciones incorrectas.
+- No se dispone de informacion sobre sesgos de generacion de voz (por ejemplo, sesgos de genero o de acento regional) en la documentacion proporcionada.
+- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar artefactos o pronunciaciones erroneas en palabras fuera del vocabulario o en nombres propios.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream y del corpus Icia-extended, ya que el empaquetado no altera los terminos del modelo original.
+- El modelo esta empaquetado para phoonnx; su uso fuera de esa libreria requiere cargar manualmente los pesos ONNX y gestionar el front-end de texto.
+- No se documentan limitaciones de longitud de contexto ni de duracion de audio en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/matcha-proxectonos_icia-extended-matcha-phonemes
-- Repositorio agregador de voces: https://huggingface.co/Phoonnx/phoonnx-matcha
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo upstream: https://huggingface.co/proxectonos/Nos_TTS-icia-extended-matcha-phonemes
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Matcha-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad

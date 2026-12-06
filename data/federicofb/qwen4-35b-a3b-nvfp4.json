@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "FedericoFB/Qwen4-35B-A3B-NVFP4",
+  "slug": "federicofb-qwen4-35b-a3b-nvfp4",
+  "author": "FedericoFB",
+  "url": "https://huggingface.co/FedericoFB/Qwen4-35B-A3B-NVFP4",
+  "created_at": "2026-12-05T20:56:31.000Z",
+  "updated_at": "2026-12-05T21:21:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "mtp",
+    "image-text-to-text",
+    "NVFP4",
+    "FP4",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "8-bit",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 64812057624,
+  "storage_human": "64.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Epoch AI Models dataset",
+      "url": "https://epoch.ai/data/all_ai_models.csv",
+      "snippet": "... 4 Neon,\"Language,Multimodal,Vision,Audio,Video\",\"Language modeling ... NVFP4,,5551438.712653738,,thinkingmachines,,,,Yes SWE-2 Flash,Language,\"Language ..."
+    }
+  ]
+}

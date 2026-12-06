@@ -2,47 +2,54 @@
 
 ## Resumen
 
-vits-hf_community_Da-Bob_piper-mikev3 es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, publicado por el usuario Phoonnx en Hugging Face. Se trata de un subconjunto extraido del repositorio agregador `Phoonnx/phoonnx-vits`, concretamente de la carpeta `hf_community__Da-Bob__piper-mikev3`, y esta pensado para su uso con la libreria phoonnx, un runtime de inferencia ONNX orientado a voces Piper.
+vits-hf_community_Da-Bob_piper-mikev3 es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el usuario Da-Bob como piper-mikev3 y reempaquetado por Phoonnx en formato ONNX para su uso con la librería phoonnx. El modelo convierte texto en inglés estadounidense (en-US) en audio, tomando como entrada fonemas espeak en alfabeto IPA en lugar de texto plano, lo que exige un front-end de fonemización previo.
 
-El modelo se distribuye en formato ONNX (etiqueta `onnx`) y ocupa aproximadamente 0,1 GB, lo que lo situa en el rango de voces TTS ligeras aptas para inferencia en CPU. La model card es minima y no aporta informacion sobre el idioma, el dataset de entrenamiento ni las caracteristicas acusticas de la voz, mas alla de la referencia a su origen en la comunidad Piper.
+El modelo resuelve el problema de la síntesis de voz local y ligera: con un tamaño de repositorio de 0,1 GB y pesos ONNX, está pensado para ejecutarse en entornos con recursos limitados, incluyendo navegador mediante phoonnx.js, y para integrarse en asistentes de voz como OVOS a través del plugin ovos-tts-plugin-phoonnx. Es relevante para proyectos que necesitan TTS offline, de baja latencia y con licencia permisiva (Apache 2.0), sin depender de servicios en la nube.
 
-Su relevancia es limitada y practica: sirve como una voz concreta dentro del ecosistema phoonnx/Piper, no como un modelo general. No hay descargas ni interacciones registradas en el momento de la consulta, y la licencia declarada es MIT, aunque la propia model card advierte que las licencias del repositorio origen se aplican por subcarpeta.
+La información disponible no detalla el número de parámetros, la longitud de contexto (no aplica en el mismo sentido que en modelos de lenguaje) ni los datos de entrenamiento. Se trata de un modelo de una sola voz (en-US_mikev3), no de un sistema multilingüe ni multi-hablante según la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech, extremo a extremo) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (segun metadatos; la model card remite a las licencias del repositorio origen por subcarpeta) |
+| Longitud de contexto | no aplica (modelo TTS; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo indica formato ONNX) |
+| Idiomas soportados | en-US (inglés estadounidense) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline | text-to-speech |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz extremo a extremo que combina un codificador de texto, un prior variacional condicionado por alineamiento monotono y un decodificador generativo (tipicamente basado en HiFi-GAN) entrenado con perdidas adversarias. Esta disenada para generar audio de forma directa a partir de texto sin necesidad de un modelo acustico y un vocoder separados.
+El modelo emplea la arquitectura VITS, un sistema end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con aprendizaje adversarial, junto con alineamiento monotónico para mapear fonemas a frames de audio. VITS produce audio de forma directa desde fonemas sin necesidad de un vocoder separado en tiempo de inferencia, lo que reduce la latencia y simplifica el despliegue.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de horas de audio, el idioma de la voz ni el proceso de ajuste. La model card solo indica que el modelo procede de la carpeta `hf_community__Da-Bob__piper-mikev3` del repositorio `Phoonnx/phoonnx-vits` y que conserva las rutas de ficheros de dicho repositorio. No se documentan innovaciones tecnicas adicionales ni procesos de RLHF/DPO, que no aplican a este tipo de modelo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el hablante de origen ni si se aplicaron técnicas de RLHF o ajuste fino adicional. La model card indica que el modelo upstream es Da-Bob/piper-mikev3 y que la entrada son fonemas espeak-ng en IPA; el front-end de normalización y fonemización lo aporta la librería scriptconv (EspeakPhonemizer). El empaquetado en ONNX por parte de Phoonnx es la innovación práctica principal: permite ejecución en Python, en OVOS y en navegador vía phoonnx.js.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech) mediante la arquitectura VITS.
-- Inferencia en formato ONNX, orientada a su ejecucion con la libreria phoonnx.
-- Integracion con el ecosistema Piper de voces TTS ligeras.
-- Generacion de audio de forma local, sin dependencia de servicios en la nube.
-- No se documentan capacidades de clonacion de voz, control de emocion, multilingueismo ni tool calling.
+- Síntesis de voz en inglés estadounidense (en-US) a partir de fonemas espeak en IPA.
+- Generación de audio WAV mediante la API synthesize_wav de phoonnx.
+- Ejecución local en CPU o GPU a través de ONNX Runtime (según el runtime que use phoonnx).
+- Integración con asistentes de voz OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Ejecución en navegador mediante phoonnx.js (demo en tigregotico.pt/demo).
+- Una única voz (en-US_mikev3); no se documenta soporte multi-hablante ni cambio de estilo.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Lectura de texto en aplicaciones de accesibilidad: el modelo puede convertir articulos o interfaces en audio para usuarios con discapacidad visual, al ser un TTS ligero que se ejecuta en local.
-- Asistentes de voz embebidos: su tamano reducido (0,1 GB en ONNX) permite desplegarlo en dispositivos con recursos limitados para respuestas habladas.
-- Generacion de narraciones para contenido audiovisual: util para producir locuciones de forma automatizada en pipelines de video o podcast.
-- Sistemas de anuncios y avisos automatizados: integrable en aplicaciones de megafonia, transporte o industria que requieran mensajes sintetizados.
-- Prototipado de interfaces conversacionales: sirve como voz de prueba en el desarrollo de asistentes antes de optar por voces comerciales.
-- Pruebas de integracion con phoonnx: al ser un modelo del propio ecosistema, es adecuado para validar pipelines de inferencia ONNX y comparar voces del repositorio agregador.
+- Asistentes de voz locales (OVOS): el modelo se selecciona en mycroft.conf con el plugin ovos-tts-plugin-phoonnx y la voz piper_community/Da-Bob/en-US_mikev3, permitiendo respuestas habladas sin conexión a Internet.
+- Síntesis en navegador: mediante phoonnx.js se puede generar voz en el cliente sin enviar texto a un servidor, útil para aplicaciones web de accesibilidad o lectura de contenido.
+- Lectura de notificaciones y alertas en sistemas embebidos: el tamaño de 0,1 GB y el formato ONNX permiten desplegarlo en dispositivos con almacenamiento y cómputo limitados.
+- Generación de audiolibros o podcasts automatizados en inglés: se puede procesar texto por frases y sintetizar cada una a WAV para su posterior concatenación.
+- Pruebas de integración continua de pipelines TTS: al ser un modelo pequeño y con licencia Apache 2.0, sirve como voz de referencia en tests automatizados de sistemas de voz.
+- Prototipado de interfaces conversacionales: permite validar flujos de diálogo con salida de voz real antes de invertir en voces comerciales o modelos mayores.
+- Sistemas de lectura de pantalla offline: integrable en aplicaciones de accesibilidad que requieran síntesis en inglés sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser un modelo ONNX de 0,1 GB, la inferencia puede ejecutarse en CPU sin GPU dedicada.
-- GPU recomendadas: no disponible; no se requiere GPU para su funcionamiento basico.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no hay datos oficiales de rendimiento.
-- Opciones de despliegue: libreria phoonnx (runtime principal); al ser ONNX, podria ejecutarse con ONNX Runtime, aunque no se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI (herramientas no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repo (0,1 GB) es previsible que quepa en GPUs de gama baja, pero no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo, aunque no se documenta oficialmente.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante ovos-tts-plugin-phoonnx, phoonnx.js en navegador; requiere espeak-ng instalado (o el extra phoonnx[espeak] con espyak).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamano | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| vits-hf_community_Da-Bob_piper-mikev3 | VITS | ~0,1 GB | ONNX | MIT (con caveats del origen) | Hugging Face (0 descargas) |
-| Otras voces Piper del repositorio phoonnx-vits | VITS | variable | ONNX | variable por subcarpeta | Hugging Face |
-| Coqui TTS (voces VITS) | VITS | variable | varios | variable (MPL/otros) | Repositorio Coqui |
-| Kokoro TTS | no disponible | no disponible | ONNX/PyTorch | Apache 2.0 | Hugging Face |
+| vits-hf_community_Da-Bob_piper-mikev3 | VITS | en-US | Apache 2.0 | ONNX | Una voz; entrada por fonemas espeak |
+| Da-Bob/piper-mikev3 (upstream) | VITS | en-US | Apache 2.0 | Piper | Modelo original del que deriva este empaquetado |
+| Otros modelos de la colección VITS de Phoonnx | VITS | variable | variable | ONNX | Empaquetados para phoonnx; comparación detallada no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica el idioma de la voz, lo que impide garantizar su adecuacion a un caso de uso concreto sin probarla previamente.
-- No hay informacion sobre sesgos, calidad acustica ni naturalidad de la voz.
-- La licencia declarada es MIT, pero la propia model card advierte que el repositorio origen aplica licencias por subcarpeta y que algunas voces carecen de licencia explicita; conviene revisar el README de la carpeta antes de un uso comercial.
-- El modelo no registra descargas ni interacciones, por lo que no hay validacion de la comunidad sobre su funcionamiento.
-- Al ser un modelo TTS, no soporta razonamiento, codigo ni tool calling; no debe evaluarse con los criterios de un LLM.
-- Riesgo de alucinacion no aplicable en el sentido habitual; en su lugar, puede producir pronunciaciones incorrectas o artefactos acusticos, aunque no se documentan casos concretos.
-- No se garantiza soporte a largo plazo ni mantenimiento del repositorio.
+- Modelo de una sola voz y un solo idioma (en-US); no soporta cambio de hablante ni otros idiomas.
+- La entrada debe ser fonemas espeak en IPA; sin espeak-ng instalado, el fallback espyak puede pronunciar mal algunas palabras, según advierte la model card.
+- No se documentan sesgos concretos, pero al ser una voz entrenada con datos no especificados puede presentar sesgos de pronunciación o prosodia.
+- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí puede producir pronunciaciones incorrectas o artefactos en texto fuera de dominio.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream (Da-Bob/piper-mikev3) antes de producción.
+- No hay información sobre calidad objetiva (MOS) ni sobre robustez ante texto con abreviaturas, números o símbolos; la normalización depende de scriptconv.
+- El repo tiene pocas descargas (107) y ningún like, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_Da-Bob_piper-mikev3
-- Repositorio origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en la model card): https://github.com/michsethowusu/kasanoma
+- Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_Da-Bob_piper-mikev3
+- Modelo upstream: https://huggingface.co/Da-Bob/piper-mikev3
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

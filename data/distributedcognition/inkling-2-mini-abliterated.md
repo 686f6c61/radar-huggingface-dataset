@@ -2,83 +2,88 @@
 
 ## Resumen
 
-Inkling-2-Mini-abliterated es una variante "abliterated" del modelo multimodal Inkling-2-Mini desarrollado por Thinking Machines. La versión abliterated la publica el usuario distributedcognition en Hugging Face y consiste en la eliminación de la dirección de rechazo en el espacio de activaciones del modelo base, una técnica que busca reducir las negativas del modelo ante peticiones que el original rechazaría. El modelo mantiene la arquitectura y capacidades del original: un transformer de tipo mixture-of-experts (MoE) con pipeline image-text-to-text, es decir, capaz de procesar imágenes y texto y generar texto.
+Inkling-2-Mini-abliterated es una variante "abliterated" del modelo multimodal Inkling-2-Mini desarrollado por Thinking Machines. Se trata de un modelo de arquitectura MoE (mixture of experts) con pipeline image-text-to-text, es decir, capaz de procesar entradas que combinan imagen y texto y generar respuestas en lenguaje natural. El modelo base Inkling-2-Mini cuenta con aproximadamente 26.400 millones de parametros totales segun los pesos en safetensors, aunque al ser MoE solo una fraccion de ellos se activa por token, lo que reduce el coste computacional en inferencia.
 
-El modelo cuenta con 26.388.646.440 parámetros totales según los pesos en safetensors, y el repositorio ocupa 20,6 GB, lo que sugiere pesos cuantizados en 8 bits (los tags incluyen nvfp4, mxfp8, modelopt y 8-bit). Está pensado para entornos de investigación y para desarrolladores que necesitan un modelo multimodal con menos restricciones de rechazo, aunque con las advertencias de seguridad y licencia que se detallan más abajo.
+La variante ha sido publicada por el usuario distributedcognition bajo licencia Apache 2.0 y difiere del modelo original en el proceso de abliteration: una tecnica de modificacion de pesos que elimina direcciones de activacion asociadas a rechazos o comportamientos de negativa, de modo que el modelo responde a practicamente cualquier peticion sin filtros de seguridad aprendidos. Esto lo hace relevante para investigadores que estudian alineamiento, seguridad y mecanismos de rechazo en modelos grandes, asi como para casos de uso donde los filtros del modelo base resultan excesivamente restrictivos.
 
-Es relevante ahora porque combina tres tendencias: modelos MoE multimodales de tamaño medio, cuantización agresiva para despliegue en hardware limitado y variantes abliterated que permiten estudiar el comportamiento de rechazo y alineación en modelos abiertos. La licencia es Apache 2.0, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El repositorio ocupa 377,7 GB e incluye pesos en safetensors con cuantizaciones de 8 bits (nvfp4, mxfp8, modelopt) y versiones GGUF, lo que facilita su despliegue en distintos entornos. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. El modelo tiene un volumen de descargas bajo (97) y solo 2 likes en el momento de la consulta, lo que sugiere una publicacion reciente y de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), multimodal image-text-to-text (tag `inkling2_loop`) |
-| Parametros totales | 26.388.646.440 |
+| Arquitectura | MoE multimodal (image-text-to-text), tag `inkling2_loop` |
+| Parametros totales | 26.388.646.440 (~26,4 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos en 8 bits (tags `8-bit`, `nvfp4`, `mxfp8`, `modelopt`); cuantizaciones adicionales no disponibles |
+| Tipos de cuantizacion | 8-bit, nvfp4, mxfp8, modelopt, GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini, del que deriva esta variante, emplea una arquitectura transformer de tipo mixture-of-experts con capacidad multimodal de entrada (imagen y texto) y salida de texto, según el pipeline declarado `image-text-to-text` y el tag de arquitectura `inkling2_loop`. Los pesos publicados están cuantizados en 8 bits mediante NVIDIA ModelOpt, con formatos nvfp4 y mxfp8, lo que explica que 26.388 millones de parámetros ocupen 20,6 GB en el repositorio.
+El modelo se basa en Inkling-2-Mini de Thinking Machines, un transformer con mezcla de expertos (MoE) y capacidad multimodal para entradas de imagen y texto. El tag `inkling2_loop` sugiere un diseno con mecanismos de bucle o iteracion interna, aunque no se dispone de documentacion detallada sobre su funcionamiento exacto en la informacion proporcionada. El modelo incorpora cuantizacion de 8 bits mediante NVIDIA ModelOpt, con variantes nvfp4 y mxfp8, formatos de baja precision orientados a aceleracion en hardware NVIDIA.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO en el modelo base. La variante abliterated aplica una modificación post-entrenamiento sobre las activaciones para eliminar la dirección de rechazo, sin reentrenar los pesos originales. No se han publicado detalles técnicos sobre el procedimiento exacto de abliteración empleado por distributedcognition.
+El proceso de abliteration aplicado por distributedcognition consiste en identificar las direcciones de activacion que median en los comportamientos de rechazo y proyectar los pesos fuera de ellas, eliminando la capacidad del modelo de negarse a responder. Este procedimiento se realiza tipicamente sin reentrenamiento adicional y preserva en gran medida las capacidades originales del modelo base, aunque puede degradar ligeramente su coherencia en tareas sensibles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se detalla si el modelo emplea decodificacion especulativa u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (tag `conversational`).
-- Comprensión de imágenes y texto combinados, con generación de texto a partir de ellos (pipeline image-text-to-text).
-- Razonamiento y respuesta a instrucciones heredados del modelo base Inkling-2-Mini.
-- Comportamiento con menor tasa de rechazo ante peticiones que el modelo original denegaría, por efecto de la abliteración.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües específicas: no disponible.
+- Generacion de texto y razonamiento multimodal: procesa entradas combinadas de imagen y texto y genera respuestas descriptivas, analiticas o conversacionales.
+- Comprension de imagenes: al ser un modelo image-text-to-text, puede describir, analizar y responder preguntas sobre contenido visual.
+- Conversacion multi-turno: etiquetado como conversational, adecuado para dialogos con historial.
+- Respuesta sin filtros de rechazo: la abliteration elimina los comportamientos de negativa del modelo base, permitiendo respuestas a peticiones que el original rechazaria.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se especifican idiomas soportados.
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el modelo permite estudiar cómo cambia la tasa de negativas y la calidad de respuesta al eliminar la dirección de rechazo, comparándolo con el modelo base thinkingmachines/Inkling-2-Mini en el mismo conjunto de prompts.
-- Análisis de documentos con imágenes: al ser image-text-to-text, puede extraer y resumir información de capturas, diagramas o documentos escaneados en flujos de procesamiento por lotes.
-- Asistentes conversacionales sin filtros restrictivos: para prototipos internos donde se necesita que el modelo responda a peticiones creativas o de rol que el original rechazaría, con revisión humana posterior.
-- Evaluación de cuantización: los pesos en 8 bits con nvfp4 y mxfp8 permiten medir la degradación de calidad frente al modelo base en tareas de visión y texto, útil para decidir formatos de despliegue.
-- Generación de descripciones y etiquetado de imágenes a escala: el pipeline image-text-to-text sirve para anotar datasets de imágenes con descripciones en lenguaje natural.
-- Experimentación con arquitecturas MoE multimodales: con 26.388 millones de parámetros totales y pesos en 8 bits, es un banco de pruebas asequible para estudiar enrutamiento de expertos y comportamiento multimodal en hardware de gama alta para consumidores.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la abliteration afecta a los mecanismos de rechazo y a la coherencia general, comparando respuestas con el modelo base para identificar que direcciones de activacion codifican los comportamientos de negativa.
+- Analisis de contenido visual sin restricciones: en entornos de investigacion donde el modelo base rechaza describir ciertas imagenes, esta variante permite obtener descripciones completas para tareas de anotacion o analisis forense.
+- Generacion de descripciones de imagenes para datasets: util para etiquetar grandes colecciones de imagenes en pipelines de datos, donde los filtros del modelo original interrumpirian el proceso.
+- Evaluacion de robustez de sistemas: probar como se comportan pipelines de moderacion y guardrails frente a un modelo que no rechaza peticiones, validando la eficacia de las capas de seguridad externas.
+- Asistencia conversacional con contexto visual: dialogos multi-turno donde el usuario adjunta imagenes y espera respuestas sin que el modelo derive la conversacion por motivos de seguridad.
+- Experimentacion con cuantizacion de 8 bits: las variantes nvfp4 y mxfp8 permiten evaluar el rendimiento de formatos de baja precision en hardware NVIDIA para modelos MoE multimodales de ~26 B de parametros.
+- Fine-tuning sobre comportamiento sin filtros: servir como punto de partida para ajustes posteriores donde se quiera partir de un modelo sin sesgo de rechazo y anadir despues guardrails especificos del dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 20,6 GB en 8 bits, por lo que se necesitan al menos 24 GB de VRAM para cargar el modelo completo con margen para el contexto y las activaciones.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para despliegue en producción; RTX 4090 (24 GB) puede ser suficiente para inferencia con contexto corto.
-- GPU de consumo: cabe en RTX 4090 y en GPUs con 24 GB o más; en GPUs de 16 GB requeriría cuantizaciones adicionales no publicadas en el repositorio.
-- Opciones de despliegue: transformers (librería declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con ~26,4 B de parametros totales, en precision completa (BF16) se requieren aproximadamente 53 GB solo para pesos, mas memoria para KV cache y activaciones. En cuantizacion de 8 bits, el peso ronda los 26-27 GB; las variantes nvfp4 y mxfp8 reducen aun mas el footprint, aunque el tamano efectivo depende de los parametros activos del MoE.
+- GPU recomendadas: para BF16, GPUs con 80 GB (A100, H100) o multi-GPU. Para 8 bits, una A100 40 GB o H100 80 GB resulta comoda; en consumer, una RTX 4090 (24 GB) puede quedarse justa en 8 bits y requeriria cuantizaciones mas agresivas o offloading.
+- Cabe en consumer GPU: posiblemente en RTX 4090 con cuantizacion de 4 bits (no listada en los tags) o GGUF cuantizado; en 8 bits probablemente no quepa en 24 GB sin offloading.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp / Ollama mediante los pesos GGUF incluidos, y potencialmente vLLM o TGI si soportan la arquitectura `inkling2_loop` (no confirmado). El tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-abliterated | 26,4 B (MoE) | no disponible | imagen-texto a texto | Apache 2.0 | gated |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | imagen-texto a texto | no disponible | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-abliterated | ~26,4 B (MoE) | no disponible | imagen-texto | Apache 2.0 | Variante sin filtros de rechazo |
+| Inkling-2-Mini (base) | ~26,4 B (MoE) | no disponible | imagen-texto | Apache 2.0 | Modelo original con alineamiento intacto |
+| Alternativas multimodales MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
-No se dispone de información sobre otros modelos comparables de la misma familia o tamaño en la documentación proporcionada.
+La comparacion directa mas relevante es con su modelo base Inkling-2-Mini: misma arquitectura y parametros, pero con comportamientos de rechazo eliminados. No se dispone de informacion sobre otros modelos comparables de Thinking Machines ni de terceros en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina la dirección de rechazo, lo que reduce las barreras de seguridad del modelo base y aumenta el riesgo de generar contenido dañino, ilegal o sesgado; no debe desplegarse en producción orientada a usuarios sin filtros externos.
-- Riesgo de alucinación inherente a los modelos generativos; la abliteración puede agravar la confianza con la que el modelo presenta información incorrecta.
-- No se han publicado datos sobre sesgos, idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en dominios específicos.
-- El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Aunque la licencia es Apache 2.0, el uso comercial debe verificar las condiciones del modelo base y las obligaciones de atribución.
-- Los pesos están cuantizados en 8 bits; no se garantiza paridad de calidad con el modelo base en precisión completa, y no se ofrecen otras cuantizaciones en el repositorio.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de validación ni reportes de fallos.
+- La abliteration elimina los mecanismos de rechazo, lo que implica que el modelo puede generar contenido danino, ilegal o eticamente cuestionable sin filtros. No es apto para despliegue en produccion orientado al publico sin guardrails externos robustos.
+- Riesgo elevado de alucinacion: no se dispone de datos de evaluacion que confirmen la fidelidad del modelo; la modificacion de pesos puede degradar la coherencia en dominios sensibles.
+- La abliteration puede reducir la calidad general del modelo en tareas que dependian de los comportamientos de rechazo para mantener respuestas prudentes.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para su uso en investigacion.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas distintos del ingles.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo sin filtros conlleva responsabilidad legal y reputacional para el operador.
+- El repositorio es muy grande (377,7 GB) por incluir multiples formatos y cuantizaciones; la descarga y el almacenamiento requieren planificacion.
+- Modelo de nicho con pocas descargas (97) y sin validacion comunitaria extensa: no hay garantia de que los pesos esten correctamente publicados o reproducidos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/distributedcognition/Inkling-2-Mini-abliterated
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Paper de referencia (arxiv:2406.11717): https://arxiv.org/abs/2406.11717

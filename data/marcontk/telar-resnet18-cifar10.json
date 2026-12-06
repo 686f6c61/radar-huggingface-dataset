@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "marcontk/telar-resnet18-cifar10",
+  "slug": "marcontk-telar-resnet18-cifar10",
+  "author": "marcontk",
+  "url": "https://huggingface.co/marcontk/telar-resnet18-cifar10",
+  "created_at": "2026-12-05T23:03:58.000Z",
+  "updated_at": "2026-12-05T23:11:42.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "image-classification",
+    "resnet",
+    "cifar10",
+    "perl",
+    "pdl",
+    "ai-telar",
+    "metal",
+    "dataset:uoft-cs/cifar10",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 44747452,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "CIFAR-10",
+      "metric": "Test accuracy",
+      "value": 0.9254
+    }
+  ],
+  "sources": []
+}

@@ -2,108 +2,97 @@
 
 ## Resumen
 
-Qwen3-4B-High-Level-Critic-SFT-DPO-GGUF es una conversion a formato GGUF, con varias cuantizaciones, del checkpoint `code-critic-model/Qwen3-4B-Critic-SFT-DPO`, un modelo critico de 4.000 millones de parametros desarrollado para supervisar agentes de codigo. No se trata de un modelo que resuelva tareas de programacion, sino de un supervisor de trayectoria: examina lo que un agente ha hecho hasta el momento, detecta errores a nivel de trayectoria y devuelve una guia correctiva breve sin resolver el problema por el agente. La conversion la firma el usuario `flammafex` y deriva del trabajo descrito en el articulo "Steer, Don't Solve: Training Small Critic Models for Large Code Agents" (arXiv:2606.21811).
+Qwen3-4B-High-Level-Critic-SFT-DPO-GGUF es una conversión a formato GGUF del checkpoint `code-critic-model/Qwen3-4B-Critic-SFT-DPO`, un modelo critico de 4.000 millones de parametros desarrollado por los autores del articulo *Steer, Don't Solve: Training Small Critic Models for Large Code Agents* (arXiv:2606.21811). El modelo no resuelve tareas de programacion: supervisa a un agente de codificacion a nivel de trayectoria, detecta errores en el trabajo acumulado del agente y emite correcciones breves. Esta pensado como process reward model para sistemas de agentes LLM.
 
-El checkpoint original parte de `Qwen/Qwen3-4B-Instruct-2507` y se entreno con un pipeline de SFT seguido de DPO sobre pares de criticas generadas por el propio modelo SFT. La contribucion especifica de este repositorio es de inferencia, no de entrenamiento: el prompt de sistema del critico de alto nivel se ha incrustado directamente en la plantilla de chat del GGUF, de modo que un cliente compatible con llama.cpp puede enviar la trayectoria del agente como un mensaje de usuario normal, sin aportar por separado el prompt de supervision.
+La base es `Qwen/Qwen3-4B-Instruct-2507`, con arquitectura transformer densa de Qwen3, 4B parametros y una longitud de contexto nativa de 262.144 tokens. El checkpoint original se entreno con SFT seguido de DPO sobre pares de preferencia de respuestas de critico, y los autores lo describen como el critico de 4B mas fuerte evaluado en su articulo.
 
-Es relevante porque aborda un problema practico de los sistemas agénticos: los modelos pequenos fallan a menudo en la supervision de trayectorias largas, y depender de un modelo grande como critico encarece y ralentiza el bucle del agente. Un critico de 4B en GGUF, ejecutable en GPU de consumo, permite incorporar supervision de trayectoria en tiempo real. La arquitectura es un transformer denso de la familia Qwen3, con 262.144 tokens de contexto nativo en el modelo base (el articulo usa 65.536 como longitud maxima en su ejemplo de servicio), licencia Apache 2.0 y modo thinking desactivado.
+La aportacion concreta de esta version (cuantizada por el usuario flammafex) es que el system prompt de critico de alto nivel del articulo esta embebido directamente en la plantilla de chat del GGUF. Asi, un cliente compatible con llama.cpp puede enviar una trayectoria de agente como mensaje de usuario normal sin inyectar manualmente el prompt de supervisor. No se realizo entrenamiento adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only de la familia Qwen3 |
-| Parametros totales | 4B |
+| Arquitectura | Transformer denso (familia Qwen3) |
+| Parametros totales | 4.022.468.096 (4B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos en el modelo base; 65.536 tokens de longitud maxima usados en el ejemplo de servicio publicado del critico; los ejemplos de llama.cpp del repositorio usan 32.768 tokens |
+| Longitud de contexto | 262.144 tokens nativos en el modelo base; 65.536 tokens usados en el ejemplo de servicio de los autores; 32.768 tokens en la configuracion practica recomendada |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+| Preprecision de origen | BF16 |
+| Modelo base | code-critic-model/Qwen3-4B-Critic-SFT-DPO (a su vez sobre Qwen/Qwen3-4B-Instruct-2507) |
+| Modo thinking | No |
+| Tamano del repositorio | 21,0 GB |
+| Descargas | 101 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3-4B-Instruct-2507: un transformer denso decoder-only con atencion por grupos (GQA) y 4.000 millones de parametros, sin mezcla de expertos ni atencion lineal. El modelo base soporta 262.144 tokens de contexto nativo, aunque el checkpoint critico se sirve en el ejemplo publicado con una longitud maxima de 65.536 tokens. El modo thinking esta desactivado, de modo que la generacion es directa y no produce bloques de razonamiento intermedios.
+La arquitectura subyacente es la de Qwen3-4B-Instruct-2507: un transformer denso de 4B parametros con contexto nativo de 262.144 tokens. El checkpoint intermedio `Qwen3-4B-Critic-SFT` se entreno mediante supervised fine-tuning sobre trayectorias de agentes de codificacion, y posteriormente se aplico DPO sobre pares de preferencia de respuestas de critico para obtener `Qwen3-4B-Critic-SFT-DPO`. El modelo no dispone de modo thinking.
 
-El entrenamiento del checkpoint original se hizo en dos fases: primero un ajuste supervisado (SFT) sobre datos de supervision de trayectorias de agentes de codigo, y despues una optimizacion por preferencias directas (DPO) sobre pares de criticas generadas por el propio modelo SFT. La innovacion tecnica destacable no esta en la arquitectura, sino en el diseno del prompt de supervision incrustado: este instruye al modelo a vigilar doce clases de errores a nivel de trayectoria, agrupadas en errores de especificacion (violaciones de la especificacion de tarea, violaciones de rol, repeticion de pasos, desconocimiento de la condicion de terminacion), errores de razonamiento (identificacion erronea del problema, seleccion incorrecta de herramientas, alucinaciones, fallos de procesamiento de informacion) y errores de coordinacion (desvio de tarea, desviacion de objetivo, fallos de gestion de contexto y fallos de verificacion). El prompt insiste en que el critico sea conservador —debe permitir que un agente competente continue salvo evidencia clara de problema— y en que no resuelva la tarea: no debe emitir codigo, comandos de shell, recetas de implementacion ni enfoques tecnicos alternativos detallados.
-
-Este repositorio no ha entrenado nada: solo convierte pesos y modifica `tokenizer.chat_template` para incrustar el prompt de sistema del critico de alto nivel. Si la aplicacion anade ademas un mensaje de sistema propio, este se concatena despues de las instrucciones incrustadas dentro de la seccion de sistema.
+La innovacion tecnica de esta conversion GGUF es la integracion del prompt de sistema de critico de alto nivel en la clave `tokenizer.chat_template`. El prompt instruye al modelo a vigilar doce clases de errores a nivel de trayectoria, agrupadas en tres categorias: errores de especificacion (violaciones de especificacion de tarea, violaciones de especificacion de rol, repeticion de pasos, desconocimiento de la condicion de terminacion), errores de razonamiento (identificacion erronea del problema, errores de seleccion de herramienta, alucinaciones, fallos de procesamiento de informacion) y errores de coordinacion (desvio de tarea, desviacion de objetivo, fallos de gestion de contexto, fallos de verificacion). El prompt indica explicitamente al critico que sea conservador (permitir que un agente competente continue salvo evidencia clara de problema) y que no resuelva el problema por el agente: sin codigo, comandos de shell, recetas de implementacion ni alternativas tecnicas detalladas.
 
 ## Capacidades
 
-- Supervision de trayectorias de agentes de codigo: analiza el historial de acciones de un agente y emite una critica breve y correctiva de alto nivel.
-- Deteccion de doce clases de errores a nivel de trayectoria: cuatro de especificacion, cuatro de razonamiento y cuatro de coordinacion.
-- Guia conservadora: por defecto permite continuar al agente y solo interviene ante evidencia clara de problema.
-- Restriccion explicita de rol: no genera codigo, comandos de shell ni recetas de implementacion, lo que reduce el riesgo de que el critico sustituya al agente.
-- Integracion con llama.cpp mediante plantilla de chat con el prompt de supervision ya incrustado.
-- Sin modo thinking: la respuesta es directa, lo que simplifica el parseo en el bucle del agente.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente autonomo, vision o audio: no disponibles; el modelo actua como componente supervisor, no como agente.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del repositorio.
+- Supervision de trayectorias de agentes de codificacion: analiza el trabajo acumulado de un agente y detecta errores a nivel de trayectoria.
+- Deteccion de doce clases de error agrupadas en errores de especificacion, razonamiento y coordinacion.
+- Generacion de guia correctiva breve y de alto nivel, sin resolver la tarea ni proporcionar codigo.
+- Comportamiento conservador por diseno: no interrumpe a un agente que trabaja correctamente.
+- Procesamiento de trayectorias largas gracias al contexto nativo de 262.144 tokens del modelo base.
+- Integracion directa en llama.cpp: el prompt de critico va embebido en la plantilla de chat, de modo que basta con enviar la trayectoria como mensaje de usuario.
+- Soporte de mensajes de sistema adicionales: si la aplicacion envia uno, se anade despues de las instrucciones embebidas.
+- Capacidad multilingue limitada al ingles.
+- No dispone de tool calling, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Supervision en linea de agentes de codigo: el critico se intercala en cada N pasos del bucle del agente, recibe la trayectoria acumulada como mensaje de usuario y devuelve una correccion corta cuando detecta repeticion de pasos, desvio de objetivo o alucinaciones. Al ser un modelo de 4B en Q6_K, cabe en GPU de consumo y anade poca latencia al bucle.
-- Filtrado de trayectorias antes de entrenar: las criticas del modelo pueden usarse para anotar y descartar trayectorias defectuosas en la construccion de datasets de entrenamiento de agentes, aprovechando su capacidad de clasificar errores en doce categorias.
-- Evaluacion automatica de agentes en CI: integrar el critico en un pipeline de integracion continua que ejecute tareas de codigo representativas y marque las trayectorias que superen un umbral de errores, como senal de regresion entre versiones del agente.
-- Deteccion de bucles infinitos en produccion: el critico identifica explicitamente repeticion de pasos y desconocimiento de la condicion de terminacion, dos fallos que disparan el coste de un agente autonomo sin aportar progreso.
-- Supervision de subagentes en sistemas multiagente: cuando varios agentes coordinan tareas, el critico puede actuar sobre el flujo agregado para detectar fallos de gestion de contexto y de verificacion entre agentes.
-- Servicio de critica como microservicio local: desplegado con `llama-server` y la plantilla incrustada, cualquier cliente compatible con OpenAI puede enviar solo la trayectoria y obtener la critica, sin gestionar el prompt de sistema por separado.
-- Investigacion sobre modelos de recompensa de proceso: el modelo sirve como linea base de 4B para comparar estrategias de supervision de trayectoria frente a criticos mayores o frente a la supervision por resultado.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones Q5_K_M y Q4_K_M, combinadas con cache KV cuantizada a q8_0 y microbatch reducido, permiten servir contexto largo en GPUs de alrededor de 6 GB.
+- Supervision en tiempo real de agentes de codificacion: el modelo se intercala en el bucle del agente y evalua la trayectoria acumulada para detectar desvios de objetivo o repeticion de pasos antes de que el agente consuma mas tokens. Es adecuado porque su entrenamiento especifico en errores de trayectoria y su comportamiento conservador reducen las interrupciones innecesarias.
+- Filtrado de trayectorias en pipelines de RL o data generation: se usa como process reward model para puntuar o descartar trayectorias generadas por agentes mayores antes de incorporarlas a un dataset de entrenamiento.
+- Deteccion de alucinaciones en agentes: el prompt embebido incluye explicitamente la clase de error "hallucinations", por lo que el modelo puede marcar afirmaciones no verificadas sobre el estado del repositorio o de las herramientas.
+- Control de condiciones de terminacion: util para agentes que no saben cuando parar; el critico detecta "termination condition unawareness" y sugiere al orquestador finalizar la tarea.
+- Gestion de contexto en sesiones largas: con 32.768 tokens practicos y hasta 65.536 en el ejemplo de los autores, puede supervisar trayectorias con muchas iteraciones de herramientas sin truncar el historial.
+- Despliegue en hardware modesto: la cuantizacion Q5_K_M con cache KV cuantizada (q8_0) permite ejecutar el critico en GPUs de aproximadamente 6 GB de VRAM, lo que hace viable anadir supervision a agentes que corren en estaciones de trabajo consumer.
+- Evaluacion offline de logs de agentes: procesar trayectorias historicas para clasificar los tipos de error mas frecuentes y guiar mejoras en el diseno del agente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. Los unicos datos cualitativos aportados son que el articulo describe este checkpoint como el critico de 4B mas fuerte de los evaluados en el trabajo, y que el modelo base Qwen3-4B-Instruct-2507 del que deriva pertenece a la familia Qwen3 descrita en el informe tecnico arXiv:2505.09388. No se dispone de cifras de MMLU, HumanEval, GSM8K ni de metricas especificas de supervision de trayectorias en el material proporcionado.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Metricas de critica de trayectoria | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos, sin contar cache KV): aproximadamente 8 GB en BF16, 4,3 GB en Q8_0, 3,4 GB en Q6_K, 2,9 GB en Q5_K_M y 2,5 GB en Q4_K_M. Son estimaciones de orden de magnitud a partir del tamano de las cuantizaciones; el consumo real depende del backend y de la longitud de contexto.
-- Cache KV: con 32.768 tokens de contexto y 36 capas, la cache KV en f16 es considerable; el propio repositorio recomienda cuantizarla a q8_0 (`--cache-type-k q8_0 --cache-type-v q8_0`) para liberar VRAM.
-- GPU de consumo: el modelo cabe en tarjetas de 8 GB o mas en Q4_K_M y Q5_K_M. El repositorio documenta explicitamente una configuracion para GPU de unos 6 GB de VRAM usando Q5_K_M con cache KV cuantizada y contexto de 32.768 tokens.
-- GPU profesionales: A100, H100, L40S o A10G permiten servir la cuantizacion Q8_0 o BF16 con contexto largo sin recurrir a la cuantizacion de cache.
-- Opciones de despliegue: llama.cpp y su servidor `llama-server` son el camino soportado, dado que el artefacto es GGUF con plantilla de chat modificada. vLLM, TGI y Ollama no estan confirmados en la informacion proporcionada, aunque Ollama podria consumir el GGUF.
-- Ajuste fino de memoria: el repositorio sugiere reducir el microbatch fisico con `-ub 128` para disminuir los requisitos del buffer de computo.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo para este checkpoint.
+- VRAM estimada: aproximadamente 6 GB para Q5_K_M con cache KV cuantizada a q8_0 y contexto de 32.768 tokens; Q6_K requiere algo mas de VRAM y es la opcion recomendada para uso general; Q4_K_M es la opcion de menor consumo.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para las cuantizaciones Q5_K_M y Q6_K; A100 o H100 no son necesarias para este tamano, aunque permitirian contextos mayores y mayor throughput.
+- Cabe en GPU consumer: si, en tarjetas de 6-8 GB o superiores con las cuantizaciones indicadas; el ejemplo de los autores usa `-ngl 99` para descargar todas las capas en GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`) es el soportado explicitamente; cualquier cliente compatible con GGUF y la plantilla de chat integrada. No se documenta soporte para vLLM, TGI u Ollama en la informacion disponible.
+- Ajustes de memoria: `--cache-type-k q8_0 --cache-type-v q8_0` para cuantizar la cache KV y `-ub 128` para reducir el buffer de computo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-High-Level-Critic-SFT-DPO-GGUF | 4B | 262.144 nativos (65.536 en el ejemplo de servicio) | Critico de trayectorias de agentes de codigo | Apache 2.0 | GGUF en Hugging Face |
-| code-critic-model/Qwen3-4B-Critic-SFT-DPO | 4B | 262.144 nativos | Critico de trayectorias, checkpoint original BF16 | Apache 2.0 | Safetensors en Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 | 4B | 262.144 nativos | Modelo de proposito general, modo instruct | Apache 2.0 | Pesos y GGUF en Hugging Face |
-| Otros criticos de 4B evaluados en el articulo | no disponible | no disponible | Critico de trayectorias | no disponible | no disponible |
+| Qwen3-4B-High-Level-Critic-SFT-DPO (esta ficha) | 4B | 262.144 nativos (32K-65K practicos) | SFT + DPO como critico de agentes | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | 262.144 | Instruct general | Apache 2.0 | Peso completo y GGUF |
+| code-critic-model/Qwen3-4B-Critic-SFT-DPO | 4B | 262.144 nativos | SFT + DPO como critico de agentes | No especificada en la informacion disponible | Checkpoint BF16 en Hugging Face |
 
-La diferencia frente al checkpoint original no es de pesos ni de rendimiento, sino de empaquetado: la version GGUF incrusta el prompt de supervision en la plantilla de chat y ofrece cinco niveles de cuantizacion. Frente a Qwen3-4B-Instruct-2507, el critico ha sido ajustado especificamente para supervisar trayectorias y tiene el modo thinking desactivado.
+La diferencia frente a Qwen3-4B-Instruct-2507 es el entrenamiento especifico como critico de trayectorias y el prompt de supervisor embebido; frente al checkpoint upstream, esta version aporta la conversion GGUF y la plantilla de chat con el prompt integrado. No se dispone de datos de benchmarks para comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Es un modelo critico, no un agente: no resuelve tareas de programacion y no debe usarse como generador de codigo en produccion.
-- Doble inyeccion del prompt de sistema: si la aplicacion anade por su cuenta el prompt de critico de alto nivel, las instrucciones se duplicaran, ya que este ya esta incrustado en la plantilla de chat del GGUF.
-- Idiomas: el repositorio declara unicamente ingles. No hay evidencia de comportamiento fiable en castellano ni en otros idiomas.
-- Alucinacion: el propio prompt de supervision contempla la deteccion de alucinaciones como categoria de error, lo que implica que el critico puede emitir criticas incorrectas sobre trayectorias validas. La instruccion de ser conservador mitiga, pero no elimina, este riesgo.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Longitud de contexto efectiva: aunque el modelo base soporta 262.144 tokens, el ejemplo de servicio publicado usa 65.536 y los ejemplos de llama.cpp del repositorio usan 32.768. Rendimiento mas alla de esas longitudes no esta documentado.
-- Contexto largo en VRAM limitada: sin cuantizacion de cache KV, el contexto de 32.768 tokens puede agotar la memoria de una GPU de 6-8 GB.
-- Cuantizacion agresiva: el propio autor advierte que Q4_K_M, aunque ahorra memoria, debe usarse con mayor cautela que Q5_K_M o Q6_K para este caso de uso.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de atribucion del modelo base Qwen3 y del checkpoint critico original.
-- Madurez del artefacto: el repositorio registra cero descargas y cero likes en el momento de la consulta, y los pesos no incorporan entrenamiento adicional respecto al checkpoint original.
-- Reproducibilidad: no se documentan semillas, hiperparametros de DPO ni composicion exacta del dataset de SFT en el material disponible.
+- Solo soporta ingles; el uso en castellano no esta validado.
+- Es un modelo critico, no un resolutor: no genera codigo ni comandos de shell por diseno, por lo que no debe usarse como agente de codificacion.
+- Riesgo de alucinacion en la evaluacion de trayectorias: puede marcar errores inexistentes o pasar por alto fallos reales; el prompt lo instruye a ser conservador, pero no elimina el riesgo.
+- No dispone de modo thinking ni de capacidades multimodales, de tool calling nativo o de audio.
+- El prompt de critico esta embebido en la plantilla de chat: inyectarlo de nuevo manualmente duplica las instrucciones y degrada el comportamiento.
+- El contexto practico recomendado (32.768 tokens) es muy inferior al nativo de 262.144; trayectorias mas largas requieren mas VRAM o cuantizacion de la cache KV.
+- La cuantizacion Q4_K_M se recomienda con mayor cautela por posible perdida de fidelidad en la deteccion de errores.
+- Licencia Apache 2.0 permite uso comercial, pero la informacion disponible no detalla condiciones adicionales del checkpoint upstream.
+- Solo 101 descargas y 0 likes: ecosistema de validacion muy reducido, sin evidencia de uso en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/flammafex/Qwen3-4B-High-Level-Critic-SFT-DPO-GGUF
-- Checkpoint critico original: https://huggingface.co/code-critic-model/Qwen3-4B-Critic-SFT-DPO
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Articulo "Steer, Don't Solve: Training Small Critic Models for Large Code Agents": https://arxiv.org/abs/2606.21811
-- Informe tecnico de Qwen3: https://arxiv.org/abs/2505.09388
-- Informe tecnico de Qwen3 (HTML): https://arxiv.org/html/2505.09388v1
-- Repositorio Qwen3 en GitHub: https://github.com/QwenLM/Qwen3
+- Hugging Face: https://huggingface.co/flammafex/Qwen3-4B-High-Level-Critic-SFT-DPO-GGUF
+- Checkpoint upstream: https://huggingface.co/code-critic-model/Qwen3-4B-Critic-SFT-DPO
+- Modelo base de Qwen3: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Articulo: *Steer, Don't Solve: Training Small Critic Models for Large Code Agents*, arXiv:2606.21811 (https://arxiv.org/abs/2606.21811)
+- llama.cpp: https://github.com/ggml-org/llama.cpp

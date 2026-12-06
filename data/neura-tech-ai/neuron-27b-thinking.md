@@ -2,84 +2,91 @@
 
 ## Resumen
 
-Neuron-27B-Thinking es un ajuste fino (fine-tune) de tipo conversacional desarrollado por Neura-Tech-AI a partir del modelo sartajbhuvaji/unfuse-Qwen3.8-27B-text, que a su vez deriva de la familia Qwen 3.5. El modelo cuenta con 27.320.697.856 parámetros totales (aproximadamente 27,3 mil millones) y se distribuye en formato safetensors bajo licencia Apache 2.0. Está orientado a generación de texto y declara soporte únicamente para inglés.
+Neuron-27B-Thinking es un modelo de lenguaje causal de aproximadamente 27.320 millones de parámetros (27,32 B) publicado por Neura-Tech-AI, un proyecto que se presenta como "Neura Tech AI". Se trata de un ajuste fino del modelo Qwen/Qwen3.8-27B, del que hereda la arquitectura y los pesos base, y está orientado explícitamente a tareas de razonamiento mediante un modo de pensamiento nativo con etiquetas think. El modelo se distribuye bajo licencia Apache-2.0 y en formato safetensors para la librería transformers.
 
-El modelo se presenta como un fine-tune entrenado con Unsloth y la librería TRL de Hugging Face, lo que según el autor permitió un entrenamiento aproximadamente 2 veces más rápido. La model card original es extremadamente escueta: no incluye detalles sobre el dataset de ajuste, la composición de los datos, el número de tokens de entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La propuesta del modelo es ofrecer un asistente conversacional con capacidades de razonamiento multi-paso y una cobertura multilingüe amplia, con una ventana de contexto declarada de 262 144 tokens (262K). El repositorio ocupa 54,7 GB, coherente con pesos en BF16 para un modelo de este tamaño. La model card declara compatibilidad con plantillas ChatML y soporte nativo de bloques de razonamiento estructurado.
 
-La relevancia de esta ficha es limitada pero informativa: se trata de un modelo recién publicado (noviembre de 2026) sin descargas ni interacciones registradas, con documentación mínima. Resulta útil como referencia para quien evalúe fine-tunes de la familia Qwen 3.5 con arquitectura de texto, pero debe abordarse con cautela dada la ausencia de benchmarks y de información sobre el proceso de entrenamiento.
+La relevancia del modelo es limitada y debe interpretarse con cautela: el repositorio acumula 92 descargas y 0 likes en el momento de la consulta, no incluye datos de benchmarks ni detalles sobre el proceso de ajuste, y la model card mezcla afirmaciones de marketing con especificaciones técnicas sin evidencia de validación. Es, por tanto, un modelo a evaluar empíricamente antes de considerarlo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tipo qwen3_5_text, según tags de Hugging Face) |
-| Parámetros totales | 27.320.697.856 (≈27,3 mil millones) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el repo contiene safetensors; el tag "unsloth" sugiere compatibilidad con cuantizaciones de Unsloth, pero no se detalla) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer causal (derivado de Qwen3.8-27B); tag de librería qwen3_5_text |
+| Parametros totales | 27.320.697.856 (27,32 B) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 262 144 tokens (262K), segun model card |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | en, hi, zh, es, fr, de, ar, ja, ko, pt, ru, it, tr, id, vi, th, pl, nl, sv, da, no, fi, cs, ro, hu, el, he, fa, ur, bn, ta, te, mr, gu, pa, ml, kn, uk, bg, sr, hr, sk, sl, ms, tl, sw, af (el campo `language` de la model card lista 50 idiomas; el metadato de Hugging Face solo registra `en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta en Hugging Face con la arquitectura `qwen3_5_text`, lo que indica que hereda la estructura de la familia Qwen 3.5 en su variante exclusivamente de texto. Se trata, por tanto, de un transformer denso de aproximadamente 27,3 mil millones de parámetros, sin indicios de arquitectura MoE (mezcla de expertos). No se dispone de información sobre el número de capas, dimensión oculta, número de cabezas de atención ni sobre innovaciones como atención lineal o decodificación especulativa.
+El modelo es un transformer causal decoder-only derivado del Qwen3.8-27B, con 27,32 B de parámetros y pesos en BF16. La model card lo describe como "Causal Language Model (Optimized from Qwen3-27B)" y lo etiqueta con `qwen3_5_text`, lo que sugiere que reutiliza la pila de atención y tokenizador de la familia Qwen3.5/3.8. No se especifica si emplea atención lineal, decodificación especulativa u otras optimizaciones de inferencia; la única innovación declarada es el modo de pensamiento nativo con etiquetas think.
 
-En cuanto al entrenamiento, la model card únicamente indica que el fine-tune se realizó con Unsloth y TRL, logrando un entrenamiento "2 veces más rápido". No se especifica el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO o cualquier otra técnica de alineación, ni si se aplicó alguna estrategia de ajuste como LoRA o QLoRA. El modelo base declarado es sartajbhuvaji/unfuse-Qwen3.8-27B-text, un modelo intermedio del que tampoco se aportan detalles en la información disponible.
+No hay información pública sobre el proceso de entrenamiento: no se indica el número de tokens de ajuste, la composición del dataset, si hubo RLHF, DPO o supervisión con datos sintéticos, ni la metodología de destilación o alineación. La model card se limita a afirmar "optimized" y "high-performance" sin aportar detalles reproducibles. Tampoco se documenta el tokenizador más allá de la compatibilidad declarada con ChatML, ni se publican curvas de entrenamiento o informes de evaluación.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la pipeline declarada (`text-generation`) y el tag `conversational`.
-- Razonamiento de tipo "thinking" (el nombre del modelo sugiere un modo de razonamiento extendido, aunque la model card no lo documenta explícitamente).
-- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`) y con Text Generation Inference (tag `text-generation-inference`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Capacidades especiales (visión, audio, modo thinking documentado): no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno con plantilla ChatML.
+- Razonamiento estructurado mediante modo de pensamiento nativo con etiquetas think, orientado a problemas lógicos, matemáticos y multi-paso.
+- Seguimiento de instrucciones complejas, según declara el autor.
+- Síntesis creativa y generación de contenido técnico, explicaciones y salidas estructuradas.
+- Cobertura multilingüe declarada de 50 idiomas, con énfasis en inglés, hindi, chino, español, francés, alemán, árabe, japonés, coreano, portugués y ruso.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la model card).
+- Soporte de agentes y razonamiento multi-paso autónomo: no disponible (solo se declara razonamiento, sin detalles de orquestación).
+- Capacidades de visión o audio: no disponibles (modelo solo de texto).
 
 ## Casos de uso
 
-- Generación de texto conversacional en inglés: el modelo puede emplearse como base para asistentes de chat en inglés, aprovechando su naturaleza de fine-tune conversacional y su tamaño de 27,3 mil millones de parámetros para respuestas coherentes en contextos multi-turno.
-- Prototipado de aplicaciones de razonamiento: dado el nombre "Thinking" y su origen en la familia Qwen 3.5, puede servir para experimentar con cadenas de razonamiento en inglés, aunque sin benchmarks publicados conviene validar su comportamiento empíricamente antes de usarlo en producción.
-- Investigación sobre fine-tuning: al ser un modelo entrenado con Unsloth y TRL, resulta útil como caso de estudio para reproducir pipelines de ajuste eficiente sobre modelos de ~27B en una sola GPU o con técnicas de cuantización.
-- Despliegue en infraestructura de inferencia estándar: su formato safetensors y su compatibilidad con TGI permiten integrarlo en servicios de generación de texto autoalojados en inglés.
-- Base para nuevos fine-tunes: su licencia Apache 2.0 y su disponibilidad en Hugging Face permiten derivar modelos especializados en dominios concretos en inglés sin restricciones de uso comercial.
-- Evaluación comparativa de fine-tunes de Qwen 3.5: puede emplearse como referencia en estudios que comparen variantes ajustadas de la familia Qwen 3.5 en tareas de texto en inglés.
+- Asistencia técnica con contexto largo: la ventana declarada de 262K tokens permite cargar documentación extensa, registros de incidencias y código fuente en una sola llamada para responder consultas de soporte, siempre que se valide empíricamente que la atención mantiene calidad en contextos muy largos.
+- Razonamiento matemático y resolución de problemas paso a paso: el modo de pensamiento con etiquetas think está pensado para descomponer problemas en etapas intermedias, útil en tutoría o generación de soluciones explicadas.
+- Generación y revisión de código en pipelines internos: al ser un modelo de texto de 27 B, puede integrarse en flujos de revisión estática o generación de tests, aunque no se declara soporte de tool calling, por lo que la integración con herramientas externas requeriría envoltorios propios.
+- Traducción y localización multilingüe: la cobertura declarada de 50 idiomas permite borradores de traducción entre pares como español-hindi o árabe-japonés, con revisión humana obligatoria por la falta de benchmarks.
+- Generación de documentación técnica y resúmenes: con contexto largo, el modelo puede condensar manuales, actas o papers en resúmenes estructurados, aprovechando la instrucción de seguir formatos concretos.
+- Prototipado de asistentes conversacionales en investigación: su licencia Apache-2.0 y su tamaño medio-alto lo hacen apto para experimentación académica en ajuste fino adicional o evaluación de razonamiento, sin coste de licencia.
+- Extracción de información de contratos o informes extensos: el contexto de 262K permite procesar documentos completos y extraer campos estructurados, aunque la fiabilidad debe medirse con conjuntos de validación propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni ninguna otra métrica, y el repositorio no enlaza a informes de evaluación externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamaño (27,3B parámetros), en FP16 se necesitarían aproximadamente 55 GB de VRAM; en cuantización de 8 bits, unos 27-30 GB; en 4 bits, unos 14-16 GB. Estas cifras son estimaciones por tamaño, no datos del autor.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar GPUs de 80 GB (A100, H100) para FP16, o GPUs de 24 GB (RTX 4090) con cuantización de 4 bits, pero no hay confirmación oficial.
-- ¿Cabe en GPU de consumo? No confirmado. Probablemente en RTX 4090 o RTX 3090 con cuantización agresiva, pero sin datos verificados.
-- Opciones de despliegue: el tag `text-generation-inference` sugiere compatibilidad con TGI; el tag `unsloth` sugiere compatibilidad con el ecosistema Unsloth. No se confirma soporte de vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia en BF16: aproximadamente 54,7 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se requieren 60-70 GB para contextos moderados.
+- VRAM con cuantización: no se publican variantes GGUF ni AWQ/GPTQ oficiales; una cuantización a 8 bits estimada rondaría los 28-30 GB y a 4 bits unos 15-16 GB, pero son estimaciones no verificadas al no existir artefactos publicados.
+- GPU recomendadas: para BF16, A100 80 GB, H100 80 GB o dos GPU de 48 GB en tensor parallelism; para cuantización 4/8 bits, RTX 4090 24 GB o RTX A6000 48 GB podrían ser viables, siempre que se generen las cuantizaciones.
+- Cabe en GPU de consumo: solo en configuraciones cuantizadas no oficiales; en BF16 no cabe en una GPU de 24 GB.
+- Opciones de despliegue: transformers (soporte oficial declarado); vLLM, llama.cpp, Ollama y TGI no están confirmados por el autor, aunque al derivar de Qwen3.8 es probable que funcionen con versiones recientes de vLLM y llama.cpp previa conversión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Neuron-27B-Thinking | ≈27,3B | No disponible | Apache 2.0 | Hugging Face | Fine-tune de Qwen 3.5, solo inglés, sin benchmarks |
-| Qwen 3.5 (base, variante texto) | No disponible | No disponible | No disponible | Hugging Face | Modelo original del que deriva la familia; sin datos concretos en esta ficha |
-| sartajbhuvaji/unfuse-Qwen3.8-27B-text | No disponible | No disponible | No disponible | Hugging Face | Modelo base directo del fine-tune; sin datos concretos |
+| Neuron-27B-Thinking | 27,32 B | 262K (declarado) | Apache-2.0 | Hugging Face, 92 descargas | Sin benchmarks publicados |
+| Qwen/Qwen3.8-27B (base) | ~27 B | no disponible en esta ficha | según Qwen | Hugging Face | Modelo original del que deriva; referencia obligada |
+| Gemma 2 27B | 27 B | 8K | Gemma license | Hugging Face, amplia adopción | Contexto mucho menor; benchmarks públicos |
+| Mistral Small 3 (24B) | 24 B | 32K | Apache-2.0 | Hugging Face, amplia adopción | Menor tamaño, contexto menor, benchmarks publicados |
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría (otros fine-tunes de ~27B o de la familia Qwen 3.5) en términos de rendimiento o contexto.
+La comparación con Qwen3.8-27B es la más directa: al ser un ajuste fino, el rendimiento esperado no debería alejarse del base salvo en el estilo de razonamiento, algo que no puede confirmarse sin evaluaciones. Frente a Gemma 2 27B y Mistral Small 3, la ventaja declarada es el contexto de 262K, pero la ausencia de benchmarks y de comunidad (0 likes) hace que estos competidores ofrezcan mayor trazabilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un fine-tune sin información sobre el dataset, se desconocen los sesgos introducidos.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni evaluación de fidelidad, el riesgo es indeterminado.
-- Limitaciones de contexto e idioma: el modelo declara únicamente inglés; no se especifica la longitud de contexto, lo que impide planificar aplicaciones con ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de ajuste, no documentados.
-- Caveats para producción: ausencia total de benchmarks, de documentación sobre entrenamiento y de métricas de calidad; el modelo tiene 0 descargas y 0 likes, por lo que no ha sido validado por la comunidad. No se recomienda su uso en producción sin una evaluación empírica previa.
-- El nombre "Thinking" sugiere un modo de razonamiento extendido no documentado; no debe asumirse su funcionamiento sin verificación.
+- Ausencia total de benchmarks publicados: no hay evidencia verificable de rendimiento en MMLU, HumanEval, GSM8K ni tareas multilingües.
+- Riesgo de alucinación no cuantificado: el modo de pensamiento con etiquetas think puede generar cadenas de razonamiento plausibles pero incorrectas sin que el autor documente tasas de error.
+- Sesgos desconocidos: no se documenta la composición del dataset de ajuste ni procesos de mitigación de sesgos.
+- Idiomas: el metadato de Hugging Face solo declara `en`, mientras la model card lista 50 idiomas; la discrepancia sugiere que la cobertura multilingüe no está validada.
+- Contexto: los 262K tokens son una cifra declarada sin pruebas de recuperación en el extremo de la ventana; la calidad en contextos largos debe medirse.
+- Licencia: Apache-2.0 permite uso comercial, pero la model card remite a respetar los términos de Qwen para los pesos base; conviene revisar la licencia original de Qwen3.8-27B antes de desplegar en producción.
+- Madurez del proyecto: 92 descargas y 0 likes, sin issues ni discusión pública, indican un modelo sin validación comunitaria.
+- Soporte de tool calling y agentes no confirmado: no se menciona en la model card, por lo que no debe asumirse para integraciones con APIs externas.
+- Nombre del modelo base: la model card alterna "Qwen3-27B" y "Qwen3.8-27B"; la referencia oficial del repositorio es Qwen/Qwen3.8-27B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neura-Tech-AI/Neuron-27B-Thinking
-- Modelo base: https://huggingface.co/sartajbhuvaji/unfuse-Qwen3.8-27B-text
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): no disponible en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Neura-Tech-AI/Neuron-27B-Thinking
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Organización en Hugging Face: https://huggingface.co/Neura-Tech-AI
+- Paper, blog, repositorio o demo oficiales: no disponibles en la información proporcionada.

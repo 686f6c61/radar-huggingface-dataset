@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Geode-Gemma-4-E4B es un paquete de pesos cuantizados de Gemma 4 E4B, el modelo multimodal pequeno de Google, empaquetado por Maximilian228 para Geode, una aplicacion Android que ejecuta modelos de lenguaje integramente en el telefono. El modelo base es google/gemma-4-E4B-it-qat-q4_0-unquantized, la variante entrenada con cuantizacion consciente (QAT) en 4 bits, y el paquete anade los codificadores de vision y audio, el borrador de prediccion multi-token y el tokenizador en un formato propio del motor de Geode.
+Geode-Gemma-4-E4B es un paquete de pesos cuantizados del modelo multimodal Gemma 4 E4B de Google, adaptado y empaquetado por Maximilian228 para su uso en Geode, una aplicación Android que ejecuta modelos de lenguaje íntegramente en el teléfono, sin nube ni cuenta de usuario. El modelo base es `google/gemma-4-E4B-it-qat-q4_0-unquantized`, la variante de Gemma 4 E4B entrenada con quantización-aware training (QAT) y publicada por Google. Se trata del modelo pequeño multimodal más grande de la familia E de Gemma 4: procesa imágenes, vídeo, voz y sonido, y es capaz de invocar herramientas del agente.
 
-El objetivo es claro: ofrecer inferencia local any-to-any (texto, imagen, video, audio) en telefonos de gama alta sin nube ni cuenta de usuario. Frente a Gemma 4 E2B, el modelo mas pequeno de la familia, E4B produce respuestas notablemente mejores a costa de aproximadamente dos tercios de su velocidad. El paquete ocupa 4,8 GB en disco (4,43 GiB), de los cuales 2,6 GB se cargan en memoria y el resto (embeddings por capa) se lee desde el almacenamiento flash a demanda.
+La relevancia de este paquete es fundamentalmente práctica: demuestra que un modelo any-to-any de 17.920 millones de parámetros totales puede ejecutarse en un teléfono de gama alta con 8 GB de RAM, combinando la NPU Hexagon y la GPU Adreno para repartir la carga. El autor reporta unas 940 tokens/s de lectura de prompt en NPU y 29-40 tokens/s de generación en GPU con decodificación especulativa mediante un drafter MTP.
 
-La relevancia actual esta en la combinacion de tres factores: pesos QAT de Google que preservan calidad en 4 bits, un motor propio que reparte capas entre NPU Hexagon y GPU Adreno, y un borrador de decodificacion especulativa que acelera la generacion. Todo ello bajo licencia Apache-2.0, lo que facilita su uso comercial y su inspeccion.
+El paquete no usa GGUF ni es compatible con otros runtimes: emplea el formato propio de Geode (`geode.json`) y su motor de inferencia propietario. Incluye además un complemento opcional de reducción de rechazos que actúa sobre las activaciones mediante un vector de dirección por capa, en formato control-vector de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto, vision, audio) con borrador de prediccion multi-token; detalles de capas y atencion no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal (any-to-any) con encoder de visión, encoder de audio y drafter MTP; detalles de capas y atención no disponibles |
+| Parametros totales | 17.920 millones (dato real de safetensors) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible; se documenta una prueba con prompt de 1300 tokens |
-| Tipos de cuantizacion | Q4_0 QAT con escala buscada por cada 16 valores; codificadores de vision y audio en 8 bits; borrador MTP en 8 bits |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_0 QAT de Google (4 bits con escala buscada por cada 16 valores); encoders de visión y audio en 8 bits; drafter MTP en 8 bits |
+| Idiomas soportados | no disponible (la model card menciona pruebas en inglés y ucraniano) |
 | Licencia | Apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | Formato propio de Geode (`geode.json`, `dense.bin`, `ple.bin`, `vision.bin`, `audio.bin`, `drafter.bin`); no es GGUF ni compatible con otros runtimes |
+| Formato de pesos | Propietario de Geode (`dense.bin`, `ple.bin`, `vision.bin`, `audio.bin`, `drafter.bin`); no es GGUF y no carga en otros runtimes; complemento de rechazos en GGUF (control-vector de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 E4B en su variante instruct y QAT de 4 bits, desarrollada por Google. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esa informacion no esta disponible en el material proporcionado. Lo que si se documenta es la estructura del paquete: un modelo de lenguaje denso (`dense.bin`), embeddings por capa leidos desde flash (`ple.bin`), un codificador de vision que procesa fotos y fotogramas de video a 70 tokens por imagen, un codificador de audio que acepta hasta 30 segundos de sonido con un token cada 40 ms, y un borrador de prediccion multi-token (`drafter.bin`) derivado del modelo asistente QAT de Google.
+El modelo base Gemma 4 E4B es un transformer multimodal de la familia Gemma 4 de Google, entrenado con quantización-aware training (QAT) para que sus pesos de 4 bits mantengan la calidad del modelo en BF16. El paquete Geode conserva esa cuantización Q4_0 con una escala buscada por cada grupo de 16 valores, y eleva a 8 bits los encoders de visión y audio y el drafter de multi-token prediction. La arquitectura interna concreta (número de capas, dimensión de atención, tipo de atención) no se detalla en la información disponible.
 
-La innovacion tecnica principal es la decodificacion especulativa con verificacion: el borrador propone varios tokens y el modelo principal valida cada propuesta, de modo que la respuesta final es identica a la que produciria el modelo sin borrador. Ademas, el motor de Geode distribuye la carga entre la NPU Hexagon (capas completas, atencion incluida, sobre sus unidades matriciales) y la GPU Adreno (escritura de la respuesta), con un modo alternativo en el que la GPU asume tambien el prompt si no hay NPU disponible.
+El paquete separa los componentes en ficheros: el modelo de lenguaje (`dense.bin`), los embeddings por capa (`ple.bin`, leídos desde flash a demanda), el encoder de visión (`vision.bin`, fotos y fotogramas de vídeo a 70 tokens cada uno), el encoder de audio (`audio.bin`, hasta 30 s de sonido a un token por 40 ms), el drafter MTP (`drafter.bin`, procedente del modelo asistente QAT de Google, con verificación de cada borrador) y el tokenizador. La innovación técnica destacable es la decodificación especulativa con drafter MTP verificada, que permite generar a 29-40 tokens/s en la GPU Adreno de un Snapdragon 8 Elite. No se especifican en la información disponible los datos de entrenamiento (número de tokens, composición del dataset) ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Comprension de imagenes: fotos adjuntas en el chat, codificadas por el codificador de vision.
-- Comprension de video mediante fotogramas codificados a 70 tokens cada uno.
-- Comprension de audio: hasta 30 segundos de voz o sonido por fragmento.
-- Entrada de voz mediante el microfono de la aplicacion (mensajes de voz procesados en el dispositivo).
-- Llamada a herramientas del agente (tool calling), segun la model card.
-- Decodificacion especulativa con borrador MTP para acelerar la generacion.
-- Procesamiento integramente local: sin nube, sin cuenta, datos retenidos en el telefono.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Comprensión de imágenes: análisis de fotos mediante el encoder de visión.
+- Comprensión de vídeo: procesamiento de fotogramas a 70 tokens por fotograma.
+- Comprensión de audio y voz: hasta 30 s de sonido, con un token por cada 40 ms.
+- Entrada any-to-any: acepta texto, imagen, vídeo y audio en la misma interfaz.
+- Tool calling / function calling: el modelo puede invocar las herramientas del agente de Geode.
+- Modo de razonamiento (thinking): la model card menciona que el modelo tiene pensamiento y que el complemento de rechazos lo acorta ligeramente.
+- Capacidades multilingües: la model card reporta pruebas en inglés y ucraniano, pero no se publica la lista completa de idiomas.
+- Ejecución totalmente local en el dispositivo, sin nube ni cuenta.
 
 ## Casos de uso
 
-- Asistente personal offline en Android: el modelo gestiona conversaciones multi-turno con texto, fotos y notas de voz sin enviar datos a ningun servidor, adecuado para usuarios preocupados por la privacidad.
-- Descripcion y analisis de imagenes en el dispositivo: adjuntar una foto en el chat y pedir una descripcion, extraccion de texto visible o identificacion de objetos, con codificacion en aproximadamente 0,9 s en la NPU.
-- Transcripcion y comprension de audio corto: adjuntar hasta 30 segundos de sonido o dictar una consulta por microfono, procesada en aproximadamente 0,3 s en la NPU.
-- Analisis de fotogramas de video: extraer y describir escenas de un clip corto a 70 tokens por fotograma, util para resumir contenido visual sin subir el video.
-- Agente local con tool calling: integrado en flujos de la aplicacion Geode para ejecutar acciones del telefono mediante las herramientas del agente, con validacion de cada paso por el modelo principal.
-- Demostraciones y evaluacion de IA en el dispositivo: investigador o desarrollador que quiere medir latencia y calidad de un modelo multimodal de 4 bits en hardware movil real (Snapdragon 8 Elite) sin infraestructura de servidor.
-- Prototipado de interfaces any-to-any: la aplicacion sirve como banco de pruebas para disenar experiencias que combinan imagen, audio y texto en un mismo hilo conversacional.
+- Asistente personal offline en Android: el modelo se ejecuta íntegramente en el teléfono, de modo que conversaciones, fotos y notas de voz no salen del dispositivo; adecuado para usuarios preocupados por la privacidad.
+- Análisis de fotos en movilidad: con el encoder de visión, el usuario adjunta una foto y pregunta por su contenido; el encoder tarda aproximadamente 0,9 s en NPU en un Snapdragon 8 Elite.
+- Transcripción y análisis de notas de voz: el encoder de audio procesa hasta 30 s de sonido en unos 0,3 s en NPU, lo que permite dictar y consultar grabaciones sin conexión.
+- Agente con herramientas en el teléfono: el soporte de tool calling permite que el modelo llame a funciones del agente de Geode para tareas multi-paso, como consultar datos locales o encadenar acciones.
+- Asistencia en entornos sin conectividad: al no requerir red, resulta útil en aviones, zonas rurales o situaciones de red restringida donde un asistente en la nube no estaría disponible.
+- Evaluación e investigación de inferencia on-device: el paquete sirve como referencia para medir latencia y throughput de un modelo multimodal de 17.920 millones de parámetros en hardware móvil, con reparto entre NPU y GPU.
+- Prototipado de aplicaciones Android con IA local: los desarrolladores pueden integrar el modelo mediante la API local de Geode y probar flujos any-to-any sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros); indica explicitamente que la calidad del paquete Q4 frente a BF16 (KL y top-1) "aun no se ha medido". Los unicos datos de rendimiento disponibles son de velocidad en un RedMagic 10 Pro con Snapdragon 8 Elite:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de velocidad y de fidelidad del complemento de rechazos:
 
 | Metrica | Valor |
 |---|---|
-| Lectura de prompt (1300 tokens, NPU Hexagon) | ~940 tokens/s |
-| Lectura de prompt (GPU Adreno 7xx o superior, sin NPU) | ~200 tokens/s |
-| Generacion de respuesta (GPU Adreno, con borrador) | ~29-40 tokens/s |
-| Codificacion de una foto | ~0,9 s |
-| Codificacion de 10 s de audio | ~0,3 s |
-| Memoria en uso | 2,6 GB (resto leido desde flash) |
-
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+| Lectura de prompt (1.300 tokens, NPU Hexagon, Snapdragon 8 Elite) | ~940 tokens/s |
+| Generación con drafter (GPU Adreno) | ~29-40 tokens/s |
+| Lectura de prompt en GPU Adreno 7xx o superior | ~200 tokens/s |
+| Codificación de foto | ~0,9 s |
+| Codificación de 10 s de audio | ~0,3 s |
+| Calidad del pack Q4 | no medida todavía (KL frente a BF16 / top-1) |
+| Complemento de rechazos: KL frente al modelo original | 0,013 (teacher-forced); 0,015 en el motor de Geode (CPU) |
+| Complemento de rechazos: mismo token top-1 | 96,1 % (teacher-forced); 94,9 % en el motor de Geode |
+| Rechazos en inglés, thinking off, sin/con complemento | 101/104 -> 1/104 (held-out); 9/10 -> 0/10 en el motor |
+| Rechazos en ucraniano, thinking off, sin/con complemento | 28/30 -> 0/30 (held-out); 8/10 -> 0/10 en el motor |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 8 GB de RAM en el telefono como minimo; 2,6 GB del paquete residen en memoria y los embeddings por capa se leen desde flash.
-- Almacenamiento libre: 4,8 GB (4,43 GiB) para el paquete completo.
+- RAM: 8 GB mínimo; el autor recomienda Gemma 4 E2B para teléfonos de 6 GB.
+- Almacenamiento: 4,8 GB (4,43 GiB) para el pack Q4; 2,6 GB en memoria, con los embeddings por capa leídos desde flash.
 - Procesador: ARM de 64 bits con instrucciones de producto escalar (ARMv8.2); Android 11 o superior.
-- Aceleracion: NPU Hexagon en Snapdragon 8 Elite (modo por defecto, NPU + GPU); GPU Adreno 7xx o superior como alternativa para el prompt; GPU Mali y Adreno antiguas no se utilizan.
-- En telefonos de 6 GB de RAM se recomienda Gemma 4 E2B en lugar de este paquete.
-- Opciones de despliegue: exclusivamente la aplicacion Geode (beta en Google Play); el formato no es GGUF y no carga en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: los indicados en la tabla anterior para Snapdragon 8 Elite; no hay datos para otros SoC.
+- SoC de referencia: Snapdragon 8 Elite (RedMagic 10 Pro), con NPU Hexagon para prompt y GPU Adreno para generación.
+- GPU: Adreno 7xx o superior recomendada para el prompt cuando no hay NPU (~200 tokens/s); Mali y Adreno 6xx también ejecutan el modelo.
+- No cabe en GPU de escritorio de consumo como la RTX 4090 en su formato nativo, ya que el pack es específico de Geode y no carga en otros runtimes.
+- Opciones de despliegue: exclusivamente la aplicación Geode (Google Play, versión 0.9.16 o superior); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; las velocidades varían según el modo de ejecución (CPU, GPU, NPU, APU) y el teléfono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Geode-Gemma-4-E4B | no disponible | no disponible | texto, imagen, video, audio | Apache-2.0 | solo app Geode (Android) |
-| Gemma 4 E2B | no disponible (menor que E4B) | no disponible | texto, imagen, video, audio (segun la model card) | licencia Gemma 4 | Geode, telefonos de 6 GB |
-| Gemma 4 E4B (base, google/gemma-4-E4B-it) | no disponible | no disponible | texto, imagen, video, audio | licencia Gemma 4 | runtime de Google / QAT |
-| Gemma 4 E4B QAT Q4_0 (google/gemma-4-E4B-it-qat-q4_0-unquantized) | no disponible | no disponible | texto, imagen, video, audio | licencia Gemma 4 | segun runtime compatible |
+| Geode-Gemma-4-E4B | 17.920 M | no disponible | Si (texto, imagen, vídeo, audio) | Apache-2.0 | Solo Geode (Android) |
+| Gemma 4 E2B (Google) | no disponible (menor que E4B) | no disponible | Si | Apache-2.0 (Gemma 4) | LiteRT-LM, Geode |
+| Qwen3.5-2B | no disponible | no disponible | no disponible | no disponible | Geode (según tabla pública) |
+| Ternary Bonsai 2 9B | 9.000 M (aproximado por nombre) | no disponible | no disponible | no disponible | Geode (según tabla pública) |
 
-La comparativa se limita a la familia Gemma 4 porque la informacion proporcionada no incluye datos de otros modelos pequenos multimodales on-device. Las diferencias clave entre el paquete Geode y el modelo base son el formato propio, la inclusion de codificadores y borrador, y la optimizacion para NPU/GPU moviles; el modelo base, en cambio, no esta empaquetado para Geode.
+La model card cita otros modelos ejecutados en Geode (Qwen3.5-2B, Ternary Bonsai 2 9B, Qwen3.6-35B-A3B, Qwen3.8-Flash-Next) únicamente en el contexto de la tabla pública de velocidades, no como comparativa de calidad. No se dispone de datos de benchmarks que permitan una comparación de rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- La calidad del paquete Q4 frente a BF16 no se ha medido; se desconoce la perdida real por cuantizacion.
-- El modelo puede producir respuestas incorrectas; la propia model card advierte que las respuestas provienen de un modelo de IA y pueden ser erroneas.
-- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad.
-- El formato es propietario de Geode: no es portable a otros runtimes ni sirve para servidores o pipelines de escritorio.
-- Requiere hardware especifico (ARMv8.2, 8 GB de RAM, Android 11+); el rendimiento documentado solo aplica a Snapdragon 8 Elite y no hay datos para otros chips.
-- La aceleracion por NPU solo esta disponible en determinados SoC; en el resto se recurre a la GPU Adreno 7xx o superior, con menor throughput de prompt (~200 tokens/s).
-- El audio se limita a fragmentos de hasta 30 segundos y el video se procesa por fotogramas, no como flujo continuo.
-- Aunque la licencia del paquete es Apache-2.0, el modelo base remite a la licencia de Gemma 4 de Google; conviene revisar sus terminos antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- El pack usa el formato propietario de Geode: no es GGUF y no carga en llama.cpp, Ollama, vLLM ni otros runtimes; queda atado a la aplicación Geode.
+- La calidad del pack Q4 no se ha medido todavía (la model card indica "not measured yet" para KL frente a BF16 y top-1).
+- El complemento de reducción de rechazos elimina un comportamiento de seguridad del modelo: con el interruptor activado, el usuario es responsable de lo que el modelo escriba. La reducción es parcial si el modo thinking está activo (en inglés, de 101/104 a 72/104 rechazos).
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan tasas concretas.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Idiomas: no se publica la lista completa; las pruebas del complemento se limitan a inglés y ucraniano.
+- Longitud de contexto: no disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- Requisitos estrictos de hardware: Android 11+, ARMv8.2 con dot-product, 8 GB de RAM; en 6 GB hay que usar el modelo E2B.
+- La licencia Apache-2.0 se acompaña de un enlace a la licencia de Gemma 4 de Google, por lo que conviene revisar los términos de uso de Gemma antes de un despliegue comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-Gemma-4-E4B
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized
-- Gemma 4 E4B instruct: https://huggingface.co/google/gemma-4-E4B-it
-- Aplicacion Geode: https://geode.tifu.xyz
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Sitio de Geode: https://geode.tifu.xyz
+- Tabla pública de velocidades de Geode: https://geode.tifu.xyz/board
+- Aplicación en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode

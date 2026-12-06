@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[2609.09300] Video-MOPD: Multi-Teacher On-Policy Distillation for Video ...",
-      "url": "https://arxiv.org/abs/2609.09300",
-      "snippet": "Video understanding demands a convergence of complementary capabilities across perception, temporal understanding, and complex reasoning, which are difficult to jointly optimize within a single model. We introduce Video-MOPD-8B, an open-weight model dedicated to video understanding tasks. To fundamentally enhance its capabilities, we conduct targeted reinforcement learning (RL) optimization ..."
-    },
-    {
-      "title": "Video-MOPD: Multi-Teacher On-Policy Distillation for Video Understanding",
-      "url": "https://www.emergentmind.com/papers/2609.09300",
-      "snippet": "Video understanding demands a convergence of complementary capabilities across perception, temporal understanding, and complex reasoning, which are difficult to jointly optimize within a single model. We introduce Video-MOPD-8B, an open-weight model dedicated to video understanding tasks. To fundamentally enhance its capabilities, we conduct targeted reinforcement learning (RL) optimization ..."
-    }
-  ]
+  "sources": []
 }

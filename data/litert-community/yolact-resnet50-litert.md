@@ -2,93 +2,107 @@
 
 ## Resumen
 
-YOLACT-ResNet50-LiteRT es un modelo de segmentación de instancias en tiempo real diseñado para ejecutarse íntegramente en la GPU de dispositivos móviles mediante el runtime LiteRT (antes TFLite). Desarrollado por la comunidad LiteRT, este modelo adapta la arquitectura YOLACT (ICCV 2019) —ResNet50 como backbone, FPN, protonet y cabezas de detección— a un grafo TFLite de 125 MB que se ejecuta sin fallback a CPU. El decode ligero (NMS y combinación lineal de máscaras) se realiza en el host, lo que permite alcanzar una latencia de aproximadamente 41 ms por grafo en un Pixel 8a.
+YOLACT-ResNet50-LiteRT es una conversión al formato LiteRT (`.tflite`) del modelo YOLACT-ResNet50 original de Daniel Bolya, publicado por la comunidad `litert-community`. YOLACT (ICCV 2019) es una arquitectura de segmentación de instancias en tiempo real que predice máscaras por objeto sobre imágenes COCO, combinando una red troncal ResNet50 con FPN, un módulo de prototipos (protonet) y cabezas de predicción de cajas y coeficientes de máscara. Esta versión empaqueta el grafo completo para ejecución íntegra en GPU mediante el delegado `CompiledModel` de LiteRT, sin fallback a CPU.
 
-El modelo resuelve el problema de segmentación de instancias en tiempo real en dispositivos con recursos limitados, un área tradicionalmente dominada por modelos pesados que requieren servidores o GPUs de escritorio. Su relevancia actual radica en que ofrece una alternativa práctica para aplicaciones móviles de realidad aumentada, edición de imágenes y análisis de vídeo, con soporte para aceleración por GPU y NPU en hardware comercial. La licencia MIT permite su uso comercial sin restricciones.
+El interés de esta ficha radica en que traslada un modelo de segmentación de instancias de 2019 a despliegues móviles y de borde con aceleración por hardware heterogéneo (GPU Mali/Adreno, NPU Hexagon, WebGPU en navegador). El modelo pesa 125 MB, acepta entradas de 550x550 en NCHW y devuelve las salidas crudas de YOLACT (localizaciones, confidencias, coeficientes de máscara y prototipos), dejando el decodificado ligero (NMS y combinación lineal de máscaras) al host.
 
-## Especificaciones tecnicas
+La relevancia actual viene de su licencia MIT, su tamaño contenido y las latencias medidas en dispositivos de consumo: 14,3 ms en NPU Hexagon v81 de un Galaxy S26, 38,4 ms en GPU del mismo dispositivo, 41 ms en Pixel 8a y 63,1 ms en WebGPU sobre un M4 Max. Es una opción práctica para prototipos de visión en Android y Raspberry Pi sin depender de servicios en la nube.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLACT-ResNet50 (CNN pura, sin convoluciones deformables) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | YOLACT-ResNet50 (CNN pura: ResNet50 + FPN + protonet + cabezas), sin convoluciones deformables |
+| Parámetros totales | no disponible (pesos del checkpoint `yolact_resnet50_54_800000`; tamaño del artefacto 125 MB) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija 550x550) |
+| Tipos de cuantización | no disponible (el repo indica `base_model_relation: quantized`, sin detallar el esquema) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | TFLite (grafo GPU) + priors.bin (float32) |
+| Formato de pesos | `.tflite` (LiteRT) más `priors.bin` (19248 priors SSD en float32) |
 
 ## Arquitectura y entrenamiento
 
-YOLACT (You Only Look At CoefficienTs) es una arquitectura totalmente convolucional para segmentación de instancias en tiempo real. El modelo LiteRT utiliza el backbone ResNet50 con FPN (Feature Pyramid Network), una red protonet que genera 32 máscaras prototipo, y cabezas de detección que predicen localizaciones, confianzas y coeficientes de máscara. Los pesos provienen del repositorio oficial `dbolya/yolact` (checkpoint `yolact_resnet50_54_800000`), entrenado sobre COCO con 80 clases. El grafo TFLite se convierte íntegramente a GPU (138/138 nodos en el delegate, 1 partición) con una correlación de 0.99999–1.0 respecto a PyTorch en las cuatro salidas crudas. Se aplicó un parche al stem de ResNet50: el `MaxPool2d(padding=1)` se reemplazó por un padding a cero seguido de maxpool sin padding, ya que el PADV2 con `-inf` era rechazado por los drivers Mali. El decode (SSD decode, NMS por clase y combinación lineal de máscaras) se ejecuta en el host, no en el grafo.
+YOLACT es una red de segmentación de instancias de una sola etapa. La troncal ResNet50 extrae características que se combinan mediante una FPN; a partir de ahí, dos cabezas predicen, por cada una de las 19248 anchors SSD, una caja (`loc`, 4 valores), una distribución de clase sobre 81 categorías COCO incluyendo fondo (`conf`) y 32 coeficientes de máscara (`mask`). En paralelo, el protonet genera 32 máscaras prototipo de 138x138 (`proto`). La máscara final de cada instancia se obtiene como combinación lineal de prototipos y coeficientes, seguida de sigmoid, recorte a la caja y umbralizado.
+
+El entrenamiento corresponde al checkpoint original de YOLACT publicado por dbolya sobre COCO (`yolact_resnet50_54_800000`), sin que esta conversión añada reentrenamiento ni ajuste fino. La innovación de esta versión es puramente de despliegue: el grafo se convierte íntegramente al delegado GPU (138/138 nodos en un único partition, correlación 0,99999–1,0 frente a PyTorch en las cuatro salidas crudas). Para lograrlo se aplica un parche al stem de ResNet50, sustituyendo el `MaxPool2d(padding=1)` que se baja a un PADV2 con `-inf` (rechazado por Mali) por un padding a cero seguido de maxpool sin padding, exacto tras la ReLU. Además se desactiva el JIT de YOLACT (`use_jit=False`) para hacer trazable la FPN scriptada. En CPU la conversión es exacta frente a PyTorch (correlación 1,0).
 
 ## Capacidades
 
-- Segmentación de instancias en tiempo real sobre 80 clases de COCO (personas, vehículos, animales, objetos cotidianos).
-- Detección de objetos con bounding boxes y máscaras por instancia.
-- Ejecución completa en GPU móvil mediante LiteRT `CompiledModel` con acelerador GPU, sin fallback a CPU.
-- Soporte de aceleración NPU (Hexagon) en dispositivos Snapdragon, con latencias inferiores a la GPU.
-- Interfaz de uso en Kotlin (Android) y Python (ai-edge-litert).
-- Decode host-side flexible: permite ajustar umbrales de confianza, IoU y top-k sin recompilar el grafo.
-- Entrada de imagen fija de 550x550 píxeles en formato BGR normalizado.
+- Segmentación de instancias en tiempo real sobre imágenes RGB/BGR de 550x550, con máscaras por objeto y cajas delimitadoras.
+- Detección de objetos en 80 clases COCO más fondo (81 canales de confianza softmax).
+- Ejecución íntegra en GPU mediante el delegado `CompiledModel` de LiteRT, sin fallback a CPU.
+- Aceleración por NPU Hexagon (QNN/HTP) en Snapdragon, con JIT en dispositivo.
+- Ejecución en navegador mediante LiteRT.js y WebGPU.
+- Ejecución en CPU con XNNPACK multihilo (Raspberry Pi 5, 4 hilos).
+- Decodificado en host de cajas (SSD decode con varianzas 0.1/0.2), NMS por clase y máscaras por combinación lineal.
+- No soporta tool calling, agentes, texto, audio ni razonamiento multi-paso: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Realidad aumentada en móvil: el modelo puede segmentar objetos en tiempo real para superponer contenido virtual sobre ellos. Su latencia de ~41 ms en GPU (o ~14 ms en NPU) permite experiencias interactivas fluidas en dispositivos de gama media y alta.
-- Edición de fotos con selección automática: al segmentar instancias individuales, se pueden recortar, reemplazar fondos o aplicar filtros a objetos concretos en una imagen, todo en el dispositivo sin enviar datos a la nube.
-- Análisis de vídeo en directo para conteo de objetos: la segmentación por instancias permite contar personas o vehículos en escenas de vídeo, útil en aplicaciones de aforo o monitorización de tráfico.
-- Asistencia visual para personas con discapacidad: una app puede identificar y segmentar objetos del entorno en tiempo real, ayudando a describir escenas o evitar obstáculos.
-- Robótica móvil y drones: el modelo puede ejecutarse en una placa con GPU integrada (como Jetson o teléfonos) para segmentar obstáculos o zonas de aterrizaje, con la ventaja de ser ligero y de código abierto.
-- Automatización de inspección visual en entornos industriales: segmentar piezas o defectos en imágenes capturadas por cámaras móviles, permitiendo control de calidad en campo sin infraestructura de servidor.
+- Segmentación de instancias en apps Android: integración mediante `CompiledModel` con acelerador GPU para separar objetos en tiempo real en la cámara, aprovechando los 38,4 ms p50 medidos en Galaxy S26 y los 41 ms en Pixel 8a.
+- Procesado en NPU de dispositivos Snapdragon: con 14,3 ms p50 en Hexagon v81 y carga de 158 ms, es adecuado para pipelines de vídeo donde el presupuesto por fotograma es muy ajustado.
+- Segmentación en navegador sin backend: LiteRT.js con WebGPU permite demos y herramientas de anotación que corren en el cliente, con 63,1 ms p50 en un M4 Max y salida idéntica a CPU.
+- Visión en dispositivos de bajo coste: Raspberry Pi 5 con XNNPACK a 4 hilos ofrece 1096 ms p50, suficiente para aplicaciones de inspección no crítica en tiempo casi real.
+- Preetiquetado de datasets: generar máscaras y cajas COCO automáticamente para revisión humana en herramientas de anotación, reduciendo el coste manual.
+- Robótica y automatización de borde: localizar y separar objetos sobre superficies de trabajo en un robot con Android o Linux embebido, usando las máscaras para cálculo de área o agarre.
+- Análisis de imágenes médicas o industriales no críticas: conteo y delimitación de elementos en imágenes controladas, siempre con validación humana por las limitaciones de dominio del checkpoint COCO.
 
 ## Benchmarks y rendimiento
 
-El modelo card reporta latencias medidas con la herramienta estándar `benchmark_model` en un Pixel 8a (Tensor G3, Android 16), con 10 iteraciones de calentamiento y 50 medidas:
+Latencias medidas con el modelo convertido (p50 salvo indicación):
 
-| Runtime | Backend | Grafo en GPU | Latencia media |
-|---|---|---|---|
-| LiteRT `CompiledModel` (`LITERT_CL`) | GPU | 138/138 | ~41 ms |
-| TFLite `benchmark_model` (`TfLiteGpuDelegateV2`) | GPU (OpenCL) | 138/138 | 130.4 ms |
-| TFLite `benchmark_model` | CPU (XNNPACK, 4 hilos) | — | 1426.2 ms |
-
-Además, se midió en un Samsung Galaxy S26 (Snapdragon 8 Elite Gen 5, Hexagon v81, Android 16) con LiteRT `CompiledModel` 2.2.0, 5 calentamientos y 50 medidas (mediana):
-
-| Backend | Inferencia (mediana / mínima) | Carga |
+| Dispositivo / runtime | Backend | Latencia |
 |---|---|---|
-| NPU (Hexagon v81) | 14.34 ms / 13.89 ms | 158 ms |
-| GPU (Adreno) | 38.37 ms / 31.57 ms | 2060 ms |
+| Galaxy S26, LiteRT 2.2.0 | NPU (QNN/HTP) | 14,3 ms p50 (14,34 ms mediana; mínimo 13,89 ms) |
+| Galaxy S26, LiteRT 2.2.0 | GPU (ML Drift) | 38,4 ms p50 |
+| Pixel 8a, LiteRT `CompiledModel` (`LITERT_CL`) | GPU | ~41 ms |
+| Chromium 151 en M4 Max, LiteRT.js 2.5.3 | WebGPU | 63,1 ms p50 |
+| Pixel 8a, TFLite `benchmark_model` (`TfLiteGpuDelegateV2`) | GPU (OpenCL) | 130,4 ms |
+| Raspberry Pi 5, LiteRT 2.2.0.dev20260804 | CPU/XNNPACK, 4 hilos | 1096 ms p50 |
+| Pixel 8a, TFLite `benchmark_model` | CPU (XNNPACK, 4 hilos) | 1426,2 ms |
 
-No se han publicado resultados de benchmarks de precisión (mAP, etc.) en la información disponible.
+Carga del modelo en Snapdragon: 158 ms en NPU frente a 2060 ms en GPU (13,02x más rápida). La NPU es 2,67x más rápida en inferencia que la GPU en ese dispositivo. No se han publicado resultados de benchmarks de precisión (mAP, mask AP) en la información disponible; la model card solo reporta correlación numérica frente a PyTorch (0,99999–1,0 en GPU; 1,0 en CPU).
 
 ## Requisitos de hardware
 
-- Dispositivo móvil con GPU compatible con OpenCL o Vulkan (para el delegate GPU de LiteRT). El modelo se ha validado en Pixel 8a (Tensor G3) y Galaxy S26 (Adreno).
-- Para aceleración NPU se requiere un SoC Snapdragon con Hexagon v81 o superior (por ejemplo, Snapdragon 8 Elite Gen 5).
-- No requiere VRAM dedicada; la memoria se asigna en el dispositivo móvil. El tamaño del grafo es de 125 MB, más los buffers de entrada/salida.
-- Opciones de despliegue: LiteRT `CompiledModel` (recomendado), TFLite clásico con `TfLiteGpuDelegateV2`, o CPU con XNNPACK (mucho más lento, ~1.4 s).
-- El decode host-side (NMS y combinación de máscaras) se ejecuta en CPU, por lo que se necesita un procesador razonable para mantener la tasa de fotogramas.
-- Para desarrollo, se puede usar Python con `ai-edge-litert` en escritorio, aunque el objetivo principal es Android.
+- Tamaño del artefacto: 125 MB (`.tflite`) más `priors.bin`; el repo completo ocupa 0,1 GB.
+- GPU móviles: Mali y Adreno mediante el delegado GPU de LiteRT; el grafo completo cabe en un único partition (138/138 nodos).
+- NPU: Hexagon v81 en Snapdragon con backend QNN/HTP y compilación JIT en dispositivo.
+- GPU de escritorio: cualquier GPU compatible con WebGPU para LiteRT.js; medido en M4 Max.
+- Consumer GPU para escritorio (NVIDIA/AMD): no disponible en la información; el modelo está orientado a LiteRT, no a PyTorch/CUDA.
+- CPU: XNNPACK con 4 hilos funciona en Raspberry Pi 5; en Pixel 8a el camino CPU ronda 1,4 s por inferencia.
+- Despliegue: LiteRT `CompiledModel` (Kotlin/Android), `ai-edge-litert` en Python, LiteRT.js en navegador, TFLite `benchmark_model` para medición.
+- Throughput estimado: a 14,3 ms por fotograma en NPU Hexagon v81, el techo teórico ronda 70 FPS; a 38,4 ms en GPU, unos 26 FPS; en Raspberry Pi 5, menos de 1 FPS.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de segmentación de instancias móviles en la información proporcionada. Como referencia cualitativa, YOLACT-ResNet50-LiteRT se basa en la arquitectura YOLACT original (dbolya/yolact), que reporta ~33.5 mAP en COCO con ResNet50, pero esa cifra no está confirmada en esta conversión LiteRT. Otros modelos de segmentación móvil como DeepLabV3 o Mask R-CNN Lite no tienen una implementación equivalente en LiteRT con las mismas características de tiempo real, por lo que no se puede establecer una comparación numérica fiable.
+| Modelo | Tipo | Entrada | Licencia | Despliegue en borde | Rendimiento reportado |
+|---|---|---|---|---|---|
+| YOLACT-ResNet50-LiteRT (esta ficha) | Segmentación de instancias de una etapa | 550x550 | MIT | LiteRT GPU/NPU/CPU/WebGPU | 14,3–1426 ms según backend |
+| YOLACT original (dbolya) | Segmentación de instancias de una etapa | 550x550 | MIT | PyTorch/CUDA | no disponible en esta información |
+| Mask R-CNN | Segmentación de instancias de dos etapas | variable | depende de implementación | no orientado a móvil | no disponible en esta información |
+| YOLOv8-seg | Segmentación de instancias de una etapa | variable | AGPL-3.0 (Ultralytics) | exportable a TFLite/ONNX | no disponible en esta información |
+
+La comparación cuantitativa de precisión (mask AP) entre estos modelos no está disponible en la información proporcionada; solo se dispone de latencias del modelo de esta ficha.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado únicamente con COCO (80 clases), por lo que no reconoce objetos fuera de ese conjunto.
-- La entrada es fija a 550x550 píxeles; imágenes con otras resoluciones deben redimensionarse, lo que puede afectar a la precisión en objetos pequeños.
-- El decode host-side requiere implementar manualmente el SSD decode, NMS y la combinación lineal de máscaras; no está incluido en el grafo TFLite.
-- La latencia reportada depende del dispositivo y del runtime; en GPUs Mali (como las de algunos dispositivos MediaTek) puede haber problemas de compatibilidad con ciertos operadores, aunque el modelo se ha parcheado para evitar el PADV2 con `-inf`.
-- El uso de la NPU requiere que el dispositivo tenga soporte Hexagon y que LiteRT compile el grafo en el primer arranque (tarda ~12 s en el Galaxy S26).
-- No se han publicado métricas de precisión (mAP) para esta conversión específica, por lo que el rendimiento real en términos de calidad de segmentación no está verificado.
-- La licencia MIT permite uso comercial, pero los pesos originales de YOLACT provienen de un proyecto con la misma licencia; se recomienda revisar los términos del repositorio original.
+- El checkpoint base es de 2019; su precisión queda por debajo de segmentadores más recientes, aunque no se aportan cifras de mAP en la model card.
+- Entrenado exclusivamente sobre COCO (80 clases); el rendimiento en dominios alejados (industrial, médico, aéreo) requerirá ajuste fino o validación específica.
+- Entrada fija de 550x550 en NCHW y BGR con normalización concreta; cualquier desviación en el preprocesado degrada las salidas.
+- El decodificado (SSD decode, NMS y combinación de máscaras) debe implementarse en el host; errores en `priors.bin`, umbrales o varianzas producen resultados incorrectos sin aviso del modelo.
+- Riesgo de falsos positivos y solapamientos en escenas con muchos objetos pequeños o muy ocluidos, inherente a la arquitectura de una etapa con anchors.
+- Sesgos heredados del dataset COCO en cuanto a categorías, contextos y distribución geográfica de las imágenes.
+- Licencia MIT permite uso comercial, pero conviene verificar las licencias de las dependencias del pipeline de conversión y del código del host.
+- Las latencias reportadas son p50 en dispositivos concretos; en hardware inferior o con thermally throttling pueden degradarse notablemente.
+- El soporte NPU depende del backend QNN/HTP y de la versión de LiteRT; no está garantizado en todos los chips Android.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/YOLACT-ResNet50-LiteRT
-- Repositorio de archivos: https://huggingface.co/litert-community/YOLACT-ResNet50-LiteRT/tree/main
-- README en GitHub (LiteRT-Models): https://github.com/john-rocky/LiteRT-Models/blob/main/yolact/README.md
+- Modelo base: https://huggingface.co/dbolya/yolact-resnet50
 - Repositorio original de YOLACT: https://github.com/dbolya/yolact
-- Paper YOLACT (arXiv): https://arxiv.org/abs/1904.02689
-- Notebook de ejemplo en Colab: https://colab.research.google.com/github/tugstugi/dl-colab-notebooks/blob/master/notebooks/YOLACT.ipynb
+- Paper YOLACT (ICCV 2019): https://arxiv.org/abs/1904.02689
+- Ficha de compatibilidad en borde (edge-compat): https://github.com/john-rocky/edge-compat/blob/main/cards/yolact-resnet50/CARD.md
+- Documentación de medición LiteRT: https://ai.google.dev/edge/litert/models/measurement

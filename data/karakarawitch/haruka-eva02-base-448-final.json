@@ -45,21 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KaraKaraWitch/haruka-eva02-base-448 · Hugging Face",
-      "url": "https://huggingface.co/KaraKaraWitch/haruka-eva02-base-448",
-      "snippet": "So while I was waiting for my 3.7TB of Danbooru to download over the server for another round of haruka-tagger tuning, I played around with the idea of just using the backbone of Haruka (i.e. the pretrained Stage 1 eva02_base_patch14_448) for some unsupervised clustering fun. Turns out, it seems ..."
-    },
-    {
-      "title": "KaraKaraWitch (KaraKaraWitch) - Hugging Face",
-      "url": "https://huggingface.co/KaraKaraWitch",
-      "snippet": "Making Text Datasets because it's fun. Ready to use datasets / Polished datasets available at \"WitchesSocialStream\" Org. (@karakarawitch on discord!)"
-    },
-    {
-      "title": "Haruka.2 - SeaArt AI Model",
-      "url": "https://www.seaart.ai/models/detail/df2841ec62f947f9888b724c2aa93482",
-      "snippet": "Explore Haruka.2 model on SeaArt AI. Transform your idea into professional-quality AI-generated images and videos with our free, easy-to-use platform."
-    }
-  ]
+  "sources": []
 }

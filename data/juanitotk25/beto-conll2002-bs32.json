@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "Juanitotk25/beto-conll2002-bs32",
+  "slug": "juanitotk25-beto-conll2002-bs32",
+  "author": "Juanitotk25",
+  "url": "https://huggingface.co/Juanitotk25/beto-conll2002-bs32",
+  "created_at": "2026-12-05T23:57:52.000Z",
+  "updated_at": "2026-12-05T23:58:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "token-classification",
+    "ner",
+    "es",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109267209,
+  "parameters_human": "109.3M",
+  "storage_bytes": 437092180,
+  "storage_human": "437 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

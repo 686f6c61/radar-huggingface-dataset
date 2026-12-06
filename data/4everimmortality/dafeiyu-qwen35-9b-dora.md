@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Dafeiyu V2 es un adaptador de tipo DoRA (Weight-Decomposed Low-Rank Adaptation) sobre el modelo base Qwen/Qwen3.5-9B, publicado por el usuario 4everImmortality en Hugging Face. Su proposito es dotar al modelo base de una persona conversacional concreta: "Dafeiyu", una VTuber de anime con identidad de nina-ballena de pelo azul que habita una casita submarina iluminada por lamparas de concha. El adaptador se distribuye como pesos PEFT en safetensors (repo de 0,2 GB), no como modelo completo, por lo que requiere cargar el base de 9B por separado.
+El modelo `dafeiyu-qwen35-9b-dora` es un adaptador PEFT (LoRA con la variante DoRA) desarrollado por el usuario 4everImmortality sobre el modelo base Qwen/Qwen3.5-9B. Se trata de un ajuste fino orientado a la personificación de un personaje de rol, concretamente una VTuber de anime llamada "Dafeiyu" (大肥鱼), pensado para generación de texto conversacional en chino e inglés. El repositorio contiene únicamente los pesos del adaptador (0,3 GB), no el modelo completo, por lo que requiere cargar primero el modelo base.
 
-El modelo esta orientado a roleplay y generacion de texto conversacional en chino e ingles, con etiquetas explicitas de anime, vtuber y roleplay. La model card lo describe como "modelo de produccion activo" para creacion de contenido y conversacion de contexto largo, aunque no se aportan datos verificables de entrenamiento, dataset ni evaluacion.
+La relevancia de este modelo es limitada y de nicho: se trata de un experimento histórico del autor, que en su propia model card remite al modelo GGUF actual (versión 1.0.0) como el que se usa en producción para su estudio de VTuber. Por tanto, esta ficha describe un artefacto de investigación más que un modelo listo para producción general.
 
-Su relevancia practica es limitada y muy nichada: sirve como ejemplo de adaptacion de persona mediante DoRA sobre un base de 9B, y como artefacto listo para usar en pipelines de PEFT/Transformers. No hay descargas ni likes en el momento de la consulta, ni licencia declarada, lo que condiciona seriamente su uso comercial.
+Arquitectura, número de parámetros y contexto heredan las características del modelo base Qwen3.5-9B, del que no se proporcionan detalles específicos en la información disponible. No se han publicado datos de benchmarks ni especificaciones técnicas detalladas del adaptador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador DoRA (PEFT) sobre transformer decoder-only (Qwen3.5-9B) |
-| Parametros totales | No disponible (adaptador; el base Qwen3.5-9B tiene 9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen3.5-9B) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion del base depende del runtime) |
-| Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/DoRA); requiere el base Qwen/Qwen3.5-9B |
+| Arquitectura | Adaptador PEFT (DoRA) sobre transformer Qwen3.5-9B (detalles del base no disponibles) |
+| Parámetros totales | 9B (modelo base); adaptador no disponible en número de parámetros |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del base Qwen3.5-9B) |
+| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones que soporte) |
+| Idiomas soportados | chino (zh), inglés (en) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/DoRA); requiere el modelo base Qwen/Qwen3.5-9B |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador DoRA, una variante de LoRA que descompone los pesos preentrenados en magnitud y direccion, aplicando la actualizacion de bajo rango sobre el componente direccional. Se carga mediante `PeftModel.from_pretrained` sobre el modelo base Qwen/Qwen3.5-9B en bfloat16. El repositorio pesa 0,2 GB, coherente con un adaptador de rango bajo y no con un fine-tuning completo.
+El artefacto es un adaptador DoRA (Weight-Decomposed Low-Rank Adaptation), una variante de LoRA que descompone los pesos en magnitud y dirección para mejorar la capacidad de ajuste con el mismo presupuesto de parámetros. Se aplica sobre el transformer Qwen3.5-9B, cuyas características arquitectónicas específicas (número de capas, atención, contexto nativo) no se detallan en la información proporcionada.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, el rango del adaptador, el alpha, los modulos objetivo ni si se aplico RLHF, DPO o alguna fase de alineamiento. La model card solo describe la persona y el prompt de sistema recomendado, sin detalles tecnicos del proceso de entrenamiento. Tampoco se documentan innovaciones como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El entrenamiento se orientó a roleplay y personificación de una VTuber de anime, según las etiquetas del repositorio (anime, vtuber, roleplay, dafeiyu). El autor ofrece un archivo `training_metrics.json` con el registro de entrenamiento, pero no se han publicado en la información disponible el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO. El uso previsto es cargar el base con su plantilla de chat nativa y aplicar el adaptador mediante PEFT.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles con una persona fija y consistente (VTuber "Dafeiyu").
-- Roleplay multi-turno con rasgos definidos: caracter tsundere, gusto por el arroz blanco caliente, cola de ballena que no debe tocarse salvo por su "dueno", y autoidentificacion como "本鱼", "本鲸" o "小鲸鱼".
-- Respuestas con estilo coloquial y "cero sabor a IA mecanica", segun la model card, orientadas a interaccion de personaje.
-- Conversacion de contexto largo segun la model card, aunque la longitud efectiva depende del base Qwen3.5-9B y no se especifica.
-- Soporte de plantilla de chat mediante `apply_chat_template` con mensajes de sistema, usuario y asistente.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Generación de texto conversacional en chino e inglés.
+- Roleplay e interpretación de personaje (VTuber "Dafeiyu") con estilo consistente.
+- Conversación multi-turno orientada a entretenimiento y streaming.
+- Hereda las capacidades generales del modelo base Qwen3.5-9B (razonamiento, código, matemáticas), aunque el ajuste está especializado en personificación y puede degradar el rendimiento general.
+- Soporte de tool calling: no confirmado para el adaptador (depende del base).
+- Capacidades multimodales, de audio o de visión: no disponibles.
+- Modo de razonamiento extendido: no disponible en la información.
 
 ## Casos de uso
 
-- Roleplay de VTuber en directo: el adaptador mantiene la persona de Dafeiyu en interacciones de chat con espectadores, con respuestas rapidas y coherentes con el personaje, adecuado para bots de comunidad o simulaciones de stream.
-- Creacion de contenido narrativo: generacion de dialogos y escenas para ficcion corta o guiones de anime con un personaje fijo, gracias a la consistencia de voz y preferencias definidas en el prompt de sistema.
-- Chatbot de comunidad tematica: integracion en un servidor de Discord o foro de anime para responder con el personaje, usando el base de 9B para mantener contexto en conversaciones largas.
-- Prototipado de personajes con DoRA: sirve como referencia tecnica para equipos que quieran entrenar adaptadores de persona sobre Qwen3.5-9B y comparar el enfoque DoRA frente a LoRA clasico.
-- Demos de investigacion en角色扮演: evaluacion cualitativa de deriva de persona, consistencia de rasgos y resistencia a jailbreak en modelos adaptados con PEFT.
-- Generacion de respuestas en chino para productos de ocio: el modelo cubre zh e ingles, util para apps de acompanamiento conversacional o novelas visuales en esos idiomas.
-- Experimentacion con cuantizacion y despliegue ligero: al ser un adaptador de 0,2 GB, permite fusionarlo con el base y probar variantes cuantizadas en entornos con recursos limitados.
+- Personificación de VTuber en directo: el adaptador reproduce el estilo del personaje "Dafeiyu" para respuestas en chat durante emisiones, cargando el base Qwen3.5-9B y aplicando el adaptador con PEFT.
+- Chatbot de rol para comunidades de anime: despliegue de un asistente conversacional con personalidad fija en foros o Discord, en chino o inglés.
+- Prototipado de personajes: servir como punto de partida para experimentar con DoRA sobre un base de 9B y evaluar la fidelidad de la personificación.
+- Investigación sobre ajuste eficiente: estudiar el efecto de DoRA frente a LoRA en tareas de roleplay con presupuesto reducido (adaptador de 0,3 GB).
+- Generación de diálogos para fan fiction o guiones: producir intervenciones coherentes con el personaje en chino e inglés.
+- Reproducción de experimentos: el autor publica `training_metrics.json`, lo que permite replicar el pipeline de entrenamiento con la plantilla de chat nativa del base.
+- Integración en demos de streaming: usar el adaptador junto con el base para pruebas de interacción en tiempo real antes de migrar a la versión GGUF de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa ~0,2 GB, pero requiere cargar el base Qwen3.5-9B. En bfloat16, el base necesita aproximadamente 18 GB de VRAM solo para pesos, mas cache KV y activaciones; en cuantizacion de 8 bits, en torno a 9-10 GB; en 4 bits, en torno a 5-6 GB (estimaciones orientativas, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB o H100 para bfloat16 sin cuantizar con contexto amplio; RTX 4090 (24 GB) para bfloat16 ajustado o cuantizacion 8 bits; RTX 3090/4080 para cuantizacion 4-8 bits.
-- Cabe en GPU de consumo: si, con cuantizacion (4-8 bits) en GPUs de 8-24 GB, segun la longitud de contexto y el tamano de lote.
-- Opciones de despliegue: Transformers + PEFT (metodo documentado en la model card); para servir en produccion, fusionar el adaptador con el base y usar vLLM, TGI o llama.cpp/Ollama tras conversion a GGUF. No hay instrucciones oficiales para estas rutas.
+- El adaptador pesa 0,3 GB, pero requiere cargar el modelo base Qwen3.5-9B completo en memoria.
+- VRAM estimada para el base en precisión completa (FP16/BF16): aproximadamente 18 GB, más overhead del adaptador y del contexto.
+- VRAM estimada con cuantización de 8 bits: en torno a 9-10 GB; con 4 bits: en torno a 5-6 GB.
+- GPU recomendadas para FP16: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB).
+- Cabe en GPU de consumo con cuantización: RTX 4090, RTX 3090 (24 GB) en FP16 ajustado; RTX 4080/4070 Ti (16 GB) o inferiores solo con cuantización de 8 o 4 bits.
+- Opciones de despliegue: PEFT + Transformers para cargar el adaptador; vLLM o TGI si se fusiona el adaptador con el base; llama.cpp/Ollama solo tras convertir el modelo fusionado a GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Dafeiyu V2 (este) | Adaptador sobre 9B | No disponible | DoRA/PEFT, roleplay anime | No disponible | Hugging Face, 0 descargas |
-| Qwen3.5-9B (base) | 9B | No disponible en la informacion | Transformer decoder-only | Segun Qwen (no confirmada aqui) | Hugging Face |
-| Adaptadores LoRA de persona genericos | Variable (tipicamente <1B adicionales) | Heredado del base | LoRA/PEFT | Variable | Hugging Face |
+| dafeiyu-qwen35-9b-dora | 9B (base) + adaptador | no disponible | no disponible | safetensors (PEFT/DoRA) | Adaptador de rol sobre Qwen3.5-9B |
+| dafeiyu-qwen35-9b-gguf | 9B (base) | no disponible | no disponible | GGUF | Versión actual en producción según el autor |
+| Qwen/Qwen3.5-9B | 9B | no disponible | no disponible | safetensors | Modelo base sin ajuste de personaje |
 
-No se dispone de datos de rendimiento ni de benchmarks para establecer una comparacion cuantitativa con alternativas. La comparativa se limita a parametros, tipo de artefacto y licencia.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de roleplay de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay permiso explicito de uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Sin datos de entrenamiento ni evaluacion: no es posible verificar calidad, sesgos ni robustez del adaptador.
-- Deriva de persona: al ser un adaptador de roleplay, el modelo puede romper el personaje ante prompts adversariales o contextos fuera de dominio.
-- Riesgo de alucinacion: heredado del base Qwen3.5-9B; el adaptador no incorpora mecanismos de verificacion factual.
-- Idiomas limitados a chino e ingles; el castellano no esta soportado de forma declarada.
-- Contexto efectivo no documentado; la afirmacion de "long context interaction" de la model card no viene acompanada de cifras.
-- Sin soporte documentado de tool calling ni agentes; no apto para automatizacion de tareas que requieran invocar herramientas.
-- Repositorio sin descargas ni likes y creado en 2026-11-10: senal de escasa validacion por la comunidad.
-- Contenido de personaje con rasgos de tsundere y dinamicas de "dueno" que pueden no ser apropiadas para todos los publicos o entornos corporativos.
+- El repositorio contiene solo el adaptador; no es un modelo autónomo y requiere el base Qwen/Qwen3.5-9B y PEFT para funcionar.
+- El autor lo describe como un experimento histórico; la versión recomendada para uso real es el GGUF 1.0.0 del mismo autor.
+- El ajuste de personaje puede degradar capacidades generales (razonamiento, código, matemáticas) respecto al base.
+- Idiomas limitados a chino e inglés; el castellano no está soportado de forma declarada.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene verificar la licencia del modelo base y del adaptador antes de desplegar.
+- Riesgo de alucinación y de respuestas fuera de personaje, habitual en adaptadores de roleplay con datasets pequeños.
+- Sesgos del dataset de entrenamiento no documentados.
+- Sin benchmarks publicados: el rendimiento real no está validado de forma objetiva.
+- Popularidad muy baja (94 descargas, 0 likes) y sin mantenimiento reciente más allá de noviembre de 2026.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/4everImmortality/dafeiyu-qwen35-9b-dora
+- Hugging Face del adaptador: https://huggingface.co/4everImmortality/dafeiyu-qwen35-9b-dora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Libreria PEFT: https://github.com/huggingface/peft
-- Documentacion de Transformers: https://huggingface.co/docs/transformers
+- Versión GGUF actual del autor: https://huggingface.co/4everImmortality/dafeiyu-qwen35-9b-gguf
+- Métricas de entrenamiento: https://huggingface.co/4everImmortality/dafeiyu-qwen35-9b-dora/blob/main/training_metrics.json

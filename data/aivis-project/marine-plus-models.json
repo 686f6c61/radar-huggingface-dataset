@@ -27,8 +27,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1057491353,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 530484271,
+  "storage_human": "530 MB",
   "context_length": null,
   "base_model": "sbintuitions/modernbert-ja-30m",
   "formats": [

@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Multi-Teacher On-Policy Distillation (MOPD) — NeMo-RL",
-      "url": "https://docs.nvidia.com/nemo/rl/nightly/about/algorithms/mopd.html",
-      "snippet": "Multi-Teacher On-Policy Distillation (MOPD) # Multi-Teacher On-Policy Distillation (MOPD) distills one or more teacher models into the policy by replacing GRPO’s reward-based advantage with a token-level distillation advantage (MiMo-V2-Flash Technical Report). MOPD runs on async GRPO and collects rollouts through NeMo Gym, so the agent loop drives multi-turn / multi-step interaction. Each ..."
-    },
-    {
-      "title": "ngqtrung (Nguyen Quang Trung) - Hugging Face",
-      "url": "https://huggingface.co/ngqtrung/collections",
-      "snippet": "Multi-hop video questions for RLVR, and the 8B model trained on them with Confidence-Gated Exploration."
-    }
-  ]
+  "sources": []
 }

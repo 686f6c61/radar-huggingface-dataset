@@ -2,61 +2,55 @@
 
 ## Resumen
 
-DumGPT-124M es un modelo de lenguaje autoregresivo de 124 millones de parámetros entrenado desde cero por el usuario shubhamisok, siguiendo la arquitectura GPT-2. Se trata de un experimento de preentrenamiento a pequeña escala sobre el corpus HuggingFaceFW/fineweb-edu, con una configuración clásica de 12 capas, 12 cabezas de atención y dimensión de embedding de 768. No es un modelo ajustado para instrucciones ni para conversación: es una base de preentrenamiento pura.
+DumGPT-124M es un modelo de lenguaje de tipo GPT-2 entrenado desde cero por el desarrollador independiente shubhamisok. Se trata de una reproduccion a pequena escala de la arquitectura GPT-2, con 124 millones de parametros, 12 capas, 12 cabezas de atencion y una dimension de embedding de 768, pensada como ejercicio de preentrenamiento sobre el dataset HuggingFaceFW/fineweb-edu.
 
-El modelo se publica bajo licencia MIT y está orientado exclusivamente al idioma inglés. Su relevancia es limitada en términos de producto, pero resulta útil como caso de estudio reproducible de un pipeline de preentrenamiento GPT-2 completo, para experimentación educativa, para servir de base a fine-tuning posterior, o para comparar curvas de pérdida frente a configuraciones alternativas de tokenizador y dataset.
+El modelo se distribuye como un `state_dict` de PyTorch (`.pth`) y no como pesos safetensors ni GGUF, lo que implica que requiere la implementacion original de la arquitectura DumGPT para cargarse. No incluye pipeline declarado en Hugging Face ni tokenizer propio publicado en la informacion disponible, por lo que su uso directo en produccion exige trabajo adicional de integracion.
 
-El repositorio ocupa 2,0 GB y no registra descargas ni interacciones en el momento de la consulta. No se documentan resultados de evaluación, número de tokens de entrenamiento, ni detalles del procedimiento de optimización, por lo que debe tratarse como un artefacto experimental más que como un modelo listo para producción.
+Su relevancia es principalmente educativa o de investigacion: sirve como referencia de un entrenamiento GPT-2 minimalista sobre datos de calidad filtrada (fineweb-edu) y como base para experimentos de preentrenamiento a pequena escala. No esta pensado para competicion con modelos actuales de gran tamano, sino como modelo base (base, sin ajuste por instrucciones) para tareas de continuacion de texto en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only estilo GPT-2 |
-| Parametros totales | 124 millones (aproximado, según nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros totales | 124M |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (el autor no documenta variantes cuantizadas) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | no disponible (solo pesos PyTorch float) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 2,0 GB, presumiblemente pesos PyTorch; no se confirma safetensors ni GGUF) |
-
-Parámetros arquitectónicos adicionales documentados en la model card:
-
-| Parametro | Valor |
-|---|---|
+| Formato de pesos | PyTorch state_dict (.pth), no safetensors ni GGUF |
 | Capas | 12 |
-| Cabezas de atención | 12 |
-| Dimensión de embedding | 768 |
-| Tamaño de vocabulario | 50304 |
-| Framework | PyTorch |
+| Cabezas de atencion | 12 |
+| Dimension de embedding | 768 |
+| Tamano de vocabulario | 50304 |
 | Dataset de entrenamiento | HuggingFaceFW/fineweb-edu |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con atención causal completa, sin mecanismos de atención lineal, sin mezcla de expertos y sin componentes de estado recurrente. La configuración replica el GPT-2 small canónico: 12 bloques transformer, 12 cabezas por bloque, dimensión oculta de 768 y tamaño de vocabulario de 50304 tokens, ligeramente superior al GPT-2 original (50257) por alineación a múltiplos de 128. La longitud de contexto declarada es de 1024 tokens.
+La arquitectura es un transformer decoder-only clasico de estilo GPT-2, con 12 capas, 12 cabezas de atencion, dimension de embedding de 768 y una ventana de contexto de 1024 tokens. El vocabulario de 50304 entradas coincide con el tamano tipico del tokenizer GPT-2 (50257 mas tokens adicionales de padding), aunque la model card no publica el tokenizer utilizado, lo que constituye una dependencia critica para reproducir el modelo.
 
-El entrenamiento se realizó desde cero ("trained from scratch") sobre el dataset HuggingFaceFW/fineweb-edu, un corpus filtrado por calidad educativa. La model card no especifica el número de tokens vistos, la composición exacta del dataset, la estrategia de tokenización, la configuración del optimizador, el learning rate, el esquema de decaimiento ni si hubo fases de ajuste posteriores (SFT, RLHF o DPO). No se documenta ninguna innovación técnica adicional como decodificación especulativa, atención con ventana deslizante o fusión de capas. El nombre del modelo y los tags indican que se trata de un ejercicio de preentrenamiento, no de un modelo instruct.
+El preentrenamiento se realizo sobre HuggingFaceFW/fineweb-edu, un corpus web filtrado por calidad educativa. La model card no especifica el numero de tokens vistos, la composicion exacta del dataset, la mezcla de datos, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o variantes de atencion eficiente: se trata de una implementacion directa de GPT-2 sin modificaciones declaradas. El resultado es un modelo base, no afinado para seguir instrucciones.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés: continuación de secuencias, completado de párrafos y generación libre condicionada por un prompt.
-- Modelado de lenguaje base: útil para extraer log-probabilidades, calcular perplejidad o servir como banco de pruebas de técnicas de muestreo (top-k, top-p, temperatura).
-- Punto de partida para fine-tuning: al ser un GPT-2 small con tokenizador de 50304 entradas, es compatible con recetas estándar de ajuste supervisado y clasificación de secuencias.
-- Capacidades multilingües: no documentadas; el modelo está etiquetado únicamente como inglés, por lo que el rendimiento fuera de ese idioma es impredecible.
-- Tool calling / function calling: no soportado de forma nativa; no hay formato de herramientas ni plantilla de chat.
-- Razonamiento multi-paso y comportamiento agente: no soportado; no es un modelo instruct ni ha recibido entrenamiento con refuerzo.
-- Modo "thinking", visión, audio u otras modalidades: no disponible.
+- Generacion de texto por continuacion (completado de prompts) en ingles.
+- Modelado de lenguaje autoregresivo con contexto de hasta 1024 tokens.
+- Capacidad limitada de razonamiento y conocimiento factual, acorde a sus 124M de parametros y a un corpus web filtrado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Multilingue: no; solo ingles segun la model card.
+- No dispone de modo thinking, vision ni audio.
+- No es un modelo instruct; no sigue instrucciones de forma fiable sin ajuste adicional.
 
 ## Casos de uso
 
-- Práctica de pipelines de preentrenamiento: reproducir el ciclo completo de tokenización, carga de dataset, bucle de entrenamiento y evaluación de perplejidad con un modelo de 124M que cabe en una sola GPU de consumo, usando fineweb-edu como fuente de datos.
-- Fine-tuning para clasificación de texto en inglés: añadir una cabeza de clasificación sobre el último estado oculto y ajustar con datasets etiquetados (por ejemplo, análisis de sentimiento o detección de tópicos) aprovechando la ventana de 1024 tokens.
-- Generación de texto controlada en dominios acotados: tras un ajuste supervisado sobre un corpus específico (documentación técnica, descripciones de producto), el modelo puede completar plantillas con un coste computacional mínimo.
-- Banco de pruebas de técnicas de decodificación: comparar muestreo nucleus, beam search y decodificación contrastiva sobre un modelo pequeño para medir el impacto en diversidad y coherencia antes de escalar a modelos mayores.
-- Evaluación de robustez y sesgos en modelos pequeños: analizar cómo un modelo entrenado sobre fineweb-edu reproduce sesgos del corpus en tareas de completado de frases, como paso previo a estudios sobre modelos de mayor escala.
-- Servicio de inferencia de bajo coste para demos: desplegar el modelo en CPU o en una GPU modesta para prototipos internos donde la latencia no es crítica y el volumen de peticiones es bajo.
-- Investigación educativa sobre escalado: usar la configuración 12/12/768 como punto de referencia para estudiar leyes de escalado a pequeña escala comparando con variantes de distinto tamaño entrenadas sobre el mismo corpus.
+- Experimentacion academica con preentrenamiento: sirve como punto de partida reproducible para estudiar el efecto del corpus fineweb-edu en un GPT-2 de 124M, comparando con el GPT-2 original de OpenAI.
+- Generacion de texto de relleno o prototipos: util para probar pipelines de inferencia y tokenizacion antes de escalar a modelos mayores, gracias a su bajo coste computacional.
+- Fine-tuning supervisado para tareas concretas: al ser un modelo base pequeno, se puede ajustar en una sola GPU consumer para clasificacion de texto, analisis de sentimiento o extraccion de entidades en ingles.
+- Educacion y docencia: permite explicar el funcionamiento interno de un transformer decoder-only con pesos reales y un tamano manejable (4 GB de repo).
+- Investigacion sobre calidad de datos: al entrenarse sobre fineweb-edu, sirve para estudiar como el filtrado por calidad afecta a las capacidades de un modelo pequeno.
+- Base para ablaciones de arquitectura: su implementacion sencilla facilita modificar capas, cabezas o contexto y medir el impacto en perplejidad.
 
 ## Benchmarks y rendimiento
 
@@ -64,39 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,5 GB para los pesos (124M parámetros × 4 bytes), más activaciones y caché KV para 1024 tokens, que añaden unas décimas de GB según el tamaño de batch.
-- VRAM estimada en FP16/BF16: en torno a 0,25 GB para pesos; el modelo cabe holgadamente en cualquier GPU con 4 GB o más.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 0,13 GB para pesos; en 4 bits, unos 0,07 GB, aunque el autor no publica variantes cuantizadas.
-- GPU recomendadas: cualquier GPU moderna es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Para entrenamiento desde cero, una sola RTX 4090 o A100 es adecuada dado el tamaño del modelo.
-- GPU de consumo: sí, cabe en cualquier GPU de consumo con al menos 4 GB de VRAM, e incluso puede ejecutarse en CPU con latencia aceptable para prototipos.
-- Opciones de despliegue: PyTorch nativo (transformers), y previsiblemente llama.cpp u Ollama si se convierte a GGUF, aunque el autor no proporciona esos artefactos. vLLM y TGI son compatibles con arquitecturas GPT-2, pero no se han validado para este checkpoint concreto.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en float32: aproximadamente 0,5 GB de pesos (124M parametros x 4 bytes), mas activaciones y cache KV para contexto de 1024.
+- VRAM estimada en float16/bfloat16: alrededor de 0,25 GB de pesos; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3060, RTX 4090); tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: al distribuirse como `.pth`, requiere cargar el `state_dict` en la implementacion original de DumGPT; no hay conversion oficial a GGUF, por lo que llama.cpp u Ollama no lo soportan de forma nativa sin conversion previa. vLLM y TGI tampoco lo soportan sin adaptar la arquitectura.
+- Latencia y throughput: no disponibles; al ser un modelo de 124M, se espera un throughput alto en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| DumGPT-124M | 124M | 1024 | Inglés | MIT | Hugging Face (repo propio) |
-| GPT-2 small (OpenAI) | 124M | 1024 | Inglés | MIT | Hugging Face (openai-community/gpt2) |
-| GPT-2 medium (OpenAI) | 355M | 1024 | Inglés | MIT | Hugging Face (openai-community/gpt2-medium) |
-| DistilGPT-2 | 82M | 1024 | Inglés | Apache 2.0 | Hugging Face (distilbert/distilgpt2) |
+| DumGPT-124M | 124M | 1024 | MIT | .pth (state_dict) | Hugging Face |
+| GPT-2 (OpenAI) | 124M | 1024 | MIT | safetensors, .bin | Hugging Face, muy extendido |
+| GPT-2 medium | 355M | 1024 | MIT | safetensors, .bin | Hugging Face |
+| SmolLM-135M | 135M | 2048 | Apache 2.0 | safetensors, GGUF | Hugging Face, con tokenizer y tooling |
 
-Frente a GPT-2 small, DumGPT-124M comparte arquitectura y tamaño, pero se diferencia en el vocabulario (50304 frente a 50257) y en el corpus de entrenamiento (fineweb-edu frente a WebText). No hay datos públicos que permitan comparar rendimiento entre ambos. Frente a DistilGPT-2, DumGPT-124M es un 50 % más grande y no ha sido destilado, por lo que se espera mayor capacidad pero también mayor coste de inferencia. GPT-2 medium ofrece el triple de parámetros con el mismo contexto y licencia MIT, siendo una alternativa directa si se necesita más capacidad sin salir del ecosistema GPT-2.
+Frente a GPT-2 original, DumGPT-124M comparte arquitectura y tamano, pero se entrena sobre fineweb-edu en lugar de WebText y se distribuye en un formato menos estandar. Frente a SmolLM-135M, DumGPT carece de tokenizer publicado, de soporte GGUF y de contexto ampliado, lo que limita su uso practico. No hay datos de benchmarks que permitan comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- No es un modelo instruct: no sigue instrucciones, no mantiene formato de chat y no ha pasado por SFT, RLHF ni DPO. Usarlo como asistente conversacional producirá respuestas incoherentes o fuera de formato.
-- Riesgo elevado de alucinación: al ser un modelo base de 124M entrenado sobre texto web filtrado, generará afirmaciones plausibles pero falsas con frecuencia, especialmente en dominios factuales.
-- Sesgos del corpus: fineweb-edu, aunque filtrado por calidad educativa, proviene de web crawls y puede contener sesgos de género, raza, nacionalidad y estereotipos que el modelo reproducirá en sus completados.
-- Limitación idiomática: solo se declara inglés; el comportamiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
-- Ventana de contexto corta: 1024 tokens limita tareas de resumen de documentos largos, análisis de conversaciones extensas o recuperación aumentada con muchos fragmentos.
-- Falta de documentación: no se especifican tokens de entrenamiento, hiperparámetros ni evaluación, lo que impide estimar su calidad relativa frente a GPT-2 small con rigor.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; el usuario asume todo el riesgo derivado del uso del modelo.
-- Ausencia de artefactos de despliegue: no hay GGUF, ONNX ni plantillas de chat publicadas, por lo que la integración en stacks como Ollama o llama.cpp requiere conversión manual.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
+- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable y puede generar texto incoherente o repetitivo.
+- Riesgo alto de alucinacion y de afirmaciones factuales incorrectas, especialmente por su tamano reducido y su corpus web.
+- Solo soporta ingles; no se documenta capacidad multilingue.
+- Contexto limitado a 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Formato de pesos no estandar (.pth state_dict): requiere la implementacion original de DumGPT y no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversion.
+- No se publica tokenizer en la informacion disponible, lo que dificulta la reproducibilidad.
+- Licencia MIT permite uso comercial, pero sin garantias; el autor no ofrece soporte ni mantenimiento declarado.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Repositorio de 4 GB para un modelo de 124M sugiere pesos en float32 y posiblemente artefactos adicionales; conviene revisar el contenido antes de descargar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shubhamisok/DumGPT-124M
+- Hugging Face: https://huggingface.co/shubhamisok/DumGPT-124M
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- GPT-2 small de referencia (OpenAI): https://huggingface.co/openai-community/gpt2
+- Paper de referencia de GPT-2: https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
+- Repositorio oficial de GPT-2 (OpenAI): https://github.com/openai/gpt-2

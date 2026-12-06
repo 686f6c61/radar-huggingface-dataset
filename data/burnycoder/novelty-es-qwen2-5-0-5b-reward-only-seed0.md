@@ -2,17 +2,17 @@
 
 ## Resumen
 
-`novelty-es-qwen2.5-0.5b-reward-only-seed0` es un ajuste fino de investigación sobre Qwen2.5-0.5B-Instruct, desarrollado por el usuario BurnyCoder dentro de un experimento sobre estrategias evolutivas (evolution strategies, ES) aplicadas al entrenamiento de modelos de lenguaje. El modelo forma parte de un piloto denominado "Novelty ES" que compara dos variantes de entrenamiento: una con búsqueda de novedad (main) y otra únicamente guiada por recompensa (reward_only), siendo este checkpoint la rama de control.
+Novelty ES pilot: reward_only es un ajuste fino del modelo Qwen2.5-0.5B-Instruct desarrollado por BurnyCoder como parte de un experimento de investigacion sobre estrategias evolutivas (evolution strategies, ES) aplicadas al entrenamiento de modelos de lenguaje. El objetivo del experimento es evaluar si anadir un termino de "novedad" al bucle de optimizacion mejora el rendimiento frente a un control que solo usa la recompensa de la tarea. El modelo resultante es un checkpoint de la rama control (reward_only) entrenado sobre la tarea Countdown, un problema aritmetico que consiste en alcanzar un numero objetivo combinando numeros dados con operaciones basicas.
 
-El problema que aborda es acotado y específico: la resolución de problemas aritméticos del tipo "countdown", donde el modelo debe construir una expresión matemática legal con unos números dados para alcanzar un objetivo. No se trata de un modelo de propósito general mejorado, sino de una adaptación orientada exclusivamente a esa tarea, con evidencia explícita de que no hay mejoras en lenguaje general.
+El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct, con 494.032.768 parametros totales, y se distribuye en formato safetensors bajo licencia Apache 2.0. No es un modelo de proposito general: la model card lo describe explicitamente como una "adaptacion aritmetica solo para investigacion, sin evidencia de mejoras generales del lenguaje". Su relevancia es metodologica, no practica: documenta un experimento preregistrado con auditoria cientifica independiente y mediciones crudas inmutables.
 
-Es relevante ahora como artefacto de reproducibilidad científica: publica métricas con intervalos de confianza, auditoría independiente y mediciones crudas inmutables. La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct, un transformer decoder-only de aproximadamente 494 millones de parámetros, con licencia Apache 2.0 y pesos en safetensors.
+Los resultados publicados muestran una precision greedy del 1,12% en el conjunto de test, frente al 0,29% del modelo original, si bien el autor advierte que esta mejora mezcla ganancias aritmeticas con el aprendizaje del formato de respuesta corta. La hipotesis principal (que la novedad direccional mejora el rendimiento) no quedo respaldada en esta semilla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 494.032.768 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-0.5B-Instruct) |
@@ -23,78 +23,81 @@ Es relevante ahora como artefacto de reproducibilidad científica: publica métr
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct (revisión base `7ae557604adf67be50417f59c2c2f167def9a775`), un transformer decoder-only de 494 millones de parámetros. Sobre esa base se aplica un ajuste fino mediante estrategias evolutivas (evolution strategies), un método de optimización sin gradientes que explora el espacio de parámetros mediante perturbaciones y selección por recompensa. En esta rama concreta (`reward_only`), la señal de entrenamiento es únicamente la recompensa de la tarea, sin componente de novedad.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros. El ajuste fino no emplea descenso de gradiente clasico sino estrategias evolutivas: se perturban los coeficientes del modelo, se evaluan los candidatos sobre la tarea Countdown y se actualiza segun la recompensa obtenida. La rama reward_only (este checkpoint) usa unicamente la recompensa de la tarea, sin el termino adicional de novedad que define la rama principal del experimento.
 
-El entrenamiento se centra en problemas de countdown aritmético, con conjuntos de prueba de tres, cuatro y cinco números. La model card documenta que el verificador histórico acepta sintaxis restringida de expresiones Python, ya sea desnuda o dentro de un bloque de respuesta completo, e ignora prosa circundante y delimitadores no emparejados. Se reporta una penalización de repetición de 1.1 en ambas rutas de decodificación. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizo sobre problemas Countdown, en los que el modelo debe producir una expresion Python valida que alcance un numero objetivo a partir de un conjunto de numeros dados. La model card documenta comprobaciones post-hoc: el termino de novedad aporto de media un 0,18% de la norma de cada vector de coeficientes aplicado en la rama principal, y los coeficientes de ambas ramas empiezan a divergir en la generacion 2, con un coseno de 0,86 en la generacion 19. El autor senala que casi toda la diferencia entre ramas proviene de la divergencia de puntuaciones de tarea, no del termino de novedad directo, y que una sola pareja de semillas no permite distinguir un efecto sistematico de la variabilidad propia de la trayectoria.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Resolución de problemas aritméticos de countdown: construcción de expresiones legales con números dados para alcanzar un objetivo.
-- Generación de expresiones en sintaxis Python restringida, aceptadas por el verificador histórico.
-- Capacidad de producir respuestas en formato de bloque de respuesta completo.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base Qwen2.5 soporta múltiples idiomas, pero este ajuste no documenta comportamiento multilingüe).
+- Generacion de texto y razonamiento aritmetico restringido a la tarea Countdown (combinar numeros con operaciones basicas para alcanzar un objetivo).
+- Produccion de expresiones en sintaxis Python restringida, aceptadas por un verificador historico que admite expresiones desnudas o un bloque de respuesta completo.
+- Aprendizaje del formato de respuesta corta: el modelo entrenado deja de agotar el limite de tokens (0 de 2048 respuestas alcanzan el tope, frente a 529 de 2048 del original).
+- Generacion de multiples expresiones legales por problema (el modelo original tambien las produce, pero con menor frecuencia).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Capacidades multilingues: no disponibles; el entrenamiento se centra en la tarea aritmetica, no en competencia linguistica general.
 
 ## Casos de uso
 
-- Investigación en optimización sin gradientes: servir como checkpoint de control en experimentos que comparan estrategias evolutivas con y sin búsqueda de novedad, permitiendo replicar la comparación main-versus-control documentada.
-- Reproducibilidad científica: utilizar el modelo junto con las mediciones crudas inmutables y la auditoría independiente para verificar los resultados publicados del piloto.
-- Estudio de transferencia de tareas: analizar por qué la mejora de legalidad de expresiones no se transfiere uniformemente entre problemas de tres, cuatro y cinco números, comparando el checkpoint con el modelo original.
-- Evaluación de decodificación greedy frente a muestreada: el modelo permite medir pass@1 y pass@8 sobre el subconjunto fijo de test original, útil para estudiar la diversidad de salidas en modelos pequeños.
-- Docencia y divulgación sobre ES: ilustrar cómo se entrena un modelo de lenguaje mediante perturbaciones y recompensa, con métricas e intervalos de confianza publicados.
-- Análisis de validez de expresiones: emplear el modelo para generar expresiones candidatas en problemas aritméticos y estudiar la tasa de legalidad según el número de operandos.
-- No se recomienda su uso en producción de atención al cliente, generación de código general ni tareas de razonamiento abierto, dado que la propia model card indica que es una adaptación aritmética solo para investigación sin evidencia de mejoras generales de lenguaje.
+- Investigacion sobre estrategias evolutivas: sirve como checkpoint de control en experimentos que comparan optimizacion por recompensa pura frente a recompensa con termino de novedad, permitiendo replicar el diseno preregistrado.
+- Reproducibilidad de experimentos: al estar acompanado de mediciones crudas inmutables y auditoria cientifica, permite verificar los resultados publicados y reejecutar el analisis estadistico.
+- Estudio de formatos de respuesta: util para analizar como el ajuste fino cambia el comportamiento de parada (el modelo original agota tokens; el ajustado no) y la validez sintactica de las expresiones generadas.
+- Analisis de legalidad de expresiones: permite estudiar la diferencia entre producir expresiones sintacticamente validas y alcanzar realmente el objetivo aritmetico, con datos desglosados por numero de operandos (tres, cuatro y cinco numeros).
+- Docencia sobre evaluacion de modelos: ejemplo concreto de como interpretar intervalos de confianza, pruebas de McNemar y comparaciones pareadas en experimentos con una sola semilla.
+- Referencia metodologica para auditorias: el modelo y sus artefactos asociados sirven como plantilla de trazabilidad (revision base fijada, semillas registradas, configuracion de decodificacion anclada) en publicaciones de investigacion.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, agentes ni ninguna aplicacion generalista, segun la propia model card.
 
 ## Benchmarks y rendimiento
 
-| Condicion | Test greedy accuracy | Intervalo 95% | Hard greedy accuracy | Original-test pass@1 | Original-test pass@8 | Estado |
-|---|---|---|---|---|---|---|
-| original | 0.29% | 0.10% - 0.54% | 0.10% | 0.12% | 0.89% | complete |
-| main | 1.12% | 0.68% - 1.61% | 0.00% | 0.27% | 2.06% | complete |
-| reward_only | 1.12% | 0.68% - 1.61% | 0.10% | 0.22% | 1.67% | complete |
+Resultados publicados en la model card sobre el conjunto de test (una respuesta greedy por problema):
 
-La model card indica que la hipótesis de mejora direccional no se sostuvo en esta semilla: la precisión principal no superó a reward-only ES y el intervalo pareado incluye cero, por lo que no se establece una diferencia de rendimiento. Ambos checkpoints entrenados superan al modelo original en este conjunto de test. En el análisis post-hoc, el checkpoint de novedad resolvió 3 problemas y el de control 3, con un valor p exacto bilateral de McNemar de 1. La diferencia de balanced-tag en las salidas finales es de +0.000 puntos porcentuales (intervalo pareado del 95%: -0.244 a +0.244).
+| Condicion | Precision greedy test | Intervalo 95% | Precision greedy hard (5 numeros) | pass@1 test original | pass@8 test original |
+|---|---|---|---|---|---|
+| original | 0,29% | 0,10% - 0,54% | 0,10% | 0,12% | 0,89% |
+| main | 1,12% | 0,68% - 1,61% | 0,00% | 0,27% | 2,06% |
+| reward_only | 1,12% | 0,68% - 1,61% | 0,10% | 0,22% | 1,67% |
+
+Datos adicionales de la model card: el modelo original alcanzo el limite de tokens en 529 de 2048 respuestas, mientras que ambas ramas entrenadas en 0 de 2048. En problemas con solucion solo por resta, la precision fue del 0,28% en ambas ramas entrenadas. La comparacion principal frente al control arrojo una diferencia de +0,000 puntos porcentuales (intervalo pareado del 95%: -0,244 a +0,244) y un valor p exacto de McNemar bilateral de 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 494 millones de parámetros, en fp16 rondaría 1 GB de pesos y en cuantizaciones de 8 o 4 bits sería inferior, pero no se documentan cuantizaciones en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño, pero no se confirma en la documentación.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints_compatible. No se documentan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1 GB en fp16 para los 494 millones de parametros, mas overhead de activaciones y cache KV; el repo ocupa 1,0 GB.
+- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para inferencia lenta.
+- GPU recomendadas para experimentacion: cualquier GPU con al menos 4-8 GB de VRAM; para reentrenar con estrategias evolutivas se requiere evaluar muchos candidatos, por lo que conviene una GPU dedicada.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible); llama.cpp y Ollama no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: la model card advierte que las horas de pared registradas no son medidas de horas de computo GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en countdown | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision Countdown (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| novelty-es-qwen2.5-0.5b-reward-only-seed0 | 494.032.768 | no disponible | 1.12% greedy (test), 0.22% pass@1 | apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-0.5B-Instruct (original) | ~494 M | no disponible | 0.29% greedy (test), 0.12% pass@1 | apache-2.0 | Hugging Face |
-| novelty-es main (misma familia) | ~494 M | no disponible | 1.12% greedy (test), 0.27% pass@1 | apache-2.0 | Hugging Face (referenciado en la model card) |
+| novelty-es-qwen2.5-0.5b-reward-only-seed0 | 494 M | no disponible | 1,12% greedy | apache-2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct (original) | 494 M | no disponible | 0,29% greedy | apache-2.0 | Hugging Face |
+| novelty-es-qwen2.5-0.5b (rama main) | 494 M | no disponible | 1,12% greedy | apache-2.0 | Hugging Face (mismo autor) |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparacion con modelos de proposito general del mismo tamano no resulta significativa porque este checkpoint solo esta adaptado a la tarea Countdown y no conserva necesariamente las capacidades conversacionales del modelo base. No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Adaptación aritmética solo para investigación: la model card afirma explícitamente que no hay evidencia de mejoras generales de lenguaje.
-- La hipótesis de mejora direccional no se sostuvo en esta semilla; el intervalo pareado incluye cero, por lo que no se establece diferencia frente a reward-only.
-- Los intervalos excluyen la variabilidad entre semillas de entrenamiento.
-- La validez de expresiones empeora en problemas de cinco números respecto al modelo original, por lo que la mejora no se transfiere uniformemente.
-- El verificador histórico es permisivo: acepta expresiones desnudas o en un bloque de respuesta e ignora prosa y delimitadores no emparejados, lo que puede inflar la tasa de acierto aparente.
-- El scorer histórico aceptaba un bloque de respuesta completo aun con un delimitador extra; aplicar la lectura balanced-tag cambia 9 recompensas del brazo de novedad y 11 del brazo de control en esta etapa, aunque no cambia la elegibilidad de novedad en las sondas fijas.
-- MiniLM trunca las cadenas de respuesta a 256 tokens WordPiece, lo que limita la evaluación semántica de respuestas largas.
-- Las horas de pared de las fases incluyen sobrecarga y no son medidas de horas de cómputo de GPU; el tiempo de control excluye paradas offline y una cola de interrupción no registrada de duración desconocida.
-- Los checkpoints medidos reflejan las recompensas históricas; los resultados de entrenar con balanced tags son desconocidos.
-- Riesgo de alucinación y sesgos: no documentados específicamente en la información disponible, aunque son esperables en un modelo base de 0.5B.
-- Licencia Apache 2.0 permite uso comercial, pero el propio autor restringe el propósito a investigación y no recomienda uso en producción general.
+- Modelo exclusivamente de investigacion: la model card indica "sin evidencia de mejoras generales del lenguaje"; no debe usarse como modelo conversacional o de proposito general.
+- Precision absoluta muy baja (1,12% greedy), insuficiente para cualquier aplicacion practica de resolucion de Countdown.
+- La mejora frente al original mezcla ganancias aritmeticas con el aprendizaje del formato de respuesta corta; no se puede atribuir solo a mejor razonamiento.
+- La hipotesis principal del experimento no quedo respaldada en esta semilla; los intervalos excluyen la variabilidad entre semillas de entrenamiento.
+- Una sola pareja de semillas: no permite distinguir efectos sistematicos de variabilidad especifica de la semilla.
+- La validez de expresiones empeora en problemas de cinco numeros respecto al modelo original, por lo que la mejora no se transfiere de forma uniforme.
+- El scorer historico aceptaba un bloque de respuesta aunque apareciera un delimitador extra; aplicar una lectura balanceada de etiquetas cambiaria 9 recompensas de la rama de novedad y 11 del control en esta etapa, con un efecto neto de +0,000 puntos porcentuales en las salidas finales.
+- Penalizacion de repeticion de 1,1 heredada en ambas rutas de decodificacion.
+- Riesgo de alucinacion y sesgos: no documentados especificamente, pero aplican los del modelo base Qwen2.5-0.5B-Instruct.
+- Licencia Apache 2.0 permite uso comercial, pero el propio autor desaconseja cualquier uso fuera de investigacion dada la ausencia de capacidades generales verificadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-reward-only-seed0
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio del proyecto (preregistro, código, procedencia y limitaciones): https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training
-- Auditoría científica independiente y evidencia a nivel de fila: https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md
+- Repositorio del proyecto (preregistro, codigo, procedencia): https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training
+- Auditoria cientifica independiente: https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md
+- Revision independiente (2026-12-05): https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md
 - Mediciones crudas inmutables: https://huggingface.co/datasets/BurnyCoder/novelty-es-pilot-artifacts/tree/949e2dcb385bc2b7088c40444ef879b76596317d
-- Configuración de decodificación fijada: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json
-- Configuración de MiniLM (límite de 256 tokens): https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json
-- Referencia de sintaxis de expresiones Python: https://docs.python.org/3.12/reference/expressions.html
+- Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Configuracion de decodificacion anclada: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json
+- Configuracion de truncado de MiniLM: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json
+- Sintaxis de expresiones Python del verificador: https://docs.python.org/3.12/reference/expressions.html

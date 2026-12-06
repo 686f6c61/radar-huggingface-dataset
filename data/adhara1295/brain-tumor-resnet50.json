@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Adhara1295/brain-tumor-cnn-xai",
+  "renamed_at": "2026-12-06T02:15:21.415Z",
   "benchmarks": [],
   "sources": []
 }

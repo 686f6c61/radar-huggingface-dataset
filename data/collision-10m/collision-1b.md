@@ -2,125 +2,108 @@
 
 ## Resumen
 
-COLLISION-1B es un modelo de lenguaje causal de aproximadamente 1.000 millones de parámetros publicado por el usuario collision-10M en Hugging Face, presentado por su autor como el modelo insignia del ecosistema "COLLISION". Se distribuye como transformer decoder-only de 24 capas con una ventana de contexto de 1.024 tokens y está orientado explícitamente a entornos de computación en CPU ("cpu-first", "edge-ai"), con soporte declarado para GGUF, llama.cpp y Ollama. El repositorio ocupa 2,3 GB e incluye pesos en safetensors y, según las etiquetas del autor, también en GGUF.
+COLLISION-1B es un modelo de lenguaje de 1.090.077.952 parámetros (aproximadamente 1.000 millones) desarrollado por el usuario collision-10M, publicado en Hugging Face bajo licencia MIT. Se presenta como el modelo insignia de un ecosistema propio orientado a eficiencia en CPU ("cpu-first") y despliegue en el borde, combinando generación de texto causal con una suite de utilidades NLP deterministas (extracción de palabras clave, clasificación de temas, corrección gramatical, análisis de legibilidad, similitud semántica) y un módulo de razonamiento dialéctico etiquetado como "System 2".
 
-El modelo se comercializa conceptualmente como una suite híbrida: además del generador neuronal, el autor describe subsistemas deterministas propios (`collision.nlp` y `collision.brain`) para extracción de frases clave, clasificación temática, corrección gramatical, índices de legibilidad, comprensión lectora extractiva, matemáticas exactas y recuperación aumentada (RAG) con navegación web. También declara un controlador de "doble proceso" System 1/System 2 basado en Graph-of-Thoughts y un módulo de "Global Workspace Theory". Conviene subrayar que estas capacidades y los datos de rendimiento proceden exclusivamente de la model card del autor y no están respaldados por evaluaciones independientes en la información disponible.
+El modelo se distribuye en formato transformers con pesos safetensors y también con artefactos GGUF para llama.cpp y Ollama, además de un servidor REST compatible con la API de OpenAI. Su propuesta de valor es un transformer pequeño (24 capas, 16 cabezas, dimensión 2048) con contexto de 1.024 tokens, pensado para ejecutarse en hardware modesto con huella de RAM en CPU de aproximadamente 1,85 GB.
 
-La relevancia del modelo reside en su propuesta de valor: un SLM de ~1B con licencia MIT, servidor REST compatible con la API de OpenAI y ejecución en CPU con un consumo de RAM declarado de ~1,85 GB. Sin embargo, su adopción es todavía muy limitada (639 descargas y 1 "like" en el momento de la consulta) y la información técnica publicada es incompleta: no se detallan tokens de entrenamiento, composición del dataset ni metodología de alineación.
+La relevancia del modelo es limitada pero concreta: cubre el nicho de SLM (small language models) para entornos con restricciones de memoria y sin GPU, con soporte declarado de tooling de despliegue estándar. La información pública disponible es escasa (95 descargas y 2 likes en el momento de la consulta) y la model card contiene afirmaciones de rendimiento que no están respaldadas por benchmarks reproducibles publicados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only, 24 capas, 16 cabezas de atencion, dimension de modelo 2048 (segun el autor) |
-| Parametros totales | 999.376.128 (~1,00B) segun el autor |
-| Parametros activos | No aplica: modelo denso, no MoE |
+| Arquitectura | Transformer causal (24 capas, 16 cabezas de atención, dimensión 2048) |
+| Parámetros totales | 1.090.077.952 (dato real de safetensors); la model card declara 999.376.128 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible en detalle; el autor declara soporte GGUF (llama.cpp / Ollama) sin especificar niveles (Q4, Q8, etc.) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | No disponible (la model card menciona GGUF y Ollama, sin detallar variantes) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers/PyTorch) y GGUF; repo de 2,3 GB |
-| Tamano del repositorio | 2,3 GB |
-| Pipeline declarado | text-generation |
-| Dataset de entrenamiento citado | collision_dataset_v5_expanded |
-| Metricas declaradas | perplexity, accuracy, flesch-reading-ease |
+| Formato de pesos | safetensors (transformers/pytorch), GGUF (llama.cpp/Ollama) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un transformer causal de 24 capas, 16 cabezas de atención y dimensión oculta de 2048, con 999.376.128 parámetros. Se trata, por tanto, de un modelo denso (no MoE) de tipo decoder-only, entrenado para generación de texto autoregresiva. El autor lo etiqueta con términos como "deepseek-r1-style", "system-2" y "reasoning", lo que sugiere una intención de emular patrones de razonamiento explicativo, aunque no se documenta ningún mecanismo técnico concreto (por ejemplo, cadenas de pensamiento entrenadas, RL con verificación o decodificación especulativa) que respalde esas etiquetas más allá del texto promocional.
+La arquitectura es un transformer causal denso de 24 capas, 16 cabezas de atención y dimensión de modelo 2048, con una ventana de contexto de 1.024 tokens. El repositorio incluye código personalizado (`custom_code`), lo que implica que la carga con transformers requiere `trust_remote_code=True` y revisión del código remoto antes de ejecutarlo en producción. La model card menciona componentes adicionales empaquetados junto al modelo: un motor de síntesis con citas, recuperación RAG sobre fuentes web y locales, un subsistema `collision.nlp` con utilidades deterministas y un subsistema `collision.brain` con controlador de doble proceso (System 1/System 2) y razonamiento tipo Graph-of-Thoughts. No está claro qué parte de estas capacidades reside en los pesos del modelo y qué parte es código envolvente.
 
-En cuanto a los datos de entrenamiento, la única referencia disponible es el dataset `collision_dataset_v5_expanded`, sin información pública sobre número de tokens, composición, proporción de código o matemáticas, ni sobre si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se describe el tokenizador, el uso de atención con RoPE, GQA ni ninguna innovación arquitectónica más allá del recuento de capas. La model card introduce además los subsistemas `collision.nlp` (NLP determinista) y `collision.brain` (Graph-of-Thoughts, Global Workspace Theory), pero se presentan como componentes del producto y no como elementos del grafo de cómputo del transformer; no hay detalle de implementación. Todo el apartado de arquitectura y entrenamiento debe considerarse, por tanto, no verificado.
+Sobre los datos de entrenamiento, la única referencia es el dataset `collision_dataset_v5_expanded`, sin que se publiquen número de tokens, composición, proporción de datos sintéticos ni si se aplicaron fases de RLHF o DPO. La model card declara métricas de perplejidad, accuracy y Flesch Reading Ease, pero no se aportan valores numéricos ni protocolos de evaluación. No hay información verificable sobre innovaciones técnicas de atención o decodificación más allá de las etiquetas de marketing.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con modo multi-turno declarado.
-- Razonamiento explicito: el autor promociona un flujo dialectico (tesis, antitesis, sintesis) etiquetado como "System 2" y "Graph-of-Thoughts".
-- Matematicas deterministas: la model card afirma un 100,0% de precision exacta en su banco de pruebas interno de aritmetica y geometria, sin publicar el conjunto de evaluacion.
-- Generacion de codigo: se incluye un ejemplo de widget para escribir una funcion Python de Fibonacci con memoizacion.
-- Extraccion de frases clave y entidades (TextRank) mediante el subsistema `collision.nlp`.
-- Clasificacion tematica en 10 dominios y puntuacion de formalidad.
-- Correccion gramatical, ortografica y tipografica.
-- Indices de legibilidad: Flesch Reading Ease, Flesch-Kincaid Grade y Gunning Fog.
-- Comprension lectora extractiva estilo SQuAD.
-- Similitud semantica de textos (coseno, TF-IDF, Jaccard, n-gramas).
-- RAG: recuperacion declarada sobre web en vivo y base de conocimiento local, con respuestas fundamentadas y citas.
-- Servidor REST compatible con la API de OpenAI, con arranque en una linea, y soporte de Ollama/llama.cpp.
-- Soporte de agentes y funcion calling: no se documenta explicitamente en la informacion disponible.
-- Vision, audio o multimodalidad: no disponible (no se declara ninguna).
-- Capacidades multilingues: no disponibles; el modelo solo declara ingles.
+- Generación de texto conversacional y causal en inglés.
+- Razonamiento de varios pasos mediante un modo etiquetado como "System 2" con razonamiento dialéctico (tesis, antítesis, síntesis) y Graph-of-Thoughts.
+- Etiquetas think al estilo DeepSeek-R1 para separar razonamiento de respuesta final, según los tags de la model card.
+- Matemáticas deterministas: la model card afirma precisión exacta del 100 % en aritmética, geometría, estadística y conversión de unidades, apoyándose en componentes deterministas más que en el propio modelo neuronal.
+- Generación de código, incluyendo ejemplos de funciones Python con memoización en los widgets de la model card.
+- Extracción de palabras clave y entidades (TextRank).
+- Clasificación de temas en 10 dominios y puntuación de formalidad.
+- Corrección gramatical, ortográfica y tipográfica.
+- Índices de legibilidad (Flesch, Kincaid, Gunning Fog).
+- Comprensión lectora extractiva tipo SQuAD.
+- Similitud semántica de textos (coseno, TF-IDF, Jaccard, n-gramas).
+- Soporte de tool calling y function calling: no disponible de forma explícita; los tags mencionan "agent" pero sin especificación técnica.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Multilingüismo: limitado a inglés.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ingles: con 1.024 tokens de contexto y ejecucion en CPU a ~1,85 GB de RAM, puede desplegarse en un servidor modesto para gestionar consultas frecuentes y derivar a un humano cuando la conversacion exceda la ventana.
-- Clasificacion y enrutado de tickets: el clasificador de 10 dominios y el analisis de sentimiento declarados permiten etiquetar incidencias entrantes y dirigirlas al equipo correspondiente sin coste de GPU.
-- Extraccion de entidades y frases clave en documentos: mediante TextRank y el modulo de comprension lectora, util para resumir informes y construir indices de busqueda en un pipeline de ingesta.
-- Procesamiento de texto en el borde (edge): al ser "cpu-first" y con soporte Ollama, encaja en dispositivos o contenedores sin GPU para normalizar, corregir y analizar texto localmente sin enviar datos a terceros.
-- Asistente educativo de lectura: los indices de legibilidad y la comprension lectora extractiva permiten generar preguntas y adaptar material didactico a un nivel de dificultad medible.
-- Reescritura y control de calidad editorial: correccion gramatical y ortografica mas puntuacion de formalidad para preprocesar documentacion tecnica o contenidos antes de publicarlos. La ventana de 1.024 tokens obliga a trocear documentos largos.
-- Prototipado rapido con API compatible OpenAI: sustituir el endpoint de un proveedor externo por el servidor incluido para pruebas locales de integracion, agentes simples y demos, con coste cero de inferencia en la nube.
-- Generacion de codigo auxiliar en entornos docentes: funciones cortas en Python, ejemplos y explicaciones paso a paso; su contexto limitado lo hace inadecuado para refactorizaciones de repositorios completos.
+- Procesamiento de texto en el borde sin GPU: el modelo cabe en aproximadamente 1,85 GB de RAM en CPU y genera entre 45 y 65 tokens por segundo según la model card, lo que permite desplegarlo en portátiles, mini-PC o dispositivos industriales para tareas de resumen y reescritura de textos cortos.
+- Extracción de palabras clave y clasificación temática en pipelines documentales: el subsistema NLP integrado permite etiquetar documentos por dominio y extraer conceptos sin depender de un servicio externo, útil para indexación de archivos internos.
+- Corrección y control de calidad editorial: los módulos de gramática, ortografía y legibilidad permiten validar textos antes de publicación y estimar su dificultad de lectura con índices Flesch y Gunning Fog.
+- Asistente conversacional de bajo coste en inglés: con 1.024 tokens de contexto sirve para turnos cortos de atención al cliente o FAQ, donde la latencia y el coste por consulta importan más que la profundidad de razonamiento.
+- Enseñanza y demostraciones educativas: el modo dialéctico tesis/antítesis/síntesis y las utilidades de comprensión lectora encajan en entornos docentes para ejercicios guiados de análisis de argumentos.
+- Prototipado rápido de APIs compatibles con OpenAI: el servidor REST incluido permite sustituir un endpoint de OpenAI por el modelo local en una línea, útil para pruebas de integración en aplicaciones que ya usan el SDK oficial.
+- Filtrado y preprocesado en pipelines RAG: la similitud semántica y la extracción de entidades pueden usarse como etapa previa de recuperación antes de invocar un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los publicados por el propio autor en la model card, que no especifica los conjuntos de evaluacion ni la metodologia. No hay resultados independientes de MMLU, HumanEval, GSM8K ni similares, y tampoco se aportan cifras de perplexity pese a declararla como metrica.
+La model card incluye una tabla comparativa, pero sus cifras no están respaldadas por protocolos de evaluación publicados y mezclan métricas de sistema (velocidad, RAM) con métricas de calidad sin detallar el conjunto de evaluación. Se reproducen a título informativo, no como resultados verificados:
 
-| Metrica (declarada por el autor) | COLLISION-1B | COLLISION-10M | SmolLM-135M | TinyLlama-1.1B | Qwen2.5-0.5B |
-|---|---|---|---|---|---|
-| Parametros activos | 999,38 M | 10,28 M | 135 M | 1,10 B | 490 M |
-| Capas / cabezas / dim | 24 / 16 / 2048 | 6 / 8 / 384 | 30 / 9 / 576 | 22 / 32 / 2048 | 24 / 14 / 896 |
-| Velocidad en CPU (tok/s) | 45-65 | 150-220 | 95 | 35 | 60 |
-| Huella de RAM en CPU | ~1,85 GB | < 48 MB | ~350 MB | ~2,2 GB | ~1,1 GB |
-| Precision aritmetica determinista | 100,0% exacta | 100,0% exacta | 18,4% | 21,6% | 34,2% |
-| Suite NLP 11-en-1 integrada | Si | Si | No | No | No |
-| Razonamiento dialectico System 2 | Si (Graph-of-Thoughts) | Si | No | No | No |
-| Servidor REST compatible OpenAI | Si | Si | No | No | No |
-| Listo para Ollama / Modelfile | Si | Si | Externo | Externo | Externo |
+| Métrica | COLLISION-1B | SmolLM-135M | TinyLlama-1.1B | Qwen2.5-0.5B |
+|---|---|---|---|---|
+| Parámetros | 999,38 M | 135 M | 1,10 B | 490 M |
+| Capas / cabezas / dimensión | 24 / 16 / 2048 | 30 / 9 / 576 | 22 / 32 / 2048 | 24 / 14 / 896 |
+| Velocidad de generación en CPU | 45-65 tok/s | 95 tok/s | 35 tok/s | 60 tok/s |
+| RAM en CPU | ~1,85 GB | ~350 MB | ~2,2 GB | ~1,1 GB |
+| Precisión matemática determinista | 100,0 % exacta | 18,4 % | 21,6 % | 34,2 % |
 
-Advertencia: las cifras de la fila "precision aritmetica determinista" y las capacidades "System 2" no son comparables con benchmarks estandar y no se ha publicado el banco de pruebas empleado. Los datos de velocidad y RAM son afirmaciones del autor sin verificacion externa independiente.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 2,0-2,5 GB solo para pesos, mas activaciones y cache KV; el autor no publica esta cifra directamente, sino una huella de RAM en CPU de ~1,85 GB.
-- Cuantizacion: con GGUF en Q8 el modelo deberia ocupar aproximadamente 1,0-1,2 GB; en Q4, en torno a 0,6-0,8 GB. Estas cifras son estimaciones derivadas del numero de parametros, no datos publicados.
-- GPU recomendadas: no disponibles. Por tamano, cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090) deberia poder ejecutarlo; el autor no publica pruebas en GPU ni modelos de referencia como A100 o H100.
-- Cabe en GPU consumer: si, segun el tamano del modelo, aunque el fabricante no lo certifica ni publica configuraciones probadas.
-- Despliegue: transformers (PyTorch), llama.cpp, Ollama (Modelfile incluido segun el autor), servidor REST propio compatible con la API de OpenAI y FastAPI. No se menciona soporte de vLLM, TGI ni TensorRT-LLM.
-- Latencia y throughput: el autor declara 45-65 tok/s en CPU en la tabla comparativa, pero el distintivo de cabecera de la misma model card afirma "150+ tok/s (CPU)" y en el texto se menciona una latencia "sub-5ms". Estas tres cifras son inconsistentes entre si y no se especifica el hardware de medida, por lo que no deben tomarse como referencia fiable.
-- Almacenamiento: el repositorio completo ocupa 2,3 GB, lo que sugiere la presencia de varias copias del modelo en distintos formatos.
+- VRAM estimada para inferencia en GPU: no disponible de forma explícita; por tamaño (1,09 B de parámetros), en FP16 requiere aproximadamente 2,2 GB de pesos más overhead de activaciones y caché KV, y en cuantización de 8 bits alrededor de 1,1-1,3 GB.
+- RAM en CPU: aproximadamente 1,85 GB según la model card.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM debería poder cargar el modelo en FP16; no hay datos publicados de throughput en A100, H100 o RTX 4090.
+- Cabe en GPU consumer: sí, previsiblemente en GTX 1650, RTX 3050, RTX 4060 y superiores; también en Apple Silicon vía Metal.
+- Opciones de despliegue: transformers con `trust_remote_code=True`, llama.cpp, Ollama (Modelfile listo), servidor FastAPI compatible con la API de OpenAI incluido en el repositorio.
+- Latencia y throughput: 45-65 tok/s en CPU según la model card; la cabecera del README menciona "150+ tok/s (CPU)" y "sub-5ms de latencia", cifras inconsistentes con la tabla del mismo documento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| COLLISION-1B | 999,38 M | 1.024 tokens | MIT | Hugging Face, GGUF, Ollama, API OpenAI-compatible | Suite NLP y RAG declaradas por el autor; sin benchmarks independientes |
-| TinyLlama-1.1B | 1,10 B | 2.048 tokens (version estandar) | Apache-2.0 | Ampliamente disponible en Hugging Face y llama.cpp | Referencia consolidada en el segmento ~1B, con evaluaciones publicas |
-| Qwen2.5-0.5B | 490 M | 32.768 tokens | Apache-2.0 | Hugging Face, vLLM, llama.cpp, Ollama | Contexto muy superior y ecosistema maduro |
-| SmolLM-135M | 135 M | 2.048 tokens (segun variante) | Apache-2.0 | Hugging Face, llama.cpp | Modelo mas pequeno, pensado para edge |
+| COLLISION-1B | 1,09 B | 1.024 | MIT | Hugging Face, GGUF, Ollama | Código personalizado, ecosistema propio |
+| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | Hugging Face, GGUF, Ollama | Ampliamente adoptado, ecosistema maduro |
+| Qwen2.5-0.5B | 0,49 B | 32.768 | Apache 2.0 | Hugging Face, GGUF, Ollama | Contexto largo y multilingüe |
+| SmolLM-135M | 0,135 B | 2.048 | Apache 2.0 | Hugging Face | Mucho más pequeño, menor huella |
 
-La comparativa con TinyLlama-1.1B, Qwen2.5-0.5B y SmolLM-135M procede de la tabla del propio autor; los datos de contexto, licencia y disponibilidad de los modelos alternativos son los habitualmente publicos y no se han verificado en la informacion proporcionada. En igualdad de parametros, la desventaja mas clara de COLLISION-1B frente a sus competidores es la ventana de contexto de 1.024 tokens, muy inferior a la de Qwen2.5-0.5B, y la ausencia de evaluaciones de terceros.
+No hay datos de benchmarks comparativos verificables entre estos modelos en la información disponible. La ventaja diferencial declarada de COLLISION-1B es la suite NLP integrada y el modo de razonamiento dialéctico; sus desventajas frente a TinyLlama y Qwen2.5 son el contexto de solo 1.024 tokens, el soporte exclusivo de inglés y un ecosistema mucho menos validado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks independientes: no hay resultados verificables de MMLU, HumanEval, GSM8K, ARC ni similares. Las cifras de la model card son afirmaciones del autor sin banco de pruebas publicado.
-- Inconsistencias internas en la propia documentacion: la tabla indica 45-65 tok/s en CPU, el distintivo de cabecera afirma "150+ tok/s (CPU)" y el texto menciona latencia "sub-5ms". No se especifica hardware ni metodologia de medida.
-- Contexto muy limitado: 1.024 tokens restringen conversaciones multi-turno largas, analisis de documentos extensos y agentes con historial amplio. Habra que trocear la entrada en la mayoria de casos de uso reales.
-- Solo ingles: el modelo declara unicamente el idioma "en"; no hay soporte documentado de castellano ni de otras lenguas, por lo que no es adecuado para productos multilingues.
-- Riesgo de alucinacion: es un modelo de ~1B, tamano en el que las tasas de fabricacion de hechos son elevadas. Las capacidades de RAG y "grounding" declaradas dependen de subsistemas externos, no del modelo en si.
-- Terminologia no tecnica: conceptos como "Global Workspace Theory", "consciencia" o "System 2" se emplean de forma divulgativa y no describen mecanismos verificables; conviene tratarlos como marketing, no como especificaciones.
-- Datos de entrenamiento opacos: se cita `collision_dataset_v5_expanded` sin tokens, composicion, filtrado ni procedencia, lo que impide evaluar sesgos, contaminacion de benchmarks o cumplimiento de derechos de autor.
-- Sesgos: no disponibles. Al no publicarse la composicion del corpus ni evaluaciones de sesgo, no puede descartarse la presencia de sesgos de genero, raza o ideologia propios de corpus web en ingles.
-- Licencia: MIT, permisiva y apta para uso comercial, sin clausulas de uso aceptable adicionales. Esto implica que el autor no asume responsabilidad sobre usos indebidos derivados del modelo.
-- Madurez del proyecto: 639 descargas y 1 "like" en el momento de la consulta; proyecto de un unico autor sin validacion de la comunidad. No se recomienda su uso en produccion critica sin una evaluacion propia previa.
-- Repositorio de 2,3 GB para un modelo de ~1B: sugiere duplicacion de pesos en varios formatos; conviene revisar que artefactos se descargan realmente.
-- Requiere `trust_remote_code` o codigo personalizado: la etiqueta `custom_code` implica ejecutar codigo del autor para cargar el modelo, con el riesgo de seguridad que ello conlleva. Debe auditarse antes de usarlo en entornos cerrados.
+- Contexto muy corto (1.024 tokens): insuficiente para documentos largos, conversaciones extensas o RAG con múltiples fragmentos.
+- Solo inglés: no hay soporte declarado de castellano ni de otros idiomas.
+- Código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el repositorio antes de usarlo en producción.
+- Afirmaciones no verificadas: la precisión matemática del 100 % y las velocidades declaradas dependen de componentes deterministas y de la tabla del README, con cifras contradictorias entre secciones (45-65 tok/s frente a "150+ tok/s").
+- Ausencia de benchmarks estándar: no hay resultados publicados de MMLU, HumanEval o GSM8K, ni protocolo de evaluación reproducible.
+- Riesgo de alucinación: como cualquier modelo de 1 B de parámetros, la generación libre es propensa a errores factuales; el modo RAG y las utilidades deterministas mitigan parcialmente este riesgo solo si se usan explícitamente.
+- Sesgos: no se documentan sesgos conocidos ni composición del dataset de entrenamiento, lo que impide evaluar su comportamiento en dominios sensibles.
+- Licencia MIT: permite uso comercial sin restricciones, pero no hay garantías ni soporte del autor.
+- Madurez del proyecto: con 95 descargas y 2 likes, el modelo carece de validación comunitaria; el nombre del repositorio de GitHub asociado (`Collision-1.46M`) no coincide con el tamaño del modelo, lo que sugiere desorganización en la documentación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/collision-10M/Collision-1B
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/collision-10M/collision-ai-lab
-- Cuaderno de inicio rapido en Google Colab: https://colab.research.google.com/github/viraj3106/Collision-1.46M/blob/main/demo/collision_quickstart.ipynb
-- Repositorio en GitHub: https://github.com/viraj3106/Collision-1.46M
+- Repositorio GitHub: https://github.com/viraj3106/Collision-1.46M
+- Notebook de inicio rápido en Colab: https://colab.research.google.com/github/viraj3106/Collision-1.46M/blob/main/demo/collision_quickstart.ipynb
 - Licencia MIT: https://opensource.org/licenses/MIT
-- Dataset citado: `collision_dataset_v5_expanded` (referenciado en la model card; no se ha proporcionado URL directa)
-- Paper tecnico: no disponible
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos no guardan relacion con COLLISION-1B ni con inteligencia artificial.

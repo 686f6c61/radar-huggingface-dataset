@@ -2,83 +2,83 @@
 
 ## Resumen
 
-RajuMistri-V1 es un adaptador PEFT (LoRA) publicado por HollowBytez sobre el modelo base Qwen/Qwen2.5-Coder-0.5B-Instruct. Su propósito declarado es la generación autónoma de arquitectura voxel para Minecraft: el modelo produce secuencias de tokens estructurales que representan volúmenes, marcos y pendientes de tejado, y el autor indica que pueden exportarse a los formatos `.litematic` (mod Litematica) y `.schem` (Sponge / WorldEdit v2).
+RajuMistri-V1 es un adaptador LoRA (PEFT) publicado por HollowBytez que se presenta como un motor de arquitectura voxel para Minecraft. Se construye mediante fine-tuning supervisado sobre el modelo base Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros, y esta orientado a generar estructuras tridimensionales en formato de tokens voxel que respetan criterios de profundidad, estructura de marcos y pendientes de tejado. El autor declara un entrenamiento sobre mas de 11.000 esquematicos reales de Minecraft.
 
-El modelo se presenta como un motor de arquitectura 3D especializado, entrenado según la model card sobre más de 11.000 esquemáticos reales de Minecraft. Se distribuye como adaptador LoRA en safetensors con licencia MIT, lo que permite reutilizarlo y combinarlo con el modelo base siempre que se respete la licencia de este último.
+El interes del modelo es de nicho: no compite en capacidades generales de razonamiento o codigo, sino que se especializa en un dominio muy concreto (construccion de estructuras en Minecraft) con exportacion directa a los formatos `.litematic` (mod Litematica) y `.schem` (Sponge/WorldEdit v2). Esto lo hace relevante para herramientas de automatizacion de construccion, generadores de mapas y pipelines creativos dentro del ecosistema del juego.
 
-La relevancia es acotada pero clara para un nicho concreto: automatizar la creación de estructuras en Minecraft sin depender de un modelo generalista de gran tamaño. Al partir de un modelo de 0,5B parámetros, el coste de inferencia es muy bajo, aunque también lo es la capacidad de razonamiento general. El repositorio no incluye pipeline declarado, no tiene descargas ni likes en el momento de la consulta y no publica resultados de benchmarks.
+La ficha se basa unicamente en la informacion publica disponible en Hugging Face: la model card es muy breve y no aporta detalles sobre hiperparametros de entrenamiento, composicion del dataset, evaluaciones o requisitos de inferencia, por lo que buena parte de las especificaciones tecnicas se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-0.5B-Instruct) con adaptador LoRA/PEFT |
-| Parametros totales | 0,5B en el modelo base; el adaptador añade un número no especificado de parámetros entrenables (no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Qwen2.5-Coder-0.5B-Instruct, valor no confirmado en esta ficha) |
-| Tipos de cuantizacion | no disponible; el adaptador se distribuye en safetensors y puede combinarse con el base cuantizado (GGUF, AWQ, etc.) según herramientas externas |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer decoder-only (adaptador LoRA sobre Qwen2.5-Coder-0.5B-Instruct) |
+| Parametros totales | 0,5 mil millones (modelo base); tamano del adaptador no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5B parámetros. El adaptador se ha entrenado, según la model card, sobre más de 11.000 esquemáticos reales de Minecraft, con el objetivo de que el modelo emita tokens que codifiquen estructura voxel respetando profundidad, marcos y pendientes de tejado. No se detalla en la información disponible la composición exacta del dataset, el número de tokens de entrenamiento, la configuración de LoRA (rango, alpha, módulos objetivo) ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo es un adaptador PEFT (LoRA) que se aplica sobre Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros especializado en codigo. El autor indica que el fine-tuning se realizo sobre mas de 11.000 esquematicos reales de Minecraft, lo que sugiere un corpus de datos de estructura voxel serializada como tokens. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset, el rango del adaptador LoRA, la tasa de aprendizaje ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación declarada no está en la arquitectura, sino en la especialización del dominio: el adaptador convierte un modelo de código pequeño en un generador de descripciones estructurales exportables a `.litematic` y `.schem`. No se mencionan innovaciones de inferencia como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+La innovacion declarada es la sintesis de "tokens voxel estructurales" que respetan restricciones geometricas (profundidad, marcos, pendientes de tejado) y la exportacion directa a `.litematic` y `.schem`. No hay informacion publica sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto especializado en descripciones de arquitectura voxel para Minecraft.
-- Síntesis de tokens estructurales que representan volúmenes, marcos y pendientes de tejado.
-- Exportación declarada a `.litematic` (Litematica) y `.schem` (Sponge / WorldEdit v2).
-- Capacidad de código heredada del modelo base Qwen2.5-Coder-0.5B-Instruct, aunque no validada en la información disponible para esta ficha.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generacion de estructuras voxel tridimensionales para Minecraft a partir de instrucciones en lenguaje natural (en ingles).
+- Produccion de tokens estructurales que respetan criterios de profundidad, framing y pendientes de tejado, segun la model card.
+- Exportacion a formato `.litematic` (mod Litematica).
+- Exportacion a formato `.schem` (Sponge/WorldEdit v2).
+- Especializacion en arquitectura de construccion dentro del dominio Minecraft.
+- Capacidades generales de codigo y razonamiento heredadas del modelo base Qwen2.5-Coder-0.5B-Instruct (no evaluadas en este adaptador).
+- Soporte de tool calling, agentes, vision, audio o thinking mode: no disponible.
 
 ## Casos de uso
 
-- Generación de esquemáticos para servidores de construcción: el modelo produce descripciones estructurales que se convierten en `.litematic` o `.schem` para cargarlos en Litematica o WorldEdit, agilizando la creación de edificios en servidores creativos.
-- Prototipado rápido de edificios en modpack: un desarrollador de mapas puede pedir variantes de una casa o castillo y revisar los esquemáticos generados antes de incorporarlos al mapa.
-- Herramienta educativa de arquitectura voxel: sirve para mostrar cómo se descomponen volúmenes y tejados en una cuadrícula de bloques, con la ventaja de que el coste de inferencia es mínimo.
-- Asistente dentro de un pipeline de generación de mapas: integrado como paso intermedio que traduce una especificación textual (dimensiones, estilo, materiales) a una estructura exportable, antes de un paso de validación geométrica.
-- Automatización de contenido para creadores: generación por lotes de estructuras de relleno (casas, torres, muros) para poblar mundos de Minecraft sin diseñarlas manualmente.
-- Base para fine-tuning adicional: al ser un adaptador LoRA MIT sobre un base pequeño, otro desarrollador puede continuar el entrenamiento con su propio conjunto de esquemáticos y estilos.
+- Generacion automatica de planos de construccion: un usuario describe en ingles una casa, torre o granja y el modelo produce una estructura voxel exportable a `.litematic` para cargarla en Litematica.
+- Automatizacion de mapas y servidores: integracion en pipelines que generan esquematicos `.schem` para WorldEdit v2 y los despliegan en servidores de Minecraft.
+- Herramientas creativas para jugadores: asistentes que proponen variantes de diseno (pendientes de tejado, profundidad de fachada) y las exportan directamente al juego.
+- Prototipado rapido de estructuras: generacion de borradores arquitectonicos que el jugador refina manualmente dentro de Minecraft.
+- Datasets sinteticos para entrenamiento: produccion de esquematicos etiquetados que alimenten otros modelos o sistemas de generacion procedural.
+- Educacion y demostraciones: ejemplos didacticos de arquitectura voxel generados bajo demanda para tutoriales o streams.
+- Integracion en mods o plugins: al ser un adaptador PEFT ligero sobre un modelo de 0,5B, puede ejecutarse en entornos con recursos limitados, aunque no se han publicado requisitos oficiales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en fp16 ocupa aproximadamente 1 GB de pesos; en cuantización de 4 bits, por debajo de 0,5 GB. El adaptador añade una sobrecarga pequeña no cuantificada en la información disponible.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente para el base en fp16; una RTX 3060, RTX 4060 o superior ofrece margen holgado. Para despliegue en servidor, una T4 o A10 bastan; A100/H100 no son necesarias.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: Al ser un adaptador PEFT, requiere cargar el base Qwen2.5-Coder-0.5B-Instruct y aplicar el adaptador con `peft`. Para servir en producción, vLLM o TGI admiten adaptadores LoRA; llama.cpp y Ollama requieren fusionar el adaptador con el base y convertir a GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del base, se espera latencia baja en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible oficialmente. Como referencia, el modelo base de 0,5B en FP16 requiere aproximadamente 1 GB de pesos, y el adaptador anade una cantidad no especificada (el repositorio ocupa 1,2 GB en total).
+- GPU recomendadas: no disponibles. Por tamano, el modelo base cabe en GPUs consumer modestas (GTX 1660, RTX 3060, RTX 4060) en FP16 o cuantizado, pero no hay confirmacion del autor.
+- Cabe en GPU consumer: probablemente si, dado el tamano del modelo base, aunque sin validacion publicada.
+- Opciones de despliegue: PEFT con transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La exportacion a `.litematic`/`.schem` requiere herramientas externas no especificadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RajuMistri-V1 | 0,5B (base) + LoRA | no disponible | Minecraft / voxel / esquemáticos | MIT | Hugging Face (adaptador PEFT) |
-| Qwen2.5-Coder-0.5B-Instruct | 0,5B | no disponible en esta ficha | Código general | Apache 2.0 (según el modelo base) | Hugging Face |
-| Modelos generalistas de 7B (p. ej. Qwen2.5-Coder-7B-Instruct) | 7B | no disponible en esta ficha | Código general | Apache 2.0 (según el modelo base) | Hugging Face |
+No se dispone de informacion sobre modelos comparables especializados en generacion de estructuras Minecraft con exportacion a `.litematic`/`.schem`. Como referencia del modelo base:
 
-No se dispone de información sobre otros adaptadores especializados en Minecraft con los que comparar directamente; la comparativa se limita al modelo base y a alternativas generalistas de mayor tamaño.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| RajuMistri-V1 (adaptador) | 0,5B (base) | no disponible | MIT | Hugging Face |
+| Qwen2.5-Coder-0.5B-Instruct | 0,5B | 32K (segun model card del base) | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en Minecraft | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeño (0,5B en el base): capacidad de razonamiento y de seguir instrucciones complejas limitada en comparación con modelos de 7B o superiores.
-- Entrenado exclusivamente en inglés según la model card; el rendimiento en castellano no está validado.
-- Especializado en un dominio muy concreto (Minecraft); fuera de ese dominio su utilidad es marginal.
-- Riesgo de alucinación estructural: puede generar secuencias de tokens que no correspondan a esquemáticos válidos o geométricamente coherentes; se recomienda validación con Litematica o WorldEdit antes de usar en producción.
-- Sin benchmarks publicados ni métricas de calidad objetivas; no hay evidencia cuantitativa de fidelidad estructural.
-- Repositorio sin descargas ni likes en el momento de la consulta; no hay señales de adopción ni de mantenimiento.
-- Licencia MIT para el adaptador, pero el uso comercial debe verificar también la licencia del modelo base Qwen2.5-Coder-0.5B-Instruct.
-- No se documentan sesgos específicos, pero al derivar de un modelo de código general puede reproducir sesgos presentes en los datos del base.
+- La model card es extremadamente breve: no documenta hiperparametros, dataset, evaluaciones ni limitaciones conocidas.
+- Solo soporta ingles segun el campo `language`; no se garantiza calidad en castellano u otros idiomas.
+- Riesgo de alucinacion estructural: no hay validacion publicada de que las estructuras generadas sean siempre validas o cargables en Litematica/WorldEdit.
+- El modelo base es muy pequeno (0,5B), lo que limita la complejidad de instrucciones que puede manejar correctamente.
+- No se especifica el rango LoRA ni el proceso de merge; la integracion con el modelo base puede requerir pasos manuales.
+- Licencia MIT declarada, lo que permite uso comercial, pero conviene verificar la licencia del modelo base (Apache 2.0) y de los esquematicos usados en el entrenamiento, cuyo origen no se detalla.
+- Sin datos de sesgos, robustez ni comportamiento fuera del dominio Minecraft.
+- El repositorio tiene 94 descargas y 0 likes, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 

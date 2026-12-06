@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Tiny random Muse Spark es un checkpoint de pesos aleatorios, sin entrenamiento, publicado por el usuario nikita-savelyev-cerebras en Hugging Face. No es un modelo utilizable para tareas reales: su proposito es servir como artefacto de prueba para validar la carga del modelo, la ejecucion por bloques y el manejo de entradas multimodales dentro del ecosistema Transformers. La model card es explicita al respecto: no tiene capacidad entrenada de lenguaje, vision ni audio.
+Tiny random Muse Spark es un checkpoint de pesos sinteticos publicado por el usuario nikita-savelyev-cerebras bajo el identificador `nikita-savelyev-cerebras/tiny-random-muse-spark`. No se trata de un modelo entrenado para producir respuestas utiles, sino de una inicializacion aleatoria (semilla 0) pensada como banco de pruebas para las rutinas de decodificacion por bloques y de calculo de Hessianas del framework QLab. Su interes, por tanto, es instrumental: sirve para validar infraestructura de inferencia y de analisis numerico, no para tareas de usuario final.
 
-Tecnicamente implementa la arquitectura Muse Spark en miniatura: seis capas de decodificador de texto con tamano oculto 8, dos cabezas de atencion y una cabeza KV, dieciseis expertos enrutados por capa con cuatro activos por token, una torre de vision de dos capas y una torre de audio de cuatro etapas. El vocabulario nativo es de 202.048 tokens. Con 3.377.296 parametros totales, el checkpoint esta pensado para pruebas de integracion, no para inferencia productiva.
+El modelo se declara con pipeline `image-text-to-text`, lo que sugiere una arquitectura multimodal con torre de vision y decodificador de texto, aunque la model card no detalla la composicion interna. Con 26.544.296 parametros totales en safetensors y un repositorio de 0,1 GB, es un modelo de escala diminuta, adecuado para ejecutarse en CPU o en cualquier GPU consumer sin requisitos de memoria apreciables.
 
-Su relevancia es acotada pero concreta: permite a desarrolladores de Transformers verificar el soporte nativo de Muse Spark (requiere version >=5.20), comprobar el enrutamiento de expertos y validar la distincion entre atencion completa y atencion de ventana deslizante sin necesidad de descargar pesos reales de gran tamano.
+La relevancia de esta ficha es acotada: el checkpoint no documenta licencia, idiomas, datos de entrenamiento ni resultados de evaluacion. Debe tratarse como un artefacto de test reproducido localmente con Transformers 5.20.0 y PyTorch 2.11.0+cu130, y no como una alternativa a modelos generativos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Muse Spark (transformer multimodal con MoE en el decodificador de texto) |
-| Parametros totales | 3.377.296 |
-| Parametros activos | no disponible (16 expertos enrutados por capa, 4 seleccionados por token) |
-| Longitud de contexto | no disponible (ventana deslizante de 16 tokens en capas de texto) |
-| Tipos de cuantizacion | no disponible (pesos almacenados en FP32; cargable en bfloat16) |
+| Arquitectura | no disponible (pipeline declarado: image-text-to-text) |
+| Parametros totales | 26.544.296 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos almacenados en FP32; la model card menciona carga en BF16 para recoleccion de Hessianas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Muse Spark en version reducida. El decodificador de texto consta de seis capas con tamano oculto 8, dos cabezas de atencion y una cabeza KV. Las capas en los indices 1 y 5 usan atencion completa sin RoPE; el resto emplea atencion de ventana deslizante con RoPE y una ventana de 16 tokens. Cada capa de texto incluye dieciseis expertos enrutados, de los cuales se activan cuatro por token, lo que configura un esquema MoE. Se anade una torre de vision de dos capas con tamano oculto 32, junto con adaptador y proyeccion, y una torre de audio de cuatro etapas con tamanos ocultos [8, 8, 8, 8] y un bloque por etapa. El vocabulario nativo es de 202.048 tokens e incorpora multiplicador de salida y softcap de logits nativos.
+La model card no describe la arquitectura mas alla del pipeline declarado en el Hub (`image-text-to-text`), que implica una combinacion de codificador visual y decodificador de lenguaje. No se especifican capas, dimensiones ocultas, mecanismo de atencion ni tipo de tokenizador. El unico dato estructural firme es el recuento de parametros: 26.544.296 en total.
 
-No hay entrenamiento: la inicializacion usa `torch.manual_seed(0)` y, tras construir el modelo, los pesos de las puertas del router y los parametros cuyo nombre contiene `experts` se muestrean de una normal con media 0 y desviacion tipica 0,5 para ejercitar el enrutamiento. El checkpoint se genero con PyTorch 2.13.0 y Transformers 5.20.2, y el repositorio incluye un script `create_model.py` para regenerarlo. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, porque el modelo no ha sido entrenado.
+No existe entrenamiento. Los pesos son sinteticos, inicializados localmente a partir de la semilla 0, y generados con Transformers 5.20.0 y PyTorch 2.11.0+cu130. El checkpoint se almacena en FP32; para la recoleccion de Hessianas en BF16 la model card recomienda inicializar el modelo transmitido en BF16 y solicitar BF16 al cargar los pesos. No hay datos sobre tokens de entrenamiento, composicion del dataset, RLHF, DPO ni ninguna innovacion de decodificacion mas alla del uso previsto como fixture de pruebas para la decodificacion por bloques de QLab.
 
 ## Capacidades
 
-- No dispone de capacidad entrenada de generacion de texto, razonamiento, codigo ni matematicas.
-- No dispone de capacidad entrenada de vision pese a incluir torre de vision y adaptador.
-- No dispone de capacidad entrenada de audio pese a incluir torre de audio.
-- No soporta tool calling ni function calling de forma funcional.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues entrenadas.
-- Sirve como banco de pruebas para validar la carga del modelo, la ejecucion por bloques, el enrutamiento de expertos y el manejo de entradas multimodales en Transformers.
+- No tiene capacidades generativas utiles: al ser pesos aleatorios, la salida es ruido estadistico sin coherencia.
+- El pipeline declarado es image-text-to-text, por lo que la estructura soporta entrada de imagen y texto, pero sin pesos entrenados no hay alineacion vision-lenguaje.
+- No hay soporte verificado de tool calling ni de function calling.
+- No hay soporte verificado de agentes ni de razonamiento multi-paso.
+- No hay capacidades multilingues documentadas.
+- Uso previsto: pruebas de decodificacion por bloques y de calculo de Hessianas en QLab, incluida la recoleccion en BF16.
 
 ## Casos de uso
 
-- Pruebas de integracion de Transformers: validar que `MuseSparkForConditionalGeneration` carga el checkpoint con `from_pretrained` y produce logits con la forma esperada, usando secuencias de mas de 16 tokens para distinguir atencion completa de atencion deslizante.
-- Verificacion del enrutamiento MoE: comprobar que las puertas del router seleccionan cuatro de dieciseis expertos por token y que los pesos muestreados se aplican correctamente en la ejecucion.
-- Pruebas de CI en pipelines de Transformers: ejecutar tests de regresion ligeros (3,3 M de parametros) que no requieren GPU de gran capacidad ni descargas pesadas.
-- Validacion de calculo de referencia en FP32: usar los pesos en FP32 para comparar resultados numericos frente a ejecuciones en bfloat16, detectando divergencias de precision.
-- Pruebas de manejo de entrada multimodal: ejercitar la torre de vision, el adaptador y la torre de audio en un entorno controlado antes de integrar checkpoints reales de Muse Spark.
-- Desarrollo de utilidades de serializacion y conversion: probar scripts de conversion de formato o de regeneracion del checkpoint con `create_model.py` sin depender de pesos de produccion.
+- Validacion de pipelines de carga: comprobar que un `from_pretrained` con Transformers 5.20.0 reconstruye correctamente un checkpoint multimodal de 26,5 M de parametros antes de pasar a modelos reales.
+- Pruebas de decodificacion por bloques: ejercitar la logica de decodificacion de QLab con pesos conocidos y reproducibles, verificando que el particionado en bloques no altera las formas tensoriales.
+- Recoleccion de Hessianas en BF16: usar el modelo como sujeto de prueba para medir curvatura y validar el flujo de inicializacion en BF16 frente a la carga en FP32.
+- Test de regresion numerica: fijar la semilla 0 como referencia y detectar desviaciones en actualizaciones de PyTorch o CUDA comparando salidas frente a una linea base.
+- Integracion continua: incluir el checkpoint en la suite de tests de un framework de inferencia para detectar roturas de API en `transformers` sin coste de GPU.
+- Prototipado de harness multimodal: montar el esqueleto de un evaluador image-text-to-text con un modelo barato en memoria antes de sustituirlo por un checkpoint entrenado.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32 (3,3 M de parametros); cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: ninguna en particular; cualquier GPU con soporte CUDA o incluso ejecucion en CPU es suficiente.
-- Cabe en GPU consumer: si, en cualquier modelo (RTX 4090, RTX 3060, etc.) y en CPU.
-- Opciones de despliegue: Transformers con `attn_implementation="eager"` y `dtype=torch.float32` o `torch.bfloat16`; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el modelo no esta pensado para inferencia productiva.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (26,5 M de parametros ocupan aproximadamente 106 MB en pesos; el resto corresponde a activaciones y buffers).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; tambien es viable en CPU.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090, etc.) y en entornos sin GPU.
+- Opciones de despliegue: Transformers con PyTorch es la via documentada; no hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Proposito |
+| Modelo | Parametros | Contexto | Proposito | Licencia |
 |---|---|---|---|---|
-| Tiny random Muse Spark | 3.377.296 | no disponible (ventana deslizante de 16 tokens) | no disponible | Checkpoint aleatorio de prueba |
-| Otros checkpoints "tiny-random" de Transformers | Variable (tipicamente millones) | no disponible | Variable | Pruebas de carga y ejecucion |
-| Muse Spark (modelo real) | no disponible | no disponible | no disponible | Inferencia multimodal |
+| Tiny random Muse Spark | 26,5 M | no disponible | Fixture de pruebas sintetico | no disponible |
+| Modelos tiny-random de Hugging Face | variable (tipicamente < 10 M) | no disponible | Pruebas de integracion en CI | habitualmente Apache-2.0 |
+| Modelos multimodales pequenos entrenados | cientos de millones a miles de millones | no disponible | Inferencia real image-text-to-text | variable |
 
-No se dispone de informacion sobre el modelo Muse Spark completo ni sobre checkpoints comparables especificos con los que contrastar parametros, contexto o rendimiento.
+La comparacion con modelos entrenados de la misma categoria no es significativa: Tiny random Muse Spark no compite en calidad de salida, solo en coste de ejecucion y reproducibilidad como artefacto de test.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios sin entrenamiento: las salidas no tienen significado y no deben interpretarse como respuestas.
-- No incluye tokenizer ni processor en el repositorio; es necesario aportarlos por separado.
-- Requiere Transformers >=5.20 con soporte nativo de Muse Spark; versiones anteriores no cargaran el modelo.
-- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque el modelo no ha sido entrenado.
-- No apto para produccion: su unico proposito es testing e integracion.
-- La ventana deslizante de 16 tokens limita las pruebas a secuencias cortas si se quiere ejercitar la distincion entre atencion completa y deslizante.
+- Los pesos son aleatorios: cualquier salida es incoherente y no debe presentarse a usuarios finales.
+- No hay licencia declarada, lo que impide asumir derechos de uso comercial o de redistribucion.
+- No se documentan sesgos porque no hay entrenamiento con datos; el riesgo de alucinacion es total en el sentido de que no existe conocimiento factual.
+- No hay informacion sobre longitud de contexto ni idiomas, por lo que no puede planificarse su uso en produccion linguistica.
+- La model card esta pensada para un flujo interno de QLab; fuera de ese contexto, el checkpoint carece de valor funcional.
+- La fecha de creacion indicada en el Hub (2026-11-09) debe tratarse con cautela como metadato del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nikita-savelyev-cerebras/tiny-random-muse-spark
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios o demos.

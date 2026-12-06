@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/END_FM_Arcee_Fusion-GGUF",
+  "slug": "mradermacher-end_fm_arcee_fusion-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/END_FM_Arcee_Fusion-GGUF",
+  "created_at": "2025-09-16T08:44:30.000Z",
+  "updated_at": "2026-12-06T02:40:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:KFC-F200/END_FM_Arcee_Fusion",
+    "base_model:quantized:KFC-F200/END_FM_Arcee_Fusion",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 45,
+  "trending_score": 0,
+  "parameters": 3212749888,
+  "parameters_human": "3.21B",
+  "storage_bytes": 29288888064,
+  "storage_human": "29.3 GB",
+  "context_length": 131072,
+  "base_model": "KFC-F200/END_FM_Arcee_Fusion",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

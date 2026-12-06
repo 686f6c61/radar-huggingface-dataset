@@ -2,105 +2,101 @@
 
 ## Resumen
 
-`elemusic-voicedetect-v1` es un detector neuronal compacto de voz humana, habla y canto en mezclas musicales, desarrollado por eleMusic Inc. (eleMusic Labs). Resuelve un problema concreto de los pipelines de generación musical: los modelos generativos de música instrumental filtran con frecuencia vocalizaciones sin letra, formantes corales o sílabas habladas en renders que deberían ser puramente instrumentales, y los clasificadores de eventos sonoros preentrenados en AudioSet confunden solos de saxo, flauta o sintetizador con voces. Este modelo puntúa ventanas de 3,0 s en tres etiquetas independientes: `voice` (cualquier voz humana), `speech` (habla) y `sing` (canto).
+elemusic-voicedetect-v1 es un detector neuronal compacto desarrollado por eleMusic Labs para clasificar ventanas de audio de 3,0 segundos en tres categorias: voz humana (voice), habla (speech) y canto (sing). El modelo aborda un problema concreto en pipelines de generacion musical: los modelos generativos instrumentales a menudo filtran vocalizaciones sin palabras, formantes corales o silabas habladas en sus salidas, y los clasificadores genericos de eventos de audio preentrenados en AudioSet confunden con frecuencia instrumentos solistas expresivos (saxofon, flauta, violin, violonchelo, metales con sordina) con voz cantada.
 
-La arquitectura es una CNN 2D con bloques Residual Squeeze-and-Excitation y pooling temporal multi-escala atencional, con solo 1.668.659 parámetros y un peso de 6,38 MiB en FP32. Trabaja a 16 kHz sobre ventanas de 3,0 s y consume tres canales de características log-mel: el stem vocal separado, la mezcla completa y la energía relativa entre ambos.
+Con solo 1.668.659 parametros y un peso de 6,38 MiB en FP32, el modelo esta entrenado desde inicializacion aleatoria exclusivamente sobre datos auditables (CC BY 4.0, CC0 1.0 y audio sintetico), sin YouTube, sin AudioSet, sin ImageNet, sin MUSDB18 y sin destilacion de profesor. Esta restriccion de procedencia lo hace especialmente atractivo para uso comercial y para auditorias de licencia.
 
-Su relevancia actual radica en la procedencia auditable de los datos de entrenamiento: se entrenó desde inicialización aleatoria exclusivamente con audio `CC BY 4.0`, `CC0 1.0` y sintético propio, sin YouTube, sin AudioSet, sin MUSDB18 y sin destilación de profesor. Esto lo hace apto para uso comercial bajo Apache 2.0 sin las ambigüedades de licencia habituales en clasificadores de audio.
+La arquitectura combina bloques 2D Residual Squeeze-and-Excitation con pooling temporal multi-escala atento sobre una entrada de tres canales (stem vocal separado, mezcla completa y energia relativa stem-mezcla), operando a 16 kHz con resolucion de aproximadamente 80 ms por frame.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 2D con bloques Residual Squeeze-and-Excitation, colapso frecuencial aprendido de 8 bandas, convolución de contexto temporal agrupada y pooling atencional multi-escala (estadísticas + top-4 de picos) |
-| Parámetros totales | 1.668.659 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de 3,0 s a 16 kHz (48.000 muestras); 38 frames temporales (~80 ms de resolución) tras el backbone |
-| Tipos de cuantización | no disponible (pesos publicados en FP32; no se documentan variantes GGUF, INT8 ni FP16) |
-| Idiomas soportados | en (inglés; la detección de voz y canto es inherentemente independiente del idioma, pero solo se declara inglés) |
+| Arquitectura | CNN 2D con bloques Residual Squeeze-and-Excitation + Attentive Multi-Scale Temporal Pooling |
+| Parametros totales | 1.668.659 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana fija de 3,0 s (48.000 muestras a 16 kHz) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP32) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (6,38 MiB, FP32) |
+| Formato de pesos | safetensors (6,38 MiB FP32) |
 
 ## Arquitectura y entrenamiento
 
-La entrada del modelo es un tensor `(B, 3, 64, 300)` por cada ventana de 3,0 s a 16 kHz. El canal 0 contiene el log-mel dB Slaney de 64 bins del stem vocal separado (calibrado para el stem `vocals` de Spleeter `4stems` de Deezer, normalizado RMS conjuntamente con la mezcla); el canal 1 contiene el log-mel dB de la mezcla estéreo convertida a mono; y el canal 2 contiene la energía relativa por bin entre stem y mezcla (`vocals_mel_db - mix_mel_db`). El backbone aplica bloques Residual Squeeze-and-Excitation con canales `40 -> 64 -> 112 -> 160`, preserva 38 frames temporales, colapsa la dimensión frecuencial a 224 canales mediante un colapso de 8 bandas aprendido y aplica una convolución de contexto temporal agrupada con ventana de ~240 ms orientada a sílabas y vibrato. La cabeza combina un head de clip y otro de frame con pooling de estadísticas atencionales y de los 4 picos más altos, produciendo logits `[voice, speech, sing]`.
+La entrada del modelo es un tensor de forma (B, 3, 64, 300) por cada ventana de 3,0 s a 16 kHz. El canal 0 contiene el log-mel dB Slaney de 64 bins del stem vocal separado (calibrado para separacion de 4 stems tipo MIT Spleeter, normalizado RMS conjuntamente con la mezcla); el canal 1 contiene el log-mel dB de la mezcla estereo convertida a mono; y el canal 2 codifica la energia relativa por bin entre stem y mezcla (vocals_mel_db - mix_mel_db). El backbone aplica bloques 2D Residual Squeeze-and-Excitation con progresion de canales 40 -> 64 -> 112 -> 160, preservando 38 frames temporales (unos 80 ms de resolucion), un colapso de frecuencia aprendido de 8 bandas (224 canales), una convolucion de contexto temporal agrupada (ventana de unos 240 ms, adecuada para silabas y vibrato), cabezas duales de clip y frame, y pooling estadistico atento mas top-4 peak burst pooling que produce logits para [voice, speech, sing].
 
-El entrenamiento parte de inicialización aleatoria y usa exclusivamente VocalSet v1.1 (`CC BY 4.0`, ejercicios `scales`, `arpeggios` y `long_tones` de 20 cantantes, particionados estrictamente por ID de cantante), LibriSpeech ASR (`CC BY 4.0`, `dev-clean-2`, particionado por hablante), librerías de samples instrumentales `CC0 1.0` (VSCO 2 CE, VCSL, Karoryfer) y audio sintético propio. No hay datos de YouTube, AudioSet, ImageNet ni MUSDB18, ni destilación de profesor. La implementación incluye un resampler polifásico Hann-sinc y un banco de filtros mel Slaney en PyTorch puro, sin dependencia en tiempo de ejecución de `librosa`, `scipy` ni `torchaudio` (diferencia máxima absoluta frente a librosa de 1,86e-9).
+El entrenamiento parte de inicializacion aleatoria y usa exclusivamente VocalSet v1.1 (CC BY 4.0, particionado estrictamente por cantante), LibriSpeech ASR dev-clean-2 (CC BY 4.0, particionado estrictamente por hablante), librerias de samples instrumentales CC0 1.0 (VSCO 2 CE, VCSL, Karoryfer) y audio sintetico. La separacion de stems se realiza con Deezer Spleeter (MIT). No hay RLHF ni DPO: es un clasificador supervisado multi-etiqueta con salida sigmoide. El runtime incluye un resampler polifasico Hann-sinc y un banco de filtros mel Slaney implementados en PyTorch puro (diferencia maxima absoluta frente a librosa de 1,86e-9), sin dependencias de librosa, scipy ni torchaudio.
 
 ## Capacidades
 
-- Detección de voz humana genérica (`voice`) en mezclas musicales, con independencia de que sea habla o canto.
-- Detección específica de habla (`speech`) bajo música, incluyendo casos a -10 dB y -20 dB de relación señal-música.
-- Detección específica de canto (`sing`), incluyendo vocalizaciones sin letra y formantes corales.
-- Discriminación frente a instrumentos solistas expresivos: saxo alto, tenor y barítono, flauta, violín, violonchelo, trompeta harmon y leads de sintetizador con barrido de formantes, sin falsos positivos en el conjunto de evaluación.
-- Puntuación de ventanas de 3,0 s con salida probabilística por clip y por frame (logits `[voice, speech, sing]` vía sigmoid).
-- Integración con Spleeter `4stems` como front-end de separación de stem vocal.
-- Ejecución en CPU (`device="cpu"` en el ejemplo de la model card) y verificación SHA-256 automática de los pesos al descargar desde Hugging Face Hub.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio generativo: es un clasificador de audio, no un modelo de lenguaje.
+- Deteccion de voz humana, habla y canto en ventanas de 3,0 s mediante tres logits independientes con activacion sigmoide.
+- Discriminacion frente a instrumentos solistas expresivos: tasa de falsos positivos de 0,0000 en leads duros (saxofon, flauta, violin, sintetizador).
+- Deteccion de habla bajo musica a -10 dB y -20 dB SNR (100% en pruebas con piano y synthwave).
+- Funcionamiento robusto en rangos de SNR de -22 dB a +8 dB.
+- Inferencia en CPU sin dependencias de audio pesadas (solo PyTorch).
+- Verificacion SHA-256 de pesos en la descarga desde Hugging Face Hub.
+- No soporta tool calling, agentes, vision, audio generativo ni razonamiento multi-paso: es un clasificador de audio puro.
 
 ## Casos de uso
 
-- Control de calidad en generación musical instrumental: ejecutar el detector sobre cada render para rechazar o marcar automáticamente pistas que contengan vocalizaciones, coros o sílabas habladas no deseadas antes de entregar el resultado al usuario.
-- Filtrado previo en pipelines de datasets musicales: clasificar grandes catálogos de audio para separar pistas estrictamente instrumentales de las que contienen voz, usando la ventana de 3,0 s como unidad de muestreo deslizante.
-- Verificación de separación de fuentes: comprobar que el stem vocal extraído por Spleeter contiene realmente voz y que el stem instrumental residual está limpio, detectando fugas de voz en el acompañamiento.
-- Moderación de contenido en plataformas de audio: identificar habla incrustada bajo música en subidas de usuarios, un caso que los clasificadores de eventos generales resuelven mal por confundir leads instrumentales con voz.
-- Indexación y etiquetado automático de bibliotecas musicales: añadir metadatos `voice`/`speech`/`sing` por segmento para búsqueda y filtrado, con un coste computacional mínimo gracias a los 1,66 M de parámetros.
-- Monitorización de emisiones de radio o podcast con música de fondo: detectar cuándo hay locución sobre música frente a interludios puramente instrumentales, con sensibilidad verificada a -20 dB bajo piano y synthwave.
-- Detección de canto en aplicaciones de karaoke o práctica vocal: segmentar las partes cantadas de una mezcla para sincronizar letras o evaluar interpretación.
+- Control de calidad en generacion musical: verificar que las salidas de modelos generativos instrumentales no contienen vocalizaciones filtradas, usando el canal de stem y mezcla para puntuar cada ventana de 3 s antes de publicar el audio.
+- Filtrado de datasets musicales: descartar pistas con voz cantada o hablada en corpus destinados a entrenamiento de modelos instrumentales, aprovechando la ventana corta y el bajo coste computacional (1,66 M de parametros).
+- Etiquetado de bibliotecas de samples: clasificar automaticamente samples instrumentales frente a vocales en catalogos de librerias CC0, reduciendo la revision manual.
+- Monitorizacion de emisiones de radio o podcast: detectar segmentos con habla o canto bajo musica de fondo para indexacion o generacion de capitulos.
+- Preprocesado para separacion de fuentes: usar las puntuaciones de voz como senal auxiliar para decidir cuando aplicar separacion de stems o para validar la calidad de la separacion de Spleeter.
+- Investigacion en MIR (music information retrieval): servir como baseline ligero y auditable para tareas de deteccion de voz cantada, con procedencia de datos verificable para publicaciones.
+- Moderacion de contenido en plataformas UGC: identificar presencia de voz o canto en clips cortos con un modelo que cabe en cualquier CPU de servidor.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+| Split / condicion | Metrica |
 |---|---|
-| Split de test retenido (n = 500 clips de 3,0 s, SNR de -22 dB a +8 dB) | 0,9467 ROC-AUC / 0,9600 PR-AUC / 97,09 % precisión |
-| Recall en SNR >= -8 dB y voces solistas | 93,21 % (80,0 % en todos los SNR hasta -22 dB) |
-| Tasa de falsos positivos en leads solistas duros (saxo, flauta, violín, sintetizador) | 0,0000 (0/46 test, 0/52 validación, 0/4 masters fuera de distribución) |
-| Detección de habla bajo música (-10 dB y -20 dB bajo piano y synthwave) | 100 % (`voice_max` = 0,966-0,994) |
-| SHA-256 de `model.safetensors` | `0abc38a9defe69b2bf9d4aa16f012ef70a4b06171b4a3fd70229c8972e24ec9c` |
+| Test reservado (n = 500 clips de 3,0 s, SNR de -22 dB a +8 dB) | 0,9467 ROC-AUC / 0,9600 PR-AUC / 97,09% precision |
+| Recall en SNR >= -8 dB y vocales solistas | 93,21% |
+| Recall global en todos los SNR hasta -22 dB | 80,0% |
+| Tasa de falsos positivos en leads solistas duros (sax, flauta, violin, sintetizador) | 0,0000 (0/46 test, 0/52 val, 0/4 masters out-of-sample) |
+| Deteccion de habla bajo musica (-10 dB y -20 dB bajo piano y synthwave) | 100% (voice_max = 0,966 - 0,994) |
 
-No se han publicado resultados comparativos frente a otros detectores de voz o clasificadores de audio en la información disponible.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en FP32 para los pesos (6,38 MiB); el consumo dominante es el buffer de activaciones del backbone, del orden de decenas de MB para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre es suficiente; el modelo está pensado para ejecutarse incluso en CPU. No requiere A100, H100 ni RTX 4090.
-- Cabe en cualquier GPU de consumo (GTX 1050, RTX 2060, RTX 3060, RTX 4090) y en Raspberry Pi o entornos sin GPU, según el ejemplo de la model card con `device="cpu"`.
-- Opciones de despliegue: PyTorch nativo mediante el paquete `voicedetect` (`pip install git+https://github.com/eleMusicLabs/elemusic-voicedetect.git`) y la función `from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de audio de este tamaño).
-- Latencia y throughput: no disponibles en la información proporcionada. El front-end requiere ejecutar Spleeter `4stems` para obtener el stem vocal, lo que dominará el coste total del pipeline por encima del propio detector.
+- VRAM estimada: inferior a 100 MB en FP32 para inferencia (6,38 MiB de pesos mas activaciones de una ventana de 3 s); no requiere GPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no es necesario A100, H100 ni RTX 4090. Funciona en CPU de forma nativa.
+- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU moderna, y en Raspberry Pi para inferencia por lotes pequenos.
+- Opciones de despliegue: PyTorch nativo mediante `from_pretrained` del paquete `voicedetect`; exportable a ONNX o TorchScript para servir con FastAPI o Triton. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplica a clasificadores de audio).
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera del orden de milisegundos por ventana en CPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Tarea | Licencia | Procedencia de datos |
+| Modelo | Parametros | Contexto / ventana | Tarea | Licencia | Procedencia de datos |
 |---|---|---|---|---|---|
-| elemusic-voicedetect-v1 | 1,67 M | 3,0 s a 16 kHz | Voz/habla/canto en música | Apache 2.0 | CC BY 4.0, CC0 1.0 y sintético propio |
-| Clasificadores PANNs (CNN14) | ~80 M | variable (típicamente 10 s) | Etiquetado de eventos sonoros AudioSet | Apache 2.0 (pesos) | AudioSet (YouTube) |
-| AST (Audio Spectrogram Transformer) | ~87 M | 10 s | Clasificación de audio AudioSet | BSD-3 / MIT según variante | AudioSet (YouTube) |
-| YAMNet | ~3,7 M | ~0,96 s | Eventos sonoros AudioSet (clase `Speech`, `Singing`) | Apache 2.0 | AudioSet (YouTube) |
+| elemusic-voicedetect-v1 | 1,66 M | 3,0 s fijas | Deteccion de voz/habla/canto | Apache 2.0 | CC BY 4.0, CC0, sintetico |
+| PANNs (CNN14) | ~80 M | variable | Clasificacion de eventos de audio (incluye voz) | Apache 2.0 (pesos) | AudioSet (YouTube) |
+| YAMNet | ~3,7 M | variable | Clasificacion de eventos de audio | Apache 2.0 | AudioSet (YouTube) |
+| AST (Audio Spectrogram Transformer) | ~87 M | variable | Clasificacion de audio | BSD-3 | AudioSet, ImageNet |
 
-Los tres alternativos se entrenaron sobre AudioSet, con procedencia de datos derivada de YouTube y sin evaluación específica publicada en la información disponible sobre falsos positivos en leads instrumentales solistas. `elemusic-voicedetect-v1` es el único de la comparativa con procedencia de datos auditable y con métricas publicadas de tasa de falsos positivos en saxo, flauta, violín y sintetizador.
+Los modelos basados en AudioSet ofrecen categorias mas amplias pero arrastran procedencia de datos ambigua y confunden con frecuencia instrumentos solistas con voz cantada, segun la model card. elemusic-voicedetect-v1 prioriza precision en la tarea vocal con datos auditables, a costa de un alcance mucho mas estrecho.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; aunque la detección acústica de voz y canto no depende estrictamente del idioma, no hay evaluación publicada en otros idiomas.
-- El modelo asume un front-end de separación de fuentes (Spleeter `4stems`); el rendimiento puede degradarse si el stem vocal se obtiene con otro separador o si la separación es de baja calidad.
-- La ventana de análisis es fija de 3,0 s a 16 kHz; audios más largos requieren segmentación deslizante y agregación manual de puntuaciones.
-- El recall cae al 80,0 % en el rango completo de SNR hasta -22 dB; en mezclas con voz muy enterrada pueden producirse falsos negativos.
-- Riesgo de alucinación no aplicable (es un clasificador, no un modelo generativo), pero sí riesgo de falsos positivos en timbres vocales sintéticos no representados en el conjunto de evaluación (0/4 masters fuera de distribución es una muestra pequeña).
-- No se documentan sesgos por género, edad, acento o tipo de voz más allá de la partición por cantante y hablante de VocalSet y LibriSpeech.
-- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas; las atribuciones de datasets de entrenamiento se listan en la model card.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación indicada (2026-11-28) es posterior a la fecha habitual de referencia: conviene verificar la vigencia y el mantenimiento del proyecto antes de adoptarlo en producción.
+- Diseno de dos entradas: requiere un stem vocal separado y la mezcla completa a 16 kHz. Pasar audio sin separar en ambos canales degrada la precision porque el canal 2 mide energia relativa stem-mezcla.
+- Calibrado para separacion de 4 stems tipo Spleeter; otros separadores pueden alterar la distribucion de entrada.
+- Recall reducido en SNR muy bajo (< -18 dB): 80,0% global frente a 93,21% en SNR >= -8 dB. Los pads vocales de fondo muy tenues se detectan peor.
+- Solo idioma ingles declarado; el comportamiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion no aplica (es un clasificador), pero las puntuaciones sigmoide no estan calibradas como probabilidades absolutas fuera del dominio de entrenamiento.
+- Sesgos conocidos: el dataset de canto (VocalSet) cubre 20 cantantes y ejercicios vocales, no repertorio comercial amplio; el de habla (LibriSpeech) es lectura de audiolibros en ingles, no conversacion espontanea.
+- Licencia Apache 2.0 permite uso comercial, pero conviene conservar las atribuciones de los datasets de entrenamiento (VocalSet, LibriSpeech, Spleeter, VSCO 2 CE, VCSL, Karoryfer) segun sus propias licencias.
+- No es un modelo generativo ni de razonamiento: no debe usarse para tareas fuera de la clasificacion de audio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/elemusic/elemusic-voicedetect-v1
 - Repositorio GitHub: https://github.com/eleMusicLabs/elemusic-voicedetect
-- Organización GitHub: https://github.com/eleMusicLabs
-- Estudio web (MIDI Studio): https://elemusic.studio
-- Labs: https://studio.elemusiclabs.com
-- Colección en Hugging Face: https://huggingface.co/eleMusicLabs
-- Dataset VocalSet v1.1 (Zenodo): https://zenodo.org/record/1203819
-- Dataset LibriSpeech (OpenSLR SLR31): https://www.openslr.org/31/
-- Spleeter (Deezer, MIT): https://github.com/deezer/spleeter
-- VSCO 2 Community Edition: https://versilian-studios.com/vsco-community/
-- Versilian Community Sample Library: https://versilian-studios.com/vcsl/
-- Karoryfer Samples: https://karoryfer.substack.com/ (librerías CC0 del autor)
+- CI del proyecto: https://github.com/eleMusicLabs/elemusic-voicedetect/actions/workflows/ci.yml
+- VocalSet (Zenodo 1203819): https://zenodo.org/record/1203819
+- LibriSpeech (OpenSLR SLR31): https://www.openslr.org/31/
+- Spleeter (JOSS 2020): https://github.com/deezer/spleeter
+- VSCO 2 CE: https://versilian-studios.com/vsco-community/
+- VCSL: https://versilian-studios.com/vcsl/
+- Karoryfer Samples: https://karoryfer.com/

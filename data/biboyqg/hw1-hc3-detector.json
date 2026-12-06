@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 100,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": 22713986,
   "parameters_human": "22.7M",
@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wetter aktuell, Wettervorhersage und Wetterbericht - WetterOnline",
-      "url": "https://www.wetteronline.de/",
-      "snippet": "Aktuelles Wetter, Wettervorhersage für Ihren Ort - mit Wetterbericht, Wettertrend, Regenradar, Reisewetter, Segelwetter und mehr …"
-    },
-    {
-      "title": "Mein Wetter bei WetterOnline",
-      "url": "https://www.wetteronline.de/meine-orte",
-      "snippet": "Das Wetter für meine Orte - mit nur einem Klick zu meinen persönlichen Wetterfavoriten."
-    },
-    {
-      "title": "wetteronline home 4",
-      "url": "https://shop.wetteronline.de/products/wetteronline-home-4-schwarz",
-      "snippet": "Mehr WetterOnline als je zuvor: Für alle, die mehr wollen als eine gewöhnliche Wetterstation: Wetterlagen sicher einschätzen – …"
-    },
-    {
-      "title": "Die Website von WetterOnline",
-      "url": "https://wo.wetteronline.de/produktwelt/website/",
-      "snippet": "Auf unserer Webseite erfahren Sie alles rund um das Wetter. Von Wettervorhersange, Pollenflug, Unwetterwarnungen bis hin zur 14 …"
-    },
-    {
-      "title": "14-Tage-Wetter Wetter - WetterOnline",
-      "url": "https://www-stage.wetteronline.de/wettertrend/wetter",
-      "snippet": "Wetterbericht Wetter In den nächsten Tagen ist es in Wetter dicht bewölkt. Dabei fällt morgen Regen. Die Höchstwerte liegen …"
-    }
-  ]
+  "sources": []
 }

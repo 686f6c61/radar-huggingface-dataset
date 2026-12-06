@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "agrimkasaju/qwen-options-9b-gguf",
+  "slug": "agrimkasaju-qwen-options-9b-gguf",
+  "author": "agrimkasaju",
+  "url": "https://huggingface.co/agrimkasaju/qwen-options-9b-gguf",
+  "created_at": "2026-09-16T13:35:26.000Z",
+  "updated_at": "2026-12-05T20:44:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 9197093888,
+  "parameters_human": "9.20B",
+  "storage_bytes": 13390894016,
+  "storage_human": "13.4 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

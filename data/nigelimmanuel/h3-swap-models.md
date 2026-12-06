@@ -2,79 +2,77 @@
 
 ## Resumen
 
-`nigelimmanuel/h3-swap-models` es un repositorio de pesos alojado en Hugging Face por el usuario nigelimmanuel, etiquetado con los identificadores `minimax-h3` y `comfyui`. Se trata de un paquete de modelos orientado a la sustitución (swap) de componentes dentro del ecosistema MiniMax H3, empaquetado para su uso con ComfyUI. El repositorio tiene un tamano de 59,6 GB y esta sujeto a acceso restringido (gated), por lo que es necesario aceptar las condiciones de la licencia MiniMax H3 Community License Agreement antes de descargar los pesos.
+`nigelimmanuel/h3-swap-models` es un repositorio de pesos alojado en Hugging Face por el usuario nigelimmanuel, etiquetado bajo la familia MiniMax H3 y orientado a su uso desde ComfyUI. No se trata de un modelo base entrenado desde cero, sino de un conjunto de pesos derivados ("swap models") empaquetados para flujos de trabajo de generación con MiniMax H3. El repositorio ocupa 64,1 GB y emplea la librería `minimax-h3` como dependencia de carga.
 
-La informacion publica disponible es muy limitada: el repositorio no declara pipeline de inferencia, no especifica idiomas soportados y no incluye tarjeta de modelo con detalles de arquitectura, parametros o contexto. A fecha de creacion (10 de noviembre de 2026) no registra descargas ni likes, lo que sugiere que se trata de un paquete recien publicado o de distribucion interna.
+La relevancia del repositorio es acotada: cuenta con 92 descargas y 0 likes en el momento de la consulta, y su acceso está restringido (gated), por lo que requiere aceptar las condiciones en Hugging Face antes de descargar. La licencia aplicada es la MiniMax H3 Community License Agreement, lo que condiciona el uso comercial y la redistribución.
 
-Por tanto, esta ficha se limita a documentar los datos verificables del repositorio y a contextualizar su encaje en el ecosistema MiniMax H3. Cualquier dato sobre arquitectura, entrenamiento o rendimiento debe considerarse no disponible en la informacion proporcionada, y no se han inventado cifras para completar la ficha.
+La información pública disponible es muy limitada: no se especifican parámetros, longitud de contexto, idiomas soportados ni pipeline. Esta ficha recoge únicamente los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que no ha sido publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como `minimax-h3`; presumiblemente compatible con el stack MiniMax H3, sin detalle publico) |
+| Arquitectura | no disponible (familia MiniMax H3) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | no disponible (repo de 59,6 GB; probablemente safetensors, sin confirmar) |
+| Formato de pesos | no disponible (repo de 64,1 GB; presumiblemente safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la ficha de Hugging Face. El tag `minimax-h3` indica que los pesos pertenecen o son compatibles con el ecosistema MiniMax H3, y el tag `comfyui` sugiere que el paquete esta preparado para integrarse en flujos de trabajo de ComfyUI, una interfaz de nodos graficos habitual para modelos generativos. El nombre "swap-models" apunta a que el repositorio contiene pesos destinados a sustituir o intercambiar componentes (por ejemplo, modulos de atencion, decodificadores o adaptadores) dentro de un pipeline H3, mas que un modelo base completo listo para inferencia directa.
+No se ha publicado información sobre la arquitectura interna de los pesos alojados. El repositorio se etiqueta con `minimax-h3`, lo que indica que los pesos están pensados para cargarse con la librería `minimax-h3` y ejecutarse en ComfyUI. No hay datos sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones tecnicas concretas. Tampoco se especifica si los pesos son de un modelo base, de un fine-tune o de un conjunto de modulos de reemplazo. Toda esta informacion debe considerarse no disponible.
+Tampoco se documenta si los "swap models" son variantes afinadas, merges de pesos, LoRAs u otro tipo de artefacto derivado del modelo base MiniMax H3. Cualquier afirmación sobre innovaciones técnicas (atención lineal, decodificación especulativa, MoE) sería especulativa y no se incluye.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales en la informacion proporcionada.
-- El tag `comfyui` sugiere integracion con flujos de generacion en ComfyUI, pero no se especifica que tarea (texto, imagen, video u otra).
-- No se confirma soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se confirma capacidad multilingue ni modo de razonamiento (thinking mode).
-- No se confirma soporte de vision, audio ni otras modalidades.
+- No se documentan capacidades específicas en la información disponible.
+- Por la etiqueta `comfyui`, se infiere que los pesos están preparados para integrarse en flujos de generación de ComfyUI, pero no se detalla qué modalidad (texto, imagen, vídeo u otra).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades concretas, los casos de uso solo pueden plantearse de forma condicional al rol del paquete como conjunto de pesos de sustitucion dentro de un pipeline MiniMax H3:
+- Evaluación de pesos derivados de MiniMax H3: un investigador puede descargar el repositorio tras aceptar la licencia y comparar el comportamiento de estos "swap models" frente al modelo base en un pipeline controlado.
+- Integración en ComfyUI: dado el etiquetado `comfyui`, el caso natural es cargar los pesos como nodo o checkpoint dentro de un grafo de ComfyUI para experimentar con la generación.
+- Pruebas de licencia y cumplimiento: el repositorio sirve para validar el flujo de aceptación de la MiniMax H3 Community License Agreement antes de desplegar en producción.
+- Reproducción de experimentos de la comunidad: con 92 descargas, el repositorio puede usarse para replicar configuraciones publicadas por otros usuarios de la familia H3.
+- Benchmark interno de calidad: comparar las salidas de estos pesos frente a otras variantes de la misma familia para decidir qué checkpoint usar en un proyecto.
+- Archivado y auditoría de artefactos: conservar una copia versionada (creado 2026-11-10, actualizado 2026-11-11) para trazabilidad de experimentos.
 
-- Sustitucion de componentes en ComfyUI: el paquete puede emplearse para reemplazar modulos especificos (por ejemplo, decodificadores o adaptadores) en un grafo de ComfyUI ya configurado para MiniMax H3, siempre que el usuario conozca la estructura del pipeline original.
-- Experimentacion con variantes de pesos: util para investigadores que quieran comparar el comportamiento de distintos conjuntos de pesos "swap" sobre la misma arquitectura base, manteniendo el resto del pipeline constante.
-- Reproduccion de configuraciones: al estar empaquetado como repo independiente, permite fijar una version concreta de pesos para reproducir resultados en entornos de investigacion.
-- Despliegue interno controlado: el acceso gated y la licencia comunitaria lo hacen adecuado para entornos donde se requiere control de distribucion y aceptacion explicita de terminos.
-- Integracion en herramientas de terceros: el tag `comfyui` facilita su carga en nodos personalizados, aunque la compatibilidad exacta debe verificarse contra la version de ComfyUI y del stack H3.
-- Evaluacion comparativa de licencias: util para equipos que necesitan evaluar el cumplimiento de la MiniMax H3 Community License antes de adoptar pesos derivados.
-
-No se pueden detallar casos de atencion al cliente, generacion de codigo o agentes porque no hay evidencia de que el paquete exponga esas capacidades.
+No se dispone de información suficiente para proponer casos de uso de producción con garantías de rendimiento, latencia o calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamano del repo (59,6 GB) da una cota inferior orientativa del espacio en disco necesario, pero no de la VRAM de inferencia.
+- VRAM estimada: no disponible. El tamaño del repositorio (64,1 GB) da una cota inferior del espacio en disco necesario, pero no de la VRAM en inferencia, que depende de la cuantización y del modelo base.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: el tag `comfyui` sugiere despliegue via ComfyUI; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio está orientado a ComfyUI; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y el repositorio no declara parametros, contexto ni benchmarks que permitan una comparacion rigurosa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría, tamaño o tarea.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar la MiniMax H3 Community License Agreement en Hugging Face antes de descargar.
-- Licencia "other": las condiciones de uso comercial, redistribucion y obras derivadas dependen del texto completo de la licencia, que no se incluye en la informacion proporcionada; debe revisarse antes de cualquier uso en produccion.
-- Falta de documentacion: sin tarjeta de modelo, sin pipeline declarado y sin idiomas especificados, lo que dificulta evaluar su idoneidad.
-- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por la comunidad.
-- Riesgo de incompatibilidad: al ser un paquete de "swap", la compatibilidad con versiones concretas del stack MiniMax H3 y de ComfyUI no esta garantizada.
-- Sin datos de sesgos, alucinacion o limitaciones de contexto: no disponibles.
-- El repositorio esta alojado por un usuario individual (nigelimmanuel) y no por el organizador oficial de MiniMax, por lo que la procedencia y el proceso de generacion de los pesos no estan verificados.
+- Acceso restringido: el repositorio es gated y exige aceptar la MiniMax H3 Community License Agreement en Hugging Face antes de la descarga.
+- Licencia restrictiva: la licencia comunitaria de MiniMax H3 puede imponer condiciones al uso comercial, a la redistribución y a la atribución; conviene revisar el texto completo antes de cualquier despliegue.
+- Documentación insuficiente: no hay model card con parámetros, contexto, idiomas ni benchmarks, lo que impide evaluar el rendimiento de forma objetiva.
+- Procedencia incierta: al ser un repositorio de un usuario individual y no de MiniMax, no hay garantía sobre el proceso de creación de los "swap models" ni sobre su integridad.
+- Riesgo de alucinación y sesgos: no evaluables sin información sobre el modelo base ni sobre el proceso de ajuste.
+- Adopción muy baja: 92 descargas y 0 likes reducen la probabilidad de encontrar soporte de la comunidad o reportes de errores.
+- Fecha de creación futura respecto a los datos habituales de referencia (2026-11-10): verificar que el repositorio y la licencia sigan vigentes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/nigelimmanuel/h3-swap-models
-- Licencia referenciada (MiniMax H3 Community License Agreement): no se proporciona URL directa en la informacion disponible; debe consultarse desde la pagina del repositorio en Hugging Face.

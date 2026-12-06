@@ -2,85 +2,104 @@
 
 ## Resumen
 
-FrameLlama-3.1-8B-Instruct-FN17-Italian es un modelo de lenguaje derivado de Llama 3.1 8B Instruct, publicado por el grupo de investigacion sag-uniroma2 (Universidad de Roma Tor Vergata) en el repositorio de Hugging Face. Por el identificador y la nomenclatura, se trata de un ajuste fino orientado a italiano que incorpora el prefijo "Frame" y el sufijo "FN17", lo que sugiere una variante vinculada a marcos semanticos (framing) o a un conjunto de datos interno denominado FN17. El modelo se distribuye bajo licencia Apache 2.0.
+FrameLlama-3.1-8B-Instruct-FN17-Italian es un ajuste fino supervisado del modelo meta-llama/Llama-3.1-8B-Instruct desarrollado por el grupo SAG de la Universidad de Roma Tor Vergata (sag-uniroma2). El modelo está especializado en semántica de marcos (frame semantics) de FrameNet 1.7 en italiano, y forma parte del estudio FrameLLaMA-Multilingual, publicado como Findings de EACL 2027. Su propósito dentro de ese trabajo es servir como condición monolingüe italiana para medir la transferencia cross-lingual frente a modelos entrenados solo en urdu o en los tres idiomas.
 
-La informacion publica disponible es minima: la model card unicamente declara la licencia y no incluye descripcion, datos de entrenamiento, idiomas ni resultados de evaluacion. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que indica una publicacion reciente y sin adopcion comunitaria verificable.
+El modelo parte de la arquitectura Llama 3.1 (transformer decoder-only de 8.030 millones de parámetros) y aplica una adaptación LoRA de rango 8 sobre las proyecciones de self-attention, que después se fusiona con los pesos base. El entrenamiento se realiza sobre 275.900 instancias italianas construidas a partir de 1.221 marcos de FrameNet y 40 familias de tareas, con preguntas abiertas, de sí/no y de elección múltiple.
 
-A pesar de la escasez de metadatos, el modelo resulta relevante para investigadores interesados en adaptaciones del espanol al italiano de Llama 3.1 8B, un tamano que cabe en GPU de consumo con cuantizacion de 4 bits y que permite experimentacion local. Cualquier uso en produccion deberia ir precedido de una evaluacion propia, dado que no hay benchmarks ni documentacion tecnica publicados.
+Su relevancia es fundamentalmente de investigación: no es un modelo de propósito general mejorado, sino una sonda controlada para estudiar cómo el idioma de los datos de entrenamiento en semántica de marcos afecta al razonamiento semántico cross-lingual, evaluado mediante inferencia de lenguaje natural (NLI) en inglés, italiano y urdu.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, heredada de Llama 3.1 8B) |
-| Parametros totales | no disponible (presumiblemente 8.000 millones, segun el identificador) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (Llama 3.1 8B base soporta 128.000 tokens, no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador sugiere italiano) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste LoRA fusionado |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4.096 tokens en la configuración de evaluación del paper (el modelo base soporta hasta 128K) |
+| Tipos de cuantizacion | No especificados en la información disponible; al ser safetensors en bf16/fp16 es compatible con cuantización estándar (GGUF, AWQ, GPTQ) mediante herramientas externas |
+| Idiomas soportados | Inglés, italiano y urdu (según la model card) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors (adaptador LoRA fusionado en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. El nombre del repositorio indica que parte de Llama 3.1 8B Instruct, un transformer decoder-only con atencion por grupos (GQA) y ventana de contexto de 128.000 tokens en su version original, pero no hay confirmacion de que estas caracteristicas se conserven intactas tras el ajuste.
+El modelo es un Llama 3.1-8B-Instruct denso, con la arquitectura estándar de transformer decoder-only de Meta (atención con RoPE, SwiGLU en las MLP, normalización RMSNorm). Sobre esta base se aplica un adaptador LoRA con rango 8, alpha 8 y dropout 0.1, restringido a las proyecciones de self-attention. Tras el entrenamiento, el adaptador se fusiona en los pesos del modelo base, por lo que el checkpoint publicado es un modelo completo de 8.030 millones de parámetros en safetensors.
 
-El sufijo "FN17" y el prefijo "Frame" apuntan a un corpus o metodologia propia del grupo sag-uniroma2, probablemente relacionada con el analisis de marcos informativos o con un conjunto de datos numerado. Sin model card tecnica, no es posible verificar si el ajuste fue completo o mediante LoRA, ni si se realizo merging de adaptadores. Se recomienda tratar cualquier detalle arquitectonico como no verificado.
+Los datos de entrenamiento proceden de `train_it.json` del dataset FrameLLaMA-Multilingual-Instructions: 275.900 instancias en italiano generadas a partir de FrameNet 1.7, con los campos Instruction, Question, Answer y Task Family. Cubren 1.221 marcos y 40 familias de tareas (definiciones de marcos, elementos de marco, unidades léxicas, ejemplos anotados y relaciones entre marcos), con formatos de pregunta abierta, sí/no y elección múltiple. Los textos italianos son traducciones automáticas en las que los nombres de FrameNet se mantienen sin traducir. No se documenta en la información disponible el uso de RLHF o DPO adicional sobre este ajuste.
 
 ## Capacidades
 
-- Generacion de texto en italiano, segun indica el identificador del modelo; el resto de idiomas no esta documentado.
-- Razonamiento y conversacion multi-turno, presumiblemente heredados de Llama 3.1 8B Instruct, aunque no confirmados tras el ajuste.
-- Generacion de codigo y matematicas: capacidad esperable por la base, sin datos de evaluacion que la respalden.
-- Soporte de tool calling y function calling: no disponible en la informacion publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto y respuesta a preguntas sobre semántica de marcos en italiano: definiciones de marcos, elementos de marco, unidades léxicas y relaciones entre marcos.
+- Clasificación de inferencia de lenguaje natural (NLI) en tres etiquetas: entailment (E), contradiction (C) y neutral (N), con prompts zero-shot y three-shot.
+- Razonamiento semántico cross-lingual, con transferencia parcial a inglés y urdu pese al entrenamiento solo en italiano.
+- Manejo de preguntas de elección múltiple y de sí/no dentro del dominio de FrameNet.
+- Capacidades heredadas del modelo base Llama 3.1-8B-Instruct: generación de texto general, razonamiento y código, aunque no se han evaluado específicamente en esta ficha.
+- No se documenta soporte específico de tool calling, function calling ni modo de agentes en la información disponible.
+- No se documenta modo thinking ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Investigacion en procesamiento de lenguaje natural en italiano: el modelo sirve como punto de partida para experimentos de ajuste fino adicional o de evaluacion comparativa frente a Llama 3.1 8B Instruct original, siempre que se valide su comportamiento con un conjunto de prueba propio.
-- Analisis de marcos informativos (framing): dado el nombre "Frame" y el origen academico, puede emplearse en tareas de clasificacion o generacion de texto con encuadres especificos, aunque la ausencia de documentacion obliga a verificar la calidad de las salidas.
-- Prototipado de asistentes conversacionales en italiano: al tratarse de un modelo de 8.000 millones de parametros, es viable desplegarlo en una unica GPU para pruebas de concepto con contexto moderado.
-- Generacion de texto divulgativo o periodistico en italiano: el ajuste podria haberse orientado a un registro concreto, pero sin benchmarks no se puede garantizar la fidelidad factual; requiere revision humana.
-- Experimentacion academica con licencia permisiva: la licencia Apache 2.0 facilita su uso en proyectos de investigacion y en productos comerciales, a diferencia de otras variantes de Llama con restricciones adicionales.
-- Evaluacion de sesgos y alucinaciones en modelos ajustados: el modelo puede utilizarse como caso de estudio para medir como un ajuste fino sobre una base conocida altera el comportamiento en italiano.
+- Investigación en semántica de marcos: evaluación controlada del efecto del idioma de entrenamiento sobre la transferencia cross-lingual en NLI, usando este modelo como condición monolingüe italiana frente a las variantes en urdu y multilingüe.
+- Anotación asistida de FrameNet en italiano: el modelo puede responder preguntas sobre qué marco corresponde a una unidad léxica o qué elementos de marco aparecen en un ejemplo, útil para preanotar corpus antes de revisión humana.
+- Clasificación NLI en italiano en pipelines de investigación: con el prompt del paper y decodificación greedy, produce una única etiqueta E/C/N, lo que simplifica su integración en scripts de evaluación.
+- Extracción de relaciones entre marcos: dado que el entrenamiento incluye la familia de tareas de relaciones entre marcos, puede emplearse para identificar jerarquías y herencias entre marcos de FrameNet.
+- Docencia y prototipado en lingüística computacional: sirve como ejemplo reproducible de ajuste LoRA sobre Llama 3.1 para tareas de semántica léxica, con código y configuración públicos en el repositorio GitHub.
+- Reproducción de experimentos: al ser un checkpoint publicado junto al dataset y al paper, permite replicar las tablas de resultados del estudio FrameLLaMA-Multilingual con vLLM.
+- Evaluación comparativa de adaptaciones LoRA: útil como referencia para medir cuánto aporta un ajuste de dominio estrecho (FrameNet italiano) frente al modelo base en tareas fuera de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de precisión en NLI sobre los conjuntos de test del paper (decodificación greedy, vLLM). La columna Avg. es la media de los cuatro conjuntos:
+
+| Setting | Modelo | XNLI-EN | XNLI-UR | MT-MNLI-IT | MT-MNLI-UR | Avg. |
+|---|---|---:|---:|---:|---:|---:|
+| Zero-shot | Base | 0.62 | 0.50 | 0.57 | 0.43 | 0.53 |
+| Zero-shot | Este modelo | 0.56 | 0.49 | 0.56 | 0.44 | 0.51 |
+| Three-shot | Base | 0.69 | 0.58 | 0.65 | 0.48 | 0.60 |
+| Three-shot | Este modelo | 0.72 | 0.42 | 0.54 | 0.45 | 0.53 |
+
+El ajuste monolingüe en italiano produce una transferencia desigual: mejora el XNLI-EN en configuración three-shot (0.72 frente a 0.69 del base), pero reduce la media en ambos settings (0.51 frente a 0.53 en zero-shot; 0.53 frente a 0.60 en three-shot) y degrada notablemente el XNLI-UR three-shot (0.42 frente a 0.58). No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 8.000 millones de parametros se puede estimar entre 16 y 18 GB en FP16, entre 8 y 10 GB en cuantizacion de 8 bits y entre 5 y 6 GB en 4 bits, aunque estas cifras no han sido verificadas para este ajuste concreto.
-- GPU recomendadas: no disponible; por tamano, una A100 40 GB, H100 o L40S permitirian inferencia en FP16 con contexto largo, mientras que una RTX 4090 (24 GB) seria suficiente en FP16 para contexto moderado.
-- GPU de consumo: probablemente cabe en RTX 3090, RTX 4090 y GPUs con 12 GB o mas si se cuantiza a 4 bits, pero no hay confirmacion del autor.
-- Opciones de despliegue: no disponible; al no especificarse el formato de pesos, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI. Si los pesos estan en safetensors, vLLM y TGI serian opciones naturales; si se publican GGUF, llama.cpp y Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (bf16/fp16): aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 20-24 GB para contexto de 4.096 tokens.
+- Cuantización a 8 bits: alrededor de 8-9 GB de VRAM; a 4 bits: alrededor de 5-6 GB, viable en GPUs de consumo con suficiente memoria.
+- GPUs recomendadas: A100 (40/80 GB) o H100 para servir con vLLM en producción o con lotes grandes; RTX 4090 (24 GB) para inferencia en bf16 con contexto moderado; RTX 3090 (24 GB) igualmente válida.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 en bf16 con contexto de 4K, y en GPUs de 8-12 GB si se cuantiza a 4-8 bits (RTX 3060 12 GB, RTX 4060 Ti 16 GB, etc.).
+- Opciones de despliegue: vLLM (usado en el paper, con `max_model_len=4096`), transformers con safetensors, y llama.cpp/Ollama/TGI previa conversión a los formatos correspondientes.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FrameLlama-3.1-8B-Instruct-FN17-Italian | no disponible (presumiblemente 8B) | no disponible | Apache 2.0 | Hugging Face, sin descargas registradas | Sin model card tecnica ni benchmarks |
-| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | Ampliamente disponible | Base de referencia, con evaluacion publica extensa |
-| Mistral 7B Instruct | 7B | 32.000 tokens | Apache 2.0 | Ampliamente disponible | Alternativa europea con licencia permisiva |
-| Gemma 2 9B Instruct | 9B | 8.192 tokens | Gemma Terms of Use | Ampliamente disponible | Buen rendimiento en razonamiento, licencia con restricciones |
+| FrameLlama-3.1-8B-Instruct-FN17-Italian (este modelo) | 8,03B | 4.096 en evaluación (base hasta 128K) | Ajuste LoRA en FrameNet italiano | Llama 3.1 Community | Hugging Face, 97 descargas |
+| meta-llama/Llama-3.1-8B-Instruct (base) | 8,03B | 128K | Instrucciones generales | Llama 3.1 Community | Hugging Face, ampliamente usado |
+| FrameLlama variante Urdu-only | 8,03B (misma base) | 4.096 en evaluación | Ajuste LoRA en FrameNet urdu | Llama 3.1 Community | Parte del mismo estudio |
+| FrameLlama variante multilingüe (EN/IT/UR) | 8,03B (misma base) | 4.096 en evaluación | Ajuste LoRA en FrameNet en tres idiomas | Llama 3.1 Community | Parte del mismo estudio |
 
-La comparativa es orientativa: no existen datos publicados que permitan contrastar el rendimiento de FrameLlama frente a estas alternativas.
+La comparación más directa es con el modelo base y con las otras dos condiciones del estudio FrameLLaMA-Multilingual, ya que no se identifican en la información disponible otros modelos públicos especializados en semántica de marcos con los que comparar parámetros, contexto y rendimiento de forma homogénea.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan datos de entrenamiento, hiperparametros, composicion del corpus ni proceso de alineacion, lo que impide auditar el modelo.
-- Riesgo de alucinacion no cuantificado: al no haber benchmarks, no se puede estimar la tasa de errores factuales en italiano ni en otros idiomas.
-- Sesgos desconocidos: sin informacion sobre el dataset de ajuste, no es posible evaluar sesgos de genero, politicos o culturales introducidos por el mismo.
-- Cobertura idiomatica incierta: el identificador sugiere italiano, pero no se especifica si el modelo conserva capacidades multilingues de la base o si ha sufrido olvido catastrofico en otros idiomas.
-- Contexto no confirmado: aunque Llama 3.1 8B soporta 128.000 tokens, un ajuste fino puede reducir la ventana efectiva; no hay documentacion al respecto.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que los terminos de la licencia original de Llama 3.1 no impongan restricciones adicionales sobre los pesos derivados, extremo que el autor no aclara.
-- Sin adopcion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de encontrar soporte, issues resueltos o replicaciones independientes.
-- Formato de pesos no especificado: dificulta planificar el despliegue y la integracion en pipelines existentes.
+- El ajuste monolingüe en italiano no mejora la media de NLI: en zero-shot baja de 0.53 a 0.51 y en three-shot de 0.60 a 0.53 respecto al modelo base, con una caída acusada en XNLI-UR three-shot (0.42 frente a 0.58).
+- El modelo está especializado en un dominio muy estrecho (FrameNet 1.7 en italiano) y no debe esperarse una mejora general en tareas de propósito general; el ajuste puede degradar capacidades fuera de dominio.
+- Los textos italianos del dataset son traducciones automáticas, lo que puede introducir artefactos y sesgos de traducción en el comportamiento del modelo.
+- Riesgo de alucinación en preguntas abiertas sobre marcos o elementos de marco no cubiertos por el entrenamiento; para clasificación NLI se mitiga con decodificación greedy y `max_tokens=2`.
+- El prompt recomendado es el plano del paper, sin plantilla de chat; usar la plantilla conversacional de Llama puede alterar el formato de salida esperado (letra única E/C/N).
+- Licencia Llama 3.1 Community: impone restricciones de uso (incluida la política de uso aceptable de Meta) y requisitos de atribución ("Built with Llama"); revisar los términos antes de cualquier uso comercial.
+- No se documentan evaluaciones de sesgo, seguridad ni robustez en la información disponible.
+- El modelo tiene un uso muy limitado fuera de la investigación: 97 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sag-uniroma2/FrameLlama-3.1-8B-Instruct-FN17-Italian
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/sag-uniroma2/FrameLlama-3.1-8B-Instruct-FN17-Italian
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Dataset de entrenamiento: https://huggingface.co/datasets/sag-uniroma2/FrameLLaMA-Multilingual-Instructions
+- Repositorio GitHub: https://github.com/crux82/FrameLLaMA-Multilingual
+- Configuración de entrenamiento: https://github.com/crux82/FrameLLaMA-Multilingual/tree/main/configs/adaptation
+- Paper (Findings of EACL 2027): *Multilingual Frame-Semantic Adaptation for Cross-Lingual Semantic Reasoning*, Shahid Iqbal Rai, Roberto Basili, Danilo Croce
+- Trabajo previo (ACL 2026, solo inglés): https://aclanthology.org/2026.acl-short.55/
+- Código del trabajo previo: https://github.com/crux82/FrameLLaMA
+- Licencia Llama 3.1: https://www.llama.com/llama3_1/license/
+- vLLM: https://github.com/vllm-project/vllm

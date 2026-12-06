@@ -2,83 +2,89 @@
 
 ## Resumen
 
-Tatathamon/thai-qa-lab-model es un modelo de generación de texto en tailandés desarrollado por Tatathamon, estudiante que ha realizado un fine-tuning de GPT-2 sobre un conjunto de datos de 3.000 pares de preguntas y respuestas sobre gatos (cat_qa_3000). El modelo está pensado para responder preguntas básicas en tailandés dentro del dominio felino, y sirve como ejercicio académico de fine-tuning de modelos de lenguaje pequeños.
+Thai GPT-2 Fine-Tuned (Cat QA) es un modelo de lenguaje autorregresivo de pequeno tamano desarrollado por Thamon Nualmuak (Tatathamon), estudiante de tercer curso de Ciencias de la Computacion en la Universidad Maejo (Tailandia). Se trata de un ajuste fino del modelo base thai-gpt2 sobre un corpus de 3.000 pares de pregunta-respuesta en tailandes centrados exclusivamente en el tema de los gatos: cuidados, razas, alimentacion y comportamiento.
 
-La arquitectura es un transformer decoder-only basado en GPT-2 small, con un total de 124.449.024 parámetros. La longitud de contexto no se especifica en la model card, pero corresponde al estándar de GPT-2 (1.024 tokens). El modelo se distribuye en formato safetensors, con licencia MIT, y está etiquetado exclusivamente para el idioma tailandés (th). Su relevancia radica en ser un ejemplo práctico de cómo adaptar un modelo preentrenado a un dominio muy concreto con pocos recursos, aunque su utilidad real en producción es muy limitada.
+El modelo resuelve un problema muy acotado: la generacion de respuestas en tailandes a preguntas basicas sobre gatos. No pretende ser un asistente generalista ni un modelo de razonamiento; su proposito declarado es academico y experimental, para estudiar el proceso de ajuste fino de modelos de lenguaje. Con 124,4 millones de parametros y una arquitectura GPT-2 clasica, es un ejemplo de modelo de laboratorio de bajo coste computacional.
+
+Su relevancia actual es limitada pero ilustrativa: sirve como referencia de como un estudiante puede publicar un ajuste fino funcional en Hugging Face con licencia MIT, pesos en safetensors y un pipeline de generacion de texto estandar. No compite con modelos de gran escala ni con LLM modernos; su interes es didactico y de nicho linguistico (tailandes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2 small) |
+| Arquitectura | Transformer autorregresivo (GPT-2) |
 | Parametros totales | 124.449.024 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (estandar de GPT-2, no especificado en la model card) |
-| Tipos de cuantizacion | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion GGUF no confirmada) |
 | Idiomas soportados | Tailandes (th) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de GPT-2 small, un transformer puramente decoder-only con 12 capas, 12 cabezas de atencion y dimensiones ocultas de 768. No se han publicado detalles sobre el proceso de fine-tuning: ni hiperparametros, ni regimen de precision (fp32, fp16, etc.), ni numero de epocas, ni si se aplico alguna tecnica de alineacion como RLHF o DPO. La unica informacion disponible es que el entrenamiento se realizo sobre el dataset cat_qa_3000, compuesto por 3.000 pares pregunta-respuesta en tailandes sobre gatos. No hay innovaciones tecnicas destacables: se trata de un fine-tuning estandar de un modelo preentrenado.
+El modelo parte de thai-gpt2, un GPT-2 adaptado al tailandes, y se ajusta de forma supervisada sobre el dataset cat_qa_3000, compuesto por 3.000 pares de pregunta y respuesta sobre gatos. La arquitectura es un transformer decoder-only clasico con atencion causal completa, sin innovaciones como atencion lineal, mezcla de expertos ni decodificacion especulativa. El tamano de 124,4 millones de parametros es coherente con la configuracion GPT-2 small/medium adaptada al vocabulario tailandes.
+
+No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La metrica declarada en la model card es perplexity, pero no se proporciona su valor. El ajuste parece ser un fine-tuning estandar con objetivo de modelado de lenguaje causal sobre pares QA formateados como texto.
 
 ## Capacidades
 
-- Generacion de texto en tailandes, limitada al dominio de preguntas y respuestas sobre gatos.
-- Comprension basica de preguntas factuales sencillas dentro del corpus de entrenamiento.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni uso como agente autonomo.
-- Sin capacidades de vision, audio o multimodalidad.
-- No se ha verificado ningun soporte multilingue mas alla del tailandes.
+- Generacion de texto en tailandes con estilo de respuesta a preguntas.
+- Respuesta a preguntas basicas sobre gatos: cuidados, razas, alimentacion y comportamiento.
+- Formato de prompt de tipo "คำถาม: ... คำตอบ:" (pregunta/respuesta) segun el ejemplo de la model card.
+- Generacion autoregresiva con parametros de muestreo configurables (temperature, top_k, max_length).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue fuera del tailandes.
+- No se documenta modo de razonamiento (thinking mode), vision ni audio.
 
 ## Casos de uso
 
-- Chatbot de preguntas frecuentes sobre gatos en tailandes: el modelo puede responder consultas basicas sobre cuidados, alimentacion o razas felinas, siempre que las respuestas esten dentro del corpus de entrenamiento. Es adecuado como prototipo para probar la viabilidad de un asistente de dominio reducido.
-
-- Demo educativa de fine-tuning: por su tamano reducido, el modelo es util para ensenar a estudiantes como ajustar un modelo de lenguaje preentrenado con un dataset propio. Permite ilustrar el flujo completo de entrenamiento, evaluacion y despliegue.
-
-- Generacion de contenido descriptivo sobre gatos: puede producir textos cortos en tailandes sobre caracteristicas de gatos, util para rellenar fichas de animales en una web de adopcion o para generar descripciones sencillas.
-
-- Prototipo de FAQ para una clinica veterinaria: como prueba de concepto, el modelo puede responder preguntas frecuentes sobre sintomas o cuidados basicos, aunque sufiere limitaciones importantes en precision y generalizacion.
-
-- Investigacion en modelos pequenos para idiomas de bajos recursos: el tailandes cuenta con menos recursos que el ingles, por lo que este modelo puede servir como punto de partida para estudiar el impacto del fine-tuning en dominios especificos con pocos datos.
-
-- Base para fine-tuning adicional: al ser un modelo GPT-2 estandar con licencia MIT, puede usarse como punto de partida para adaptarlo a otros dominios en tailandes, siempre que se disponga de un dataset adecuado.
+- Prototipo educativo de QA en tailandes: util para demostrar en un aula como se ajusta un GPT-2 sobre un dataset tematico y se evalua con perplexity.
+- Chatbot de nicho sobre gatos: puede integrarse en una web o bot de mensajeria para responder preguntas frecuentes sobre cuidado felino en tailandes, con supervision humana por el riesgo de alucinacion.
+- Generacion de contenido divulgativo: redaccion de fichas breves sobre razas o cuidados de gatos para blogs o redes en tailandes, siempre con revision editorial.
+- Base para experimentos de fine-tuning: punto de partida para estudiantes que quieran comparar tecnicas de ajuste sobre un modelo tailandes pequeno.
+- Pruebas de pipelines de generacion de texto: validacion de integracion con transformers, tokenizers y servidores de inferencia en entornos de bajo recursos.
+- Investigacion sobre calidad linguistica en tailandes: analisis de coherencia y fluidez en un dominio restringido para estudiar sesgos y limitaciones de modelos pequenos.
+- Demostracion de publicacion de modelos: ejemplo de model card, licencia MIT y pesos safetensors para quienes aprenden a distribuir modelos en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni ninguna otra evaluacion comparativa. La model card menciona perplexity como metrica, pero no se proporcionan valores numericos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara la metrica perplexity sin aportar su valor numerico.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 500 MB en fp32 y 250 MB en fp16 para los pesos del modelo.
-- GPU recomendada: cualquier GPU con mas de 1 GB de VRAM, como una RTX 2060 o superior. Tambien puede ejecutarse en CPU.
-- Si cabe en GPU de consumo: si, incluso en GPUs integradas o en tarjetas antiguas con 2 GB.
-- Opciones de despliegue: Transformers de Hugging Face, vLLM, TGI. No se ha verificado compatibilidad con llama.cpp u otros runtime de cuantizacion.
-- Latencia: al tener solo 124M parametros, la latencia es muy baja en GPU (milisegundos por token) y aceptable en CPU para uso interactivo. No se dispone de mediciones concretas de throughput.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos (124,4 M de parametros), mas overhead de activaciones y tokenizer.
+- VRAM estimada en fp16: aproximadamente 0,25 GB para los pesos.
+- Cabe holgadamente en cualquier GPU consumer: GTX 1060, RTX 2060, RTX 3060, RTX 4090, asi como en CPU.
+- GPU recomendadas para produccion: no requiere GPU dedicada; una T4 o una RTX 3060 son mas que suficientes para lotes pequenos.
+- Opciones de despliegue: transformers (AutoModelForCausalLM), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se confirma su disponibilidad.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, la inferencia en CPU es viable con latencias de decenas de milisegundos por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tatathamon/thai-qa-lab-model | 124.449.024 | 1.024 | Tailandes | MIT | Hugging Face |
-| GPT-2 base (sin fine-tuning) | 124M | 1.024 | Ingles | MIT | Hugging Face |
-| B4869/thai-qa-lab-model | 124.449.024 | 1.024 | Tailandes | MIT | Hugging Face |
+| Tatathamon/thai-qa-lab-model | 124,4 M | no disponible | th | MIT | Hugging Face |
+| thai-gpt2 (modelo base) | no disponible | no disponible | th | no disponible | Hugging Face |
+| GPT-2 small (original) | 124 M | 1024 tokens | en | MIT | Hugging Face |
+| Modelos QA tailandeses de mayor escala | no disponible | no disponible | th | no disponible | no disponible |
 
-No se dispone de benchmarks comparativos entre estos modelos. La diferencia principal del modelo de Tatathamon respecto a GPT-2 base es el fine-tuning en tailandes sobre el dominio felino, mientras que el modelo de B4869 parece ser una copia o variante del mismo proyecto. No se conocen otros modelos comparables de la misma categoria en el momento de la consulta.
+La comparativa directa con alternativas tailandesas de QA no esta disponible en la informacion proporcionada. Frente a GPT-2 small original, comparte orden de magnitud de parametros pero esta adaptado al tailandes y especializado en un dominio muy concreto.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se ha entrenado exclusivamente con datos sobre gatos, por lo que sus respuestas estan sesgadas hacia este dominio y no generalizan a otros temas.
-- Riesgo de alucinacion: al ser un modelo pequeno y fine-tuned con un dataset reducido (3.000 pares), es probable que genere respuestas incorrectas o inventadas cuando se le pregunta fuera del corpus.
-- Limitaciones de contexto: la ventana de 1.024 tokens es corta para conversaciones largas o para procesar documentos extensos.
-- Limitaciones de idioma: el modelo solo funciona en tailandes. No soporta otros idiomas.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificacion, pero el modelo no ha sido evaluado para entornos de produccion y no ofrece garantias de seguridad ni de calidad.
-- Caveat importante para produccion: no se recomienda su uso en sistemas reales de atencion al cliente o en aplicaciones donde la precision sea critica, dado que no se han publicado evaluaciones de rendimiento ni pruebas de robustez.
+- Riesgo alto de alucinacion: la propia model card advierte que el modelo puede inventar hechos y no debe usarse como referencia medica o veterinaria.
+- Dominio extremadamente restringido: solo cubre preguntas sobre gatos; fuera de ese tema la calidad es impredecible.
+- Monolingue: solo tailandes; no se garantiza comportamiento correcto en otros idiomas.
+- Entrenado sobre un dataset pequeno (3.000 pares), lo que limita la cobertura y la robustez.
+- Sin datos publicados de evaluacion cuantitativa (perplexity no reportada), lo que impide valorar su calidad objetiva.
+- No apto para uso clinico, veterinario ni como fuente academica de referencia.
+- Licencia MIT permite uso comercial, pero el autor declara el proyecto como academico y experimental; conviene validar el origen del modelo base thai-gpt2 y sus terminos.
+- Sin soporte documentado de tool calling, agentes ni contexto largo; no recomendado para pipelines de produccion que requieran fiabilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tatathamon/thai-qa-lab-model
-- Paper de GPT-2 (Language Models are Unsupervised Multitask Learners): https://arxiv.org/abs/1910.09700
-- Dataset cat_qa_3000: no disponible en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Tatathamon/thai-qa-lab-model
+- Dataset referenciado: cat_qa_3000 (no se proporciona URL directa en la informacion disponible)
+- Modelo base: thai-gpt2 (no se proporciona URL directa en la informacion disponible)

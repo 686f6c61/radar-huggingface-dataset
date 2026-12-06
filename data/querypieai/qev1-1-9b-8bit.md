@@ -2,96 +2,103 @@
 
 ## Resumen
 
-QEV1.1-9B-8BIT es un modelo de clasificación de texto especializado en prevención de fuga de datos (DLP, *Data Loss Prevention*), desarrollado por QueryPie AI. No es un modelo generativo al uso: parte de `Qwen/Qwen3.5-9B-Base` y se ha adaptado mediante LoRA fusionado para responder a preguntas tipadas de decisión (`is_dlp` y preguntas directas `is_*`), devolviendo probabilidades sobre opciones en lugar de texto libre. La versión publicada está cuantizada a 8 bits con LLM.int8 de bitsandbytes (umbral 6.0) y se distribuye como paquete autocontenido de inferencia.
+QEV1.1-9B-8BIT es un modelo especializado en clasificación de documentos para prevención de fuga de datos (DLP, Data Loss Prevention) desarrollado por QueryPie AI. No es un modelo generativo de propósito general: se construye sobre el backbone de Qwen/Qwen3.5-9B-Base y se publica como un clasificador de decisiones tipadas que devuelve probabilidades sobre opciones predefinidas en lugar de texto libre. Su interfaz `decide()` evalúa preguntas binarias del tipo `is_dlp` y otras preguntas directas de tipo `is_*`, manteniendo el esquema QEV (`choice`, `noul`, `score`) del proyecto original.
 
-El modelo resuelve un problema concreto: evaluar documentos frente a criterios de sensibilidad y tipología de datos en entornos corporativos multilingües (inglés, coreano y japonés), con un foco explícito en la augmentación para japonés en esta revisión 1.1. Mantiene la interfaz QEV de `choice`, `noul` y `score`, lo que permite integrarlo en pipelines de inspección documental sin generar texto.
+La relevancia del modelo está en su enfoque de despliegue autocontenido: el repositorio incluye el backbone fusionado completo, tokenizador, una cabeza de punteros en FP32, metadatos de calibración y un cargador personalizado de Transformers, sin necesidad de descargar el modelo base por separado ni adaptadores externos. La versión publicada aplica cuantización LLM.int8 (bitsandbytes, umbral 6.0) sobre un checkpoint BF16 previamente fusionado con LoRA, lo que reduce el peso del repositorio a 11,0 GB.
 
-Su relevancia actual radica en que ofrece un clasificador DLP de 9B parámetros con métricas publicadas de Macro-F1 cercanas al 98 % en la referencia histórica del checkpoint BF16 sin fusionar, empaquetado para despliegue directo con `AutoModel` y `trust_remote_code=True`. La licencia, sin embargo, restringe el uso comercial sin permiso previo por escrito, lo que condiciona su adopción en producción.
+El modelo está orientado a entornos empresariales multilingües con foco en japonés, además de inglés y coreano. Su licencia es restrictiva: permite investigación personal y académica no comercial, pero exige permiso escrito de QueryPie para cualquier uso comercial, lo que condiciona su adopción en producción sin un acuerdo previo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-9B-Base) con cabeza de punteros (pointer head) FP32 para decisión tipada |
-| Parametros totales | 9B (aproximado, según el nombre del modelo; no se detalla el recuento exacto) |
+| Arquitectura | Transformer decoder (base Qwen/Qwen3.5-9B-Base) con cabeza de punteros FP32 para decisión tipada |
+| Parametros totales | 9B (según denominación del modelo base; no se detalla el recuento exacto en la información disponible) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits mediante LLM.int8 (bitsandbytes, umbral 6.0); cabeza de punteros, embeddings, normalización y rutas de outliers en coma flotante |
+| Tipos de cuantizacion | 8bit LLM.int8 (bitsandbytes, umbral 6.0); checkpoint fuente en BF16 |
 | Idiomas soportados | en, ko, ja |
-| Licencia | QueryPie AI Research License v1.0 (uso no comercial; comercial requiere permiso escrito) |
-| Formato de pesos | safetensors, paquete completo con tokenizer, cabeza de punteros, metadatos de calibración y loader personalizado de Transformers |
+| Licencia | QueryPie AI Research License v1.0 (uso comercial solo con permiso escrito) |
+| Formato de pesos | safetensors (repositorio de 11,0 GB); requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el backbone `Qwen/Qwen3.5-9B-Base` (revisión `68c46c4b3498877f3ef123c856ecfde50c39f404`), un transformer decoder-only, al que se añade una cabeza de punteros en FP32 que produce probabilidades sobre las opciones definidas en la consulta. La adaptación se realizó con LoRA, que se fusiona en el backbone antes de la conversión a LLM.int8. Las capas críticas para la precisión de la decisión (cabeza de punteros, embeddings, normalización y rutas de outliers) permanecen en coma flotante, y la inferencia requiere CUDA.
+El modelo parte del backbone decoder-only de Qwen/Qwen3.5-9B-Base (revisión `68c46c4b3498877f3ef123c856ecfde50c39f404`) y le añade una cabeza de punteros en FP32 que transforma la salida del modelo en probabilidades sobre opciones discretas. La interfaz `decide()` recibe un documento y una especificación de pregunta tipada (por ejemplo, `{"dlp": {"type": "noul", "instructions": "...", "criteria": {"false": "No", "true": "Yes"}}}`) y devuelve la distribución de probabilidad sobre las opciones, no texto generado. El flujo de publicación fusiona primero el adaptador LoRA en el checkpoint BF16 y después aplica la conversión a LLM.int8 con bitsandbytes; la cabeza de punteros, los embeddings, las rutas de normalización y las rutas de outliers permanecen en coma flotante.
 
-El corpus de entrenamiento combina datos generales públicos con datos internos corporativos de DLP y augmentación multilingüe, con foco en japonés en esta revisión. El autor no divulga nombres de datasets, rutas internas, recuentos de muestras ni reglas de generación, y el repositorio no incluye filas de entrenamiento, calibración, validación o test, ni estados del optimizador o adaptadores. No se especifica el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO; la model card solo describe la fusión de LoRA y la cuantización posterior.
+El corpus de entrenamiento combina datos públicos de propósito general con datos internos corporativos de DLP y aumentación multilingüe, con un refuerzo específico para japonés. El repositorio no distribuye filas de entrenamiento, calibración, validación o test, ni etiquetas, ejemplos generados, estado del optimizador o archivos de adaptador; los nombres de datasets, rutas internas, recuentos de muestras y reglas de generación se declaran intencionadamente no divulgados. No se especifica en la información disponible el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación DLP a nivel de documento: evalúa `is_dlp` y preguntas directas `is_*` sobre tipologías de datos sensibles.
-- Interfaz QEV de decisión tipada: `choice`, `noul` y `score`, devolviendo probabilidades por opción en lugar de texto generado.
-- Multilingüe en inglés, coreano y japonés, con augmentación específica para japonés en esta versión.
-- Salida estructurada apta para integración en pipelines automatizados de inspección.
-- No realiza extracción de spans ni recuento de hallazgos: la decisión es a nivel de documento.
-- No validado para generación de texto genérica ni para pipelines de `text-generation` alojados.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Clasificación de documentos a nivel de documento para DLP: evalúa `is_dlp` y preguntas directas `is_*` sobre contenido sensible.
+- Decisión tipada con salida de probabilidades: devuelve `choice`, `noul` y `score` en lugar de texto generado.
+- Multilingüe en inglés, coreano y japonés, con aumentación específica para japonés.
+- Interfaz autocontenida: el paquete incluye backbone, tokenizador, cabeza de punteros, cargador personalizado, ejemplo de serving y metadatos de evaluación.
+- Integración con Transformers mediante `AutoModel` y `decide()` con `trust_remote_code=True`.
+- No soporta generación de texto validada: los pipelines genéricos de text-generation y el hosting de inferencia no están validados según la model card.
+- No extrae spans ni recuentos de hallazgos: la interfaz realiza decisiones a nivel de documento.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Inspección de documentos en pasarelas de correo corporativo: el modelo evalúa cada documento frente a criterios DLP y devuelve la probabilidad de que contenga datos sensibles, permitiendo bloquear o marcar mensajes antes de su salida.
-- Clasificación de adjuntos en sistemas de almacenamiento en la nube: se integra como servicio de decisión por documento para etiquetar ficheros según tipología de datos y aplicar políticas de retención.
-- Cumplimiento normativo en entornos con documentación en japonés: la augmentación específica de esta revisión lo hace adecuado para corpus japoneses donde otros clasificadores multilingües rinden peor.
-- Triaje de tickets de soporte: clasifica el contenido de tickets en inglés y coreano para detectar información personal o credenciales antes de enrutarlos a equipos externos.
-- Filtrado previo en pipelines de anonimización: actúa como primera etapa que decide si un documento requiere pasar por un proceso de redacción o seudonimización.
-- Auditoría de repositorios documentales: procesa lotes de documentos y genera decisiones tipadas para informes de cumplimiento, sin necesidad de extraer texto generado.
-- Investigación académica en DLP y clasificación tipada: la licencia permite uso no comercial en evaluación e investigación, y el paquete autocontenido facilita la reproducibilidad.
+- Clasificación DLP en pasarelas de correo corporativo: el modelo evalúa cada mensaje saliente con preguntas tipadas (`is_dlp`, tipos concretos) y devuelve probabilidades que el sistema puede umbralizar antes de bloquear o marcar el envío.
+- Prevención de fuga en herramientas SaaS: integrado en un proxy de salida, clasifica documentos y prompts antes de que se envíen a servicios externos, usando la salida probabilística para decidir bloqueo o revisión humana.
+- Cumplimiento normativo en entornos japonófonos: el foco en japonés y los resultados reportados de Macro-F1 del 98,46% en JA lo hacen adecuado para flujos de negocio en Japón donde otros clasificadores multilingües rinden peor.
+- Etiquetado y triaje de repositorios documentales: procesa lotes de documentos para asignar etiquetas de sensibilidad y priorizar la revisión manual de los casos con menor confianza.
+- Filtrado previo en pipelines de ingesta de datos: descarta o aísla documentos con contenido sensible antes de indexarlos en sistemas RAG o de búsqueda interna.
+- Evaluación de políticas DLP personalizadas: la interfaz `noul` permite definir criterios propios por tipo de pregunta, de modo que el equipo de seguridad puede adaptar las políticas sin reentrenar el modelo.
+- Investigación académica en clasificación de contenido sensible: la licencia permite uso académico no comercial, lo que facilita la reproducibilidad en estudios sobre DLP y privacidad.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a la referencia histórica del checkpoint BF16 sin fusionar, no a una evaluación completa del paquete fusionado y cuantizado a 8 bits. `validation.json` recoge únicamente comprobaciones de recarga serializada y pruebas de humo de nueve preguntas.
+Los resultados publicados corresponden al checkpoint fuente BF16 sin fusionar, no a este paquete fusionado y cuantizado a 8 bits. La model card indica que se trata de una referencia histórica y no de un benchmark nuevo del paquete 8bit. `validation.json` recoge comprobaciones de recarga serializada y un smoke test de nueve preguntas.
 
 | Metrica | Resultado |
 |---|---:|
-| Macro-F1 global (excluyendo biométrico) | 97,72 % |
-| Macro-F1 EN | 96,69 % |
-| Macro-F1 KO | 98,29 % |
-| Macro-F1 JA | 98,46 % |
+| Macro-F1 global (excluyendo biométrico) | 97,72% |
+| Macro-F1 EN | 96,69% |
+| Macro-F1 KO | 98,29% |
+| Macro-F1 JA | 98,46% |
 | Registros de evaluación | 6.281 |
 
-La clase `is_biometric` no tiene filas positivas y queda excluida de los resúmenes macro. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni comparativas con modelos similares.
+`is_biometric` tiene cero filas positivas y queda excluido de los resúmenes macro. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 11,0 GB; con overhead de activaciones y cabeza de punteros en FP32, se recomienda al menos 16-24 GB de VRAM para inferencia en 8 bits.
-- GPU validadas por el autor: NVIDIA H200 con CUDA. No se documentan otras GPU como validadas.
-- GPU consumer: no se confirma compatibilidad con RTX 4090 u otras consumer; la cuantización LLM.int8 y la exigencia de CUDA lo hacen plausible en GPUs con suficiente VRAM, pero no está validado.
-- Despliegue: `AutoModel.from_pretrained(..., trust_remote_code=True)` con el loader personalizado incluido; no se validan vLLM, llama.cpp, Ollama ni TGI, y los pipelines genéricos de `text-generation` no están soportados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 11,0 GB en 8bit LLM.int8; se recomienda al menos 16-24 GB de VRAM para margen de activaciones y contexto, aunque la cifra exacta no está publicada.
+- GPU validadas: NVIDIA H200 con CUDA según la model card. No se documentan otras GPU validadas.
+- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU consumer; el requisito de CUDA es explícito y la cuantización LLM.int8 de bitsandbytes funciona en GPU NVIDIA, pero la validación oficial solo cubre H200.
+- Despliegue: `AutoModel.from_pretrained(..., trust_remote_code=True, device="cuda:0")` con el cargador personalizado. No se validan vLLM, llama.cpp, Ollama ni TGI; los pipelines genéricos de generación de texto no están soportados.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Requisito de software: `trust_remote_code=True` obligatorio por el código personalizado de carga y la cabeza de punteros.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de clasificación DLP tipada con estas características en la documentación proporcionada. Como referencia del backbone, el modelo se basa en Qwen3.5-9B-Base, pero no se han publicado comparativas de rendimiento frente a alternativas.
+No se dispone de información sobre modelos comparables de clasificación DLP tipada en la documentación proporcionada. Como referencia estructural, el modelo se apoya en Qwen/Qwen3.5-9B-Base, pero no se han publicado comparativas directas con alternativas de la misma categoría.
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QEV1.1-9B-8BIT | 9B | no disponible | Clasificación DLP tipada | QueryPie AI Research License v1.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| QEV1.1-9B-8BIT | 9B | no disponible | Clasificación DLP tipada | QueryPie AI Research License v1.0 | Hugging Face, 105 descargas |
+| Alternativas DLP comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia QueryPie AI Research License v1.0 solo permite investigación personal no comercial y evaluación académica no comercial; el uso comercial, el desarrollo de producto y las pruebas de concepto con motivación comercial requieren permiso escrito previo de QueryPie.
-- Los pesos de la base y el tokenizer conservan sus licencias upstream (Apache-2.0 en los componentes de terceros), que deben respetarse por separado.
-- El modelo realiza decisiones a nivel de documento y no extrae spans ni recuentos de hallazgos, lo que limita su uso en flujos que requieran localización de la información sensible.
-- No está validado para generación de texto ni para pipelines alojados; usarlo fuera de la interfaz `decide()` puede producir resultados no fiables.
-- Requiere `trust_remote_code=True` y CUDA; no se ha validado en hardware distinto de NVIDIA H200.
-- La clase `is_biometric` carece de ejemplos positivos en la evaluación, por lo que su comportamiento en esa categoría no está caracterizado.
-- Los datos de entrenamiento no se distribuyen ni se detallan, lo que impide auditar la composición del corpus y los posibles sesgos.
-- Riesgo de alucinación y sesgos: no documentado por el autor; al ser un clasificador con salida de probabilidades, el riesgo principal es la calibración incorrecta en dominios alejados de los datos de entrenamiento.
-- El rendimiento reportado corresponde al checkpoint BF16 sin fusionar, no al paquete 8 bits publicado; la degradación por cuantización no se cuantifica.
+- Licencia restrictiva: el uso comercial requiere permiso escrito previo de QueryPie o un acuerdo de licencia comercial separado; las operaciones de negocio, el desarrollo de producto y las pruebas de concepto con motivación comercial no están cubiertas por el permiso de investigación gratuito.
+- Los resultados de evaluación publicados corresponden al checkpoint BF16 sin fusionar, no al paquete 8bit; la cuantización puede degradar ligeramente el rendimiento y no se ha publicado una reevaluación completa.
+- La interfaz realiza decisiones a nivel de documento y no extrae spans ni recuentos de hallazgos, lo que limita su uso en flujos que requieran localización del contenido sensible.
+- `is_biometric` no tiene filas positivas en la evaluación, por lo que su comportamiento en esa categoría no está validado.
+- Solo se validan tres idiomas (en, ko, ja); el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos de sesgo en la información disponible; al ser un clasificador con salida probabilística, los errores se manifiestan como falsos positivos o negativos, no como texto inventado.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor del modelo; conviene auditar el cargador antes de desplegarlo en producción.
+- Hardware validado limitado a NVIDIA H200/CUDA; no hay garantías de funcionamiento en otras plataformas.
+- Los datos de entrenamiento no se distribuyen ni se relicencian, lo que dificulta la auditoría externa del corpus y de los posibles sesgos.
+- El repositorio no incluye scripts de entrenamiento, adaptadores ni estado del optimizador, aunque la publicación de pesos completos no impide técnicamente un fine-tuning posterior sujeto a los términos de la licencia.
 
 ## Enlaces
 
-- [Hugging Face: querypieai/QEV1.1-9B-8BIT](https://huggingface.co/querypieai/QEV1.1-9B-8BIT)
-- [Modelo base: Qwen/Qwen3.5-9B-Base](https://huggingface.co/Qwen/Qwen3.5-9B-Base)
-- [Contacto comercial de QueryPie](https://www.querypie.com/en/contact-us)
+- Modelo en Hugging Face: https://huggingface.co/querypieai/QEV1.1-9B-8BIT
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
+- Contacto comercial de QueryPie: https://www.querypie.com/en/contact-us
+- README en coreano: https://huggingface.co/querypieai/QEV1.1-9B-8BIT/blob/main/README.ko.md
+- README en japonés: https://huggingface.co/querypieai/QEV1.1-9B-8BIT/blob/main/README.ja.md
+- Documentación de evaluación: https://huggingface.co/querypieai/QEV1.1-9B-8BIT/blob/main/EVALUATION.md
+- Licencia: https://huggingface.co/querypieai/QEV1.1-9B-8BIT/blob/main/LICENSE

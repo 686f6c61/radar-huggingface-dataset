@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Underdog Poodle 4B DFlash es un modelo borrador (draft model) para decodificacion especulativa desarrollado por ConwayResearch. No es un modelo de lenguaje autónomo: su funcion es acompañar al modelo principal [Underdog Poodle 4B](https://huggingface.co/ConwayResearch/Underdog-Poodle-4B) y proponer hasta 15 tokens por paso, que Poodle verifica en una sola pasada hacia adelante. El modelo principal acepta o rechaza cada token propuesto, por lo que la distribucion de salida es identica a la que obtendria sin borrador.
+Underdog Poodle 4B DFlash es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por ConwayResearch como acelerador del modelo generador Underdog Poodle 4B. No es un modelo de lenguaje autonomo: su funcion es proponer bloques de hasta 15 tokens que el modelo principal verifica en una sola pasada forward, manteniendo intacta la distribucion de salida del generador. Con aproximadamente 634 millones de parametros en bf16, actua como un acelerador de inferencia que se sirve junto al modelo base.
 
-Es un fine-tuning de z-lab/Qwen3.5-4B-DFlash, adaptado especificamente al vocabulario y los estados ocultos de Underdog Poodle 4B. La innovacion principal es que reutiliza la tabla de embeddings y la cabeza de salida de Poodle (no tiene las suyas propias), lo que reduce su tamaño a unos 634 millones de parametros en bf16. Segun los datos publicados por el autor, acelera a Poodle entre 1,8x y 4,2x en un H100 con vLLM 0.31, dependiendo de la carga de trabajo, con las mayores ganancias en llamadas a herramientas y episodios de agentes.
+La arquitectura sigue el estilo Qwen3 con seis capas decoder, tamano oculto de 2560 y una mezcla de atencion deslizante de 4096 tokens (cinco capas) y atencion completa (una capa). Una de sus particularidades tecnicas es que no dispone de tabla de embeddings ni de cabeza de salida propias: reutiliza las del modelo Poodle y consume sus estados ocultos intermedios de las capas 1, 5, 9, 13, 17, 21, 25 y 29 para rellenar un bloque de posiciones enmascaradas en una unica pasada.
 
-Su relevancia actual radica en la decodificacion especulativa como tecnica estandar para reducir latencia de inferencia: en lugar de entrenar una cabeza MTP (multi-token prediction) integrada, este enfoque usa un borrador externo afinado que consigue tasas de aceptacion superiores (4,20 tokens aceptados por paso frente a 3,33 del borrador original en episodios de agente con 32 peticiones concurrentes).
+Su relevancia actual reside en el ahorro de latencia en cargas de trabajo de agentes y tool calling, donde el modelo base pasa mas tiempo generando. Segun la model card, en una H100 con una sola peticion y vLLM 0.31, acelera el modelo Poodle entre 1,8x y 4,2x segun el tipo de tarea, con mejoras del 32-36% frente al draft Qwen3.5-4B-DFlash con el que comparte arquitectura. La licencia CC BY-NC 4.0 restringe el uso comercial sin licencia separada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Draft model de decodificacion especulativa (6 capas decoder estilo Qwen3, metodo DFlash) |
-| Parametros totales | 634.425.856 (aprox. 634M, en bf16) |
-| Parametros activos | No aplicable (no es MoE; todos los parametros estan activos) |
-| Longitud de contexto | Ventana deslizante de 4.096 tokens en 5 capas, atencion completa en 1 capa (limitado por el modelo principal Poodle) |
-| Tipos de cuantizacion | bf16 (no disponible otra cuantizacion) |
-| Idiomas soportados | No disponible (hereda los del modelo principal Underdog Poodle 4B) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (1,6 GB de tamano de repo) |
+| Arquitectura | Transformer decoder estilo Qwen3 (6 capas), draft model para decodificacion especulativa DFlash |
+| Parametros totales | 634.425.856 (aprox. 634M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como modelo autonomo; ventana deslizante de 4096 tokens en 5 de las 6 capas, atencion completa en 1 capa |
+| Tipos de cuantizacion | bf16 (unico formato referenciado en la model card); no se detallan otros |
+| Idiomas soportados | no disponibles (heredados del modelo Poodle) |
+| Licencia | CC BY-NC 4.0 (uso comercial requiere licencia separada) |
+| Formato de pesos | safetensors (con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo consta de seis capas de decoder estilo Qwen3 con tamaño oculto (hidden size) de 2560. Cinco de las capas usan atencion con ventana deslizante de 4.096 tokens y una capa usa atencion completa. Carece de tabla de embeddings y de cabeza de salida propias: las toma prestadas del modelo principal, Underdog Poodle 4B, lo que explica su tamaño reducido de 634M de parametros.
+El modelo es un draft de seis capas decoder con estilo Qwen3, tamano oculto de 2560 y aproximadamente 634M parametros en bf16. Cinco de las seis capas emplean atencion deslizante con ventana de 4096 tokens, mientras que una capa mantiene atencion completa, un esquema hibrido habitual en los modelos Qwen recientes para equilibrar coste y capacidad de contexto. El draft carece de embedding table y de output head propios: reutiliza los del modelo Poodle, lo que reduce drasticamente su huella de parametros y explica que con 634M pueda operar como acelerador.
 
-Su mecanismo de funcionamiento es el siguiente: lee los estados ocultos de Poodle desde las capas 1, 5, 9, 13, 17, 21, 25 y 29, y rellena un bloque de posiciones enmascaradas en una sola pasada (con tamaño de bloque 16), proponiendo hasta 15 tokens por paso. Es un fine-tuning de z-lab/Qwen3.5-4B-DFlash, un borrador que comparte arquitectura con la familia Qwen3.5. No se ha publicado informacion sobre el dataset de entrenamiento, el numero de tokens ni el uso de tecnicas como RLHF o DPO para este borrador en concreto.
+El mecanismo de generacion es DFlash: el draft lee los estados ocultos de Poodle en las capas 1, 5, 9, 13, 17, 21, 25 y 29 y rellena en una unica pasada un bloque de posiciones enmascaradas con tamano de bloque 16, proponiendo hasta 15 tokens por paso. El modelo principal verifica y acepta o rechaza cada token, de modo que la distribucion de salida no se altera respecto a la inferencia sin draft. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni sobre si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El modelo base de referencia es z-lab/Qwen3.5-4B-DFlash, del que hereda arquitectura y sobre el que se entrena como finetune.
 
 ## Capacidades
 
-Al no ser un modelo de lenguaje independiente, sus capacidades son las de un acelerador de inferencia:
-
-- Generacion de borradores de hasta 15 tokens por paso de verificacion, verificados por el modelo principal sin alterar la distribucion de salida.
-- Aceleracion de 1,8x a 4,2x en un H100 con vLLM 0.31, segun la carga de trabajo.
-- Mejor rendimiento relativo en cargas donde el modelo principal pasa mas tiempo: llamadas a herramientas (2,9x en BFCL) y episodios de agentes (2,2x).
-- Tokens aceptados por paso de verificacion superiores al borrador base Qwen3.5-4B-DFlash: 4,20 frente a 3,33 en episodios de agente; 6,01 frente a 4,22 en BFCL; 3,98 frente a 3,84 en IFEval (con 32 peticiones concurrentes).
-- Configuracion flexible del numero de tokens especulativos: 15 para latencia de usuario unico, 7 para alto rendimiento con muchas peticiones concurrentes.
+- Aceleracion de inferencia mediante decodificacion especulativa: propone hasta 15 tokens por paso que el modelo Poodle verifica en una sola pasada forward.
+- Preservacion de la distribucion de salida: al ser el modelo principal quien acepta o rechaza cada token, la calidad del texto generado no se degrada.
+- Optimizacion especifica para cargas de agentes multi-turno con herramientas y para tool calling (BFCL), donde se observan las mayores ganancias.
+- Soporte de razonamiento en modo thinking, segun la configuracion de referencia con vLLM (reasoning-parser qwen3).
+- Integracion con parsers de tool calling y auto tool choice de vLLM (tool-call-parser qwen3_coder).
+- No soporta generacion autonoma de texto, vision, audio ni capacidades multilingues propias: todas ellas dependen del modelo Poodle con el que se sirve.
+- Ajuste del numero de tokens especulativos segun carga: 15 para latencia de un solo usuario y 7 para alto numero de peticiones concurrentes.
 
 ## Casos de uso
 
-- Servido de agentes conversacionales con herramientas: en episodios multi-turno con tool calling, el borrador reduce la latencia un 2,2x (de 210 a 462 tokens/s), lo que mejora la experiencia de usuario en asistentes que encadenan llamadas a funciones.
-- Pipelines de generacion de codigo: en HumanEval alcanza 925 tokens/s frente a 222 sin borrador (4,2x), util para autocompletado y generacion de codigo en IDEs o servicios de bajo tiempo de respuesta.
-- Ejecucion de benchmarks de razonamiento matematico a escala: en GSM8K triplica el throughput (677 tokens/s frente a 222), util para evaluaciones masivas de modelos.
-- Atencion al cliente automatizada con alto volumen: con 32 peticiones en vuelo, configurar 7 tokens especulativos por paso maximiza el throughput agregado, adecuado para despliegues con muchas sesiones simultaneas.
-- Cumplimiento de instrucciones en produccion: en IFEval mantiene 451 tokens/s (2,0x), util para servicios que deben generar respuestas largas siguiendo restricciones de formato.
-- Integracion en vLLM existente: se despliega con una sola configuracion de `--speculative-config` junto al modelo principal, sin cambios en el codigo de la aplicacion.
+- Despliegue de agentes conversacionales multi-turno con herramientas: el draft acelera las rondas de agente donde el modelo base dedica mas tiempo a generar, con 462 tokens/s frente a 210 sin draft en la prueba de referencia en H100.
+- Servicio de tool calling en produccion: en BFCL alcanza 621 tokens/s frente a 213 sin draft (2,9x), lo que reduce la latencia percibida en asistentes que invocan APIs de forma frecuente.
+- Razonamiento matematico interactivo: en GSM8K logra 677 tokens/s (3,0x), adecuado para tutores o asistentes de resolucion de problemas con respuestas largas.
+- Generacion de codigo asistida: en HumanEval alcanza 925 tokens/s (4,2x), util para autocompletado o generacion de funciones en entornos de desarrollo.
+- Evaluacion de instrucciones y cumplimiento de formato: en IFEval obtiene 451 tokens/s (2,0x), apropiado para pipelines que validan respuestas estructuradas.
+- Despliegue con alto numero de peticiones concurrentes: con 32 peticiones en vuelo, configurar 7 tokens especulativos por paso ofrece mas throughput total que 15, segun la model card.
+- Aceleracion de chatbots de proposito general: en MT-Bench mejora a 395 tokens/s (1,8x), un incremento menor pero estable para conversacion general.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a throughput de generacion (tokens de salida por segundo), no a benchmarks de calidad. Mediciones en una H100 80GB con vLLM 0.31, thinking activado, temperatura 0,6, top_p 0,95, top_k 20, hasta 2.048 tokens de salida y 12 prompts por carga:
+Resultados de velocidad (tokens de salida por segundo) en una sola peticion, H100 80GB, vLLM 0.31, thinking activado, temperatura 0.6, top_p 0.95, top_k 20, hasta 2048 tokens de salida, 12 prompts por carga de trabajo:
 
-| Carga | Sin borrador | Cabeza MTP integrada (3 tokens) | Qwen3.5-4B-DFlash (15 tokens) | Este borrador (15 tokens) |
+| Carga de trabajo | Sin draft | Cabeza MTP integrada (3 tokens) | Qwen3.5-4B-DFlash (15 tokens) | Este draft (15 tokens) |
 |---|---|---|---|---|
 | Episodios de agente multi-turno con herramientas | 210 | 386 | 350 | 462 (2,2x) |
-| Llamadas a herramientas BFCL | 213 | 455 | 456 | 621 (2,9x) |
+| Llamadas de herramienta BFCL | 213 | 455 | 456 | 621 (2,9x) |
 | IFEval | 222 | 404 | 376 | 451 (2,0x) |
 | GSM8K | 222 | 460 | 655 | 677 (3,0x) |
 | HumanEval | 222 | 499 | 950 | 925 (4,2x) |
 | MT-Bench | 222 | 380 | 401 | 395 (1,8x) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, precisión en tareas, etc.) para este borrador, lo cual es esperable: al ser decodificacion especulativa con verificacion del modelo principal, la calidad de salida es identica a la de Poodle sin borrador.
+Con 32 peticiones concurrentes, la metrica pasa a tokens aceptados por paso de verificacion: este draft promedia 4,20 en episodios de agente, 6,01 en BFCL y 3,98 en IFEval, frente a 3,33, 4,22 y 3,84 del draft Qwen3.5-4B-DFlash. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval de correccion, etc.) en la informacion disponible, ya que al ser un draft la calidad la determina el modelo Poodle.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 1,6 GB adicionales en bf16 sobre lo que ya consume Underdog Poodle 4B (los pesos del borrador); el modelo principal debe estar cargado en la misma instancia.
-- GPU de referencia en las mediciones: NVIDIA H100 80GB.
-- Al compartir embeddings y cabeza de salida con Poodle, el coste de memoria del borrador es menor que el de un modelo de 634M standalone.
-- Despliegue soportado: vLLM 0.31 o superior con el metodo `dflash`. No se menciona soporte en llama.cpp, Ollama, TGI u otros runtimes.
-- Comando de despliegue recomendado por el autor: `vllm serve ConwayResearch/Underdog-Poodle-4B --speculative-config '{"method": "dflash", "model": "ConwayResearch/Underdog-Poodle-4B-DFlash", "num_speculative_tokens": 15}' --tool-call-parser qwen3_coder --reasoning-parser qwen3 --enable-auto-tool-choice`.
-- Latencia/throughput: 395-677 tokens/s de salida en usuario unico segun carga; con 32 peticiones concurrentes, 3,98-6,01 tokens aceptados por paso de verificacion.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB solo para los pesos del draft en bf16 (634M parametros), a los que hay que sumar la memoria del modelo Poodle 4B y las caches KV del sistema completo.
+- GPU recomendadas: la model card reporta mediciones en una H100 80GB; el sistema completo (Poodle 4B mas draft) es viable en GPUs con suficiente VRAM para el modelo principal, como A100, H100, L40S o RTX 4090 (24 GB).
+- Cabe en GPU de consumo: los pesos del draft por si solos caben en cualquier GPU consumer moderna; el conjunto con Poodle 4B requiere comprobar el presupuesto de VRAM del modelo base.
+- Opciones de despliegue: vLLM 0.31 o superior con configuracion `--speculative-config` y metodo `dflash`. No se documentan soportes para llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: 1,8x a 4,2x de aceleracion en una sola peticion sobre H100 segun la carga de trabajo; con 32 peticiones concurrentes conviene reducir a 7 tokens especulativos por paso para maximizar throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Licencia | Notas |
-|---|---|---|---|---|
-| Underdog Poodle 4B DFlash | Draft model DFlash | 634M | Apache-2.0 | Especifico para Underdog Poodle 4B; hasta 15 tokens por paso |
-| z-lab/Qwen3.5-4B-DFlash | Draft model DFlash | No disponible | Apache-2.0 | Borrador base del que deriva; 32-36% mas lento en cargas de agentes y herramientas |
-| Cabeza MTP integrada de Poodle | Multi-token prediction integrada | No disponible | No disponible | Solo propone 3 tokens por paso; 1,8x-2,1x frente a 2,0x-4,2x de este borrador |
+| Modelo | Parametros | Tokens especulativos | Enfoque | Licencia | Contexto |
+|---|---|---|---|---|---|
+| Underdog Poodle 4B DFlash (este) | 634M | Hasta 15 | Draft DFlash con reutilizacion de embeddings y estados ocultos de Poodle | CC BY-NC 4.0 | Ventana deslizante 4096 en 5 capas |
+| Qwen3.5-4B-DFlash (z-lab) | no disponible | Hasta 15 | Draft DFlash del que este modelo es finetune | Apache 2.0 | no disponible |
+| Cabeza MTP integrada en Poodle | no disponible | 3 | Multi-token prediction nativa del modelo base | no disponible | no disponible |
+
+Frente al draft Qwen3.5-4B-DFlash, este modelo mejora entre un 32% y un 36% en tool calls y turnos de agente, aunque queda ligeramente por debajo en HumanEval (925 frente a 950 tokens/s) y MT-Bench (395 frente a 401). La cabeza MTP integrada de Poodle es mas lenta en todas las cargas evaluadas, con la excepcion relativa de MT-Bench, donde la diferencia se reduce.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: no genera texto util por si solo y requiere servir Underdog Poodle 4B junto a el.
-- Depende de vLLM 0.31 o superior con soporte del metodo `dflash`; no hay ruta de despliegue documentada para llama.cpp, Ollama o TGI.
-- La etiqueta `custom_code` en Hugging Face indica que puede requerir codigo personalizado para cargarse; conviene revisar el repo antes de usarlo en entornos restringidos.
-- La ganancia de velocidad depende de la carga: en MT-Bench solo alcanza 1,8x, y en cargas muy concurrentes conviene reducir los tokens especulativos de 15 a 7.
-- No se ha publicado informacion sobre sesgos, riesgo de alucinacion o cobertura idiomatica del borrador; la calidad de salida hereda integramente la del modelo principal.
-- Las mediciones de rendimiento provienen del propio autor del modelo y usan un numero reducido de prompts (12 por carga), por lo que los resultados pueden no generalizar a todos los escenarios.
-- El modelo es muy reciente (creado en octubre de 2026) y tiene muy pocas descargas (38), por lo que tiene poca validacion comunitaria.
+- No es un modelo autonomo: no puede generar texto por si mismo y debe servirse junto a Underdog Poodle 4B con la configuracion de decodificacion especulativa adecuada.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin licencia separada (contacto en license@conway.tech).
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del draft; estas caracteristicas dependen del modelo Poodle.
+- El rendimiento reportado se limita a vLLM 0.31 en H100; no hay datos sobre otras GPUs, frameworks o versiones de vLLM.
+- El numero optimo de tokens especulativos varia con la concurrencia (15 para un usuario, 7 para 32 peticiones), por lo que requiere ajuste por despliegue.
+- El modelo depende de la version y arquitectura concretas de Poodle y del draft z-lab/Qwen3.5-4B-DFlash; cambios en el modelo base pueden romper la compatibilidad.
+- Requiere `custom_code` para cargar los pesos, lo que implica ejecutar codigo del repositorio y revisar su procedencia antes de usarlo en produccion.
+- Solo 76 descargas y 2 likes en el momento de la consulta: ecosistema de validacion muy limitado.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Poodle-4B-DFlash
-- Modelo principal (Underdog Poodle 4B): https://huggingface.co/ConwayResearch/Underdog-Poodle-4B
-- Modelo base (z-lab/Qwen3.5-4B-DFlash): https://huggingface.co/z-lab/Qwen3.5-4B-DFlash
-- Paper, blog o demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Poodle-4B-DFlash
+- Modelo principal Underdog Poodle 4B: https://huggingface.co/ConwayResearch/Underdog-Poodle-4B
+- Draft base z-lab/Qwen3.5-4B-DFlash: https://huggingface.co/z-lab/Qwen3.5-4B-DFlash
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Contacto para licencia comercial: license@conway.tech

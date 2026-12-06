@@ -2,106 +2,100 @@
 
 ## Resumen
 
-SixthPhysics-Qwen3.5-9B-LoRA es un adaptador LoRA desarrollado por el usuario d4ydy sobre el modelo base Qwen/Qwen3.5-9B. Su propósito es especializar el modelo en la generación de preguntas de examen de física preuniversitaria verificables por un solucionador simbólico determinista. No se trata de un modelo de propósito general, sino de un componente dentro de un pipeline neuro-simbólico de dos turnos diseñado para producir enunciados, soluciones y rúbricas de corrección alineados con tres especificaciones curriculares: IB Physics (primera evaluación 2025), A-Level británico (DfE/AQA 7408) y NCUK International Foundation Year (IFYPH005).
+SixthPhysics-Qwen3.5-9B-LoRA es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-9B, desarrollado por el autor independiente d4ydy. Su propósito es especializar al modelo en la generación de preguntas de examen de física preuniversitaria verificadas por un solver simbólico, dentro de un harness determinista de dos turnos que combina el modelo con un motor de física en TypeScript y un validador de alineación curricular. El adaptador cubre simultáneamente tres especificaciones: IB Physics (First Assessment 2025), UK A-Level Physics (DfE/AQA 7408) y NCUK International Foundation Year (IFYPH005).
 
-El adaptador emplea LoRA con rango 32 y alpha 64, lo que supone 58.195.968 parámetros entrenables, un 0,6147% del modelo base de 9,47B. El entrenamiento se realizó con enmascaramiento estricto de pérdida solo en turnos del asistente sobre 2.413 trazas del split principal, y se seleccionó el checkpoint campeón exclusivamente sobre el conjunto de validación retenido antes de la evaluación bloqueada.
+El adaptador tiene 58.195.968 parámetros entrenables (0,6147% del modelo base de 9,47B), con un rango LoRA de 32 y alpha de 64, entrenado sobre un split de 2.413 trazas con enmascaramiento estricto de pérdida solo en el asistente. Se seleccionó sobre un ablation de Round 2 (warm-start polish) usando únicamente el conjunto de validación held-out de 645 elementos antes de la evaluación bloqueada. El repositorio ocupa 0,3 GB y se distribuye en formato safetensors bf16.
 
-La relevancia del modelo reside en su enfoque: en lugar de confiar en la generación libre de texto, el pipeline obliga al modelo a proponer un escenario tipado que un motor de física en TypeScript resuelve de forma determinista, devolviendo cantidades verificadas que el modelo usa después para redactar la pregunta final. Esto reduce la alucinación numérica y permite una verificación automática de alineación curricular.
+La relevancia actual del modelo radica en su enfoque neuro-simbólico: no se limita a generar texto plausible, sino que propone escenarios físicos tipados que un solver determinista resuelve, y solo después redacta la pregunta final con distractores, solución trabajada y rúbrica, todo verificado numéricamente y alineado con el currículo. Esto lo hace útil para generación automática de material de evaluación educativa con garantías de corrección física y lingüística.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Qwen3_5ForConditionalGeneration (torre de visión congelada) |
-| Parámetros totales | 9,47B (modelo base); adaptador LoRA: 58.195.968 parámetros entrenables |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre Qwen3_5ForConditionalGeneration (transformer multimodal con vision tower congelado) |
+| Parámetros totales | 58.195.968 parámetros entrenables en el adaptador (0,6147% del modelo base de 9,47B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | bf16 (adaptador LoRA); GGUF disponible en repositorio separado |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-9B, un transformer con torre de visión (Qwen3_5ForConditionalGeneration) que en este pipeline se ejecuta con `enable_thinking=False` y la torre visual congelada. La configuración LoRA es r=32, alpha=64, con 58.195.968 parámetros entrenables (0,6147% del total). El entrenamiento usó enmascaramiento de pérdida solo en las respuestas del asistente sobre 2.413 trazas del split principal, y el checkpoint promovido (round1_sft_core) se eligió frente a una ablación de pulido con warm-start de ronda 2 exclusivamente sobre el conjunto de validación retenido (N=645) antes de la evaluación bloqueada.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B, un transformer multimodal (Qwen3_5ForConditionalGeneration) con torre de visión congelada y modo de pensamiento desactivado (enable_thinking=False). La innovación principal no está en la arquitectura del modelo, sino en el harness neuro-simbólico de dos turnos que lo rodea. En el turno 1 (propose_scenario), el modelo emite un scenarioSpec tipado que cubre 103 discriminadores de solver en 11 dominios de física, junto con cantidades ocultas al estudiante (hiddenQuantities) y un plan de pregunta previo a la resolución. Un motor de física determinista en TypeScript resuelve el escenario, renderiza un SVG seguro para el estudiante sin filtración de cantidades ocultas y devuelve verifiedQuantities y formattedQuantities3sf exactas. En el turno 2 (author_package), el modelo redacta la pregunta completa de Paper 1 (MCQ) o Paper 2 (estructurada), las justificaciones de distractores, la solución trabajada y la rúbrica, que se validan mediante reglas numéricas, estructurales y de alineación con los tres currículos.
 
-La innovación técnica principal es el diseño neuro-simbólico de dos turnos. En el turno 1 (propose_scenario), el modelo emite un scenarioSpec tipado que cubre 103 discriminadores del solucionador en 11 dominios, junto con incógnitas ocultas al estudiante (hiddenQuantities) y un questionPlan previo a la resolución. Un motor de física determinista en TypeScript resuelve el escenario, renderiza un SVG seguro para el estudiante sin filtración de incógnitas y devuelve verifiedQuantities y formattedQuantities3sf exactas. En el turno 2 (author_package), el modelo redacta la pregunta completa (MCQ de Paper 1 o estructurada de Paper 2), las justificaciones de distractores, la solución trabajada y la rúbrica, que se validan con reglas numéricas, estructurales y de alineación a tres currículos.
+El entrenamiento se realizó con enmascaramiento estricto de pérdida solo en el asistente sobre un split core de 2.413 trazas, con LoRA r=32 y alpha=64. La selección del campeón (round1_sft_core) se bloqueó estrictamente sobre val.jsonl (645 elementos, SHA-256 a094cab4...) antes de evaluar en test.jsonl bloqueado (586 elementos, 28 familyGroupKey no vistos, SHA-256 fd6888e5...) y en el conjunto out-of-sample Novel-1500. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset más allá de las trazas mencionadas.
 
 ## Capacidades
 
-- Generación de preguntas de examen de física preuniversitaria en formato MCQ (Paper 1) y multiparte estructurado (Paper 2).
-- Emisión de scenarioSpec tipado con 103 discriminadores del solucionador en 11 dominios de física.
-- Propuesta de incógnitas ocultas (hiddenQuantities) y plan de pregunta previo a la resolución.
-- Redacción de justificaciones de distractores, soluciones trabajadas y rúbricas de corrección.
-- Integración en un pipeline de dos turnos con un motor de física determinista y un guardián SVG para estudiantes.
-- Alineación automática con tres especificaciones: IB Physics 2025 (SL y HL, temas A–E, g=9,8 m s^-2), A-Level británico (AS y completo, g=9,81 m s^-2) y NCUK IFY Physics (semestres 1 y 2, g=9,81 m s^-2).
-- Verificación numérica a 3 cifras significativas mediante puerta determinista.
-- Soporte de tool use implícito a través del contrato de dos turnos con el solucionador.
-- Capacidad multilingüe limitada al inglés (idioma declarado: en).
-- No se declara soporte de agentes autónomos generales, visión activa ni audio; la torre de visión está congelada y el modo thinking desactivado.
+- Generación de preguntas de examen de física preuniversitaria (MCQ de Paper 1 y estructuradas multiparte de Paper 2) con solución trabajada y rúbrica.
+- Razonamiento físico estructurado mediante la emisión de scenarioSpec tipados que un solver determinista resuelve.
+- Generación de SVGs seguros para el estudiante sin filtración de cantidades ocultas.
+- Generación de justificaciones de distractores para preguntas de opción múltiple.
+- Alineación con tres currículos simultáneos: IB Physics 2025 (SL y HL, Temas A–E, g = 9,8 m s^-2), UK A-Level (AQA 7408, g = 9,81 m s^-2) y NCUK IFY Physics (IFYPH005, g = 9,81 m s^-2).
+- Cumplimiento de la puerta de 3 cifras significativas en las cantidades formateadas.
+- Soporte de tool-use dentro del harness de dos turnos (propose_scenario y author_package).
+- Capacidad multimodal heredada del modelo base (torre de visión congelada), aunque el adaptador se centra en texto.
+- No se documenta soporte explícito de function calling genérico, agentes autónomos multi-paso ni modo de pensamiento (desactivado por diseño).
 
 ## Casos de uso
 
-- Generación automatizada de bancos de preguntas de física para IB, A-Level y NCUK: el modelo produce enunciados con solución y rúbrica verificadas por el solucionador determinista, lo que permite escalar la creación de material didáctico sin revisión manual de cada ítem.
-- Plataformas de práctica adaptativa: integrado en la aplicación SixthPhysics, el modelo genera preguntas nuevas bajo demanda alineadas al currículo del estudiante, con cantidades verificadas y SVG seguro para el alumno.
-- Evaluación formativa con retroalimentación: las justificaciones de distractores y la solución trabajada permiten explicar por qué cada opción incorrecta falla, útil en sistemas de tutoría.
-- Control de calidad curricular: el verificador de alineación a tres currículos permite auditar automáticamente si un ítem generado cumple la especificación objetivo (temas, constantes, convenciones).
-- Investigación en neuro-simbólico: el pipeline de dos turnos con solucionador determinista sirve como banco de pruebas para estudiar la reducción de alucinación numérica en generación de contenido científico.
-- Producción de material de examen con trazabilidad: el recibo de verificación (verifiedQuantities, formattedQuantities3sf) permite auditar cada ítem generado y reproducir la resolución.
-- Aumento de bancos existentes: partiendo del banco estático de 7.643 ítems (4.838 MCQ y 2.805 estructurados en 11 dominios), el adaptador puede generar variantes y nuevos escenarios manteniendo la verificación.
+- Generación automática de bancos de preguntas de física para plataformas educativas: el modelo produce preguntas MCQ y estructuradas con solución y rúbrica verificadas por el solver, lo que permite escalar la creación de contenido sin revisión manual de cada ítem.
+- Práctica adaptativa para estudiantes de IB, A-Level y NCUK: la aplicación sixthphysics.co.uk usa el modelo para generar preguntas alineadas con el currículo y el dominio solicitado, ajustando g y convenciones según la especificación.
+- Evaluación formativa con retroalimentación: las soluciones trabajadas y las justificaciones de distractores permiten explicar por qué cada opción incorrecta es errónea, útil en tutoría automatizada.
+- Control de calidad de material existente: el harness puede usarse para verificar numéricamente preguntas y detectar inconsistencias de cifras significativas o de alineación curricular.
+- Investigación en generación neuro-simbólica: el par (modelo + solver + verificador) sirve como banco de pruebas para estudiar la interacción entre generación neuronal y validación simbólica en dominios científicos.
+- Creación de material con SVG: la generación de diagramas seguros para el estudiante facilita la producción de figuras para preguntas de mecánica, circuitos u ondas sin exponer las incógnitas.
+- Despliegue local en entornos educativos con requisitos de privacidad: al ser un adaptador LoRA pequeño (0,3 GB) sobre un modelo de 9B, puede servirse en infraestructura propia con cuantización GGUF.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en la model-index. Todos los porcentajes y los intervalos de confianza Wilson al 95% fueron re-puntuados localmente según el autor (22/22 informes coincidentes, 0 discrepancias).
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Split y protocolo | Step 1 Solver Pass | Step 2 Gate Pass | Syllabus Aligned | End-to-End Verified | Conditional Step 2 |
-|---|---|---|---|---|---|
-| Qwen3.5-9B sin ajustar — Locked Test 0-Retry (N=586) | 13,82% (81/586) | 3,92% (23/586) | 2,73% (16/586) | 0,00% | no disponible |
-| SixthPhysics-Qwen3.5-9B-LoRA — Locked Test (Family-Disjoint), 0-Retry | no disponible | no disponible | no disponible | 64,51% | no disponible |
-| SixthPhysics-Qwen3.5-9B-LoRA — Locked Test, 1-Retry Closed-Loop | no disponible | no disponible | 87,03% | 75,60% | no disponible |
-| SixthPhysics-Qwen3.5-9B-LoRA — Locked Test, Teacher-Forced Step 2 | no disponible | no disponible | no disponible | 90,61% | no disponible |
-| SixthPhysics-Qwen3.5-9B-LoRA — Novel-1500 (IB/A-Level/NCUK), 0-Retry | no disponible | no disponible | no disponible | 67,53% | no disponible |
-| SixthPhysics-Qwen3.5-9B-LoRA — Novel-1500, 1-Retry Closed-Loop | no disponible | no disponible | 91,07% | 78,40% | no disponible |
+| Tarea / conjunto | Métrica | Valor |
+|---|---|---|
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | End-to-End Verified (0-Retry) | 64,51 |
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | End-to-End Verified (1-Retry Closed-Loop) | 75,60 |
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | Syllabus Alignment (1-Retry Closed-Loop) | 87,03 |
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | Teacher-Forced Step 2 Verified | 90,61 |
+| SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK) | End-to-End Verified (0-Retry) | 67,53 |
+| SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK) | End-to-End Verified (1-Retry Closed-Loop) | 78,40 |
+| SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK) | Syllabus Alignment (1-Retry Closed-Loop) | 91,07 |
 
-Conjuntos de evaluación: Locked Test con 586 ítems y 28 familyGroupKey no vistas (SHA-256 fd6888e5...0b1252); Novel-1500 con 1.500 prompts nuevos (500 IB 2025, 500 UK A-Level, 500 NCUK IFY, semillas disjuntas 90000001..90001500); validación retenida con 645 ítems (SHA-256 a094cab4...c846). La comparación directa con el modelo base sin ajustar solo está disponible para el Locked Test 0-Retry.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia, un modelo base de 9,47B en precisión completa requiere del orden de 19 GB solo para pesos, y en cuantización de 4 bits alrededor de 5-6 GB, pero estos valores no están confirmados por el autor.
-- El adaptador LoRA en sí ocupa 0,3 GB (tamaño del repositorio) y debe cargarse junto al modelo base Qwen/Qwen3.5-9B.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y de la cuantización elegida.
-- Opciones de despliegue: no disponible en la información proporcionada. El pipeline requiere el arnés determinista en TypeScript del repositorio sixthphysics/sixthphysics para la verificación neuro-simbólica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al ser un adaptador LoRA sobre un modelo base de 9,47B, la VRAM depende del modelo base y de la cuantización. En bf16 se estima en torno a 19–20 GB para los pesos del base más el adaptador; en cuantizaciones GGUF de 4 bits, aproximadamente 6–7 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para bf16 sin cuantizar; RTX 4090 (24 GB) para bf16 justo o cuantización 8 bits; RTX 3090/4080 para cuantizaciones GGUF.
+- Cabe en GPU de consumo: sí, con cuantización GGUF en GPUs de 8–12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070), y en bf16 en RTX 4090.
+- Opciones de despliegue: llama.cpp y Ollama mediante el repositorio GGUF (d4ydy/sixthphysics-qwen3.5-9b-GGUF); vLLM y TGI para despliegue en bf16 con PEFT; el harness requiere además el motor TypeScript de física y el verificador de alineación.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SixthPhysics-Qwen3.5-9B-LoRA | 9,47B base + 58,2M adaptador | no disponible | Generación de preguntas de física preuniversitaria verificadas | apache-2.0 | Hugging Face (adaptador PEFT) |
-| Qwen/Qwen3.5-9B (base sin ajustar) | 9,47B | no disponible | Propósito general, multimodal | no disponible en la información | Hugging Face |
-| Otros adaptadores de física educativa | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (generación neuro-simbólica de preguntas de física preuniversitaria) en la documentación proporcionada. La única comparación cuantitativa disponible es frente al modelo base sin ajustar en el Locked Test 0-Retry, donde el adaptador eleva el End-to-End Verified del 0,00% al 64,51%.
+No se dispone en la información proporcionada de comparaciones con modelos alternativos de la misma categoría (generación de preguntas educativas de física). El modelo base Qwen/Qwen3.5-9B es el referente directo, pero no se han publicado métricas comparativas en la model card. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en física preuniversitaria (IB 2025, A-Level AQA 7408, NCUK IFYPH005); su uso fuera de ese dominio no está validado y probablemente degrade.
-- Idioma declarado únicamente inglés (en); no se garantiza calidad en castellano ni en otros idiomas.
-- Los benchmarks son declarados por el autor y marcados como `verified: false` en la model-index; la re-puntuación local reportada por el autor no constituye una verificación independiente por terceros.
-- El modelo depende de un pipeline externo (solucionador determinista en TypeScript y guardián SVG) para alcanzar los resultados reportados; usarlo de forma aislada sin ese arnés no reproduce las cifras de End-to-End Verified.
-- Riesgo de alucinación numérica si se emplea fuera del contrato de dos turnos; el diseño neuro-simbólico mitiga pero no elimina este riesgo.
-- El adaptador se entrenó sobre datos 100% sintéticos verificados por solucionador; puede heredar sesgos de la distribución de escenarios del banco (11 dominios, 103 discriminadores) y no cubrir temas fuera de esa taxonomía.
-- La torre de visión está congelada y el modo thinking desactivado, por lo que no se explotan capacidades multimodales ni de razonamiento extendido del modelo base.
-- La licencia apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.5-9B, que no se detalla en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
-- No se han publicado datos de latencia, throughput ni requisitos de hardware, lo que dificulta la planificación de despliegue en producción.
+- El adaptador está entrenado y evaluado únicamente en inglés; no se documenta soporte multilingüe.
+- Los benchmarks son declarados por el autor y marcados como no verificados (verified: false); no han sido replicados de forma independiente.
+- El modelo depende del harness neuro-simbólico (solver TypeScript + verificador de alineación) para alcanzar los resultados reportados; fuera de ese entorno, su rendimiento en generación de preguntas verificadas no está caracterizado.
+- El modo de pensamiento está desactivado (enable_thinking=False), lo que limita el razonamiento extendido.
+- Riesgo de alucinación en la redacción de distractores y soluciones si el solver o el verificador no cubren un caso; la validación determinista mitiga pero no elimina este riesgo.
+- Sesgos conocidos: no documentados en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor declara independencia respecto a IBO, AQA, Pearson Edexcel, Cambridge OCR, Cambridge International, WJEC/Eduqas y NCUK, y advierte que no se usaron materiales con copyright de estas entidades.
+- El modelo no está afiliado ni respaldado por la International Baccalaureate Organization; las marcas IB son propiedad de IBO.
+- La longitud de contexto no está especificada, lo que impide garantizar conversaciones multi-turno largas.
+- El repositorio tiene pocas descargas (95) y cero likes en el momento de la consulta, lo que sugiere adopción limitada y escasa validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-lora
+- Hugging Face (adaptador LoRA): https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-lora
+- Repositorio GGUF (Ollama / llama.cpp): https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-GGUF
+- Dataset: https://huggingface.co/datasets/d4ydy/sixthphysics-bench-and-bank
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset y benchmark: https://huggingface.co/datasets/d4ydy/sixthphysics-bench-and-bank
-- Recibo de benchmark final: https://huggingface.co/datasets/d4ydy/sixthphysics-bench-and-bank/blob/main/benchmark/FINAL_SUMMARY.json
-- Aplicación de práctica en vivo: https://sixthphysics.github.io
-- Código fuente y arnés: https://github.com/sixthphysics/sixthphysics
+- Aplicación de práctica: https://sixthphysics.co.uk
+- Código fuente: https://github.com/sixthphysics/sixthphysics
+- Contacto legal: legal@sixthphysics.co.uk

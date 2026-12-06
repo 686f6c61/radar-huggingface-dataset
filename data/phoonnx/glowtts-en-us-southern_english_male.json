@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 81,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,5 +41,11 @@
   "renamed_to": "Phoonnx/glowtts-en_us-southern_male-gruut",
   "renamed_at": "2026-11-17T03:59:12.990Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Online English Tutoring Jobs – Tutor.com",
+      "url": "https://www.tutor.com/apply/why-tutor-with-us/english-tutoring",
+      "snippet": "Our tutors include teachers, college students, grad students, professors, retired faculty members, stay-at-home parents, and …Read more"
+    }
+  ]
 }

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "vparkash/gpt2-small-gutenberg.0.instruct",
+  "slug": "vparkash-gpt2-small-gutenberg-0-instruct",
+  "author": "vparkash",
+  "url": "https://huggingface.co/vparkash/gpt2-small-gutenberg.0.instruct",
+  "created_at": "2026-12-06T00:10:34.000Z",
+  "updated_at": "2026-12-06T00:37:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "tool-use",
+    "calculator",
+    "en",
+    "base_model:vparkash/gpt2-small-gutenberg.0",
+    "base_model:finetune:vparkash/gpt2-small-gutenberg.0",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 163043328,
+  "parameters_human": "163.0M",
+  "storage_bytes": 652188496,
+  "storage_human": "652 MB",
+  "context_length": null,
+  "base_model": "vparkash/gpt2-small-gutenberg.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,98 +2,106 @@
 
 ## Resumen
 
-`kiteml/trossen-bin-picking-sim-act-cup-all-90k` es una política de robótica basada en ACT (Action Chunking Transformer) entrenada con LeRobot para una estación bimanual WidowX AI simulada. Su tarea es concreta y única: recoger el vaso rojo y depositarlo en la bandeja transparente. A partir de cuatro cámaras y 14 posiciones articulares, el modelo emite 14 objetivos de articulación en bloques de 100 pasos, sin leer ninguna instrucción en lenguaje natural.
+El modelo `kiteml/trossen-bin-picking-sim-act-cup-all-90k` es una política de control robótico basada en la arquitectura ACT (Action Chunking Transformer) publicada por Kite (kiteml) en Hugging Face. No es un modelo de lenguaje: es un modelo de imitación entrenado para una tarea concreta de manipulación bimanual, recoger un vaso rojo y depositarlo en una bandeja transparente, sobre una estación WidowX AI simulada. Recibe cuatro cámaras y 14 posiciones articulares, y emite 14 objetivos articulares en bloques de 100 pasos.
 
-El modelo lo publica Kite (kiteml) y se entrena sobre los episodios de vaso de siete variantes del conjunto `trossen-bin-picking-sim` (condiciones de luz normal, tenue, muy tenue, cálida, fluorescente, ventana y con objetos extra), sumando 119 episodios y 48.069 fotogramas. Los pesos corresponden a 90.000 pasos de entrenamiento con batch 8 sobre una A100, unas 4 horas de cómputo.
+Con 51.685.006 parámetros y un repositorio de solo 0,4 GB, es un modelo pequeño y ligero, pensado para inferencia en bucle cerrado sobre un simulador. Se entrenó durante 90.000 pasos con batch 8 en una única A100 (unas 4 horas) sobre 119 episodios (48.069 fotogramas) procedentes de siete variantes del dataset `trossen-bin-picking-sim`, que cubren condiciones de iluminación, objetos extra y variaciones de escena.
 
-Es relevante como referencia reproducible de generalización de dominio en manipulación simulada: compara explícitamente el rendimiento de una política entrenada con las siete variantes frente a una entrenada solo con la variante base, y publica los resultados de evaluación en bucle cerrado. Con 51,7 millones de parámetros y licencia Apache-2.0, es un artefacto ligero y reutilizable para experimentación en robótica simulada.
+Su relevancia es doble: por un lado, documenta de forma inusualmente transparente los resultados de evaluación en bucle cerrado (37 colocaciones correctas de 80 intentos) y los compara con políticas alternativas del mismo autor; por otro, sirve como referencia reproducible de cómo el número de pasos de entrenamiento y la diversidad del dataset afectan al éxito en una tarea robótica concreta. Está licenciado bajo Apache-2.0 y solo se ha validado en simulación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer), implementación de LeRobot |
+| Arquitectura | ACT (Action Chunking Transformer), política de imitación |
 | Parametros totales | 51.685.006 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (política de imitación; horizonte de acción de 100 pasos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual; emite chunks de 100 pasos de acción) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Idiomas soportados | no disponible (no procesa lenguaje; no lee instrucciones) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería `lerobot`) |
+| Formato de pesos | safetensors (librería LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un transformer de imitación supervisada que mapea observaciones (imágenes de cuatro cámaras más 14 posiciones articulares) a secuencias de acciones. En lugar de predecir una acción por paso, el modelo predice un *chunk* de 100 acciones de 14 dimensiones articulares, lo que reduce el error de composición y estabiliza el control en bucle cerrado. La implementación concreta es la de LeRobot (`lerobot.policies.act.modeling_act.ACTPolicy`), cargable con LeRobot 0.6 o superior.
+ACT es un transformer diseñado para imitación robótica que predice secuencias de acciones (action chunks) en lugar de acciones individuales, lo que reduce el error de acumulación y suaviza el control. En este caso, la política consume las imágenes de cuatro cámaras y las 14 posiciones articulares del robot, y produce 14 objetivos articulares para los siguientes 100 pasos. El modelo no procesa instrucciones en lenguaje natural: está especializado exclusivamente en la tarea del vaso.
 
-El entrenamiento usa 119 episodios (17 por cada una de las siete variantes del dataset, 48.069 fotogramas en total), 90.000 pasos con batch 8 en una A100 (~4 horas). No se documenta en la información disponible el uso de RLHF, DPO ni de datos reales de robot: es imitación pura sobre demostraciones simuladas. La innovación metodológica destacable es el entrenamiento multi-dominio (las siete condiciones de iluminación y composición de escena) frente al entrenamiento solo con la variante base, evaluado de forma controlada.
+El entrenamiento usó los 17 episodios de vaso del split de entrenamiento de cada uno de los siete datasets `kiteml/trossen-bin-picking-sim-*` (119 episodios, 48.069 fotogramas), renderizados el 22 de noviembre de 2026 con el nuevo escritorio. Se realizaron 90.000 pasos con batch 8 en una A100, aproximadamente 4 horas. Los pesos sustituyen a los entrenados sobre renders anteriores el 24 de noviembre de 2026. Existe una variante hermana (`...-act-cup-all`) con los mismos datos y ajustes pero solo 30.000 pasos.
 
 ## Capacidades
 
-- Manipulación robótica bimanual: recogida del vaso rojo y colocación en la bandeja transparente en una estación WidowX AI simulada.
-- Entrada multimodal: cuatro cámaras más 14 posiciones articulares.
-- Salida de acciones en chunks de 100 pasos × 14 dimensiones articulares.
-- Generalización de dominio parcial a variaciones de iluminación (luz tenue, muy tenue, cálida, fluorescente, luz de ventana) y a escenas con objetos extra.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso en lenguaje natural.
-- No tiene capacidades multilingües: no procesa instrucciones.
-- No dispone de modo *thinking*, visión general, audio ni generación de texto.
+- Control robótico bimanual: genera objetivos articulares para los dos brazos de una estación WidowX AI.
+- Percepción multimodal basada en cuatro cámaras: integra visión y estado propioceptivo (14 posiciones articulares).
+- Predicción en chunks de 100 pasos de acción, lo que aporta estabilidad temporal al control.
+- Ejecución de una tarea única y fija: recoger el vaso rojo y colocarlo en la bandeja transparente.
+- Robustez parcial a condiciones visuales: evaluado bajo luz de sala, poca luz, luz cálida y con objetos extra en la mesa.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni procesa texto: no lee instrucciones.
+- No incluye modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Evaluación de generalización de dominio en imitación: usar el modelo como referencia para medir cuánto aporta entrenar con siete variantes de iluminación frente a una sola, replicando el protocolo de 20 ejecuciones por condición.
-- Investigación en políticas visuomotoras: punto de partida ligero (51,7 M de parámetros) para experimentar con variaciones de arquitectura ACT, horizontes de acción o aumentos de datos en simulación.
-- Benchmark de pipelines de LeRobot: validar la carga de `ACTPolicy` con LeRobot 0.6+, el formato safetensors y la integración con el ecosistema de datasets `trossen-bin-picking-sim`.
-- Aumento de datos sintéticos: comparar el efecto de añadir condiciones de iluminación o de objetos extra sobre el éxito de una política de picking.
-- Docencia y prototipado en robótica: ejemplo reproducible de extremo a extremo (datos, entrenamiento, evaluación en bucle cerrado) con coste de cómputo bajo (4 horas en una A100).
-- Estudio de robustez ante cambios de iluminación: el modelo permite cuantificar la caída de éxito bajo luz tenue (3/20) frente a luz de sala (8/20) y diseñar estrategias de mitigación.
+- Investigación en imitación robótica: sirve como baseline reproducible para comparar arquitecturas ACT frente a otras políticas en una tarea de bin picking simulada, con resultados de éxito publicados y comparables.
+- Estudio del efecto de los pasos de entrenamiento: la pareja de checkpoints a 30.000 y 90.000 pasos permite analizar cómo escala el rendimiento con el entrenamiento sin cambiar datos ni ajustes.
+- Evaluación de robustez visual: sus resultados bajo cuatro condiciones de iluminación y con objetos extra permiten medir la sensibilidad de ACT a variaciones del entorno renderizado.
+- Docencia y divulgación: al ser un modelo pequeño (51,7 M de parámetros, 0,4 GB) cargable con LeRobot 0.6, es adecuado para demostrar el flujo completo de entrenamiento e inferencia de una política robótica.
+- Pruebas de integración en pipelines LeRobot: útil para validar la carga de políticas ACT, la inferencia en bucle cerrado y la gestión de chunks de acción en un simulador antes de escalar a modelos mayores.
+- Generación de datos sintéticos de referencia: las trayectorias que produce pueden usarse para comparar distribuciones de acción frente a las grabaciones reales del mismo autor.
+- Prototipado de control bimanual: sirve de punto de partida para adaptar la arquitectura a otras tareas de picking modificando el dataset de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Evaluación en bucle cerrado sobre una copia simulada de la estación, 20 ejecuciones por condición, en dos disposiciones de vaso no vistas durante el entrenamiento:
+Evaluación en bucle cerrado sobre una copia simulada de la estación, 20 ejecuciones por test sobre dos layouts de vaso no vistos en entrenamiento (colocaciones correctas sobre 20):
 
-| Condición de evaluación | Este modelo (90k, 7 datasets) | Baseline (30k, solo `baseline`) | All-seven 30k |
-|---|---|---|---|
-| Luz de sala | 8/20 | 8/20 | 2/20 |
-| Luz tenue | 3/20 | 2/20 | 2/20 |
-| Luz cálida | 4/20 | 0/20 | 1/20 |
-| Objetos extra en la mesa | 3/20 | 8/20 | 0/20 |
+| Política | Luz de sala | Poca luz | Luz cálida | Objetos extra | Total (de 80) |
+|---|---|---|---|---|---|
+| Este modelo (all, 90k) | 9 | 10 | 8 | 10 | 37 |
+| all, 30k | 10 | 10 | 10 | 10 | 40 |
+| baseline, 90k | 10 | 1 | 0 | 5 | 16 |
+| baseline, 30k | 1 | 0 | 0 | 2 | 3 |
+| Grabaciones reales, 30k | 9 | 8 | 9 | 8 | 34 |
 
-Todas las colocaciones exitosas se producen en la disposición en la que el brazo izquierdo recoge el vaso. Los resultados no muestran una ventaja uniforme del entrenamiento multi-dominio: mejora en luz cálida y tenue, pero empeora frente al baseline en la condición con objetos extra.
+Todas las colocaciones correctas se producen en el layout en el que el brazo izquierdo recoge el vaso. Los tests, límites y ejecuciones completas están en el repositorio `kite-ml/trossen-bin-picking-sim-datasets`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros en safetensors, la huella de pesos es de aproximadamente 0,2 GB (tamaño del repo), por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: A100 para entrenamiento (la referencia usada por el autor, ~4 horas para 90.000 pasos con batch 8); para inferencia, cualquier GPU con suficiente memoria para el modelo y las cuatro cámaras.
-- Cabe en GPU consumer: sí, por tamaño de parámetros; no se documentan requisitos específicos de VRAM ni de latencia.
-- Opciones de despliegue: LeRobot 0.6 o superior (`ACTPolicy.from_pretrained`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros y pesos en safetensors (0,4 GB de repositorio), la huella es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el entrenamiento se realizó en una A100; para inferencia basta con GPUs consumer (RTX 3060, RTX 4090, etc.) o incluso CPU para pruebas puntuales.
+- Cabe en GPU consumer: sí, con margen amplio.
+- Opciones de despliegue: LeRobot 0.6 o superior mediante `ACTPolicy.from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrenamiento | Condiciones evaluadas | Licencia |
-|---|---|---|---|---|
-| `kiteml/trossen-bin-picking-sim-act-cup-all-90k` (este) | 51,7 M | 7 datasets, 90k pasos | 4 (sala, tenue, cálida, objetos extra) | Apache-2.0 |
-| `kiteml/trossen-bin-picking-sim-act-cup-all` | no disponible | 7 datasets, 30k pasos | las mismas 4 | Apache-2.0 |
-| `kiteml/trossen-bin-picking-sim-act-cup-baseline` | no disponible | solo `baseline`, 30k pasos | las mismas 4 | Apache-2.0 |
+| Modelo | Parámetros | Pasos | Datos | Éxito (de 80) | Licencia |
+|---|---|---|---|---|---|
+| Este modelo (all, 90k) | 51,7 M | 90.000 | 7 datasets | 37 | Apache-2.0 |
+| kiteml/...-act-cup-all (30k) | 51,7 M | 30.000 | 7 datasets | 40 | Apache-2.0 |
+| kiteml/...-act-cup-baseline-90k | 51,7 M | 90.000 | baseline | 16 | Apache-2.0 |
+| kiteml/...-act-cup-baseline (30k) | 51,7 M | 30.000 | baseline | 3 | Apache-2.0 |
+| kiteml/...-act-cup-real (30k) | 51,7 M | 30.000 | grabaciones reales | 34 | Apache-2.0 |
 
-Los tres modelos comparten arquitectura ACT, tarea (vaso rojo a bandeja transparente) y protocolo de evaluación; difieren en la composición del dataset y en el número de pasos de entrenamiento.
+No se dispone de comparación con políticas de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
 - Solo simulación: el autor indica explícitamente que no se ha probado en un robot real.
-- Tarea única: únicamente recoge el vaso rojo; no lee instrucciones y no generaliza a otros objetos u objetivos.
-- Rendimiento absoluto bajo: el mejor resultado es 8/20 (40 %) en luz de sala, con 3/20 en luz tenue y con objetos extra.
-- Las colocaciones exitosas se limitan a la disposición en la que el brazo izquierdo recoge el vaso; la otra disposición no se resuelve.
-- No hay datos publicados sobre sesgos, alucinación (no aplica a generación de texto) ni latencia.
-- No se documentan requisitos de cuantización ni compatibilidad con runtimes distintos de LeRobot.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo deriva del dataset público `bin_picking` de Trossen Robotics (también Apache-2.0); conviene verificar las condiciones de los datasets derivados antes de un despliegue en producción.
-- Entrenado con datos simulados derivados de un dataset público: posible brecha de dominio si se traslada a una estación física.
+- Tarea única: no lee instrucciones y solo funciona para el vaso; no es reutilizable para otras tareas sin reentrenar.
+- Rendimiento limitado: 37 de 80 colocaciones correctas en el mejor de los casos documentados, lejos de un uso productivo sin supervisión.
+- Dependencia del layout: todos los éxitos se dan en el layout donde el brazo izquierdo recoge el vaso; el resto de configuraciones no se resuelven.
+- Sensibilidad a la condición visual: el rendimiento varía entre 8 y 10 éxitos según iluminación y presencia de objetos extra.
+- Riesgo de alucinación no aplica en sentido textual, pero sí existe riesgo de acciones erróneas o colocaciones fallidas en bucle cerrado.
+- Sesgos conocidos: no documentados; el modelo hereda los sesgos de los datos derivados del dataset público `bin_picking` de Trossen Robotics.
+- Licencia Apache-2.0: permite uso comercial, pero al derivar de datos de Trossen Robotics conviene revisar las condiciones de dicho dataset.
+- Sin datos de cuantización ni de latencia: no hay información para planificar despliegues con requisitos estrictos de tiempo real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kiteml/trossen-bin-picking-sim-act-cup-all-90k
-- Variante de 30.000 pasos: https://huggingface.co/kiteml/trossen-bin-picking-sim-act-cup-all
-- Baseline: https://huggingface.co/kiteml/trossen-bin-picking-sim-act-cup-baseline
-- Tests, límites y ejecuciones de todas las políticas: https://github.com/kite-ml/trossen-bin-picking-sim-datasets
-- Autor: https://kiteml.com
-- Datasets de entrenamiento: `kiteml/trossen-bin-picking-sim-baseline`, `kiteml/trossen-bin-picking-sim-dim`, `kiteml/trossen-bin-picking-sim-very-dim`, `kiteml/trossen-bin-picking-sim-warm`, `kiteml/trossen-bin-picking-sim-fluorescent`, `kiteml/trossen-bin-picking-sim-window`, `kiteml/trossen-bin-picking-sim-extra-objects`
+- Variante 30.000 pasos: https://huggingface.co/kiteml/trossen-bin-picking-sim-act-cup-all
+- Política sobre grabaciones reales: https://huggingface.co/kiteml/trossen-bin-picking-act-cup-real
+- Baseline 30.000 pasos: https://huggingface.co/kiteml/trossen-bin-picking-sim-act-cup-baseline
+- Baseline 90.000 pasos: https://huggingface.co/kiteml/trossen-bin-picking-sim-act-cup-baseline-90k
+- Tests y ejecuciones: https://github.com/kite-ml/trossen-bin-picking-sim-datasets
+- Kite: https://kiteml.com
+- Dataset base de Trossen Robotics: `bin_picking` (Apache-2.0)
+- LeRobot: https://github.com/huggingface/lerobot

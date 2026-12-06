@@ -2,20 +2,20 @@
 
 ## Resumen
 
-M3OPD-Teacher-ImagePerception-9B es un modelo multimodal de tipo image-text-to-text desarrollado por el usuario ngqtrung como parte de la receta M3OPD-Reasoner. Se trata de un ajuste fino del modelo base Qwen3.5-9B, orientado especificamente a la percepcion de imagenes dentro de un pipeline de destilacion multi-profesor (MOPD, Multi-Teacher On-Policy Distillation). El modelo actua como "profesor de dominio": genera trayectorias de razonamiento de alta calidad sobre prompts de percepcion visual que posteriormente se destilan en un modelo estudiante.
+M3OPD-Teacher-ImagePerception-9B es un modelo multimodal de tipo image-text-to-text desarrollado por Nguyen Quang Trung (junto con Hoang Phan, Shuo Sun, Longyin Zhang y AiTi Aw) como parte de la receta M3OPD-Reasoner, un procedimiento abierto de post-entrenamiento para razonamiento multimodal basado en destilacion on-policy multi-profesor. El modelo parte directamente de Qwen3.5-9B y se entrena con GSPO (Group Sequence Policy Optimization) sin fase previa de SFT, especializandose en las tareas de percepcion de imagen del conjunto M3OPD-RL-193K.
 
-El entrenamiento combina una fase de SFT (supervised fine-tuning) sobre el dataset M3OPD-SFT-1.35M con una fase de aprendizaje por refuerzo mediante GSPO (Group Sequence Policy Optimization) sobre la carpeta `image_perception` del dataset M3OPD-RL-193K. El checkpoint publicado corresponde al paso 220 del run de GSPO, identificado por el autor como el mejor checkpoint evaluado.
+Su funcion dentro de la receta es actuar como profesor de dominio: sus senales se destilan posteriormente en el modelo estudiante M3OPD-MOPD-9B. Por tanto, no es un modelo de proposito general pensado para despliegue directo en producto, sino un artefacto intermedio de investigacion que documenta como se transfiere capacidad de razonamiento visual mediante RL y destilacion.
 
-Con 9.409.813.744 parametros totales y licencia Apache 2.0, el modelo hereda la arquitectura, tokenizer, processor y plantilla de chat de Qwen3.5-9B, por lo que es desplegable en Transformers, vLLM y SGLang sin adaptaciones. Su relevancia radica en que forma parte de una receta abierta de destilacion on-policy, un enfoque relativamente reciente para transferir capacidades de razonamiento multimodal desde profesores especializados a estudiantes mas pequenos.
+Con 9.409.813.744 parametros y pesos en safetensors, hereda la arquitectura, tokenizer, processor y chat template de Qwen3.5-9B, lo que permite ejecutarlo en los mismos stacks (Transformers, vLLM, SGLang). La licencia Apache 2.0 facilita su reutilizacion y estudio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), heredada de Qwen3.5-9B |
+| Arquitectura | Transformer multimodal (hereda la de Qwen3.5-9B); detalles internos no disponibles |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 40960`) |
+| Longitud de contexto | 40.960 tokens (valor usado en el ejemplo de despliegue con vLLM); maximo nativo no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
@@ -23,30 +23,31 @@ Con 9.409.813.744 parametros totales y licencia Apache 2.0, el modelo hereda la 
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza integramente la arquitectura de Qwen3.5-9B, incluyendo su tokenizer, processor y chat template, lo que implica un transformer multimodal con capacidad de procesar entradas de imagen y texto. No se detalla en la informacion disponible la configuracion interna de capas, atencion ni el codificador visual empleado.
+El modelo reutiliza la arquitectura de Qwen3.5-9B, incluyendo tokenizer, processor y chat template, y se presenta como un modelo image-text-to-text con soporte de razonamiento (thinking habilitado por defecto en el entrenamiento y la evaluacion). No se detallan en la informacion disponible el numero de capas, la configuracion de atencion ni la composicion exacta del encoder visual.
 
-El proceso de entrenamiento consta de dos etapas. Primero, un calentamiento SFT sobre el dataset M3OPD-SFT-1.35M. Despues, un ajuste con aprendizaje por refuerzo mediante GSPO sobre los prompts de percepcion de imagen del dataset M3OPD-RL-193K (carpeta `image_perception`). El checkpoint publicado es el paso 220 del run de GSPO, seleccionado por ser el mejor checkpoint evaluado. El modelo se entrena y evalua con la plantilla de chat nativa de Qwen3.5, con modo thinking activado, sin system prompt y con una linea de formato de respuesta tras la pregunta (por ejemplo, `Put your final answer within \boxed{}.`). Su funcion dentro de la receta es servir como profesor de dominio cuyas salidas se destilan en el estudiante mediante MOPD.
+El entrenamiento se realiza con GSPO (Group Sequence Policy Optimization) directamente sobre Qwen3.5-9B, sin calentamiento con SFT, usando unicamente los prompts de percepcion de imagen (carpeta `image_perception`) del dataset M3OPD-RL-193K. El protocolo emplea la plantilla de chat nativa de Qwen3.5, thinking activado, sin system prompt y una linea de formato de respuesta tras la pregunta (por ejemplo, exigir la respuesta final dentro de `\boxed{}`). La innovacion principal de la receta es la destilacion on-policy multi-profesor (MOPD), en la que varios profesores de dominio, cada uno especializado en un tipo de tarea, transfieren su comportamiento al estudiante.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre entradas de imagen y texto.
-- Percepcion de imagen especializada, optimizada mediante RL sobre prompts de `image_perception`.
-- Modo thinking activado por defecto en el formato de entrenamiento, con salida de razonamiento antes de la respuesta final.
-- Respuestas con formato controlado mediante instrucciones de formato (por ejemplo, encerrar la respuesta final en `\boxed{}`).
-- Conversacion multi-turno gracias a la plantilla de chat de Qwen3.5.
-- Destilacion de conocimiento: puede emplearse como profesor para generar trayectorias de alta calidad.
+- Razonamiento multimodal sobre imagenes: interpretacion de contenido visual y generacion de cadenas de razonamiento antes de la respuesta final.
+- Percepcion de imagen especializada: el entrenamiento se centra en los prompts de percepcion visual del dataset M3OPD-RL-193K.
+- Generacion de texto y respuesta conversacional multi-turno (pipeline image-text-to-text, tag `conversational`).
+- Modo thinking: el modelo se entrena y evalua con razonamiento explicito activado; se espera que emita etiquetas think en la salida.
+- Formato de respuesta controlable mediante instrucciones (por ejemplo, respuesta final en `\boxed{}`).
+- Compatibilidad con endpoints y stacks estandar (Transformers, vLLM, SGLang) gracias a la herencia de Qwen3.5-9B.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponibles de forma explicita en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Capacidades de agente y multi-step reasoning: no documentadas explicitamente; el modo thinking sugiere razonamiento en varios pasos, pero no se confirma soporte de agentes.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Generacion de datos de destilacion: el modelo puede emplearse como profesor para producir trayectorias de razonamiento sobre imagenes que despues se usan para entrenar un modelo estudiante mas pequeno mediante MOPD, que es precisamente el proposito para el que fue entrenado.
-- Anotacion de razonamiento visual a escala: dado un conjunto de imagenes con preguntas, el modelo genera cadenas de razonamiento con respuesta final formateada, utiles para construir datasets de SFT de alta calidad.
-- Evaluacion de pipelines de percepcion visual: al ser el mejor checkpoint evaluado del run de GSPO, sirve como referencia de calidad para comparar las salidas del estudiante destilado.
-- Investigacion en RL para multimodalidad: el checkpoint permite reproducir o extender experimentos de GSPO sobre prompts de percepcion de imagen, partiendo de un modelo ya entrenado en esa tarea.
-- Prototipado de asistentes visuales: con la plantilla de chat de Qwen3.5 y modo thinking, puede integrarse en demos de pregunta-respuesta sobre imagenes desplegadas con vLLM o SGLang.
-- Analisis de imagenes con respuesta justificada: el formato de razonamiento previo a la respuesta final resulta adecuado para tareas donde se requiere trazabilidad del razonamiento, como revision de contenido visual o soporte a decisiones documentadas.
+- Investigacion en destilacion on-policy: usar el modelo como profesor de dominio para reproducir o extender la receta M3OPD y generar senales de entrenamiento para modelos estudiante de menor coste.
+- Generacion de datos sinteticos de razonamiento visual: producir cadenas de razonamiento etiquetadas sobre imagenes para alimentar pipelines de SFT o RL en otros modelos.
+- Evaluacion de recetas de RL multimodal: servir como linea base entrenada con GSPO sin SFT previo para comparar con variantes con calentamiento supervisado.
+- Analisis de percepcion de imagen en entornos de laboratorio: inspeccionar como el modelo describe y razona sobre contenido visual en tareas controladas, con formato de respuesta fijo para facilitar el parseo.
+- Reproducibilidad academica: al estar publicado con paper, pagina de proyecto, codigo y datasets, permite replicar experimentos de razonamiento multimodal con un unico checkpoint de 9B.
+- Prototipado de asistentes visuales con requisitos de formato estricto: el uso de plantilla de chat nativa y respuesta delimitada por `\boxed{}` simplifica la integracion en pipelines de evaluacion automatizada.
+- Fine-tuning posterior: al compartir arquitectura con Qwen3.5-9B, puede servir como punto de partida para ajustes especificos de dominio sin reescribir el stack de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +55,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 9.409.813.744 parametros en safetensors (repo de 18,8 GB), la inferencia en precision de 16 bits requiere del orden de 19 GB solo para pesos, mas memoria para el codificador visual, cache KV y overhead del runtime.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria esperar viabilidad en GPU profesionales con 24 GB o mas (A100, H100, L40S) y en consumer de gama alta con 24 GB (RTX 4090), aunque el dato no esta confirmado por el autor.
-- Cabe en consumer GPU: no confirmado; previsiblemente en RTX 4090 (24 GB) en 16 bits con contexto moderado, y en GPUs de 16 GB solo con cuantizacion, para la cual no se documentan formatos.
-- Opciones de despliegue: Transformers, vLLM y SGLang, segun la model card. Ejemplo oficial: `vllm serve ngqtrung/M3OPD-Teacher-ImagePerception-9B --max-model-len 40960`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precision completa (BF16): aproximadamente 19 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica se recomienda 24 GB o mas para contexto corto y bastante mas para contextos largos.
+- Con cuantizacion de 8 bits: en torno a 10-11 GB de pesos; con 4 bits: en torno a 5-6 GB, aunque no se documentan cuantizaciones oficiales para este checkpoint.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para precision completa con contexto moderado; GPUs consumer de 16 GB solo con cuantizacion.
+- Cabe en GPU consumer: si, en RTX 4090/3090 (24 GB) en BF16 con contexto limitado, y en GPUs de 16 GB con cuantizacion.
+- Opciones de despliegue: vLLM (`vllm serve ... --max-model-len 40960`), SGLang y Transformers; llama.cpp y Ollama no estan confirmados para esta arquitectura en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| M3OPD-Teacher-ImagePerception-9B | 9.409.813.744 | no disponible | Apache 2.0 | Hugging Face | Profesor de dominio para percepcion de imagen en la receta M3OPD |
-| Qwen3.5-9B | no disponible | no disponible | Apache 2.0 | Hugging Face | Modelo base; misma arquitectura, tokenizer y chat template |
-| Video-MOPD-8B | ~8B (segun nombre) | no disponible | no disponible | no disponible | Modelo abierto para comprension de video entrenado con RL y destilacion multi-profesor; dominio distinto (video frente a imagen) |
+| M3OPD-Teacher-ImagePerception-9B | 9,4B | 40.960 (usado en despliegue) | Profesor de dominio para destilacion multimodal | Apache 2.0 | Hugging Face, 104 descargas |
+| Qwen3.5-9B (modelo base) | ~9B | no disponible | Modelo multimodal generalista | Apache 2.0 | Hugging Face |
+| M3OPD-MOPD-9B (estudiante) | ~9B | no disponible | Estudiante destilado de la receta M3OPD | Apache 2.0 (presumiblemente) | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: es un checkpoint intermedio de una receta de destilacion (paso 220 de GSPO), no un modelo final orientado a producto.
-- Especializado en percepcion de imagen: su rendimiento fuera del dominio `image_perception` puede degradarse respecto al modelo base.
-- Formato de entrenamiento especifico: se entreno con modo thinking activado, sin system prompt y con una linea de formato de respuesta; otros formatos de prompt pueden reducir la calidad de salida.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen3.5-9B, hereda los sesgos del modelo base y de los datasets M3OPD-SFT-1.35M y M3OPD-RL-193K.
-- Riesgo de alucinacion: no cuantificado; el modo thinking y la generacion de razonamiento no eliminan el riesgo de respuestas incorrectas sobre el contenido de la imagen.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y los idiomas soportados no se especifican.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni documenta evaluaciones de seguridad para produccion.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
+- Es un profesor de dominio, no un modelo final de producto: su proposito es generar senales de destilacion, no atender usuarios directamente.
+- Entrenado solo con los prompts de percepcion de imagen de M3OPD-RL-193K; el rendimiento fuera de ese dominio no esta caracterizado.
+- No se documentan evaluaciones de sesgo, toxicidad ni robustez; se desconoce el comportamiento en dominios sensibles.
+- Riesgo de alucinacion inherente a los modelos generativos multimodales; no hay datos publicados de tasas de error.
+- Idiomas soportados no declarados; no se garantiza calidad fuera del ingles o de los idiomas presentes en los datos de entrenamiento.
+- El contexto maximo nativo no se especifica; el valor de 40.960 tokens corresponde al ejemplo de despliegue, no necesariamente al limite del modelo.
+- El formato de respuesta esperado (thinking activado, respuesta en `\boxed{}`, sin system prompt) condiciona los resultados; desviarse del protocolo puede degradar la calidad.
+- No se documenta soporte de tool calling ni de agentes; no debe asumirse en produccion.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3.5-9B y de los datasets utilizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ngqtrung/M3OPD-Teacher-ImagePerception-9B
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset M3OPD-SFT-1.35M: https://huggingface.co/datasets/ngqtrung/M3OPD-SFT-1.35M
-- Dataset M3OPD-RL-193K: https://huggingface.co/datasets/ngqtrung/M3OPD-RL-193K
+- Paper: https://arxiv.org/abs/2611.23034
+- Pagina de proyecto: https://ngquangtrung57.github.io/m3opd-reasoner-page/
+- Codigo: https://github.com/ngquangtrung57/M3OPD-Reasoner
+- Dataset SFT: https://huggingface.co/datasets/ngqtrung/M3OPD-SFT-1.35M
+- Dataset RL: https://huggingface.co/datasets/ngqtrung/M3OPD-RL-193K
+- Modelo estudiante: https://huggingface.co/ngqtrung/M3OPD-MOPD-9B
 - Coleccion M3OPD-Reasoner: https://huggingface.co/collections/ngqtrung/m3opd-reasoner-6aed5164d151b6643a1b3b2d
-- Paper Video-MOPD (referencia relacionada): https://arxiv.org/abs/2609.09300
-- Resumen de Video-MOPD: https://www.emergentmind.com/papers/2609.09300
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

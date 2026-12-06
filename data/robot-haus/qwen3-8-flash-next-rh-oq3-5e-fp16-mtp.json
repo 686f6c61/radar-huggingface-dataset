@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 98,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": 179999981459,
   "parameters_human": "180.00B",
@@ -115,31 +115,5 @@
       "value": 86.7
     }
   ],
-  "sources": [
-    {
-      "title": "Robot — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Robot",
-      "snippet": "Un robot est un dispositif mécatronique (alliant mécanique, électronique et informatique) conçu pour accomplir automatiquement des …"
-    },
-    {
-      "title": "Robot - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Robot",
-      "snippet": "The word robot can refer to both physical robots and virtual software agents, but the latter are usually referred to as bots. [13] …"
-    },
-    {
-      "title": "ROBOTS: Your Guide to the World of Robotics",
-      "url": "https://robotsguide.com/",
-      "snippet": "Explore Robot Categories Aerospace Aquatic Autonomous Vehicles Consumer Delivery Disaster Response Drones Education …"
-    },
-    {
-      "title": "Top 7 des robots humanoïdes les plus sophistiqués - Robot Magazine",
-      "url": "https://www.robot-magazine.fr/top-7-robots-humanoides/",
-      "snippet": "Lors du concours de la DARPA (une agence de l’armée américaine), ce robot humanoïde de Boston Dynamics a révélé sa capacité …"
-    },
-    {
-      "title": "Robotique — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Robotique",
-      "snippet": "Robot Robot en phase de programmation. Un robot est un système alimenté en énergie qui évolue dans un environnement statique …"
-    }
-  ]
+  "sources": []
 }

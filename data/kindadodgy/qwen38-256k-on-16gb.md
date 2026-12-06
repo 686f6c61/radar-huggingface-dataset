@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Este repositorio contiene un artefacto de investigación firmado por Kindadodgy: una cuantización GGUF del modelo Qwen3.8-27B (27.32B parámetros, contexto nativo de 262.144 tokens) configurada para ejecutar una ventana completa de 256k en una GPU de 16 GB. El autor la denomina la cuantización "pareto": 2.72 BPW, single-quantized desde la base BF16 verificada de Unsloth, con q2_K aplicado únicamente a los 99 tensores FFN gate/up y iq2_xxs en el resto. El resultado es un archivo de 8.66 GiB que cabe en una AMD RX 9070 XT de 16 GB usando llama.cpp con backend Vulkan.
+Qwen3.8-27B mixed-quantization GGUF es una cuantizacion comunitaria del modelo Qwen3.8-27B, derivada de la distribucion GGUF de Unsloth. No se trata de un modelo entrenado desde cero ni de un fine-tune, sino de un artefacto de cuantizacion mixta que comprime los pesos originales hasta aproximadamente 2,72 bits efectivos por parametro, con un total de 27.320.697.856 parametros y un repositorio de 9,3 GB. El autor, Kindadodgy, lo publico como experimento de inferencia en una unica GPU AMD RX 9070 XT con 16 GB de VRAM bajo Windows y el backend Vulkan de llama.cpp.
 
-La relevancia de esta pieza no es el modelo en sí (Qwen3.8-27B ya es conocido por su rendimiento en la clase 27B), sino la demostración práctica de que es posible mantener calidad aceptable a 200k de contexto residente en hardware de gama media mediante dos técnicas combinadas: decodificación especulativa (MTP, n=2) y un tile-skip de atención selectiva controlado por variable de entorno (`GGML_VK_FA_SELECT_KEEP=30`). El autor publica todos los resultados medidos, la receta de reconstrucción y los scripts de reproducción en GitHub, con la advertencia explícita de que se trata de un experimento n=1 en un único equipo, no de un resultado comparable a leaderboards.
+El interes tecnico del artefacto reside en su mapa de tensores mixto, que combina Q2_K, IQ2_XXS, IQ3_XXS, IQ4_XS, Q3_K, Q4_K, Q8_0 y F32 en lugar de aplicar una cuantizacion uniforme de 2 bits. La configuracion registrada asigna 262.144 tokens (256 Ki) de contexto, si bien la propia model card advierte que la capacidad asignada no equivale a un rendimiento fiable en toda la ventana.
 
-## Especificaciones técnicas
+Desde el 22 de octubre de 2026 el autor lo marca explicitamente como legado y no recomendado para despliegues nuevos. Se conserva como registro historico de un experimento de cuantizacion y como material de replicacion, no como recomendacion de rendimiento actual.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet / attention (modelo base Qwen3.8-27B) |
-| Parametros totales | 27.32B |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens nativo (extendible a 1M con YaRN) |
-| Tipos de cuantizacion | 2.72 BPW: q2_K en tensores FFN gate/up, iq2_xxs en el resto |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos), MIT (receta de cuantización), CC-BY-4.0 (paper) |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (heredada del modelo base Qwen3.8-27B; no detallada en la model card) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (256 Ki) asignados en la configuracion registrada |
+| Tipos de cuantizacion | Mixta: Q2_K, IQ2_XXS, IQ3_XXS, IQ4_XS, Q3_K, Q4_K, Q8_0 y F32; ~2,72 bits efectivos por parametro |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (866 tensores, ninguno en BF16 segun inspeccion de cabecera) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso de 27.32B parámetros con arquitectura híbrida Gated DeltaNet / attention, lanzado por Alibaba el 14 de agosto de 2026 bajo licencia Apache-2.0. Es nativamente multimodal (texto, imagen y video) y su contexto nativo es de 262.144 tokens, extendible a 1M mediante YaRN. El autor de este repositorio no reentrena el modelo, sino que parte de la base BF16 de Unsloth (verificada por LFS oids) y aplica una cuantización selectiva: q2_K solo en los tensores FFN gate/up (que usan la ruta rápida de producto punto entero MMVQ) e iq2_xxs en el resto. Esta elección localiza el daño de la cuantización de 2 bits en las capas menos críticas, manteniendo la calidad en las capas de atención.
+El artefacto no implica entrenamiento: es una cuantizacion post-entrenamiento del modelo base Qwen3.8-27B en su distribucion GGUF de Unsloth. La arquitectura subyacente es la del modelo original, no descrita en detalle en la model card; el repositorio se limita a documentar el proceso de compresion y las mediciones de inferencia.
 
-La configuración de ejecución incluye dos innovaciones técnicas: decodificación especulativa con cabezas MTP (n=2, p-min 0.60) que amplifica el throughput entre 2.4x y 2.6x, y un tile-skip de atención selectiva activado por la variable de entorno `GGML_VK_FA_SELECT_KEEP=30`, que omite tiles de atención por debajo de un umbral de relevancia (MINKV=32768). El skip es neutral en la ruta de decodificación cruda (llama-bench), pero en la ruta de servidor con MTP activo produce una mejora medible a 200k de contexto residente.
+La innovacion tecnica es el mapa de tensores mixto, que asigna precisiones distintas por tensor (desde IQ2_XXS hasta F32) para equilibrar tamano y calidad bajo una restriccion de 16 GB de VRAM. El autor menciona el uso de imatrix en el etiquetado. El nombre de fichero `pareto-bf16.gguf` es enganoso: corresponde al artefacto cuantizado, no a una release BF16 completa, y la etiqueta BF16/16-bit que muestra el Hub es incorrecta segun la propia model card. No se documentan datos de entrenamiento, numero de tokens ni fases de RLHF o DPO, ya que no hubo entrenamiento en este repositorio.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base es capaz de tareas complejas de razonamiento, y la cuantización mantiene un 96.7% (29/30) en una prueba de profundidad GSM8K a 200k de contexto con la selección activa.
-- Razonamiento multi-hop: el autor reporta un PASS en retrieval multi-hop 3/3 a 200k (prueba a escala de humo, no certificación).
-- Codificación y matemáticas: el modelo base tiene capacidades agenticas de codificación aproximadamente 3x superiores a su predecesor, aunque no se han medido en esta cuantización.
-- Multimodal (imagen y video): el modelo base es nativamente multimodal, pero esta cuantización GGUF no incluye el procesador de visión; no se ha verificado su funcionamiento en este formato.
-- Decodificación especulativa: soporta MTP (multi-token prediction) con n=2, lo que acelera la generación en la ruta de servidor.
-- Atención selectiva: el tile-skip permite mantener velocidad a contextos largos, aunque es neutral en decodificación cruda.
+- Generacion de texto conversacional, heredada del modelo base.
+- Razonamiento y resolucion de problemas: la unica validacion cualitativa reportada es un chequeo con 30 problemas tipo GSM8K, con 29/30 aciertos en una prueba pequena ejecutada por el autor.
+- Contexto largo: configuracion de 262.144 tokens asignados, con mediciones realizadas hasta aproximadamente 200k tokens residentes.
+- Recuperacion de informacion en contexto: smoke check de recuperacion con tres repeticiones exitosas sobre una pregunta fija (no son tres tareas independientes).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision, audio o modo thinking: la model card indica que el repositorio no establece inferencia funcional de imagen o video; las capacidades mas amplias del modelo upstream no validan esta configuracion GGUF.
+- Multilingue: no disponible.
 
 ## Casos de uso
 
-- Ejecución local de LLM con contexto largo en hardware de gama media: permite desplegar un modelo de 27B con ventana de 256k en una GPU de 16 GB (probado en AMD RX 9070 XT), algo que normalmente requeriría 48 GB o más. Es útil para desarrolladores que necesitan procesar documentos extensos sin depender de la nube.
-- Investigación en cuantización extrema: la receta de cuantización selectiva (q2_K solo en FFN gate/up) es un caso de estudio reproducible para quienes exploran límites de compresión sin colapso total de calidad. El autor publica todos los resultados y scripts.
-- Prototipado de agentes con memoria larga: la combinación de 200k de contexto residente y razonamiento multi-hop (aunque sea a escala de humo) permite experimentar con agentes que mantienen historiales conversacionales o documentos de referencia muy extensos.
-- Benchmarking de atención selectiva en Vulkan: el tile-skip controlado por variable de entorno es un banco de pruebas para evaluar el impacto de la omisión de tiles en tareas de retrieval y razonamiento.
-- Educación y replicación: el repositorio incluye la receta completa (tensor map, flags de lanzamiento, scripts de reproducción) para que otros investigadores puedan replicar o mejorar el resultado en sus propias GPUs.
-- Despliegue en entornos con restricción de VRAM: cualquier GPU con 16 GB y soporte Vulkan (AMD, NVIDIA, Intel) puede ejecutar este GGUF mediante llama.cpp, lo que lo hace adecuado para estaciones de trabajo modestas o portátiles gaming.
+- Estudio de recetas de cuantizacion mixta: inspeccionar el mapa de tensores publicado (`configs/pareto-map.txt`) para entender como se distribuyen precisiones Q2_K a F32 en un modelo de 27B bajo 16 GB de VRAM.
+- Replicacion de experimentos en GPU de consumo: reproducir las mediciones historicas en una RX 9070 XT o hardware equivalente con llama.cpp y Vulkan, contrastando los resultados reportados con los checks posteriores que no reprodujeron las cifras principales.
+- Investigacion sobre degradacion de calidad por cuantizacion agresiva: usar el artefacto como punto de referencia de ~2,72 bits efectivos por parametro y comparar su salida con cuantizaciones de mayor precision del mismo modelo base.
+- Pruebas de inferencia de contexto largo en memoria limitada: evaluar el comportamiento real a profundidades de 40k, 100k y 200k tokens residentes para medir la diferencia entre capacidad asignada y rendimiento sostenido.
+- Docencia y divulgacion sobre formatos GGUF: ilustrar el flujo completo desde pesos originales hasta un GGUF mixto, incluyendo las trampas de etiquetado del Hub y la diferencia entre nombre de fichero y contenido real.
+- Validacion de pipelines de evaluacion: emplear los ficheros JSON de resultados del repositorio de evidencia como caso de prueba para herramientas de analisis de benchmarks y deteccion de discrepancias entre mediciones.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona mediciones propias en un único rig (AMD RX 9070 XT, Windows, llama.cpp Vulkan, build b10537-era con selector r6). No son comparables a leaderboards estándar, pero son los únicos datos disponibles:
+Los datos son mediciones historicas reportadas por el autor, no replicaciones independientes ni comparaciones con leaderboards actuales.
 
-| Metrica | Valor | Condiciones |
+| Medicion | Resultado reportado | Condiciones |
 |---|---|---|
-| Velocidad de generación (gate) | 56.6 t/s | 256k asignado, 40k residente, MTP on |
-| Velocidad sostenida (20 min) | 58.5 t/s | 256k asignado, 40k residente, MTP on |
-| Velocidad a 200k residente (selective-skip, MTP on) | ~42-46 t/s (46.16 medido, 44.6 boot fresco, ~42 sostenido) | MTP on, skip activo |
-| Velocidad a 200k residente (stock, sin skip) | ~33 t/s | MTP on, sin skip |
-| Calidad a 200k (depth-GSM8K, selección activa) | 29/30 (96.7%) | Selección activa |
-| Retrieval multi-hop a 200k | PASS 3/3 (smoke-scale) | Selección activa |
-| Curva llama-bench (MTP off) | 45.3@4k -> 28.3@200k | Sin skip, idéntico con y sin skip |
-| Footprint del modelo | 8.66 GiB (2.72 BPW) | Archivo GGUF |
+| Velocidad de puerta (gate speed) | 56,6 tokens/s, cuarta de cinco medias por lanzamiento | 256 Ki asignados, ~40k residentes; build de la linea b10502 |
+| Suelo de mediana movil a 20 minutos en profundidad de trabajo | 58,5 tokens/s | Campo `rollingMedianFloor`; el minimo individual fue 56,12 tokens/s |
+| Selector, ruta de servidor con MTP activado | 46,16 tokens/s (media de tres ejecuciones); ~44,6 en arranque limpio | ~200k residentes |
+| Proxy de velocidad por problema | 42,21 tokens/s de media en 30 problemas | Carga de trabajo tipo GSM8K |
+| Control de servidor sin selector | ~33 tokens/s | ~200k residentes |
+| Chequeo Depth-GSM8K | 29/30 (96,7%) | Prueba pequena del autor con seleccion activa |
+| Smoke check de recuperacion | Tres repeticiones exitosas | Pregunta fija, no tres tareas independientes |
+| Decodificacion bruta sin MTP | 45,3 tokens/s a 4k; 28,3 a 200k | Regimen de medicion distinto al de servidor/MTP |
+| Verificacion posterior (no reproduce) | 23,0-29,3 tokens/s en seis sondas; media de celda limpia 27,2 tokens/s (rango 25,2-30,5) | Checks post-publicacion sin clasificar |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) para esta cuantización específica. El autor menciona que RULER está pendiente por falta de tooling Python.
+La discrepancia entre las cifras principales y la verificacion posterior queda sin resolver en el registro, que deja abierto si responde a diferencias de hardware, driver o estado de cache.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF ocupa 8.66 GiB, pero con la caché KV en q4_0 (tanto K como V) y el overhead de llama.cpp, el conjunto cabe en 16 GB. El autor lo probó en una AMD RX 9070 XT de 16 GB.
-- GPU recomendadas: cualquier GPU con 16 GB de VRAM y soporte Vulkan. Probado en AMD RX 9070 XT; debería funcionar en NVIDIA RTX 4060 Ti 16GB, RTX 5060 Ti 16GB, o similares. No se ha probado en Apple Silicon.
-- Opciones de despliegue: llama.cpp con backend Vulkan (build específico b10537-era con selector r6), usando `llama-server`. No se menciona compatibilidad con vLLM, Ollama o TGI.
-- Latencia y throughput: 56.6 t/s a 40k residente, ~42-46 t/s a 200k residente con skip y MTP activo. Sin MTP, la curva cruda va de 45.3 t/s a 4k hasta 28.3 t/s a 200k.
-- Nota: el autor advierte de un estado bistable del driver (~1.36x de dispersión) y ~20% de deriva sostenida; todas las comparaciones son same-day, interleaved y con caché caliente.
+- VRAM estimada: el artefacto esta disenado para caber en 16 GB de VRAM con 256 Ki de contexto asignados; el peso de los tensores es de aproximadamente 9,3 GB, dejando el resto para cache KV y overhead.
+- GPU de referencia del experimento: AMD RX 9070 XT de 16 GB bajo Windows con backend Vulkan de llama.cpp.
+- GPU recomendadas: no hay recomendaciones oficiales; por capacidad de memoria, tarjetas de 16 GB o mas (RX 9070 XT, RTX 4080/4090, A100, H100) permitirian margen adicional, aunque no se han publicado mediciones en ellas.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB segun el diseno del experimento; el rendimiento en otros modelos de GPU no esta verificado.
+- Opciones de despliegue: llama.cpp (backend Vulkan documentado); otros runtimes compatibles con GGUF como Ollama o vLLM no se mencionan en la informacion disponible.
+- Latencia y throughput: cifras historicas de 33 a 58,5 tokens/s segun configuracion y profundidad de contexto, con verificaciones posteriores de 23 a 29,3 tokens/s; no deben tomarse como garantia.
 
 ## Comparativa con modelos similares
 
-La comparativa se limita al modelo base y a otras cuantizaciones del mismo Qwen3.8-27B, ya que no hay datos de rendimiento de modelos alternativos en la información disponible.
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (BF16, Unsloth) | 27.32B | 262k | BF16 | Apache-2.0 | Modelo base, requiere ~54 GB en BF16 |
-| Qwen3.8-27B (IQ2_XXS estándar) | 27.32B | 262k | IQ2_XXS (~9.0 GB) | Apache-2.0 | Cuantización publicada por Unsloth, sin receta selectiva |
-| Este repositorio (pareto) | 27.32B | 262k | 2.72 BPW (q2_K + iq2_xxs) | Apache-2.0 (pesos) | 8.66 GiB, con skip de atención selectiva y MTP |
+| Kindadodgy/qwen38-256k-on-16gb | 27,3B | 262.144 asignados | Mixta ~2,72 bits/param | Apache 2.0 | Legado, no recomendado para despliegues nuevos |
+| unsloth/Qwen3.8-27B-GGUF | 27,3B (mismo base) | no disponible | Cuantizaciones GGUF estandar de Unsloth | Apache 2.0 (heredada) | Distribucion mantenida, recomendada por el autor como punto de partida |
+| Qwen3.8-27B (organizacion Qwen) | 27,3B | no disponible | Pesos originales | Apache 2.0 | Release oficial del modelo base |
 
-No se dispone de benchmarks comparativos entre estas variantes en la información proporcionada. El autor indica que su configuración no es comparable a leaderboards y que la calidad a 2 bits es un cliff real, mitigado por la localización del daño.
+No se dispone de datos de benchmarks comparables entre estas opciones en la informacion proporcionada; la model card no designa ningun sucesor directo ni establece comparaciones verificadas con modelos mas recientes.
 
 ## Limitaciones y advertencias
 
-- Resultado n=1: todas las mediciones provienen de un único rig (AMD RX 9070 XT) y sesiones individuales; no son estadísticamente robustas ni comparables a leaderboards.
-- Calidad de 2 bits: la cuantización de 2.72 BPW es un cliff de calidad real. El autor no lo oculta: la calidad se mantiene localizando el daño (q2_K solo en FFN gate/up), no pretendiendo que sea lossless.
-- Dependencia de un build específico: requiere una versión concreta de llama.cpp (commit bf0040e15, era b10537) con el selector r6 para el skip. Sin ese build, el skip no está disponible.
-- Retrieval multi-hop limitado: el PASS 3/3 a 200k es una prueba a escala de humo, no una certificación. RULER está pendiente.
-- Sin soporte multimodal verificado: aunque el modelo base es multimodal, esta cuantización GGUF no incluye el procesador de visión y no se ha probado su funcionamiento.
-- Sesgos y alucinación: no se han evaluado en esta configuración; el modelo base puede presentar sesgos típicos de LLMs y riesgo de alucinación, especialmente a contextos muy largos.
-- Restricciones de licencia: los pesos son Apache-2.0 (uso comercial permitido), pero la receta de cuantización es MIT y el paper CC-BY-4.0. El autor advierte que no es un archivo oficial de Unsloth.
-- Estado del driver: el autor reporta un estado bistable del driver AMD (~1.36x de dispersión) y ~20% de deriva sostenida, lo que afecta la reproducibilidad de las mediciones.
+- Estado legado: el autor lo declara explicitamente no recomendado para despliegues nuevos ni como configuracion lista para produccion desde el 22 de octubre de 2026.
+- Etiquetado enganoso: el fichero se llama `pareto-bf16.gguf` pero contiene pesos cuantizados mixtos; la etiqueta BF16/16-bit del Hub es incorrecta. La inspeccion de cabecera encontro 866 tensores y ninguno en BF16.
+- Contexto asignado frente a contexto fiable: los 262.144 tokens son capacidad reservada; no hay evidencia de rendimiento estable en toda la ventana, y las mediciones se hicieron a ~40k y ~200k residentes.
+- Rendimiento no reproducido: los checks posteriores registran 23,0-29,3 tokens/s frente a las cifras principales de 33-58,5 tokens/s, sin causa resuelta.
+- Calidad no certificada: el 29/30 en GSM8K es una prueba pequena del autor con seleccion activa, no una puntuacion oficial ni una validacion amplia de calidad.
+- Cuantizacion muy agresiva: ~2,72 bits efectivos por parametro implica degradacion esperada en tareas sensibles a precision; no se han publicado evaluaciones de calidad sistematicas.
+- Sin validacion multimodal: el repositorio no establece inferencia funcional de imagen o video, pese a las capacidades del modelo upstream.
+- Idiomas, sesgos y riesgo de alucinacion: no documentados en la informacion disponible; deben evaluarse de forma independiente.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias de idoneidad y recomienda evaluar el hardware y software destino antes de cualquier uso en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Kindadodgy/qwen38-256k-on-16gb
-- Repositorio GitHub (recetas, scripts, paper): https://github.com/7269827-rgb/qwen38-256k-on-16gb
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Blog de despliegue local en 16 GB (RTX 5060 Ti): https://blog.margrop.net/en/post/qwen38-27b-local-deploy-5060ti-16g/
-- Guía de hardware para Qwen3.8-27B: https://www.contextstudios.ai/blog/qwen-3-8-27b-hardware-guide
-- Benchmark independiente de cuantizaciones de Qwen3.8-27B: https://github.com/PascalAI2024/qwen38-27b-quant-bench
-- Análisis de specs y benchmarks: https://kingy.ai/blog/qwen3-8-27b-specs-benchmarks-local-hardware/
+- Modelo base (Unsloth GGUF): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Repositorio de evidencia en GitHub (revision c7abad32e4f2465617da890429831ddf534795db): https://github.com/7269827-rgb/qwen38-256k-on-16gb/tree/c7abad32e4f2465617da890429831ddf534795db
+- Mapa de tensores publicado: configs/pareto-map.txt (dentro del repositorio de Hugging Face)
+- Organizacion Qwen: https://huggingface.co/Qwen
+- Distribuciones Unsloth: https://huggingface.co/unsloth
+- llama.cpp upstream: https://github.com/ggml-org/llama.cpp

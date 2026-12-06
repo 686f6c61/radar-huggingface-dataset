@@ -5,7 +5,7 @@
   "author": "Oskaron",
   "url": "https://huggingface.co/Oskaron/Oskaron-Nano-300M-GGUF",
   "created_at": "2026-11-29T10:39:28.000Z",
-  "updated_at": "2026-12-01T17:45:37.000Z",
+  "updated_at": "2026-12-05T11:09:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

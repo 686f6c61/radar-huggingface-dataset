@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 98,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DreamBlooms/JAD-S1-7B-A1B-v0.3 · Hugging Face",
-      "url": "https://huggingface.co/DreamBlooms/JAD-S1-7B-A1B-v0.3",
-      "snippet": "DreamBlooms / JAD-S1-7B-A1B-v0.3 Like 0 Follow DreamBlooms 6 Multiple Choice PEFT Safetensors English Chinese llada dllm diffusion lora decision decision-model License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket Use this model"
-    },
-    {
-      "title": "DreamBlooms/JAD-S1-7B-A1B-v0.3 at main - Hugging Face",
-      "url": "https://huggingface.co/DreamBlooms/JAD-S1-7B-A1B-v0.3/tree/main",
-      "snippet": "DreamBlooms / JAD-S1-7B-A1B-v0.3 Like 0 Follow DreamBlooms 6 Multiple Choice PEFT Safetensors English Chinese llada dllm diffusion lora decision decision-model License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket Use this model"
-    }
-  ]
+  "sources": []
 }

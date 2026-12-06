@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 100,
+  "downloads_30d": 104,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Robotics Programming for Beginners: Build Your First Robot",
-      "url": "https://roboticcoding.com/robotics-programming-for-beginners/",
-      "snippet": "Nov 16, 2026 · Robotics programming is writing instructions that let a robot sense its surroundings, make decisions, and act. A robot …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,99 @@
 
 ## Resumen
 
-`tahamajs/bert-comp-hadamard-incoherent-svd-sst2` es un checkpoint comprimido de `google-bert/bert-base-uncased` (109.483.778 parametros, 12 capas, dimension oculta 768) afinado sobre GLUE SST-2 y posteriormente reducido mediante la tecnica `hadamard_incoherent_svd` del framework NeuralOps. El resultado es un modelo de 29.319.202 parametros (reduccion del 73,22 %, ratio de compresion fisica de 3,734x) que conserva la topologia de inferencia de BERT pero con capas lineales factorizadas en representaciones de bajo rango y adaptadores LoRA de recuperacion integrados.
+`bert-comp-hadamard-incoherent-svd-sst2` es un checkpoint comprimido de `google-bert/bert-base-uncased` afinado sobre GLUE SST-2 (clasificacion binaria de sentimiento en ingles). Lo publica el autor `tahamajs` como parte del "NeuralOps Compressed & LoRA-Healed Model Zoo", una iniciativa que empaqueta modelos comprimidos fisicamente mediante su libreria NeuralOps. El modelo aplica el compresor `hadamard_incoherent_svd` (clase `HadamardIncoherentSVDCompressor`), que factoriza las capas lineales densas en representaciones SVD de bajo rango tras una rotacion de Hadamard que reparte los valores atipicos entre canales.
 
-La relevancia del modelo es metodologica mas que de rendimiento: sirve como artefacto reproducible para estudiar el compromiso entre compresion agresiva y calidad en tareas de clasificacion de texto. El autor documenta una evaluacion Pareto multi-rango (k=256, 128, 64, 32) sobre la particion de validacion de SST-2 (872 muestras), con y sin "LoRA healing", lo que permite analizar como se degrada la precision al aumentar la tasa de compresion.
+El checkpoint serializado corresponde al rango `k=32`, con `29.319.202` parametros frente a los `109.483.778` del BERT-base original, lo que supone una reduccion del `73,22%` y un ratio de compresion fisica de `3,734x`. Tras aplicar un "healing" con LoRA (`r=8`, 50 pasos, `lr=2e-4`) sobre el modelo comprimido, el autor declara una exactitud del `72,13%` en la validacion de SST-2, frente al `91,63%` del profesor original. El checkpoint sin healing (zero-shot) solo alcanza el `47,36%`.
 
-El modelo base alcanza un 91,63 % de accuracy en SST-2; el checkpoint publicado, en el rango de exhibicion k=32, obtiene un 72,13 % tras el proceso de recuperacion LoRA (partiendo de un 47,36 % en modo zero-shot). La licencia es MIT y el unico idioma declarado es el ingles.
+Es relevante ahora porque ejemplifica una linea de trabajo practica: compresion agresiva de encoders BERT con recuperacion parcial de rendimiento mediante adaptadores LoRA de bajo coste, empaquetada de forma reproducible con telemetria por rango. No obstante, el delta de paridad de `-19,50%` frente al profesor lo hace inadecuado para produccion sensible a la precision; su interes es fundamentalmente metodologico y de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (12 capas, D=768) con capas lineales factorizadas via SVD incoherente de Hadamard |
-| Parametros totales | 29.319.202 (checkpoint comprimido, k=32) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de bert-base-uncased, 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye como `pytorch_model.bin` en punto flotante; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer encoder (BERT-base), capas lineales factorizadas con SVD incoherente de Hadamard |
+| Parametros totales | 29.319.202 (comprimido, `k=32`); base original 109.483.778 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de BERT-base: 512 tokens, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (la model card menciona "quantization preprocessing" como parte del compresor, sin detallar esquemas) |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | `pytorch_model.bin` (state dict serializado de PyTorch), mas `config.json`, `compression_summary.json` y activos del tokenizador BERT |
+| Formato de pesos | `pytorch_model.bin` (state dict serializado); tokenizer en `vocab.txt`, `tokenizer.json`, `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google-bert/bert-base-uncased`, un transformer encoder de 12 capas y 768 dimensiones ocultas, afinado previamente sobre GLUE SST-2 (clasificacion binaria de sentimiento). Sobre ese checkpoint se aplica el compresor `HadamardIncoherentSVDCompressor` de NeuralOps, que rota los pesos con una matriz de Hadamard (W_rot = W·H), descompone en SVD y pliega la rotacion de vuelta en V_r^T. Segun el autor, esta incoherencia ortogonal reparte los outliers de activacion y peso de forma uniforme entre canales, logrando entre un 40 % y un 65 % menos error de truncamiento/cuantizacion sin parametros adicionales en tiempo de ejecucion. Las capas densas se sustituyen por representaciones `SVDLinear` de rango k.
+El modelo parte de `bert-base-uncased`: 12 capas, dimension oculta `D=768`, 109.483.778 parametros, preentrenado por Google y afinado sobre GLUE SST-2. Sobre ese checkpoint se aplica el compresor `HadamardIncoherentSVDCompressor` de NeuralOps, que rota los pesos con una matriz de Hadamard (`W_rot = W H`), calcula la SVD (`U_r S_r V_r^T`) y pliega la rotacion en `V_r^T <- V_r^T H^T`. Segun el autor, esta operacion reduce el error de truncamiento y de cuantizacion entre un 40% y un 65% sin parametros adicionales en tiempo de ejecucion, y factoriza las capas lineales densas en representaciones `SVDLinear`. El rank seleccionado es `k=32`, elegido como punto Pareto entre ratio de compresion y exactitud.
 
-El proceso de recuperacion ("LoRA healing") se activa cuando la compresion zero-shot degrada la accuracy mas de 2,0 puntos con una reduccion superior a 1,10x. Consiste en un ajuste LoRA con r=8, 50 pasos, learning rate 2e-4 y un presupuesto de 45 segundos sobre GPU. La evaluacion se realizo fisicamente en una NVIDIA GeForce RTX 3090 (24 GB) sobre las 872 muestras de validacion de SST-2. No se documentan en la informacion disponible el volumen de tokens de entrenamiento original, la composicion del dataset mas alla de SST-2, ni si hubo RLHF/DPO (no aplicable a una tarea de clasificacion).
+El proceso de recuperacion ("LoRA healing") se activa cuando la compresion zero-shot degrada la exactitud mas de `2,0%` con una reduccion superior a `1,10x`. Consiste en un adaptador LoRA de rango `r=8` entrenado durante 50 pasos con `lr=2e-4` y un presupuesto de 45 segundos, ejecutado sobre una NVIDIA GeForce RTX 3090 (24 GB). La evaluacion se realizo sobre las 872 muestras de validacion de GLUE SST-2. No se detalla la composicion del dataset de entrenamiento original de BERT ni si hubo RLHF/DPO (no aplica en un encoder de clasificacion), ni el numero de tokens de afinado sobre SST-2.
 
 ## Capacidades
 
-- Clasificacion binaria de sentimiento (positivo/negativo) en ingles, cabecera de 2 etiquetas sobre BERT-base.
-- Inferencia de texto corto a moderado con el tokenizador `bert-base-uncased` (vocabulario WordPiece estandar).
-- Ejecucion en CPU y GPU con huella de memoria reducida gracias a la factorizacion de bajo rango (29,3 M de parametros frente a 109,5 M del profesor).
-- Carga mediante `transformers` reconstruyendo primero la topologia comprimida con `compress_model` y luego cargando el state dict con `strict=False`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo "thinking": es un clasificador discriminativo, no un modelo generativo.
-- Capacidad multilingue limitada al ingles; no se declaran otros idiomas.
+- Clasificacion binaria de sentimiento en ingles (etiquetas 0=negativo, 1=positivo) sobre texto corto tipo resena.
+- Inferencia de texto con tokenizer estandar `bert-base-uncased` (vocabulario WordPiece, sin distincion de mayusculas).
+- Integracion con `transformers` (`BertForSequenceClassification`) tras reconstruir la topologia comprimida con `neuralops.core.compression_pipeline.compress_model`.
+- Capacidad de servir como checkpoint de referencia para experimentos de compresion y comparacion multi-rango (`k=256, 128, 64, 32`).
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modos de razonamiento extendido.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- **Analisis de sentimiento en resenas de producto en ingles**: el modelo clasifica polaridad positiva/negativa con una huella de 29,3 M de parametros, adecuado para despliegues con restricciones de memoria en entornos de bajo trafico o prototipado.
-- **Filtrado previo en pipelines de moderacion**: como clasificador ligero de primera etapa para descartar o marcar textos antes de pasarlos a un modelo mayor, reduciendo coste computacional por documento.
-- **Investigacion sobre compresion de modelos**: el checkpoint y el `compression_summary.json` permiten reproducir la curva Pareto k=256/128/64/32 y estudiar el efecto del "LoRA healing" en la recuperacion de accuracy.
-- **Docencia y experimentacion con SVD incoherente**: sirve como ejemplo tangible de como la rotacion de Hadamard reduce el error de truncamiento en capas lineales, con codigo de referencia en el repositorio NeuralOps.
-- **Benchmark de referencia en entornos con GPU consumer**: al caber holgadamente en una RTX 3090 (y en GPUs de 8 GB o menos), permite medir latencia y throughput de variantes comprimidas frente al BERT-base original.
-- **Clasificacion por lotes en CPU para servicios internos**: la reduccion de parametros y la ausencia de dependencias de kernels especializados facilitan el despliegue en contenedores sin GPU para volumenes moderados.
-- **Ablacion de tecnicas de compresion**: util para comparar `hadamard_incoherent_svd` frente a otras tecnicas del zoo de NeuralOps bajo el mismo protocolo de evaluacion.
+- Investigacion en compresion de modelos: sirve como punto de comparacion reproducible para medir el impacto de SVD incoherente de Hadamard con distintos rangos (`k=256` a `k=32`) sobre una tarea downstream estandar como SST-2.
+- Analisis de recuperacion con LoRA: permite estudiar cuanto rendimiento se recupera con un adaptador de rango `r=8` y 50 pasos sobre un encoder severamente comprimido, util para disenar politicas de "healing" en pipelines propios.
+- Prototipado de clasificadores de sentimiento de baja huella: con 56 MB de pesos, cabe en entornos con almacenamiento y memoria muy limitados para demos o pruebas de concepto donde la precision del 72% sea aceptable.
+- Docencia y divulgacion: ejemplo didactico de factorizacion SVD, rotaciones de Hadamard y su efecto en valores atipicos de activaciones y pesos.
+- Evaluacion de infraestructura de compresion: validar la integracion de la libreria NeuralOps (`compress_model`, `COMPRESSOR_REGISTRY`) en pipelines de CI antes de aplicarla a modelos mayores.
+- Benchmarking de robustez: medir la degradacion de exactitud (`-19,50%` frente al profesor) y su distribucion por clase o longitud de secuencia para caracterizar el coste real de la compresion.
+- Base para destilacion o afinado posterior: partir de este checkpoint comprimido y aplicar un afinado completo sobre SST-2 u otra tarea de clasificacion para intentar cerrar la brecha de paridad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados por terceros) sobre GLUE SST-2, split de validacion (872 muestras):
+Resultados declarados por el autor en la model card (no verificados de forma independiente; `verified: false` en el model-index). Evaluacion sobre GLUE SST-2, split de validacion (872 muestras), en RTX 3090.
 
-| Rank (k) | Ratio fisico | Parametros comprimidos (reduccion) | Accuracy zero-shot | Accuracy con LoRA | Delta vs profesor (91,63 %) |
+| Rank (`k`) | Ratio fisico | Parametros comprimidos (reduccion) | Exactitud zero-shot | Exactitud con LoRA | Paridad vs profesor (91,63%) |
 |:---:|:---:|---:|---:|---:|---:|
-| 256 | 1,64x | 66.838.530 (-39,0 %) | 59,75 % | 50,92 % | -40,71 % |
-| 128 | 2,41x | 45.398.914 (-58,5 %) | 52,87 % | 50,92 % | -40,71 % |
-| 64 | 3,16x | 34.679.106 (-68,3 %) | 53,21 % | 50,92 % | -40,71 % |
-| **32 (publicado)** | **3,73x** | **29.319.202 (-73,2 %)** | **47,36 %** | **72,13 %** | **-19,50 %** |
+| 256 | 1,64x | 66.838.530 (-39,0%) | 59,75% | 50,92% (LoRA) | -40,71% |
+| 128 | 2,41x | 45.398.914 (-58,5%) | 52,87% | 50,92% (LoRA) | -40,71% |
+| 64 | 3,16x | 34.679.106 (-68,3%) | 53,21% | 50,92% (LoRA) | -40,71% |
+| 32 (checkpoint publicado) | 3,73x | 29.319.202 (-73,2%) | 47,36% | 72,13% (LoRA) | -19,50% |
 
-El checkpoint publicado corresponde a k=32 y declara 72,13 % de accuracy en validacion SST-2 (metrica `accuracy`, `verified: false`). El profesor BERT-base afinado alcanza 91,63 % segun el autor. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible, lo cual es coherente con la naturaleza de clasificador del modelo.
+Observacion: los resultados con LoRA para `k=256, 128, 64` son identicos (50,92%), lo que sugiere un posible artefacto de evaluacion o un fallo de healing en esos rangos; conviene tratar esas cifras con cautela. El checkpoint publicado (`k=32`) es el unico con mejora sustancial tras el healing. El profesor original alcanza `91,63%` en SST-2 segun el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 29,3 M de parametros (mas activaciones y tokenizador); holgadamente por debajo de 2 GB en la practica.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el autor valido en NVIDIA GeForce RTX 3090 (24 GB), pero el modelo es sobredimensionado para esa tarjeta.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, GTX 1660, etc.) e incluso en CPU para inferencia por lotes.
-- Opciones de despliegue: `transformers` con reconstruccion via `neuralops.core.compression_pipeline.compress_model`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el formato `pytorch_model.bin` con topologia factorizada no es directamente compatible con esos servidores sin conversion).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 para el checkpoint comprimido (29,3 M parametros, ~117 MB en fp32, ~59 MB en fp16); el estado serializado en el repo ocupa 56 MB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien cabe en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, ampliamente, incluidas GPUs integradas y entornos con poca memoria.
+- Opciones de despliegue: `transformers` con reconstruccion previa via NeuralOps (`compress_model` + `load_state_dict`); no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI, ya que el checkpoint requiere la topologia comprimida de NeuralOps para cargarse.
+- Latencia y throughput: no disponibles. El autor reporta un presupuesto de 45 segundos para el healing LoRA en RTX 3090, pero no cifras de inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `tahamajs/bert-comp-hadamard-incoherent-svd-sst2` (k=32) | 29,3 M | no disponible | 72,13 % (declarado) | MIT | Hugging Face |
-| `google-bert/bert-base-uncased` afinado en SST-2 (profesor) | 109,5 M | 512 tokens | 91,63 % (declarado por el autor) | Apache 2.0 | Hugging Face |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66,9 M | 512 tokens | no disponible en esta busqueda | Apache 2.0 | Hugging Face |
-| `textattack/bert-base-uncased-SST-2` | 109,5 M | 512 tokens | no disponible en esta busqueda | Apache 2.0 | Hugging Face |
+|---|---|---|---|---|---|
+| `tahamajs/bert-comp-hadamard-incoherent-svd-sst2` (este) | 29,3 M (comprimido) | no disponible (base 512) | 72,13% (con LoRA) | MIT | Hugging Face, requiere NeuralOps |
+| `google-bert/bert-base-uncased` (profesor) | 109,5 M | 512 | 91,63% (segun autor) | Apache 2.0 | Hugging Face, transformers |
+| `distilbert-base-uncased-finetuned-sst-2-english` | 66,9 M | 512 | no disponible en esta ficha | Apache 2.0 | Hugging Face, transformers |
+| `textattack/bert-base-uncased-SST-2` | 109,5 M | 512 | no disponible en esta ficha | Apache 2.0 | Hugging Face, transformers |
 
-La comparativa con DistilBERT y con el BERT afinado de TextAttack se ofrece como referencia de categoria (clasificadores SST-2 en ingles); no se dispone de sus cifras exactas en la informacion proporcionada, por lo que no se comparan numericamente. El checkpoint comprimido ofrece una huella menor que el profesor pero con una perdida de 19,5 puntos de accuracy en el rango publicado, lo que lo situa por debajo de las alternativas no comprimidas en calidad absoluta.
+La comparativa con DistilBERT y el BERT afinado de TextAttack se ofrece como referencia de categoria (clasificadores SST-2), pero no se dispone de sus cifras exactas en la informacion proporcionada; no se inventan numeros. En terminos de tamano, este checkpoint es el mas pequeno de la lista, a costa de una perdida de exactitud notable frente al profesor.
 
 ## Limitaciones y advertencias
 
-- Perdida sustancial de accuracy: 72,13 % frente al 91,63 % del profesor, es decir, -19,50 puntos en SST-2; no es apto para produccion con requisitos de precision altos.
-- La tabla Pareto muestra un comportamiento anomalo: los rangos 256, 128 y 64 rinden peor tras el "LoRA healing" (50,92 %) que en zero-shot, lo que sugiere inestabilidad del proceso de recuperacion y aconseja validar el checkpoint antes de confiar en las cifras.
-- Metricas declaradas por el autor con `verified: false`; no hay evaluacion independiente.
-- Entrenado y evaluado solo en ingles y solo en SST-2 (resenas de pelicula); el dominio de aplicacion es estrecho y no se garantiza transferencia a otros generos textuales.
-- Riesgo de sesgos heredados de `bert-base-uncased` y del corpus SST-2, no documentado ni mitigado en la model card.
-- Riesgo de alucinacion no aplicable en sentido generativo, pero si de clasificaciones erroneas con alta confianza en entradas fuera de distribucion.
-- La carga requiere el paquete `neuralops` y reconstruir la topologia comprimida antes de cargar el state dict con `strict=False`; un `from_pretrained` directo sobre `BertForSequenceClassification` no funcionara sin ese paso.
-- El checkpoint se distribuye como `pytorch_model.bin`, lo que implica `torch.load` y las precauciones de seguridad asociadas a la deserializacion de pickles.
-- Licencia MIT: permite uso comercial, pero al derivar de `bert-base-uncased` (Apache 2.0) conviene conservar las atribuciones correspondientes.
+- Brecha de exactitud de `-19,50%` frente al profesor BERT-base en SST-2: no apto para produccion sensible a la precision.
+- Los resultados con LoRA para `k=256, 128, 64` son identicos entre si, lo que sugiere un posible error de evaluacion o de aplicacion del healing; las cifras deben considerarse no verificadas.
+- Solo ingles; no soporta otros idiomas.
+- Entrenado y evaluado unicamente en SST-2 (resenas de cine); el dominio de generalizacion es muy limitado.
+- Requiere la libreria NeuralOps y una reconstruccion manual de la topologia comprimida antes de cargar los pesos; no es plug-and-play con `AutoModelForSequenceClassification.from_pretrained`.
+- Riesgo de alucinacion no aplica directamente (es un clasificador), pero si de clasificaciones erroneas por la degradacion del modelo.
+- Sesgos heredados de `bert-base-uncased` y de SST-2 (sesgo de dominio, posibles sesgos demograficos y de estilo).
+- Licencia MIT declarada por el autor; el modelo base original es Apache 2.0, por lo que conviene revisar la compatibilidad si se redistribuye.
+- No se documentan esquemas de cuantizacion concretos ni soporte en runtimes de inferencia estandar (vLLM, llama.cpp, Ollama, TGI).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-comp-hadamard-incoherent-svd-sst2
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Implementacion del compresor: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/svd/hadamard_incoherent_svd.py
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue
